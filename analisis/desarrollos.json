@@ -486,26 +486,66 @@
   ],
   "3.A.40": [
    {
+    "familia": "Agentes heterogéneos (HANK)",
+    "area": "Macroeconomía",
+    "forma": "Descomposición del multiplicador en canal directo e indirecto (KAPLAN, MOLL y VIOLANTE, 2018)",
+    "epigrafes": "Los hogares restringidos: ¿quiénes son y por qué lo son? | El canal indirecto: ¿por dónde se transmite realmente la política? | El multiplicador descompuesto: ¿qué lo determina?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Ciclo Real (RBC)",
+    "area": "Macroeconomía",
+    "forma": "Con gasto público financiado con impuestos de suma fija (BAXTER y KING, 1993)",
+    "epigrafes": "El marco: ¿qué supone un modelo de ciclo real? | El efecto riqueza y la oferta de trabajo: ¿por qué el multiplicador es positivo pero menor que uno? | Transitorio frente a permanente: ¿por qué la duración cambia el resultado?",
+    "bloques": 3,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Dinámica y sostenibilidad de la deuda pública",
+    "area": "Macroeconomía",
+    "forma": "Versión original, con límite expectacional y espacio fiscal",
+    "epigrafes": "La restricción intertemporal: ¿qué promete un Estado solvente? | La refinanciación perpetua: ¿puede un Estado no devolver nunca? | El límite expectacional: ¿puede una crisis ser una profecía autocumplida? | El respaldo monetario: ¿por qué la credibilidad es conjunta? | El espacio fiscal: ¿cuánto margen queda y cómo se mide?",
+    "bloques": 5,
+    "grado": "Completo"
+   },
+   {
     "familia": "Equivalencia ricardiana",
     "area": "Macroeconomía",
     "forma": "Versión original",
-    "epigrafes": "Equivalencia Ricardiana: Politica Fiscal expansiva (ejemplo)",
-    "bloques": 1,
+    "epigrafes": "La equivalencia ricardiana: ¿por qué deja de importar cómo se financia el gasto? | La equivalencia ricardiana implícita: ¿por qué dejó de importar el déficit?",
+    "bloques": 2,
     "grado": "Parcial"
    },
    {
     "familia": "IS-LM",
     "area": "Macroeconomía",
     "forma": "Versión original",
-    "epigrafes": "Interrelacion con la Politica Monetaria: Tipo de Interes",
-    "bloques": 1,
+    "epigrafes": "El multiplicador con mercado de dinero: ¿cuánto se lleva el tipo de interés? | Las dos elasticidades: ¿qué separa en el fondo a las dos escuelas? | La acomodación monetaria: ¿y si el banco central fija el tipo?",
+    "bloques": 3,
     "grado": "Parcial"
    },
    {
     "familia": "Modelo keynesiano simple (renta-gasto / aspa keynesiana)",
     "area": "Macroeconomía",
     "forma": "Versión original",
-    "epigrafes": "Multiplicador Fiscal: Modelo keynesiano basico | Interrelacion con la Politica Monetaria: Tipo de Interes | Estabilizadores automaticos: Balance estructural",
+    "epigrafes": "El mecanismo: ¿por qué un euro de gasto rinde más de un euro? | Los filtros: ¿por dónde se escapa el impulso? | Los estabilizadores automáticos: ¿coste del multiplicador o seguro contra el ciclo? | El presupuesto equilibrado: ¿se puede estimular sin endeudarse?",
+    "bloques": 4,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Nuevo keynesiano de tres ecuaciones (NEK-2)",
+    "area": "Macroeconomía",
+    "forma": "Con sector público y bloque fiscal (GALÍ, LÓPEZ-SALIDO y VALLÉS, 2007; WOODFORD, 2011; LEEPER, 1991)",
+    "epigrafes": "El bloque fiscal: ¿qué falta para cerrar el sistema? | Lo que el sistema ya dice: ¿de qué depende el multiplicador? | El suelo de los tipos: ¿por qué se invierten los signos? | El sistema mínimo: ¿cómo entra el Estado en el modelo de tres ecuaciones? | La rigidez de precios: ¿por qué vuelve a importar la demanda? | Los agentes no ricardianos: ¿por qué vuelve a gastarse una transferencia? | La respuesta monetaria: ¿por qué el multiplicador no es un dato de la economía? | El multiplicador en el suelo: ¿por qué se invierten los signos?",
+    "bloques": 8,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Teoría fiscal del nivel de precios",
+    "area": "Macroeconomía",
+    "forma": "Taxonomía de regímenes activos y pasivos (LEEPER, 1991) y aritmética desagradable (SARGENT y WALLACE, 1981)",
+    "epigrafes": "La taxonomía: ¿qué significa que una política sea activa o pasiva? | La aritmética desagradable: ¿por qué el orden de juego lo decide todo? | La dinámica: ¿qué obliga a elegir una expansión fiscal?",
     "bloques": 3,
     "grado": "Parcial"
    }
@@ -2091,15 +2131,18 @@
   ],
   "Dinámica y sostenibilidad de la deuda pública": [
    "3.A.39",
-   "3.B.29",
-   "3.B.16"
+   "3.A.40",
+   "3.B.16",
+   "3.B.29"
   ],
   "Ciclo Real (RBC)": [
+   "3.A.40",
    "3.A.42"
   ],
   "Nuevo keynesiano de tres ecuaciones (NEK-2)": [
    "3.A.28",
    "3.A.37",
+   "3.A.40",
    "3.A.41",
    "3.A.42",
    "3.A.7",
@@ -2135,6 +2178,7 @@
    "3.A.41"
   ],
   "Teoría fiscal del nivel de precios": [
+   "3.A.40",
    "3.A.41"
   ],
   "Inflación por conflicto distributivo": [
@@ -2327,6 +2371,9 @@
   ],
   "Áreas monetarias óptimas / umbral de apertura": [
    "3.B.16"
+  ],
+  "Agentes heterogéneos (HANK)": [
+   "3.A.40"
   ]
  }
 }
