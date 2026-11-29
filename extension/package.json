@@ -2,7 +2,7 @@
   "name": "tcee-panel",
   "displayName": "Panel TCEE",
   "description": "Panel de trabajo para los temas de la oposición TCEE: acciones, tiempo restante, índice, calendario, relaciones y cante.",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "publisher": "oposiciontcee",
   "license": "UNLICENSED",
   "repository": {
@@ -115,7 +115,7 @@
         "tcee.revisarAtenuar": {
           "type": "boolean",
           "default": true,
-          "description": "Revisar: oscurecer el lado donde no está el ratón (en el texto, menos el párrafo de la banda). También con el botón ◐ del visor."
+          "description": "Revisar: oscurecer el lado donde no está el ratón (en el texto, todo, también el párrafo guía). También con el botón ◐ del visor."
         },
         "tcee.revisarOscuridad": {
           "type": "number",

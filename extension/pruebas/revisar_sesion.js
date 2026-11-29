@@ -173,7 +173,7 @@ comprobar('compilar.sh deja la copia del .tex junto al PDF', fs.readFileSync(pat
   panel.recibidos.length = 0;
   await panel.decir({ tipo: 'raton', dentro: true });
   const at = aparte.atenuado;
-  comprobar('ratón en el PDF: el texto se atenúa, menos el párrafo de la banda', at.length === 2 && at[0][1] === lPar - 1 && at[1][0] === lPar + 1, JSON.stringify(at));
+  comprobar('ratón en el PDF: se atenúa todo el texto, también el párrafo de la banda', at.length === 1 && at[0][0] === 1 && at[0][1] === doc.lineCount, JSON.stringify(at));
   comprobar('…y el PDF no', panel.recibidos.some((m) => m.tipo === 'atenuar' && m.si === false));
   panel.recibidos.length = 0;
   await panel.decir({ tipo: 'raton', dentro: false });
@@ -182,7 +182,7 @@ comprobar('compilar.sh deja la copia del .tex junto al PDF', fs.readFileSync(pat
   comprobar('oscurece por defecto un 70 % (opacidad 0,3)', opacidad() === '0.3', opacidad());
   W['tcee.revisarOscuridad'] = 85;
   await panel.decir({ tipo: 'raton', dentro: false }); await panel.decir({ tipo: 'raton', dentro: true });
-  comprobar('«Mucho»: opacidad 0,15', opacidad() === '0.15' && aparte.atenuado.length === 2, opacidad());
+  comprobar('«Mucho»: opacidad 0,15', opacidad() === '0.15' && aparte.atenuado.length === 1, opacidad());
   delete W['tcee.revisarOscuridad'];
   W['tcee.revisarAtenuar'] = false;
   await panel.decir({ tipo: 'raton', dentro: true });

@@ -267,23 +267,16 @@ function crearRevisar(context, { codigoTema, temaMostrado }) {
     if (ed && x.lineaLectura && conf().get('revisarBanda', true) !== false && sentido() !== 'no') ed.setDecorations(banda, [new vscode.Range(x.lineaLectura - 1, 0, x.lineaLectura - 1, 0)]);
     atenuar(x);
   }
-  /** Atenúa el lado donde no está el ratón (ajuste tcee.revisarAtenuar): el texto, menos el párrafo de la banda; o el PDF */
+  /**
+   * Atenúa el lado donde no está el ratón (ajuste tcee.revisarAtenuar): todo el texto o el PDF. El párrafo de la banda también
+   * (hasta la v0.56 se dejaba claro y el usuario lo pidió quitar: se leía igual aunque todo lo demás estuviera oscuro)
+   */
   function atenuar(x) {
     const si = conf().get('revisarAtenuar', true) !== false && sentido() !== 'no';
     const ed = editorTexto(x);
     const atenuado = decoAtenuado();
     for (const e of vscode.window.visibleTextEditors) if (e !== ed && e.document.uri.toString() === x.uri.toString()) e.setDecorations(atenuado, []);
-    if (ed) {
-      let rs = [];
-      if (si && x.raton === true) {
-        const n = x.doc.lineCount, b = conf().get('revisarBanda', true) !== false ? x.lineaLectura : null;
-        if (b && b >= 1 && b <= n) {
-          if (b > 1) rs.push(new vscode.Range(0, 0, b - 2, Number.MAX_SAFE_INTEGER));
-          if (b < n) rs.push(new vscode.Range(b, 0, n - 1, Number.MAX_SAFE_INTEGER));
-        } else rs = [new vscode.Range(0, 0, n - 1, Number.MAX_SAFE_INTEGER)];
-      }
-      ed.setDecorations(atenuado, rs);
-    }
+    if (ed) ed.setDecorations(atenuado, si && x.raton === true ? [new vscode.Range(0, 0, Math.max(0, x.doc.lineCount - 1), Number.MAX_SAFE_INTEGER)] : []);
     const pdf = si && x.raton === false;
     if (x.pdfAtenuado !== pdf) { x.pdfAtenuado = pdf; enviar(x, { tipo: 'atenuar', si: pdf }); }
   }
