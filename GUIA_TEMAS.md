@@ -148,6 +148,10 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
   - **Las figuras que hace Claude (TikZ → PDF) se dibujan al tamaño con que deben verse**, porque salen a su tamaño natural: como mucho
     el ancho del texto (16 cm) y, si hace falta, hasta una página entera. La letra, de al menos 8 puntos (`\footnotesize`). Una figura
     más ancha que el texto o con letra más pequeña sale reducida y cuesta leerla.
+  - **Los ejes se rotulan con el símbolo y nada más**, cuando la magnitud tiene notación: `$E$`, `$p$`, `$Q$`, `$X^{*}/K$`. Ni el nombre
+    solo («Ingresos y costes sostenibles», «Euros por hectárea»), ni el nombre y el símbolo juntos («Cantidad, $Q$»), que sobrecargan
+    el gráfico y repiten lo que el texto ya dice. El símbolo es el mismo del cuerpo y del glosario del tema. Solo cuando la magnitud
+    no tiene notación se rotula con palabras, y entonces lo más breve posible. Se revisa en **todas** las figuras del tema.
   - Las PNG/JPG ocupan por defecto el ancho del texto hasta el 30 % del alto de la página.
   - **Otro tamaño para una figura concreta**: `\imagenfit[1]{…}{…}{…}` (página entera), `[0.5]` (media página), etc.
   - **Figura apaisada grande**: `\imagenfithorizontal{fichero}{título}{fuente}`, que la pone en una página girada en ese punto del texto.
@@ -210,6 +214,13 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
 - **Apertura de cada bloque**: primero `\puntosclave{}` con los principales resultados del bloque, cortos y concisos (como máximo 7-8, mejor
   menos). Después, una introducción en prosa que plantea la pregunta del bloque y su tesis.
 - **Apertura de cada apartado**: la síntesis va al principio, sin rótulo. No hay párrafos de hoja de ruta que enumeren epígrafes.
+  - **Un apartado, subapartado o epígrafe nunca empieza respondiendo a la pregunta de su propio título.** El título plantea; el texto
+    no puede arrancar contestándolo, porque entonces el apartado queda colgado del rótulo y no del hilo. La primera frase enlaza con
+    lo inmediatamente anterior —lo que acaba de quedar establecido, lo que quedó pendiente, la consecuencia que obliga a seguir— y solo
+    desde ahí llega a la pregunta. Vale para los tres niveles y se revisa en todo el cuerpo, no solo al escribirlo.
+    Mal: «*La respuesta habitual, beneficios concentrados y costes difusos, es correcta y resulta insuficiente.*»
+    Bien: «*Si ninguna de las tres reformas tocó el reparto, queda por explicar por qué no se corrige lo que todos ven. La respuesta
+    habitual…*»
 - **Recuadros** para el material secundario: `\begin{specialblock}{\textbf{Material complementario:} breve descripción}`, con moderación.
 - **Notas al pie** para la literatura de apoyo, los detalles técnicos y fórmulas accesorias, las remisiones a otros temas y los apartes con
   contenido, etiquetados `\textbf{OJO.-}` (advertencia conceptual) o `\textbf{NOTA.-}` (precisión, aplicación, dato de actualidad, conexión).
