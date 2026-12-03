@@ -1941,6 +1941,24 @@
     "bloques": 4,
     "grado": "Completo"
    }
+  ],
+  "3.B.41": [
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Criterio de BHAGWATI y RAMASWAMI (1963): el instrumento más próximo a la distorsión. Presentación gráfica, sin ecuaciones destacadas",
+    "epigrafes": "Arancel Aduanero Común: ¿por qué el instrumento central apenas se utiliza? | Economía arancelaria: ¿qué revela lo que la Unión no cobra? | Criterio: ¿dónde está la distorsión y dónde actúa el instrumento? | Jurisdicción: ¿y si la distorsión está fuera?",
+    "bloques": 0,
+    "grado": "Gráfico"
+   },
+   {
+    "familia": "Coordinación internacional (juego de cooperación)",
+    "area": "Comercio internacional",
+    "forma": "BAGWELL y STAIGER (1999): externalidad de relación real de intercambio en el plano de aranceles. Presentación gráfica, sin ecuaciones destacadas",
+    "epigrafes": "Externo: ¿qué le hace a su socio el arancel de un país grande?",
+    "bloques": 0,
+    "grado": "Gráfico"
+   }
   ]
  },
  "por_familia": {
@@ -2245,7 +2263,8 @@
    "3.B.5"
   ],
   "Arancel en equilibrio parcial / arancel óptimo": [
-   "3.B.7"
+   "3.B.7",
+   "3.B.41"
   ],
   "Modelo de gravedad": [
    "3.B.10",
@@ -2301,7 +2320,8 @@
   ],
   "Coordinación internacional (juego de cooperación)": [
    "3.B.19",
-   "3.B.16"
+   "3.B.16",
+   "3.B.41"
   ],
   "Estructura temporal: expectativas y hábitat": [
    "3.B.24"
