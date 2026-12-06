@@ -12,6 +12,7 @@ window.PantallaEditor = (() => {
   const CODIGO = /^[34]\.[AB]\.\d+$/;
 
   let raiz = null;                 // #editor
+  let barra = null;                // buscador y nota nueva (barra.js)
   let pestanas = [];               // códigos de los temas abiertos, en orden
   let activa = null;               // el que está a la vista
   const estados = new Map();       // código → estado del tema; sigue aquí al cerrar su pestaña (los cambios de prueba no se pierden)
@@ -244,13 +245,53 @@ window.PantallaEditor = (() => {
         e.pagina.querySelector('.ed-cm').innerHTML = aviso;
         return;
       }
-      if (!e.doc) {
-        e.doc = new window.LatexHTML.Documento(tema.texto, { base: `/datos/${window.Datos.ruta(tema.ruta)}`, notas: notasInfo }).render();
-        e.original = { antes: e.doc.antes, final: e.doc.cola + e.doc.despues };
-      }
+      if (!e.doc) crearDoc(e, tema);
       presentar(e);
     })();
     return e.abriendo;
+  }
+
+  function crearDoc(e, tema) {
+    e.doc = new window.LatexHTML.Documento(tema.texto, { base: `/datos/${window.Datos.ruta(tema.ruta)}`, notas: notasInfo }).render();
+    e.original = { antes: e.doc.antes, final: e.doc.cola + e.doc.despues };
+  }
+
+  /** Abre un tema en su pestaña (la crea si no está). opciones.modificaciones: llevar a «Modificaciones a realizar» */
+  function abrirTema(codigo, opciones) {
+    if (!pestanas.includes(codigo)) pestanas.push(codigo);
+    const e = activar(codigo);
+    pedirDatos(e);
+    if (opciones && opciones.modificaciones && e.doc) requestAnimationFrame(() => irAModificaciones(e));
+  }
+
+  function irAModificaciones(e) {
+    const k = e.doc.bloques.findIndex((b) => /^\s*\\modificaciones\s*\{/.test(b.src.replace(/^(\s*%[^\n]*\n)*/, '')));
+    if (k >= 0) irA(e, k);
+  }
+
+  /** Nota nueva (barra.js): al final de \modificaciones{…} del tema, como «Nueva nota» del panel. En memoria: cambio de prueba */
+  async function anadirNota(codigo, texto, origen) {
+    const I = await window.Modulos.cargar('main/extension/inferencia.js');
+    const e = estado(codigo);
+    const [tema] = await Promise.all([pedirDatos(e), cargarKatex(), cargarNotas()]);
+    if (!tema) return { ok: false, aviso: `No encuentro el tema ${codigo} en la carpeta TCEE.` };
+    if (!e.doc) crearDoc(e, tema);
+    sincronizarYa(e);   // lo escrito en «LaTeX» pasa al documento, que es el que manda (también tras cambios en «Limpio»)
+    const actual = e.doc.texto();
+    const ins = I.insercion(actual, I.lineaNota(texto, origen));
+    const nuevo = actual.slice(0, ins.desde) + ins.insertar + actual.slice(ins.hasta);
+    e.doc.cargar(nuevo);
+    if (e.cm) e.cm.ponerTexto(nuevo);
+    e.doc.render();
+    e.hojaVieja = false;
+    if (e.pagina) {
+      pintarIndice(e);
+      pintarLeyenda(e);
+      pintarEstado(e);
+      if (e.modo === 'limpio' && e.hojaPintada) pintarHoja(e, true); else e.hojaPintada = false;
+    }
+    marcarSucio(e);
+    return { ok: true, aviso: `Nota añadida a ${codigo}${origen ? ` (desde ${origen})` : ''}, de prueba.` };
   }
 
   function presentar(e) {
@@ -699,9 +740,13 @@ window.PantallaEditor = (() => {
   function montar() {
     raiz.innerHTML = `<div class="ed-pestanas">
         <a class="ed-a-temas" href="#temas" title="Volver a Temas (los temas abiertos siguen aquí)"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Temas</a>
+        <div class="ed-herramientas"></div>
         <div class="ed-tiras" role="tablist" aria-label="Temas abiertos"></div>
       </div>
       <div class="ed-paginas"></div>`;
+    barra = window.BarraEditor.crear(raiz.querySelector('.ed-herramientas'), {
+      abrir: abrirTema, activo: () => activa, abiertos: () => pestanas.slice(), anadirNota,
+    });
     raiz.addEventListener('click', clic);
     raiz.addEventListener('mousedown', (ev) => { if (ev.button === 1 && ev.target.closest && ev.target.closest('.ed-pestana')) ev.preventDefault(); });
     raiz.addEventListener('auxclick', (ev) => {
@@ -789,6 +834,8 @@ window.PantallaEditor = (() => {
     const e = estados.get(activa);
     if (!e) return false;
     const cmd = ev.metaKey && !ev.ctrlKey;
+    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'p' || ev.key === 'P')) { barra.buscar(); return true; }
+    if (cmd && !ev.altKey && ev.shiftKey && (ev.key === 'n' || ev.key === 'N')) { barra.nota(); return true; }
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === '1' || ev.key === '2')) { cambiarModo(e, MODOS[Number(ev.key) - 1][0]); return true; }
     if (cmd && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(e); return true; }
     if (ev.ctrlKey && !ev.metaKey && ev.key === 'Tab') { saltar(ev.shiftKey ? -1 : 1); return true; }

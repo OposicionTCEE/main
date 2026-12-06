@@ -15,7 +15,6 @@
     editor: 'Editor',
   };
   const PENDIENTES = {
-    calendario: 'el calendario de vueltas',
     cante: 'grabar y transcribir el cante',
     test: 'los test',
     idiomas: 'los idiomas',
@@ -36,6 +35,7 @@
     const enEditor = seccion === 'editor';
     document.body.classList.toggle('en-editor', enEditor);
     if (enEditor) { pantalla = window.PantallaEditor; window.PantallaEditor.mostrar(editor, params); return; }
+    if (seccion === 'calendario') { pantalla = window.PantallaCalendario; window.PantallaCalendario.mostrar(principal, params); return; }
     if (seccion === 'temas') {
       window.App.temas = location.hash || '#temas';
       pantalla = window.PantallaTemas;

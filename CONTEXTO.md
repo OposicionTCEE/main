@@ -73,6 +73,12 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   Versión 0.4 (6/12/2026): en *LaTeX*, fórmulas (KaTeX) e imágenes dibujadas como en *Limpio*, con su LaTeX a la vista al poner el
   cursor; el índice con su propia barra (`APP.md` §8). El usuario creía que así *Revisar* sobraría: no, porque KaTeX no es LaTeX ni
   enseña páginas, cabecera, tamaño real de las figuras o errores; *Revisar* pasará al panel *PDF* del editor.
+  Versión 0.5 (6/12/2026): en *LaTeX*, órdenes de estructura en carmesí y negrita con una línea de aire (el usuario pidió rojo; se usó
+  carmesí porque el rojo es *Tus notas*, y él eligió carmesí y negrita), títulos en negrita (cursiva en `\paragraph`), `\textbf` y
+  `\textit` dibujados, pliegues (apartados, entornos, `\puntosclave`, `\modificaciones`); en la barra de pestañas, buscador de temas
+  (⌘P) y nota nueva (⌘⇧N); en Temas, pulsar otra vez el tema de la ficha la cierra.
+  **Calendario** (6/12/2026, segunda pantalla, elegida por el usuario): solo para verlo, con la lógica y los datos del panel
+  (`APP.md` §11); crear y ajustar calendarios sigue en VS Code hasta que la app guarde.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 

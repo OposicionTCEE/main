@@ -42,6 +42,43 @@ window.EditorLatex = (() => {
   }
 
   const ENTORNOS_MATES = /^(equation|align|alignat|flalign|gather|multline|eqnarray|displaymath)\*?$/;
+  // estructura del tema: títulos (con su nivel) y órdenes de bloque (con cuántos argumentos llevan)
+  const NIVEL_TIT = { section: 1, anexo: 1, subsection: 2, subsubsection: 3, paragraph: 4 };
+  const ARGS_BLOQUE = { puntosclave: 1, modificaciones: 1, imagenfit: 3, imagenfithorizontal: 3, eqblock: 2, clearpage: 0, newpage: 0,
+    pagebreak: 0, maketitle: 0, changebox: 0, tableofcontents: 0, MyBibliography: 0 };
+  const LISTA_BLOQUE = Object.keys(ARGS_BLOQUE).join('|');
+  // entornos que no se pliegan: los de dentro de las fórmulas
+  const ENTORNOS_SIN_PLIEGUE = /^(aligned|alignedat|array|cases|[pbBvV]?matrix|smallmatrix|gathered|split|subarray|document)$/;
+
+  /** Tras una orden (en p, justo después de su nombre): *, [opcional] y n argumentos {…}; devuelve dónde acaba, o -1 */
+  function finArgumentos(t, p, n) {
+    const { cierre, cierreCorchete } = window.LatexHTML;
+    if (t[p] === '*') p++;
+    let q = p;
+    while (q < t.length && (t[q] === ' ' || t[q] === '\t')) q++;
+    if (t[q] === '[') { const c = cierreCorchete(t, q); if (c < 0) return -1; p = c + 1; }
+    for (let k = 0; k < n; k++) {
+      while (p < t.length && /\s/.test(t[p])) p++;
+      if (t[p] !== '{') return -1;
+      const c = cierre(t, p);
+      if (c < 0) return -1;
+      p = c + 1;
+    }
+    return p;
+  }
+
+  /** Dónde está el \end{env} que cierra el \begin{env} de antes de p (contando los anidados), o -1 */
+  function finEntornoEn(t, p, env) {
+    const rx = new RegExp(`\\\\(begin|end)\\s*\\{${env.replace(/\*/g, '\\*')}\\}`, 'g');
+    rx.lastIndex = p;
+    let prof = 1;
+    let m;
+    while ((m = rx.exec(t))) {
+      if (m[1] === 'begin') prof++;
+      else if (--prof === 0) return m.index;
+    }
+    return -1;
+  }
   const esLetra = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 
   /** Dónde se cierra una fórmula $…$ que empieza en p (el primer $ sin barra delante), o -1 si antes hay una línea en blanco */
@@ -214,6 +251,10 @@ window.EditorLatex = (() => {
     return { from: i, to: viejo.length - j, insert: nuevo.slice(i, nuevo.length - j) };
   }
 
+  let cacheTexto = { doc: null, t: '' };
+  /** El texto entero de esta versión del documento (se calcula una vez y lo comparten notas, fórmulas, aire y pliegues) */
+  const textoDe = (doc) => (doc === cacheTexto.doc ? cacheTexto.t : (cacheTexto = { doc, t: doc.toString() }).t);
+
   function colorear(ta) {
     ta.previousElementSibling.innerHTML = `${window.LatexHTML.resaltar(ta.value, false)}\n`;
   }
@@ -257,7 +298,7 @@ window.EditorLatex = (() => {
     }
 
     const calcular = (st) => {
-      const notas = buscarNotas(st.doc.toString());
+      const notas = buscarNotas(textoDe(st.doc));
       const b = new RangeSetBuilder();
       notas.forEach((n, k) => b.add(n.desde, n.hasta, Decoration.replace({ widget: new Llamada(k + 1) })));
       return { notas, decos: b.finish() };
@@ -292,9 +333,13 @@ window.EditorLatex = (() => {
         if (!est || !vista.scrollDOM.clientWidth) return null;
         const base = vista.scrollDOM.getBoundingClientRect().top - vista.scrollDOM.scrollTop;
         const vp = vista.viewport;
+        const plegados = CM.foldedRanges(vista.state);
         const lista = [];
         est.notas.forEach((n, k) => {
           if (n.hasta < vp.from || n.desde > vp.to) return;
+          let oculta = false;
+          plegados.between(n.desde, n.hasta, (a, b) => { if (a <= n.desde && b >= n.hasta) { oculta = true; return false; } return undefined; });
+          if (oculta) return;
           const c = vista.coordsAtPos(n.desde, 1);
           const y = (c ? c.top : vista.documentTop + vista.lineBlockAt(n.desde).top) - base;
           lista.push({ k, n, y });
@@ -475,7 +520,7 @@ window.EditorLatex = (() => {
     }
 
     const escanear = (st) => {
-      const t = st.doc.toString();
+      const t = textoDe(st.doc);
       const k = t.indexOf('\\begin{document}');
       const items = buscarMates(t, k < 0 ? 0 : k + 16);
       const notas = st.field(campoNotas, false);   // con las notas en el margen, sus fórmulas se ven allí
@@ -523,11 +568,97 @@ window.EditorLatex = (() => {
     sitio.classList.toggle('sin-margen', !conMargen);
 
     // ------------------------------------------------ colores: títulos en negrita, notas de color con su color
-    const decoTitulos = new MatchDecorator({ regexp: /\\(section|subsection|subsubsection|paragraph|anexo)\*?(?![A-Za-z])/g, decoration: Decoration.mark({ class: 'cm-tit' }) });
-    const titulos = ViewPlugin.fromClass(class {
-      constructor(v) { this.decorations = decoTitulos.createDeco(v); }
-      update(u) { this.decorations = decoTitulos.updateDeco(u, this.decorations); }
+    // títulos y órdenes de bloque en carmesí y negrita; el título, en negrita (en cursiva en \paragraph);
+    // lo de dentro de \textbf, \textit, \emph y \underline, como se verá
+    const RX_ESTILO = new RegExp(`\\\\(section|subsection|subsubsection|paragraph|anexo|${LISTA_BLOQUE}|textbf|textit|emph|underline)(?![A-Za-z])`, 'g');
+    const MARCAS = {};
+    for (const c of ['cm-estructura', 'cm-tit-negrita', 'cm-tit-cursiva', 'cm-negrita', 'cm-cursiva', 'cm-subrayado']) MARCAS[c] = Decoration.mark({ class: c });
+    const estilos = ViewPlugin.fromClass(class {
+      constructor(v) { this.decorations = this.calcular(v); }
+      update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.calcular(u.view); }
+      calcular(vista) {
+        const st = vista.state;
+        const { cierre, cierreCorchete } = window.LatexHTML;
+        const marcas = new Map();
+        for (const { from, to } of vista.visibleRanges) {
+          const ini = Math.max(0, from - 2000);
+          const texto = st.sliceDoc(ini, Math.min(st.doc.length, to + 500));
+          RX_ESTILO.lastIndex = 0;
+          let m;
+          while ((m = RX_ESTILO.exec(texto))) {
+            if (enComentario(texto, m.index)) continue;
+            const orden = m[1];
+            const a = ini + m.index;
+            let p = m.index + m[0].length;
+            if (NIVEL_TIT[orden] || orden in ARGS_BLOQUE) {
+              marcas.set(`${a}:o`, [a, a + m[0].length, 'cm-estructura']);
+              if (!NIVEL_TIT[orden]) continue;
+              if (texto[p] === '*') { marcas.set(`${a}:o`, [a, a + m[0].length + 1, 'cm-estructura']); p++; }
+              p = blanco(texto, p);
+              if (texto[p] === '[') { const c = cierreCorchete(texto, p); if (c < 0) continue; p = blanco(texto, c + 1); }
+              if (texto[p] !== '{') continue;
+              const c = cierre(texto, p);
+              if (c > p + 1) marcas.set(`${ini + p + 1}:t`, [ini + p + 1, ini + c, orden === 'paragraph' ? 'cm-tit-cursiva' : 'cm-tit-negrita']);
+              continue;
+            }
+            p = blanco(texto, p);
+            if (texto[p] !== '{') continue;
+            const c = cierre(texto, p);
+            if (c < 0 || c <= p + 1) continue;
+            const cls = orden === 'textbf' ? 'cm-negrita' : orden === 'underline' ? 'cm-subrayado' : 'cm-cursiva';
+            marcas.set(`${ini + p + 1}:${cls}`, [ini + p + 1, ini + c, cls]);
+          }
+        }
+        const lista = [...marcas.values()].sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+        const b = new RangeSetBuilder();
+        for (const [d, h, cls] of lista) b.add(d, h, MARCAS[cls]);
+        return b.finish();
+      }
     }, { decorations: (v) => v.decorations });
+
+    // una línea de aire antes y después de títulos y órdenes de bloque, solo a la vista (si en el fichero no hay ya una línea en blanco)
+    class Aire extends WidgetType {
+      eq() { return true; }
+      toDOM() { const d = document.createElement('div'); d.className = 'cm-aire'; d.setAttribute('aria-hidden', 'true'); return d; }
+      get estimatedHeight() { return 21; }
+      ignoreEvent() { return true; }
+    }
+    const AIRE_ANTES = Decoration.widget({ widget: new Aire(), block: true, side: -1 });
+    const AIRE_DESPUES = Decoration.widget({ widget: new Aire(), block: true, side: 1 });
+    const RX_LINEA_BLOQUE = new RegExp(`^[ \\t]*\\\\(section|subsection|subsubsection|paragraph|anexo|${LISTA_BLOQUE})(?![A-Za-z])`, 'gm');
+    const calcularAire = (st) => {
+      const doc = st.doc;
+      const t = textoDe(doc);
+      const b = new RangeSetBuilder();
+      const k = t.indexOf('\\begin{document}');
+      if (k < 0) return b.finish();
+      const vacia = (n) => n < 1 || n > doc.lines || !doc.line(n).text.trim();
+      // donde empieza un pliegue no va aire: el pliegue queda a continuación del título
+      const plegados = new Set();
+      CM.foldedRanges(st).between(k, doc.length, (a) => { plegados.add(a); });
+      let conAireDespues = -1;
+      RX_LINEA_BLOQUE.lastIndex = k;
+      let m;
+      while ((m = RX_LINEA_BLOQUE.exec(t))) {
+        const orden = m[1];
+        const nombreFin = m.index + m[0].length;
+        const n = NIVEL_TIT[orden] ? 1 : ARGS_BLOQUE[orden];
+        const fin = n ? finArgumentos(t, nombreFin, n) : nombreFin;
+        const l1 = doc.lineAt(m.index);
+        let l2 = doc.lineAt(Math.max(nombreFin, fin));
+        while (l2.number < doc.lines && /^\s*\\label\{/.test(doc.line(l2.number + 1).text)) l2 = doc.line(l2.number + 1);   // su \label va con él
+        if (!vacia(l1.number - 1) && conAireDespues !== l1.number - 1) b.add(l1.from, l1.from, AIRE_ANTES);
+        if (!vacia(l2.number + 1) && !plegados.has(l2.to)) { b.add(l2.to, l2.to, AIRE_DESPUES); conAireDespues = l2.number; }
+        RX_LINEA_BLOQUE.lastIndex = Math.max(RX_LINEA_BLOQUE.lastIndex, l2.to);
+      }
+      return b.finish();
+    };
+    const cambiaPliegue = (tr) => tr.effects.some((e) => e.is(CM.foldEffect) || e.is(CM.unfoldEffect));
+    const campoAire = StateField.define({
+      create: (st) => calcularAire(st),
+      update: (v, tr) => (tr.docChanged || cambiaPliegue(tr) ? calcularAire(tr.state) : v),
+      provide: (f) => EditorView.decorations.from(f),
+    });
 
     const colores = ViewPlugin.fromClass(class {
       constructor(v) { this.decorations = this.calcular(v); }
@@ -565,10 +696,51 @@ window.EditorLatex = (() => {
       if (st.doc !== cacheDoc) { cacheDoc = st.doc; cacheRango = rangoPreambulo(st.doc.sliceString(0, Math.min(st.doc.length, 250000))); }
       return cacheRango;
     };
+    const RX_TIT_LINEA = /^[ \t]*\\(section|subsection|subsubsection|paragraph|anexo)\*?(?![A-Za-z])/;
+    const RX_FIN_APARTADO = /^[ \t]*\\(section|subsection|subsubsection|paragraph|anexo|MyBibliography)(?![A-Za-z])|\\end\{document\}/gm;
+    const RX_PLIEGUE_EN = /\\begin\s*\{([^}]+)\}|\\(puntosclave|modificaciones|footnote)(?![A-Za-z])/g;
     const plegable = CM.foldService.of((st, desde, hasta) => {
-      if (desde > 250000) return null;
-      const r = preambulo(st);
-      return r && r.from >= desde && r.from <= hasta ? r : null;
+      if (desde < 250000) {
+        const r = preambulo(st);
+        if (r && r.from >= desde && r.from <= hasta) return r;
+      }
+      const linea = st.doc.sliceString(desde, hasta);
+      const t = textoDe(st.doc);
+      // un apartado: hasta el siguiente del mismo nivel o superior
+      const mt = RX_TIT_LINEA.exec(linea);
+      if (mt) {
+        const nivel = NIVEL_TIT[mt[1]];
+        RX_FIN_APARTADO.lastIndex = hasta;
+        let fin = t.length;
+        let m;
+        while ((m = RX_FIN_APARTADO.exec(t))) {
+          const n = m[1] ? (m[1] === 'MyBibliography' ? 1 : NIVEL_TIT[m[1]]) : 0;
+          if (n <= nivel && !enComentario(t, m.index + m[0].indexOf('\\'))) { fin = m.index; break; }
+        }
+        let p = fin;
+        while (p > hasta && /\s/.test(t[p - 1])) p--;
+        return p > hasta ? { from: hasta, to: p } : null;
+      }
+      // un entorno, \puntosclave{…}, \modificaciones{…} o una nota al pie en línea
+      RX_PLIEGUE_EN.lastIndex = 0;
+      let m;
+      while ((m = RX_PLIEGUE_EN.exec(linea))) {
+        if (enComentario(linea, m.index)) break;
+        const abs = desde + m.index;
+        if (m[1]) {
+          const env = m[1].trim();
+          if (ENTORNOS_SIN_PLIEGUE.test(env)) continue;
+          const fin = finEntornoEn(t, abs + m[0].length, env);
+          if (fin > hasta) return { from: hasta, to: fin };
+          continue;
+        }
+        if (m[2] === 'footnote' && st.field(campoNotas, false)) continue;   // en el margen ya va recogida
+        const a = abs + m[0].length;
+        if (t[a] !== '{') continue;
+        const c = window.LatexHTML.cierre(t, a);
+        if (c > hasta) return { from: a + 1, to: c };
+      }
+      return null;
     });
 
     // ------------------------------------------------ teclas
@@ -602,7 +774,7 @@ window.EditorLatex = (() => {
       '.cm-gutters': { marginLeft: 'auto', paddingLeft: '18px', backgroundColor: 'transparent', border: 'none', color: 'var(--gris-claro)' },
       '.cm-lineNumbers .cm-gutterElement': { minWidth: '4ch', padding: '0 6px 0 0', fontSize: '11px', fontVariantNumeric: 'tabular-nums' },
       '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--gris)' },
-      '.cm-foldGutter .cm-gutterElement': { width: '16px', padding: '0 4px 0 2px', color: 'var(--gris)', cursor: 'pointer' },
+      '.cm-foldGutter .cm-gutterElement': { width: '16px', padding: '0 2px', cursor: 'pointer' },
       '.cm-cursor, .cm-dropCursor': { borderLeft: '1.5px solid var(--tinta)' },
       '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'var(--cm-seleccion)' },
       '.cm-selectionBackground': { backgroundColor: 'var(--cm-seleccion-fuera)' },
@@ -625,7 +797,17 @@ window.EditorLatex = (() => {
     let silencio = false;   // cambios hechos desde fuera (ponerTexto, reiniciar): no cuentan como escritos aquí
     const extensiones = () => [
       CM.lineNumbers(),
-      CM.foldGutter(),
+      CM.foldGutter({
+        markerDOM(abierto) {
+          const s = document.createElement('span');
+          s.className = `cm-marca-pliegue${abierto ? '' : ' cerrado'}`;
+          s.innerHTML = abierto
+            ? '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            : '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4.5 3l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          s.title = abierto ? 'Plegar' : 'Desplegar';
+          return s;
+        },
+      }),
       CM.highlightActiveLineGutter(),
       CM.history(),
       CM.drawSelection(),
@@ -642,20 +824,25 @@ window.EditorLatex = (() => {
       CM.indentUnit.of('    '),
       plegable,
       CM.codeFolding({
-        preparePlaceholder: (st, r) => st.doc.lineAt(r.to).number - st.doc.lineAt(r.from).number,
-        placeholderDOM(vista, alPulsar, lineas) {
+        preparePlaceholder: (st, r) => {
+          const pre = preambulo(st);
+          return { lineas: st.doc.lineAt(r.to).number - st.doc.lineAt(r.from).number, preambulo: !!pre && pre.from === r.from && pre.to === r.to };
+        },
+        placeholderDOM(vista, alPulsar, info) {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'cm-pliegue';
-          b.textContent = `Preámbulo plegado (${lineas} líneas)`;
-          b.title = 'Pulsa para verlo';
+          b.className = info.preambulo ? 'cm-pliegue' : 'cm-pliegue cm-pliegue-corto';
+          b.textContent = info.preambulo ? `Preámbulo plegado (${info.lineas} líneas)`
+            : `⋯${info.lineas > 0 ? ` ${info.lineas} ${info.lineas === 1 ? 'línea' : 'líneas'}` : ''}`;
+          b.title = 'Pulsa para desplegar';
           b.onclick = alPulsar;
           return b;
         },
       }),
       compartimento.of(conMargen ? notasEnMargen : []),
       campoMates,
-      titulos,
+      campoAire,
+      estilos,
       colores,
       tema,
       keymap.of([

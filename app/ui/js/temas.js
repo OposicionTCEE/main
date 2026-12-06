@@ -191,6 +191,7 @@ window.PantallaTemas = (() => {
 
   // ---------------------------------------------------------------- uso
   function abrir(codigo, desdeEstante) {
+    if (seleccion === codigo) { cerrar(); return; }   // pulsar otra vez el mismo tema cierra su ficha
     seleccion = codigo;
     pintarFicha();
     if (desdeEstante) {
@@ -307,5 +308,5 @@ window.PantallaTemas = (() => {
     pintarFicha();
   }
 
-  return { mostrar, tecla };
+  return { mostrar, tecla, color };
 })();

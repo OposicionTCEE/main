@@ -85,24 +85,59 @@ const { crear } = require('./servidor');
       }, A);
       comprobar(indice.zonaAbajo <= indice.leyendaArriba + 1, `la barra del índice no debe pasar por debajo de «Notas de color»: ${JSON.stringify(indice)}`);
 
+      // estructura: órdenes de título y de bloque en carmesí y negrita, aire alrededor, títulos en negrita
+      const arriba = await p.evaluate((a) => {
+        const o = document.querySelector(`${a} .cm-estructura`);
+        return { orden: !!o && Number(getComputedStyle(o).fontWeight) >= 600, aire: document.querySelectorAll(`${a} .cm-aire`).length };
+      }, A);
+      comprobar(arriba.orden && arriba.aire > 0, `las órdenes de bloque deben ir en carmesí y negrita, con aire: ${JSON.stringify(arriba)}`);
+      comprobar(await bajarHasta(`${A} .cm-tit-negrita`), 'el texto de un título debe ir en negrita');
+      comprobar(await bajarHasta(`${A} .cm-negrita, ${A} .cm-cursiva`), 'lo de dentro de \\textbf y \\textit debe verse en negrita o cursiva');
+      // plegar un apartado desde su flecha (sale al pasar por los números de línea)
+      await bajarHasta(`${A} .cm-tit-negrita`);
+      await p.hover(`${A} .cm-gutters`);
+      await p.locator(`${A} .cm-marca-pliegue:not(.cerrado)`).first().click();
+      await p.waitForTimeout(200);
+      comprobar(await p.evaluate((a) => !!document.querySelector(`${a} .cm-pliegue-corto`), A), 'la flecha debe plegar el apartado');
+      await foto('editor-latex-plegado');
+      await p.click(`${A} .cm-pliegue-corto`);
+      await p.waitForTimeout(150);
+
       // una nota del margen con fórmulas se ve dibujada
       comprobar(await bajarHasta(`${A} .cm-nota.con-vista .katex`), 'una nota del margen con fórmulas debe verse dibujada');
 
       // fórmulas dibujadas: al pulsar una sale su LaTeX y, al irse de ella, vuelve a verse dibujada
       comprobar(await bajarHasta(`${A} .cm-mates-linea .katex`), 'en «LaTeX» las fórmulas deben verse dibujadas');
-      const contar = () => p.evaluate((a) => document.querySelectorAll(`${a} .cm-mates-linea`).length, A);
-      const antesF = await contar();
-      await p.click(`${A} .cm-mates-linea`);
+      // se cuentan las fórmulas dibujadas de la línea de la fórmula pulsada (con la vista de CodeMirror: no depende del desplazamiento)
+      const enSuLinea = () => p.evaluate((a) => {
+        const v = window.CM.EditorView.findFromDOM(document.querySelector(`${a} .cm-editor`));
+        return [...document.querySelectorAll(`${a} .cm-mates-linea`)].filter((el) => v.state.doc.lineAt(v.posAtDOM(el)).number === window.__lineaFormula).length;
+      }, A);
+      await p.evaluate((a) => {   // la fórmula más cerca del centro de la vista
+        const sc = document.querySelector(`${a} .cm-scroller`).getBoundingClientRect();
+        const medio = (sc.top + sc.bottom) / 2;
+        const f = [...document.querySelectorAll(`${a} .cm-mates-linea`)]
+          .sort((x, y) => Math.abs(x.getBoundingClientRect().top - medio) - Math.abs(y.getBoundingClientRect().top - medio))[0];
+        f.setAttribute('data-prueba', '1');
+        const v = window.CM.EditorView.findFromDOM(document.querySelector(`${a} .cm-editor`));
+        window.__lineaFormula = v.state.doc.lineAt(v.posAtDOM(f)).number;
+      }, A);
+      const antesF = await enSuLinea();
+      await p.click(`${A} .cm-mates-linea[data-prueba]`);
       await p.waitForTimeout(150);
       const alPulsar = await p.evaluate((a) => {
-        const nodo = document.getSelection().focusNode;
-        const linea = nodo && (nodo.nodeType === 1 ? nodo : nodo.parentElement).closest('.cm-line');
-        return { dolar: !!linea && linea.textContent.includes('$'), n: document.querySelectorAll(`${a} .cm-mates-linea`).length };
+        const v = window.CM.EditorView.findFromDOM(document.querySelector(`${a} .cm-editor`));
+        const linea = v.state.doc.lineAt(v.state.selection.main.head);
+        return { suLinea: linea.number === window.__lineaFormula, dolar: linea.text.includes('$') };
       }, A);
-      comprobar(alPulsar.dolar && alPulsar.n === antesF - 1, `al pulsar una fórmula debe verse su LaTeX: ${JSON.stringify({ antesF, ...alPulsar })}`);
-      await p.locator(`${A} .cm-line:not(:has(.cm-mates)):not(:has(.cm-figura)):not(:has(.cm-llamada))`).first().click({ position: { x: 5, y: 5 } });
+      const nAlPulsar = await enSuLinea();
+      comprobar(alPulsar.suLinea && alPulsar.dolar && nAlPulsar === antesF - 1, `al pulsar una fórmula debe verse su LaTeX: ${JSON.stringify({ antesF, nAlPulsar, ...alPulsar })}`);
+      // se sale de ella con el teclado: al principio de la línea y dos líneas más arriba
+      await p.keyboard.press('Home');
+      await p.keyboard.press('ArrowUp');
+      await p.keyboard.press('ArrowUp');
       await p.waitForTimeout(150);
-      comprobar(await contar() === antesF, 'al salir de la fórmula debe volver a verse dibujada');
+      comprobar(await enSuLinea() === antesF, 'al salir de la fórmula debe volver a verse dibujada');
 
       // de bloque: mientras se escribe, el dibujo debajo
       if (await bajarHasta(`${A} .cm-mates-bloque`)) {
@@ -185,8 +220,11 @@ const { crear } = require('./servidor');
       }), A);
       comprobar(!tras.editando && tras.cambiados === 1 && /1 cambio de prueba/.test(tras.estado) && tras.negrita, `en «Limpio», después de escribir y Esc: ${JSON.stringify(tras)}`);
 
-      // otra pestaña
-      await p.evaluate((c) => { location.hash = `#editor?tema=${c}`; }, otro);
+      // otra pestaña, desde el buscador de la barra (⌘P)
+      await p.keyboard.press('Meta+p');
+      await p.keyboard.type(otro.replace(/\./g, ''));
+      await p.waitForSelector('.ed-resultado', { timeout: 30000 });
+      await p.keyboard.press('Enter');
       await p.waitForSelector(`.ed.activa[data-codigo="${otro}"] .ed-hoja .ed-bloque`, { timeout: 30000, state: 'attached' });
       await p.waitForTimeout(300);
       await foto('editor-pestanas');
@@ -197,6 +235,17 @@ const { crear } = require('./servidor');
         titulo: !!document.querySelector('.ed-pestana.activa .ed-p-titulo'),
       }));
       comprobar(dos.pestanas.length === 2 && dos.activa === otro && dos.direccion.includes(`pestanas=${tema},${otro}`) && dos.titulo, `al abrir otro tema: ${JSON.stringify(dos)}`);
+      // nota nueva (⌘⇧N): con el código de otro tema en el texto, va a ese tema
+      await p.keyboard.press('Meta+Shift+n');
+      await p.waitForSelector('.ed-notap:not([hidden])');
+      await p.keyboard.type(`Revisar esto en el ${tema.replace(/\./g, '')}`);
+      await p.waitForTimeout(500);
+      await foto('editor-nota');
+      await p.keyboard.press('Meta+Enter');
+      await p.waitForSelector('.ed-notap-hecho:not([hidden])', { timeout: 15000 });
+      comprobar((await p.textContent('.ed-notap-hecho')).includes(tema), `la nota debe ir al tema cuyo código lleva: ${await p.textContent('.ed-notap-hecho')}`);
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(100);
       await p.keyboard.press('Control+Tab');
       await p.waitForTimeout(200);
       const vuelta = await p.evaluate((a) => ({
@@ -204,7 +253,7 @@ const { crear } = require('./servidor');
         estado: document.querySelector(`${a} .ed-estado`).innerText,
         sucia: document.querySelector('.ed-pestana.activa').classList.contains('sucia'),
       }), A);
-      comprobar(vuelta.activa === tema && /1 cambio/.test(vuelta.estado) && vuelta.sucia, `⌃Tab vuelve al primer tema con sus cambios: ${JSON.stringify(vuelta)}`);
+      comprobar(vuelta.activa === tema && /2 cambios/.test(vuelta.estado) && vuelta.sucia, `⌃Tab vuelve al primer tema con sus cambios (el párrafo y la nota): ${JSON.stringify(vuelta)}`);
 
       // «LaTeX» con el PDF al lado: no cabe el margen y las notas al pie vuelven a su sitio
       await p.keyboard.press('Meta+2');
@@ -246,6 +295,13 @@ const { crear } = require('./servidor');
       await p.click('.ed-a-temas');
       await p.waitForSelector('.lomo');
       comprobar(await p.evaluate(() => !document.body.classList.contains('en-editor')), 'al volver, sale del editor');
+      // en Temas, pulsar otra vez el tema de la ficha abierta la cierra
+      await p.locator('.lomo').first().click();
+      await p.waitForTimeout(150);
+      const conFicha = await p.evaluate(() => !!document.querySelector('.ficha'));
+      await p.locator('.lomo').first().click();
+      await p.waitForTimeout(150);
+      comprobar(conFicha && !(await p.evaluate(() => !!document.querySelector('.ficha'))), 'pulsar otra vez el mismo tema debe cerrar su ficha');
     }
     await ctx.close();
   }

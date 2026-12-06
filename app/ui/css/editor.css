@@ -11,6 +11,7 @@
   --n-blue: #1c7ed6; --n-blue-texto: #1864ab; --n-blue-fondo: rgba(28, 126, 214, 0.08);
   --n-orange: #f08c00; --n-orange-texto: #a85f00; --n-orange-fondo: rgba(240, 140, 0, 0.11);
   --r-cmd: #3451b2; --r-ent: #7048e8; --r-mat: #2b7a3d;
+  --r-tit: #b0123c;   /* títulos y órdenes de bloque: carmesí, en negrita (distinto del rojo de «Tus notas») */
   /* LaTeX: selección y búsquedas */
   --cm-seleccion: rgba(47, 93, 168, 0.2); --cm-seleccion-fuera: rgba(108, 111, 117, 0.16); --cm-coincide: rgba(47, 93, 168, 0.1);
   --cm-busca: rgba(255, 212, 59, 0.42); --cm-busca-actual: rgba(240, 140, 0, 0.4);
@@ -22,6 +23,7 @@
     --n-blue: #4dabf7; --n-blue-texto: #74c0fc; --n-blue-fondo: rgba(77, 171, 247, 0.13);
     --n-orange: #ffa94d; --n-orange-texto: #ffc078; --n-orange-fondo: rgba(255, 169, 77, 0.13);
     --r-cmd: #91a7ff; --r-ent: #b197fc; --r-mat: #8ce99a;
+    --r-tit: #ff5f7e;
     --cm-seleccion: rgba(120, 160, 230, 0.3); --cm-seleccion-fuera: rgba(156, 159, 165, 0.2); --cm-coincide: rgba(120, 160, 230, 0.14);
     --cm-busca: rgba(255, 212, 59, 0.26); --cm-busca-actual: rgba(255, 169, 77, 0.36);
   }
@@ -57,12 +59,141 @@ body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr
 
 /* ---------------------------------------------------------------- pestañas (primer nivel) */
 .ed-pestanas {
+  position: relative;
+  z-index: 20;   /* lo que se despliega (resultados, nota) va por encima del tema */
   display: flex;
   min-width: 0;
   height: 36px;
   background: var(--realce);
   box-shadow: inset 0 -1px 0 var(--linea);   /* la pestaña activa la tapa: sigue en su tema */
 }
+
+/* buscador de temas y nota nueva, a la izquierda de las pestañas */
+.ed-herramientas { display: flex; flex: none; align-items: center; gap: 4px; padding: 0 8px 0 10px; border-right: 1px solid var(--linea); }
+.ed-buscador { position: relative; display: flex; align-items: center; }
+.ed-buscador-lupa { position: absolute; left: 8px; display: grid; color: var(--gris); pointer-events: none; }
+.ed-buscar {
+  width: 216px;
+  height: 25px;
+  padding: 0 38px 0 26px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 12.5px var(--sans);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ed-buscar::placeholder { color: var(--gris); }
+.ed-buscar::-webkit-search-cancel-button { display: none; }
+.ed-buscar:focus { outline: none; border-color: var(--acento); }
+.ed-buscador-atajo { position: absolute; right: 7px; color: var(--gris-claro); font: 11px var(--sans); pointer-events: none; }
+.ed-buscar:focus ~ .ed-buscador-atajo { visibility: hidden; }
+.ed-resultados {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 460px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  background: var(--papel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+.ed-resultados[hidden] { display: none; }
+.ed-resultado {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ed-resultado[aria-selected="true"] { background: var(--realce); }
+.ed-resultado-codigo { color: var(--gris); font-variant-numeric: tabular-nums; }
+.ed-resultado-titulo { overflow: hidden; color: var(--tinta); white-space: nowrap; text-overflow: ellipsis; }
+.ed-resultado-abierto { color: var(--gris-claro); font-size: 11.5px; }
+.ed-resultados-vacio { margin: 8px 9px; color: var(--gris); font-size: 12.5px; }
+
+.ed-nota-sitio { position: relative; }
+.ed-boton-nota { display: grid; place-items: center; width: 30px; height: 25px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--gris); cursor: pointer; }
+.ed-boton-nota:hover, .ed-boton-nota[aria-expanded="true"] { background: var(--papel); color: var(--tinta); }
+.ed-notap {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: -60px;
+  width: 400px;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16);
+}
+.ed-notap[hidden] { display: none; }
+.ed-notap-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ed-notap-titulo { margin: 0; font: 600 13px var(--sans); }
+.ed-notap-cerrar { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--gris); cursor: pointer; }
+.ed-notap-cerrar:hover { background: var(--realce); color: var(--tinta); }
+.ed-notap-texto {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  padding: 7px 9px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tinta);
+  font: 13px/1.45 var(--sans);
+  resize: vertical;
+}
+.ed-notap-texto:focus, .ed-notap-otro:focus { outline: none; border-color: var(--acento); }
+.ed-notap-etq { margin: 10px 0 5px; color: var(--gris); font-size: 12px; }
+.ed-notap-destinos { display: flex; flex-direction: column; gap: 2px; }
+.ed-notap-destino {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tinta);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ed-notap-destino:hover { background: var(--realce); }
+.ed-notap-destino[aria-checked="true"] { background: var(--realce); box-shadow: inset 2px 0 0 var(--acento); }
+.ed-notap-cod { color: var(--gris); font-variant-numeric: tabular-nums; }
+.ed-notap-tit { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ed-notap-motivo { color: var(--gris-claro); font-size: 11px; }
+.ed-notap-ninguno { margin: 2px 8px; color: var(--gris); font-size: 12px; }
+.ed-notap-otro {
+  width: 100%;
+  height: 25px;
+  margin-top: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tinta);
+  font: 12.5px var(--sans);
+}
+.ed-notap-desde { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--tinta); font-size: 12.5px; }
+.ed-notap-desde[hidden] { display: none; }
+.ed-notap-pie { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.ed-notap-pie kbd { color: var(--gris-claro); font: 11px var(--sans); }
+.ed-notap-anadir { padding: 4px 12px; border: 0; border-radius: 7px; background: var(--acento); color: #fff; font: 600 12.5px var(--sans); cursor: pointer; }
+.ed-notap-anadir:disabled { background: var(--linea); color: var(--gris); cursor: default; }
+.ed-notap-aviso { margin: 9px 0 0; color: var(--gris); font-size: 11.5px; line-height: 1.4; }
+.ed-notap-hecho { margin: 9px 0 0; padding: 7px 9px; border-radius: 7px; background: var(--realce); color: var(--tinta); font-size: 12.5px; }
+.ed-notap-hecho[hidden] { display: none; }
+.ed-notap-ver { margin-left: 4px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: var(--acento); font: inherit; font-weight: 600; cursor: pointer; }
+.ed-notap-ver:hover { background: var(--papel); }
 .ed-a-temas {
   display: flex;
   flex: none;
@@ -437,7 +568,21 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .ed-cm { position: relative; --cm-medida: 700px; --cm-hueco: 350px; }
 .ed-cm.sin-margen { --cm-hueco: 28px; }   /* sin sitio para el margen: las notas al pie, en su sitio */
 .ed-cm > .ed-cargando, .ed-cm > .ed-aviso { margin: 40px 56px; }
-.ed-cm .cm-content .cm-tit, .ed-cm .cm-content .cm-tit * { color: var(--tinta); font-weight: 700; }
+/* estructura: títulos y órdenes de bloque en carmesí y negrita; el título, en negrita (en cursiva en \paragraph) */
+.ed-cm .cm-content .cm-estructura, .ed-cm .cm-content .cm-estructura * { color: var(--r-tit); font-weight: 700; }
+.ed-cm .cm-content .cm-tit-negrita { font-weight: 700; color: var(--tinta); }
+.ed-cm .cm-content .cm-tit-cursiva { font-style: italic; color: var(--tinta); }
+/* lo de dentro de \textbf, \textit, \emph y \underline, como se verá */
+.ed-cm .cm-content .cm-negrita { font-weight: 700; }
+.ed-cm .cm-content .cm-cursiva { font-style: italic; }
+.ed-cm .cm-content .cm-subrayado { text-decoration: underline; text-underline-offset: 2px; }
+/* una línea de aire antes y después de títulos y órdenes de bloque (solo a la vista) */
+.ed-cm .cm-aire { height: 21px; }
+/* pliegues: la flecha sale al pasar por los números de línea (la de lo plegado, siempre) */
+.ed-cm .cm-marca-pliegue { display: inline-grid; place-items: center; width: 14px; height: 21px; color: var(--gris); opacity: 0; transition: opacity 0.12s; }
+.ed-cm .cm-gutters:hover .cm-marca-pliegue, .ed-cm .cm-marca-pliegue.cerrado { opacity: 1; }
+.ed-cm .cm-marca-pliegue:hover { color: var(--tinta); }
+@media (prefers-reduced-motion: reduce) { .ed-cm .cm-marca-pliegue { transition: none; } }
 .ed-cm .cm-content .cm-nc { border-radius: 2px; background: var(--nf); }
 .ed-cm .cm-content .cm-nc, .ed-cm .cm-content .cm-nc *, .ed-cm .cm-content .cm-nc-orden, .ed-cm .cm-content .cm-nc-orden * { color: var(--nc); }
 .ed-cm .cm-pliegue {
@@ -451,6 +596,7 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
   cursor: pointer;
 }
 .ed-cm .cm-pliegue:hover { border-style: solid; color: var(--tinta); }
+.ed-cm .cm-pliegue-corto { margin: 0 3px; padding: 0 7px; border-style: solid; border-color: var(--linea); background: var(--realce); font-variant-numeric: tabular-nums; }
 
 /* fórmulas dibujadas (como en «Limpio») hasta que el cursor las toca; las de bloque, mientras se escriben, con el dibujo debajo */
 .ed-cm .cm-mates { white-space: normal; cursor: text; }

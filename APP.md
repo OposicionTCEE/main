@@ -41,8 +41,11 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/latexcm.js` | Modo *LaTeX* del editor sobre CodeMirror: el fichero entero editable, con las notas al pie en el margen (§8). |
 | `app/ui/lib/codemirror/` | CodeMirror 6 en un solo fichero (`codemirror.js`, deja lo que usa la app en `window.CM`), la receta para fabricarlo (`entrada.js`) y sus licencias (§8). |
 | `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor: pestañas, *Limpio* y *LaTeX* (§8). |
+| `app/ui/js/barra.js` | Barra de pestañas del editor: buscador de temas (⌘P) y nota nueva (⌘⇧N) (§8). |
+| `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): solo admiten `require('./otro')`. |
+| `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario, de momento solo para verlo (§11). |
 | `app/ui/js/app.js` | Navegación por secciones (en la dirección: `#temas?ej=3&parte=A` o `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, para que ⌘R vuelva al mismo sitio) y teclas de la pantalla activa. |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js` | Servidor que imita el esquema; capturas en claro y oscuro con comprobaciones (Temas y editor). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js` | Servidor que imita el esquema; capturas en claro y oscuro con comprobaciones (Temas, editor y Calendario). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -117,18 +120,19 @@ ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerra
 
 - Filtros: ejercicio (3.º o 4.º) y parte (A, B o ambas), guardados en la dirección; búsqueda al escribir, sin distinguir acentos (⌘F o /).
 - Estante por bloques (en el 4.º ejercicio, por parte y en gris) y lista: código, título, páginas del cuerpo y estado de compilación.
-- Ficha al pulsar un tema: bloque, ejercicio, cuerpo y compilación, con el botón *Abrir en el editor*. Esc la cierra; ↑↓ recorren
-  la lista. Doble clic en un lomo o una fila: abre el tema en el editor.
+- Ficha al pulsar un tema: bloque, ejercicio, cuerpo y compilación, con el botón *Abrir en el editor*. Pulsar otra vez el mismo
+  tema, o Esc, la cierra; ↑↓ recorren la lista. Doble clic en un lomo o una fila: abre el tema en el editor.
 - Datos: las carpetas `X.Y.N` de `temario/Ejercicio-*/Parte-*/`, los primeros 48 KB de cada `main.tex`, `.build/estado`,
   `.build/cuerpo` y `main/config/bloques.json`.
-- Secciones aún vacías (Calendario, Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
+- Secciones aún vacías (Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
 
-## 8. Editor (v0.4, fase visual: no guarda)
+## 8. Editor (v0.5, fase visual: no guarda)
 
 Para que el usuario vea cómo sería escribir los temas en la app. v0.2 (6/12/2026): la primera versión, con tres modos. v0.3
 (6/12/2026), con lo que pidió al verla: *LaTeX* editable de corrido, como en VS Code, con las notas al pie a la derecha y también
 editables; fuera *Con marcas*; varios temas abiertos en pestañas, con la barra de cada tema debajo, en segundo nivel. v0.4
-(6/12/2026): en *LaTeX*, fórmulas e imágenes dibujadas como en *Limpio*; el índice con su propia barra de desplazamiento.
+(6/12/2026): en *LaTeX*, fórmulas e imágenes dibujadas como en *Limpio*; el índice con su propia barra de desplazamiento. v0.5
+(6/12/2026): estructura resaltada, negrita y cursiva a la vista, pliegues, buscador de temas y nota nueva en la barra de pestañas.
 **No guarda nada**: se puede escribir para probar; lo cambiado vive en memoria mientras la app está abierta (también si se cierra la
 pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuenta los cambios de prueba y tiene *Deshacer*; ⌘S lo recuerda.
 
@@ -139,6 +143,13 @@ pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuent
   La dirección guarda las pestañas (`#editor?tema=3.A.13&pestanas=3.B.15,3.A.13`) para que ⌘R las vuelva a abrir. Cada pestaña tiene
   su página entera (índice, barra y texto); las de detrás se ocultan sin destruirse (`visibility: hidden`) y, al volver, todo sigue
   donde estaba. ⌘W lo recoge la página antes que el menú *Ventana › Cerrar*: en el editor cierra la pestaña, no la ventana.
+- **Buscador y nota nueva** (`barra.js`, a la izquierda de las pestañas). El buscador (⌘P) encuentra un tema por su código
+  (`3B15`, `3.b.15`, `b15`) o por palabras del título, sin distinguir acentos, y lo abre en una pestaña sin volver a Temas (↑↓ e
+  Intro; Esc lo vacía). La nota nueva (⌘⇧N, icono de nota) hace lo mismo que *Nueva nota* del panel, con sus funciones
+  (`inferencia.js`): propone el tema de destino (el código escrito en la nota, palabras del título, el tema abierto y los recientes;
+  *Otro tema* busca cualquiera), pregunta si viene del tema abierto y añade `\textbf{NOTA (fecha, desde X):} texto` al final de
+  `\modificaciones{…}` del destino. Como el editor no guarda, es un cambio de prueba de ese tema (punto en su pestaña, *Deshacer*);
+  *Ver* abre el tema en *Modificaciones a realizar*.
 - **Barra de cada tema** (segundo nivel): *Limpio* (⌘1) o *LaTeX* (⌘2), los cambios de prueba con *Deshacer*, y *PDF* (⌥⌘E),
   *Compilar* y *Claude* (estos dos avisan de que llegarán cuando el editor guarde). El modo es de cada pestaña y los temas nuevos se
   abren con el último elegido. Al cambiar de modo se sigue viendo el mismo sitio: el mismo bloque arriba y, dentro de él, la misma
@@ -181,6 +192,16 @@ pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuent
   cabecera, tamaño real de las figuras, errores) sigue necesitando el PDF; *Revisar* pasará al panel *PDF*, sincronizado.
 - **Índice**: solo se desplazan la cabecera del tema y el índice (`.ed-lado-scroll`); *Notas de color* queda fija debajo, fuera de
   la zona con barra.
+- **Estructura en *LaTeX*** (v0.5, a petición del usuario): `\section`, `\subsection`, `\subsubsection`, `\paragraph` y `\anexo`, y las
+  órdenes de bloque (`\puntosclave`, `\modificaciones`, `\clearpage`, `\newpage`, `\maketitle`, `\changebox`, `\imagenfit`, `\eqblock`…)
+  van en carmesí y negrita (`--r-tit`; carmesí y no rojo, que en los temas es el color de *Tus notas*); el texto del título, en negrita
+  (en cursiva en `\paragraph`). Llevan una línea de aire antes y después, solo a la vista (si en el fichero ya hay una línea en blanco,
+  no se añade; un `\label` justo debajo va con el título). Lo de dentro de `\textbf`, `\textit`, `\emph` y `\underline` se ve en
+  negrita, cursiva o subrayado; esas órdenes siguen en el azul de las demás, para que el carmesí señale solo la estructura.
+- **Pliegues en *LaTeX*** (v0.5): además del preámbulo, se pliegan los apartados (hasta el siguiente del mismo nivel o superior), los
+  entornos de varias líneas (`specialblock`, `cita`, listas, tablas…; no los de dentro de las fórmulas), `\puntosclave{…}`,
+  `\modificaciones{…}` y las notas al pie cuando van en el texto. La flecha sale al pasar por los números de línea (la de lo plegado se
+  ve siempre); lo plegado queda como «⋯ N líneas», que se pulsa para desplegar.
 - **PDF al lado** (botón *PDF*, ⌥⌘E): el `.build/main.pdf` del tema en un marco con el visor de WebKit, sin sincronizar todavía (eso
   será traer *Revisar*: `REVISAR.md`).
 - Rendimiento medido en Chromium: 3.B.15 (427 bloques) se abre en ~0,5 s y 3.B.20 (1.309 bloques, ~800 fórmulas) en ~1 s; pasar
@@ -206,14 +227,41 @@ debajo de *Notas de color*, nota del margen con fórmulas dibujada, fórmula dib
 a dibujarse, dibujo debajo de una fórmula de bloque al pulsarla, imagen cargada bajo su `\imagenfit`, escribir de corrido, escribir en una
 nota del margen, ⌘Z y ⌘⇧Z en ella, Esc; de vuelta en *Limpio*, lo escrito (también en la nota), sin LaTeX a la vista y *Deshacer*;
 abrir un bloque en *Limpio*; segunda pestaña (dirección, ⌃Tab, los cambios siguen en la primera); *LaTeX* con el PDF al lado (sin
-margen); índice en *LaTeX*; cerrar con el aspa y con ⌘W; ⌘R con dos pestañas y vuelta a Temas. Las figuras que no estén en la carpeta
-de prueba salen en la consola como 404.
+margen); índice en *LaTeX*; cerrar con el aspa y con ⌘W; ⌘R con dos pestañas y vuelta a Temas. Desde la v0.5, también: órdenes de
+estructura en negrita con aire, títulos en negrita, `\textbf`/`\textit` dibujados, plegar un apartado, abrir la segunda pestaña con el
+buscador (⌘P), una nota nueva (⌘⇧N) que va al tema cuyo código lleva, y la ficha de Temas que se cierra al pulsar otra vez el mismo
+tema. Las figuras que no estén en la carpeta de prueba salen en la consola como 404. La carpeta de prueba necesita también
+`main/extension/*.js` (el buscador y la nota usan `inferencia.js`).
+`node main/app/pruebas/ver_calendario.js <carpeta TCEE> <carpeta de capturas> [AAAA-MM]`: el Calendario con los calendarios de la
+carpeta `progreso` (rejilla, temas de cada día, semana, cambiar de mes, elegir un día y abrir su tema en el editor).
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
 
 - El usuario prueba la app y dice qué ve y qué quiere cambiar; cada pantalla nueva se construye igual (solo lectura).
-- Editor: lo que diga el usuario al probar la v0.4 (pestañas, *LaTeX* de corrido con las notas en el margen y las fórmulas e imágenes
-  dibujadas) y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
-- Pantallas que faltan: Calendario, Cante, Test, Idiomas y Relaciones.
+- Editor: lo que diga el usuario al probar la v0.5 (estructura, pliegues, buscador y nota) y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
+- Calendario: lo que diga al verlo; crear calendarios y los ajustes del día a día (librar, mover el cante, traer temas…) cuando la
+  app guarde (las mismas funciones de `calendario.js`, que ya carga).
+- Pantallas que faltan: Cante, Test, Idiomas y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
+
+## 11. Calendario (v0.1, solo para verlo)
+
+La segunda pantalla migrada (6/12/2026; la propuso el usuario: la usa a diario y desde ella se abre el tema del día). Enseña lo mismo
+que la pestaña Calendario del Panel Oposición porque usa su misma lógica y sus mismos datos:
+- **Lógica**: `main/extension/calendario.js` (reparto de los temas entre los días, `CALENDARIO.md` §6) y `progreso.js` (el tiempo
+  que le falta a cada tema, que pesa en el reparto), cargados tal cual con `modulos.js`. Lo que en el panel hace `calendarioPanel.js`
+  (que usa `fs`) está copiado en `calendario.js` de la app: la vista (días, tipos y estado de cada semana) y los errores de test por tema.
+- **Datos**: `progreso/calendarios/*.json`, `progreso/equipos/*.json` (tu ritmo), `progreso/test/*.json` con `test/preguntas.json`
+  (preguntas falladas), `main/config/programa_<n>.json` (etiquetas) y el `main.tex` y `.build/estado` de los temas de las semanas a
+  la vista (para su tiempo restante). El calendario que se ve es el elegido en la dirección o el más reciente; si hay varios, un
+  desplegable (el activo de VS Code está en su memoria interna y la app no lo ve).
+- **Vista**: rejilla del mes de lunes a domingo; cada día de estudio con sus temas (código, etiqueta breve y, si el tema se reparte
+  entre días, el porcentaje de ese día) con el color de su bloque, como en Temas; días de cante con sus temas; días libres y
+  librados; semanas alternas con un fondo distinto, la semana elegida resaltada y las trabajadas (cante pasado) atenuadas; hoy en el
+  color de acento. Al lado, la semana elegida (bloque, cante, estado y sus temas en orden con el tiempo que les falta, cada uno abre el
+  tema en el editor) y el día elegido (sus temas y partes). ‹ › y ← → cambian de mes, *Hoy* vuelve; Esc deja de elegir el día.
+  Dirección: `#calendario?mes=2026-12&dia=2026-12-07`.
+- **Lo que aún no hace**: crear o borrar calendarios, librar días, estudiar en el día libre, mover el cante, cambiar el orden o
+  traer y mover temas. Los botones del día están y avisan de que eso sigue en VS Code hasta que la app guarde.
+- Medido en Chromium con el calendario real (18 semanas): ~1 s en abrirse.

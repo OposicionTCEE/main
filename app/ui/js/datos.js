@@ -45,7 +45,14 @@ window.Datos = (() => {
    * estado: 'ok' | 'error' | null (sin compilar); cuerpo: páginas del cuerpo en la última compilación o null.
    * bloques: los de config/bloques.json por ejercicio (solo existe el 3.º).
    */
-  async function temario() {
+  let temarioLeido = null;
+  /** El temario (ver leerTemario), leído una sola vez: lo comparten la pantalla Temas y el buscador del editor */
+  function temario() {
+    if (!temarioLeido) temarioLeido = leerTemario().then((d) => { if (!d) temarioLeido = null; return d; });
+    return temarioLeido;
+  }
+
+  async function leerTemario() {
     const config = await json('main/config/bloques.json');
     const temas = [];
     for (const [ejercicio, parte] of PARTES) {
