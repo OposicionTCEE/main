@@ -19,8 +19,8 @@ Arquitectura del prototipo 0.1:
   Usa el WebKit del sistema (el de Safari): no lleva un navegador dentro.
 - **Pantallas web sin compilación** (`app/ui/`: HTML, CSS y JavaScript): la app las lee de la carpeta cada vez que se abre, así que
   un cambio visual no obliga a reinstalar.
-- **Base pendiente de confirmar** (6/12/2026): en el planteamiento el usuario marcó **Electron** (la base de VS Code), antes de que
-  apareciera la opción Swift; el prototipo 0.1 usa Swift. Electron reaprovecha tal cual más código del panel (el que usa Node: ficheros,
+- **Base: Swift, por ahora** (decisión provisional del usuario, 6/12/2026). En el planteamiento había marcado **Electron** (la base
+  de VS Code) antes de que apareciera la opción Swift; Electron queda como alternativa. Electron reaprovecha tal cual más código del panel (el que usa Node: ficheros,
   procesos), pero lleva dentro un Chromium entero (más memoria y unos 100 MB de descarga). Las pantallas de `app/ui/` sirven igual
   en las dos bases: cambiar de base solo cambia la envoltura. Otras opciones vistas: Tauri (pide Rust y su cadena de compilación en el
   Mac) y SwiftUI puro (cada cambio visual obliga a recompilar).

@@ -90,7 +90,7 @@ Historia del proyecto, decisiones tomadas y tareas pendientes: `main/CONTEXTO.md
 ## App TCEE (en construcción: fase visual)
 App propia que sustituirá a VS Code y al panel (decisión del 6/12/2026): pantallas web sin compilación en `main/app/ui/`, que la app lee de
 la carpeta cada vez que se abre (⌘R recarga), dentro de una envoltura nativa de macOS en Swift (`main/app/mac/TCEE.swift`, AppKit + WKWebView).
-La base está sin confirmar: el usuario marcó Electron en el planteamiento antes de conocer la opción Swift (`main/CONTEXTO.md`, Pendiente).
+Base: Swift, por ahora (decisión provisional del usuario, 6/12/2026); Electron queda como alternativa (`main/CONTEXTO.md`).
 De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code. Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
 Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
