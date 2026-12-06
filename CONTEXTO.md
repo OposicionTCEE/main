@@ -85,6 +85,14 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   Code (`scripts/autoria.sh`, `AUTORIA.md`): antes de cada acción de Claude se guarda lo pendiente a nombre del usuario y después lo de
   Claude a nombre de Claude. Punto de partida (tras el commit 87ead33 de `temario`, 14/10/2026 14:07, cuando llegó el programa al Mac): empiezan como Claude 3.A.30, 3.A.31, 3.B.15, 3.B.17, 3.B.33, 3.B.34, 3.B.35 y
   4.B.12, 4.B.15–4.B.25; el resto, como el usuario.
+- **Autoría automática** (6/12/2026, panel v0.58; `AUTORIA.md`): con varias sesiones de Claude a la vez sobre el mismo temario, el sistema
+  anterior ponía a nombre del usuario cambios de Claude (el 27/11, `471cc4f53`: 100 líneas quitadas del 3.A.39 con una orden; `0d0439f1f`: la
+  subsección de KEYNES del 3.A.38; un agente lo contaba como «decimoctava reincidencia») y podía llevarse cambios del usuario a nombre de
+  Claude. Causa: el gancho «antes» guardaba como del usuario todo lo pendiente, y los guardados compartían el índice de git sin turnos
+  (`index.lock`), con fallos silenciosos. No era cosa de reglas para los agentes. Ahora: firmas (gancho y panel), fotos de cada herramienta de
+  Claude, presunción para lo no firmado, turnos y guardados con la versión exacta; bloqueo de `git commit` a mano en el temario. Decisión del
+  usuario: todo automático, sin órdenes que el agente tenga que recordar; se enciende al instalar el panel 0.58 y se apaga en Ajustes. Lo ya
+  guardado mal no se corrige (no se reescribe la historia).
 - **Anexos con estructura** (18/10/2026): un `\anexo` hace de `\section` (título del mismo tamaño; dentro, los tres niveles inferiores),
   páginas I-1, I-2…, índice propio justo debajo de la introducción del anexo y solo si hay apartados; en el índice inicial, solo el
   nombre. Solo a futuro: los anexos ya escritos con títulos en negrita no se convierten ahora. El código va en el bloque «Anexos» del

@@ -30,7 +30,10 @@ La carpeta raíz (`TCEE/`) contiene:
   nunca se pierde información, pero lo repetido se fusiona (§8.4); pasada de síntesis cuando el usuario da el tema por acabado (§8.6).
 - Antes de modificar varios temas a la vez, enseñar al usuario qué se va a cambiar y esperar su visto bueno.
 - Para sincronizar con GitHub (main + temario): `bash main/scripts/sincronizar_todo.sh` desde la carpeta TCEE.
-- Autoría de los cambios (quién cambió qué y cuándo) en git, automática con un hook de Claude Code: `main/AUTORIA.md` y `GUIA_TEMAS.md` §8.7.
+- Autoría de los cambios (quién cambió qué y cuándo) en git, automática: el gancho de Claude Code (`scripts/autoria.sh`) y el panel (v0.58)
+  firman cada versión y la guardan a nombre de quien la escribió, aunque haya varias sesiones a la vez. Con ella activa, **nunca `git commit`
+  a mano en el temario** (el gancho lo bloquea); si no lo bloquea, manda el sistema anterior. Desde la nube, `autoria.sh firmar <ficheros>`.
+  Todo en `main/AUTORIA.md` y `GUIA_TEMAS.md` §8.7.
   Claude solo modifica el texto de los temas con sus herramientas de edición, no reescribe la historia de git ni sube nada.
 - Para ver o deshacer cambios antiguos de un tema: `main/HISTORIAL.md`.
   Si informa de un conflicto en un tema, resolverlo mostrando al usuario las dos versiones del fragmento y dejando que elija.
@@ -57,6 +60,9 @@ Atajos en `.tex`: ⌘B/⌘I (`tcee.negrita`/`tcee.cursiva`, envuelven o desenvue
 Notas al pie contraíbles (`notas.js`, ⌘⌥N; se contraen al abrir): las notas van en varias líneas (`\footnote{%` ⏎ contenido ⏎ `}`; el % se pone y quita solo);
 `scripts/notas_pie.js` reescribe las antiguas sin cambiar el PDF. El preámbulo (de la línea tras `\documentclass` a «% --- Datos del tema ---»; no desde `\documentclass`, donde manda el tramo de LaTeX Workshop) también se pliega al abrir (`activarPreambulo`, ajuste `tcee.preambuloContraidoAlAbrir`). Reglas en `main/NOTAS.md`.
 Edición simultánea (`fusion.js`, `activarFusion` en `extension.js`): si Claude cambia un `.tex` mientras el usuario tiene cambios sin guardar, el panel combina las dos versiones justo antes de guardar (fusión a tres bandas, como `git merge-file`); si tocaron las mismas líneas, deja la del usuario y, debajo, la del disco comentada, con un aviso para elegir. Con `files.saveConflictResolution` en `TCEE.code-workspace`, VS Code ya no pregunta «Comparar / Sobrescribir». La base solo se toma del disco cuando el editor coincide con él (nunca de `isDirty`, que llega desfasado tras guardar). Registro en *Salida › Panel TCEE: fusión*; ajuste `tcee.fusionAlGuardar`. Reglas en `main/EDICION_SIMULTANEA.md`.
+Autoría (`autoria.js`, v0.58): firma lo que el usuario guarda, crea, renombra o borra en VS Code dentro del temario (`temario/.git/autoria/usuario.tsv`,
+con una marca justo antes de escribir) y deja en `temario/.git/autoria/modo` si manda la autoría automática (ajuste *Autoría automática*); el resto,
+en `scripts/autoria.sh`. Reglas y pruebas: `main/AUTORIA.md`.
 Escritura (`escritura.js`, reglas en `main/ESCRITURA.md`): ⌘B/⌘I/⌃H salen del grupo o quitan la orden; ⌘⌥U mayúsculas; `$` automático; `\color` → `\textcolor{}{}`;
 `\hl{}` (paquete soul); ⌃C rodea de color; ⌘⌥K y la acción «Atajos» muestran los atajos;
 `\lnum`/`\la` + Intro → lista; Intro en una lista añade `\item`; `\cita` → `\begin{cita}[Autor][Año][Obra]` (entorno definido en todos los temas). Paleta en `config/colores.json`. **Para Claude**: qué significa cada color en un tema

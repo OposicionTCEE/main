@@ -64,6 +64,7 @@ const SECCIONES = [
   ] },
   { titulo: 'Al guardar', entradas: [
     { tipo: 'siNo', clave: 'fusionAlGuardar', titulo: 'Combinar tus cambios con los de Claude (fusión al guardar)' },
+    { tipo: 'siNo', clave: 'autoriaAutomatica', titulo: 'Autoría automática: cada cambio del temario a nombre de quien lo hizo' },
   ] },
 ];
 

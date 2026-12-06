@@ -348,19 +348,23 @@ usuario apruebe. No es un recorte: no se quita nada que no esté en otro sitio. 
 
 ### 8.7. Autoría de los cambios (git)
 
-Quién hizo cada cambio de un tema, y cuándo, queda registrado en git sin hacer nada a mano (`main/AUTORIA.md`). En el Mac, un hook de
-Claude Code guarda **antes** de cada acción de Claude lo que haya pendiente en el temario, a nombre del usuario, y **después** lo que
-Claude acaba de cambiar, a nombre de Claude. «Sincronizar» guarda el resto a nombre del usuario. Para que eso funcione:
+Quién hizo cada cambio de un tema, y cuándo, queda registrado en git sin hacer nada a mano (`main/AUTORIA.md`). Desde la versión 0.58 del
+panel es **automático**: cada versión de un fichero del temario se firma al escribirse (las de Claude, el gancho de Claude Code, también
+tras una orden de terminal; las del usuario, el panel al guardar en VS Code) y se guarda a nombre de quien la firmó, por turnos, aunque
+haya varias sesiones de Claude a la vez. Para Claude:
 
-- **Claude modifica el texto de los temas solo con sus herramientas de edición** (Edit, Write), nunca con `sed`, `perl` ni scripts:
-  el hook atribuye a Claude el fichero editado con esas herramientas y, tras una orden de terminal, solo lo que cambie en `Img/` y `Code/`
-  (figuras). Si un encargo exige cambiar `.tex` con un script (por ejemplo, el mismo cambio en varios temas), Claude lo guarda él mismo a su
-  nombre nada más terminar el script: `git -C temario add -A` y `git -C temario commit --author="Claude <noreply@anthropic.com>" -m "…"`.
+- **Claude modifica el texto de los temas con sus herramientas de edición** (Edit, Write), no con `sed`, `perl` ni scripts, salvo que el
+  encargo lo exija (por ejemplo, el mismo cambio en varios temas). La autoría de lo que cambie un script también es automática.
+- **Nunca `git commit` a mano en el temario**: el gancho guarda solo y bloquea el intento con un aviso (un commit a mano se llevaría los
+  cambios pendientes de otras sesiones y del usuario). Solo si no lo bloquea y `bash main/scripts/autoria.sh estado` dice
+  `modo=anterior` (Mac sin el panel 0.58, o autoría automática apagada en Ajustes), vale la regla anterior: `AUTORIA.md`, apartado 6.
+- **Desde la nube** (puente con el Mac), tras escribir en el temario: `bash ~/mnt/TCEE/main/scripts/autoria.sh firmar <ficheros>`;
+  ningún `git` de escritura en el temario desde el puente.
 - **Claude no reescribe la historia de git** (`rebase`, `commit --amend`, `reset` de lo ya guardado) **ni sube nada** (`push`): sube el
   usuario con «Sincronizar».
-- Desde la nube, Claude guarda sus cambios a su nombre (`--author="Claude <noreply@anthropic.com>"`).
 - Quién cambió qué se ve en la **Línea de tiempo** de VS Code (barra del Explorador, con el tema abierto) o en el botón **History** del
-  fichero en GitHub. El registro es fiable desde el 14/10/2026 (`main/AUTORIA.md`, «Punto de partida»).
+  fichero en GitHub. El registro es fiable desde el 14/10/2026 (`main/AUTORIA.md`, apartado 1, con la excepción de las sesiones
+  simultáneas hasta la 0.58).
 
 ---
 

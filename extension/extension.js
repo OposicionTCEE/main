@@ -483,6 +483,7 @@ function activate(context) {
   activarPreambulo(context);
   activarEscritura(context);
   activarFusion(context);
+  require('./autoria').activar(context);   // autoría automática del temario: firma lo que guardas (main/AUTORIA.md)
 
   const panelOpo = require('./panelOposicion').crear(context, {
     progreso, textoDe, temaMostrado: () => indice.mostrado,

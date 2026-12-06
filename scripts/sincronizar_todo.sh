@@ -24,22 +24,45 @@ temas_cambiados() {
     | grep -oE '[34]\.[AB]\.[0-9]+' | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
+# Guarda lo pendiente del repositorio en el que se está. En el temario, si la autoría automática está activa (main/AUTORIA.md),
+# lo hace el gancho de autoría: cada cambio a nombre de quien lo hizo y lo que no tiene firma, a tu nombre («Cambios del …»).
+# Devuelve 1 si no se pudo (y lo apunta como error).
+guardar_locales() {
+  local nombre="$1" r=10
+  if [ "$nombre" = temario ]; then
+    bash "$MAIN_DIR/scripts/autoria.sh" barrer "$FECHA" 2>/dev/null; r=$?
+    [ $r -eq 0 ] && return 0
+    if [ $r -ne 10 ]; then
+      errores+=("$nombre"); detalles+=("$nombre: no se pudieron guardar los cambios pendientes (había una sesión de Claude guardando); vuelve a sincronizar en un momento")
+      return 1
+    fi
+  fi
+  if [ -n "$(git status --porcelain)" ]; then
+    local cuales; cuales="$(temas_cambiados)"
+    git add -A
+    git commit -q -m "Cambios del $FECHA${cuales:+ ($cuales)}" || true
+  fi
+  return 0
+}
+
 sincronizar() {
   local dir="$1" nombre="$2"
   [ -d "$dir/.git" ] || return 0
   cd "$dir" || return 0
 
   # 1) Guardar los cambios locales
-  if [ -n "$(git status --porcelain)" ]; then
-    local cuales; cuales="$(temas_cambiados)"
-    git add -A
-    git commit -q -m "Cambios del $FECHA${cuales:+ ($cuales)}" || true
-  fi
+  guardar_locales "$nombre" || return 0
 
   # 2) Traer lo que haya en GitHub y colocar lo tuyo encima
   local antes; antes="$(git rev-parse HEAD 2>/dev/null)"
   local salida
-  if ! salida="$(git pull -q --rebase origin "$(git rev-parse --abbrev-ref HEAD)" 2>&1)"; then
+  salida="$(git pull -q --rebase origin "$(git rev-parse --abbrev-ref HEAD)" 2>&1)"; local r=$?
+  if [ $r -ne 0 ] && [ ! -d .git/rebase-merge ] && [ ! -d .git/rebase-apply ] && [ -n "$(git status --porcelain)" ]; then
+    # una sesión de Claude cambió algo justo entre el guardado y la descarga: se guarda otra vez y se reintenta
+    guardar_locales "$nombre" || return 0
+    salida="$(git pull -q --rebase origin "$(git rev-parse --abbrev-ref HEAD)" 2>&1)"; r=$?
+  fi
+  if [ $r -ne 0 ]; then
     if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
       git rebase --abort 2>/dev/null
       conflictos+=("$nombre")

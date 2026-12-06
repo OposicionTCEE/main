@@ -42,6 +42,7 @@ Ventanita para cambiar los ajustes del Panel TCEE sin tocar ficheros. Código: `
 | `tcee.notasContraidasAlAbrir` | Contraer las notas al pie al abrir un tema (`NOTAS.md`) | sí |
 | `tcee.preambuloContraidoAlAbrir` | Plegar el preámbulo al abrir un tema (`NOTAS.md`) | sí |
 | `tcee.fusionAlGuardar` | Fusión al guardar (`EDICION_SIMULTANEA.md`) | sí |
+| `tcee.autoriaAutomatica` | Autoría automática del temario: el panel firma lo que guardas y el gancho guarda cada cambio a nombre de quien lo hizo (`AUTORIA.md`); apagada, vuelve el sistema anterior (v0.58) | sí |
 
 ## 4. Dónde se abre Claude Code (`claudeCode.js`)
 

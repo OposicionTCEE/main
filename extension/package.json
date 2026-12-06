@@ -2,7 +2,7 @@
   "name": "tcee-panel",
   "displayName": "Panel TCEE",
   "description": "Panel de trabajo para los temas de la oposición TCEE: acciones, tiempo restante, índice, calendario, relaciones y cante.",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "publisher": "oposiciontcee",
   "license": "UNLICENSED",
   "repository": {
@@ -164,6 +164,11 @@
           "type": "boolean",
           "default": true,
           "description": "Fusión al guardar: si Claude cambia un tema (.tex) mientras escribes, sus cambios y los tuyos se combinan al guardar (main/EDICION_SIMULTANEA.md). Al apagarla, VS Code vuelve a preguntar «Comparar / Sobrescribir». Registro en Salida › Panel TCEE: fusión."
+        },
+        "tcee.autoriaAutomatica": {
+          "type": "boolean",
+          "default": true,
+          "description": "Autoría automática del temario (main/AUTORIA.md): el panel firma lo que guardas y el gancho de Claude Code guarda cada cambio a nombre de quien lo hizo, aunque haya varias sesiones de Claude a la vez. Al apagarla vuelve el sistema anterior (lo pendiente al actuar Claude se guarda a tu nombre)."
         }
       }
     },
