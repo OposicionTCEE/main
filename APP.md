@@ -57,13 +57,23 @@ las pantallas usan `fetch('/datos/…')` sin más. Cuando llegue la escritura (e
 
 - **La primera vez y cada vez que cambie `app/mac/`**: tarea *Instalar o actualizar la app TCEE*. El script:
   1. comprueba las herramientas de desarrollo de Apple (`xcode-select -p`; si faltan, abre su instalador);
-  2. fabrica en una carpeta temporal: `swiftc -O -parse-as-library TCEE.swift`, Info.plist rellenado (`plutil -lint`), icono con
+  2. fabrica en una carpeta temporal: `swiftc -O -parse-as-library -target <arm64 o x86_64>-apple-macos12.0 TCEE.swift`, Info.plist rellenado (`plutil -lint`), icono con
      `iconutil` y firma local (`codesign -s -`; sin ella, un Mac con chip de Apple no abre una app recién fabricada);
   3. si estaba abierta, la cierra (`pkill`: no guarda nada); la pone en `/Applications` (o en `~/Applications` si no se puede
      escribir allí), la registra y la abre.
 
-  Todo lo que escribe queda en `app/.instalacion.log` (fuera de git; empieza con la versión de macOS y del compilador): si falla,
-  o para ver los avisos del compilador, Claude lo lee por el puente con el Mac.
+  Todo lo que escribe queda en `app/.instalacion.log` (fuera de git; empieza con la versión de macOS, del compilador y del SDK):
+  si falla, o para ver los avisos del compilador, Claude lo lee por el puente con el Mac.
+- **Si las herramientas de Apple fallan** (pasó en el Mac del usuario el 6/12/2026: macOS 26.5.2, Swift 6.3.2), el script prueba dos arreglos:
+  1. `redefinition of module 'SwiftBridging'`: alguna actualización dejó la definición antigua (`usr/include/swift/module.modulemap`)
+     junto a la actual (`bridging.modulemap`). El script lo explica y, si el usuario responde s, aparta la antigua con `sudo mv`
+     (contraseña del Mac; no se borra nada y el propio script dice cómo deshacerlo). El «unable to load standard library» que sale
+     detrás es, con toda probabilidad, consecuencia de ese choque.
+  2. Si el compilador y el SDK por defecto no casan, prueba con los otros SDK de macOS instalados.
+
+  Si nada de eso sirve, la salida es reinstalar las herramientas de Apple (quitar `/Library/Developer/CommandLineTools` y
+  `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.
+  Prueba del script con herramientas simuladas (cinco casos, en Linux): se hizo el 6/12/2026 al escribir los arreglos.
 - **Cambios en `app/ui/`**: no hace falta reinstalar; basta con reabrir la app o pulsar ⌘R (*Visualización › Recargar*).
 - Inspector web: clic derecho › *Inspeccionar elemento*.
 - Dock: con la app abierta, clic derecho en su icono › *Opciones* › *Mantener en el Dock*.
@@ -77,8 +87,8 @@ WKWebView usa el WebKit del macOS instalado (el de Safari). Mínimo declarado: m
   cuelga lo suyo de `window` (`Datos`, `Latex`, `PantallaTemas`);
 - lo que falte en Safari se calcula en JavaScript (ejemplo: la versión aclarada de los colores de bloque muy oscuros, en `temas.js`).
 
-Swift: el arranque es un `@main` con `@MainActor static func main()` (todo en el hilo principal, como pide AppKit, sin avisos de
-concurrencia en Swift 5 ni en Swift 6); el delegado se mantiene vivo con `withExtendedLifetime` (NSApplication no lo retiene) y la
+Swift: el arranque es un `@main` con `@MainActor static func main()` (todo en el hilo principal, como pide
+AppKit); el delegado se mantiene vivo con `withExtendedLifetime` (NSApplication no lo retiene) y la
 ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerrarla la liberaría dos veces).
 
 ## 6. Diseño

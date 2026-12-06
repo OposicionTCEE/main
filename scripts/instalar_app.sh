@@ -29,7 +29,10 @@ if ! xcode-select -p >/dev/null 2>&1; then
 fi
 SWIFTC="$(xcrun --find swiftc 2>/dev/null)"
 [ -n "$SWIFTC" ] || fallo "Las herramientas de Apple están, pero sin el compilador de Swift (swiftc)."
+TOOLCHAIN="$(cd "$(dirname "$SWIFTC")/../.." && pwd)"      # p. ej. /Library/Developer/CommandLineTools
+SDK="$(xcrun --show-sdk-path 2>/dev/null)"
 echo "Compilador: $SWIFTC ($("$SWIFTC" --version 2>&1 | head -1))"
+echo "SDK: $SDK ($(xcrun --show-sdk-version 2>/dev/null))"
 
 # 2) Fabricarla en una carpeta temporal
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tcee-app.XXXXXX")" || fallo "No se pudo crear una carpeta temporal."
@@ -37,9 +40,89 @@ trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/TCEE.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+# compilar [SDK]: fabrica el programa (para macOS 12 o posterior, como dice Info.plist); los mensajes del compilador
+# salen en pantalla y quedan también en $TMP/errores.txt
+compilar() {
+  local sdk=()
+  [ -n "$1" ] && sdk=(-sdk "$1")
+  "$SWIFTC" -O -parse-as-library -target "$(uname -m)-apple-macos12.0" ${sdk[@]+"${sdk[@]}"} \
+    "$FUENTE/TCEE.swift" -o "$APP/Contents/MacOS/TCEE" > "$TMP/errores.txt" 2>&1
+  local r=$?
+  cat "$TMP/errores.txt"
+  return $r
+}
+
 echo ""
 echo "Fabricando la app…"
-"$SWIFTC" -O -parse-as-library "$FUENTE/TCEE.swift" -o "$APP/Contents/MacOS/TCEE" || fallo "No se pudo fabricar la app (el error está justo encima)."
+LISTO=""
+compilar "" && LISTO=1
+
+# Arreglo 1. Las herramientas de Apple traen la definición de SwiftBridging en swift/bridging.modulemap; algunas
+# actualizaciones dejan atrás la antigua, swift/module.modulemap, y las dos chocan («redefinition of module
+# 'SwiftBridging'»). Con permiso del usuario, la antigua se aparta con otro nombre (no se borra; se puede deshacer).
+VIEJO="$TOOLCHAIN/usr/include/swift/module.modulemap"
+NUEVO="$TOOLCHAIN/usr/include/swift/bridging.modulemap"
+if [ -z "$LISTO" ] && grep -q "redefinition of module 'SwiftBridging'" "$TMP/errores.txt" && [ -f "$VIEJO" ] && [ -f "$NUEVO" ]; then
+  echo ""
+  echo "────────────────────────────────────────────────────────────────────"
+  echo "El fallo no está en la app: las herramientas de desarrollo de Apple de este Mac"
+  echo "tienen dos ficheros que definen lo mismo y chocan entre sí:"
+  echo "  · $VIEJO (del $(stat -f '%Sm' -t '%d/%m/%Y' "$VIEJO" 2>/dev/null))"
+  echo "  · $NUEVO (del $(stat -f '%Sm' -t '%d/%m/%Y' "$NUEVO" 2>/dev/null))"
+  echo "Sobra el primero: las versiones actuales usan el segundo, y alguna actualización dejó el antiguo."
+  echo "Arreglo: cambiarle el nombre al primero. No se borra nada y se puede deshacer."
+  echo "Pide la contraseña de tu Mac (la de entrar en él); al escribirla no se ve nada: es normal."
+  echo ""
+  printf '%s' "¿Lo aparto ahora? Escribe s y pulsa Intro (cualquier otra respuesta: no): "
+  read -r RESPUESTA
+  echo "$RESPUESTA"    # para que la respuesta quede también en el registro
+  if [ "$RESPUESTA" = "s" ] || [ "$RESPUESTA" = "S" ]; then
+    APARTADO="$VIEJO.antiguo-$(date +%Y%m%d-%H%M%S)"
+    if sudo mv "$VIEJO" "$APARTADO"; then
+      echo "Apartado como $APARTADO"
+      echo "(Para deshacerlo: sudo mv \"$APARTADO\" \"$VIEJO\")"
+      echo ""
+      echo "Vuelvo a fabricar la app…"
+      compilar "" && LISTO=1
+    else
+      echo "No se pudo apartar (¿contraseña incorrecta?). No he tocado nada."
+    fi
+  else
+    echo "No he tocado nada."
+  fi
+fi
+
+CHOQUE=""; [ -z "$LISTO" ] && grep -q "redefinition of module 'SwiftBridging'" "$TMP/errores.txt" && CHOQUE=1
+
+# Arreglo 2. Si el compilador y el SDK por defecto no son de la misma versión, se prueba con los otros SDK de macOS instalados
+# (no si sigue el choque del arreglo 1, que falla con todos)
+if [ -z "$LISTO" ] && [ -z "$CHOQUE" ] && [ -n "$SDK" ]; then
+  REAL="$(cd "$SDK" 2>/dev/null && pwd -P)"
+  for OTRO in "$(dirname "$SDK")"/MacOSX*.sdk; do
+    [ -d "$OTRO" ] || continue
+    [ "$(cd "$OTRO" && pwd -P)" = "$REAL" ] && continue      # el de por defecto ya se probó
+    echo ""
+    echo "Pruebo con otro SDK de los instalados: $(basename "$OTRO")…"
+    if compilar "$OTRO"; then LISTO=1; echo "Fabricada con $(basename "$OTRO")."; break; fi
+  done
+fi
+
+if [ -z "$LISTO" ]; then
+  echo ""
+  echo "Diagnóstico (para Claude):"
+  echo "  SDK instalados: $(ls "$(dirname "$SDK")" 2>&1 | tr '\n' ' ')"
+  echo "  $TOOLCHAIN/usr/include/swift:"
+  ls -la "$TOOLCHAIN/usr/include/swift" 2>&1 | sed 's/^/    /'
+  if [ -n "$CHOQUE" ]; then
+    fallo "No se pudo fabricar la app: sigue el choque de las herramientas de Apple. Vuelve a ejecutar la tarea
+   y, cuando pregunte si aparta el fichero antiguo, responde s."
+  fi
+  if grep -qE "unable to load standard library|not supported by the compiler" "$TMP/errores.txt"; then
+    fallo "No se pudo fabricar la app: las herramientas de desarrollo de Apple de este Mac parecen mezcladas
+   (el compilador y el SDK son de versiones distintas). Se arreglan reinstalándolas: díselo a Claude."
+  fi
+  fallo "No se pudo fabricar la app (el error está justo encima)."
+fi
 
 VERSION="$(tr -d '[:space:]' < "$FUENTE/VERSION" 2>/dev/null)"; [ -n "$VERSION" ] || VERSION="0.1.0"
 RAIZ_XML="$(printf '%s' "$TCEE" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')"
