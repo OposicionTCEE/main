@@ -996,5 +996,5 @@ window.LatexHTML = (() => {
     }
   }
 
-  return { Documento, resaltar, partir, sinComentarios, cierre, cierreCorchete, NOTAS, esc };
+  return { Documento, resaltar, partir, sinComentarios, cierre, cierreCorchete, mates, imagen, NOTAS, esc };
 })();

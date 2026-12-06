@@ -1,5 +1,6 @@
 // Capturas del editor con temas reales (claro y oscuro) y comprobaciones de uso: pestañas, «Limpio» (abrir un bloque,
-// escribir, Esc, Deshacer), «LaTeX» (escribir de corrido, notas al pie en el margen, deshacer), PDF, ⌘R y volver a Temas.
+// escribir, Esc, Deshacer), «LaTeX» (escribir de corrido, notas al pie en el margen, fórmulas dibujadas que muestran su LaTeX al
+// pulsarlas, imágenes bajo su \imagenfit, deshacer), índice con su propia barra, PDF, ⌘R y volver a Temas.
 // Uso: node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de salida> [tema] [otro tema]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -28,6 +29,16 @@ const { crear } = require('./servidor');
     p.on('response', (r) => { if (r.status() >= 400) errores.push(`${esquema}: ${r.status()} ${decodeURIComponent(r.url().replace(/^.*\/datos\//, ''))}`); });
     p.on('pageerror', (e) => errores.push(`${esquema}: ${e.message}`));
     const foto = (nombre) => p.screenshot({ path: path.join(salida, `${nombre}${esquema === 'dark' ? '-oscuro' : ''}.png`) });
+    // CodeMirror solo pinta lo que está cerca de la vista: se baja hasta que aparece lo buscado
+    const bajarHasta = async (sel) => {
+      for (let k = 0; k < 120 && !(await p.$(sel)); k++) {
+        await p.evaluate((a) => { document.querySelector(`${a} .cm-scroller`).scrollTop += 700; }, A);
+        await p.waitForTimeout(40);
+      }
+      await p.evaluate((x) => { const el = document.querySelector(x); if (el) el.scrollIntoView({ block: 'center' }); }, sel);
+      await p.waitForTimeout(400);
+      return !!(await p.$(sel));
+    };
     const t0 = Date.now();
     await p.goto(`${base}#editor?tema=${tema}`);
     await p.waitForSelector(`${A} .ed-hoja .ed-bloque`, { timeout: 30000, state: 'attached' });
@@ -42,13 +53,7 @@ const { crear } = require('./servidor');
     const msLatex = Date.now() - t1;
     await p.waitForTimeout(400);
     await foto('editor-latex');
-    // CodeMirror solo pinta lo que está cerca de la vista: se baja hasta la primera nota al pie
-    for (let k = 0; k < 60 && !(await p.$(`${A} .cm-llamada`)); k++) {
-      await p.evaluate((a) => { document.querySelector(`${a} .cm-scroller`).scrollTop += 700; }, A);
-      await p.waitForTimeout(60);
-    }
-    await p.evaluate((a) => { const l = document.querySelector(`${a} .cm-llamada`); if (l) l.scrollIntoView({ block: 'center' }); }, A);
-    await p.waitForTimeout(450);
+    await bajarHasta(`${A} .cm-llamada`);
     await foto('editor-latex-notas');
 
     if (esquema === 'light') {
@@ -73,6 +78,46 @@ const { crear } = require('./servidor');
       comprobar(!latex.footnoteALaVista, 'en «LaTeX», con margen, el \\footnote{…} no debe verse en el texto');
       comprobar(latex.margenALaDerecha && latex.dentroDeLaVentana, 'las notas del margen deben ir a la derecha del texto y caber en la ventana');
       comprobar(latex.numerosDeLinea, 'en «LaTeX» deben verse los números de línea');
+      const indice = await p.evaluate((a) => {
+        const zona = document.querySelector(`${a} .ed-lado-scroll`).getBoundingClientRect();
+        const ley = document.querySelector(`${a} .ed-leyenda`).getBoundingClientRect();
+        return { zonaAbajo: Math.round(zona.bottom), leyendaArriba: Math.round(ley.top) };
+      }, A);
+      comprobar(indice.zonaAbajo <= indice.leyendaArriba + 1, `la barra del índice no debe pasar por debajo de «Notas de color»: ${JSON.stringify(indice)}`);
+
+      // una nota del margen con fórmulas se ve dibujada
+      comprobar(await bajarHasta(`${A} .cm-nota.con-vista .katex`), 'una nota del margen con fórmulas debe verse dibujada');
+
+      // fórmulas dibujadas: al pulsar una sale su LaTeX y, al irse de ella, vuelve a verse dibujada
+      comprobar(await bajarHasta(`${A} .cm-mates-linea .katex`), 'en «LaTeX» las fórmulas deben verse dibujadas');
+      const contar = () => p.evaluate((a) => document.querySelectorAll(`${a} .cm-mates-linea`).length, A);
+      const antesF = await contar();
+      await p.click(`${A} .cm-mates-linea`);
+      await p.waitForTimeout(150);
+      const alPulsar = await p.evaluate((a) => {
+        const nodo = document.getSelection().focusNode;
+        const linea = nodo && (nodo.nodeType === 1 ? nodo : nodo.parentElement).closest('.cm-line');
+        return { dolar: !!linea && linea.textContent.includes('$'), n: document.querySelectorAll(`${a} .cm-mates-linea`).length };
+      }, A);
+      comprobar(alPulsar.dolar && alPulsar.n === antesF - 1, `al pulsar una fórmula debe verse su LaTeX: ${JSON.stringify({ antesF, ...alPulsar })}`);
+      await p.locator(`${A} .cm-line:not(:has(.cm-mates)):not(:has(.cm-figura)):not(:has(.cm-llamada))`).first().click({ position: { x: 5, y: 5 } });
+      await p.waitForTimeout(150);
+      comprobar(await contar() === antesF, 'al salir de la fórmula debe volver a verse dibujada');
+
+      // de bloque: mientras se escribe, el dibujo debajo
+      if (await bajarHasta(`${A} .cm-mates-bloque`)) {
+        await p.click(`${A} .cm-mates-bloque`);
+        await p.waitForTimeout(150);
+        comprobar(await p.evaluate((a) => !!document.querySelector(`${a} .cm-mates-vista .katex`), A), 'al pulsar una fórmula de bloque debe verse su dibujo debajo');
+        await foto('editor-latex-formula');
+      }
+
+      // imágenes debajo de su \imagenfit
+      comprobar(await bajarHasta(`${A} .cm-figura img`), 'en «LaTeX» las imágenes deben verse bajo su \\imagenfit');
+      await p.waitForTimeout(300);
+      await foto('editor-latex-figura');
+      comprobar(await p.evaluate((a) => document.querySelector(`${a} .cm-figura img`).naturalWidth > 0, A), 'la imagen de \\imagenfit debe cargarse');
+      await bajarHasta(`${A} .cm-llamada`);
 
       // escribir de corrido: sin abrir nada
       const linea = p.locator(`${A} .cm-line:has(.cm-llamada)`).first();
@@ -89,8 +134,7 @@ const { crear } = require('./servidor');
       comprobar(/1 cambio de prueba/.test(trasEscribir.estado) && trasEscribir.sucia && trasEscribir.visto, `al escribir en «LaTeX»: ${JSON.stringify(trasEscribir)}`);
 
       // una nota del margen: se escribe en ella y ⌘Z la deshace
-      const ta = p.locator(`${A} .cm-nota textarea`).first();
-      await ta.click();
+      await p.locator(`${A} .cm-nota`).first().click();   // con fórmulas, pulsar la nota dibujada abre su LaTeX
       await p.keyboard.press('Control+End');
       await p.keyboard.type(' (nota editada)');
       await p.waitForTimeout(150);

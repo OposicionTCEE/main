@@ -1,7 +1,8 @@
 // Modo LaTeX del editor (main/APP.md §8): el main.tex entero en CodeMirror (lib/codemirror), editable de corrido como en VS Code.
 // El preámbulo sale plegado, las órdenes con color, y cada \footnote{…} queda recogida en su número: su texto se escribe en el
 // margen derecho, a su altura, sin molestar en el texto. Si no hay sitio para el margen (ventana estrecha o PDF abierto), las notas
-// vuelven a verse en su sitio, como en VS Code.
+// vuelven a verse en su sitio, como en VS Code. Las fórmulas se ven dibujadas (KaTeX, como en «Limpio») hasta que se pone el cursor
+// en ellas, y las imágenes de \imagenfit salen debajo de su orden.
 'use strict';
 window.EditorLatex = (() => {
   const ANCHO_MARGEN = 940;      // por debajo de este ancho no hay margen de notas
@@ -38,6 +39,148 @@ window.EditorLatex = (() => {
       if (t[j] === '%') return true;
     }
     return false;
+  }
+
+  const ENTORNOS_MATES = /^(equation|align|alignat|flalign|gather|multline|eqnarray|displaymath)\*?$/;
+  const esLetra = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+
+  /** Dónde se cierra una fórmula $…$ que empieza en p (el primer $ sin barra delante), o -1 si antes hay una línea en blanco */
+  function cierreDolar(t, p) {
+    for (let j = p; j < t.length; j++) {
+      const c = t.charCodeAt(j);
+      if (c === 92) { j++; continue; }
+      if (c === 36) return j > p ? j : -1;
+      if (c === 37) { const f = t.indexOf('\n', j); if (f < 0) return -1; j = f - 1; continue; }
+      if (c === 10) {
+        let k = j + 1;
+        while (k < t.length && (t[k] === ' ' || t[k] === '\t' || t[k] === '\r')) k++;
+        if (t[k] === '\n') return -1;
+      }
+    }
+    return -1;
+  }
+
+  /** Salta espacios y saltos de línea */
+  function blanco(t, p) {
+    while (p < t.length && /\s/.test(t[p])) p++;
+    return p;
+  }
+
+  /**
+   * Fórmulas y figuras de t a partir de «inicio», en orden: {tipo: 'mates', bloque, desde, hasta, src} (src = lo que se le da a
+   * KaTeX: $…$, \(…\), $$…$$, \[…\], entornos de ecuación enteros y el primer argumento de \eqblock) o {tipo: 'figura', desde,
+   * hasta, nombre} (\imagenfit y \imagenfithorizontal; hasta = fin de la orden). Se saltan los comentarios, \\, \$, \% y la
+   * dirección de \href y \url.
+   */
+  function buscarMates(t, inicio) {
+    const { cierre, cierreCorchete } = window.LatexHTML;
+    const res = [];
+    const rx = /[\\$%]/g;
+    rx.lastIndex = inicio || 0;
+    let m;
+    while ((m = rx.exec(t))) {
+      const i = m.index;
+      const c = t[i];
+      if (c === '%') {
+        const f = t.indexOf('\n', i);
+        if (f < 0) break;
+        rx.lastIndex = f + 1;
+        continue;
+      }
+      if (c === '$') {
+        if (t[i + 1] === '$') {
+          const f = t.indexOf('$$', i + 2);
+          if (f < 0) break;
+          res.push({ tipo: 'mates', bloque: true, desde: i, hasta: f + 2, src: t.slice(i + 2, f) });
+          rx.lastIndex = f + 2;
+          continue;
+        }
+        const f = cierreDolar(t, i + 1);
+        if (f < 0) { rx.lastIndex = i + 1; continue; }
+        res.push({ tipo: 'mates', bloque: false, desde: i, hasta: f + 1, src: t.slice(i + 1, f) });
+        rx.lastIndex = f + 1;
+        continue;
+      }
+      const d = t[i + 1];
+      if (d === '[' || d === '(') {
+        const f = t.indexOf(d === '[' ? '\\]' : '\\)', i + 2);
+        if (f < 0) { rx.lastIndex = i + 2; continue; }
+        res.push({ tipo: 'mates', bloque: d === '[', desde: i, hasta: f + 2, src: t.slice(i + 2, f) });
+        rx.lastIndex = f + 2;
+        continue;
+      }
+      if (!d || !esLetra(t.charCodeAt(i + 1))) { rx.lastIndex = i + 2; continue; }   // \\, \$, \%, \{…
+      let j = i + 2;
+      while (j < t.length && esLetra(t.charCodeAt(j))) j++;
+      const nombre = t.slice(i + 1, j);
+      rx.lastIndex = j;
+      if (nombre === 'begin') {
+        const a = blanco(t, j);
+        if (t[a] !== '{') continue;
+        const ca = cierre(t, a);
+        const env = ca > 0 ? t.slice(a + 1, ca).trim() : '';
+        if (!ENTORNOS_MATES.test(env)) continue;
+        const fin = `\\end{${env}}`;
+        const f = t.indexOf(fin, ca);
+        if (f < 0) continue;
+        res.push({ tipo: 'mates', bloque: true, desde: i, hasta: f + fin.length, src: t.slice(i, f + fin.length) });
+        rx.lastIndex = f + fin.length;
+      } else if (nombre === 'eqblock') {
+        const a = blanco(t, j);
+        const ca = t[a] === '{' ? cierre(t, a) : -1;
+        if (ca < 0) continue;
+        res.push({ tipo: 'mates', bloque: true, desde: a + 1, hasta: ca, src: t.slice(a + 1, ca), eqblock: true });
+        rx.lastIndex = ca + 1;   // el título (segundo argumento) se sigue leyendo: puede llevar fórmulas
+      } else if (nombre === 'imagenfit' || nombre === 'imagenfithorizontal') {
+        let a = blanco(t, j);
+        if (t[a] === '[') { const cc = cierreCorchete(t, a); if (cc < 0) continue; a = blanco(t, cc + 1); }
+        const args = [];
+        let p = a;
+        for (let k = 0; k < 3; k++) {
+          p = blanco(t, p);
+          if (t[p] !== '{') break;
+          const cc = cierre(t, p);
+          if (cc < 0) break;
+          args.push([p, cc]);
+          p = cc + 1;
+        }
+        if (args.length !== 3) continue;
+        res.push({ tipo: 'figura', desde: i, hasta: args[2][1] + 1, nombre: t.slice(args[0][0] + 1, args[0][1]).trim() });
+        rx.lastIndex = args[0][1] + 1;   // el título y la fuente se siguen leyendo
+      } else if (nombre === 'href' || nombre === 'url') {
+        const a = blanco(t, j);
+        const ca = t[a] === '{' ? cierre(t, a) : -1;
+        if (ca > 0) rx.lastIndex = ca + 1;
+      }
+    }
+    return res;
+  }
+
+  /** Quita de la lista lo que cae dentro de las notas al pie (las que están en el margen) */
+  function fueraDeNotas(items, notas) {
+    if (!notas.length) return items;
+    const res = [];
+    let k = 0;
+    for (const it of items) {
+      while (k < notas.length && notas[k].hasta <= it.desde) k++;
+      if (k < notas.length && notas[k].desde <= it.desde && it.desde < notas[k].hasta) continue;
+      res.push(it);
+    }
+    return res;
+  }
+
+  /** Una nota del margen con sus fórmulas dibujadas (el resto, LaTeX con colores), o null si no tiene fórmulas */
+  function vistaNota(texto) {
+    const { resaltar, mates } = window.LatexHTML;
+    const items = buscarMates(texto, 0).filter((it) => it.tipo === 'mates' && it.src.trim());
+    if (!items.length) return null;
+    let html = '';
+    let p = 0;
+    for (const it of items) {
+      html += resaltar(texto.slice(p, it.desde), false) + mates(it.src, it.bloque);
+      p = it.hasta;
+    }
+    return html + resaltar(texto.slice(p), false);
   }
 
   /** El texto de una nota sin el «%» y los saltos de su formato en varias líneas (main/NOTAS.md), que se conservan al escribir */
@@ -84,7 +227,8 @@ window.EditorLatex = (() => {
   };
 
   /**
-   * Crea el editor en «sitio» con el texto del tema. opciones: {notas: significado de cada color, alCambiar(), alDesplazar()}
+   * Crea el editor en «sitio» con el texto del tema. opciones: {notas: significado de cada color, base: '/datos/<carpeta del tema>'
+   * (para las imágenes), alCambiar(), alDesplazar()}
    * Devuelve un mando: {vista, texto(), ponerTexto(t), reiniciar(t), posArriba(), irA(pos), siguienteColor(color), ajustar(), destruir()}
    */
   function crear(sitio, textoInicial, opciones) {
@@ -174,12 +318,20 @@ window.EditorLatex = (() => {
           el.querySelector('.cm-nota-num').textContent = String(k + 1);
           const ta = el.querySelector('textarea');
           const { texto } = partirNota(doc.sliceString(n.abre + 1, n.cierra));
-          if (document.activeElement !== ta && ta.value !== texto) { ta.value = texto; colorear(ta); }
+          const escribiendo = document.activeElement === ta;
+          if (!escribiendo && ta.value !== texto) { ta.value = texto; colorear(ta); }
+          const vista = el.lastElementChild;
+          if (!escribiendo && el.vistaDe !== ta.value) {
+            el.vistaDe = ta.value;
+            const html = vistaNota(ta.value);
+            vista.innerHTML = html || '';
+            el.classList.toggle('con-vista', !!html);
+          }
           el.style.left = `${m.izq}px`;
           const arriba = Math.max(y + 1, suelo + 10);
           el.style.top = `${arriba}px`;
-          const fuente = el.firstElementChild.nextElementSibling;
-          el.classList.toggle('larga', fuente.firstElementChild.offsetHeight > 172);
+          const visible = el.classList.contains('con-vista') && !escribiendo ? vista : el.querySelector('pre');
+          el.classList.toggle('larga', visible.scrollHeight > 172);
           suelo = arriba + el.offsetHeight;
         }
         for (const [k, el] of this.elems) {
@@ -193,8 +345,15 @@ window.EditorLatex = (() => {
         const el = document.createElement('div');
         el.className = 'cm-nota';
         el.innerHTML = '<span class="cm-nota-num" aria-hidden="true"></span><div class="cm-nota-fuente"><pre aria-hidden="true"></pre>'
-          + '<textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto de la nota al pie"></textarea></div>';
+          + '<textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto de la nota al pie"></textarea></div>'
+          + '<div class="cm-nota-vista" aria-hidden="true"></div>';
         const ta = el.querySelector('textarea');
+        // con fórmulas, la nota se ve dibujada hasta que se pulsa: entonces sale su LaTeX, con el cursor al final
+        el.querySelector('.cm-nota-vista').addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          ta.focus({ preventScroll: true });
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        });
         ta.addEventListener('input', () => { colorear(ta); this.escribir(Number(el.dataset.k), ta.value); this.pedir(); });
         ta.addEventListener('focus', () => { ta.setAttribute('aria-label', `Texto de la nota al pie ${Number(el.dataset.k) + 1}`); this.pedir(); });
         ta.addEventListener('blur', () => this.pedir());
@@ -282,6 +441,83 @@ window.EditorLatex = (() => {
     });
 
     const notasEnMargen = [campoNotas, margen];
+
+    // ------------------------------------------------ fórmulas dibujadas e imágenes
+    class Formula extends WidgetType {
+      constructor(src, bloque, vista) { super(); this.src = src; this.bloque = bloque; this.vista = vista; }
+      eq(o) { return o.src === this.src && o.bloque === this.bloque && o.vista === this.vista; }
+      toDOM() {
+        const s = document.createElement('span');
+        s.className = `cm-mates ${this.vista ? 'cm-mates-vista' : this.bloque ? 'cm-mates-bloque' : 'cm-mates-linea'}`;
+        s.innerHTML = window.LatexHTML.mates(this.src, this.bloque);
+        if (this.vista) s.setAttribute('aria-hidden', 'true');
+        else s.title = 'Pulsa para ver y cambiar su LaTeX';
+        return s;
+      }
+      get estimatedHeight() { return this.bloque ? 54 : -1; }
+      ignoreEvent() { return false; }
+    }
+
+    class Figura extends WidgetType {
+      constructor(nombre) { super(); this.nombre = nombre; }
+      eq(o) { return o.nombre === this.nombre; }
+      toDOM(vista) {
+        const s = document.createElement('span');
+        s.className = 'cm-figura';
+        s.innerHTML = window.LatexHTML.imagen(this.nombre, { base: opciones.base || '' });
+        const medir = () => vista.requestMeasure();
+        const img = s.querySelector('img');
+        if (img) { img.addEventListener('load', medir); img.addEventListener('error', () => setTimeout(medir, 0)); }
+        return s;
+      }
+      get estimatedHeight() { return 320; }
+      ignoreEvent() { return false; }
+    }
+
+    const escanear = (st) => {
+      const t = st.doc.toString();
+      const k = t.indexOf('\\begin{document}');
+      const items = buscarMates(t, k < 0 ? 0 : k + 16);
+      const notas = st.field(campoNotas, false);   // con las notas en el margen, sus fórmulas se ven allí
+      return notas ? fueraDeNotas(items, notas.notas) : items;
+    };
+
+    // dibujada si el cursor no la toca; si la toca, su LaTeX y, las de bloque, el dibujo debajo
+    const decorarMates = (st, items) => {
+      const sel = st.selection.ranges;
+      const lista = [];
+      for (const it of items) {
+        if (it.tipo === 'figura') {
+          it.deco = it.deco || Decoration.widget({ widget: new Figura(it.nombre), side: 1 });
+          lista.push([it.hasta, it.hasta, it.deco]);
+          continue;
+        }
+        if (!it.src.trim()) continue;
+        if (sel.some((r) => r.from <= it.hasta && r.to >= it.desde)) {
+          if (it.bloque) {
+            it.decoVista = it.decoVista || Decoration.widget({ widget: new Formula(it.src, true, true), side: 1 });
+            lista.push([it.hasta, it.hasta, it.decoVista]);
+          }
+          continue;
+        }
+        it.deco = it.deco || Decoration.replace({ widget: new Formula(it.src, it.bloque, false) });
+        lista.push([it.desde, it.hasta, it.deco]);
+      }
+      lista.sort((x, y) => x[0] - y[0] || x[2].startSide - y[2].startSide || x[1] - y[1]);
+      const b = new RangeSetBuilder();
+      for (const [d, h, deco] of lista) b.add(d, h, deco);
+      return b.finish();
+    };
+
+    const campoMates = StateField.define({
+      create(st) { const items = escanear(st); return { items, decos: decorarMates(st, items) }; },
+      update(v, tr) {
+        if (tr.docChanged || tr.reconfigured) { const items = escanear(tr.state); return { items, decos: decorarMates(tr.state, items) }; }
+        if (tr.selection) return { items: v.items, decos: decorarMates(tr.state, v.items) };
+        return v;
+      },
+      provide: (f) => EditorView.decorations.from(f, (v) => v.decos),
+    });
     const compartimento = new Compartment();
     let conMargen = sitio.clientWidth >= ANCHO_MARGEN;
     sitio.classList.toggle('sin-margen', !conMargen);
@@ -418,6 +654,7 @@ window.EditorLatex = (() => {
         },
       }),
       compartimento.of(conMargen ? notasEnMargen : []),
+      campoMates,
       titulos,
       colores,
       tema,
@@ -514,5 +751,5 @@ window.EditorLatex = (() => {
     };
   }
 
-  return { crear, buscarNotas, partirNota, rangoPreambulo, diferencia };
+  return { crear, buscarNotas, buscarMates, vistaNota, partirNota, rangoPreambulo, diferencia };
 })();

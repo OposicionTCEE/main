@@ -69,8 +69,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   ver cómo sería escribir (no guarda): tema en bloques exactos del fichero, edición del LaTeX de un bloque en su sitio, notas al pie en
   el margen, notas de color con su significado, fórmulas con KaTeX y PDF al lado. Versión 0.3 (6/12/2026), tras probarla el usuario:
   dos modos, *Limpio* y *LaTeX* (el fichero entero editable de corrido, como en VS Code, sobre CodeMirror, con las notas al pie en su
-  número y su texto editable en el margen); fuera *Con marcas*; varios temas en pestañas, con la barra de cada tema en segundo nivel
-  (`APP.md` §8).
+  número y su texto editable en el margen); fuera *Con marcas*; varios temas en pestañas, con la barra de cada tema en segundo nivel.
+  Versión 0.4 (6/12/2026): en *LaTeX*, fórmulas (KaTeX) e imágenes dibujadas como en *Limpio*, con su LaTeX a la vista al poner el
+  cursor; el índice con su propia barra (`APP.md` §8). El usuario creía que así *Revisar* sobraría: no, porque KaTeX no es LaTeX ni
+  enseña páginas, cabecera, tamaño real de las figuras o errores; *Revisar* pasará al panel *PDF* del editor.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -122,7 +124,7 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 ## Pendiente
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
-  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga del editor 0.3 al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
+  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga del editor 0.4 al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

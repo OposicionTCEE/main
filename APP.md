@@ -123,11 +123,12 @@ ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerra
   `.build/cuerpo` y `main/config/bloques.json`.
 - Secciones aún vacías (Calendario, Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
 
-## 8. Editor (v0.3, fase visual: no guarda)
+## 8. Editor (v0.4, fase visual: no guarda)
 
 Para que el usuario vea cómo sería escribir los temas en la app. v0.2 (6/12/2026): la primera versión, con tres modos. v0.3
 (6/12/2026), con lo que pidió al verla: *LaTeX* editable de corrido, como en VS Code, con las notas al pie a la derecha y también
-editables; fuera *Con marcas*; varios temas abiertos en pestañas, con la barra de cada tema debajo, en segundo nivel.
+editables; fuera *Con marcas*; varios temas abiertos en pestañas, con la barra de cada tema debajo, en segundo nivel. v0.4
+(6/12/2026): en *LaTeX*, fórmulas e imágenes dibujadas como en *Limpio*; el índice con su propia barra de desplazamiento.
 **No guarda nada**: se puede escribir para probar; lo cambiado vive en memoria mientras la app está abierta (también si se cierra la
 pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuenta los cambios de prueba y tiene *Deshacer*; ⌘S lo recuerda.
 
@@ -169,6 +170,17 @@ pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuent
   como en VS Code. Al dejar de escribir un cuarto de segundo se rehacen el índice, la leyenda, los cambios y el punto de la pestaña
   (`Documento.cargar` + `resumen()`); *Limpio* se vuelve a pintar al volver a él. El índice lleva al apartado y marca dónde se está
   también aquí; la leyenda selecciona la siguiente nota de ese color. CodeMirror (330 KB) se carga la primera vez que se pasa a *LaTeX*.
+- **Fórmulas e imágenes en *LaTeX*** (v0.4): `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, los entornos de ecuación (`equation`, `align`,
+  `gather`…) y el primer argumento de `\eqblock` se ven dibujados con KaTeX (la misma función `mates` que *Limpio*) mientras el cursor no
+  los toca; al pulsar uno, o llegar a él con las flechas, sale su LaTeX en el mismo sitio y las de bloque muestran además el dibujo
+  debajo mientras se escribe. Las imágenes de `\imagenfit` y `\imagenfithorizontal` salen debajo de su orden, que sigue a la vista
+  (título y fuente se cambian ahí). Las notas del margen con fórmulas se ven dibujadas y, al pulsarlas, muestran su LaTeX. El escáner
+  (`buscarMates` en `latexcm.js`) salta comentarios, `\\`, `\$`, `\%` y la dirección de `\href` y `\url`, y no junta dos `$` separados por
+  una línea en blanco; tarda ~1 ms en 3.B.20 (730 fórmulas en línea, 66 de bloque, 20 figuras) y se repite a cada cambio, así que
+  escribir sigue fluido (30 teclas en 0,14 s en 3.B.20, en Chromium). KaTeX no es LaTeX: lo que solo se ve al compilar (páginas,
+  cabecera, tamaño real de las figuras, errores) sigue necesitando el PDF; *Revisar* pasará al panel *PDF*, sincronizado.
+- **Índice**: solo se desplazan la cabecera del tema y el índice (`.ed-lado-scroll`); *Notas de color* queda fija debajo, fuera de
+  la zona con barra.
 - **PDF al lado** (botón *PDF*, ⌥⌘E): el `.build/main.pdf` del tema en un marco con el visor de WebKit, sin sincronizar todavía (eso
   será traer *Revisar*: `REVISAR.md`).
 - Rendimiento medido en Chromium: 3.B.15 (427 bloques) se abre en ~0,5 s y 3.B.20 (1.309 bloques, ~800 fórmulas) en ~1 s; pasar
@@ -189,7 +201,9 @@ Lo hace Claude cuando haga falta; no necesita tarea.
 `node main/app/pruebas/ver.js <carpeta TCEE> <carpeta de capturas>`: capturas en claro y oscuro con Playwright y comprobaciones
 (sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos).
 `node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema] [otro tema]`: el editor con temas reales. En *LaTeX*:
-preámbulo plegado, notas al pie en su número y su texto en el margen derecho, números de línea, escribir de corrido, escribir en una
+preámbulo plegado, notas al pie en su número y su texto en el margen derecho, números de línea, barra del índice que no pasa por
+debajo de *Notas de color*, nota del margen con fórmulas dibujada, fórmula dibujada que al pulsarla muestra su LaTeX y al salir vuelve
+a dibujarse, dibujo debajo de una fórmula de bloque al pulsarla, imagen cargada bajo su `\imagenfit`, escribir de corrido, escribir en una
 nota del margen, ⌘Z y ⌘⇧Z en ella, Esc; de vuelta en *Limpio*, lo escrito (también en la nota), sin LaTeX a la vista y *Deshacer*;
 abrir un bloque en *Limpio*; segunda pestaña (dirección, ⌃Tab, los cambios siguen en la primera); *LaTeX* con el PDF al lado (sin
 margen); índice en *LaTeX*; cerrar con el aspa y con ⌘W; ⌘R con dos pestañas y vuelta a Temas. Las figuras que no estén en la carpeta
@@ -199,7 +213,7 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
 ## 10. Siguientes pasos
 
 - El usuario prueba la app y dice qué ve y qué quiere cambiar; cada pantalla nueva se construye igual (solo lectura).
-- Editor: lo que diga el usuario al probar la v0.3 (pestañas, *LaTeX* de corrido con las notas en el margen) y después la primera
-  escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
+- Editor: lo que diga el usuario al probar la v0.4 (pestañas, *LaTeX* de corrido con las notas en el margen y las fórmulas e imágenes
+  dibujadas) y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
 - Pantallas que faltan: Calendario, Cante, Test, Idiomas y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.

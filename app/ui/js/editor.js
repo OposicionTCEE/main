@@ -202,8 +202,10 @@ window.PantallaEditor = (() => {
     p.setAttribute('role', 'tabpanel');
     p.setAttribute('aria-label', `Tema ${e.codigo}`);
     p.innerHTML = `<nav class="ed-lado" aria-label="Índice del tema">
-        <div class="ed-cabeza"><p class="ed-codigo">Tema ${esc(e.codigo)}</p></div>
-        <ol class="ed-arbol"></ol>
+        <div class="ed-lado-scroll">
+          <div class="ed-cabeza"><p class="ed-codigo">Tema ${esc(e.codigo)}</p></div>
+          <ol class="ed-arbol"></ol>
+        </div>
         <section class="ed-leyenda" aria-label="Notas de color"></section>
       </nav>
       <section class="ed-zona">
@@ -391,7 +393,9 @@ window.PantallaEditor = (() => {
       if (!e.pagina || e.modo !== 'latex' || e.cm) return;   // cambió mientras tanto
       if (!ok || !window.CM || !window.EditorLatex) { capa.innerHTML = '<p class="ed-aviso">No he podido cargar el editor de LaTeX (lib/codemirror).</p>'; return; }
       capa.innerHTML = '';
-      e.cm = window.EditorLatex.crear(capa, e.doc.texto(), { notas: notasInfo, alCambiar: () => programar(e), alDesplazar: () => espiar(e) });
+      e.cm = window.EditorLatex.crear(capa, e.doc.texto(), {
+        notas: notasInfo, base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, alCambiar: () => programar(e), alDesplazar: () => espiar(e),
+      });
     } else {
       e.cm.ponerTexto(e.doc.texto());   // lo cambiado en «Limpio»
       e.cm.ajustar();
@@ -497,10 +501,10 @@ window.PantallaEditor = (() => {
       if (Number(b.dataset.i) === actual) {
         if (b.getAttribute('aria-current') !== 'true') {
           b.setAttribute('aria-current', 'true');
-          const lado = $(e, '.ed-lado');
+          const lado = $(e, '.ed-lado-scroll');
           const r = b.getBoundingClientRect();
           const rl = lado.getBoundingClientRect();
-          if (r.top < rl.top + 120 || r.bottom > rl.bottom - 140) b.scrollIntoView({ block: 'center' });
+          if (r.top < rl.top + 60 || r.bottom > rl.bottom - 60) b.scrollIntoView({ block: 'center' });
         }
       } else b.removeAttribute('aria-current');
     }

@@ -43,10 +43,10 @@ body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
   border-right: 1px solid var(--linea);
-  padding: 10px 10px 0;
 }
+/* solo se desplaza la cabecera con el índice: la barra no pasa por debajo de «Notas de color» */
+.ed-lado-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 10px 0; overscroll-behavior: contain; }
 .ed-zona { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .ed-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .ed-cuerpo.con-pdf { grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr); }
@@ -163,9 +163,8 @@ body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr
 .ed-ir-hueco { width: 7px; height: 7px; border: 1.25px solid var(--gris-claro); border-radius: 50%; align-self: center; }
 
 .ed-leyenda {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
+  flex: none;
+  margin: 0 10px;
   padding: 10px 0 12px;
   border-top: 1px solid var(--linea);
   background: var(--papel);
@@ -453,6 +452,22 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 }
 .ed-cm .cm-pliegue:hover { border-style: solid; color: var(--tinta); }
 
+/* fórmulas dibujadas (como en «Limpio») hasta que el cursor las toca; las de bloque, mientras se escriben, con el dibujo debajo */
+.ed-cm .cm-mates { white-space: normal; cursor: text; }
+.ed-cm .cm-mates .ed-formula { margin: 0; overflow-x: auto; overflow-y: hidden; }
+.ed-cm .cm-mates .katex-display { margin: 0; }
+.ed-cm .cm-mates-linea { padding: 0 1px; border-radius: 4px; }
+.ed-cm .cm-mates-linea .katex { font-size: 1.12em; }
+.ed-cm .cm-mates-bloque, .ed-cm .cm-mates-vista { display: inline-block; width: 100%; vertical-align: top; text-align: center; }
+.ed-cm .cm-mates-bloque { padding: 6px 0; border-radius: 6px; }
+.ed-cm .cm-mates-linea:hover, .ed-cm .cm-mates-bloque:hover { background: var(--realce); }
+.ed-cm .cm-mates-vista { margin: 6px 0 4px; padding: 10px 0; border-radius: 6px; background: var(--realce); }
+
+/* imágenes de \imagenfit, debajo de su orden */
+.ed-cm .cm-figura { display: inline-block; width: 100%; padding: 10px 0 16px; vertical-align: top; text-align: center; white-space: normal; }
+.ed-cm .cm-figura .ed-img { max-height: 380px; }
+.ed-cm .cm-figura .ed-img-falta { font-size: 12.5px; }
+
 /* la llamada de una nota al pie: su número; el texto está en el margen */
 .ed-cm .cm-llamada {
   display: inline-block;
@@ -505,12 +520,32 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .cm-nota:hover .cm-nota-fuente { background: var(--realce); }
 .cm-nota:focus-within .cm-nota-fuente { background: var(--realce); box-shadow: 0 0 0 4px var(--realce), 0 0 0 5px var(--linea); }
 .cm-nota:focus-within .cm-nota-fuente pre { color: var(--tinta); }
-.cm-nota.larga:not(:focus-within) .cm-nota-fuente {
+.cm-nota.larga:not(:focus-within) .cm-nota-fuente, .cm-nota.larga:not(:focus-within) .cm-nota-vista {
   max-height: 162px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
   mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
+/* una nota con fórmulas se ve dibujada hasta que se pulsa; entonces sale su LaTeX */
+.cm-nota-vista {
+  display: none;
+  grid-column: 2;
+  margin: 0 0 0 -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--gris);
+  font: 11.5px/18px var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.cm-nota.con-vista:not(:focus-within) .cm-nota-vista { display: block; }
+.cm-nota.con-vista:not(:focus-within) .cm-nota-fuente { position: absolute; top: 0; left: 20px; right: 0; opacity: 0; pointer-events: none; }
+.cm-nota:hover .cm-nota-vista { background: var(--realce); }
+.cm-nota-vista .ed-formula, .cm-nota-vista .ed-formula-linea { white-space: normal; }
+.cm-nota-vista .ed-formula { margin: 4px 0; overflow-x: auto; overflow-y: hidden; }
+.cm-nota-vista .katex-display { margin: 0; }
+.cm-nota-vista .katex { font-size: 1.12em; }
 .cm-nota-destello .cm-nota-fuente { animation: ed-destello 1.4s ease-out; }
 @media (prefers-reduced-motion: reduce) { .cm-nota-destello .cm-nota-fuente { animation: none; } }
 
