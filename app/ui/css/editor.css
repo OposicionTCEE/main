@@ -1,5 +1,6 @@
 /* TCEE · el editor (main/APP.md §8).
-   El texto manda: columna de lectura en Charter, notas al pie en el margen, el LaTeX solo cuando se pide.
+   Pestañas arriba, un tema en cada una. El texto manda: columna de lectura en Charter, notas al pie en el margen, el LaTeX
+   (CodeMirror, latexcm.js) solo cuando se pide, y también con las notas al pie en el margen.
    El único color con intención es el de las notas de color (config/colores.json); el acento del sistema marca lo activo. */
 
 :root {
@@ -10,6 +11,9 @@
   --n-blue: #1c7ed6; --n-blue-texto: #1864ab; --n-blue-fondo: rgba(28, 126, 214, 0.08);
   --n-orange: #f08c00; --n-orange-texto: #a85f00; --n-orange-fondo: rgba(240, 140, 0, 0.11);
   --r-cmd: #3451b2; --r-ent: #7048e8; --r-mat: #2b7a3d;
+  /* LaTeX: selección y búsquedas */
+  --cm-seleccion: rgba(47, 93, 168, 0.2); --cm-seleccion-fuera: rgba(108, 111, 117, 0.16); --cm-coincide: rgba(47, 93, 168, 0.1);
+  --cm-busca: rgba(255, 212, 59, 0.42); --cm-busca-actual: rgba(240, 140, 0, 0.4);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -18,14 +22,21 @@
     --n-blue: #4dabf7; --n-blue-texto: #74c0fc; --n-blue-fondo: rgba(77, 171, 247, 0.13);
     --n-orange: #ffa94d; --n-orange-texto: #ffc078; --n-orange-fondo: rgba(255, 169, 77, 0.13);
     --r-cmd: #91a7ff; --r-ent: #b197fc; --r-mat: #8ce99a;
+    --cm-seleccion: rgba(120, 160, 230, 0.3); --cm-seleccion-fuera: rgba(156, 159, 165, 0.2); --cm-coincide: rgba(120, 160, 230, 0.14);
+    --cm-busca: rgba(255, 212, 59, 0.26); --cm-busca-actual: rgba(255, 169, 77, 0.36);
   }
 }
 
-/* ---------------------------------------------------------------- disposición */
+/* ---------------------------------------------------------------- disposición: las pestañas arriba y, debajo, el tema a la vista */
 #editor { display: none; min-width: 0; height: 100%; }
 body.en-editor { grid-template-columns: minmax(0, 1fr); }
 body.en-editor > .lateral, body.en-editor > main { display: none; }
-body.en-editor > #editor { display: block; }
+body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+
+/* cada pestaña guarda su página: las de detrás no se ven, pero conservan dónde se estaba leyendo */
+.ed-paginas { position: relative; min-height: 0; }
+.ed-paginas > .ed { position: absolute; inset: 0; }
+.ed-paginas > .ed:not(.activa) { visibility: hidden; }
 
 .ed { display: grid; grid-template-columns: 268px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
 .ed-lado {
@@ -39,20 +50,79 @@ body.en-editor > #editor { display: block; }
 .ed-zona { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .ed-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .ed-cuerpo.con-pdf { grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr); }
-.ed-scroll { position: relative; overflow-y: auto; min-height: 0; outline: none; }
+.ed-scroll, .ed-cm { grid-row: 1; grid-column: 1; min-width: 0; min-height: 0; }
+.ed-pdf { grid-row: 1; grid-column: 2; }
+.ed-scroll { position: relative; overflow-y: auto; outline: none; }
+.ed-cuerpo.modo-latex .ed-scroll, .ed-cuerpo:not(.modo-latex) .ed-cm { display: none; }
 
-/* ---------------------------------------------------------------- columna del índice */
-.ed-volver {
-  align-self: flex-start;
-  display: inline-flex;
+/* ---------------------------------------------------------------- pestañas (primer nivel) */
+.ed-pestanas {
+  display: flex;
+  min-width: 0;
+  height: 36px;
+  background: var(--realce);
+  box-shadow: inset 0 -1px 0 var(--linea);   /* la pestaña activa la tapa: sigue en su tema */
+}
+.ed-a-temas {
+  display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px 4px 4px;
-  border-radius: 6px;
+  padding: 0 14px 0 10px;
+  border-right: 1px solid var(--linea);
   color: var(--gris);
   text-decoration: none;
 }
-.ed-volver:hover { color: var(--tinta); background: var(--realce); }
+.ed-a-temas:hover { color: var(--tinta); }
+.ed-tiras { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ed-tiras::-webkit-scrollbar { display: none; }
+.ed-pestana {
+  position: relative;
+  display: flex;
+  flex: 0 1 232px;
+  align-items: center;
+  gap: 7px;
+  min-width: 118px;
+  padding: 0 6px 0 12px;
+  border-right: 1px solid var(--linea);
+  color: var(--gris);
+  font-size: 12.5px;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ed-pestana:hover { color: var(--tinta); }
+.ed-pestana.activa { background: var(--papel); color: var(--tinta); }
+.ed-pestana.activa::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--acento); }
+.ed-pestana:focus-visible { outline-offset: -2px; }
+.ed-p-codigo { flex: none; font-variant-numeric: tabular-nums; }
+.ed-pestana.activa .ed-p-codigo { font-weight: 600; }
+.ed-p-titulo { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ed-p-cerrar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--gris);
+  visibility: hidden;
+  cursor: pointer;
+}
+.ed-pestana:hover .ed-p-cerrar, .ed-pestana.activa .ed-p-cerrar { visibility: visible; }
+.ed-p-cerrar:hover { background: var(--linea); color: var(--tinta); }
+/* con cambios de prueba: un punto en vez del aspa (que vuelve al pasar el ratón por encima) */
+.ed-pestana.sucia .ed-p-cerrar { visibility: visible; }
+.ed-pestana.sucia .ed-p-cerrar svg { display: none; }
+.ed-pestana.sucia .ed-p-cerrar::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ed-pestana.sucia .ed-p-cerrar:hover svg { display: block; }
+.ed-pestana.sucia .ed-p-cerrar:hover::after { display: none; }
+
+/* ---------------------------------------------------------------- columna del índice */
 .ed-cabeza { padding: 12px 8px 16px; border-bottom: 1px solid var(--linea); }
 .ed-codigo { margin: 0; color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ed-titulo { margin: 4px 0 10px; font: 600 17px/1.3 var(--serif); letter-spacing: -0.005em; }
@@ -242,10 +312,10 @@ body.en-editor > #editor { display: block; }
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.ed-nota[data-nota="magenta"], .r-nota[data-nota="magenta"], .r-cmd[data-nota="magenta"] { --nc: var(--n-magenta-texto); --nf: var(--n-magenta-fondo); }
-.ed-nota[data-nota="red"], .r-nota[data-nota="red"], .r-cmd[data-nota="red"] { --nc: var(--n-red-texto); --nf: var(--n-red-fondo); }
-.ed-nota[data-nota="blue"], .r-nota[data-nota="blue"], .r-cmd[data-nota="blue"] { --nc: var(--n-blue-texto); --nf: var(--n-blue-fondo); }
-.ed-nota[data-nota="orange"], .r-nota[data-nota="orange"], .r-cmd[data-nota="orange"] { --nc: var(--n-orange-texto); --nf: var(--n-orange-fondo); }
+[data-nota="magenta"] { --nc: var(--n-magenta-texto); --nf: var(--n-magenta-fondo); }
+[data-nota="red"] { --nc: var(--n-red-texto); --nf: var(--n-red-fondo); }
+[data-nota="blue"] { --nc: var(--n-blue-texto); --nf: var(--n-blue-fondo); }
+[data-nota="orange"] { --nc: var(--n-orange-texto); --nf: var(--n-orange-fondo); }
 .ed-nota.ed-destello { animation: ed-destello-nota 1.6s ease-out; }
 @keyframes ed-destello-nota { from { box-shadow: 0 0 0 4px var(--nf); } to { box-shadow: 0 0 0 0 transparent; } }
 
@@ -350,40 +420,10 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .ed-errata code { font: 12px var(--mono); }
 .ed-verbatim { font: 13px/1.5 var(--mono); white-space: pre-wrap; }
 
-/* lo que solo existe para LaTeX: oculto en «Limpio», a la vista en «Con marcas» */
-.ed-hoja .mk { display: none; }
-.ed-hoja.modo-limpio .ed-b-marca { display: none; }
-.ed-hoja.modo-marcas .mk {
-  display: inline;
-  margin: 0 2px;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: var(--realce);
-  color: var(--gris);
-  font: 500 10.5px/1.5 var(--mono);
-  vertical-align: 0.12em;
-  white-space: nowrap;
-}
-.ed-hoja.modo-marcas .ed-caja-vacia { display: block; margin: 0 0 1em; color: var(--gris-claro); font: italic 13px var(--sans); }
-.ed-hoja.modo-marcas .ed-salto { margin: 0.8em 0; border-top: 1px dashed var(--linea); }
-.ed-hoja.modo-marcas .ed-salto .mk { position: relative; top: -0.75em; background: var(--papel); }
-.ed-hoja.modo-marcas .ed-mk-solo { margin: 0.2em 0 0.6em; }
+/* lo que solo existe para LaTeX no se ve en «Limpio» */
+.ed-hoja .mk, .ed-hoja .ed-b-marca { display: none; }
 
-/* ---------------------------------------------------------------- LaTeX */
-.ed-src {
-  margin: 0 0 12px;
-  color: var(--tinta);
-  font: 13px/1.6 var(--mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  tab-size: 4;
-  hyphens: none;
-}
-.ed-hoja.modo-latex .ed-portada { margin-bottom: 22px; }
-.ed-preambulo { margin: 0 0 18px; }
-.ed-preambulo-boton { padding: 4px 10px; border: 1px dashed var(--gris-claro); border-radius: 7px; background: none; color: var(--gris); font: 12.5px var(--sans); cursor: pointer; }
-.ed-preambulo-boton[aria-expanded="true"] { border-style: solid; }
-.ed-preambulo-src { margin-top: 10px; padding-left: 12px; border-left: 2px solid var(--linea); color: var(--gris); }
+/* ---------------------------------------------------------------- colores del LaTeX (bloque abierto en «Limpio» y notas del margen en «LaTeX») */
 .r-cmd { color: var(--r-cmd); }
 .r-cmd[data-nota] { color: var(--nc); }
 .r-tit { color: var(--tinta); font-weight: 700; }
@@ -393,20 +433,86 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .r-mat { color: var(--r-mat); }
 .r-sep { color: var(--gris); font-weight: 700; }
 .r-nota { color: var(--nc); background: var(--nf); border-radius: 2px; }
-.r-pliegue[data-abierto="0"] .r-dentro { display: none; }
-.r-pliegue[data-abierto="1"] .r-resumen { display: none; }
-.r-resumen {
-  margin: 0 1px;
-  padding: 0 5px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--realce);
+
+/* ---------------------------------------------------------------- «LaTeX»: el main.tex entero, editable de corrido (latexcm.js) */
+.ed-cm { position: relative; --cm-medida: 700px; --cm-hueco: 350px; }
+.ed-cm.sin-margen { --cm-hueco: 28px; }   /* sin sitio para el margen: las notas al pie, en su sitio */
+.ed-cm > .ed-cargando, .ed-cm > .ed-aviso { margin: 40px 56px; }
+.ed-cm .cm-content .cm-tit, .ed-cm .cm-content .cm-tit * { color: var(--tinta); font-weight: 700; }
+.ed-cm .cm-content .cm-nc { border-radius: 2px; background: var(--nf); }
+.ed-cm .cm-content .cm-nc, .ed-cm .cm-content .cm-nc *, .ed-cm .cm-content .cm-nc-orden, .ed-cm .cm-content .cm-nc-orden * { color: var(--nc); }
+.ed-cm .cm-pliegue {
+  margin: 0 4px;
+  padding: 0 9px;
+  border: 1px dashed var(--gris-claro);
+  border-radius: 6px;
+  background: none;
   color: var(--gris);
-  font: inherit;
-  line-height: 1.2;
+  font: 12px/18px var(--sans);
   cursor: pointer;
 }
-.r-resumen:hover { color: var(--tinta); }
+.ed-cm .cm-pliegue:hover { border-style: solid; color: var(--tinta); }
+
+/* la llamada de una nota al pie: su número; el texto está en el margen */
+.ed-cm .cm-llamada {
+  display: inline-block;
+  min-width: 17px;
+  margin: 0 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--realce);
+  color: var(--acento);
+  font: 600 10.5px/17px var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+.ed-cm .cm-llamada:hover { background: var(--linea); }
+
+/* el margen: cada nota a la altura de su llamada, editable; las largas se recogen hasta que se escribe en ellas */
+.cm-margen { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.cm-nota { position: absolute; display: grid; grid-template-columns: 20px minmax(0, 1fr); width: var(--ancho-nota, 300px); }
+.cm-nota-num { color: var(--acento); font: 600 10.5px/18px var(--sans); font-variant-numeric: tabular-nums; }
+.cm-nota-fuente { position: relative; margin: 0 0 0 -6px; border-radius: 6px; }
+.cm-nota-fuente pre, .cm-nota-fuente textarea {
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  font: 11.5px/18px var(--mono);
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 4;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+.cm-nota-fuente pre { min-height: 18px; color: var(--gris); pointer-events: none; }
+.cm-nota-fuente textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--tinta);
+  outline: none;
+  -webkit-text-fill-color: transparent;
+}
+.cm-nota:hover .cm-nota-fuente { background: var(--realce); }
+.cm-nota:focus-within .cm-nota-fuente { background: var(--realce); box-shadow: 0 0 0 4px var(--realce), 0 0 0 5px var(--linea); }
+.cm-nota:focus-within .cm-nota-fuente pre { color: var(--tinta); }
+.cm-nota.larga:not(:focus-within) .cm-nota-fuente {
+  max-height: 162px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+.cm-nota-destello .cm-nota-fuente { animation: ed-destello 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cm-nota-destello .cm-nota-fuente { animation: none; } }
 
 /* ---------------------------------------------------------------- un bloque abierto para editar */
 .ed-bloque.ed-editando { cursor: default; }

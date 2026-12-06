@@ -92,7 +92,8 @@ App propia que sustituirá a VS Code y al panel (decisión del 6/12/2026): panta
 la carpeta cada vez que se abre (⌘R recarga), dentro de una envoltura nativa de macOS en Swift (`main/app/mac/TCEE.swift`, AppKit + WKWebView).
 Base: Swift, por ahora (decisión provisional del usuario, 6/12/2026); Electron queda como alternativa (`main/CONTEXTO.md`).
 De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code. Pantallas hechas: Temas y el editor
-(`app/ui/js/editor.js` + `latexhtml.js`, que parte el tema en bloques exactos del fichero; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
+(pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo
+LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
 Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
 Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`) y siguientes pasos: `main/APP.md`.

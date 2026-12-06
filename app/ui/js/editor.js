@@ -1,39 +1,53 @@
-// Pantalla del editor (main/APP.md §8): un tema con su texto limpio, las notas al pie en el margen y su LaTeX a mano.
-// Fase visual: se puede probar a escribir, pero no se guarda nada (la app solo lee la carpeta TCEE). Lo que se cambia
-// vive en memoria mientras la app está abierta, también al pasar de un tema a otro.
+// Pantalla del editor (main/APP.md §8): una pestaña por tema abierto y, en cada una, el tema en «Limpio» (el texto, con las
+// notas al pie en el margen) o en «LaTeX» (el main.tex entero, editable de corrido como en VS Code: latexcm.js).
+// Fase visual: se puede probar a escribir, pero no se guarda nada (la app solo lee la carpeta TCEE). Lo cambiado vive en memoria
+// mientras la app está abierta, también si se cierra la pestaña del tema y se vuelve a abrir.
 'use strict';
 window.PantallaEditor = (() => {
   const { esc, NOTAS } = window.LatexHTML;
-  const MODOS = [['limpio', 'Limpio'], ['marcas', 'Con marcas'], ['latex', 'LaTeX']];
+  const MODOS = [['limpio', 'Limpio'], ['latex', 'LaTeX']];
   const ORDEN_NOTAS = ['magenta', 'red', 'blue', 'orange'];
-  const ANCHO_CON_MARGEN = 1000;   // a partir de aquí, las notas al pie van en el margen
+  const ANCHO_CON_MARGEN = 1000;   // «Limpio»: a partir de aquí, las notas al pie van en el margen
+  const ESPERA = 260;              // «LaTeX»: ms sin escribir antes de rehacer el índice y los recuentos
+  const CODIGO = /^[34]\.[AB]\.\d+$/;
 
-  let raiz = null;               // #editor
-  let e = null;                  // tema abierto: {codigo, tema, doc, editando, pdf}
-  let modo = 'limpio';           // se conserva al cambiar de tema
-  const abiertos = new Map();    // codigo → estado (los cambios de prueba no se pierden al ir a otro tema)
+  let raiz = null;                 // #editor
+  let pestanas = [];               // códigos de los temas abiertos, en orden
+  let activa = null;               // el que está a la vista
+  const estados = new Map();       // código → estado del tema; sigue aquí al cerrar su pestaña (los cambios de prueba no se pierden)
+  let modoPreferido = 'limpio';    // el último elegido: con él se abren los temas nuevos
   let notasInfo = null;
   let katex = null;
-  let aviso = null;              // temporizador del mensaje de la barra
-  let titulos = [];              // [{i, top}] para saber en qué apartado se está
+  let codemirror = null;
 
   // ------------------------------------------------------------------ carga
+  function cargarScript(src) {
+    return new Promise((listo) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => listo(true);
+      s.onerror = () => listo(false);
+      document.head.appendChild(s);
+    });
+  }
+
   function cargarKatex() {
     if (window.katex) return Promise.resolve(true);
     if (!katex) {
-      katex = new Promise((listo) => {
-        const css = document.createElement('link');
-        css.rel = 'stylesheet';
-        css.href = '/datos/main/extension/media/katex/katex.min.css';
-        document.head.appendChild(css);
-        const js = document.createElement('script');
-        js.src = '/datos/main/extension/media/katex/katex.min.js';
-        js.onload = () => listo(true);
-        js.onerror = () => listo(false);
-        document.head.appendChild(js);
-      });
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/datos/main/extension/media/katex/katex.min.css';
+      document.head.appendChild(css);
+      katex = cargarScript('/datos/main/extension/media/katex/katex.min.js');
     }
     return katex;
+  }
+
+  /** CodeMirror (lib/codemirror, 330 KB) solo se carga la primera vez que se pasa a «LaTeX» */
+  function cargarCodeMirror() {
+    if (window.CM) return Promise.resolve(true);
+    if (!codemirror) codemirror = cargarScript('lib/codemirror/codemirror.js');
+    return codemirror;
   }
 
   async function cargarNotas() {
@@ -47,45 +61,155 @@ window.PantallaEditor = (() => {
     return notasInfo;
   }
 
-  async function mostrar(destino, params) {
-    const codigo = params.get('tema') || '';
-    if (raiz !== destino) { raiz = destino; conectar(); }
-    if (e && e.codigo === codigo && raiz.querySelector('.ed-hoja .ed-bloque')) { ajustar(); return; }
-    if (e && e.editando != null) terminar();
-    if (abiertos.has(codigo)) {
-      e = abiertos.get(codigo);
-      pintarEsqueleto();
-      pintarTodo();
-      return;
+  function estado(codigo) {
+    let e = estados.get(codigo);
+    if (!e) {
+      e = { codigo, tema: null, datos: null, doc: null, original: null, modo: modoPreferido, pdf: false, editando: null, pagina: null,
+        cm: null, reloj: null, abriendo: null, sucio: false, hojaVieja: false, hojaPintada: false, titulos: [], titulosI: [],
+        firmaIndice: '', firmaLeyenda: '', aviso: null };
+      estados.set(codigo, e);
     }
-    e = { codigo, tema: null, doc: null, editando: null, pdf: false };
-    pintarEsqueleto();
-    const [tema] = await Promise.all([window.Datos.tema(codigo), cargarKatex(), cargarNotas()]);
-    if (!e || e.codigo !== codigo) return;   // mientras tanto se abrió otro
-    if (!tema) {
-      raiz.querySelector('.ed-hoja').innerHTML = `<p class="ed-aviso">No encuentro el tema ${esc(codigo)} en la carpeta TCEE.</p>`;
-      return;
-    }
-    e.tema = tema;
-    e.doc = new window.LatexHTML.Documento(tema.texto, { base: `/datos/${window.Datos.ruta(tema.ruta)}`, notas: notasInfo }).render();
-    abiertos.set(codigo, e);
-    pintarTodo();
+    return e;
   }
 
-  // ------------------------------------------------------------------ pintar
-  function pintarEsqueleto() {
-    const volver = (window.App && window.App.temas) || '#temas';
-    raiz.innerHTML = `<div class="ed">
-      <nav class="ed-lado" aria-label="Índice del tema">
-        <a class="ed-volver" href="${esc(volver)}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Temas</a>
+  function pedirDatos(e) {
+    if (!e.datos) {
+      e.datos = window.Datos.tema(e.codigo).then((t) => {
+        e.tema = t;
+        if (pestanas.includes(e.codigo)) pintarPestanas();
+        return t;
+      });
+    }
+    return e.datos;
+  }
+
+  // ------------------------------------------------------------------ pestañas
+  function mostrar(destino, params) {
+    if (raiz !== destino) { raiz = destino; montar(); }
+    const codigo = params.get('tema') || '';
+    if (!pestanas.length) {
+      for (const c of (params.get('pestanas') || '').split(',')) if (CODIGO.test(c) && !pestanas.includes(c)) pestanas.push(c);
+    }
+    if (codigo && !pestanas.includes(codigo)) pestanas.push(codigo);
+    if (!pestanas.length) { location.hash = (window.App && window.App.temas) || '#temas'; return; }
+    activar(pestanas.includes(codigo) ? codigo : pestanas.includes(activa) ? activa : pestanas[0]);
+    for (const c of pestanas) pedirDatos(estado(c));   // los títulos de las pestañas recuperadas
+  }
+
+  function activar(codigo) {
+    const previa = activa && estados.get(activa);
+    if (previa && previa.codigo !== codigo) soltar(previa);
+    activa = codigo;
+    const e = estado(codigo);
+    if (!e.pagina) {
+      construir(e);
+      if (e.doc) presentar(e); else abrir(e);
+    }
+    for (const p of raiz.querySelectorAll('.ed-paginas > .ed')) p.classList.toggle('activa', p === e.pagina);
+    pintarPestanas();
+    escribirDireccion();
+    if (e.cm) e.cm.ajustar();
+    ajustar(e);
+    return e;
+  }
+
+  /** Al dejar un tema a la vista de otro: lo que se estaba escribiendo queda hecho */
+  function soltar(e) {
+    if (e.editando != null) terminar(e);
+    sincronizarYa(e);
+  }
+
+  function cerrar(codigo) {
+    const k = pestanas.indexOf(codigo);
+    if (k < 0) return;
+    const e = estados.get(codigo);
+    if (e) {
+      soltar(e);
+      clearTimeout(e.aviso);
+      e.aviso = null;
+      if (e.cm) { e.cm.destruir(); e.cm = null; }
+      if (e.obs) { e.obs.disconnect(); e.obs = null; }
+      if (e.pagina) { e.pagina.remove(); e.pagina = null; }
+      e.hojaPintada = false;
+      e.firmaIndice = '';
+      e.firmaLeyenda = '';
+    }
+    pestanas.splice(k, 1);
+    if (!pestanas.length) {
+      activa = null;
+      pintarPestanas();
+      location.hash = (window.App && window.App.temas) || '#temas';
+      return;
+    }
+    if (codigo === activa) activar(pestanas[Math.min(k, pestanas.length - 1)]);
+    else { pintarPestanas(); escribirDireccion(); }
+  }
+
+  function saltar(d) {
+    if (pestanas.length < 2) return;
+    const k = pestanas.indexOf(activa);
+    const e = activar(pestanas[(k + d + pestanas.length) % pestanas.length]);
+    if (e.modo === 'latex' && e.cm) e.cm.enfocar();
+  }
+
+  /** La dirección guarda las pestañas, para que ⌘R vuelva a abrirlas */
+  function escribirDireccion() {
+    if (!activa) return;
+    const h = `#editor?tema=${activa}${pestanas.length > 1 ? `&pestanas=${pestanas.join(',')}` : ''}`;
+    if (location.hash !== h) history.replaceState(null, '', h);
+  }
+
+  function pintarPestanas() {
+    if (!raiz) return;
+    raiz.querySelector('.ed-a-temas').setAttribute('href', (window.App && window.App.temas) || '#temas');
+    const tira = raiz.querySelector('.ed-tiras');
+    tira.innerHTML = pestanas.map((c) => {
+      const e = estados.get(c);
+      const t = e && e.tema;
+      const si = c === activa;
+      const sucia = !!(e && e.sucio);
+      return `<div class="ed-pestana${si ? ' activa' : ''}${sucia ? ' sucia' : ''}" role="tab" tabindex="${si ? 0 : -1}" aria-selected="${si}" data-codigo="${esc(c)}" title="${esc(titlePestana(c, t, sucia))}">`
+        + `<span class="ed-p-codigo">${esc(c)}</span>${t ? `<span class="ed-p-titulo">${esc(t.titulo)}</span>` : ''}`
+        + `<button type="button" class="ed-p-cerrar" tabindex="-1" aria-label="Cerrar el tema ${esc(c)}" title="Cerrar (⌘W)">`
+        + '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>';
+    }).join('');
+    const a = tira.querySelector('.ed-pestana.activa');
+    if (a) {
+      const ra = a.getBoundingClientRect();
+      const rt = tira.getBoundingClientRect();
+      if (ra.left < rt.left) tira.scrollLeft += ra.left - rt.left - 16;
+      else if (ra.right > rt.right) tira.scrollLeft += ra.right - rt.right + 16;
+    }
+  }
+
+  function titlePestana(c, t, sucia) {
+    return `${t ? `Tema ${c}. ${t.titulo}` : `Tema ${c}`}${sucia ? '\nCon cambios de prueba sin guardar' : ''}`;
+  }
+
+  function marcarSucio(e) {
+    const s = contarCambios(e) > 0;
+    if (s === e.sucio) return;
+    e.sucio = s;
+    const p = raiz && raiz.querySelector(`.ed-pestana[data-codigo="${e.codigo}"]`);
+    if (p) { p.classList.toggle('sucia', s); p.title = titlePestana(e.codigo, e.tema, s); }
+  }
+
+  // ------------------------------------------------------------------ un tema
+  function construir(e) {
+    const p = document.createElement('div');
+    p.className = 'ed';
+    p.dataset.codigo = e.codigo;
+    p.setAttribute('role', 'tabpanel');
+    p.setAttribute('aria-label', `Tema ${e.codigo}`);
+    p.innerHTML = `<nav class="ed-lado" aria-label="Índice del tema">
         <div class="ed-cabeza"><p class="ed-codigo">Tema ${esc(e.codigo)}</p></div>
         <ol class="ed-arbol"></ol>
         <section class="ed-leyenda" aria-label="Notas de color"></section>
       </nav>
       <section class="ed-zona">
         <header class="ed-barra">
-          <div class="segmentos ed-modos" role="radiogroup" aria-label="Cuánto LaTeX se ve">${MODOS.map(([v, t], k) =>
-    `<button type="button" role="radio" data-modo="${v}" aria-checked="${v === modo}" title="⌘${k + 1}">${t}</button>`).join('')}</div>
+          <div class="segmentos ed-modos" role="radiogroup" aria-label="Cómo se ve el tema">${MODOS.map(([v, t], k) =>
+    `<button type="button" role="radio" data-modo="${v}" aria-checked="${v === e.modo}" title="⌘${k + 1}">${t}</button>`).join('')}</div>
           <p class="ed-estado" aria-live="polite"></p>
           <div class="ed-acciones">
             <button type="button" class="ed-boton" data-accion="pdf" aria-pressed="${e.pdf}" title="⌥⌘E">PDF</button>
@@ -93,43 +217,76 @@ window.PantallaEditor = (() => {
             <button type="button" class="ed-boton" data-accion="claude" aria-disabled="true">Claude</button>
           </div>
         </header>
-        <div class="ed-cuerpo${e.pdf ? ' con-pdf' : ''}">
-          <div class="ed-scroll"><article class="ed-hoja modo-${modo}"><p class="ed-cargando">Abriendo el tema…</p></article></div>
+        <div class="ed-cuerpo${e.pdf ? ' con-pdf' : ''}${e.modo === 'latex' ? ' modo-latex' : ''}">
+          <div class="ed-scroll"><article class="ed-hoja"><p class="ed-cargando">Abriendo el tema…</p></article></div>
+          <div class="ed-cm"><p class="ed-cargando">Abriendo el tema…</p></div>
           <aside class="ed-pdf" aria-label="PDF del tema"${e.pdf ? '' : ' hidden'}></aside>
         </div>
-      </section>
-    </div>`;
-    const scroll = raiz.querySelector('.ed-scroll');
-    scroll.addEventListener('scroll', alDesplazar, { passive: true });
-    if (window.ResizeObserver) new ResizeObserver(ajustar).observe(scroll);
+      </section>`;
+    raiz.querySelector('.ed-paginas').appendChild(p);
+    e.pagina = p;
+    const scroll = p.querySelector('.ed-scroll');
+    scroll.addEventListener('scroll', () => alDesplazar(e), { passive: true });
+    if (window.ResizeObserver) { e.obs = new ResizeObserver(() => ajustar(e)); e.obs.observe(scroll); }
   }
 
-  function pintarTodo() {
-    pintarCabeza();
-    pintarIndice();
-    pintarLeyenda();
-    pintarHoja(false);
-    pintarEstado();
-    if (e.pdf) pintarPdf();
+  function abrir(e) {
+    if (e.abriendo) return e.abriendo;
+    e.abriendo = (async () => {
+      const [tema] = await Promise.all([pedirDatos(e), cargarKatex(), cargarNotas()]);
+      e.abriendo = null;
+      if (!e.pagina) return;   // se cerró mientras tanto
+      if (!tema) {
+        const aviso = `<p class="ed-aviso">No encuentro el tema ${esc(e.codigo)} en la carpeta TCEE.</p>`;
+        e.pagina.querySelector('.ed-hoja').innerHTML = aviso;
+        e.pagina.querySelector('.ed-cm').innerHTML = aviso;
+        return;
+      }
+      if (!e.doc) {
+        e.doc = new window.LatexHTML.Documento(tema.texto, { base: `/datos/${window.Datos.ruta(tema.ruta)}`, notas: notasInfo }).render();
+        e.original = { antes: e.doc.antes, final: e.doc.cola + e.doc.despues };
+      }
+      presentar(e);
+    })();
+    return e.abriendo;
   }
 
-  function pintarCabeza() {
+  function presentar(e) {
+    pintarCabeza(e);
+    pintarIndice(e);
+    pintarLeyenda(e);
+    pintarEstado(e);
+    marcarModo(e);
+    if (e.modo === 'latex') entrarLatex(e, null); else pintarHoja(e, false);
+    if (e.pdf) pintarPdf(e);
+  }
+
+  const $ = (e, sel) => e.pagina && e.pagina.querySelector(sel);
+
+  function pintarCabeza(e) {
     const t = e.tema;
     const compila = t.estado === 'ok' ? 'Compila sin errores' : t.estado === 'error' ? 'No compila' : 'Sin compilar todavía';
-    raiz.querySelector('.ed-cabeza').innerHTML = `<p class="ed-codigo">Tema ${esc(t.codigo)}</p>
+    $(e, '.ed-cabeza').innerHTML = `<p class="ed-codigo">Tema ${esc(t.codigo)}</p>
       <h1 class="ed-titulo">${esc(t.titulo)}</h1>
       <p class="ed-meta">${t.cuerpo != null ? `${t.cuerpo} páginas de cuerpo` : 'Cuerpo sin medir'}</p>
       <p class="ed-meta${t.estado === 'error' ? ' ed-mal' : ''}">${compila}</p>`;
   }
 
-  function pintarIndice() {
+  function pintarIndice(e) {
+    const firma = JSON.stringify(e.doc.indice, ['i', 'nivel', 'numero', 'anexo', 'titulo', 'vacio', 'hijos']);
+    if (firma === e.firmaIndice) return;
+    e.firmaIndice = firma;
     const item = (n) => `<li><button type="button" class="ed-ir${n.vacio ? ' ed-ir-vacio' : ''}${n.nivel >= 4 ? ' ed-ir-menor' : ''}" data-i="${n.i}" style="--nivel:${n.nivel}" title="${esc(n.titulo)}">`
       + `${n.numero ? `<span class="ed-ir-num">${esc(n.anexo ? `Anexo ${n.numero}` : n.numero)}</span>` : ''}<span class="ed-ir-texto">${esc(n.titulo)}</span>`
       + `${n.vacio ? '<span class="ed-ir-hueco" title="Sin contenido todavía"></span>' : ''}</button>${n.hijos.length ? `<ol>${n.hijos.map(item).join('')}</ol>` : ''}</li>`;
-    raiz.querySelector('.ed-arbol').innerHTML = e.doc.indice.map(item).join('');
+    $(e, '.ed-arbol').innerHTML = e.doc.indice.map(item).join('');
+    const ids = [];
+    const recorrer = (n) => { ids.push(n.i); n.hijos.forEach(recorrer); };
+    e.doc.indice.forEach(recorrer);
+    e.titulosI = ids.sort((a, b) => a - b);
   }
 
-  function pintarLeyenda() {
+  function pintarLeyenda(e) {
     const filas = ORDEN_NOTAS.map((c) => {
       const n = e.doc.notas[c] || 0;
       const info = notasInfo[c];
@@ -137,126 +294,238 @@ window.PantallaEditor = (() => {
         + `<span class="ed-ley-punto" aria-hidden="true"></span><span class="ed-ley-nombre">${esc(info.nombre)}</span><span class="ed-ley-n">${n}</span></button>`;
     }).join('');
     const pie = e.doc.totales.notasPie;
-    raiz.querySelector('.ed-leyenda').innerHTML = `<h2 class="ed-ley-titulo">Notas de color</h2>${filas}`
+    const html = `<h2 class="ed-ley-titulo">Notas de color</h2>${filas}`
       + `<p class="ed-ley-ayuda">Pulsa una para ir a la siguiente.${pie ? ` El tema tiene ${pie} ${pie === 1 ? 'nota' : 'notas'} al pie.` : ''}</p>`;
+    if (html === e.firmaLeyenda) return;
+    e.firmaLeyenda = html;
+    $(e, '.ed-leyenda').innerHTML = html;
   }
 
-  function bloqueHTML(b, i) {
-    const cambiado = e.doc.cambiado(i) ? ' ed-cambiado' : '';
-    if (modo === 'latex') {
-      if (!b.src.trim()) return '';
-      return `<div class="ed-bloque ed-b-latex${cambiado}" data-i="${i}" data-tipo="${b.tipo}"><pre class="ed-src">${e.doc.latex(i)}</pre></div>`;
-    }
+  function bloqueHTML(e, b, i) {
     if (!b.html) return '';
+    const cambiado = e.doc.cambiado(i) ? ' ed-cambiado' : '';
     const soloMarca = /^<div class="ed-(mk-solo|salto)"/.test(b.html) ? ' ed-b-marca' : '';
     const hueco = b.vacio ? '<p class="ed-sin-contenido">Sin contenido todavía</p>' : '';
     return `<div class="ed-bloque${soloMarca}${cambiado}" data-i="${i}" data-tipo="${b.tipo}">${b.html}${hueco}</div>`;
   }
 
-  function pintarHoja(conservar) {
-    const scroll = raiz.querySelector('.ed-scroll');
-    const hoja = raiz.querySelector('.ed-hoja');
-    const ancla = conservar ? anclaActual() : null;
-    hoja.className = `ed-hoja modo-${modo}`;
+  function pintarHoja(e, conservar) {
+    const scroll = $(e, '.ed-scroll');
+    const hoja = $(e, '.ed-hoja');
+    const ancla = conservar ? anclaActual(e) : null;
     const t = e.tema;
-    let html = `<header class="ed-portada"><p class="ed-portada-codigo">Tema ${esc(t.codigo)}</p><h1 class="ed-portada-titulo">${esc(t.titulo)}</h1>`
-      + `${t.subtitulo ? `<p class="ed-portada-sub">${esc(t.subtitulo)}</p>` : ''}</header>`;
-    if (modo === 'latex') {
-      const lineas = e.doc.preambulo.split('\n').length;
-      html += `<div class="ed-preambulo"><button type="button" class="ed-preambulo-boton" aria-expanded="false">Preámbulo, ${lineas} líneas</button><pre class="ed-src ed-preambulo-src" hidden></pre></div>`;
-    }
-    html += e.doc.bloques.map(bloqueHTML).join('');
-    hoja.innerHTML = html;
-    ajustar();
-    if (ancla) restaurar(ancla); else if (!conservar) scroll.scrollTop = 0;
-    alDesplazar();
+    hoja.innerHTML = `<header class="ed-portada"><p class="ed-portada-codigo">Tema ${esc(t.codigo)}</p><h1 class="ed-portada-titulo">${esc(t.titulo)}</h1>`
+      + `${t.subtitulo ? `<p class="ed-portada-sub">${esc(t.subtitulo)}</p>` : ''}</header>`
+      + e.doc.bloques.map((b, i) => bloqueHTML(e, b, i)).join('');
+    e.hojaPintada = true;
+    ajustar(e);
+    if (ancla) restaurar(e, ancla); else if (!conservar) scroll.scrollTop = 0;
+    alDesplazar(e);
   }
 
-  function pintarEstado() {
-    const p = raiz.querySelector('.ed-estado');
-    if (!p || aviso) return;
-    const n = e.doc ? e.doc.cambiados() : 0;
+  function contarCambios(e) {
+    if (!e.doc) return 0;
+    let n = e.doc.cambiados();
+    if (e.doc.antes !== e.original.antes) n++;
+    if (e.doc.cola + e.doc.despues !== e.original.final) n++;
+    return n;
+  }
+
+  function pintarEstado(e) {
+    const p = $(e, '.ed-estado');
+    if (!p || e.aviso) return;
+    const n = contarCambios(e);
     p.innerHTML = n ? `<span class="ed-estado-punto" aria-hidden="true"></span>${n} ${n === 1 ? 'cambio' : 'cambios'} de prueba, sin guardar <button type="button" class="ed-deshacer">Deshacer</button>` : '';
   }
 
-  function avisar(texto) {
-    const p = raiz.querySelector('.ed-estado');
+  function avisar(e, texto) {
+    const p = $(e, '.ed-estado');
     if (!p) return;
-    clearTimeout(aviso);
+    clearTimeout(e.aviso);
     p.textContent = texto;
-    aviso = setTimeout(() => { aviso = null; pintarEstado(); }, 4200);
+    e.aviso = setTimeout(() => { e.aviso = null; pintarEstado(e); }, 4200);
   }
 
-  function pintarPdf() {
-    const panel = raiz.querySelector('.ed-pdf');
+  function pintarPdf(e) {
+    const panel = $(e, '.ed-pdf');
     if (panel.firstChild) return;
     panel.innerHTML = e.tema.pdf
       ? `<iframe class="ed-pdf-marco" src="${esc(e.tema.pdf)}" title="PDF compilado del tema ${esc(e.codigo)}"></iframe>`
       : '<p class="ed-pdf-falta">Este tema aún no tiene PDF. Compílalo en VS Code y vuelve a abrirlo aquí.</p>';
   }
 
-  // ------------------------------------------------------------------ posición y medidas
-  function ajustar() {
-    const scroll = raiz && raiz.querySelector('.ed-scroll');
-    const hoja = raiz && raiz.querySelector('.ed-hoja');
-    if (!scroll || !hoja) return;
-    hoja.classList.toggle('con-margen', scroll.clientWidth >= ANCHO_CON_MARGEN && modo !== 'latex');
-    titulos = [];
-    if (!e || !e.doc) return;
-    const recorrer = (n) => {
-      const el = hoja.querySelector(`.ed-bloque[data-i="${n.i}"]`);
-      if (el) titulos.push({ i: n.i, top: el.offsetTop });
-      n.hijos.forEach(recorrer);
-    };
-    e.doc.indice.forEach(recorrer);
-    titulos.sort((a, b) => a.top - b.top);
+  // ------------------------------------------------------------------ «Limpio» y «LaTeX»
+  function marcarModo(e) {
+    for (const b of e.pagina.querySelectorAll('[data-modo]')) b.setAttribute('aria-checked', String(b.dataset.modo === e.modo));
+    $(e, '.ed-cuerpo').classList.toggle('modo-latex', e.modo === 'latex');
   }
 
-  let pendiente = false;
-  function alDesplazar() {
-    if (pendiente) return;
-    pendiente = true;
+  function cambiarModo(e, m) {
+    if (!e || m === e.modo) return;
+    modoPreferido = m;
+    if (e.editando != null) terminar(e);
+    let ancla = null;
+    let pos = null;
+    if (e.doc) {
+      if (e.modo === 'limpio') ancla = $(e, '.ed-scroll').scrollTop > 60 ? anclaActual(e) : null;
+      else if (e.cm) pos = e.cm.posArriba();
+    }
+    e.modo = m;
+    marcarModo(e);
+    if (!e.doc) return;   // aún se está abriendo: se verá así al terminar
+    if (m === 'latex') entrarLatex(e, ancla ? posDeAncla(e, ancla) : null);
+    else entrarLimpio(e, pos);
+  }
+
+  /** Lo que se veía arriba en «Limpio», como posición del LaTeX (el mismo bloque y, dentro de él, la misma proporción) */
+  function posDeAncla(e, ancla) {
+    const b = e.doc.bloques[ancla.i];
+    const parte = ancla.alto > 0 ? Math.min(0.98, Math.max(0, -ancla.delta / ancla.alto)) : 0;
+    return e.doc.inicioBloque(ancla.i) + Math.round(parte * (b ? b.src.length : 0));
+  }
+
+  async function entrarLatex(e, pos) {
+    const capa = $(e, '.ed-cm');
+    if (!e.cm) {
+      const ok = await cargarCodeMirror();
+      if (!e.pagina || e.modo !== 'latex' || e.cm) return;   // cambió mientras tanto
+      if (!ok || !window.CM || !window.EditorLatex) { capa.innerHTML = '<p class="ed-aviso">No he podido cargar el editor de LaTeX (lib/codemirror).</p>'; return; }
+      capa.innerHTML = '';
+      e.cm = window.EditorLatex.crear(capa, e.doc.texto(), { notas: notasInfo, alCambiar: () => programar(e), alDesplazar: () => espiar(e) });
+    } else {
+      e.cm.ponerTexto(e.doc.texto());   // lo cambiado en «Limpio»
+      e.cm.ajustar();
+    }
+    if (pos != null) e.cm.irA(pos);
+    espiar(e);
+  }
+
+  function entrarLimpio(e, pos) {
+    sincronizarYa(e);
+    if (e.hojaVieja) {
+      e.doc.render();
+      e.hojaVieja = false;
+      e.hojaPintada = false;
+      pintarIndice(e);
+      pintarLeyenda(e);
+    }
+    if (!e.hojaPintada) pintarHoja(e, false); else ajustar(e);
+    const scroll = $(e, '.ed-scroll');
+    if (pos == null || pos < e.doc.inicioBloque(0)) scroll.scrollTop = 0;
+    else {
+      // el mismo bloque arriba y, dentro de él, la misma proporción que se veía en el LaTeX
+      const i = e.doc.bloqueEn(pos);
+      const b = e.doc.bloques[i];
+      const parte = b && b.src.length ? Math.min(1, Math.max(0, (pos - e.doc.inicioBloque(i)) / b.src.length)) : 0;
+      let el = null;
+      let k = i;
+      for (; k >= 0 && !el; k--) el = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${k}"]`);
+      if (el) scroll.scrollTop = el.offsetTop + (k + 1 === i ? parte : 1) * el.offsetHeight - 30;
+    }
+    alDesplazar(e);
+  }
+
+  /** Mientras se escribe en «LaTeX»: índice, recuentos y punto de la pestaña al dejar de escribir un momento */
+  function programar(e) {
+    clearTimeout(e.reloj);
+    e.reloj = setTimeout(() => sincronizar(e), ESPERA);
+  }
+
+  function sincronizar(e) {
+    clearTimeout(e.reloj);
+    e.reloj = null;
+    if (!e.cm || !e.doc) return;
+    e.doc.cargar(e.cm.texto());
+    e.doc.resumen();
+    e.hojaVieja = true;
+    pintarIndice(e);
+    pintarLeyenda(e);
+    pintarEstado(e);
+    marcarSucio(e);
+    espiar(e);
+  }
+
+  function sincronizarYa(e) { if (e.reloj) sincronizar(e); }
+
+  // ------------------------------------------------------------------ posición y medidas
+  function ajustar(e) {
+    const scroll = $(e, '.ed-scroll');
+    const hoja = $(e, '.ed-hoja');
+    if (!scroll || !hoja || e.modo !== 'limpio') return;
+    hoja.classList.toggle('con-margen', scroll.clientWidth >= ANCHO_CON_MARGEN);
+    e.titulos = [];
+    if (!e.doc || !e.hojaPintada) return;
+    for (const i of e.titulosI) {
+      const el = hoja.querySelector(`.ed-bloque[data-i="${i}"]`);
+      if (el) e.titulos.push({ i, top: el.offsetTop });
+    }
+    e.titulos.sort((a, b) => a.top - b.top);
+  }
+
+  function alDesplazar(e) {
+    if (e.pendiente) return;
+    e.pendiente = true;
     requestAnimationFrame(() => {
-      pendiente = false;
-      const scroll = raiz && raiz.querySelector('.ed-scroll');
-      if (!scroll || !titulos.length) return;
+      e.pendiente = false;
+      const scroll = $(e, '.ed-scroll');
+      if (!scroll || e.modo !== 'limpio' || !e.titulos.length) return;
       const y = scroll.scrollTop + 90;
       let actual = null;
-      for (const t of titulos) { if (t.top <= y) actual = t.i; else break; }
-      for (const b of raiz.querySelectorAll('.ed-ir')) {
-        if (Number(b.dataset.i) === actual) {
-          if (b.getAttribute('aria-current') !== 'true') {
-            b.setAttribute('aria-current', 'true');
-            const lado = raiz.querySelector('.ed-lado');
-            const r = b.getBoundingClientRect();
-            const rl = lado.getBoundingClientRect();
-            if (r.top < rl.top + 120 || r.bottom > rl.bottom - 140) b.scrollIntoView({ block: 'center' });
-          }
-        } else b.removeAttribute('aria-current');
-      }
+      for (const t of e.titulos) { if (t.top <= y) actual = t.i; else break; }
+      marcarActual(e, actual);
     });
   }
 
-  function anclaActual() {
-    const scroll = raiz.querySelector('.ed-scroll');
-    for (const el of raiz.querySelectorAll('.ed-hoja .ed-bloque')) {
-      if (el.offsetTop + el.offsetHeight > scroll.scrollTop) return { i: Number(el.dataset.i), delta: el.offsetTop - scroll.scrollTop };
+  function espiar(e) {
+    if (e.espiando) return;
+    e.espiando = true;
+    requestAnimationFrame(() => {
+      e.espiando = false;
+      if (!e.cm || !e.doc || e.modo !== 'latex') return;
+      const pos = e.cm.posArriba();
+      let actual = null;
+      if (pos >= e.doc.inicioBloque(0)) {
+        const i = e.doc.bloqueEn(pos);
+        for (const t of e.titulosI) { if (t <= i) actual = t; else break; }
+      }
+      marcarActual(e, actual);
+    });
+  }
+
+  function marcarActual(e, actual) {
+    for (const b of e.pagina.querySelectorAll('.ed-ir')) {
+      if (Number(b.dataset.i) === actual) {
+        if (b.getAttribute('aria-current') !== 'true') {
+          b.setAttribute('aria-current', 'true');
+          const lado = $(e, '.ed-lado');
+          const r = b.getBoundingClientRect();
+          const rl = lado.getBoundingClientRect();
+          if (r.top < rl.top + 120 || r.bottom > rl.bottom - 140) b.scrollIntoView({ block: 'center' });
+        }
+      } else b.removeAttribute('aria-current');
+    }
+  }
+
+  function anclaActual(e) {
+    const scroll = $(e, '.ed-scroll');
+    for (const el of e.pagina.querySelectorAll('.ed-hoja .ed-bloque')) {
+      if (el.offsetTop + el.offsetHeight > scroll.scrollTop) return { i: Number(el.dataset.i), delta: el.offsetTop - scroll.scrollTop, alto: el.offsetHeight };
     }
     return null;
   }
 
-  function restaurar(ancla) {
-    const scroll = raiz.querySelector('.ed-scroll');
+  function restaurar(e, ancla) {
     let el = null;
-    for (let i = ancla.i; i >= 0 && !el; i--) el = raiz.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
-    if (el) scroll.scrollTop = el.offsetTop - ancla.delta;
+    for (let i = ancla.i; i >= 0 && !el; i--) el = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
+    if (el) $(e, '.ed-scroll').scrollTop = el.offsetTop - ancla.delta;
   }
 
-  function irA(i) {
-    if (e.editando != null) terminar();
-    const el = raiz.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
+  function irA(e, i) {
+    if (e.modo === 'latex') { if (e.cm) e.cm.irA(e.doc.inicioBloque(i)); return; }
+    if (e.editando != null) terminar(e);
+    const el = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
     if (!el) return;
-    raiz.querySelector('.ed-scroll').scrollTop = el.offsetTop - 24;
+    $(e, '.ed-scroll').scrollTop = el.offsetTop - 24;
     destellar(el);
   }
 
@@ -266,9 +535,10 @@ window.PantallaEditor = (() => {
     el.classList.add('ed-destello');
   }
 
-  function siguienteNota(color) {
-    const scroll = raiz.querySelector('.ed-scroll');
-    const notas = [...raiz.querySelectorAll(`.ed-hoja .ed-nota[data-nota="${color}"], .ed-hoja .r-nota[data-nota="${color}"]`)];
+  function siguienteNota(e, color) {
+    if (e.modo === 'latex') { if (e.cm) e.cm.siguienteColor(color); return; }
+    const scroll = $(e, '.ed-scroll');
+    const notas = [...e.pagina.querySelectorAll(`.ed-hoja .ed-nota[data-nota="${color}"], .ed-hoja .r-nota[data-nota="${color}"]`)];
     if (!notas.length) return;
     const base = scroll.getBoundingClientRect().top;
     const y = scroll.scrollTop;
@@ -278,59 +548,61 @@ window.PantallaEditor = (() => {
     destellar(sig);
   }
 
-  function abrirNota(llamada) {
-    const hoja = raiz.querySelector('.ed-hoja');
+  function abrirNota(e, llamada) {
+    const hoja = $(e, '.ed-hoja');
     const nota = llamada.parentElement.querySelector(`.ed-margen[data-n="${llamada.dataset.n}"]`);
     if (!nota) return;
     if (hoja.classList.contains('con-margen')) destellar(nota);
     else nota.classList.toggle('ed-margen-abierta');
   }
 
-  // ------------------------------------------------------------------ modos y acciones
-  function cambiarModo(m) {
-    if (m === modo) return;
-    if (e && e.editando != null) terminar();
-    modo = m;
-    for (const b of raiz.querySelectorAll('[data-modo]')) b.setAttribute('aria-checked', String(b.dataset.modo === modo));
-    if (e && e.doc) pintarHoja(true);
-  }
-
-  function alternarPdf() {
+  // ------------------------------------------------------------------ acciones
+  function alternarPdf(e) {
     e.pdf = !e.pdf;
-    raiz.querySelector('[data-accion="pdf"]').setAttribute('aria-pressed', String(e.pdf));
-    raiz.querySelector('.ed-cuerpo').classList.toggle('con-pdf', e.pdf);
-    const panel = raiz.querySelector('.ed-pdf');
-    panel.hidden = !e.pdf;
-    const ancla = anclaActual();
-    if (e.pdf) pintarPdf();
-    ajustar();
-    if (ancla) restaurar(ancla);
+    $(e, '[data-accion="pdf"]').setAttribute('aria-pressed', String(e.pdf));
+    const ancla = e.modo === 'limpio' && e.hojaPintada ? anclaActual(e) : null;
+    const pos = e.modo === 'latex' && e.cm ? e.cm.posArriba() : null;
+    $(e, '.ed-cuerpo').classList.toggle('con-pdf', e.pdf);
+    $(e, '.ed-pdf').hidden = !e.pdf;
+    if (e.pdf) pintarPdf(e);
+    ajustar(e);
+    if (ancla) restaurar(e, ancla);
+    if (pos != null) { e.cm.ajustar(); requestAnimationFrame(() => e.cm && e.cm.irA(pos)); }
   }
 
-  function accion(nombre) {
-    if (!e || !e.doc) return;
-    if (nombre === 'pdf') alternarPdf();
-    else if (nombre === 'compilar') avisar('Compilar llegará cuando el editor pueda guardar. De momento, compila en VS Code.');
-    else if (nombre === 'claude') avisar('Encargarle las notas a Claude desde aquí llegará más adelante. De momento, en VS Code.');
+  function accion(e, nombre) {
+    if (!e.doc) return;
+    if (nombre === 'pdf') alternarPdf(e);
+    else if (nombre === 'compilar') avisar(e, 'Compilar llegará cuando el editor pueda guardar. De momento, compila en VS Code.');
+    else if (nombre === 'claude') avisar(e, 'Encargarle las notas a Claude desde aquí llegará más adelante. De momento, en VS Code.');
   }
 
-  function alternarPreambulo(boton) {
-    const pre = boton.parentElement.querySelector('.ed-preambulo-src');
-    const abrir = pre.hidden;
-    if (abrir && !pre.firstChild) pre.innerHTML = window.LatexHTML.resaltar(e.doc.preambulo.replace(/\s+$/, ''), false);
-    pre.hidden = !abrir;
-    boton.setAttribute('aria-expanded', String(abrir));
+  function deshacerTodo(e) {
+    clearTimeout(e.reloj);
+    e.reloj = null;
+    e.editando = null;
+    e.doc.deshacerTodo();
+    e.doc.originales = new Set(e.doc.bloques.map((b) => b.src));
+    e.doc.render();
+    e.hojaVieja = false;
+    if (e.cm) e.cm.reiniciar(e.doc.texto());
+    pintarIndice(e);
+    pintarLeyenda(e);
+    if (e.modo === 'limpio') pintarHoja(e, true); else e.hojaPintada = false;
+    clearTimeout(e.aviso);
+    e.aviso = null;
+    pintarEstado(e);
+    marcarSucio(e);
   }
 
-  // ------------------------------------------------------------------ edición (en memoria)
+  // ------------------------------------------------------------------ «Limpio»: cambiar un bloque (en memoria)
   const NOMBRE_BLOQUE = { titulo: 'título', parrafo: 'párrafo', entorno: 'bloque', orden: 'bloque', formula: 'bloque', suelta: 'bloque', comentario: 'bloque' };
 
-  function editar(i) {
-    if (!e || !e.doc) return;
-    if (e.editando === i) return;
-    if (e.editando != null) terminar();
+  function editar(e, i) {
+    if (!e.doc || e.editando === i) return;
+    if (e.editando != null) terminar(e);
     const b = e.doc.bloques[i];
-    const nodo = raiz.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
+    const nodo = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
     if (!b || !nodo) return;
     e.editando = i;
     nodo.classList.add('ed-editando');
@@ -345,10 +617,10 @@ window.PantallaEditor = (() => {
     ta.value = b.src.replace(/\s+$/, '');
     colorear(ta);
     ta.addEventListener('input', () => colorear(ta));
-    ta.addEventListener('keydown', teclaFuente);
+    ta.addEventListener('keydown', (ev) => teclaFuente(e, ev));
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(0, 0);
-    const scroll = raiz.querySelector('.ed-scroll');
+    const scroll = $(e, '.ed-scroll');
     const r = nodo.getBoundingClientRect();
     const rs = scroll.getBoundingClientRect();
     if (r.top < rs.top + 8 || r.top > rs.bottom - 120) scroll.scrollTop += r.top - rs.top - 80;
@@ -358,11 +630,11 @@ window.PantallaEditor = (() => {
     ta.previousElementSibling.innerHTML = `${window.LatexHTML.resaltar(ta.value, false)}\n`;
   }
 
-  function terminar() {
-    const i = e && e.editando;
+  function terminar(e) {
+    const i = e.editando;
     if (i == null) return;
     e.editando = null;
-    const nodo = raiz.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
+    const nodo = e.pagina && e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
     const ta = nodo && nodo.querySelector('textarea');
     const b = e.doc.bloques[i];
     if (ta && b) {
@@ -371,20 +643,21 @@ window.PantallaEditor = (() => {
       if (nuevo !== b.src) {
         e.doc.cambiar(i, nuevo);
         e.doc.render();
-        pintarIndice();
-        pintarLeyenda();
-        pintarHoja(true);
-        pintarEstado();
-        const el = raiz.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
+        pintarIndice(e);
+        pintarLeyenda(e);
+        pintarHoja(e, true);
+        pintarEstado(e);
+        marcarSucio(e);
+        const el = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
         if (el) destellar(el);
         return;
       }
     }
     if (nodo && b) {
       const div = document.createElement('div');
-      div.innerHTML = bloqueHTML(b, i);
+      div.innerHTML = bloqueHTML(e, b, i);
       nodo.replaceWith(div.firstElementChild || div);
-      ajustar();
+      ajustar(e);
     }
   }
 
@@ -411,61 +684,27 @@ window.PantallaEditor = (() => {
     insertar(ta, a + v.slice(i, f) + '}', i + a.length, f + a.length);
   }
 
-  function teclaFuente(ev) {
+  function teclaFuente(e, ev) {
     const ta = ev.currentTarget;
-    if (ev.key === 'Escape' || (ev.key === 'Enter' && ev.metaKey)) { ev.preventDefault(); ev.stopPropagation(); terminar(); return; }
+    if (ev.key === 'Escape' || (ev.key === 'Enter' && ev.metaKey)) { ev.preventDefault(); ev.stopPropagation(); terminar(e); return; }
     if (ev.metaKey && !ev.altKey && !ev.shiftKey && (ev.key === 'b' || ev.key === 'B')) { ev.preventDefault(); ev.stopPropagation(); envolver(ta, 'textbf'); return; }
     if (ev.metaKey && !ev.altKey && !ev.shiftKey && (ev.key === 'i' || ev.key === 'I')) { ev.preventDefault(); ev.stopPropagation(); envolver(ta, 'textit'); }
   }
 
-  function deshacerTodo() {
-    if (e.editando != null) { e.editando = null; }
-    e.doc.deshacerTodo();
-    e.doc.originales = new Set(e.doc.bloques.map((b) => b.src));
-    e.doc.render();
-    pintarIndice();
-    pintarLeyenda();
-    pintarHoja(true);
-    clearTimeout(aviso);
-    aviso = null;
-    pintarEstado();
-  }
-
   // ------------------------------------------------------------------ eventos
-  function conectar() {
-    raiz.addEventListener('click', (ev) => {
-      const t = ev.target;
-      if (!t.closest || !e) return;
-      const m = t.closest('[data-modo]');
-      if (m) { cambiarModo(m.dataset.modo); return; }
-      const a = t.closest('[data-accion]');
-      if (a) { accion(a.dataset.accion); return; }
-      const ir = t.closest('.ed-ir');
-      if (ir) { irA(Number(ir.dataset.i)); return; }
-      const ley = t.closest('.ed-ley');
-      if (ley) { siguienteNota(ley.dataset.nota); return; }
-      if (t.closest('.ed-deshacer')) { deshacerTodo(); return; }
-      const res = t.closest('.r-resumen');
-      if (res) { const p = res.closest('.r-pliegue'); p.dataset.abierto = p.dataset.abierto === '1' ? '0' : '1'; return; }
-      const llamada = t.closest('.ed-llamada');
-      if (llamada) { abrirNota(llamada); return; }
-      if (t.closest('.ed-listo')) { terminar(); return; }
-      const pre = t.closest('.ed-preambulo-boton');
-      if (pre) { alternarPreambulo(pre); return; }
-      if (t.closest('a')) return;   // remisiones y enlaces: que naveguen
-      if (t.closest('.ed-edicion')) return;
-      const bloque = t.closest('.ed-hoja .ed-bloque');
-      if (bloque) {
-        if (String(window.getSelection ? window.getSelection() : '').length > 0) return;   // al seleccionar texto no se abre el LaTeX
-        editar(Number(bloque.dataset.i));
-        return;
-      }
-      if (e.editando != null && t.closest('.ed-scroll')) terminar();
+  function montar() {
+    raiz.innerHTML = `<div class="ed-pestanas">
+        <a class="ed-a-temas" href="#temas" title="Volver a Temas (los temas abiertos siguen aquí)"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Temas</a>
+        <div class="ed-tiras" role="tablist" aria-label="Temas abiertos"></div>
+      </div>
+      <div class="ed-paginas"></div>`;
+    raiz.addEventListener('click', clic);
+    raiz.addEventListener('mousedown', (ev) => { if (ev.button === 1 && ev.target.closest && ev.target.closest('.ed-pestana')) ev.preventDefault(); });
+    raiz.addEventListener('auxclick', (ev) => {
+      const p = ev.button === 1 && ev.target.closest && ev.target.closest('.ed-pestana');
+      if (p) { ev.preventDefault(); cerrar(p.dataset.codigo); }
     });
-    raiz.addEventListener('keydown', (ev) => {
-      const l = ev.target.closest && ev.target.closest('.ed-llamada');
-      if (l && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); abrirNota(l); }
-    });
+    raiz.addEventListener('keydown', teclaLocal);
     // imágenes: si no está con esa extensión se prueba la siguiente; si no hay ninguna, se dice
     raiz.addEventListener('error', (ev) => {
       const img = ev.target;
@@ -480,12 +719,81 @@ window.PantallaEditor = (() => {
     }, true);
   }
 
+  function clic(ev) {
+    const t = ev.target;
+    if (!t.closest) return;
+    const x = t.closest('.ed-p-cerrar');
+    if (x) { cerrar(x.closest('.ed-pestana').dataset.codigo); return; }
+    const pest = t.closest('.ed-pestana');
+    if (pest) { if (pest.dataset.codigo !== activa) activar(pest.dataset.codigo); return; }
+    const pag = t.closest('.ed');
+    const e = pag && estados.get(pag.dataset.codigo);
+    if (!e) return;
+    const m = t.closest('[data-modo]');
+    if (m) { cambiarModo(e, m.dataset.modo); return; }
+    const a = t.closest('[data-accion]');
+    if (a) { accion(e, a.dataset.accion); return; }
+    const ir = t.closest('.ed-ir');
+    if (ir) { irA(e, Number(ir.dataset.i)); return; }
+    const ley = t.closest('.ed-ley');
+    if (ley) { siguienteNota(e, ley.dataset.nota); return; }
+    if (t.closest('.ed-deshacer')) { deshacerTodo(e); return; }
+    if (t.closest('.ed-cm')) return;   // el modo LaTeX se ocupa de lo suyo
+    const llamada = t.closest('.ed-llamada');
+    if (llamada) { abrirNota(e, llamada); return; }
+    if (t.closest('.ed-listo')) { terminar(e); return; }
+    if (t.closest('a')) return;   // remisiones y enlaces: que naveguen
+    if (t.closest('.ed-edicion')) return;
+    const bloque = t.closest('.ed-hoja .ed-bloque');
+    if (bloque) {
+      if (String(window.getSelection ? window.getSelection() : '').length > 0) return;   // al seleccionar texto no se abre el LaTeX
+      editar(e, Number(bloque.dataset.i));
+      return;
+    }
+    if (e.editando != null && t.closest('.ed-scroll')) terminar(e);
+  }
+
+  function teclaLocal(ev) {
+    const t = ev.target;
+    if (!t.closest) return;
+    const pest = t.closest('.ed-pestana');
+    if (pest) {
+      const k = pestanas.indexOf(pest.dataset.codigo);
+      let destino = null;
+      if (ev.key === 'ArrowRight') destino = pestanas[(k + 1) % pestanas.length];
+      else if (ev.key === 'ArrowLeft') destino = pestanas[(k - 1 + pestanas.length) % pestanas.length];
+      else if (ev.key === 'Home') destino = pestanas[0];
+      else if (ev.key === 'End') destino = pestanas[pestanas.length - 1];
+      else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); cerrar(pest.dataset.codigo); enfocarPestana(); return; }
+      if (destino) { ev.preventDefault(); activar(destino); enfocarPestana(); }
+      return;
+    }
+    const l = t.closest('.ed-llamada');
+    const pag = t.closest('.ed');
+    const e = pag && estados.get(pag.dataset.codigo);
+    if (l && e && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); abrirNota(e, l); }
+  }
+
+  function enfocarPestana() {
+    const a = raiz && raiz.querySelector('.ed-pestana.activa');
+    if (a) a.focus();
+  }
+
   /** Teclas de la pantalla (las llama app.js): true si la ha usado */
   function tecla(ev) {
-    if (!e || !raiz || !document.body.classList.contains('en-editor')) return false;
-    if (ev.metaKey && !ev.altKey && !ev.shiftKey && ['1', '2', '3'].includes(ev.key)) { cambiarModo(MODOS[Number(ev.key) - 1][0]); return true; }
-    if (ev.metaKey && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(); return true; }
-    if (ev.key === 'Escape' && e.editando != null) { terminar(); return true; }
+    if (!raiz || !document.body.classList.contains('en-editor')) return false;
+    const e = estados.get(activa);
+    if (!e) return false;
+    const cmd = ev.metaKey && !ev.ctrlKey;
+    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === '1' || ev.key === '2')) { cambiarModo(e, MODOS[Number(ev.key) - 1][0]); return true; }
+    if (cmd && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(e); return true; }
+    if (ev.ctrlKey && !ev.metaKey && ev.key === 'Tab') { saltar(ev.shiftKey ? -1 : 1); return true; }
+    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'w' || ev.key === 'W')) { cerrar(activa); return true; }
+    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 's' || ev.key === 'S')) {
+      avisar(e, 'Esta versión todavía no guarda: lo cambiado sigue aquí mientras la app esté abierta.');
+      return true;
+    }
+    if (ev.key === 'Escape' && e.editando != null) { terminar(e); return true; }
     return false;
   }
 

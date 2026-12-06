@@ -37,9 +37,11 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/datos.js` | Lectura a través del esquema: `Datos.texto`, `json`, `lista` y `temario`. |
 | `app/ui/js/latex.js` | Título del tema a partir del `\title` (misma lógica que `extension/parser.js`). |
 | `app/ui/js/temas.js` | Pantalla Temas. |
-| `app/ui/js/latexhtml.js` | Lector del LaTeX de un tema para el editor: bloques, HTML limpio, índice, notas y LaTeX con colores (§8). |
-| `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor (§8). |
-| `app/ui/js/app.js` | Navegación por secciones (en la dirección: `#temas?ej=3&parte=A` o `#editor?tema=3.B.15`, para que ⌘R vuelva al mismo sitio) y teclas de la pantalla activa. |
+| `app/ui/js/latexhtml.js` | Lector del LaTeX de un tema para el editor: bloques, HTML limpio, índice, notas, LaTeX con colores, dónde empieza cada bloque en el fichero y resumen rápido (§8). |
+| `app/ui/js/latexcm.js` | Modo *LaTeX* del editor sobre CodeMirror: el fichero entero editable, con las notas al pie en el margen (§8). |
+| `app/ui/lib/codemirror/` | CodeMirror 6 en un solo fichero (`codemirror.js`, deja lo que usa la app en `window.CM`), la receta para fabricarlo (`entrada.js`) y sus licencias (§8). |
+| `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor: pestañas, *Limpio* y *LaTeX* (§8). |
+| `app/ui/js/app.js` | Navegación por secciones (en la dirección: `#temas?ej=3&parte=A` o `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, para que ⌘R vuelva al mismo sitio) y teclas de la pantalla activa. |
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js` | Servidor que imita el esquema; capturas en claro y oscuro con comprobaciones (Temas y editor). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
@@ -93,7 +95,8 @@ WKWebView usa el WebKit del macOS instalado (el de Safari). Mínimo declarado: m
   (16.2), anidación de CSS (16.5 y 17.2) ni `Array.prototype.at` (15.4);
 - scripts clásicos (sin `import`/`export`), para no depender de cómo trata WebKit los módulos en un esquema propio: cada fichero
   cuelga lo suyo de `window` (`Datos`, `Latex`, `PantallaTemas`);
-- lo que falte en Safari se calcula en JavaScript (ejemplo: la versión aclarada de los colores de bloque muy oscuros, en `temas.js`).
+- lo que falte en Safari se calcula en JavaScript (ejemplo: la versión aclarada de los colores de bloque muy oscuros, en `temas.js`);
+- CodeMirror va fabricado para Safari 15 (`--target=safari15`) y como script clásico que cuelga de `window.CM` (§8).
 
 Swift: el arranque es un `@main` con `@MainActor static func main()` (todo en el hilo principal, como pide
 AppKit); el delegado se mantiene vivo con `withExtendedLifetime` (NSApplication no lo retiene) y la
@@ -120,49 +123,83 @@ ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerra
   `.build/cuerpo` y `main/config/bloques.json`.
 - Secciones aún vacías (Calendario, Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
 
-## 8. Editor (v0.2, fase visual: no guarda)
+## 8. Editor (v0.3, fase visual: no guarda)
 
-Para que el usuario vea cómo sería escribir los temas en la app (6/12/2026). Se abre desde la ficha de Temas (`#editor?tema=3.B.15`).
-**No guarda nada**: se puede escribir para probar, los cambios viven en memoria mientras la app está abierta (también al pasar de un
-tema a otro) y se pierden al cerrarla; la barra cuenta los cambios de prueba y tiene *Deshacer*.
+Para que el usuario vea cómo sería escribir los temas en la app. v0.2 (6/12/2026): la primera versión, con tres modos. v0.3
+(6/12/2026), con lo que pidió al verla: *LaTeX* editable de corrido, como en VS Code, con las notas al pie a la derecha y también
+editables; fuera *Con marcas*; varios temas abiertos en pestañas, con la barra de cada tema debajo, en segundo nivel.
+**No guarda nada**: se puede escribir para probar; lo cambiado vive en memoria mientras la app está abierta (también si se cierra la
+pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuenta los cambios de prueba y tiene *Deshacer*; ⌘S lo recuerda.
 
+- **Pestañas** (primer nivel, arriba): una por tema abierto, con su código y su título corto, y un punto en vez del aspa si tiene
+  cambios de prueba. Se abren desde la ficha de Temas (*Abrir en el editor*, o doble clic en el lomo o la fila); si el tema ya está
+  abierto, se va a su pestaña. ⌃Tab y ⌃⇧Tab pasan de una a otra; ⌘W, el aspa o el botón central del ratón la cierran; con el foco en
+  las pestañas, ← → Inicio Fin y Supr. Al cerrar la última se vuelve a Temas; *‹ Temas*, a la izquierda, vuelve sin cerrar nada.
+  La dirección guarda las pestañas (`#editor?tema=3.A.13&pestanas=3.B.15,3.A.13`) para que ⌘R las vuelva a abrir. Cada pestaña tiene
+  su página entera (índice, barra y texto); las de detrás se ocultan sin destruirse (`visibility: hidden`) y, al volver, todo sigue
+  donde estaba. ⌘W lo recoge la página antes que el menú *Ventana › Cerrar*: en el editor cierra la pestaña, no la ventana.
+- **Barra de cada tema** (segundo nivel): *Limpio* (⌘1) o *LaTeX* (⌘2), los cambios de prueba con *Deshacer*, y *PDF* (⌥⌘E),
+  *Compilar* y *Claude* (estos dos avisan de que llegarán cuando el editor guarde). El modo es de cada pestaña y los temas nuevos se
+  abren con el último elegido. Al cambiar de modo se sigue viendo el mismo sitio: el mismo bloque arriba y, dentro de él, la misma
+  proporción.
 - **Bloques** (`latexhtml.js`). El cuerpo del tema (entre `\begin{document}` y `\end{document}`) se parte en bloques que son trozos
   exactos del fichero: párrafo, título, entorno (`la`, `lnum`, `itemize`, `cita`, `specialblock`, `center`, tablas, fórmulas…),
   orden de bloque (`\imagenfit`, `\eqblock`, `\puntosclave`, `\modificaciones`…) o fórmula `$$…$$`. Los comentarios sueltos van con el
   bloque siguiente. Juntando bloques y separadores sale el fichero **idéntico** (comprobado con 3.B.15, 3.A.13 y 3.B.20): es la base
-  para cuando guarde. Si al editar un bloque se crean o se unen bloques, el documento se vuelve a partir.
-- **Tres modos** (⌘1, ⌘2, ⌘3), para que el usuario decida cuánto LaTeX quiere ver (decisión pendiente del planteamiento):
-  *Limpio* (texto como en el PDF), *Con marcas* (el mismo texto con las órdenes en gris) y *LaTeX* (el fuente con colores, las notas al
-  pie recogidas en `\footnote{…}` que se abren al pulsarlas y el preámbulo plegado).
-- **Editar**: al pulsar un bloque se abre su LaTeX exacto en su sitio (área de texto con colores debajo, misma letra y medidas);
-  ⌘B y ⌘I rodean o quitan `\textbf{}` y `\textit{}`; Esc o *Listo* lo cierran y vuelven a pintar todo (numeración incluida). Los
-  bloques cambiados llevan una raya del color de acento a la izquierda.
-- **Lo que se ve limpio**: títulos numerados como en el PDF (anexos en romanos, con los números colgando a la izquierda cuando hay
+  para cuando guarde. Si al editar un bloque se crean o se unen bloques, el documento se vuelve a partir. `posiciones()`,
+  `inicioBloque(i)` y `bloqueEn(p)` traducen entre bloques y posiciones del fichero; `resumen()` rehace índice y recuentos sin pintar
+  (9 ms en 3.B.20, frente a 57 ms de `render()`).
+- ***Limpio***: el texto como en el PDF. Títulos numerados (anexos en romanos, con los números colgando a la izquierda cuando hay
   sitio), apartados sin contenido con «Sin contenido todavía» (y ○ en el índice), notas al pie en el margen (si la ventana es estrecha o
   el PDF está abierto, se abren debajo al pulsar su número), notas de color con su significado (`config/colores.json`; la leyenda de la
   izquierda las cuenta y salta a la siguiente), fórmulas con KaTeX (`main/extension/media/katex`, se carga al abrir el editor),
   figuras de `Img/` con título y fuente (las PDF dependen de WebKit), tablas, citas, cajas de *Modificaciones a realizar*, bibliografía
   con sangría francesa, remisiones *Ver Tema X* como enlace al otro tema, referencias `\ref` resueltas y órdenes con errata
-  (`\imagenit`…) señaladas.
+  (`\imagenit`…) señaladas. Al pulsar un bloque se abre su LaTeX exacto en su sitio (área de texto con colores debajo); ⌘B y ⌘I
+  rodean o quitan `\textbf{}` y `\textit{}`; Esc o *Listo* lo cierran y vuelven a pintar todo (numeración incluida). Los bloques
+  cambiados llevan una raya del color de acento a la izquierda.
+- ***LaTeX*** (`latexcm.js`, sobre CodeMirror 6): el `main.tex` entero en un editor de verdad, como en VS Code: se pulsa y se
+  escribe. Números de línea; colores (órdenes, entornos, matemáticas, comentarios; títulos en negrita; notas de color con su color);
+  el preámbulo plegado como en el panel (de la línea tras `\documentclass` a «% --- Datos del tema ---»: se despliega pulsándolo o con
+  la flecha de la línea 1); ⌘B/⌘I; ⌘F busca y reemplaza; ⌘Z/⌘⇧Z. Cada `\footnote{…}` se queda en su número (pulsarlo lleva a la nota;
+  borrarlo borra la nota entera, y ⌘Z la devuelve) y su texto se escribe en el margen derecho, a su altura, con colores; las largas se
+  recogen hasta que se escribe en ellas. En una nota: ⌘B/⌘I, ⌘Z/⌘⇧Z (un solo deshacer para todo el tema) y Esc vuelve al texto, tras
+  la nota. Se conserva el formato de las notas en varias líneas (`\footnote{%` ⏎ texto ⏎ `}`, `NOTAS.md`): en el margen solo se ve el
+  texto. Si no hay sitio para el margen (menos de 940 px para el texto: ventana estrecha o PDF abierto), las notas vuelven a su sitio,
+  como en VS Code. Al dejar de escribir un cuarto de segundo se rehacen el índice, la leyenda, los cambios y el punto de la pestaña
+  (`Documento.cargar` + `resumen()`); *Limpio* se vuelve a pintar al volver a él. El índice lleva al apartado y marca dónde se está
+  también aquí; la leyenda selecciona la siguiente nota de ese color. CodeMirror (330 KB) se carga la primera vez que se pasa a *LaTeX*.
 - **PDF al lado** (botón *PDF*, ⌥⌘E): el `.build/main.pdf` del tema en un marco con el visor de WebKit, sin sincronizar todavía (eso
   será traer *Revisar*: `REVISAR.md`).
-- *Compilar* y *Claude* están a la vista pero avisan de que llegarán cuando el editor guarde.
-- Rendimiento medido en Chromium: 3.B.15 (427 bloques) se abre en ~0,5 s y 3.B.20 (1.309 bloques, ~800 fórmulas) en ~1 s.
+- Rendimiento medido en Chromium: 3.B.15 (427 bloques) se abre en ~0,5 s y 3.B.20 (1.309 bloques, ~800 fórmulas) en ~1 s; pasar
+  a *LaTeX* la primera vez, ~0,1 s.
 - `alert()` y `confirm()` no funcionan en la app (la envoltura no tiene delegado de interfaz): no usarlos.
+
+### CodeMirror en la app
+
+`app/ui/lib/codemirror/codemirror.js` es un único fichero clásico con lo que usa la app (`window.CM`, §5), fabricado con esbuild
+desde `entrada.js` (misma carpeta: la lista de lo que se exporta) para Safari 15; versiones y licencias (MIT) en `LICENSE`. Para
+rehacerlo (por ejemplo, al añadir una pieza a `entrada.js`), en una carpeta aparte:
+`npm install @codemirror/state @codemirror/view @codemirror/commands @codemirror/language @codemirror/legacy-modes @codemirror/search @lezer/highlight esbuild`
+y, desde esa carpeta, `NODE_PATH=$PWD/node_modules npx esbuild <main>/app/ui/lib/codemirror/entrada.js --bundle --minify --format=iife --target=safari15 --legal-comments=none --outfile=<main>/app/ui/lib/codemirror/codemirror.js`.
+Lo hace Claude cuando haga falta; no necesita tarea.
 
 ## 9. Pruebas
 
 `node main/app/pruebas/ver.js <carpeta TCEE> <carpeta de capturas>`: capturas en claro y oscuro con Playwright y comprobaciones
 (sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos).
-`node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema]`: el editor con un tema real (notas en el margen,
-nada de LaTeX en *Limpio*, abrir un bloque, escribir, Esc, modos, *Deshacer*, PDF, índice y vuelta a Temas). Las figuras que no estén
-en la carpeta de prueba salen en la consola como 404.
+`node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema] [otro tema]`: el editor con temas reales. En *LaTeX*:
+preámbulo plegado, notas al pie en su número y su texto en el margen derecho, números de línea, escribir de corrido, escribir en una
+nota del margen, ⌘Z y ⌘⇧Z en ella, Esc; de vuelta en *Limpio*, lo escrito (también en la nota), sin LaTeX a la vista y *Deshacer*;
+abrir un bloque en *Limpio*; segunda pestaña (dirección, ⌃Tab, los cambios siguen en la primera); *LaTeX* con el PDF al lado (sin
+margen); índice en *LaTeX*; cerrar con el aspa y con ⌘W; ⌘R con dos pestañas y vuelta a Temas. Las figuras que no estén en la carpeta
+de prueba salen en la consola como 404.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
 
 - El usuario prueba la app y dice qué ve y qué quiere cambiar; cada pantalla nueva se construye igual (solo lectura).
-- Editor: según lo que diga al probarlo (modo, edición por bloques o del documento entero, notas, PDF), y después la primera escritura:
-  guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
+- Editor: lo que diga el usuario al probar la v0.3 (pestañas, *LaTeX* de corrido con las notas en el margen) y después la primera
+  escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
 - Pantallas que faltan: Calendario, Cante, Test, Idiomas y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.

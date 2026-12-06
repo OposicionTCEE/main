@@ -785,6 +785,29 @@ window.LatexHTML = (() => {
         return { tipo: b.tipo, nombre: b.nombre, src: cuerpo.slice(b.ini, b.fin), sep };
       });
       this.cola = cuerpo.slice(previo);
+      this.pos = null;
+    }
+
+    /** Dónde empieza cada bloque en el texto completo */
+    posiciones() {
+      if (this.pos) return this.pos;
+      const pos = [];
+      let p = this.antes.length;
+      for (const b of this.bloques) { p += b.sep.length; pos.push(p); p += b.src.length; }
+      this.pos = pos;
+      return pos;
+    }
+
+    inicioBloque(i) { const pos = this.posiciones(); return pos[Math.max(0, Math.min(i, pos.length - 1))] || 0; }
+
+    /** El bloque que contiene (o va justo antes de) una posición del texto completo */
+    bloqueEn(p) {
+      const pos = this.posiciones();
+      let lo = 0;
+      let hi = pos.length - 1;
+      if (hi < 0) return 0;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pos[m] <= p) lo = m; else hi = m - 1; }
+      return lo;
     }
 
     /** El main.tex tal y como quedaría con los cambios (idéntico al original si no hay ninguno) */
@@ -797,6 +820,7 @@ window.LatexHTML = (() => {
       const b = this.bloques[i];
       if (!b || b.src === src) return false;
       b.src = src;
+      this.pos = null;
       const trozos = partir(src);
       if (trozos.length !== 1 || trozos[0].tipo !== b.tipo || trozos[0].ini !== src.search(/\S/)) this.cargar(this.texto());   // el cambio crea, une o cambia bloques
       else b.nombre = trozos[0].nombre;
@@ -908,6 +932,62 @@ window.LatexHTML = (() => {
       return this;
     }
 
+    /** Índice y recuento de notas sin pintar el texto (rápido: sirve mientras se escribe en el modo LaTeX) */
+    resumen() {
+      const infoNotas = this.opciones.notas || NOTAS;
+      const ctx = { base: '', notaPie: 0, figura: 0, ecuacion: 0, etiquetas: {}, notas: {}, notasInfo: infoNotas, enTabla: false };
+      const notas = {};
+      let notasPie = 0;
+      const cont = [0, 0, 0, 0, 0];
+      let anexos = 0;
+      let enAnexos = false;
+      const indice = [];
+      const pila = [{ nivel: 0, hijos: indice }];
+      let actual = null;
+      this.bloques.forEach((b, i) => {
+        const limpio = sinComentarios(b.src);
+        limpio.replace(/\\textcolor\s*\{\s*([A-Za-z]+)\s*\}/g, (x, c) => { if (infoNotas[c]) notas[c] = (notas[c] || 0) + 1; return x; });
+        notasPie += (limpio.match(/\\footnote(?![A-Za-z])/g) || []).length;
+        if (b.tipo === 'titulo') {
+          const k = b.src.search(/\\(section|subsection|subsubsection|paragraph|anexo)/);
+          const r = /^\\(section|subsection|subsubsection|paragraph|anexo)(\*?)/.exec(b.src.slice(k));
+          const tipo = r ? r[1] : 'section';
+          const nivel = NIVEL[tipo];
+          const a = b.src.indexOf('{', k);
+          const c = cierre(b.src, a);
+          let numero = '';
+          if (tipo === 'anexo') { enAnexos = true; anexos++; numero = romano(anexos); cont[2] = cont[3] = cont[4] = 0; } else if (!(r && r[2] === '*')) {
+            if (tipo === 'section') { enAnexos = false; cont[1]++; cont[2] = cont[3] = cont[4] = 0; } else if (tipo === 'subsection') { cont[2]++; cont[3] = cont[4] = 0; } else if (tipo === 'subsubsection') { cont[3]++; cont[4] = 0; } else cont[4]++;
+            numero = [enAnexos ? romano(anexos) : String(cont[1]), cont[2], cont[3], cont[4]].slice(0, nivel).join('.');
+          }
+          const nodo = { i, nivel, numero, anexo: tipo === 'anexo', titulo: textoPlano(enLinea(b.src.slice(a + 1, c < 0 ? b.src.length : c), ctx)) || '(sin título)', hijos: [], propio: false };
+          while (pila.length > 1 && pila[pila.length - 1].nivel >= nivel) pila.pop();
+          pila[pila.length - 1].hijos.push(nodo);
+          pila.push(nodo);
+          actual = nodo;
+          return;
+        }
+        if (b.tipo === 'suelta' && b.nombre === 'MyBibliography') {
+          const nodo = { i, nivel: 1, numero: '', titulo: 'Bibliografía y referencias', hijos: [], propio: true, biblio: true };
+          while (pila.length > 1) pila.pop();
+          pila[0].hijos.push(nodo);
+          pila.push(nodo);
+          actual = nodo;
+          return;
+        }
+        const conTexto = b.tipo === 'parrafo'
+          ? limpio.replace(/\\(label|vspace|hspace|noindent|medskip|bigskip|smallskip|par|clearpage|newpage)\b\*?(\[[^\]]*\])?(\{[^{}]*\})*/g, '').trim().length > 0
+          : b.tipo === 'entorno' || b.tipo === 'formula' || (b.tipo === 'orden' && !/^\\(puntosclave|modificaciones)\s*\{\s*\}$/.test(limpio.trim()));
+        if (conTexto && actual) actual.propio = true;
+      });
+      const marcar = (n) => { n.hijos.forEach(marcar); n.vacio = !n.propio && n.hijos.every((h) => h.vacio); };
+      indice.forEach(marcar);
+      this.indice = indice;
+      this.notas = notas;
+      this.totales = { ...(this.totales || {}), notasPie };
+      return this;
+    }
+
     /** El LaTeX de un bloque, con colores y las notas al pie recogidas */
     latex(i) {
       const b = this.bloques[i];
@@ -916,5 +996,5 @@ window.LatexHTML = (() => {
     }
   }
 
-  return { Documento, resaltar, partir, sinComentarios, NOTAS, esc };
+  return { Documento, resaltar, partir, sinComentarios, cierre, cierreCorchete, NOTAS, esc };
 })();

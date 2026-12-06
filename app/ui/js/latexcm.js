@@ -1,0 +1,518 @@
+// Modo LaTeX del editor (main/APP.md §8): el main.tex entero en CodeMirror (lib/codemirror), editable de corrido como en VS Code.
+// El preámbulo sale plegado, las órdenes con color, y cada \footnote{…} queda recogida en su número: su texto se escribe en el
+// margen derecho, a su altura, sin molestar en el texto. Si no hay sitio para el margen (ventana estrecha o PDF abierto), las notas
+// vuelven a verse en su sitio, como en VS Code.
+'use strict';
+window.EditorLatex = (() => {
+  const ANCHO_MARGEN = 940;      // por debajo de este ancho no hay margen de notas
+  const NOTA_MAX = 320;          // ancho de una nota en el margen
+  const instancias = new WeakMap();   // vista → su margen (para que el número de una nota lleve a su texto)
+
+  /** Las \footnote{…} del cuerpo: [{desde, abre, cierra, hasta}] (abre = posición de «{», cierra = posición de «}») */
+  function buscarNotas(t) {
+    const { cierre, cierreCorchete } = window.LatexHTML;
+    const res = [];
+    const inicio = Math.max(0, t.indexOf('\\begin{document}'));
+    let k = t.indexOf('\\footnote', inicio);
+    while (k >= 0) {
+      const sig = t.charCodeAt(k + 9);
+      const letra = (sig >= 65 && sig <= 90) || (sig >= 97 && sig <= 122);
+      if (!letra && !enComentario(t, k)) {
+        let j = k + 9;
+        while (t[j] === ' ') j++;
+        if (t[j] === '[') { const c = cierreCorchete(t, j); if (c > 0) j = c + 1; }
+        if (t[j] === '{') {
+          const c = cierre(t, j);
+          if (c > 0) { res.push({ desde: k, abre: j, cierra: c, hasta: c + 1 }); k = t.indexOf('\\footnote', c + 1); continue; }
+        }
+      }
+      k = t.indexOf('\\footnote', k + 9);
+    }
+    return res;
+  }
+
+  function enComentario(t, k) {
+    const ini = t.lastIndexOf('\n', k - 1) + 1;
+    for (let j = ini; j < k; j++) {
+      if (t[j] === '\\') { j++; continue; }
+      if (t[j] === '%') return true;
+    }
+    return false;
+  }
+
+  /** El texto de una nota sin el «%» y los saltos de su formato en varias líneas (main/NOTAS.md), que se conservan al escribir */
+  function partirNota(crudo) {
+    const p = /^%?[ \t]*(\r?\n[ \t]*)?/.exec(crudo)[0];
+    const resto = crudo.slice(p.length);
+    const s = /\s*$/.exec(resto)[0];
+    return { prefijo: p, texto: resto.slice(0, resto.length - s.length), sufijo: s };
+  }
+
+  /** Lo que se pliega: de la línea tras \documentclass a «% --- Datos del tema ---» (como en VS Code) */
+  function rangoPreambulo(t) {
+    const k = t.indexOf('\\begin{document}');
+    if (k < 0) return null;
+    const dc = t.indexOf('\\documentclass');
+    const desde = t.indexOf('\n', dc >= 0 && dc < k ? dc : 0);
+    if (desde < 0 || desde >= k) return null;
+    const datos = t.indexOf('% --- Datos del tema ---', desde);
+    const tope = datos > desde && datos < k ? datos : k;
+    const hasta = t.lastIndexOf('\n', tope - 1);
+    return hasta > desde + 1 ? { from: desde, to: hasta } : null;
+  }
+
+  /** El cambio mínimo que lleva de «viejo» a «nuevo» (lo que no cambia al principio y al final se queda) */
+  function diferencia(viejo, nuevo) {
+    const max = Math.min(viejo.length, nuevo.length);
+    let i = 0;
+    while (i < max && viejo.charCodeAt(i) === nuevo.charCodeAt(i)) i++;
+    let j = 0;
+    while (j < max - i && viejo.charCodeAt(viejo.length - 1 - j) === nuevo.charCodeAt(nuevo.length - 1 - j)) j++;
+    return { from: i, to: viejo.length - j, insert: nuevo.slice(i, nuevo.length - j) };
+  }
+
+  function colorear(ta) {
+    ta.previousElementSibling.innerHTML = `${window.LatexHTML.resaltar(ta.value, false)}\n`;
+  }
+
+  const FRASES = {
+    Find: 'Buscar', Replace: 'Reemplazar', next: 'siguiente', previous: 'anterior', all: 'todas', 'match case': 'mayúsculas',
+    regexp: 'expresión regular', 'by word': 'palabra entera', replace: 'reemplazar', 'replace all': 'reemplazar todas', close: 'cerrar',
+    'current match': 'coincidencia actual', 'replaced $ matches': '$ reemplazadas', 'replaced match on line $': 'reemplazada en la línea $',
+    'on line': 'en la línea', 'Go to line': 'Ir a la línea', go: 'ir', 'Folded lines': 'Líneas plegadas', 'Unfolded lines': 'Líneas desplegadas',
+    'folded code': 'texto plegado', unfold: 'desplegar', 'Fold line': 'Plegar', 'Unfold line': 'Desplegar', 'Control character': 'Carácter de control',
+  };
+
+  /**
+   * Crea el editor en «sitio» con el texto del tema. opciones: {notas: significado de cada color, alCambiar(), alDesplazar()}
+   * Devuelve un mando: {vista, texto(), ponerTexto(t), reiniciar(t), posArriba(), irA(pos), siguienteColor(color), ajustar(), destruir()}
+   */
+  function crear(sitio, textoInicial, opciones) {
+    const CM = window.CM;
+    const { EditorView, EditorState, StateField, RangeSetBuilder, Decoration, WidgetType, ViewPlugin, MatchDecorator, keymap,
+      Compartment, EditorSelection, Transaction } = CM;
+    const notasInfo = opciones.notas || {};
+
+    // ------------------------------------------------ notas al pie: el número en el texto y el texto en el margen
+    class Llamada extends WidgetType {
+      constructor(n) { super(); this.n = n; }
+      eq(otra) { return otra.n === this.n; }
+      toDOM(vista) {
+        const s = document.createElement('span');
+        s.className = 'cm-llamada';
+        s.textContent = String(this.n);
+        s.title = `Nota al pie ${this.n}: se escribe en el margen`;
+        s.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const m = instancias.get(vista);
+          if (m) m.enfocar(this.n - 1);
+        });
+        return s;
+      }
+      ignoreEvent() { return true; }
+    }
+
+    const calcular = (st) => {
+      const notas = buscarNotas(st.doc.toString());
+      const b = new RangeSetBuilder();
+      notas.forEach((n, k) => b.add(n.desde, n.hasta, Decoration.replace({ widget: new Llamada(k + 1) })));
+      return { notas, decos: b.finish() };
+    };
+    const campoNotas = StateField.define({
+      create: (st) => calcular(st),
+      update: (v, tr) => (tr.docChanged ? calcular(tr.state) : v),
+      provide: (f) => [EditorView.decorations.from(f, (v) => v.decos), EditorView.atomicRanges.of((vista) => vista.state.field(f).decos)],
+    });
+
+    const margen = ViewPlugin.fromClass(class {
+      constructor(vista) {
+        this.vista = vista;
+        this.capa = document.createElement('div');
+        this.capa.className = 'cm-margen';
+        this.capa.setAttribute('role', 'group');
+        this.capa.setAttribute('aria-label', 'Notas al pie');
+        vista.scrollDOM.appendChild(this.capa);
+        this.elems = new Map();
+        instancias.set(vista, this);
+        this.pedir();
+      }
+
+      update(u) { if (u.docChanged || u.viewportChanged || u.geometryChanged || u.heightChanged) this.pedir(); }
+
+      pedir() { this.vista.requestMeasure({ key: this, read: (v) => this.medir(v), write: (m) => this.pintar(m) }); }
+
+      nota(k) { const est = this.vista.state.field(campoNotas, false); return est ? est.notas[k] : null; }
+
+      medir(vista) {
+        const est = vista.state.field(campoNotas, false);
+        if (!est || !vista.scrollDOM.clientWidth) return null;
+        const base = vista.scrollDOM.getBoundingClientRect().top - vista.scrollDOM.scrollTop;
+        const vp = vista.viewport;
+        const lista = [];
+        est.notas.forEach((n, k) => {
+          if (n.hasta < vp.from || n.desde > vp.to) return;
+          const c = vista.coordsAtPos(n.desde, 1);
+          const y = (c ? c.top : vista.documentTop + vista.lineBlockAt(n.desde).top) - base;
+          lista.push({ k, n, y });
+        });
+        const cd = vista.contentDOM;
+        const izq = cd.offsetLeft + cd.offsetWidth + 34;
+        return { lista, izq, ancho: Math.max(200, Math.min(NOTA_MAX, vista.scrollDOM.clientWidth - izq - 22)) };
+      }
+
+      pintar(m) {
+        if (!m) return;
+        const doc = this.vista.state.doc;
+        const vivos = new Set();
+        let suelo = -Infinity;
+        this.capa.style.setProperty('--ancho-nota', `${m.ancho}px`);
+        for (const { k, n, y } of m.lista) {
+          vivos.add(k);
+          let el = this.elems.get(k);
+          if (!el) { el = this.nueva(); this.capa.appendChild(el); this.elems.set(k, el); }
+          el.dataset.k = String(k);
+          el.querySelector('.cm-nota-num').textContent = String(k + 1);
+          const ta = el.querySelector('textarea');
+          const { texto } = partirNota(doc.sliceString(n.abre + 1, n.cierra));
+          if (document.activeElement !== ta && ta.value !== texto) { ta.value = texto; colorear(ta); }
+          el.style.left = `${m.izq}px`;
+          const arriba = Math.max(y + 1, suelo + 10);
+          el.style.top = `${arriba}px`;
+          const fuente = el.firstElementChild.nextElementSibling;
+          el.classList.toggle('larga', fuente.firstElementChild.offsetHeight > 172);
+          suelo = arriba + el.offsetHeight;
+        }
+        for (const [k, el] of this.elems) {
+          if (vivos.has(k) || el.contains(document.activeElement)) continue;
+          el.remove();
+          this.elems.delete(k);
+        }
+      }
+
+      nueva() {
+        const el = document.createElement('div');
+        el.className = 'cm-nota';
+        el.innerHTML = '<span class="cm-nota-num" aria-hidden="true"></span><div class="cm-nota-fuente"><pre aria-hidden="true"></pre>'
+          + '<textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto de la nota al pie"></textarea></div>';
+        const ta = el.querySelector('textarea');
+        ta.addEventListener('input', () => { colorear(ta); this.escribir(Number(el.dataset.k), ta.value); this.pedir(); });
+        ta.addEventListener('focus', () => { ta.setAttribute('aria-label', `Texto de la nota al pie ${Number(el.dataset.k) + 1}`); this.pedir(); });
+        ta.addEventListener('blur', () => this.pedir());
+        ta.addEventListener('keydown', (ev) => this.tecla(ev, el, ta));
+        return el;
+      }
+
+      tecla(ev, el, ta) {
+        const k = Number(el.dataset.k);
+        const mod = ev.metaKey && !ev.altKey && !ev.ctrlKey;
+        if (mod && (ev.key === 'z' || ev.key === 'Z')) {
+          // un solo deshacer para todo el tema: el del editor
+          ev.preventDefault();
+          ev.stopPropagation();
+          (ev.shiftKey ? CM.redo : CM.undo)(this.vista);
+          this.refrescar(el, ta);
+          this.pedir();
+        } else if (mod && !ev.shiftKey && (ev.key === 'b' || ev.key === 'B' || ev.key === 'i' || ev.key === 'I')) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const a = `\\${ev.key.toLowerCase() === 'b' ? 'textbf' : 'textit'}{`;
+          const v = ta.value;
+          const i = ta.selectionStart;
+          const f = ta.selectionEnd;
+          if (v.slice(i - a.length, i) === a && v[f] === '}') {
+            ta.value = v.slice(0, i - a.length) + v.slice(i, f) + v.slice(f + 1);
+            ta.setSelectionRange(i - a.length, f - a.length);
+          } else {
+            ta.value = v.slice(0, i) + a + v.slice(i, f) + '}' + v.slice(f);
+            ta.setSelectionRange(i + a.length, f + a.length);
+          }
+          colorear(ta);
+          this.escribir(k, ta.value);
+          this.pedir();
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.volver(k);
+        }
+      }
+
+      refrescar(el, ta) {
+        const n = this.nota(Number(el.dataset.k));
+        if (!n) return;
+        const { texto } = partirNota(this.vista.state.doc.sliceString(n.abre + 1, n.cierra));
+        if (ta.value === texto) return;
+        const p = Math.min(ta.selectionStart, texto.length);
+        ta.value = texto;
+        ta.setSelectionRange(p, p);
+        colorear(ta);
+      }
+
+      escribir(k, valor) {
+        const n = this.nota(k);
+        if (!n) return;
+        const viejo = this.vista.state.doc.sliceString(n.abre + 1, n.cierra);
+        const { prefijo, sufijo } = partirNota(viejo);
+        const d = diferencia(viejo, prefijo + valor + sufijo);
+        if (d.from === d.to && !d.insert) return;
+        this.vista.dispatch({ changes: { from: n.abre + 1 + d.from, to: n.abre + 1 + d.to, insert: d.insert }, userEvent: 'input.type' });
+      }
+
+      enfocar(k) {
+        const n = this.nota(k);
+        if (!n) return;
+        const el = this.elems.get(k);
+        if (el) {
+          el.querySelector('textarea').focus({ preventScroll: true });
+          el.classList.remove('cm-nota-destello');
+          void el.offsetWidth;
+          el.classList.add('cm-nota-destello');
+          return;
+        }
+        this.vista.dispatch({ effects: EditorView.scrollIntoView(n.desde, { y: 'center' }) });
+        requestAnimationFrame(() => requestAnimationFrame(() => { const e2 = this.elems.get(k); if (e2) e2.querySelector('textarea').focus({ preventScroll: true }); }));
+      }
+
+      volver(k) {
+        const n = this.nota(k);
+        this.vista.focus();
+        if (n) this.vista.dispatch({ selection: EditorSelection.cursor(n.hasta) });
+      }
+
+      destroy() { this.capa.remove(); instancias.delete(this.vista); }
+    });
+
+    const notasEnMargen = [campoNotas, margen];
+    const compartimento = new Compartment();
+    let conMargen = sitio.clientWidth >= ANCHO_MARGEN;
+    sitio.classList.toggle('sin-margen', !conMargen);
+
+    // ------------------------------------------------ colores: títulos en negrita, notas de color con su color
+    const decoTitulos = new MatchDecorator({ regexp: /\\(section|subsection|subsubsection|paragraph|anexo)\*?(?![A-Za-z])/g, decoration: Decoration.mark({ class: 'cm-tit' }) });
+    const titulos = ViewPlugin.fromClass(class {
+      constructor(v) { this.decorations = decoTitulos.createDeco(v); }
+      update(u) { this.decorations = decoTitulos.updateDeco(u, this.decorations); }
+    }, { decorations: (v) => v.decorations });
+
+    const colores = ViewPlugin.fromClass(class {
+      constructor(v) { this.decorations = this.calcular(v); }
+      update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.calcular(u.view); }
+      calcular(vista) {
+        const st = vista.state;
+        const marcas = new Map();
+        for (const { from, to } of vista.visibleRanges) {
+          const ini = Math.max(0, from - 3000);
+          const texto = st.sliceDoc(ini, Math.min(st.doc.length, to + 300));
+          const rx = /\\textcolor\s*\{\s*([A-Za-z]+)\s*\}\s*\{/g;
+          let m;
+          while ((m = rx.exec(texto))) {
+            const color = m[1];
+            if (!notasInfo[color]) continue;
+            const a = ini + m.index;
+            const abre = a + m[0].length - 1;
+            const c = window.LatexHTML.cierre(texto, m.index + m[0].length - 1);
+            const fin = c < 0 ? ini + texto.length : ini + c;
+            marcas.set(`${a}:o`, [a, abre + 1, 'cm-nc-orden', color]);
+            if (fin > abre + 1) marcas.set(`${abre + 1}:t`, [abre + 1, fin, 'cm-nc', color]);
+          }
+        }
+        const lista = [...marcas.values()].sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+        const b = new RangeSetBuilder();
+        for (const [d, h, cls, color] of lista) b.add(d, h, Decoration.mark({ class: cls, attributes: { 'data-nota': color } }));
+        return b.finish();
+      }
+    }, { decorations: (v) => v.decorations });
+
+    // ------------------------------------------------ preámbulo plegado
+    let cacheDoc = null;
+    let cacheRango = null;
+    const preambulo = (st) => {
+      if (st.doc !== cacheDoc) { cacheDoc = st.doc; cacheRango = rangoPreambulo(st.doc.sliceString(0, Math.min(st.doc.length, 250000))); }
+      return cacheRango;
+    };
+    const plegable = CM.foldService.of((st, desde, hasta) => {
+      if (desde > 250000) return null;
+      const r = preambulo(st);
+      return r && r.from >= desde && r.from <= hasta ? r : null;
+    });
+
+    // ------------------------------------------------ teclas
+    const envolver = (orden) => (vista) => {
+      const a = `\\${orden}{`;
+      const st = vista.state;
+      vista.dispatch(st.changeByRange((r) => {
+        if (st.sliceDoc(r.from - a.length, r.from) === a && st.sliceDoc(r.to, r.to + 1) === '}') {
+          return { changes: [{ from: r.from - a.length, to: r.from }, { from: r.to, to: r.to + 1 }], range: EditorSelection.range(r.from - a.length, r.to - a.length) };
+        }
+        return { changes: [{ from: r.from, insert: a }, { from: r.to, insert: '}' }], range: EditorSelection.range(r.from + a.length, r.to + a.length) };
+      }), { userEvent: 'input', scrollIntoView: true });
+      return true;
+    };
+
+    // ------------------------------------------------ aspecto
+    const estilo = CM.HighlightStyle.define([
+      { tag: CM.tags.tagName, color: 'var(--r-cmd)' },
+      { tag: CM.tags.atom, color: 'var(--r-ent)' },
+      { tag: CM.tags.keyword, color: 'var(--r-mat)' },
+      { tag: CM.tags.special(CM.tags.variableName), color: 'var(--r-mat)' },
+      { tag: CM.tags.number, color: 'var(--r-mat)' },
+      { tag: CM.tags.comment, color: 'var(--gris-claro)', fontStyle: 'italic' },
+      { tag: CM.tags.bracket, color: 'var(--gris-claro)' },
+    ]);
+    const tema = EditorView.theme({
+      '&': { height: '100%', color: 'var(--tinta)', backgroundColor: 'transparent' },
+      '&.cm-focused': { outline: 'none' },
+      '.cm-scroller': { fontFamily: 'var(--mono)', fontSize: '13px', lineHeight: '21px', paddingRight: 'var(--cm-hueco)' },
+      '.cm-content': { flex: '0 1 var(--cm-medida)', marginRight: 'auto', padding: '26px 0 45vh', caretColor: 'var(--tinta)' },
+      '.cm-gutters': { marginLeft: 'auto', paddingLeft: '18px', backgroundColor: 'transparent', border: 'none', color: 'var(--gris-claro)' },
+      '.cm-lineNumbers .cm-gutterElement': { minWidth: '4ch', padding: '0 6px 0 0', fontSize: '11px', fontVariantNumeric: 'tabular-nums' },
+      '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--gris)' },
+      '.cm-foldGutter .cm-gutterElement': { width: '16px', padding: '0 4px 0 2px', color: 'var(--gris)', cursor: 'pointer' },
+      '.cm-cursor, .cm-dropCursor': { borderLeft: '1.5px solid var(--tinta)' },
+      '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'var(--cm-seleccion)' },
+      '.cm-selectionBackground': { backgroundColor: 'var(--cm-seleccion-fuera)' },
+      '.cm-selectionMatch': { backgroundColor: 'var(--cm-coincide)' },
+      '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--cm-coincide)', color: 'inherit' },
+      '&.cm-focused .cm-nonmatchingBracket': { backgroundColor: 'transparent', color: 'var(--error)' },
+      '.cm-searchMatch': { backgroundColor: 'var(--cm-busca)', borderRadius: '2px' },
+      '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--cm-busca-actual)' },
+      '.cm-panels': { backgroundColor: 'var(--papel)', color: 'var(--tinta)', fontFamily: 'var(--sans)' },
+      '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--linea)' },
+      '.cm-panel.cm-search': { padding: '8px 40px 8px 20px', fontSize: '12.5px' },
+      '.cm-panel.cm-search label': { fontSize: '12px', color: 'var(--gris)' },
+      '.cm-panel.cm-search [name=close]': { right: '14px', top: '8px', fontSize: '16px', color: 'var(--gris)' },
+      '.cm-textfield': { fontSize: '12.5px', padding: '3px 8px', border: '1px solid var(--linea)', borderRadius: '6px', backgroundColor: 'transparent' },
+      '.cm-textfield:focus': { outline: 'none', borderColor: 'var(--acento)' },
+      '.cm-button': { fontSize: '12px', padding: '3px 10px', border: '1px solid var(--linea)', borderRadius: '6px', backgroundImage: 'none', backgroundColor: 'transparent' },
+      '.cm-button:hover': { backgroundColor: 'var(--realce)' },
+    });
+
+    let silencio = false;   // cambios hechos desde fuera (ponerTexto, reiniciar): no cuentan como escritos aquí
+    const extensiones = () => [
+      CM.lineNumbers(),
+      CM.foldGutter(),
+      CM.highlightActiveLineGutter(),
+      CM.history(),
+      CM.drawSelection(),
+      CM.dropCursor(),
+      CM.highlightSpecialChars(),
+      CM.rectangularSelection(),
+      EditorView.lineWrapping,
+      CM.StreamLanguage.define(CM.stex),
+      CM.syntaxHighlighting(estilo),
+      CM.bracketMatching(),
+      CM.highlightSelectionMatches(),
+      CM.search({ top: true }),
+      EditorState.phrases.of(FRASES),
+      CM.indentUnit.of('    '),
+      plegable,
+      CM.codeFolding({
+        preparePlaceholder: (st, r) => st.doc.lineAt(r.to).number - st.doc.lineAt(r.from).number,
+        placeholderDOM(vista, alPulsar, lineas) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cm-pliegue';
+          b.textContent = `Preámbulo plegado (${lineas} líneas)`;
+          b.title = 'Pulsa para verlo';
+          b.onclick = alPulsar;
+          return b;
+        },
+      }),
+      compartimento.of(conMargen ? notasEnMargen : []),
+      titulos,
+      colores,
+      tema,
+      keymap.of([
+        { key: 'Mod-b', run: envolver('textbf') },
+        { key: 'Mod-i', run: envolver('textit') },
+        ...CM.searchKeymap,
+        ...CM.historyKeymap,
+        ...CM.defaultKeymap,
+        CM.indentWithTab,
+      ]),
+      EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'LaTeX del tema' }),
+      EditorView.updateListener.of((u) => { if (u.docChanged && !silencio && opciones.alCambiar) opciones.alCambiar(); }),
+    ];
+
+    const vista = new EditorView({ state: EditorState.create({ doc: textoInicial, extensions: extensiones() }), parent: sitio });
+    const plegar = () => { const r = preambulo(vista.state); if (r) vista.dispatch({ effects: CM.foldEffect.of(r) }); };
+    plegar();
+    if (opciones.alDesplazar) vista.scrollDOM.addEventListener('scroll', opciones.alDesplazar, { passive: true });
+
+    const ajustar = () => {
+      const ahora = sitio.clientWidth >= ANCHO_MARGEN;
+      if (ahora !== conMargen && sitio.clientWidth > 0) {
+        conMargen = ahora;
+        sitio.classList.toggle('sin-margen', !conMargen);
+        vista.dispatch({ effects: compartimento.reconfigure(conMargen ? notasEnMargen : []) });
+      }
+      vista.requestMeasure();
+    };
+    const obs = window.ResizeObserver ? new ResizeObserver(ajustar) : null;
+    if (obs) obs.observe(sitio);
+
+    /** Posición del texto que está arriba del todo, a la vista: el principio de esa línea de pantalla (o de la siguiente con algo escrito) */
+    const posArriba = () => {
+      const r = vista.scrollDOM.getBoundingClientRect();
+      const c = vista.contentDOM.getBoundingClientRect();
+      const pos = vista.posAtCoords({ x: c.left + 4, y: Math.max(r.top + 30, c.top + 1) }, false);
+      const doc = vista.state.doc;
+      let linea = doc.lineAt(pos);
+      if (linea.text.trim()) return pos;
+      for (let k = 0; k < 30 && !linea.text.trim() && linea.number < doc.lines; k++) linea = doc.line(linea.number + 1);
+      return linea.from;
+    };
+
+    const irA = (pos, centrar) => {
+      vista.dispatch({ effects: EditorView.scrollIntoView(Math.max(0, Math.min(pos, vista.state.doc.length)), centrar ? { y: 'center' } : { y: 'start', yMargin: 30 }) });
+    };
+
+    return {
+      vista,
+      texto: () => vista.state.doc.toString(),
+      /** Pone el texto cambiado desde «Limpio»: solo lo distinto, sin tocar el deshacer de lo escrito aquí */
+      ponerTexto(t) {
+        const d = diferencia(vista.state.doc.toString(), t);
+        if (d.from === d.to && !d.insert) return;
+        silencio = true;
+        vista.dispatch({ changes: d, annotations: Transaction.addToHistory.of(false) });
+        silencio = false;
+      },
+      /** Vuelve a empezar con este texto (y sin nada que deshacer), donde se estaba leyendo */
+      reiniciar(t) {
+        const pos = posArriba();
+        silencio = true;
+        vista.setState(EditorState.create({ doc: t, extensions: extensiones() }));
+        silencio = false;
+        plegar();
+        requestAnimationFrame(() => irA(Math.min(pos, t.length)));
+      },
+      posArriba,
+      irA,
+      enfocar() { vista.focus(); },
+      /** Selecciona la siguiente nota de ese color por debajo de lo que se ve arriba (o vuelve a la primera) */
+      siguienteColor(color) {
+        const t = vista.state.doc.toString();
+        const rx = new RegExp(`\\\\textcolor\\s*\\{\\s*${color}\\s*\\}\\s*\\{`, 'g');
+        const desde = Math.max(vista.state.selection.main.head, posArriba());
+        let m;
+        let primera = null;
+        let elegida = null;
+        while ((m = rx.exec(t))) {
+          if (primera === null) primera = m;
+          if (m.index > desde) { elegida = m; break; }
+        }
+        elegida = elegida || primera;
+        if (!elegida) return false;
+        const abre = elegida.index + elegida[0].length - 1;
+        const c = window.LatexHTML.cierre(t, abre);
+        vista.dispatch({ selection: EditorSelection.range(abre + 1, c > 0 ? c : abre + 1), effects: EditorView.scrollIntoView(abre, { y: 'center' }) });
+        vista.focus();
+        return true;
+      },
+      ajustar,
+      destruir() { if (obs) obs.disconnect(); vista.destroy(); },
+    };
+  }
+
+  return { crear, buscarNotas, partirNota, rangoPreambulo, diferencia };
+})();
