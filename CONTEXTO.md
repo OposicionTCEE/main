@@ -106,9 +106,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **App propia** (6/12/2026, `APP.md`): el entorno se migrará a una app propia para tener más sencillez visual que VS Code, operaciones
   nativas hechas con código (no reglas de conducta para los agentes), menos CPU y memoria y, más adelante, aprendizaje sobre el historial,
   consultas automáticas y entornos agénticos a medida. Escribir los temas en la app es imprescindible; el iPad puede esperar. Sin gastar más
-  que la suscripción Pro de Claude. El usuario sigue en VS Code hasta que la app funcione. Arquitectura: envoltura en Swift (AppKit +
-  WKWebView) y pantallas web leídas de `app/ui/` (Electron, Tauri y SwiftUI puro descartados por ahora). Orden: primero lo visual, sin
-  prestaciones reales, para ir viendo qué hace falta; el usuario descartó, por ahora, convertir antes las reglas en código en VS Code.
+  que la suscripción Pro de Claude. El usuario sigue en VS Code hasta que la app funcione. Pantallas web en `app/ui/`, válidas para
+  cualquier base. Orden: primero lo visual, sin prestaciones reales, para ir viendo qué hace falta; el usuario descartó, por ahora,
+  convertir antes las reglas en código en VS Code. La base no está decidida (ver Pendiente).
 - **Cabecera y preámbulo plegado** (19/10/2026): en las páginas numeradas (de la Introducción a la Conclusión), el título completo del
   `\title` sin «Tema X.Y.N --», en letra pequeña y una talla menos si no cabe en dos líneas (el usuario prefirió el título entero a la
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
@@ -117,6 +117,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, las pantallas que él vaya pidiendo y el editor de temas (`APP.md` §9).
+  **Base sin confirmar**: en el planteamiento (documento «Aplicación propia para la oposición TCEE: planteamiento») el usuario marcó
+  Electron antes de conocer la opción Swift, que es la del prototipo 0.1; Claude recomienda Swift (menos memoria, sin descargas) y se lo
+  ha preguntado. También pidió en ese documento que Claude averigüe qué usa de verdad de VS Code y de LaTeX Workshop.
 0. **Panel TCEE, Revisar** (v0.54, 13/11/2026; ajustes de la v0.55 tras la primera prueba: suavidad, arriba con arriba, modos y atenuado):
    pendiente de que el usuario pruebe la v0.55 en el Mac (`REVISAR.md`).
    Lo que no se ha podido simular: la ventana aparte real y el desplazamiento del editor de VS Code (registro en *Salida › Panel TCEE: Revisar*).

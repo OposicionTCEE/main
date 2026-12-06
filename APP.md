@@ -14,13 +14,16 @@ Objetivos del usuario (6/12/2026):
 - escribir los temas dentro de la app es imprescindible; el iPad, más adelante;
 - sin gastar más que la suscripción Pro de Claude: la app no usa la API de pago.
 
-Arquitectura elegida:
+Arquitectura del prototipo 0.1:
 - **Envoltura nativa de macOS en Swift** (`app/mac/TCEE.swift`: AppKit + WKWebView): ventana, menús y el esquema `tcee://`.
   Usa el WebKit del sistema (el de Safari): no lleva un navegador dentro.
 - **Pantallas web sin compilación** (`app/ui/`: HTML, CSS y JavaScript): la app las lee de la carpeta cada vez que se abre, así que
   un cambio visual no obliga a reinstalar.
-- Descartadas por ahora: Electron (lleva un Chromium entero: cientos de MB de memoria), Tauri (pide Rust y su cadena de compilación
-  en el Mac) y SwiftUI puro (cada cambio visual obliga a recompilar). Las mismas pantallas podrán servir en el iPad (WKWebView existe en iPadOS).
+- **Base pendiente de confirmar** (6/12/2026): en el planteamiento el usuario marcó **Electron** (la base de VS Code), antes de que
+  apareciera la opción Swift; el prototipo 0.1 usa Swift. Electron reaprovecha tal cual más código del panel (el que usa Node: ficheros,
+  procesos), pero lleva dentro un Chromium entero (más memoria y unos 100 MB de descarga). Las pantallas de `app/ui/` sirven igual
+  en las dos bases: cambiar de base solo cambia la envoltura. Otras opciones vistas: Tauri (pide Rust y su cadena de compilación en el
+  Mac) y SwiftUI puro (cada cambio visual obliga a recompilar).
 - Reglas de trabajo convertidas en código: aplazadas por decisión del usuario (6/12/2026: primero lo visual).
 
 ## 2. Piezas
