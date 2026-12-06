@@ -138,7 +138,8 @@ window.PantallaTemas = (() => {
         <div><dt>Cuerpo</dt><dd>${cuerpo}</dd></div>
         <div><dt>Compilación</dt><dd>${compilacion}</dd></div>
       </dl>
-      <p class="ficha-nota">Escribir y compilar llegarán con la pantalla del editor.</p>
+      <a class="ficha-abrir" href="#editor?tema=${t.codigo}">Abrir en el editor</a>
+      <p class="ficha-nota">El editor todavía no guarda: sirve para ver cómo será escribir aquí.</p>
     </aside>`;
   }
 
@@ -240,6 +241,11 @@ window.PantallaTemas = (() => {
       else if (b.classList.contains('cerrar')) cerrar();
       else if ('ej' in b.dataset) cambiarFiltro('ej', b.dataset.ej);
       else if ('parte' in b.dataset) cambiarFiltro('parte', b.dataset.parte);
+    });
+    // doble clic en un lomo o una fila: abre el tema en el editor
+    principal.addEventListener('dblclick', (e) => {
+      const b = e.target.closest && e.target.closest('.lomo, .fila');
+      if (b && b.dataset.codigo) location.hash = `editor?tema=${b.dataset.codigo}`;
     });
     principal.addEventListener('input', (e) => {
       if (!e.target.classList.contains('buscar')) return;

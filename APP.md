@@ -37,8 +37,10 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/datos.js` | Lectura a través del esquema: `Datos.texto`, `json`, `lista` y `temario`. |
 | `app/ui/js/latex.js` | Título del tema a partir del `\title` (misma lógica que `extension/parser.js`). |
 | `app/ui/js/temas.js` | Pantalla Temas. |
-| `app/ui/js/app.js` | Navegación por secciones (en la dirección: `#temas?ej=3&parte=A`, para que ⌘R vuelva al mismo sitio) y teclas. |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js` | Servidor que imita el esquema; capturas en claro y oscuro con comprobaciones. |
+| `app/ui/js/latexhtml.js` | Lector del LaTeX de un tema para el editor: bloques, HTML limpio, índice, notas y LaTeX con colores (§8). |
+| `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor (§8). |
+| `app/ui/js/app.js` | Navegación por secciones (en la dirección: `#temas?ej=3&parte=A` o `#editor?tema=3.B.15`, para que ⌘R vuelva al mismo sitio) y teclas de la pantalla activa. |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js` | Servidor que imita el esquema; capturas en claro y oscuro con comprobaciones (Temas y editor). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -112,20 +114,55 @@ ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerra
 
 - Filtros: ejercicio (3.º o 4.º) y parte (A, B o ambas), guardados en la dirección; búsqueda al escribir, sin distinguir acentos (⌘F o /).
 - Estante por bloques (en el 4.º ejercicio, por parte y en gris) y lista: código, título, páginas del cuerpo y estado de compilación.
-- Ficha al pulsar un tema: bloque, ejercicio, cuerpo y compilación. Esc la cierra; ↑↓ recorren la lista.
+- Ficha al pulsar un tema: bloque, ejercicio, cuerpo y compilación, con el botón *Abrir en el editor*. Esc la cierra; ↑↓ recorren
+  la lista. Doble clic en un lomo o una fila: abre el tema en el editor.
 - Datos: las carpetas `X.Y.N` de `temario/Ejercicio-*/Parte-*/`, los primeros 48 KB de cada `main.tex`, `.build/estado`,
   `.build/cuerpo` y `main/config/bloques.json`.
 - Secciones aún vacías (Calendario, Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
 
-## 8. Pruebas
+## 8. Editor (v0.2, fase visual: no guarda)
+
+Para que el usuario vea cómo sería escribir los temas en la app (6/12/2026). Se abre desde la ficha de Temas (`#editor?tema=3.B.15`).
+**No guarda nada**: se puede escribir para probar, los cambios viven en memoria mientras la app está abierta (también al pasar de un
+tema a otro) y se pierden al cerrarla; la barra cuenta los cambios de prueba y tiene *Deshacer*.
+
+- **Bloques** (`latexhtml.js`). El cuerpo del tema (entre `\begin{document}` y `\end{document}`) se parte en bloques que son trozos
+  exactos del fichero: párrafo, título, entorno (`la`, `lnum`, `itemize`, `cita`, `specialblock`, `center`, tablas, fórmulas…),
+  orden de bloque (`\imagenfit`, `\eqblock`, `\puntosclave`, `\modificaciones`…) o fórmula `$$…$$`. Los comentarios sueltos van con el
+  bloque siguiente. Juntando bloques y separadores sale el fichero **idéntico** (comprobado con 3.B.15, 3.A.13 y 3.B.20): es la base
+  para cuando guarde. Si al editar un bloque se crean o se unen bloques, el documento se vuelve a partir.
+- **Tres modos** (⌘1, ⌘2, ⌘3), para que el usuario decida cuánto LaTeX quiere ver (decisión pendiente del planteamiento):
+  *Limpio* (texto como en el PDF), *Con marcas* (el mismo texto con las órdenes en gris) y *LaTeX* (el fuente con colores, las notas al
+  pie recogidas en `\footnote{…}` que se abren al pulsarlas y el preámbulo plegado).
+- **Editar**: al pulsar un bloque se abre su LaTeX exacto en su sitio (área de texto con colores debajo, misma letra y medidas);
+  ⌘B y ⌘I rodean o quitan `\textbf{}` y `\textit{}`; Esc o *Listo* lo cierran y vuelven a pintar todo (numeración incluida). Los
+  bloques cambiados llevan una raya del color de acento a la izquierda.
+- **Lo que se ve limpio**: títulos numerados como en el PDF (anexos en romanos, con los números colgando a la izquierda cuando hay
+  sitio), apartados sin contenido con «Sin contenido todavía» (y ○ en el índice), notas al pie en el margen (si la ventana es estrecha o
+  el PDF está abierto, se abren debajo al pulsar su número), notas de color con su significado (`config/colores.json`; la leyenda de la
+  izquierda las cuenta y salta a la siguiente), fórmulas con KaTeX (`main/extension/media/katex`, se carga al abrir el editor),
+  figuras de `Img/` con título y fuente (las PDF dependen de WebKit), tablas, citas, cajas de *Modificaciones a realizar*, bibliografía
+  con sangría francesa, remisiones *Ver Tema X* como enlace al otro tema, referencias `\ref` resueltas y órdenes con errata
+  (`\imagenit`…) señaladas.
+- **PDF al lado** (botón *PDF*, ⌥⌘E): el `.build/main.pdf` del tema en un marco con el visor de WebKit, sin sincronizar todavía (eso
+  será traer *Revisar*: `REVISAR.md`).
+- *Compilar* y *Claude* están a la vista pero avisan de que llegarán cuando el editor guarde.
+- Rendimiento medido en Chromium: 3.B.15 (427 bloques) se abre en ~0,5 s y 3.B.20 (1.309 bloques, ~800 fórmulas) en ~1 s.
+- `alert()` y `confirm()` no funcionan en la app (la envoltura no tiene delegado de interfaz): no usarlos.
+
+## 9. Pruebas
 
 `node main/app/pruebas/ver.js <carpeta TCEE> <carpeta de capturas>`: capturas en claro y oscuro con Playwright y comprobaciones
 (sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos).
-Usa WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
+`node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema]`: el editor con un tema real (notas en el margen,
+nada de LaTeX en *Limpio*, abrir un bloque, escribir, Esc, modos, *Deshacer*, PDF, índice y vuelta a Temas). Las figuras que no estén
+en la carpeta de prueba salen en la consola como 404.
+Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
-## 9. Siguientes pasos
+## 10. Siguientes pasos
 
 - El usuario prueba la app y dice qué ve y qué quiere cambiar; cada pantalla nueva se construye igual (solo lectura).
-- Pantallas que faltan: Calendario, Cante, Test, Idiomas, Relaciones y, sobre todo, el **editor de temas** (imprescindible), que traerá
-  la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo.
+- Editor: según lo que diga al probarlo (modo, edición por bloques o del documento entero, notas, PDF), y después la primera escritura:
+  guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
+- Pantallas que faltan: Calendario, Cante, Test, Idiomas y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.

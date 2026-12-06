@@ -65,7 +65,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Programa del 3er ejercicio**: `config/programa_3.json`. Cada tema tiene título, resumen, etiqueta breve y ámbitos.
 - **App TCEE** (en construcción desde el 6/12/2026; `APP.md`): envoltura nativa de macOS en Swift y pantallas web en `app/ui/`.
   Versión 0.1: esqueleto con las secciones y la pantalla Temas con datos reales (estante de lomos por bloque, lista, filtros, búsqueda
-  y ficha), solo de lectura. Se instala con la tarea *Instalar o actualizar la app TCEE*.
+  y ficha), solo de lectura. Se instala con la tarea *Instalar o actualizar la app TCEE*. Versión 0.2 (6/12/2026): el **editor**, para
+  ver cómo sería escribir (no guarda): tema en bloques exactos del fichero, modos *Limpio*, *Con marcas* y *LaTeX*, edición del LaTeX
+  de un bloque en su sitio, notas al pie en el margen, notas de color con su significado, fórmulas con KaTeX y PDF al lado (`APP.md` §8).
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -117,7 +119,7 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 ## Pendiente
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
-  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, las pantallas que él vaya pidiendo y el editor de temas (`APP.md` §9).
+  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga del editor al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

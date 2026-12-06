@@ -41,6 +41,7 @@ html, body { height: 100%; margin: 0; }
 body {
   display: grid;
   grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);   /* la fila ocupa la ventana: cada columna se desplaza dentro de ella */
   background: var(--papel);
   color: var(--tinta);
   font: 13px/1.45 var(--sans);
@@ -227,7 +228,18 @@ h2.grupo { margin: 40px 0 0; font: 400 24px/1.25 var(--serif); }
 .ficha-datos dt { color: var(--gris); }
 .ficha-datos dd { margin: 0; }
 .muestra { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 2px; background: var(--color); }
-.ficha-nota { margin: 22px 0 0; color: var(--gris-claro); font-size: 12px; }
+.ficha-abrir {
+  display: inline-block;
+  margin: 22px 0 0;
+  padding: 6px 14px;
+  border-radius: 7px;
+  background: var(--acento);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ficha-abrir:hover { filter: brightness(1.06); }
+.ficha-nota { margin: 10px 0 0; color: var(--gris-claro); font-size: 12px; }
 
 /* Secciones aún sin hacer */
 .vacia { max-width: 560px; }

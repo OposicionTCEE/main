@@ -84,5 +84,35 @@ window.Datos = (() => {
     return { temas, bloques };
   }
 
-  return { temario, texto, json, lista };
+  /**
+   * Un tema entero, para el editor: {codigo, ruta, texto, titulo, subtitulo, estado, cuerpo, pdf} o null si no existe.
+   * pdf: dirección del PDF compilado (.build/main.pdf) o null.
+   */
+  async function tema(codigo) {
+    const m = /^([34])\.([AB])\.\d+$/.exec(codigo || '');
+    if (!m) return null;
+    const carpeta = `temario/Ejercicio-${m[1]}/Parte-${m[2]}/${codigo}`;
+    const [tex, estado, cuerpo, pdf] = await Promise.all([
+      texto(`${carpeta}/main.tex`),
+      texto(`${carpeta}/.build/estado`, { opcional: true }),
+      texto(`${carpeta}/.build/cuerpo`, { opcional: true }),
+      texto(`${carpeta}/.build/main.pdf`, { opcional: true, hasta: 1 }),
+    ]);
+    if (tex == null) return null;
+    const titulo = window.Latex.tituloTema(tex);
+    const e = (estado || '').trim();
+    const c = (cuerpo || '').trim();
+    return {
+      codigo,
+      ruta: carpeta,
+      texto: tex,
+      titulo: ((titulo && titulo.corto) || `Tema ${codigo}`).replace(/([^.])\.$/, '$1'),
+      subtitulo: (titulo && titulo.completo) || '',
+      estado: e === 'ok' || e === 'error' ? e : null,
+      cuerpo: /^\d+$/.test(c) ? Number(c) : null,
+      pdf: pdf != null ? `/datos/${ruta(`${carpeta}/.build/main.pdf`)}` : null,
+    };
+  }
+
+  return { temario, tema, texto, json, lista, ruta };
 })();

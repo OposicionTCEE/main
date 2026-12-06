@@ -2,6 +2,9 @@
 'use strict';
 (() => {
   const principal = document.getElementById('principal');
+  const editor = document.getElementById('editor');
+  window.App = { temas: '#temas' };   // última vista de Temas (con sus filtros), para volver desde el editor
+  let pantalla = null;                // la pantalla que recibe las teclas
   const SECCIONES = {
     temas: 'Temas',
     calendario: 'Calendario',
@@ -9,6 +12,7 @@
     test: 'Test',
     idiomas: 'Idiomas',
     relaciones: 'Relaciones',
+    editor: 'Editor',
   };
   const PENDIENTES = {
     calendario: 'el calendario de vueltas',
@@ -29,13 +33,22 @@
       if (a.dataset.seccion === seccion) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     }
     document.title = `${SECCIONES[seccion]} · TCEE`;
-    if (seccion === 'temas') { window.PantallaTemas.mostrar(principal, params); return; }
+    const enEditor = seccion === 'editor';
+    document.body.classList.toggle('en-editor', enEditor);
+    if (enEditor) { pantalla = window.PantallaEditor; window.PantallaEditor.mostrar(editor, params); return; }
+    if (seccion === 'temas') {
+      window.App.temas = location.hash || '#temas';
+      pantalla = window.PantallaTemas;
+      window.PantallaTemas.mostrar(principal, params);
+      return;
+    }
+    pantalla = null;
     principal.innerHTML = `<section class="vacia"><h1>${SECCIONES[seccion]}</h1>`
       + `<p>Esta pantalla aún no está hecha. De momento, ${PENDIENTES[seccion]} sigue${seccion === 'test' || seccion === 'idiomas' || seccion === 'relaciones' ? 'n' : ''} en el Panel Oposición de VS Code.</p></section>`;
   }
 
   document.addEventListener('keydown', (e) => {
-    if (window.PantallaTemas.tecla(e)) e.preventDefault();
+    if (pantalla && pantalla.tecla(e)) e.preventDefault();
   });
   window.addEventListener('hashchange', mostrar);
   mostrar();
