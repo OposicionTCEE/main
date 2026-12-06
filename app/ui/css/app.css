@@ -102,6 +102,30 @@ body.menu-oculto > .lateral { width: 0; border-right-color: transparent; }
 .lateral a:hover { color: var(--tinta); }
 .lateral a[aria-current="page"] { background: var(--realce); color: var(--tinta); font-weight: 600; }
 .nota-lateral { margin: auto 0 0; padding: 0 10px; color: var(--gris-claro); font-size: 11.5px; line-height: 1.4; }
+.lateral-comprimir {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0 0;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gris-claro);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lateral-comprimir svg { flex: none; width: 17px; }
+.lateral-comprimir:hover { background: var(--realce); color: var(--tinta); }
+/* comprimido (⌥⌘S): una columna de iconos; cada uno dice su nombre al pasar el ratón */
+body.menu-comprimido:not(.menu-oculto) > .lateral { width: 52px; }
+body.menu-comprimido .lateral-dentro { width: 52px; padding: 40px 8px 16px; }
+body.menu-comprimido .lateral a, body.menu-comprimido .lateral-comprimir { justify-content: center; width: 36px; padding: 7px 0; }
+body.menu-comprimido .lateral a span, body.menu-comprimido .lateral-comprimir span, body.menu-comprimido .nota-lateral { display: none; }
+body.menu-comprimido .lateral-comprimir { margin-top: auto; }
+body.menu-comprimido .lateral-comprimir svg { transform: scaleX(-1); }
+body.menu-comprimido:not(.menu-oculto) .hamburguesa { left: 12px; }   /* en la columna de los iconos */
 body.sin-animar .lateral, body.sin-animar .ed-pestanas { transition: none; }
 @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
 

@@ -1,4 +1,5 @@
-// La app: el menú de secciones (plegable con el botón de tres rayas o ⌃⌘S), el carrusel de ⌃Tab para cambiar de sección
+// La app: el menú de secciones (plegable con el botón de tres rayas o ⌃⌘S; comprimido a solo los iconos con ⌥⌘S o el botón de
+// abajo), el carrusel de ⌃Tab para cambiar de sección
 // (como ⌘Tab en el Mac: aparece mientras se mantiene ⌃ y cambia al soltarla), la navegación por la dirección (#temas,
 // #editor?tema=…, para que ⌘R vuelva al mismo sitio) y las teclas generales. main/APP.md §6.
 'use strict';
@@ -47,7 +48,9 @@
 
   // ---------------------------------------------------------------- menú
   lateral.innerHTML = `<div class="lateral-dentro"><ul>${SECCIONES.map(([s, n]) => `<li><a href="${ultimo[s] || `#${s}`}" data-seccion="${s}">${ICONOS[s]}<span>${n}</span></a></li>`).join('')}</ul>
-    <p class="nota-lateral">Esta versión solo muestra: todavía no cambia nada en tus temas.</p></div>`;
+    <p class="nota-lateral">Esta versión solo muestra: todavía no cambia nada en tus temas.</p>
+    <button type="button" class="lateral-comprimir" aria-pressed="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 3.5L5 8l4.5 4.5M13 3.5L8.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Comprimir</span></button></div>`;
+  const botonComprimir = lateral.querySelector('.lateral-comprimir');
 
   function plegar(si, animar = true) {
     document.body.classList.toggle('sin-animar', !animar);
@@ -61,7 +64,31 @@
     if (!animar) requestAnimationFrame(() => document.body.classList.remove('sin-animar'));
   }
   plegar(!!guardado.leer('menuOculto', false), false);
-  boton.addEventListener('click', () => plegar(!document.body.classList.contains('menu-oculto')));
+  const alternarMenu = () => plegar(!document.body.classList.contains('menu-oculto'));
+  window.App.alternarMenu = alternarMenu;   // la orden Visualización › Mostrar u ocultar el menú lateral (⌃⌘S) de la envoltura
+  boton.addEventListener('click', alternarMenu);
+
+  /** Menú comprimido (v0.3): solo los iconos, con el nombre al pasar el ratón; la sección a la vista gana el resto del ancho */
+  function comprimir(si, animar = true) {
+    document.body.classList.toggle('sin-animar', !animar);
+    document.body.classList.toggle('menu-comprimido', si);
+    for (const a of lateral.querySelectorAll('a[data-seccion]')) {
+      if (si) { a.title = NOMBRE[a.dataset.seccion]; a.setAttribute('aria-label', NOMBRE[a.dataset.seccion]); } else { a.removeAttribute('title'); a.removeAttribute('aria-label'); }
+    }
+    botonComprimir.setAttribute('aria-pressed', String(si));
+    botonComprimir.title = si ? 'Ampliar el menú (⌥⌘S)' : 'Comprimir el menú: solo los iconos (⌥⌘S)';
+    botonComprimir.setAttribute('aria-label', si ? 'Ampliar el menú' : 'Comprimir el menú');
+    guardado.poner('menuComprimido', si);
+    if (!animar) requestAnimationFrame(() => document.body.classList.remove('sin-animar'));
+  }
+  comprimir(!!guardado.leer('menuComprimido', false), false);
+  /** ⌥⌘S: comprimido ↔ entero; si estaba oculto, aparece comprimido */
+  const alternarComprimido = () => {
+    if (document.body.classList.contains('menu-oculto')) { plegar(false); comprimir(true); return; }
+    comprimir(!document.body.classList.contains('menu-comprimido'));
+  };
+  window.App.comprimirMenu = alternarComprimido;   // la orden Visualización › Comprimir o ampliar el menú lateral (⌥⌘S)
+  botonComprimir.addEventListener('click', alternarComprimido);
 
   // ---------------------------------------------------------------- secciones
   function leer() {
@@ -185,10 +212,17 @@
       else if (e.key === 'Enter' || !e.ctrlKey) cerrarCarrusel(true);   // sin ⌃: se soltó sin que llegara su aviso
       return;
     }
+    // ⌃⌘S: en la app lo recoge antes la orden del menú de la envoltura; aquí, por si no (navegador, app anterior a la 0.3)
     if (e.ctrlKey && e.metaKey && !e.altKey && e.code === 'KeyS') {
       e.preventDefault();
       e.stopPropagation();
-      plegar(!document.body.classList.contains('menu-oculto'));
+      alternarMenu();
+    }
+    // ⌥⌘S: lo mismo con la orden Comprimir o ampliar el menú lateral
+    if (e.altKey && e.metaKey && !e.ctrlKey && e.code === 'KeyS') {
+      e.preventDefault();
+      e.stopPropagation();
+      alternarComprimido();
     }
   }, true);
   window.addEventListener('keyup', (e) => {

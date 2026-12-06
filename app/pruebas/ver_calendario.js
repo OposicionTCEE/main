@@ -1,6 +1,7 @@
 // Capturas de la pantalla Calendario (claro y oscuro) con los calendarios reales y comprobaciones de uso: rejilla del mes, temas de
 // cada día (solo códigos: los títulos, a la derecha), semana en curso, cambiar de mes, elegir un día y abrir un tema en el editor.
-// Y el enlace con iCloud con una envoltura simulada (fuera de la app no la hay): permiso, publicar el plan y ver las citas.
+// Y el enlace con iCloud con una envoltura simulada (fuera de la app no la hay): permiso, publicar el plan y ver las citas; y sus
+// ajustes (v0.3): qué calendarios se ven, no ver las citas y no publicar el plan.
 // Uso: node main/app/pruebas/ver_calendario.js <carpeta TCEE> <carpeta de salida> [AAAA-MM]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -81,9 +82,16 @@ const { crear } = require('./servidor');
         else if (m.op === 'publicar') { e.publicados.push(m); contestar({ id: m.id, ok: true, creados: m.eventos.length, cambiados: 0, borrados: 0, calendario: cal }); }
         else if (m.op === 'citas') {
           contestar({ id: m.id, ok: true, citas: [
-            { titulo: 'Dentista', dia: mas(m.desde, 9), diaFin: mas(m.desde, 9), hora: '09:30', horaFin: '10:15', todoElDia: false, calendario: 'Personal', color: '#E5484D' },
-            { titulo: 'Cumpleaños de Ana', dia: mas(m.desde, 9), diaFin: mas(m.desde, 9), hora: '', horaFin: '', todoElDia: true, calendario: 'Cumpleaños', color: '#8E4EC6' },
-            { titulo: 'Viaje a Bruselas', dia: mas(m.desde, 16), diaFin: mas(m.desde, 18), hora: '', horaFin: '', todoElDia: true, calendario: 'Trabajo', color: '#0090FF' },
+            { titulo: 'Dentista', dia: mas(m.desde, 9), diaFin: mas(m.desde, 9), hora: '09:30', horaFin: '10:15', todoElDia: false, calendario: 'Personal', calendarioId: 'p1', color: '#E5484D' },
+            { titulo: 'Cumpleaños de Ana', dia: mas(m.desde, 9), diaFin: mas(m.desde, 9), hora: '', horaFin: '', todoElDia: true, calendario: 'Cumpleaños', calendarioId: 'c1', color: '#8E4EC6' },
+            { titulo: 'Viaje a Bruselas', dia: mas(m.desde, 16), diaFin: mas(m.desde, 18), hora: '', horaFin: '', todoElDia: true, calendario: 'Trabajo', calendarioId: 't1', color: '#0090FF' },
+          ] });
+        } else if (m.op === 'calendarios') {
+          contestar({ id: m.id, ok: true, calendarios: [
+            { id: 'cal-1', titulo: 'TCEE', fuente: 'iCloud', color: '#2F5DA8', propio: true },
+            { id: 'p1', titulo: 'Personal', fuente: 'iCloud', color: '#E5484D', propio: false },
+            { id: 'c1', titulo: 'Cumpleaños', fuente: 'Otros', color: '#8E4EC6', propio: false },
+            { id: 't1', titulo: 'Trabajo', fuente: 'Exchange', color: '#0090FF', propio: false },
           ] });
         } else contestar({ id: m.id, ok: true });
       } } } };
@@ -126,7 +134,39 @@ const { crear } = require('./servidor');
     await p.waitForSelector('.cal-cita', { timeout: 15000 });
     await p.waitForTimeout(1500);
     comprobar(await p.evaluate(() => window.__icloud.publicados.length) === 1, 'si el plan no cambia, no se vuelve a publicar');
-    // dejar de enlazar
+    // ajustes del enlace: los calendarios del Mac por cuenta (sin «TCEE») y quitar uno quita sus citas
+    if (!(await p.$(`.cal-dia.elegido[data-dia="${dia}"]`))) await p.click(`.cal-dia[data-dia="${dia}"]`);
+    await p.waitForSelector('.cal-dia-citas li');
+    await p.click('[data-icloud="ajustesEnlace"]');
+    await p.waitForSelector('.cal-icloud-ajustes [data-icloud-cal]');
+    const aj = await p.evaluate(() => ({ cuentas: [...document.querySelectorAll('.cal-icloud-cuenta legend')].map((x) => x.textContent),
+      cals: [...document.querySelectorAll('[data-icloud-cal]')].map((x) => x.dataset.icloudCal), marcados: document.querySelectorAll('[data-icloud-cal]:checked').length }));
+    await p.screenshot({ path: path.join(salida, 'calendario-icloud-ajustes.png') });
+    comprobar(JSON.stringify(aj.cuentas) === '["Exchange","iCloud","Otros"]' && !aj.cals.includes('cal-1') && aj.marcados === 3, `ajustes: calendarios por cuenta, sin «TCEE», todos marcados: ${JSON.stringify(aj)}`);
+    const citasDia = () => p.evaluate(() => [...document.querySelectorAll('.cal-dia-citas li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()));
+    await p.click('[data-icloud-cal="p1"]');
+    await p.waitForTimeout(300);
+    let quedan = await citasDia();
+    comprobar(quedan.length === 1 && /Cumpleaños/.test(quedan[0]), `quitar «Personal» quita sus citas: ${JSON.stringify(quedan)}`);
+    comprobar(await p.evaluate(() => !!document.querySelector('.cal-icloud-ajustes') && document.activeElement && document.activeElement.dataset.icloudCal === 'p1'), 'los ajustes siguen abiertos y con el foco en la casilla');
+    await p.click('[data-icloud="todos"]');
+    await p.waitForTimeout(300);
+    comprobar((await citasDia()).length === 2, 'Todos vuelve a enseñar todas las citas');
+    // no ver las citas; no publicar el plan
+    await p.click('[data-icloud-opcion="verCitas"]');
+    await p.waitForTimeout(300);
+    const sinCitas = await p.evaluate(() => ({ citas: document.querySelectorAll('.cal-cita').length, lista: document.querySelectorAll('[data-icloud-cal]').length, estado: document.querySelector('.cal-icloud-estado').textContent }));
+    comprobar(sinCitas.citas === 0 && sinCitas.lista === 0 && /al día/.test(sinCitas.estado), `sin ver las citas: ${JSON.stringify(sinCitas)}`);
+    await p.click('[data-icloud-opcion="publicar"]');
+    await p.waitForTimeout(300);
+    const pausa = await p.evaluate(() => ({ estado: document.querySelector('.cal-icloud-estado').textContent, actualizar: !!document.querySelector('[data-icloud="actualizar"]') }));
+    comprobar(/en pausa/.test(pausa.estado) && !pausa.actualizar, `sin publicar ni ver citas, en pausa: ${JSON.stringify(pausa)}`);
+    await p.click('[data-icloud-opcion="verCitas"]');
+    await p.waitForSelector('.cal-cita', { timeout: 15000 });
+    await p.click('[data-icloud-opcion="publicar"]');
+    await p.waitForFunction(() => window.__icloud.publicados.length === 2, null, { timeout: 30000 });
+    // dejar de enlazar (en los ajustes)
+    if (!(await p.$('.cal-icloud-ajustes'))) await p.click('[data-icloud="ajustesEnlace"]');
     await p.click('[data-icloud="desenlazar"]');
     await p.waitForSelector('.cal-icloud-dejado');
     comprobar(await p.evaluate(() => !document.querySelector('.cal-cita')), 'al dejar de enlazar, las citas se van');

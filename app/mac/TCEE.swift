@@ -5,7 +5,8 @@
 // La app lee la carpeta TCEE y nunca escribe en ella. Todo pasa por el esquema tcee:// (un único origen):
 //   tcee://tcee/app/<ruta>      → main/app/ui/<ruta>
 //   tcee://tcee/datos/<ruta>    → <TCEE>/<ruta>                 (?hasta=N: solo los N primeros bytes;
-//                                                                ?opcional=1: si no existe, respuesta vacía 204, no un error)
+//                                                                ?opcional=1: si no existe, respuesta vacía 204, no un error;
+//                                                                con la cabecera Range, solo ese trozo: audios de las clases)
 //   tcee://tcee/lista/<ruta>    → lo que hay en una carpeta de <TCEE>, en JSON: [{"nombre", "carpeta", "modificado", "tamano"}]
 //   tcee://tcee/audio/<fichero> → un audio de los cantes, de su carpeta (la misma que usa el panel: carpetaAudio), por trozos
 //                                 (cabecera Range) para poder escucharlo y saltar; 503 si iCloud aún lo está bajando
@@ -13,8 +14,10 @@
 //
 // Puente con la página (clase Puente, main/APP.md §13): la página manda {op, id, …} por window.webkit.messageHandlers.tcee y
 // la envoltura contesta con window.Nativo.respuesta({id, ok, …}). Sirve para el Calendario del Mac (EventKit, clase
-// CalendarioMac): publicar el plan de estudio en un calendario «TCEE» de iCloud y leer las citas de los demás calendarios.
-// Es lo único que escribe la app, y solo en ese calendario suyo.
+// CalendarioMac): publicar el plan de estudio en un calendario «TCEE» de iCloud, leer las citas de los demás calendarios y
+// decir qué calendarios hay. Es lo único que escribe la app, y solo en ese calendario suyo.
+// Desde la 0.3: la orden Visualización › Mostrar u ocultar el menú lateral (⌃⌘S) y el panel de abrir de macOS para los
+// <input type="file"> de la página (la app solo lee lo elegido).
 import Cocoa
 import WebKit
 import EventKit
@@ -74,6 +77,10 @@ final class Esquema: NSObject, WKURLSchemeHandler {
         guard FileManager.default.fileExists(atPath: fichero.path, isDirectory: &esCarpeta), !esCarpeta.boolValue else {
             if opcional { responder(tarea, 204, Data(), "text/plain; charset=utf-8") }
             else { responder(tarea, 404, Data("No existe".utf8), "text/plain; charset=utf-8") }
+            return
+        }
+        if hasta == nil, let rango = tarea.request.value(forHTTPHeaderField: "Range"), rango.hasPrefix("bytes=") {
+            servirTrozo(tarea, fichero, tipoMime(fichero.pathExtension))
             return
         }
         do {
@@ -157,10 +164,19 @@ final class Esquema: NSObject, WKURLSchemeHandler {
             responder(tarea, 503, Data("Bajando el audio de iCloud".utf8), "text/plain; charset=utf-8")
             return
         }
-        guard fm.fileExists(atPath: fichero.path),
-              let atributos = try? fm.attributesOfItem(atPath: fichero.path),
-              let numero = atributos[.size] as? NSNumber else {
+        guard fm.fileExists(atPath: fichero.path) else {
             responder(tarea, 404, Data("No está el audio".utf8), "text/plain; charset=utf-8")
+            return
+        }
+        servirTrozo(tarea, fichero, tipo)
+    }
+
+    /// Un fichero entero o, si la petición trae la cabecera Range («bytes=inicio-fin», «bytes=inicio-» o «bytes=-últimos»),
+    /// solo ese trozo (206 con Content-Range): es como pide el audio y el vídeo el reproductor de WebKit
+    private func servirTrozo(_ tarea: WKURLSchemeTask, _ fichero: URL, _ tipo: String) {
+        guard let atributos = try? FileManager.default.attributesOfItem(atPath: fichero.path),
+              let numero = atributos[.size] as? NSNumber else {
+            responder(tarea, 404, Data("No existe".utf8), "text/plain; charset=utf-8")
             return
         }
         let tamano = numero.int64Value
@@ -391,6 +407,26 @@ final class CalendarioMac {
         }
     }
 
+    /// Los calendarios de eventos del Mac, para elegir cuáles se ven en la app: [{id, titulo, fuente, color, propio}]
+    func calendarios() -> [String: Any] {
+        guard permiso() == "concedido" else {
+            return ["ok": false, "codigo": "permiso", "error": "Sin permiso para el Calendario del Mac."]
+        }
+        let propio = buscarCalendario(nombre: "TCEE")?.calendarIdentifier
+        var lista: [[String: Any]] = []
+        for cal in almacen.calendars(for: .event) {
+            let entrada: [String: Any] = [
+                "id": cal.calendarIdentifier,
+                "titulo": cal.title,
+                "fuente": cal.source?.title ?? "",
+                "color": hex(cal.cgColor),
+                "propio": cal.calendarIdentifier == propio,
+            ]
+            lista.append(entrada)
+        }
+        return ["ok": true, "calendarios": lista]
+    }
+
     /// Las citas de los demás calendarios entre desde y hasta (días AAAA-MM-DD), sin las canceladas
     func citas(_ cuerpo: [String: Any]) -> [String: Any] {
         guard permiso() == "concedido" else {
@@ -418,6 +454,7 @@ final class CalendarioMac {
                     "horaFin": ev.isAllDay ? "" : formatoHora.string(from: fin),
                     "todoElDia": ev.isAllDay,
                     "calendario": ev.calendar?.title ?? "",
+                    "calendarioId": ev.calendar?.calendarIdentifier ?? "",
                     "color": hex(ev.calendar?.cgColor),
                 ])
                 if lista.count >= 3000 { break }
@@ -455,6 +492,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
             contestar(id, calendario.publicar(cuerpo))
         case "citas":
             contestar(id, calendario.citas(cuerpo))
+        case "calendarios":
+            contestar(id, calendario.calendarios())
         case "ajustes":
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
                 _ = NSWorkspace.shared.open(url)
@@ -475,7 +514,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     var ventana: NSWindow!
     var web: WKWebView!
     var esquema: Esquema!   // se guarda aquí para que viva tanto como la app
@@ -491,6 +530,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracion)
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.setValue(false, forKey: "drawsBackground")   // sin destello blanco al abrir en modo oscuro
         if #available(macOS 13.3, *) { web.isInspectable = true }
         puente.web = web
@@ -530,6 +570,28 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     @objc func recargar(_ emisor: Any?) { web.reloadFromOrigin() }
+
+    /// Visualización › Mostrar u ocultar el menú lateral (⌃⌘S): lo hace la página (app.js, App.alternarMenu)
+    @objc func alternarMenu(_ emisor: Any?) {
+        web.evaluateJavaScript("window.App && window.App.alternarMenu && window.App.alternarMenu()", completionHandler: nil)
+    }
+
+    /// Visualización › Comprimir o ampliar el menú lateral (⌥⌘S): solo los iconos (app.js, App.comprimirMenu)
+    @objc func comprimirMenu(_ emisor: Any?) {
+        web.evaluateJavaScript("window.App && window.App.comprimirMenu && window.App.comprimirMenu()", completionHandler: nil)
+    }
+
+    // <input type="file"> de la página: el panel de abrir de macOS. La app solo lee lo elegido; no lo mueve ni lo cambia
+    func webView(_ webView: WKWebView, runOpenPanelWith parametros: WKOpenPanelParameters,
+                 initiatedByFrame marco: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = parametros.allowsMultipleSelection
+        panel.beginSheetModal(for: ventana) { respuesta in
+            completionHandler(respuesta == .OK ? panel.urls : nil)
+        }
+    }
 
     // Los enlaces a internet se abren en el navegador, nunca dentro de la app
     func webView(_ webView: WKWebView, decidePolicyFor accion: WKNavigationAction,
@@ -575,6 +637,9 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             elemento("Seleccionar todo", #selector(NSText.selectAll(_:)), "a"),
         ])
         submenu("Visualización", [
+            elemento("Mostrar u ocultar el menú lateral", #selector(Delegado.alternarMenu(_:)), "s", [.command, .control]),
+            elemento("Comprimir o ampliar el menú lateral", #selector(Delegado.comprimirMenu(_:)), "s", [.command, .option]),
+            NSMenuItem.separator(),
             elemento("Recargar", #selector(Delegado.recargar(_:)), "r"),
             elemento("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])

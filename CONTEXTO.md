@@ -85,6 +85,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   códigos en los días y el **enlace con iCloud** en los dos sentidos (el usuario eligió «las dos cosas»: el plan, desde hoy, en un
   calendario «TCEE» de iCloud y sus citas en la app; EventKit en la envoltura, `APP.md` §13); y la pantalla **Cante** (el usuario
   eligió «ver y escuchar»: historial, transcripción y audio con la palabra que suena; grabar y transcribir siguen en VS Code; §12).
+  **Versión 0.3.0 de la envoltura** (7/12/2026; el usuario dio la 0.2 por buena y pidió cuatro cosas; hay que reinstalar): en el
+  enlace con iCloud, *Ajustes* para elegir los calendarios del Mac cuyas citas se ven, ver o no las citas y publicar o no el plan
+  (`APP.md` §11); orden nueva para el menú lateral: *Comprimir o ampliar el menú lateral* (⌥⌘S, solo los iconos; [Suposición]
+  así se entendió «comprimir el menú de pestañas»; ⌃⌘S, ocultarlo, también pasa al menú *Visualización*); en Cante, el resto del
+  gadget del panel **de prueba**, sin guardar (nuevo cante con grabación de muestra y audios adjuntos por el panel de abrir de
+  macOS, marcas, selección del texto, voces, corrección de palabras, Guardar, Editar, Eliminar; §12). La cuarta, la pantalla
+  Idiomas, va aparte.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -139,6 +146,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
   La 0.2.0 (audios del cante, puente y EventKit) se escribió sin compilador: comprobar en el registro que compila y, en el Mac, que el
   permiso del Calendario se pide, que se crea el calendario «TCEE» en iCloud, que se ven las citas y que el audio del cante suena.
+  Comprobado por el usuario: la 0.2.0 compiló y todo funcionó («Todo perfecto»). La 0.3.0 se escribió también sin compilador:
+  comprobar en el registro que compila y, en el Mac, la lista de calendarios, ⌥⌘S y el panel de abrir de *Adjuntar audio*.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

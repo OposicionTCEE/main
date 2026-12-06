@@ -14,7 +14,7 @@ window.Modulos = (() => {
         const base = ruta.slice(0, ruta.lastIndexOf('/') + 1);
         const deps = {};
         for (const m of codigo.matchAll(/require\(\s*'(\.\/[^']+)'\s*\)/g)) {
-          const r = base + m[1].slice(2) + (m[1].endsWith('.js') ? '' : '.js');
+          const r = base + m[1].slice(2) + (/\.c?js$/.test(m[1]) ? '' : '.js');   // también ./lib/x.cjs y ./media/x.js
           deps[m[1]] = await cargar(r);
         }
         const module = { exports: {} };

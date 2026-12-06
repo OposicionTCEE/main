@@ -30,7 +30,7 @@ Arquitectura del prototipo 0.1:
 
 | Fichero | Qué hace |
 |---|---|
-| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13). |
+| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌃⌘S y *Comprimir o ampliar el menú lateral* ⌥⌘S, desde la 0.3), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13). |
 | `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). Lleva los textos del permiso del Calendario (`NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription`). |
 | `app/mac/icono.svg`, `app/mac/TCEE.iconset/` | Icono (libros en un estante con los colores de los bloques) y sus tamaños. |
 | `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: menú de secciones (plegable) y zona principal; estilo; carrusel de ⌃Tab (§6). |
@@ -45,8 +45,8 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/nativo.js` | El lado de la página del puente con la envoltura: `Nativo.pedir(op, datos)` y `Nativo.respuesta` (§13). |
 | `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): solo admiten `require('./otro')`. |
 | `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario: verlo y su enlace con iCloud (§11 y §13). |
-| `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes (§12). |
-| `app/ui/js/app.js` | Menú de secciones (plegable; recuerda la última dirección de cada sección), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
+| `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes y, de prueba (sin guardar), el resto del gadget del panel (§12). |
+| `app/ui/js/app.js` | Menú de secciones (plegable y comprimible; recuerda la última dirección de cada sección), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js` | Servidor que imita el esquema (también los audios por trozos); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada y Cante). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
@@ -55,7 +55,7 @@ Arquitectura del prototipo 0.1:
 | Dirección | Devuelve |
 |---|---|
 | `tcee://tcee/app/<ruta>` | `main/app/ui/<ruta>` |
-| `tcee://tcee/datos/<ruta>` | `<TCEE>/<ruta>`. `?hasta=N`: solo los N primeros bytes. `?opcional=1`: si no existe, 204 vacío en lugar de 404 (sin ruido en la consola). |
+| `tcee://tcee/datos/<ruta>` | `<TCEE>/<ruta>`. `?hasta=N`: solo los N primeros bytes. `?opcional=1`: si no existe, 204 vacío en lugar de 404 (sin ruido en la consola). Sin `hasta`, atiende la cabecera `Range` como `/audio` (desde la 0.3: audios y vídeos que estén dentro de TCEE, como los de las clases de idiomas). |
 | `tcee://tcee/lista/<ruta>` | Lo que hay en una carpeta de TCEE, sin ocultos: `[{"nombre", "carpeta", "modificado", "tamano"}]` (`modificado`: milisegundos desde 1970, como en JavaScript; desde la 0.2). |
 | `tcee://tcee/audio/<fichero>` | Un audio de los cantes (desde la 0.2), de la misma carpeta que usa el panel: la que diga `~/.tcee_carpeta_cantes`; si no, `iCloud/OPO - TCEE/Cantes`; si no, `TCEE/.cantes-audio` (`CANTE.md` §4). Solo un nombre de fichero con extensión de audio (`m4a`, `mp3`, `wav`, `opus`…). Atiende la cabecera `Range` (206 con `Content-Range`), que es como pide el audio el reproductor de WebKit. Si iCloud tiene el fichero solo en la nube, pide que lo baje y contesta 503 (la página vuelve a probar). Una app anterior a la 0.2 contesta «No existe: audio»: la página lo distingue y pide reinstalar. |
 
@@ -91,6 +91,9 @@ las pantallas usan `fetch('/datos/…')` sin más. Lo que no es leer va por el p
   `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.
   Prueba del script con herramientas simuladas (cinco casos, en Linux): se hizo el 6/12/2026 al escribir los arreglos.
 - **Cambios en `app/ui/`**: no hace falta reinstalar; basta con reabrir la app o pulsar ⌘R (*Visualización › Recargar*).
+- **0.3.0 (7/12/2026)** cambió `app/mac/` (órdenes del menú lateral, lista de calendarios del Mac, panel de abrir ficheros, `Range`
+  en `/datos`): hay que reinstalar una vez. Con una app anterior, la página lo dice donde hace falta (elegir calendarios) y lo demás
+  funciona igual (⌃⌘S y ⌥⌘S también los recoge la página).
 - **0.2.0 (6/12/2026)** cambió `app/mac/` (audios del cante, puente y Calendario): hay que reinstalar una vez. Al enlazar con iCloud,
   macOS pide permiso para el Calendario con el texto de `Info.plist`. [Probable] Como la firma es local (`codesign -s -`) y cambia al
   volver a fabricar la app, macOS puede volver a pedir ese permiso tras cada reinstalación; si lo da por denegado sin preguntar, se
@@ -136,6 +139,10 @@ la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScr
   ← →) en un panel centrado con los iconos; al soltar ⌃ se va a la elegida; Esc lo cierra sin cambiar; también se puede pulsar una.
   Orden de uso (la actual primero), así que una pulsación rápida vuelve a la anterior sin llegar a enseñar el panel (aparece a los
   130 ms). En el Editor dice el tema a la vista y cuántos más hay. Va en fase de captura, antes que el editor de LaTeX o cualquier campo.
+- **Menú comprimido** (v0.3, a petición del usuario: «un nuevo comando para comprimir el menú de pestañas»): ⌥⌘S, la orden
+  *Visualización › Comprimir o ampliar el menú lateral* o el botón de abajo del menú lo dejan en una columna de 52 px con solo los
+  iconos (cada uno dice su nombre al pasar el ratón); otra vez, entero. Si estaba oculto, aparece comprimido. Se recuerda. ⌃⌘S
+  (ocultarlo del todo) también es ahora una orden del menú *Visualización*: funciona aunque el foco esté en un campo.
 
 ## 7. Pantalla Temas (v0.1)
 
@@ -251,7 +258,8 @@ Lo hace Claude cuando haga falta; no necesita tarea.
 ## 9. Pruebas
 
 `node main/app/pruebas/ver.js <carpeta TCEE> <carpeta de capturas>`: capturas en claro y oscuro con Playwright y comprobaciones
-(sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos).
+(sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos
+y el menú comprimido: ⌥⌘S, que se recuerde al recargar y el botón de abajo).
 `node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema] [otro tema]`: el editor con temas reales. En *LaTeX*:
 preámbulo plegado, notas al pie en su número y su texto en el margen derecho, números de línea, barra del índice que no pasa por
 debajo de *Notas de color*, nota del margen con fórmulas dibujada, fórmula dibujada que al pulsarla muestra su LaTeX y al salir vuelve
@@ -272,10 +280,17 @@ Las figuras que no estén en la carpeta de prueba salen en la consola como 404. 
 carpeta `progreso` (rejilla con solo códigos en los días, temas de cada día, semana, cambiar de mes, elegir un día y abrir su tema en
 el editor) y, con una envoltura simulada (`window.webkit.messageHandlers.tcee` falso), el enlace con iCloud: enlazar, el plan que se
 publica (desde hoy, bien formado, con días de cante), las citas en su día y en el detalle (las de todo el día primero; un viaje de
-tres días en sus tres días), que no se vuelva a publicar si el plan no cambia y dejar de enlazar. Fuera de la app no se ofrece enlazar.
+tres días en sus tres días), que no se vuelva a publicar si el plan no cambia, los ajustes (calendarios por cuenta sin «TCEE»;
+quitar uno quita sus citas; *Todos*; sin ver las citas; sin publicar, «en pausa»; volver a publicar) y dejar de enlazar. Fuera de
+la app no se ofrece enlazar.
 `TCEE_AUDIO=<carpeta> node main/app/pruebas/ver_cante.js <carpeta TCEE> <carpeta de capturas>`: el historial (del más reciente al más
 antiguo), un cante guardado (solo la exposición), la línea del tiempo con tramos y voces, escuchar, pulsar una palabra (va a su
 instante y la resalta), espacio para pausar, la velocidad, un cante sin guardar (con el material complementario) y sin audio.
+Desde la v0.2 de Cante, lo de prueba: *Editar*, inicio de la exposición con el botón, un descarte con los botones y las flechas,
+arrastrar el borde final, seleccionar siete palabras arrastrando y descartarlas, el ✕ de un descarte, cambiar la voz de una
+intervención y el nombre de una voz, corregir una palabra con doble clic, *Guardar*, *Deshacer los cambios*, *Eliminar* y su
+*Deshacer*, el formulario (con la semana en curso), un audio adjuntado (por el selector de ficheros) que se escucha y la grabación
+de muestra (cronómetro, objetivo, *Terminar*; en oscuro, *Descartar*).
 Chromium no lee AAC: en la carpeta de prueba la ficha apunta a un `.wav` de 90 s. Las fichas de prueba son copias de las reales y no
 se guardan en ningún repositorio.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
@@ -286,8 +301,9 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
 - Editor: lo que diga el usuario al probar la v0.6 y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
 - Calendario: lo que diga al verlo y al probar el enlace con iCloud; crear calendarios y los ajustes del día a día (librar, mover el
   cante, traer temas…) cuando la app guarde (las mismas funciones de `calendario.js`, que ya carga).
-- Cante: la forma de onda (la hace el panel con ffmpeg; en la app, con AVFoundation en la envoltura) y, cuando la app guarde, marcar
-  tramos, corregir palabras y voces; grabar y transcribir en la app es lo último (necesita ffmpeg y whisper.cpp desde Swift).
+- Cante: la forma de onda (la hace el panel con ffmpeg; en la app, con AVFoundation en la envoltura); lo de prueba (v0.2) pasa a
+  guardarse cuando la app guarde; grabar (micrófono: `NSMicrophoneUsageDescription` y AVFoundation), juntar audios y transcribir en
+  la app es lo último (necesita ffmpeg y whisper.cpp desde Swift).
 - Pantallas que faltan: Test, Idiomas y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
 
@@ -312,9 +328,16 @@ que la pestaña Calendario del Panel Oposición porque usa su misma lógica y su
   traer y mover temas. Los botones del día están y avisan de que eso sigue en VS Code hasta que la app guarde.
 - **iCloud** (v0.2): el plan se publica en un calendario «TCEE» de iCloud y las citas de los demás calendarios se ven en los días
   (en gris, con el punto del color de su calendario: hasta tres y «N más») y en el día elegido. Cómo funciona: §13.
+- **Ajustes del enlace** (v0.3, a petición del usuario: «seleccionar los calendarios que se muestran»): botón *Ajustes* junto al
+  estado. Dos casillas, *Publicar el plan en el calendario «TCEE»* y *Ver aquí tus citas*, y la lista de los calendarios del Mac
+  agrupados por cuenta (iCloud, Exchange, Otros…), con su color, para marcar los que se ven (*Todos*, *Ninguno*); «TCEE» no sale
+  (sus días ya están en la rejilla). Se aplica al momento (se filtra en la página por el calendario de cada cita) y se recuerda
+  en este Mac (`App.guardado`, clave `icloud`: `publicar`, `verCitas`, `ocultos`). Sin publicar, el estado dice «iCloud: solo tus
+  citas» (o «iCloud en pausa» si tampoco se ven) y no hay *Actualizar*; lo ya publicado se queda en iCloud. *Dejar de enlazar*
+  está ahora en este panel. Con una app anterior a la 0.3, la lista pide reinstalar.
 - Medido en Chromium con el calendario real (18 semanas): ~1 s en abrirse.
 
-## 12. Cante (v0.1: ver y escuchar)
+## 12. Cante (v0.1: ver y escuchar; v0.2: el resto del gadget, de prueba)
 
 La tercera pantalla migrada (6/12/2026; el usuario eligió «ver y escuchar»: grabar, adjuntar, transcribir, marcar tramos, voces y
 guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`CANTE.md` §5-8), copiadas de `media/cante.js`
@@ -340,6 +363,34 @@ guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`
 - Sin forma de onda: la hace el panel con ffmpeg (que la app no tiene); queda en §10.
 - Dirección: `#cante?id=2026-12-04_1107_3.A.39`. Medido en Chromium con tres cantes reales: ~0,4 s en abrirse.
 
+**v0.2 (7/12/2026; el usuario: «implementar el resto de configuraciones del gadget de VS Code para ver el estilo que tendrían»).**
+Todo lo del panel que faltaba, **de prueba**: funciona en la memoria de la página y no se guarda nada (la app solo lee). Un cante
+con cambios lleva el aviso «Cambios de prueba: no se guardan» con *Deshacer los cambios* y la etiqueta «cambios» en el historial;
+uno creado aquí, «prueba» (y *Quitarlo*). Lo que vuelve a quedar igual que en la carpeta deja de ser de prueba. Se pierde al recargar.
+- **Nuevo cante** (botón arriba a la derecha): Tema (el tema abierto en el editor de la app, la semana en curso del calendario de
+  vueltas más reciente y todos por ejercicio y parte; se recuerda el último), tiempo objetivo y micrófono. *Empezar cante* enseña la
+  pantalla de grabación (cronómetro grande, barra del objetivo con lo que queda o lo que pasa, nivel del micrófono **simulado**,
+  ■ Terminar y Descartar con confirmación), pero no graba: la app no usa el micrófono (no tiene el permiso). *Terminar* deja un
+  cante de prueba pendiente de transcribir. *Adjuntar audio* abre el panel de macOS (0.3) para elegir uno o varios audios o vídeos:
+  lista con su duración (la lee el reproductor de la página), tamaño y fecha, ↑ ↓ ✕ para ordenar y quitar, *Fecha del cante* (la
+  del audio más antiguo), *Añadir más* y *Juntar y crear el cante*. Con un solo audio, el cante de prueba se escucha desde la memoria;
+  con varios, juntarlos (ffmpeg) sigue en VS Code. Los ficheros elegidos no se tocan.
+- **Sin guardar** (o tras *Editar* uno guardado; *Guardar* lo vuelve a bloquear y enseña solo la exposición): debajo del reproductor,
+  ⟦ *Inicio de la exposición aquí*, *Fin de la exposición aquí* ⟧ y ✂ *Descartar desde aquí* → *Fin del descarte aquí* (el tramo en
+  curso se ve rayado en la línea; *Cancelar el descarte* o Esc), el resumen (exposición, reales, complementario, descartado) con
+  *Quitar la exposición* y la lista de descartes con *quitar*. Los bordes de la exposición se arrastran en la línea del tiempo.
+- **El texto**, sin guardar: pulsar una palabra la elige y lleva el audio a ella (sin hacerlo sonar); arrastrar o ⇧ + clic amplía la
+  selección (propia, palabra a palabra; cerca del borde, el texto se desplaza solo). La barra de la selección (fija arriba, con el
+  reproductor, y de alto fijo para que el texto no se mueva bajo el ratón) dice cuántas palabras y de cuándo a cuándo y ofrece
+  *Exposición = selección*, *Descartar selección*, la voz de esas palabras y *Quitar selección* (Esc). Doble clic corrige la palabra
+  (vacío la borra; si aparece más veces, *Cambiar también las otras N apariciones*; Intro cambia, Esc cancela); en los cantes
+  transcritos sin el instante de cada palabra, la frase entera. Donde empieza una marca, su etiqueta lleva un ✕ para quitarla.
+- **Voces**: la etiqueta de cada intervención abre la lista de voces (con *Otra voz*) para esa intervención entera; los nombres se
+  cambian en la leyenda. *Identificar voces* y *Transcribir* dicen que siguen en VS Code.
+- **Eliminar** pide confirmación en la página y deja *Deshacer* en un aviso abajo (el de la carpeta no se toca).
+- Las reglas de los tramos y las voces son las del panel (`normalizar`, `asignarVoz`…, `CANTE.md` §5-8); el formulario guarda en
+  `App.guardado` el tema y el objetivo (`canteNuevo`).
+
 ## 13. Puente con macOS: el Calendario y iCloud (v0.2)
 
 Lo que una página no puede hacer sola lo hace la envoltura. La página manda `{op, id, …}` por `window.webkit.messageHandlers.tcee`
@@ -352,7 +403,8 @@ Lo que una página no puede hacer sola lo hace la envoltura. La página manda `{
 | `estado` | `{permiso, calendario}`; permiso: `sin-pedir`, `concedido`, `denegado`, `restringido` o `solo-escritura`. |
 | `permiso` | Pide acceso completo al Calendario (`requestFullAccessToEvents` desde macOS 14; `requestAccess` antes). El Mac enseña su aviso la primera vez; después, se cambia en Ajustes. |
 | `publicar` | `{nombre: 'TCEE', desde, hasta, eventos: [{dia, titulo, notas}]}`: busca el calendario de la app (el guardado en `UserDefaults`; si no, uno llamado «TCEE» que se pueda cambiar) o lo crea en la cuenta de iCloud, en carmesí. Entre `desde` y `hasta`, crea los que faltan, cambia los distintos y borra los de la app que ya no tocan (y los repetidos), con un solo `commit`. Solo toca sus eventos: los que llevan la dirección `tcee://calendario/<día>` o la frase «Lo pone al día la app TCEE» en las notas. |
-| `citas` | `{desde, hasta}` → las citas de todos los demás calendarios, sin las canceladas: `{titulo, dia, diaFin, hora, horaFin, todoElDia, calendario, color}` (hasta 3.000). |
+| `citas` | `{desde, hasta}` → las citas de todos los demás calendarios, sin las canceladas: `{titulo, dia, diaFin, hora, horaFin, todoElDia, calendario, calendarioId, color}` (hasta 3.000; `calendarioId` desde la 0.3). |
+| `calendarios` | (0.3) Los calendarios de eventos del Mac: `{id, titulo, fuente, color, propio}` (`fuente`: la cuenta; `propio`: el «TCEE» de la app). Para los ajustes del enlace. |
 | `ajustes` | Abre *Ajustes del Sistema › Privacidad y seguridad › Calendarios*. |
 
 Lado de la página (`calendario.js`):

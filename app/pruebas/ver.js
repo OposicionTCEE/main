@@ -57,6 +57,22 @@ const { crear } = require('./servidor');
       }));
       console.log('3.º ejercicio:', resumen.filas, 'filas ·', resumen.frase);
       if (resumen.conBarra.length) fallos.push(`títulos con restos de LaTeX: ${resumen.conBarra.join(' | ')}`);
+      // menú comprimido (⌥⌘S o el botón de abajo): solo los iconos, con su nombre al pasar el ratón; se recuerda al volver a abrir
+      const menu = () => p.evaluate(() => ({ comprimido: document.body.classList.contains('menu-comprimido'), ancho: Math.round(document.getElementById('lateral').getBoundingClientRect().width),
+        titulo: document.querySelector('a[data-seccion="cante"]').title, textos: [...document.querySelectorAll('#lateral a span')].filter((x) => x.offsetWidth).length }));
+      await p.keyboard.press('Alt+Meta+KeyS');
+      await p.waitForTimeout(350);
+      let m = await menu();
+      if (!(m.comprimido && m.ancho === 52 && m.titulo === 'Cante' && m.textos === 0)) fallos.push(`⌥⌘S no comprime el menú: ${JSON.stringify(m)}`);
+      await p.screenshot({ path: path.join(salida, 'menu-comprimido.png') });
+      await p.reload();
+      await p.waitForSelector('.lomo');
+      m = await menu();
+      if (!m.comprimido || m.ancho !== 52) fallos.push(`el menú comprimido no se recuerda: ${JSON.stringify(m)}`);
+      await p.click('.lateral-comprimir');
+      await p.waitForTimeout(350);
+      m = await menu();
+      if (m.comprimido || m.ancho !== 196 || m.titulo || m.textos !== 7) fallos.push(`el botón de abajo no amplía el menú: ${JSON.stringify(m)}`);
     }
     await ctx.close();
   }

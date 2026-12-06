@@ -3,6 +3,7 @@
    Colores de los tramos como en el panel (exposición verde, material complementario ámbar, descartado gris) y uno por voz. */
 
 :root {
+  --sel: rgba(47, 93, 168, 0.24);
   --t-expo: #2f9e6a; --t-comp: #d0952a; --t-desc: #9a9da3; --t-comp-borde: rgba(208, 149, 42, 0.7);
   --v0: #2f6fbf; --v1: #c2410c; --v2: #7c3aed; --v3: #0f766e; --v4: #be185d; --v5: #4d7c0f;
   --palabra: rgba(47, 93, 168, 0.16);
@@ -12,6 +13,7 @@
     --t-expo: #4cc38a; --t-comp: #f0b14a; --t-desc: #6e7177; --t-comp-borde: rgba(240, 177, 74, 0.7);
     --v0: #6ea8ff; --v1: #ff8a4c; --v2: #b794f6; --v3: #3cc9b4; --v4: #f472b6; --v5: #a3d65c;
     --palabra: rgba(120, 160, 230, 0.26);
+    --sel: rgba(120, 160, 230, 0.34);
   }
 }
 
@@ -56,8 +58,8 @@
 .cante-det-datos { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
 .cante-det-datos .sep { margin: 0 7px; color: var(--gris-claro); }
 
-/* reproductor: se queda arriba mientras se lee */
-.cante-reproductor { position: sticky; top: -22px; z-index: 2; margin: 16px 0 4px; padding: 10px 0 8px; background: var(--papel); box-shadow: 0 1px 0 var(--linea); }
+/* reproductor (y, sin guardar, la barra de la selección): se queda arriba mientras se lee */
+.cante-fijo { position: sticky; top: -22px; z-index: 2; margin: 16px 0 4px; padding: 10px 0 8px; background: var(--papel); box-shadow: 0 1px 0 var(--linea); }
 .cante-mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cante-play {
   display: grid;
@@ -157,7 +159,7 @@
 .cante-texto .w.actual { background: var(--palabra); box-shadow: 0 0 0 2px var(--palabra); }
 .cante-texto p.t-complementario .cante-p { padding-left: 12px; border-left: 3px solid var(--t-comp-borde); color: var(--gris); }
 .cante-texto p.t-descartado .cante-p { padding-left: 12px; border-left: 3px solid var(--t-desc); color: var(--gris-claro); }
-.cante-tipo { display: block; margin-bottom: 2px; color: var(--gris); font: italic 12.5px var(--sans); }
+.cante-tipo { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; color: var(--gris); font: italic 12.5px var(--sans); }
 .cante-voz {
   display: inline-block;
   margin-right: 2px;
@@ -169,3 +171,208 @@
   vertical-align: 2px;
 }
 @media (prefers-color-scheme: dark) { .cante-voz { color: #111; } }
+
+
+/* ================================================================ lo que se prueba sin guardar (v0.3 de la pantalla)
+   Botones finos como los del editor y el calendario; el principal, en el color de acento; borrar, en rojo. */
+.cante-nuevo-boton, .cante-acciones button, .cante-botones button, .cante-marcas button, .cante-seltxt button, .cante-voces > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: none;
+  color: var(--tinta);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cante-nuevo-boton:hover, .cante-acciones button:hover:not(:disabled), .cante-botones button:hover:not(:disabled),
+.cante-marcas button:hover, .cante-seltxt button:hover:not(:disabled), .cante-voces > button:hover { background: var(--realce); }
+.cante button:disabled { color: var(--gris-claro); cursor: default; }
+.cante button.primario { border-color: transparent; background: var(--acento); color: #fff; }
+.cante button.primario:hover:not(:disabled) { background: var(--acento); filter: brightness(1.08); }
+.cante button.primario:disabled { background: var(--realce); color: var(--gris-claro); filter: none; }
+.cante button.peligro { color: var(--error); }
+.cante button.cante-enlace { padding: 0; border: 0; background: none; color: var(--acento); }
+.cante button.cante-enlace:hover { background: none; text-decoration: underline; }
+.cante button.grande { padding: 7px 20px; font-size: 14px; }
+.cante-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; }
+.cante-botones .tenue { margin-left: 4px; font-size: 11.5px; }
+.cante-nuevo-boton { margin-left: auto; align-self: center; }
+.cante-nuevo-boton svg, .cante-botones .primario svg { color: #e5484d; }
+.cante-botones .primario svg { color: #fff; }
+.cante-nuevo-boton[aria-expanded="true"] { background: var(--realce); }
+
+/* nuevo cante: tema, objetivo y micrófono; debajo, los audios adjuntos */
+.cante-nuevo { max-width: 820px; margin: 18px 0 0; padding: 16px 18px 18px; border: 1px solid var(--linea); border-radius: 10px; }
+.cante-nuevo .cargando { margin: 0; }
+.cante-nuevo-campos { display: grid; grid-template-columns: minmax(0, 1fr) 130px 190px; gap: 14px; }
+@media (max-width: 760px) { .cante-nuevo-campos { grid-template-columns: minmax(0, 1fr); } }
+.cante-campo { display: flex; flex-direction: column; gap: 4px; color: var(--gris); font-size: 12px; }
+.cante-campo select, .cante-campo input {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 13px var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.cante-con-unidad { display: flex; align-items: center; gap: 6px; color: var(--tinta); font-size: 13px; }
+.cante-con-unidad input { width: 72px; }
+.cante-nuevo-ayuda { max-width: 72ch; margin: 12px 0 0; font-size: 12.5px; }
+.cante-adj { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.cante-adj > p { margin: 0 0 6px; }
+.cante-adj-lista { margin: 0; padding: 0 0 0 20px; font-variant-numeric: tabular-nums; }
+.cante-adj-lista li { padding: 3px 0; }
+.cante-adj-lista li > * { vertical-align: middle; }
+.cante-adj-nombre { display: inline-block; max-width: 46ch; margin-right: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cante-adj-bot { display: inline-flex; gap: 1px; margin-left: 8px; }
+.cante-adj-bot button { width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--gris); cursor: pointer; }
+.cante-adj-bot button:hover:not(:disabled) { background: var(--realce); color: var(--tinta); }
+.cante-campo-fecha { max-width: 250px; margin-top: 12px; }
+.cante-adj .tenue { margin: 4px 0 0; font-size: 12px; }
+
+/* grabación de muestra: el cronómetro en grande, el objetivo y el nivel del micrófono */
+.cante-grabando { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: calc(100vh - 110px); text-align: center; }
+.cante-grab-tema { margin: 0; font-size: 15px; }
+.cante-grab-tema b { font-variant-numeric: tabular-nums; }
+.cante-punto-rec { display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 50%; background: #e5484d; vertical-align: 0; animation: cante-latido 1.6s ease-in-out infinite; }
+@keyframes cante-latido { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cante-punto-rec { animation: none; } }
+.cante-grab-aviso { margin: 0; padding: 3px 10px; border-radius: 7px; background: var(--realce); color: var(--gris); font-size: 12px; }
+.cante-reloj { margin: 12px 0 4px; font: 200 88px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cante-reloj.pasado { color: var(--error); }
+.cante-objetivo, .cante-nivel { width: min(440px, 82%); }
+.cante-objetivo p { margin: 6px 0 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cante-barra, .cante-medidor { display: block; overflow: hidden; border-radius: 4px; background: var(--realce); }
+.cante-barra { height: 6px; }
+.cante-prog { display: block; width: 0; height: 100%; background: var(--t-expo); }
+.cante-prog.pasado { background: var(--error); }
+.cante-nivel { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.cante-medidor { flex: 1; height: 8px; }
+.cante-nivel-barra { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--t-expo); transition: width 0.2s linear; }
+@media (prefers-reduced-motion: reduce) { .cante-nivel-barra { transition: none; } }
+.cante-grab-confirmar p { margin: 0; }
+.cante-grab-confirmar button { margin-left: 6px; }
+
+/* acciones del cante y confirmaciones dentro de la página */
+.cante-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.cante-pregunta { max-width: 540px; margin-top: 10px; padding: 10px 14px 12px; border: 1px solid var(--linea); border-radius: 9px; }
+.cante-pregunta p { margin: 0; }
+.cante-pregunta .cante-botones { margin-top: 10px; }
+
+/* aviso de cambios de prueba y la etiqueta en el historial */
+.cante-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 14px; padding: 6px 12px; border-radius: 8px; background: var(--realce); color: var(--gris); font-size: 12.5px; }
+.cante-prueba::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--acento); }
+.cante-de-prueba { padding: 0 5px; border-radius: 4px; box-shadow: inset 0 0 0 1px currentColor; color: var(--acento); font-size: 10.5px; line-height: 15px; }
+
+/* marcas en la línea del tiempo: los bordes de la exposición se arrastran; el descarte a medio marcar, rayado y con borde */
+.cante-borde { position: absolute; top: -4px; z-index: 1; width: 12px; height: 26px; margin-left: -6px; cursor: ew-resize; }
+.cante-borde::before { content: ''; position: absolute; top: 0; bottom: 0; left: 4.5px; width: 3px; border-radius: 2px; background: var(--t-expo); }
+.cante-borde:hover::before { left: 3.5px; width: 5px; }
+.cante-tramo.en-curso { outline: 1px dashed var(--gris); outline-offset: -1px; }
+.cante-edicion .cante-leyenda { margin-top: 0; }
+.cante-marcas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.cante-marcas button.activo { border-color: var(--gris); background: var(--realce); }
+.cante-resumen { margin: 8px 0 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cante-resumen a, .cante-descartes a { color: var(--acento); cursor: pointer; }
+.cante-resumen a:hover, .cante-descartes a:hover { text-decoration: underline; }
+.cante-resumen .cante-enlace, .cante-descartes .cante-enlace { margin-left: 4px; font-size: 12px; }
+.cante-descartes { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cante-descartes li { margin: 1px 0; }
+.cante-pendiente { margin: 14px 0 0; }
+
+/* barra de la selección: dos renglones de alto fijo */
+.cante-seltxt { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linea); }
+.cante-seltxt-f { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.cante-seltxt-f + .cante-seltxt-f { flex-wrap: wrap; margin-top: 2px; }
+.cante-selinfo { overflow: hidden; color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+.cante-seltxt button { padding: 2px 9px; font-size: 12px; }
+.cante-seltxt-voz { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; }
+.cante-seltxt .cante-enlace { flex: none; padding: 0; border: 0; font-size: 12px; }
+
+/* el texto, sin guardar: se selecciona palabra a palabra (sin la selección del sistema) y doble clic corrige */
+.cante-texto.editable { -webkit-user-select: none; user-select: none; }
+.cante-texto.editable .w { cursor: text; }
+.cante-texto .w.sel { background: var(--sel); box-shadow: 4px 0 0 var(--sel); border-radius: 0; }
+.cante-texto .w.sel.sel-fin { box-shadow: none; border-radius: 0 3px 3px 0; }
+.cante-texto .w.sel.actual { box-shadow: 0 0 0 2px var(--palabra); }
+.cante-quitar {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--realce);
+  color: var(--gris);
+  font: 9px/1 var(--sans);
+  cursor: pointer;
+}
+.cante-quitar:hover { background: var(--linea); color: var(--error); }
+.cante-voz.clic { cursor: pointer; }
+.cante-voz.clic:hover { filter: brightness(1.1); box-shadow: 0 0 0 2px var(--realce); }
+
+/* nombres de las voces (se cambian aquí, sin guardar) */
+.cante-voces > button { padding: 1px 9px; font-size: 12px; }
+.cante-voz-nombre {
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+}
+.cante-voz-nombre:hover, .cante-voz-nombre:focus { border-color: var(--linea); background: var(--papel); }
+
+/* menú de voces y corrector de palabras: flotan sobre la página (van en body) */
+.cante-menuvoz, .cante-editor {
+  position: fixed;
+  z-index: 50;
+  padding: 8px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.cante-menuvoz { min-width: 210px; }
+.cante-menuvoz p { margin: 2px 6px 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cante-menuvoz button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
+.cante-menuvoz button:hover:not(:disabled), .cante-menuvoz button:focus-visible { background: var(--realce); }
+.cante-menuvoz button:disabled { color: var(--gris); cursor: default; }
+.cante-editor { width: 360px; }
+.cante-editor input[type="text"], .cante-editor textarea {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 15px/1.45 var(--serif);
+}
+.cante-editor textarea { resize: vertical; }
+.cante-editor-todas { display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; font-size: 12px; }
+.cante-editor .cante-botones { margin-top: 10px; }
+.cante-editor .cante-botones button { display: inline-flex; padding: 3px 11px; border: 1px solid var(--linea); border-radius: 7px; background: none; font-size: 12.5px; cursor: pointer; }
+.cante-editor .cante-botones button.primario { border-color: transparent; background: var(--acento); color: #fff; }
+
+/* avisos que se van solos (abajo, en el centro) */
+.cante-avisos { position: fixed; bottom: 18px; left: 50%; z-index: 40; transform: translateX(-50%); }
+.cante-aviso-flotante {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 9px;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.cante .cante-aviso-flotante .cante-enlace { color: var(--papel); font-weight: 600; text-decoration: underline; }
