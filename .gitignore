@@ -1,1 +1,3 @@
 extension/.formulas/
+# Registro del instalador de la app (scripts/instalar_app.sh): solo sirve en el Mac
+app/.instalacion.log

@@ -87,6 +87,14 @@ no las necesita; el script se conserva en `scripts/` y Claude lo ejecuta o vuelv
 
 Historia del proyecto, decisiones tomadas y tareas pendientes: `main/CONTEXTO.md` (leerlo al empezar una tarea nueva).
 
+## App TCEE (en construcción: fase visual)
+App propia que sustituirá a VS Code y al panel (decisión del 6/12/2026): envoltura nativa de macOS en Swift (`main/app/mac/TCEE.swift`,
+AppKit + WKWebView) y pantallas web sin compilación en `main/app/ui/`, que la app lee de la carpeta cada vez que se abre (⌘R recarga).
+De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code. Se instala con la tarea *Instalar o actualizar la app TCEE*
+(`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
+Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
+Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`) y siguientes pasos: `main/APP.md`.
+
 ## Relaciones entre temas
 `main/analisis/desarrollos.json` indica, para cada tema, qué modelos se DESARROLLAN matemáticamente y en qué epígrafes
 (`por_tema`) y en qué temas se desarrolla cada familia de modelos (`por_familia`).

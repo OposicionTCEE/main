@@ -105,6 +105,14 @@
         "problemMatcher": []
       },
       {
+        "label": "Instalar o actualizar la app TCEE",
+        "type": "shell",
+        "command": "bash main/scripts/instalar_app.sh",
+        "options": { "cwd": "${workspaceFolder}" },
+        "presentation": { "reveal": "always", "panel": "dedicated", "clear": true, "focus": true },
+        "problemMatcher": []
+      },
+      {
         "label": "Instalar herramientas de cante",
         "type": "shell",
         "command": "bash main/scripts/instalar_cante.sh",

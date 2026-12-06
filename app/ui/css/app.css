@@ -1,0 +1,234 @@
+/* TCEE · estilo de la app (main/APP.md).
+   Papel neutro y tinta; el único color con intensidad es el de los bloques (config/bloques.json).
+   Títulos de los temas en Charter (la serif de texto de macOS); la interfaz, en la letra del sistema, con cifras alineadas. */
+
+:root {
+  --papel: #FBFBFA;
+  --tinta: #1D1E20;
+  --gris: #6C6F75;
+  --gris-claro: #A4A7AC;
+  --linea: #E6E6E3;
+  --realce: #F0F0ED;
+  --error: #B83A2E;
+  --acento: #2F5DA8;
+  --serif: Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Helvetica Neue', sans-serif;
+  color-scheme: light dark;
+}
+@supports (color: -apple-system-control-accent) {
+  :root { --acento: -apple-system-control-accent; }   /* el color de acento elegido en Ajustes del Sistema */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papel: #19191B;
+    --tinta: #ECECEA;
+    --gris: #9C9FA5;
+    --gris-claro: #6E7177;
+    --linea: #2B2B2E;
+    --realce: #242427;
+    --error: #E2695C;
+  }
+}
+
+/* Los colores de bloque muy oscuros traen de temas.js dos versiones: la suya (día) y una aclarada para el modo oscuro (noche) */
+[style*="--color-noche"] { --color: var(--color-dia); }
+@media (prefers-color-scheme: dark) {
+  [style*="--color-noche"] { --color: var(--color-noche); }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  background: var(--papel);
+  color: var(--tinta);
+  font: 13px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;   /* cada columna se desplaza por su cuenta */
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- columna lateral */
+.lateral {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 16px;
+  border-right: 1px solid var(--linea);
+  overflow-y: auto;
+}
+.lateral ul { list-style: none; margin: 0; padding: 0; }
+.lateral a {
+  display: block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--gris);
+  text-decoration: none;
+}
+.lateral a:hover { color: var(--tinta); }
+.lateral a[aria-current="page"] { background: var(--realce); color: var(--tinta); font-weight: 600; }
+.nota-lateral { margin: auto 0 0; padding: 0 10px; color: var(--gris-claro); font-size: 11.5px; line-height: 1.4; }
+
+main { overflow-y: auto; padding: 22px 48px 72px; outline: none; }
+
+/* ---------------------------------------------------------------- Temas */
+.temas { max-width: 880px; }
+.cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
+h1 { margin: 0; font: 400 32px/1.2 var(--serif); letter-spacing: -0.01em; }
+.buscar {
+  width: 248px;
+  padding: 5px 10px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+}
+.buscar::placeholder { color: var(--gris-claro); }
+.buscar:focus { outline: none; border-color: var(--acento); }
+
+.filtros { display: flex; gap: 28px; margin: 14px 0 0; }
+.segmentos { display: flex; gap: 2px; }
+.segmentos button {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gris);
+  cursor: pointer;
+}
+.segmentos button:hover { color: var(--tinta); }
+.segmentos button[aria-pressed="true"] { background: var(--realce); color: var(--tinta); font-weight: 600; }
+
+.cargando, .aviso, .vacio { margin: 40px 0; color: var(--gris); }
+.aviso { color: var(--error); }
+
+/* El estante: un lomo por tema */
+.estante { margin: 30px 0 8px; }
+.estante-zona { position: relative; height: 120px; margin-right: 28px; }
+.banda { position: absolute; left: 0; right: 0; background: var(--realce); }
+.marca {
+  position: absolute;
+  right: -28px;
+  transform: translateY(50%);
+  color: var(--gris-claro);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.lomos {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  border-bottom: 2px solid var(--tinta);
+}
+.tramo { display: flex; flex: none; align-items: flex-end; gap: 2px; height: 100%; }
+.lomo {
+  flex: none;
+  width: var(--ancho, 6px);
+  height: calc(var(--alto) * 100%);
+  padding: 0;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--color);
+  cursor: pointer;
+  transform-origin: bottom;
+}
+.lomo.sin-medir { background: var(--linea); }
+.lomo.error { box-shadow: inset 0 3px 0 var(--error); }
+.lomo.sobra { background: linear-gradient(to bottom, var(--color) 0 5px, var(--papel) 5px 8px, var(--color) 8px); }
+.lomo:hover { filter: brightness(0.92); }
+.estante.crece .lomo { animation: crecer 520ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i) * 4ms); }
+@keyframes crecer { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .estante.crece .lomo { animation: none; } }
+.estante figcaption { max-width: 72ch; margin-top: 10px; color: var(--gris); font-size: 12.5px; }
+
+.globo {
+  position: fixed;
+  z-index: 10;
+  max-width: 360px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.globo span { opacity: 0.75; }
+
+/* La lista, por bloques */
+.lista { margin-top: 8px; }
+h2.grupo { margin: 40px 0 0; font: 400 24px/1.25 var(--serif); }
+.bloque { margin: 22px 0 0; padding-left: 16px; border-left: 3px solid var(--color); }
+.bloque h3 { margin: 0 0 4px; font: 400 18px/1.3 var(--serif); }
+.cuenta { margin-left: 10px; color: var(--gris); font: 12.5px var(--sans); }
+.filas { list-style: none; margin: 0; padding: 0; }
+.fila {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 76px 14px;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.fila:hover { background: var(--realce); }
+.fila[aria-current="true"] { background: var(--realce); box-shadow: inset 2px 0 0 var(--color); }
+.codigo, .paginas { color: var(--gris); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.paginas { text-align: right; }
+.titulo { overflow: hidden; font: 15px/1.35 var(--serif); white-space: nowrap; text-overflow: ellipsis; }
+.estado { width: 7px; height: 7px; align-self: center; border-radius: 50%; }
+.estado.error { background: var(--error); }
+.estado.sin { border: 1.25px solid var(--gris-claro); }
+
+/* Ficha de un tema */
+.ficha {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 380px;
+  padding: 28px 30px;
+  overflow-y: auto;
+  border-left: 1px solid var(--linea);
+  background: var(--papel);
+  animation: entrar 160ms ease-out both;
+}
+@keyframes entrar { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ficha { animation: none; } }
+.cerrar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gris);
+  cursor: pointer;
+}
+.cerrar:hover { background: var(--realce); color: var(--tinta); }
+.ficha-codigo { margin: 0; color: var(--gris); font-variant-numeric: tabular-nums; }
+.ficha-titulo { margin: 6px 0 0; font: 400 25px/1.25 var(--serif); }
+.ficha-subtitulo { margin: 10px 0 0; color: var(--gris); font: 15px/1.5 var(--serif); }
+.ficha-datos { margin: 26px 0 0; }
+.ficha-datos div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.ficha-datos dt { color: var(--gris); }
+.ficha-datos dd { margin: 0; }
+.muestra { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 2px; background: var(--color); }
+.ficha-nota { margin: 22px 0 0; color: var(--gris-claro); font-size: 12px; }
+
+/* Secciones aún sin hacer */
+.vacia { max-width: 560px; }
+.vacia p { margin: 12px 0 0; color: var(--gris); font: 16px/1.55 var(--serif); }

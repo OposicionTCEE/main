@@ -63,6 +63,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   «Oposición TCEE» con tres ajustes aprobados por el usuario (3.B.32, 3.A.32 y 3.B.29; ver `ajustes` en el fichero). Ya los usa la pestaña Temas; pendiente: un widget nuevo.
   Aviso al usuario sin resolver: el título de 3.B.34 dice «La OMC (I)» y debería ser «(II)».
 - **Programa del 3er ejercicio**: `config/programa_3.json`. Cada tema tiene título, resumen, etiqueta breve y ámbitos.
+- **App TCEE** (en construcción desde el 6/12/2026; `APP.md`): envoltura nativa de macOS en Swift y pantallas web en `app/ui/`.
+  Versión 0.1: esqueleto con las secciones y la pantalla Temas con datos reales (estante de lomos por bloque, lista, filtros, búsqueda
+  y ficha), solo de lectura. Se instala con la tarea *Instalar o actualizar la app TCEE*.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -100,12 +103,20 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Fusión al guardar** (#80, corregida en la v0.49 el 18/10/2026): el autoguardado sigue a 1,5 s (el usuario propuso 10 s y se mantuvo en
   1,5 s: con más tiempo sin guardar hay más texto pendiente cuando Claude escribe). Dos cambios en líneas distintas pegadas se combinan sin
   conflicto (`EDICION_SIMULTANEA.md`).
+- **App propia** (6/12/2026, `APP.md`): el entorno se migrará a una app propia para tener más sencillez visual que VS Code, operaciones
+  nativas hechas con código (no reglas de conducta para los agentes), menos CPU y memoria y, más adelante, aprendizaje sobre el historial,
+  consultas automáticas y entornos agénticos a medida. Escribir los temas en la app es imprescindible; el iPad puede esperar. Sin gastar más
+  que la suscripción Pro de Claude. El usuario sigue en VS Code hasta que la app funcione. Arquitectura: envoltura en Swift (AppKit +
+  WKWebView) y pantallas web leídas de `app/ui/` (Electron, Tauri y SwiftUI puro descartados por ahora). Orden: primero lo visual, sin
+  prestaciones reales, para ir viendo qué hace falta; el usuario descartó, por ahora, convertir antes las reglas en código en VS Code.
 - **Cabecera y preámbulo plegado** (19/10/2026): en las páginas numeradas (de la Introducción a la Conclusión), el título completo del
   `\title` sin «Tema X.Y.N --», en letra pequeña y una talla menos si no cabe en dos líneas (el usuario prefirió el título entero a la
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
 
 ## Pendiente
 
+- **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
+  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, las pantallas que él vaya pidiendo y el editor de temas (`APP.md` §9).
 0. **Panel TCEE, Revisar** (v0.54, 13/11/2026; ajustes de la v0.55 tras la primera prueba: suavidad, arriba con arriba, modos y atenuado):
    pendiente de que el usuario pruebe la v0.55 en el Mac (`REVISAR.md`).
    Lo que no se ha podido simular: la ventana aparte real y el desplazamiento del editor de VS Code (registro en *Salida › Panel TCEE: Revisar*).
