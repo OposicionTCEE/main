@@ -118,10 +118,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, las pantallas que él vaya pidiendo y el editor de temas (`APP.md` §9).
-  Primera instalación (6/12/2026): las herramientas de Apple del Mac mezclan piezas de 2023 y de 2026; el instalador apartó un
-  fichero antiguo y fabricó la app con el SDK de macOS 13.3 (`APP.md` §4). Se le explicó al usuario cómo reinstalarlas limpias
-  (renombrar `/Library/Developer/CommandLineTools` a `CommandLineTools-antiguas`, `xcode-select --install`, volver a instalar la app
-  y, si todo va bien, borrar la carpeta antigua): pendiente de que lo haga y de comprobar en el registro que la app sale con el SDK actual. En el planteamiento (documento «Aplicación propia para la oposición
+  Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
+  no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
+  SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición
   TCEE: planteamiento») el usuario pidió además que Claude averigüe qué usa de verdad de VS Code y de LaTeX Workshop.
 0. **Panel TCEE, Revisar** (v0.54, 13/11/2026; ajustes de la v0.55 tras la primera prueba: suavidad, arriba con arriba, modos y atenuado):
    pendiente de que el usuario pruebe la v0.55 en el Mac (`REVISAR.md`).

@@ -57,7 +57,8 @@ las pantallas usan `fetch('/datos/…')` sin más. Cuando llegue la escritura (e
 
 - **La primera vez y cada vez que cambie `app/mac/`**: tarea *Instalar o actualizar la app TCEE*. El script:
   1. comprueba las herramientas de desarrollo de Apple (`xcode-select -p`; si faltan, abre su instalador);
-  2. fabrica en una carpeta temporal: `swiftc -O -parse-as-library -target <arm64 o x86_64>-apple-macos12.0 TCEE.swift`, Info.plist rellenado (`plutil -lint`), icono con
+  2. fabrica en una carpeta temporal: `swiftc -O -parse-as-library -target <arm64 o x86_64>-apple-macos12.0 -sdk <SDK actual> TCEE.swift`
+     (el SDK, siempre explícito: ver abajo), Info.plist rellenado (`plutil -lint`), icono con
      `iconutil` y firma local (`codesign -s -`; sin ella, un Mac con chip de Apple no abre una app recién fabricada);
   3. si estaba abierta, la cierra (`pkill`: no guarda nada); la pone en `/Applications` (o en `~/Applications` si no se puede
      escribir allí), la registra y la abre.
@@ -68,12 +69,13 @@ las pantallas usan `fetch('/datos/…')` sin más. Cuando llegue la escritura (e
   1. `redefinition of module 'SwiftBridging'`: alguna actualización dejó la definición antigua (`usr/include/swift/module.modulemap`)
      junto a la actual (`bridging.modulemap`). El script lo explica y, si el usuario responde s, aparta la antigua con `sudo mv`
      (contraseña del Mac; no se borra nada y el propio script dice cómo deshacerlo).
-  2. Si el compilador y el SDK por defecto no casan («unable to load standard library»), prueba con los otros SDK de macOS
-     instalados y avisa de que conviene reinstalar las herramientas.
+  2. Si con el SDK actual no se puede, prueba con los otros SDK de macOS instalados y avisa.
 
-  En el Mac del usuario (6/12/2026) hacían falta los dos: el fichero antiguo era del 18/08/2023 y, ya apartado, el SDK 26.5 seguía
-  sin casar con Swift 6.3.2; la app se fabricó con `MacOSX13.3.sdk`, otro resto de 2023. Las herramientas de ese Mac mezclan piezas
-  de 2023 y de 2026 (el usuario dice que instaló unas antiguas por equivocación).
+  Lo que pasó en el Mac del usuario (6/12/2026): el fichero antiguo era del 18/08/2023, resto de unas herramientas instaladas por
+  error. El «unable to load standard library» no venía de ahí ni de herramientas mezcladas, sino del script: llamaba al compilador
+  sin `-sdk`, y con Swift 6.3 el compilador llamado directamente (no a través de `xcrun`) ya no busca el SDK solo; con los otros
+  SDK funcionaba porque ahí sí se le pasaba. Desde entonces se pasan siempre `-sdk` y `SDKROOT`. Antes de verlo, el usuario
+  reinstaló las herramientas, limpias (Swift 6.3.3, SDK 26.5; traen también `MacOSX15.4.sdk`).
 
   Si nada de eso sirve, la salida es reinstalar las herramientas de Apple (quitar `/Library/Developer/CommandLineTools` y
   `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.

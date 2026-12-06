@@ -31,6 +31,7 @@ SWIFTC="$(xcrun --find swiftc 2>/dev/null)"
 [ -n "$SWIFTC" ] || fallo "Las herramientas de Apple están, pero sin el compilador de Swift (swiftc)."
 TOOLCHAIN="$(cd "$(dirname "$SWIFTC")/../.." && pwd)"      # p. ej. /Library/Developer/CommandLineTools
 SDK="$(xcrun --show-sdk-path 2>/dev/null)"
+[ -n "$SDK" ] || fallo "No se encuentra el SDK de macOS de las herramientas de Apple (xcrun --show-sdk-path)."
 echo "Compilador: $SWIFTC ($("$SWIFTC" --version 2>&1 | head -1))"
 echo "SDK: $SDK ($(xcrun --show-sdk-version 2>/dev/null))"
 
@@ -40,12 +41,13 @@ trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/TCEE.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-# compilar [SDK]: fabrica el programa (para macOS 12 o posterior, como dice Info.plist); los mensajes del compilador
-# salen en pantalla y quedan también en $TMP/errores.txt
+# compilar [SDK]: fabrica el programa (para macOS 12 o posterior, como dice Info.plist) con el SDK indicado o, si no se
+# indica, con el actual. El SDK se pasa siempre: el compilador llamado directamente (no a través de xcrun) ya no lo busca
+# solo y falla con «unable to load standard library» (6/12/2026, Swift 6.3). Los mensajes del compilador salen en
+# pantalla y quedan también en $TMP/errores.txt
 compilar() {
-  local sdk=()
-  [ -n "$1" ] && sdk=(-sdk "$1")
-  "$SWIFTC" -O -parse-as-library -target "$(uname -m)-apple-macos12.0" ${sdk[@]+"${sdk[@]}"} \
+  local sdk="${1:-$SDK}"
+  SDKROOT="$sdk" "$SWIFTC" -O -parse-as-library -target "$(uname -m)-apple-macos12.0" -sdk "$sdk" \
     "$FUENTE/TCEE.swift" -o "$APP/Contents/MacOS/TCEE" > "$TMP/errores.txt" 2>&1
   local r=$?
   cat "$TMP/errores.txt"
@@ -94,7 +96,7 @@ fi
 
 CHOQUE=""; [ -z "$LISTO" ] && grep -q "redefinition of module 'SwiftBridging'" "$TMP/errores.txt" && CHOQUE=1
 
-# Arreglo 2. Si el compilador y el SDK por defecto no son de la misma versión, se prueba con los otros SDK de macOS instalados
+# Arreglo 2. Si con el SDK actual no se puede, se prueba con los otros SDK de macOS instalados
 # (no si sigue el choque del arreglo 1, que falla con todos)
 if [ -z "$LISTO" ] && [ -z "$CHOQUE" ] && [ -n "$SDK" ]; then
   REAL="$(cd "$SDK" 2>/dev/null && pwd -P)"
@@ -106,8 +108,8 @@ if [ -z "$LISTO" ] && [ -z "$CHOQUE" ] && [ -n "$SDK" ]; then
     if compilar "$OTRO"; then
       LISTO=1
       echo "Fabricada con $(basename "$OTRO")."
-      echo "Aviso: el SDK actual no casa con el compilador (las herramientas de Apple mezclan versiones). La app funciona,"
-      echo "pero conviene reinstalar las herramientas para fabricarla con el SDK actual: pregúntale a Claude cómo."
+      echo "Aviso: con el SDK actual ($(basename "$SDK")) no se pudo. La app funciona, pero conviene fabricarla con el actual:"
+      echo "díselo a Claude (el registro está en main/app/.instalacion.log)."
       break
     fi
   done
@@ -124,8 +126,8 @@ if [ -z "$LISTO" ]; then
    y, cuando pregunte si aparta el fichero antiguo, responde s."
   fi
   if grep -qE "unable to load standard library|not supported by the compiler" "$TMP/errores.txt"; then
-    fallo "No se pudo fabricar la app: las herramientas de desarrollo de Apple de este Mac parecen mezcladas
-   (el compilador y el SDK son de versiones distintas). Se arreglan reinstalándolas: díselo a Claude."
+    fallo "No se pudo fabricar la app: el compilador no carga su biblioteca básica con ningún SDK instalado.
+   Díselo a Claude (el registro está en main/app/.instalacion.log)."
   fi
   fallo "No se pudo fabricar la app (el error está justo encima)."
 fi
