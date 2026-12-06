@@ -103,7 +103,13 @@ if [ -z "$LISTO" ] && [ -z "$CHOQUE" ] && [ -n "$SDK" ]; then
     [ "$(cd "$OTRO" && pwd -P)" = "$REAL" ] && continue      # el de por defecto ya se probó
     echo ""
     echo "Pruebo con otro SDK de los instalados: $(basename "$OTRO")…"
-    if compilar "$OTRO"; then LISTO=1; echo "Fabricada con $(basename "$OTRO")."; break; fi
+    if compilar "$OTRO"; then
+      LISTO=1
+      echo "Fabricada con $(basename "$OTRO")."
+      echo "Aviso: el SDK actual no casa con el compilador (las herramientas de Apple mezclan versiones). La app funciona,"
+      echo "pero conviene reinstalar las herramientas para fabricarla con el SDK actual: pregúntale a Claude cómo."
+      break
+    fi
   done
 fi
 

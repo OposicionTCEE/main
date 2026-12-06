@@ -67,9 +67,13 @@ las pantallas usan `fetch('/datos/…')` sin más. Cuando llegue la escritura (e
 - **Si las herramientas de Apple fallan** (pasó en el Mac del usuario el 6/12/2026: macOS 26.5.2, Swift 6.3.2), el script prueba dos arreglos:
   1. `redefinition of module 'SwiftBridging'`: alguna actualización dejó la definición antigua (`usr/include/swift/module.modulemap`)
      junto a la actual (`bridging.modulemap`). El script lo explica y, si el usuario responde s, aparta la antigua con `sudo mv`
-     (contraseña del Mac; no se borra nada y el propio script dice cómo deshacerlo). El «unable to load standard library» que sale
-     detrás es, con toda probabilidad, consecuencia de ese choque.
-  2. Si el compilador y el SDK por defecto no casan, prueba con los otros SDK de macOS instalados.
+     (contraseña del Mac; no se borra nada y el propio script dice cómo deshacerlo).
+  2. Si el compilador y el SDK por defecto no casan («unable to load standard library»), prueba con los otros SDK de macOS
+     instalados y avisa de que conviene reinstalar las herramientas.
+
+  En el Mac del usuario (6/12/2026) hacían falta los dos: el fichero antiguo era del 18/08/2023 y, ya apartado, el SDK 26.5 seguía
+  sin casar con Swift 6.3.2; la app se fabricó con `MacOSX13.3.sdk`, otro resto de 2023. Las herramientas de ese Mac mezclan piezas
+  de 2023 y de 2026 (el usuario dice que instaló unas antiguas por equivocación).
 
   Si nada de eso sirve, la salida es reinstalar las herramientas de Apple (quitar `/Library/Developer/CommandLineTools` y
   `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.
