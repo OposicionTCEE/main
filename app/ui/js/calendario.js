@@ -3,6 +3,8 @@
 // falta a cada tema, que pesa en el reparto: main/CALENDARIO.md §6) y los mismos datos (progreso/calendarios, progreso/equipos,
 // progreso/test y test/preguntas.json), así que cada día enseña los mismos temas que en VS Code. Crear un calendario, librar días
 // o mover el cante sigue en VS Code hasta que la app pueda guardar. Estado en la dirección: #calendario?mes=2026-12&dia=2026-12-07
+// Enlace con iCloud (main/APP.md §13; lo hace la envoltura con EventKit): el plan, desde hoy, se publica en un calendario «TCEE»
+// de iCloud (un evento de día entero por día de estudio y por cante) y las citas de los demás calendarios se ven aquí.
 'use strict';
 window.PantallaCalendario = (() => {
   const { esc } = window.LatexHTML;
@@ -12,6 +14,10 @@ window.PantallaCalendario = (() => {
   let principal = null;
   let base = null;          // {C, G, cals, comb, test, temario, colores} o {error}
   let cargando = null;
+  // iCloud: lo que dice la envoltura y lo recordado en este Mac ({enlazado, huella, cuando, eventos})
+  const ICLOUD = { permiso: null, calendario: null, ocupado: false, error: null, aviso: null, citas: new Map(), pidiendo: new Set() };
+  const recuerdo = () => (window.App ? window.App.guardado.leer('icloud', {}) : {});
+  const recordar = (x) => { if (window.App) window.App.guardado.poner('icloud', { ...recuerdo(), ...x }); };
   const minutos = new Map();   // código → minutos que faltan (null: sin carpeta en el temario)
   const programas = new Map();
   let st = { cal: null, mes: null, semana: null, dia: null };
@@ -84,6 +90,13 @@ window.PantallaCalendario = (() => {
     return { C, G, cals: validos, comb: G.combinar(equipos || []), test, colores };
   }
 
+  async function asegurarBase() {
+    cargando = cargando || cargarBase().catch((e) => ({ error: `No he podido leer los calendarios: ${e.message || e}` }));
+    base = await cargando;
+    if (base.error) cargando = null;
+    return base;
+  }
+
   async function programa(ejercicio) {
     if (!programas.has(ejercicio)) programas.set(ejercicio, window.Datos.json(`main/config/programa_${ejercicio}.json`));
     return programas.get(ejercicio);
@@ -128,9 +141,8 @@ window.PantallaCalendario = (() => {
   async function mostrar(destino, params) {
     if (principal !== destino) { principal = destino; conectar(); }
     principal.innerHTML = '<section class="calendario"><header class="cabecera"><h1>Calendario</h1></header><p class="cargando">Leyendo tus calendarios…</p></section>';
-    cargando = cargando || cargarBase().catch((e) => ({ error: `No he podido leer los calendarios: ${e.message || e}` }));
-    base = await cargando;
-    if (base.error) { cargando = null; principal.querySelector('.cargando').outerHTML = `<p class="aviso">${esc(base.error)}</p>`; return; }
+    await asegurarBase();
+    if (base.error) { principal.querySelector('.cargando').outerHTML = `<p class="aviso">${esc(base.error)}</p>`; return; }
     if (!base.cals.length) {
       principal.querySelector('.cargando').outerHTML = '<p class="vacio">Aún no tienes ningún calendario. Créalo en VS Code (Panel Oposición › Calendario › Nuevo calendario) y aparecerá aquí.</p>';
       return;
@@ -146,6 +158,7 @@ window.PantallaCalendario = (() => {
       semana: null,
     };
     await pintar();
+    iniciarIcloud();
   }
 
   const calActivo = () => base.cals.find((c) => c.id === st.cal) || base.cals[0];
@@ -182,19 +195,21 @@ window.PantallaCalendario = (() => {
           <button type="button" class="cal-hoy" data-hoy>Hoy</button>
         </nav>
       </header>
-      <p class="cal-resumen">${sel}${enCurso ? ` Semana ${enCurso.n} de ${V.semanas.length}: cante el ${esc(largo(enCurso.cante))}.` : ` ${V.semanas.length} semanas, del ${esc(largo(V.semanas[0].inicio))} al ${esc(largo(V.semanas[V.semanas.length - 1].cante))}.`}</p>
+      <div class="cal-fila-resumen"><p class="cal-resumen">${sel}${enCurso ? ` Semana ${enCurso.n} de ${V.semanas.length}: cante el ${esc(largo(enCurso.cante))}.` : ` ${V.semanas.length} semanas, del ${esc(largo(V.semanas[0].inicio))} al ${esc(largo(V.semanas[V.semanas.length - 1].cante))}.`}</p>
+        <div class="cal-icloud">${pintarIcloud()}</div></div>
       <div class="cal-cuerpo">
         <div class="cal-mes">
           <div class="cal-rejilla" role="grid" aria-label="${esc(mesTitulo(st.mes))}">
             ${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((d) => `<div class="cal-cab" role="columnheader"><abbr title="${d}">${d.slice(0, 3)}</abbr></div>`).join('')}
             ${dias.map((d) => celda(V, d)).join('')}
           </div>
-          <p class="cal-leyenda">Cada día, los temas que tocan; el porcentaje es la parte del tema que toca ese día. Las semanas trabajadas (su cante ya pasó) salen atenuadas.</p>
+          <p class="cal-leyenda">Cada día, los temas que tocan; el porcentaje es la parte del tema que toca ese día. Las semanas trabajadas (su cante ya pasó) salen atenuadas.${hayCitas() ? ' En gris, tus citas del Calendario del Mac.' : ''}</p>
         </div>
         <aside class="cal-lado">${s ? detalleSemana(V, st.semana) : ''}${detalleDia(V)}</aside>
       </div>
     </section>`;
     escribirDireccion();
+    cargarCitas(dias[0], dias[dias.length - 1]);
   }
 
   function celda(V, d) {
@@ -210,14 +225,16 @@ window.PantallaCalendario = (() => {
       dentro = info.temas.map((t) => {
         const e = V.et[t.codigo] || { breve: t.codigo, corto: t.codigo };
         const pct = t.parte !== 'entero' ? `${Math.round(t.fraccion * 100)} %` : '';
+        // en el día, solo el código y la parte del tema (los títulos están a la derecha, en la semana y en el día elegido)
         return `<span class="cal-chip" style="${base.colores[t.codigo] || ''}" title="${esc(`${t.codigo}. ${e.corto}${pct ? ` (${PARTE[t.parte]}: ${pct} del tema)` : ''}`)}">`
-          + `<span class="cal-chip-cab"><b>${esc(sinEj(t.codigo))}</b>${pct ? `<small>${pct}</small>` : ''}</span><span class="cal-breve">${esc(e.breve)}</span></span>`;
+          + `<b>${esc(sinEj(t.codigo))}</b>${pct ? `<small>${pct}</small>` : ''}</span>`;
       }).join('');
     } else if (info && info.tipo === 'libre') dentro = '<span class="cal-etq">Libre</span>';
     else if (info && info.tipo === 'librado') dentro = '<span class="cal-etq">Librado</span>';
+    dentro += citasCelda(d);
     const primeraSem = info && s.inicio === d;
     const etiqueta = aFecha(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<div class="${cls}" role="gridcell" data-dia="${d}"${info ? ' tabindex="0"' : ''} aria-label="${esc(etiqueta)}"${d === st.dia ? ' aria-selected="true"' : ''}>
+    return `<div class="${cls}${!info && tieneCitas(d) ? ' con-citas' : ''}" role="gridcell" data-dia="${d}"${info || tieneCitas(d) ? ' tabindex="0"' : ''} aria-label="${esc(etiqueta)}"${d === st.dia ? ' aria-selected="true"' : ''}>
       <span class="cal-num">${Number(d.slice(8))}${primeraSem ? `<em>Semana ${s.n}</em>` : ''}</span>${dentro}</div>`;
   }
 
@@ -244,7 +261,11 @@ window.PantallaCalendario = (() => {
   function detalleDia(V) {
     const d = st.dia;
     const info = d && V.dias[d];
-    if (!info) return '<p class="cal-pista">Pulsa un día para ver qué toca. Librarlo, estudiar en el día libre o mover el cante, de momento, en VS Code.</p>';
+    if (!info) {
+      const solo = d ? citasDia(d) : '';
+      if (solo) return `<section class="cal-dia-detalle"><h3 class="cal-dia-titulo">${esc(largo(d).replace(/^./, (x) => x.toUpperCase()))}</h3>${solo}</section>`;
+      return '<p class="cal-pista">Pulsa un día para ver qué toca. Librarlo, estudiar en el día libre o mover el cante, de momento, en VS Code.</p>';
+    }
     const s = V.semanas[info.semana];
     let cuerpo = '';
     if (info.tipo === 'estudio') {
@@ -259,9 +280,264 @@ window.PantallaCalendario = (() => {
     return `<section class="cal-dia-detalle">
       <h3 class="cal-dia-titulo">${esc(largo(d).replace(/^./, (x) => x.toUpperCase()))}</h3>
       ${cuerpo}
+      ${citasDia(d)}
       ${acciones.length ? `<div class="cal-acciones">${acciones.map((a) => `<button type="button" class="cal-accion" aria-disabled="true">${esc(a)}</button>`).join('')}</div>
       <p class="cal-nota" aria-live="polite"></p>` : ''}
     </section>`;
+  }
+
+  // ---------------------------------------------------------------- iCloud (main/APP.md §13)
+  const NUBE = '<svg viewBox="0 0 20 16" width="17" height="14" aria-hidden="true"><path d="M5.6 13.5h9.2a3.6 3.6 0 0 0 .5-7.2 5 5 0 0 0-9.6-.7 3.9 3.9 0 0 0-.1 7.9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  const conPuente = () => !!(window.Nativo && window.Nativo.disponible());
+  const enlazadoYConPermiso = () => conPuente() && !!recuerdo().enlazado && ICLOUD.permiso === 'concedido';
+  const citasPorDia = new Map();   // día → [cita]; cita: {titulo, dia, diaFin, hora, horaFin, todoElDia, calendario, color}
+  const rangos = new Map();        // 'desde_hasta' → cuándo se leyó (se vuelve a pedir pasados dos minutos)
+  const hayCitas = () => enlazadoYConPermiso() && [...citasPorDia.values()].some((l) => l.length);
+  const tieneCitas = (d) => enlazadoYConPermiso() && !!(citasPorDia.get(d) || []).length;
+
+  /** Firma corta de un texto (FNV-1a): para saber si el plan ha cambiado desde la última vez que se publicó */
+  function firma(texto) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16);
+  }
+
+  function horario(c, d) {
+    const fin = c.diaFin || c.dia;
+    if (c.todoElDia || (c.dia < d && fin > d)) return 'Todo el día';
+    if (c.dia < d) return `hasta las ${c.horaFin}`;
+    if (fin > d) return `desde las ${c.hora}`;
+    return c.horaFin && c.horaFin !== c.hora ? `${c.hora}–${c.horaFin}` : c.hora;
+  }
+  const colorCita = (c) => (/^#[0-9a-f]{6}$/i.test(c.color || '') ? ` style="--c:${c.color}"` : '');
+
+  function citasCelda(d) {
+    const l = enlazadoYConPermiso() ? citasPorDia.get(d) : null;
+    if (!l || !l.length) return '';
+    const max = 3;
+    return `<span class="cal-citas">${l.slice(0, max).map((c) => {
+      const hora = c.todoElDia || c.dia < d ? '' : `<time>${esc(c.hora || '')}</time> `;
+      return `<span class="cal-cita"${colorCita(c)} title="${esc(`${horario(c, d)} · ${c.titulo || 'Sin título'}${c.calendario ? ` (${c.calendario})` : ''}`)}"><i></i>${hora}${esc(c.titulo || 'Sin título')}</span>`;
+    }).join('')}${l.length > max ? `<span class="cal-cita-mas">${l.length - max} más</span>` : ''}</span>`;
+  }
+
+  function citasDia(d) {
+    const l = enlazadoYConPermiso() ? citasPorDia.get(d) : null;
+    if (!l || !l.length) return '';
+    return `<div class="cal-dia-citas"><p class="cal-dia-sub">Tus citas</p><ul>${l.map((c) => `<li${colorCita(c)}><i></i><span class="cal-cita-hora">${esc(horario(c, d))}</span>`
+      + `<span class="cal-cita-texto">${esc(c.titulo || 'Sin título')}${c.calendario ? `<small>${esc(c.calendario)}</small>` : ''}</span></li>`).join('')}</ul></div>`;
+  }
+
+  /** Citas de los demás calendarios del Mac entre dos días (la rejilla del mes); al llegar, se repinta */
+  async function cargarCitas(desde, hasta) {
+    if (!enlazadoYConPermiso() || !base || !base.C) return;
+    const clave = `${desde}_${hasta}`;
+    const t = rangos.get(clave);
+    if ((t && Date.now() - t < 2 * 60 * 1000) || ICLOUD.pidiendo.has(clave)) return;
+    ICLOUD.pidiendo.add(clave);
+    try {
+      const r = await window.Nativo.pedir('citas', { desde, hasta });
+      const { C } = base;
+      for (let d = desde; d <= hasta; d = C.masDias(d, 1)) citasPorDia.set(d, []);
+      for (const c of r.citas || []) {
+        if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(c.dia || '')) continue;
+        const fin = c.diaFin && c.diaFin >= c.dia ? c.diaFin : c.dia;
+        for (let d = c.dia < desde ? desde : c.dia; d <= fin && d <= hasta; d = C.masDias(d, 1)) citasPorDia.get(d).push(c);
+      }
+      const orden = (c) => (c.todoElDia ? '' : c.hora || '');
+      for (const l of citasPorDia.values()) l.sort((a, b) => orden(a).localeCompare(orden(b)) || String(a.titulo).localeCompare(String(b.titulo)));
+      rangos.set(clave, Date.now());
+      ICLOUD.error = null;
+      const dias = st.mes ? rejilla(st.mes) : [];
+      if (principal && principal.querySelector('.cal-rejilla') && dias[0] === desde && dias[dias.length - 1] === hasta) pintar();
+    } catch (e) {
+      ICLOUD.error = `No se han podido leer tus citas: ${e.message || e}`;
+      repintarIcloud();
+    } finally {
+      ICLOUD.pidiendo.delete(clave);
+    }
+  }
+
+  function hace(iso) {
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (!(m >= 0)) return '';
+    if (m < 1) return 'hace un momento';
+    if (m < 60) return `hace ${m} min`;
+    const h = Math.round(m / 60);
+    return h < 24 ? `hace ${h} h` : `el ${new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`;
+  }
+
+  /** El estado del enlace, a la derecha del resumen (no sale nada fuera de la app, donde no hay envoltura) */
+  function pintarIcloud() {
+    if (!conPuente()) return '';
+    const r = recuerdo();
+    if (ICLOUD.aviso === 'confirmar') {
+      return `<div class="cal-icloud-panel" role="dialog" aria-label="Enlazar con iCloud">
+        <p class="cal-icloud-titulo">${NUBE} Enlazar con iCloud</p>
+        <p>Se crea en iCloud un calendario llamado «TCEE» con un evento de día entero por cada día de estudio y por cada cante, desde hoy hasta el final del calendario, y se mantiene al día. Lo verás también en el iPhone.</p>
+        <p>Además, aquí verás tus citas de los demás calendarios.</p>
+        <p class="cal-icloud-nota">El Mac te pedirá permiso para usar el Calendario. Esta app no cambia ni borra nada de tus otros calendarios.</p>
+        <div class="cal-icloud-botones"><button type="button" class="cal-icloud-si" data-icloud="si">Enlazar</button><button type="button" class="cal-icloud-no" data-icloud="no">Ahora no</button></div>
+      </div>`;
+    }
+    if (ICLOUD.aviso === 'desenlazado') {
+      return `<p class="cal-icloud-dejado">Ya no se actualiza. El calendario «TCEE» sigue en iCloud: si no lo quieres, bórralo en la app Calendario. <button type="button" class="cal-icloud-enlace" data-icloud="vale">Vale</button></p>`;
+    }
+    if (!r.enlazado) return `<button type="button" class="cal-icloud-boton" data-icloud="enlazar" ${ICLOUD.ocupado ? 'disabled' : ''}>${NUBE}${ICLOUD.ocupado ? 'Esperando el permiso…' : 'Enlazar con iCloud'}</button>`;
+    if (ICLOUD.permiso && ICLOUD.permiso !== 'concedido') {
+      return `<span class="cal-icloud-estado mal" title="Ajustes del Sistema › Privacidad y seguridad › Calendarios › TCEE: acceso total">${NUBE}Sin permiso para el Calendario del Mac</span>`
+        + '<button type="button" class="cal-icloud-enlace" data-icloud="ajustes">Abrir Ajustes</button><button type="button" class="cal-icloud-enlace" data-icloud="enlazar">Volver a pedirlo</button>'
+        + '<button type="button" class="cal-icloud-enlace" data-icloud="desenlazar">Dejar de enlazar</button>';
+    }
+    const cal = ICLOUD.calendario;
+    const det = [`Calendario «TCEE»${cal && cal.fuente ? ` en ${cal.fuente}` : ''}`, r.cuando ? `${r.eventos || 0} días desde hoy, actualizado ${hace(r.cuando)}` : '', ICLOUD.error || ''].filter(Boolean).join('. ');
+    const estado = ICLOUD.ocupado ? 'Actualizando iCloud…' : ICLOUD.error ? 'iCloud: algo ha fallado' : r.cuando ? `En iCloud, al día` : 'En iCloud';
+    return `<span class="cal-icloud-estado${ICLOUD.error ? ' mal' : ''}" title="${esc(det)}">${NUBE}${esc(estado)}</span>`
+      + `<button type="button" class="cal-icloud-enlace" data-icloud="actualizar" ${ICLOUD.ocupado ? 'disabled' : ''}>Actualizar</button>`
+      + '<button type="button" class="cal-icloud-enlace" data-icloud="desenlazar">Dejar de enlazar</button>';
+  }
+
+  function repintarIcloud() {
+    const z = principal && principal.querySelector('.cal-icloud');
+    if (z) z.innerHTML = pintarIcloud();
+  }
+
+  /** Al abrir el Calendario: qué permiso hay, las citas del mes y, si el plan ha cambiado, publicarlo */
+  async function iniciarIcloud() {
+    if (!conPuente()) return;
+    if (!recuerdo().enlazado) { repintarIcloud(); return; }
+    try {
+      const r = await window.Nativo.pedir('estado');
+      ICLOUD.permiso = r.permiso;
+      ICLOUD.calendario = r.calendario || null;
+    } catch (e) { ICLOUD.error = e.message || String(e); }
+    repintarIcloud();
+    if (ICLOUD.permiso !== 'concedido') return;
+    if (st.mes) { const dias = rejilla(st.mes); cargarCitas(dias[0], dias[dias.length - 1]); }
+    sincronizarIcloud(false);
+  }
+
+  /** El calendario de vueltas que se publica: el que está en curso (el más reciente si hay varios) o el próximo */
+  function calendarioVigente() {
+    const h = hoy();
+    const { C } = base;
+    const fin = (c) => c.semanas[c.semanas.length - 1].cante;
+    return base.cals.find((c) => C.inicioSemana(c, 0) <= h && h <= fin(c)) || base.cals.find((c) => h <= fin(c)) || null;
+  }
+
+  /** Los eventos del plan desde hoy: uno de día entero por día de estudio y por cante (los días pasados no se tocan) */
+  async function eventosIcloud() {
+    const { C } = base;
+    const h = hoy();
+    const cal = calendarioVigente();
+    const masTarde = (a, b) => (a > b ? a : b);
+    if (!cal) return { cal: null, eventos: [], desde: h, hasta: C.masDias(h, 400) };
+    const w0 = cal.semanas.findIndex((s) => h <= s.cante);
+    const ultimo = cal.semanas[cal.semanas.length - 1].cante;
+    const semanas = w0 < 0 ? [] : cal.semanas.slice(w0);
+    await asegurarMinutos([...new Set(semanas.flatMap((s) => s.temas))]);
+    const prog = (await programa(cal.ejercicio)) || { temas: [] };
+    const nombre = Object.fromEntries(prog.temas.map((t) => [t.codigo, t.corto || t.titulo || '']));
+    const V = vista(cal);
+    const eventos = [];
+    for (let d = h; d <= ultimo; d = C.masDias(d, 1)) {
+      const info = V.dias[d];
+      if (!info) continue;
+      const s = V.semanas[info.semana];
+      const pie = `\n\nCalendario «${cal.nombre}», semana ${s.n} de ${V.semanas.length}${s.bloque ? ` (${s.bloque})` : ''}.\nLo pone al día la app TCEE: lo que se cambie aquí se pierde al actualizarse.`;
+      if (info.tipo === 'estudio' && info.temas.length) {
+        const pct = (t) => Math.round(t.fraccion * 100);
+        eventos.push({
+          dia: d,
+          titulo: `Estudio: ${info.temas.map((t) => `${sinEj(t.codigo)}${t.parte !== 'entero' ? ` (${pct(t)} %)` : ''}`).join(' · ')}`,
+          notas: info.temas.map((t) => `${t.codigo}. ${nombre[t.codigo] || ''}${t.parte !== 'entero' ? ` (${PARTE[t.parte]}: ${pct(t)} % del tema)` : ''}`).join('\n') + pie,
+        });
+      } else if (info.tipo === 'cante') {
+        eventos.push({
+          dia: d,
+          titulo: `Cante, semana ${s.n}: ${s.temas.map(sinEj).join(' · ')}`,
+          notas: s.temas.map((c) => `${c}. ${nombre[c] || ''}`).join('\n') + pie,
+        });
+      }
+    }
+    return { cal, eventos, desde: h, hasta: masTarde(ultimo, C.masDias(h, 400)) };
+  }
+
+  /** Publica el plan en el calendario «TCEE» de iCloud si ha cambiado (o siempre, con forzar). La envoltura solo cambia lo distinto */
+  async function sincronizarIcloud(forzar) {
+    if (!conPuente() || !recuerdo().enlazado || ICLOUD.ocupado) return;
+    ICLOUD.ocupado = true;
+    ICLOUD.error = null;
+    repintarIcloud();
+    try {
+      await asegurarBase();
+      if (base.error) throw new Error(base.error);
+      if (!base.cals.length) throw new Error('No hay ningún calendario de vueltas');
+      const { cal, eventos, desde, hasta } = await eventosIcloud();
+      const huella = firma(JSON.stringify([cal && cal.id, eventos]));
+      const antes = recuerdo();
+      const reciente = antes.cuando && Date.now() - Date.parse(antes.cuando) < 12 * 3600 * 1000;
+      if (forzar || antes.huella !== huella || !reciente) {
+        const r = await window.Nativo.pedir('publicar', { nombre: 'TCEE', desde, hasta, eventos }, 120000);
+        ICLOUD.calendario = r.calendario || ICLOUD.calendario;
+        recordar({ huella, cuando: new Date().toISOString(), eventos: eventos.length });
+      }
+    } catch (e) {
+      ICLOUD.error = e.message || String(e);
+      if (e.codigo === 'permiso') ICLOUD.permiso = 'denegado';
+    } finally {
+      ICLOUD.ocupado = false;
+      repintarIcloud();
+    }
+  }
+
+  async function enlazar() {
+    ICLOUD.aviso = null;
+    ICLOUD.error = null;
+    ICLOUD.ocupado = true;
+    repintarIcloud();
+    try {
+      const r = await window.Nativo.pedir('permiso', {}, 10 * 60 * 1000);
+      ICLOUD.permiso = r.permiso;
+      ICLOUD.calendario = r.calendario || ICLOUD.calendario;
+      recordar({ enlazado: true, huella: null });
+    } catch (e) { ICLOUD.error = e.message || String(e); }
+    ICLOUD.ocupado = false;
+    repintarIcloud();
+    if (ICLOUD.permiso === 'concedido') {
+      await sincronizarIcloud(true);
+      if (st.mes) { const dias = rejilla(st.mes); rangos.clear(); cargarCitas(dias[0], dias[dias.length - 1]); }
+    }
+  }
+
+  function desenlazar() {
+    recordar({ enlazado: false, huella: null, cuando: null });
+    citasPorDia.clear();
+    rangos.clear();
+    ICLOUD.error = null;
+    ICLOUD.aviso = 'desenlazado';
+    pintar();
+  }
+
+  function accionIcloud(a) {
+    if (a === 'enlazar') { ICLOUD.aviso = 'confirmar'; repintarIcloud(); const b = principal.querySelector('.cal-icloud-si'); if (b) b.focus(); }
+    else if (a === 'si') enlazar();
+    else if (a === 'no' || a === 'vale') { ICLOUD.aviso = null; repintarIcloud(); }
+    else if (a === 'actualizar') { rangos.clear(); sincronizarIcloud(true); if (st.mes) { const dias = rejilla(st.mes); cargarCitas(dias[0], dias[dias.length - 1]); } }
+    else if (a === 'desenlazar') desenlazar();
+    else if (a === 'ajustes') window.Nativo.pedir('ajustes').catch(() => {});
+  }
+
+  /** Al abrir la app (app.js): si está enlazado y hace rato que no se publica, se publica en segundo plano */
+  function alArrancar() {
+    if (!conPuente() || !recuerdo().enlazado) return;
+    const r = recuerdo();
+    if (r.cuando && Date.now() - Date.parse(r.cuando) < 3 * 3600 * 1000) return;
+    window.Nativo.pedir('estado').then((e) => {
+      ICLOUD.permiso = e.permiso;
+      ICLOUD.calendario = e.calendario || null;
+      if (e.permiso === 'concedido') sincronizarIcloud(false);
+    }).catch(() => {});
   }
 
   function escribirDireccion() {
@@ -275,6 +551,7 @@ window.PantallaCalendario = (() => {
       if (!base || base.error || !principal.querySelector('.cal-rejilla')) return;
       const t = ev.target;
       const b = t.closest('button');
+      if (b && b.dataset.icloud) { accionIcloud(b.dataset.icloud); return; }
       if (b && b.dataset.mes) { st.mes = sumarMes(st.mes, Number(b.dataset.mes)); pintar(); return; }
       if (b && 'hoy' in b.dataset) { const h = hoy(); st.mes = h.slice(0, 7); st.dia = h; st.semana = null; pintar(); return; }
       if (b && b.dataset.semana != null && !b.disabled) {
@@ -329,9 +606,10 @@ window.PantallaCalendario = (() => {
       pintar();
       return true;
     }
+    if (ev.key === 'Escape' && ICLOUD.aviso) { ICLOUD.aviso = null; repintarIcloud(); return true; }
     if (ev.key === 'Escape' && st.dia) { st.dia = null; pintar(); return true; }
     return false;
   }
 
-  return { mostrar, tecla };
+  return { mostrar, tecla, alArrancar };
 })();

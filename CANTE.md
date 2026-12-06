@@ -7,6 +7,8 @@ Código:
 - `extension/cante.js`: grabación, transcripción y fichas (lado de la extensión).
 - `extension/media/cante.js`: vista.
 - `scripts/instalar_cante.sh`: instalación (tarea *Instalar herramientas de cante*).
+- La app TCEE tiene su pantalla Cante para ver y escuchar los cantes (`APP.md` §12), con estas mismas reglas copiadas en
+  `app/ui/js/cante.js`: si cambian aquí (tramos, párrafos, voces, lo que enseña un cante guardado), cambiarlas también allí.
 
 Mantener este documento y el código a la vez.
 

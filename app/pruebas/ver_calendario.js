@@ -1,5 +1,6 @@
 // Capturas de la pantalla Calendario (claro y oscuro) con los calendarios reales y comprobaciones de uso: rejilla del mes, temas de
-// cada día, semana en curso, cambiar de mes, elegir un día y abrir un tema en el editor.
+// cada día (solo códigos: los títulos, a la derecha), semana en curso, cambiar de mes, elegir un día y abrir un tema en el editor.
+// Y el enlace con iCloud con una envoltura simulada (fuera de la app no la hay): permiso, publicar el plan y ver las citas.
 // Uso: node main/app/pruebas/ver_calendario.js <carpeta TCEE> <carpeta de salida> [AAAA-MM]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -42,6 +43,9 @@ const { crear } = require('./servidor');
     }));
     console.log(JSON.stringify(d));
     comprobar(d.rejilla && d.dias >= 28 && d.semana && d.temasSemana > 0, `el mes debe verse con su semana: ${JSON.stringify(d)}`);
+    const chips = await p.evaluate(() => [...document.querySelectorAll('.cal-chip')].map((c) => c.textContent.trim()));
+    comprobar(chips.every((t) => /^[AB]\.\d+(\d+ %)?$/.test(t)), `en los días, solo el código y la parte del tema: ${JSON.stringify(chips.slice(0, 6))}`);
+    comprobar(!(await p.$('.cal-icloud button')), 'fuera de la app (sin envoltura) no se ofrece enlazar con iCloud');
     const titulo = await p.textContent('.cal-mes-titulo');
     await p.click('.cal-flecha[data-mes="1"]');
     await p.waitForTimeout(200);
@@ -58,6 +62,74 @@ const { crear } = require('./servidor');
       await p.waitForSelector('.ed.activa', { timeout: 30000 });
       comprobar(await p.evaluate(() => location.hash.startsWith('#editor?tema=')), 'el tema del día debe abrirse en el editor');
     }
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- iCloud, con la envoltura simulada
+  {
+    const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => {
+      const e = { permiso: 'sin-pedir', publicados: [], pedidas: [] };
+      window.__icloud = e;
+      const contestar = (r) => setTimeout(() => window.Nativo.respuesta(r), 20);
+      const cal = { id: 'cal-1', titulo: 'TCEE', fuente: 'iCloud' };
+      const mas = (dia, n) => { const [a, m, d] = dia.split('-').map(Number); const x = new Date(a, m - 1, d + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+      window.webkit = { messageHandlers: { tcee: { postMessage(m) {
+        e.pedidas.push(m.op);
+        if (m.op === 'estado') contestar({ id: m.id, ok: true, permiso: e.permiso, calendario: e.permiso === 'concedido' ? cal : undefined });
+        else if (m.op === 'permiso') { e.permiso = 'concedido'; contestar({ id: m.id, ok: true, permiso: 'concedido', calendario: cal }); }
+        else if (m.op === 'publicar') { e.publicados.push(m); contestar({ id: m.id, ok: true, creados: m.eventos.length, cambiados: 0, borrados: 0, calendario: cal }); }
+        else if (m.op === 'citas') {
+          contestar({ id: m.id, ok: true, citas: [
+            { titulo: 'Dentista', dia: mas(m.desde, 9), diaFin: mas(m.desde, 9), hora: '09:30', horaFin: '10:15', todoElDia: false, calendario: 'Personal', color: '#E5484D' },
+            { titulo: 'Cumpleaños de Ana', dia: mas(m.desde, 9), diaFin: mas(m.desde, 9), hora: '', horaFin: '', todoElDia: true, calendario: 'Cumpleaños', color: '#8E4EC6' },
+            { titulo: 'Viaje a Bruselas', dia: mas(m.desde, 16), diaFin: mas(m.desde, 18), hora: '', horaFin: '', todoElDia: true, calendario: 'Trabajo', color: '#0090FF' },
+          ] });
+        } else contestar({ id: m.id, ok: true });
+      } } } };
+    });
+    const p = await ctx.newPage();
+    p.on('console', (m) => { if (m.type() === 'error') errores.push(`icloud: ${m.text()}`); });
+    p.on('pageerror', (e) => errores.push(`icloud: ${e.message}`));
+    await p.goto(`${base}#calendario${mes ? `?mes=${mes}` : ''}`);
+    await p.waitForSelector('.cal-rejilla', { timeout: 30000 });
+    await p.click('.cal-icloud-boton');
+    await p.waitForSelector('.cal-icloud-panel');
+    await p.screenshot({ path: path.join(salida, 'calendario-icloud-enlazar.png') });
+    await p.click('.cal-icloud-si');
+    await p.waitForFunction(() => window.__icloud.publicados.length > 0, null, { timeout: 60000 });
+    await p.waitForSelector('.cal-cita', { timeout: 15000 });
+    await p.waitForFunction(() => /al día/.test((document.querySelector('.cal-icloud-estado') || {}).textContent || ''), null, { timeout: 15000 });
+    await p.screenshot({ path: path.join(salida, 'calendario-icloud.png') });
+    const pub = await p.evaluate(() => {
+      const m = window.__icloud.publicados[0];
+      const hoy = new Date();
+      const h = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+      return { desdeHoy: m.desde === h, n: m.eventos.length, nombre: m.nombre, titulos: m.eventos.slice(0, 3).map((x) => x.titulo),
+        bienFormados: m.eventos.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.dia) && x.dia >= h && /^(Estudio: |Cante, semana \d+: )/.test(x.titulo) && /app TCEE/.test(x.notas)),
+        cante: m.eventos.some((x) => x.titulo.startsWith('Cante')) };
+    });
+    console.log(`iCloud: ${JSON.stringify(pub)}`);
+    comprobar(pub.desdeHoy && pub.n > 5 && pub.nombre === 'TCEE' && pub.bienFormados && pub.cante, `el plan se publica desde hoy, un evento por día de estudio y por cante: ${JSON.stringify(pub)}`);
+    // las citas: en su día y, al elegirlo, en el detalle
+    const dia = await p.evaluate(() => document.querySelector('.cal-cita').closest('.cal-dia').dataset.dia);
+    await p.click(`.cal-dia[data-dia="${dia}"]`);
+    await p.waitForSelector('.cal-dia-citas li');
+    const citas = await p.evaluate(() => [...document.querySelectorAll('.cal-dia-citas li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()));
+    await p.screenshot({ path: path.join(salida, 'calendario-icloud-dia.png') });
+    comprobar(citas.length === 2 && /Todo el día/.test(citas[0]) && /09:30–10:15/.test(citas[1]), `las citas del día, las de todo el día primero: ${JSON.stringify(citas)}`);
+    comprobar(await p.evaluate(() => document.querySelectorAll('.cal-cita').length) >= 5, 'el viaje de tres días sale en sus tres días');
+    // otra vez al Calendario: el plan no ha cambiado, no se vuelve a publicar
+    await p.click('a[data-seccion="temas"]');
+    await p.waitForSelector('.lomo', { timeout: 30000 });
+    await p.click('a[data-seccion="calendario"]');
+    await p.waitForSelector('.cal-cita', { timeout: 15000 });
+    await p.waitForTimeout(1500);
+    comprobar(await p.evaluate(() => window.__icloud.publicados.length) === 1, 'si el plan no cambia, no se vuelve a publicar');
+    // dejar de enlazar
+    await p.click('[data-icloud="desenlazar"]');
+    await p.waitForSelector('.cal-icloud-dejado');
+    comprobar(await p.evaluate(() => !document.querySelector('.cal-cita')), 'al dejar de enlazar, las citas se van');
     await ctx.close();
   }
   await navegador.close();

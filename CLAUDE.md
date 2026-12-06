@@ -91,10 +91,12 @@ Historia del proyecto, decisiones tomadas y tareas pendientes: `main/CONTEXTO.md
 App propia que sustituirá a VS Code y al panel (decisión del 6/12/2026): pantallas web sin compilación en `main/app/ui/`, que la app lee de
 la carpeta cada vez que se abre (⌘R recarga), dentro de una envoltura nativa de macOS en Swift (`main/app/mac/TCEE.swift`, AppKit + WKWebView).
 Base: Swift, por ahora (decisión provisional del usuario, 6/12/2026); Electron queda como alternativa (`main/CONTEXTO.md`).
-De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code. Pantallas hechas: Temas, el Calendario (solo para
-verlo, con `main/extension/calendario.js` y `progreso.js` cargados tal cual por `app/ui/js/modulos.js`) y el editor
+De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code; lo único que escribe, si el usuario lo enlaza, es su
+calendario «TCEE» de iCloud (puente página → Swift con EventKit, `app/ui/js/nativo.js`; `main/APP.md` §13). Menú plegable y carrusel de ⌃Tab
+en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
+`app/ui/js/modulos.js`, y el enlace con iCloud), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`) y el editor
 (pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo
-LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; buscador de temas y nota nueva en `barra.js`; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
+LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; nota por pasos y buscador de temas en `barra.js`; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
 Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
 Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`) y siguientes pasos: `main/APP.md`.

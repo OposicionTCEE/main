@@ -1,8 +1,8 @@
 # App TCEE
 
 App propia que sustituirá a VS Code y al panel TCEE. **Fase visual** (desde el 6/12/2026): se construye pantalla a pantalla para
-ver qué forma debe tener; **solo lee** la carpeta TCEE y no cambia nada. El usuario sigue trabajando en VS Code hasta que la app
-haga lo necesario.
+ver qué forma debe tener; **solo lee** la carpeta TCEE y no cambia nada en ella (lo único que escribe, desde la 0.2 y si el usuario
+lo enlaza, es su propio calendario «TCEE» de iCloud: §13). El usuario sigue trabajando en VS Code hasta que la app haga lo necesario.
 
 ## 1. Por qué y con qué
 
@@ -30,10 +30,10 @@ Arquitectura del prototipo 0.1:
 
 | Fichero | Qué hace |
 |---|---|
-| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga), esquema `tcee://`, enlaces http(s) al navegador. |
-| `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). |
+| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13). |
+| `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). Lleva los textos del permiso del Calendario (`NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription`). |
 | `app/mac/icono.svg`, `app/mac/TCEE.iconset/` | Icono (libros en un estante con los colores de los bloques) y sus tamaños. |
-| `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: barra lateral con las secciones y zona principal; estilo. |
+| `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: menú de secciones (plegable) y zona principal; estilo; carrusel de ⌃Tab (§6). |
 | `app/ui/js/datos.js` | Lectura a través del esquema: `Datos.texto`, `json`, `lista` y `temario`. |
 | `app/ui/js/latex.js` | Título del tema a partir del `\title` (misma lógica que `extension/parser.js`). |
 | `app/ui/js/temas.js` | Pantalla Temas. |
@@ -41,11 +41,13 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/latexcm.js` | Modo *LaTeX* del editor sobre CodeMirror: el fichero entero editable, con las notas al pie en el margen (§8). |
 | `app/ui/lib/codemirror/` | CodeMirror 6 en un solo fichero (`codemirror.js`, deja lo que usa la app en `window.CM`), la receta para fabricarlo (`entrada.js`) y sus licencias (§8). |
 | `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor: pestañas, *Limpio* y *LaTeX* (§8). |
-| `app/ui/js/barra.js` | Barra de pestañas del editor: buscador de temas (⌘P) y nota nueva (⌘⇧N) (§8). |
+| `app/ui/js/barra.js` | Barra de pestañas del editor, a la derecha: nota nueva por pasos (⌘⇧N) y buscador de temas (⌘P) (§8). |
+| `app/ui/js/nativo.js` | El lado de la página del puente con la envoltura: `Nativo.pedir(op, datos)` y `Nativo.respuesta` (§13). |
 | `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): solo admiten `require('./otro')`. |
-| `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario, de momento solo para verlo (§11). |
-| `app/ui/js/app.js` | Navegación por secciones (en la dirección: `#temas?ej=3&parte=A` o `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, para que ⌘R vuelva al mismo sitio) y teclas de la pantalla activa. |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js` | Servidor que imita el esquema; capturas en claro y oscuro con comprobaciones (Temas, editor y Calendario). |
+| `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario: verlo y su enlace con iCloud (§11 y §13). |
+| `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes (§12). |
+| `app/ui/js/app.js` | Menú de secciones (plegable; recuerda la última dirección de cada sección), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js` | Servidor que imita el esquema (también los audios por trozos); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada y Cante). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -54,11 +56,12 @@ Arquitectura del prototipo 0.1:
 |---|---|
 | `tcee://tcee/app/<ruta>` | `main/app/ui/<ruta>` |
 | `tcee://tcee/datos/<ruta>` | `<TCEE>/<ruta>`. `?hasta=N`: solo los N primeros bytes. `?opcional=1`: si no existe, 204 vacío en lugar de 404 (sin ruido en la consola). |
-| `tcee://tcee/lista/<ruta>` | Lo que hay en una carpeta de TCEE, sin ocultos: `[{"nombre", "carpeta"}]`. |
+| `tcee://tcee/lista/<ruta>` | Lo que hay en una carpeta de TCEE, sin ocultos: `[{"nombre", "carpeta", "modificado", "tamano"}]` (`modificado`: milisegundos desde 1970, como en JavaScript; desde la 0.2). |
+| `tcee://tcee/audio/<fichero>` | Un audio de los cantes (desde la 0.2), de la misma carpeta que usa el panel: la que diga `~/.tcee_carpeta_cantes`; si no, `iCloud/OPO - TCEE/Cantes`; si no, `TCEE/.cantes-audio` (`CANTE.md` §4). Solo un nombre de fichero con extensión de audio (`m4a`, `mp3`, `wav`, `opus`…). Atiende la cabecera `Range` (206 con `Content-Range`), que es como pide el audio el reproductor de WebKit. Si iCloud tiene el fichero solo en la nube, pide que lo baje y contesta 503 (la página vuelve a probar). Una app anterior a la 0.2 contesta «No existe: audio»: la página lo distingue y pide reinstalar. |
 
 Las rutas que salen de TCEE (`..` o enlaces) dan 403. Nada se guarda en caché (`no-store`). Como todo viene de la misma procedencia,
-las pantallas usan `fetch('/datos/…')` sin más. Cuando llegue la escritura (el editor), irá por una vía aparte y explícita
-(mensajes de la página a Swift), nunca por este esquema.
+las pantallas usan `fetch('/datos/…')` sin más. Lo que no es leer va por el puente con la envoltura (mensajes de la página a Swift,
+§13), nunca por este esquema; de momento, solo el Calendario del Mac.
 
 ## 4. Instalar y ver cambios
 
@@ -88,6 +91,10 @@ las pantallas usan `fetch('/datos/…')` sin más. Cuando llegue la escritura (e
   `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.
   Prueba del script con herramientas simuladas (cinco casos, en Linux): se hizo el 6/12/2026 al escribir los arreglos.
 - **Cambios en `app/ui/`**: no hace falta reinstalar; basta con reabrir la app o pulsar ⌘R (*Visualización › Recargar*).
+- **0.2.0 (6/12/2026)** cambió `app/mac/` (audios del cante, puente y Calendario): hay que reinstalar una vez. Al enlazar con iCloud,
+  macOS pide permiso para el Calendario con el texto de `Info.plist`. [Probable] Como la firma es local (`codesign -s -`) y cambia al
+  volver a fabricar la app, macOS puede volver a pedir ese permiso tras cada reinstalación; si lo da por denegado sin preguntar, se
+  activa en *Ajustes del Sistema › Privacidad y seguridad › Calendarios* (la app tiene el botón *Abrir Ajustes*).
 - Inspector web: clic derecho › *Inspeccionar elemento*.
 - Dock: con la app abierta, clic derecho en su icono › *Opciones* › *Mantener en el Dock*.
 
@@ -104,6 +111,10 @@ WKWebView usa el WebKit del macOS instalado (el de Safari). Mínimo declarado: m
 Swift: el arranque es un `@main` con `@MainActor static func main()` (todo en el hilo principal, como pide
 AppKit); el delegado se mantiene vivo con `withExtendedLifetime` (NSApplication no lo retiene) y la
 ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerrarla la liberaría dos veces).
+En la nube no hay compilador de Swift (ni para Linux): lo nativo se escribe con las formas más conocidas de cada API y lo comprueba
+la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScriptMessageHandler` y contesta con `evaluateJavaScript`
+(no `WKScriptMessageHandlerWithReply`, cuya firma cambia entre SDK), y el permiso del Calendario se lee por su número
+(`EKAuthorizationStatus.rawValue`: 3 es `authorized` hasta macOS 13 y `fullAccess` desde el 14) para no depender de la versión.
 
 ## 6. Diseño
 
@@ -115,6 +126,16 @@ ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerra
   `GUIA_TEMAS.md` §2.5); lomo bajo y gris = sin medir; remate rojo = no compila.
 - Modo oscuro automático (el del sistema). Los colores de bloque muy oscuros (luminancia < 0,05) llevan una versión aclarada para la noche.
 - Movimiento solo cuando aporta: el estante crece una vez al abrir; la ficha entra deslizándose; se respeta *Reducir movimiento*.
+- **Menú de secciones** (v0.2, a petición del usuario): Temas, Editor, Calendario, Cante, Test, Idiomas y Relaciones, cada una con su
+  icono de trazo fino. Se pliega con el botón de tres rayas (arriba a la izquierda, siempre en el mismo sitio) o ⌃⌘S: el menú se
+  estrecha hasta desaparecer y la sección a la vista se ensancha (en el editor, las pestañas dejan sitio al botón); al desplegarlo
+  vuelve a estrecharse. Se recuerda plegado o no. Cada sección se abre como se dejó (`App.guardado`, clave `ultimo`: pestañas del
+  editor, mes del Calendario, filtros de Temas, cante elegido). El editor es una sección más: ya no se oculta el menú al entrar ni
+  hay *‹ Temas*.
+- **Carrusel de ⌃Tab** (v0.2): como ⌘Tab en el Mac. Con ⌃ pulsada, Tab pasa a la siguiente sección (⇧Tab, a la anterior; también
+  ← →) en un panel centrado con los iconos; al soltar ⌃ se va a la elegida; Esc lo cierra sin cambiar; también se puede pulsar una.
+  Orden de uso (la actual primero), así que una pulsación rápida vuelve a la anterior sin llegar a enseñar el panel (aparece a los
+  130 ms). En el Editor dice el tema a la vista y cuántos más hay. Va en fase de captura, antes que el editor de LaTeX o cualquier campo.
 
 ## 7. Pantalla Temas (v0.1)
 
@@ -126,30 +147,40 @@ ventana lleva `isReleasedWhenClosed = false` (la guarda la clase; sin eso, cerra
   `.build/cuerpo` y `main/config/bloques.json`.
 - Secciones aún vacías (Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
 
-## 8. Editor (v0.5, fase visual: no guarda)
+## 8. Editor (v0.6, fase visual: no guarda)
 
 Para que el usuario vea cómo sería escribir los temas en la app. v0.2 (6/12/2026): la primera versión, con tres modos. v0.3
 (6/12/2026), con lo que pidió al verla: *LaTeX* editable de corrido, como en VS Code, con las notas al pie a la derecha y también
 editables; fuera *Con marcas*; varios temas abiertos en pestañas, con la barra de cada tema debajo, en segundo nivel. v0.4
 (6/12/2026): en *LaTeX*, fórmulas e imágenes dibujadas como en *Limpio*; el índice con su propia barra de desplazamiento. v0.5
-(6/12/2026): estructura resaltada, negrita y cursiva a la vista, pliegues, buscador de temas y nota nueva en la barra de pestañas.
+(6/12/2026): estructura resaltada, negrita y cursiva a la vista, pliegues, buscador de temas y nota nueva en la barra de pestañas. v0.6
+(6/12/2026): la nota y el buscador a la derecha, la nota por pasos como en VS Code, el editor como sección del menú.
 **No guarda nada**: se puede escribir para probar; lo cambiado vive en memoria mientras la app está abierta (también si se cierra la
 pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuenta los cambios de prueba y tiene *Deshacer*; ⌘S lo recuerda.
 
 - **Pestañas** (primer nivel, arriba): una por tema abierto, con su código y su título corto, y un punto en vez del aspa si tiene
   cambios de prueba. Se abren desde la ficha de Temas (*Abrir en el editor*, o doble clic en el lomo o la fila); si el tema ya está
-  abierto, se va a su pestaña. ⌃Tab y ⌃⇧Tab pasan de una a otra; ⌘W, el aspa o el botón central del ratón la cierran; con el foco en
-  las pestañas, ← → Inicio Fin y Supr. Al cerrar la última se vuelve a Temas; *‹ Temas*, a la izquierda, vuelve sin cerrar nada.
+  abierto, se va a su pestaña. ⌘⌥→ y ⌘⌥← pasan de una a otra (⌃Tab es ahora el carrusel de secciones, §6); ⌘W, el aspa o el botón
+  central del ratón la cierran; con el foco en las pestañas, ← → Inicio Fin y Supr. Al cerrar la última, el editor se queda vacío
+  («Ningún tema abierto», con ⌘P y ⌘⇧N a mano): es una sección del menú, que vuelve a sus temas abiertos.
   La dirección guarda las pestañas (`#editor?tema=3.A.13&pestanas=3.B.15,3.A.13`) para que ⌘R las vuelva a abrir. Cada pestaña tiene
   su página entera (índice, barra y texto); las de detrás se ocultan sin destruirse (`visibility: hidden`) y, al volver, todo sigue
   donde estaba. ⌘W lo recoge la página antes que el menú *Ventana › Cerrar*: en el editor cierra la pestaña, no la ventana.
-- **Buscador y nota nueva** (`barra.js`, a la izquierda de las pestañas). El buscador (⌘P) encuentra un tema por su código
-  (`3B15`, `3.b.15`, `b15`) o por palabras del título, sin distinguir acentos, y lo abre en una pestaña sin volver a Temas (↑↓ e
-  Intro; Esc lo vacía). La nota nueva (⌘⇧N, icono de nota) hace lo mismo que *Nueva nota* del panel, con sus funciones
-  (`inferencia.js`): propone el tema de destino (el código escrito en la nota, palabras del título, el tema abierto y los recientes;
-  *Otro tema* busca cualquiera), pregunta si viene del tema abierto y añade `\textbf{NOTA (fecha, desde X):} texto` al final de
-  `\modificaciones{…}` del destino. Como el editor no guarda, es un cambio de prueba de ese tema (punto en su pestaña, *Deshacer*);
-  *Ver* abre el tema en *Modificaciones a realizar*.
+- **Nota nueva y buscador** (`barra.js`, a la derecha de las pestañas; la nota, a la izquierda del buscador). El buscador (⌘P)
+  encuentra un tema por su código (`3B15`, `3.b.15`, `b15`) o por palabras del título, sin distinguir acentos, y lo abre en una
+  pestaña sin volver a Temas (↑↓ e Intro; Esc lo vacía); al usarlo se ensancha. La nota nueva (⌘⇧N, icono de nota) va **por pasos,
+  como *Nueva nota* del panel** (v0.6, a petición del usuario), con sus mismas funciones (`inferencia.js`):
+  1. se escribe la nota (si lleva el código de un tema, irá a ese tema) → Intro o Tab;
+  2. **en el buscador**, que lleva la etiqueta *Nota* y enseña la nota encima, se elige el tema: primero los *Sugeridos* (con su
+     motivo: código en la nota, modelo, título, epígrafe, texto, tema abierto, usado hace poco) y debajo *Todos los temas*; escribir
+     busca; ↑↓ e Intro. Las sugerencias son las del panel (`construirIndice` + `sugerir`, con `desarrollos.json`): el índice de los
+     146 temas se hace al empezar la nota, tema a tema y cediendo el paso para que se pueda seguir escribiendo; mientras tanto salen
+     unas rápidas (código, título, abierto, recientes). Se rehace a los diez minutos;
+  3. solo si hay un tema abierto distinto del elegido: *Desde X* o *Sin relación con el tema abierto* (primero la última elegida) → Intro;
+  4. se cierra y avisa, como la notificación de VS Code: «Nota añadida a X (desde Y)», con *Ver* (abre el tema en *Modificaciones a realizar*).
+  ⇧Tab vuelve al paso anterior; Esc la deja y lo escrito sigue ahí la próxima vez. Añade `\textbf{NOTA (fecha, desde X):} texto` al
+  final de `\modificaciones{…}` del destino; como el editor no guarda, es un cambio de prueba de ese tema (punto en su pestaña,
+  *Deshacer*). Los recientes y la última respuesta del paso 3 se recuerdan en este Mac.
 - **Barra de cada tema** (segundo nivel): *Limpio* (⌘1) o *LaTeX* (⌘2), los cambios de prueba con *Deshacer*, y *PDF* (⌥⌘E),
   *Compilar* y *Claude* (estos dos avisan de que llegarán cuando el editor guarde). El modo es de cada pestaña y los temas nuevos se
   abren con el último elegido. Al cambiar de modo se sigue viendo el mismo sitio: el mismo bloque arriba y, dentro de él, la misma
@@ -226,26 +257,41 @@ preámbulo plegado, notas al pie en su número y su texto en el margen derecho, 
 debajo de *Notas de color*, nota del margen con fórmulas dibujada, fórmula dibujada que al pulsarla muestra su LaTeX y al salir vuelve
 a dibujarse, dibujo debajo de una fórmula de bloque al pulsarla, imagen cargada bajo su `\imagenfit`, escribir de corrido, escribir en una
 nota del margen, ⌘Z y ⌘⇧Z en ella, Esc; de vuelta en *Limpio*, lo escrito (también en la nota), sin LaTeX a la vista y *Deshacer*;
-abrir un bloque en *Limpio*; segunda pestaña (dirección, ⌃Tab, los cambios siguen en la primera); *LaTeX* con el PDF al lado (sin
+abrir un bloque en *Limpio*; segunda pestaña (dirección, ⌘⌥←, los cambios siguen en la primera); *LaTeX* con el PDF al lado (sin
 margen); índice en *LaTeX*; cerrar con el aspa y con ⌘W; ⌘R con dos pestañas y vuelta a Temas. Desde la v0.5, también: órdenes de
 estructura en negrita con aire, títulos en negrita, `\textbf`/`\textit` dibujados, plegar un apartado, abrir la segunda pestaña con el
 buscador (⌘P), una nota nueva (⌘⇧N) que va al tema cuyo código lleva, y la ficha de Temas que se cierra al pulsar otra vez el mismo
-tema. Las figuras que no estén en la carpeta de prueba salen en la consola como 404. La carpeta de prueba necesita también
-`main/extension/*.js` (el buscador y la nota usan `inferencia.js`).
+tema. Desde la v0.6 (empieza con el menú plegado, como se trabajará en el editor): la nota y el buscador a la derecha y sin
+*‹ Temas*; la nota por pasos (texto → Intro → la primera sugerida es el tema cuyo código lleva, con el índice completo → ↓↑ Intro →
+*Desde X* → Intro → aviso, y el buscador vuelve a ser buscador); Esc a medias guarda lo escrito; ⌘⌥← entre pestañas; el carrusel de
+⌃Tab (con ⌃ pulsada no cambia; al soltarla va a la elegida; pulsación rápida vuelve a la anterior); ⌃⌘S y el botón de tres rayas
+(el editor se estrecha y se ensancha); y el editor vacío al cerrar la última pestaña, desde el que ⌘P abre un tema.
+Las figuras que no estén en la carpeta de prueba salen en la consola como 404. La carpeta de prueba necesita también
+`main/extension/*.js` (el buscador y la nota usan `inferencia.js`) y `main/analisis/desarrollos.json` (las sugerencias de la nota).
 `node main/app/pruebas/ver_calendario.js <carpeta TCEE> <carpeta de capturas> [AAAA-MM]`: el Calendario con los calendarios de la
-carpeta `progreso` (rejilla, temas de cada día, semana, cambiar de mes, elegir un día y abrir su tema en el editor).
+carpeta `progreso` (rejilla con solo códigos en los días, temas de cada día, semana, cambiar de mes, elegir un día y abrir su tema en
+el editor) y, con una envoltura simulada (`window.webkit.messageHandlers.tcee` falso), el enlace con iCloud: enlazar, el plan que se
+publica (desde hoy, bien formado, con días de cante), las citas en su día y en el detalle (las de todo el día primero; un viaje de
+tres días en sus tres días), que no se vuelva a publicar si el plan no cambia y dejar de enlazar. Fuera de la app no se ofrece enlazar.
+`TCEE_AUDIO=<carpeta> node main/app/pruebas/ver_cante.js <carpeta TCEE> <carpeta de capturas>`: el historial (del más reciente al más
+antiguo), un cante guardado (solo la exposición), la línea del tiempo con tramos y voces, escuchar, pulsar una palabra (va a su
+instante y la resalta), espacio para pausar, la velocidad, un cante sin guardar (con el material complementario) y sin audio.
+Chromium no lee AAC: en la carpeta de prueba la ficha apunta a un `.wav` de 90 s. Las fichas de prueba son copias de las reales y no
+se guardan en ningún repositorio.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
 
 - El usuario prueba la app y dice qué ve y qué quiere cambiar; cada pantalla nueva se construye igual (solo lectura).
-- Editor: lo que diga el usuario al probar la v0.5 (estructura, pliegues, buscador y nota) y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
-- Calendario: lo que diga al verlo; crear calendarios y los ajustes del día a día (librar, mover el cante, traer temas…) cuando la
-  app guarde (las mismas funciones de `calendario.js`, que ya carga).
-- Pantallas que faltan: Cante, Test, Idiomas y Relaciones.
+- Editor: lo que diga el usuario al probar la v0.6 y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
+- Calendario: lo que diga al verlo y al probar el enlace con iCloud; crear calendarios y los ajustes del día a día (librar, mover el
+  cante, traer temas…) cuando la app guarde (las mismas funciones de `calendario.js`, que ya carga).
+- Cante: la forma de onda (la hace el panel con ffmpeg; en la app, con AVFoundation en la envoltura) y, cuando la app guarde, marcar
+  tramos, corregir palabras y voces; grabar y transcribir en la app es lo último (necesita ffmpeg y whisper.cpp desde Swift).
+- Pantallas que faltan: Test, Idiomas y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
 
-## 11. Calendario (v0.1, solo para verlo)
+## 11. Calendario (v0.2: verlo y su enlace con iCloud)
 
 La segunda pantalla migrada (6/12/2026; la propuso el usuario: la usa a diario y desde ella se abre el tema del día). Enseña lo mismo
 que la pestaña Calendario del Panel Oposición porque usa su misma lógica y sus mismos datos:
@@ -256,12 +302,73 @@ que la pestaña Calendario del Panel Oposición porque usa su misma lógica y su
   (preguntas falladas), `main/config/programa_<n>.json` (etiquetas) y el `main.tex` y `.build/estado` de los temas de las semanas a
   la vista (para su tiempo restante). El calendario que se ve es el elegido en la dirección o el más reciente; si hay varios, un
   desplegable (el activo de VS Code está en su memoria interna y la app no lo ve).
-- **Vista**: rejilla del mes de lunes a domingo; cada día de estudio con sus temas (código, etiqueta breve y, si el tema se reparte
-  entre días, el porcentaje de ese día) con el color de su bloque, como en Temas; días de cante con sus temas; días libres y
+- **Vista**: rejilla del mes de lunes a domingo; cada día de estudio con sus temas (solo el código y, si el tema se reparte entre
+  días, el porcentaje de ese día; los títulos, a la derecha: v0.2, a petición del usuario) con el color de su bloque, como en Temas; días de cante con sus temas; días libres y
   librados; semanas alternas con un fondo distinto, la semana elegida resaltada y las trabajadas (cante pasado) atenuadas; hoy en el
   color de acento. Al lado, la semana elegida (bloque, cante, estado y sus temas en orden con el tiempo que les falta, cada uno abre el
   tema en el editor) y el día elegido (sus temas y partes). ‹ › y ← → cambian de mes, *Hoy* vuelve; Esc deja de elegir el día.
   Dirección: `#calendario?mes=2026-12&dia=2026-12-07`.
 - **Lo que aún no hace**: crear o borrar calendarios, librar días, estudiar en el día libre, mover el cante, cambiar el orden o
   traer y mover temas. Los botones del día están y avisan de que eso sigue en VS Code hasta que la app guarde.
+- **iCloud** (v0.2): el plan se publica en un calendario «TCEE» de iCloud y las citas de los demás calendarios se ven en los días
+  (en gris, con el punto del color de su calendario: hasta tres y «N más») y en el día elegido. Cómo funciona: §13.
 - Medido en Chromium con el calendario real (18 semanas): ~1 s en abrirse.
+
+## 12. Cante (v0.1: ver y escuchar)
+
+La tercera pantalla migrada (6/12/2026; el usuario eligió «ver y escuchar»: grabar, adjuntar, transcribir, marcar tramos, voces y
+guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`CANTE.md` §5-8), copiadas de `media/cante.js`
+(`normalizar`, `restar`, `calcular`, `palabrasDe`, `tipoEn`, `hablanteEn`):
+- **Historial** (a la izquierda, fijo al desplazar): del más reciente al más antiguo, con código, fecha, título, duración real (✂ si
+  hay tramos; en rojo si pasa del objetivo) frente al objetivo, palabras por minuto de la exposición, 🔒 si está guardado y el
+  estado si no está transcrito. Lee `progreso/cantes/*.json` de tres en tres y no vuelve a leer las fichas que no han cambiado
+  (fecha de `/lista`).
+- **El cante elegido**: código, título, fecha y datos (exposición frente al audio entero, diferencia con el objetivo, palabras por
+  minuto, si es adjuntado); el reproductor, fijo arriba al leer: escuchar o pausa (espacio), tiempo, −10 s, −2 s, +2 s, +10 s
+  (← → y, con ⇧, de 10 en 10 s), velocidad 1×, 1,25×, 1,5× y 2× (se recuerda); la **línea del tiempo** con la exposición, el
+  material complementario y lo descartado y, debajo, quién habla (un color por voz): pulsar lleva a ese punto y, sin soltar, se
+  arrastra; al pasar por encima dice el instante. Las voces con su nombre y su tiempo.
+- **La transcripción**, en Charter: párrafos de un minuto aproximadamente, del mismo tipo y de la misma voz, con su marca de tiempo al
+  margen (pulsarla suena desde ahí). Pulsar una palabra la hace sonar; la que suena se resalta y la vista la sigue mientras se escucha,
+  salvo si se acaba de desplazar el texto a mano (4 s). Lo guardado (🔒) enseña solo la exposición, como el panel; lo no guardado,
+  también el material complementario y lo descartado (raya ámbar o gris; el tipo se dice al empezar cada tramo).
+- **El audio** lo sirve la envoltura (`tcee://tcee/audio/<fichero>`, §3): el de la ficha o su `.m4a` (los WAV se comprimen al
+  transcribir). La app pide antes sus dos primeros bytes para saber si está: si no está en este Mac, lo dice (los audios no se
+  sincronizan por GitHub) y el texto se puede leer igual; si iCloud lo está bajando, vuelve a probar cada 4 s (hasta 20 veces); con
+  una app anterior a la 0.2, pide reinstalarla. Si WebKit no pudiera reproducirlo desde la envoltura, se trae entero y se reproduce
+  desde la memoria. El reproductor vive fuera de la página (repintar no corta el audio) y se para al salir de la sección.
+- Sin forma de onda: la hace el panel con ffmpeg (que la app no tiene); queda en §10.
+- Dirección: `#cante?id=2026-12-04_1107_3.A.39`. Medido en Chromium con tres cantes reales: ~0,4 s en abrirse.
+
+## 13. Puente con macOS: el Calendario y iCloud (v0.2)
+
+Lo que una página no puede hacer sola lo hace la envoltura. La página manda `{op, id, …}` por `window.webkit.messageHandlers.tcee`
+(`Nativo.pedir`, `nativo.js`) y la envoltura contesta llamando a `window.Nativo.respuesta({id, ok, …})` (clase `Puente` de
+`TCEE.swift`). Fuera de la app (pruebas, navegador) no hay puente y la página no enseña nada de esto. Operaciones (clase
+`CalendarioMac`, con EventKit):
+
+| op | Hace |
+|---|---|
+| `estado` | `{permiso, calendario}`; permiso: `sin-pedir`, `concedido`, `denegado`, `restringido` o `solo-escritura`. |
+| `permiso` | Pide acceso completo al Calendario (`requestFullAccessToEvents` desde macOS 14; `requestAccess` antes). El Mac enseña su aviso la primera vez; después, se cambia en Ajustes. |
+| `publicar` | `{nombre: 'TCEE', desde, hasta, eventos: [{dia, titulo, notas}]}`: busca el calendario de la app (el guardado en `UserDefaults`; si no, uno llamado «TCEE» que se pueda cambiar) o lo crea en la cuenta de iCloud, en carmesí. Entre `desde` y `hasta`, crea los que faltan, cambia los distintos y borra los de la app que ya no tocan (y los repetidos), con un solo `commit`. Solo toca sus eventos: los que llevan la dirección `tcee://calendario/<día>` o la frase «Lo pone al día la app TCEE» en las notas. |
+| `citas` | `{desde, hasta}` → las citas de todos los demás calendarios, sin las canceladas: `{titulo, dia, diaFin, hora, horaFin, todoElDia, calendario, color}` (hasta 3.000). |
+| `ajustes` | Abre *Ajustes del Sistema › Privacidad y seguridad › Calendarios*. |
+
+Lado de la página (`calendario.js`):
+- **Enlazar**: botón *Enlazar con iCloud* a la derecha del resumen; antes de pedir permiso explica qué hará (un calendario «TCEE»
+  con un evento de día entero por día de estudio y por cante, desde hoy, que se mantiene al día; tus citas aquí; no cambia tus otros
+  calendarios). Enlazado: «En iCloud, al día» (al pasar por encima, cuántos días y cuándo), *Actualizar* y *Dejar de enlazar* (deja
+  de actualizarse; el calendario sigue en iCloud y se borra, si se quiere, en la app Calendario). Sin permiso: *Abrir Ajustes*.
+  Se recuerda en este Mac (`App.guardado`, clave `icloud`).
+- **Qué se publica**: el calendario de vueltas en curso (si hay varios, el más reciente; si ninguno está en curso, el próximo), **desde
+  hoy** (los días pasados no se tocan) hasta su último cante, con el mismo reparto que se ve (`vista`, con el tiempo que le falta a
+  cada tema de esas semanas). Día de estudio: «Estudio: A.16 · A.17 (67 %)»; día de cante: «Cante, semana 10: A.16 · A.17 · B.36…»;
+  en las notas, cada tema con su título y su parte, el calendario, la semana y su bloque. Los días libres y librados no llevan evento.
+  La ventana que se limpia llega al menos a un año (por si un plan anterior iba más lejos).
+- **Cuándo**: al abrir el Calendario y, si la app lleva más de tres horas sin publicar, a los 8 s de abrirla. Solo se manda si el
+  plan ha cambiado (firma de los eventos) o si hace más de 12 horas; *Actualizar* lo fuerza. La envoltura solo cambia lo distinto.
+- **Citas**: las del mes a la vista, al abrirlo y cada vez que se cambia de mes (se vuelven a pedir pasados dos minutos). Un día
+  sin plan pero con citas también se puede elegir.
+- [Probable] Los eventos de iCloud guardan la dirección `tcee://…` (Calendario la enseña como URL del evento); si algún servidor la
+  quitara, la frase de las notas sigue identificándolos.

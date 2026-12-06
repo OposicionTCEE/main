@@ -1,0 +1,171 @@
+/* TCEE · Cante (main/APP.md §12). A la izquierda el historial; a la derecha el cante elegido: datos, reproductor fijo arriba
+   y la transcripción en Charter, para leerla mientras suena (la palabra que suena, resaltada).
+   Colores de los tramos como en el panel (exposición verde, material complementario ámbar, descartado gris) y uno por voz. */
+
+:root {
+  --t-expo: #2f9e6a; --t-comp: #d0952a; --t-desc: #9a9da3; --t-comp-borde: rgba(208, 149, 42, 0.7);
+  --v0: #2f6fbf; --v1: #c2410c; --v2: #7c3aed; --v3: #0f766e; --v4: #be185d; --v5: #4d7c0f;
+  --palabra: rgba(47, 93, 168, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --t-expo: #4cc38a; --t-comp: #f0b14a; --t-desc: #6e7177; --t-comp-borde: rgba(240, 177, 74, 0.7);
+    --v0: #6ea8ff; --v1: #ff8a4c; --v2: #b794f6; --v3: #3cc9b4; --v4: #f472b6; --v5: #a3d65c;
+    --palabra: rgba(120, 160, 230, 0.26);
+  }
+}
+
+.cante { max-width: 1240px; }
+.cante .cabecera { flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 6px 18px; }
+.cante-sub { margin: 0; color: var(--gris); }
+.cante-cuerpo { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 34px; align-items: start; margin-top: 24px; }
+@media (max-width: 980px) { .cante-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+.tenue { color: var(--gris); }
+.pasado { color: var(--error); }
+
+/* ---------------------------------------------------------------- historial */
+.cante-historial { position: sticky; top: 0; max-height: calc(100vh - 140px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 980px) { .cante-historial { position: static; max-height: 240px; } }
+.cante-historial ol { list-style: none; margin: 0; padding: 0; }
+.cante-fila {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 2px;
+  padding: 8px 10px 9px;
+  border-radius: 8px;
+  color: var(--tinta);
+  text-decoration: none;
+}
+.cante-fila:hover { background: var(--realce); }
+.cante-fila.elegida { background: var(--realce); box-shadow: inset 2px 0 0 var(--acento); }
+.cante-fila-cab { display: flex; align-items: baseline; gap: 6px; }
+.cante-fila-cab b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cante-fila-fecha { margin-left: auto; color: var(--gris); font-size: 12px; white-space: nowrap; }
+.cante-fila-titulo { overflow: hidden; color: var(--gris); font: 13.5px/1.35 var(--serif); white-space: nowrap; text-overflow: ellipsis; }
+.cante-fila-datos { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cante-estado { padding: 0 5px; border-radius: 4px; background: var(--linea); color: var(--gris); font-size: 11px; }
+.cante-candado { color: var(--gris); font-size: 11.5px; }
+
+/* ---------------------------------------------------------------- el cante elegido */
+.cante-detalle { min-width: 0; }
+.cante-det-codigo { margin: 0; color: var(--gris); font-variant-numeric: tabular-nums; }
+.cante-det-codigo .cante-candado { margin-left: 8px; }
+.cante-det-titulo { margin: 4px 0 0; font: 400 25px/1.25 var(--serif); letter-spacing: -0.005em; }
+.cante-det-fecha { margin: 8px 0 0; color: var(--gris); }
+.cante-det-datos { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+.cante-det-datos .sep { margin: 0 7px; color: var(--gris-claro); }
+
+/* reproductor: se queda arriba mientras se lee */
+.cante-reproductor { position: sticky; top: -22px; z-index: 2; margin: 16px 0 4px; padding: 10px 0 8px; background: var(--papel); box-shadow: 0 1px 0 var(--linea); }
+.cante-mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cante-play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #fff;
+  cursor: pointer;
+}
+.cante-play:hover { filter: brightness(1.07); }
+.cante-pos { min-width: 112px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cante-ahora { font-weight: 600; }
+.cante-saltos, .cante-vel { display: flex; gap: 2px; }
+.cante-saltos button, .cante-vel button {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gris);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cante-saltos button:hover, .cante-vel button:hover { background: var(--realce); color: var(--tinta); }
+.cante-vel button[aria-pressed="true"] { background: var(--realce); color: var(--tinta); font-weight: 600; }
+.cante-cargando { font-size: 12px; }
+
+/* línea del tiempo: los tramos y, debajo, quién habla; el cabezal marca lo que suena */
+.cante-linea { position: relative; height: 30px; margin: 10px 0 0; cursor: pointer; touch-action: none; }
+.cante-linea:focus-visible { outline-offset: 3px; }
+.cante-pista, .cante-pista-voces { position: absolute; left: 0; right: 0; overflow: hidden; border-radius: 4px; background: var(--realce); }
+.cante-pista { top: 0; height: 18px; }
+.cante-pista-voces { top: 22px; height: 6px; border-radius: 3px; }
+.cante-tramo { position: absolute; top: 0; bottom: 0; }
+.cante-tramo.expo { background: var(--t-expo); opacity: 0.45; }
+.cante-tramo.comp { background: var(--t-comp); opacity: 0.5; }
+.cante-tramo.desc { background: repeating-linear-gradient(135deg, var(--t-desc) 0 3px, transparent 3px 6px); opacity: 0.7; }
+.cante-tramo.v0, .cante-punto.v0, .cante-voz.v0 { --voz: var(--v0); }
+.cante-tramo.v1, .cante-punto.v1, .cante-voz.v1 { --voz: var(--v1); }
+.cante-tramo.v2, .cante-punto.v2, .cante-voz.v2 { --voz: var(--v2); }
+.cante-tramo.v3, .cante-punto.v3, .cante-voz.v3 { --voz: var(--v3); }
+.cante-tramo.v4, .cante-punto.v4, .cante-voz.v4 { --voz: var(--v4); }
+.cante-tramo.v5, .cante-punto.v5, .cante-voz.v5 { --voz: var(--v5); }
+.cante-pista-voces .cante-tramo { background: var(--voz); }
+.cante-cabezal { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tinta); pointer-events: none; }
+.cante-globo {
+  position: absolute;
+  top: -24px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cante-globo[hidden] { display: none; }
+.cante-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; }
+.cante-leyenda [class^="l-"]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+.l-expo::before { background: var(--t-expo); opacity: 0.6; }
+.l-comp::before { background: var(--t-comp); opacity: 0.65; }
+.l-desc::before { background: repeating-linear-gradient(135deg, var(--t-desc) 0 2px, transparent 2px 4px); }
+.cante-sin-audio { margin: 0; }
+.cante-enlace { padding: 0; border: 0; background: none; color: var(--acento); font: inherit; cursor: pointer; }
+.cante-enlace:hover { text-decoration: underline; }
+
+/* voces */
+.cante-voces { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cante-voz-ley { display: inline-flex; align-items: center; gap: 6px; }
+.cante-punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--voz); }
+
+/* transcripción: párrafos de un minuto, con la marca de tiempo al margen */
+.cante-texto { margin: 18px 0 0; }
+.cante-texto p { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; margin: 0 0 14px; }
+.cante-t {
+  align-self: start;
+  justify-self: start;
+  margin-top: 3px;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--gris);
+  font: 12px var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cante-t:hover { background: var(--realce); color: var(--acento); }
+.cante-p { max-width: 72ch; font: 16px/1.66 var(--serif); }
+.cante-texto .w { border-radius: 3px; cursor: pointer; }
+.cante-texto .w:hover { box-shadow: 0 1px 0 var(--gris-claro); }
+.cante-texto .w.actual { background: var(--palabra); box-shadow: 0 0 0 2px var(--palabra); }
+.cante-texto p.t-complementario .cante-p { padding-left: 12px; border-left: 3px solid var(--t-comp-borde); color: var(--gris); }
+.cante-texto p.t-descartado .cante-p { padding-left: 12px; border-left: 3px solid var(--t-desc); color: var(--gris-claro); }
+.cante-tipo { display: block; margin-bottom: 2px; color: var(--gris); font: italic 12.5px var(--sans); }
+.cante-voz {
+  display: inline-block;
+  margin-right: 2px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--voz);
+  color: #fff;
+  font: 600 11px/18px var(--sans);
+  vertical-align: 2px;
+}
+@media (prefers-color-scheme: dark) { .cante-voz { color: #111; } }

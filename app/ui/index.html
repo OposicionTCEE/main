@@ -8,24 +8,19 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/editor.css">
 <link rel="stylesheet" href="css/calendario.css">
+<link rel="stylesheet" href="css/cante.css">
 </head>
 <body>
-<nav class="lateral" aria-label="Secciones">
-  <ul>
-    <li><a href="#temas" data-seccion="temas">Temas</a></li>
-    <li><a href="#calendario" data-seccion="calendario">Calendario</a></li>
-    <li><a href="#cante" data-seccion="cante">Cante</a></li>
-    <li><a href="#test" data-seccion="test">Test</a></li>
-    <li><a href="#idiomas" data-seccion="idiomas">Idiomas</a></li>
-    <li><a href="#relaciones" data-seccion="relaciones">Relaciones</a></li>
-  </ul>
-  <p class="nota-lateral">Esta versión solo muestra: todavía no cambia nada en tus temas.</p>
-</nav>
+<button type="button" id="hamburguesa" class="hamburguesa" aria-controls="lateral" aria-expanded="true" aria-label="Ocultar el menú" title="Ocultar el menú (⌃⌘S)">
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.25h11M2.5 8h11M2.5 11.75h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+</button>
+<nav class="lateral" id="lateral" aria-label="Secciones"></nav>
 <main id="principal" tabindex="-1"></main>
 <div id="editor"></div>
 <div id="globo" class="globo" role="tooltip" hidden></div>
 <script src="js/latex.js"></script>
 <script src="js/datos.js"></script>
+<script src="js/nativo.js"></script>
 <script src="js/temas.js"></script>
 <script src="js/latexhtml.js"></script>
 <script src="js/latexcm.js"></script>
@@ -33,6 +28,7 @@
 <script src="js/barra.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/calendario.js"></script>
+<script src="js/cante.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

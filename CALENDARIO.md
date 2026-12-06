@@ -184,3 +184,9 @@ El calendario de la preparadora sirvió para fijar las reglas una vez, de modo q
 1. Crear `config/programa_4.json` con la misma estructura que el del 3º. Para cada tema hacen falta `codigo`, `parte`, `titulo`, `subtitulo`, `corto`, `breve` y `ambitos`, y además la lista de `ambitos` con sus nombres.
 2. Los ámbitos y las etiquetas son lo único que requiere criterio. Se pueden escribir a mano, o pedírselo a Claude: *«etiqueta el programa del 4º ejercicio siguiendo CALENDARIO.md, apartado 12»*.
 3. Comprobar con «Nuevo calendario › Vista previa» que las semanas tienen sentido. Si un tema queda mal, normalmente basta con corregir sus ámbitos.
+
+## 13. En la app TCEE
+
+La app enseña el calendario con esta misma lógica (`APP.md` §11) y, si el usuario lo enlaza, publica el plan desde hoy en un
+calendario «TCEE» de iCloud (un evento de día entero por día de estudio y por cante) y enseña sus citas de los demás calendarios
+(`APP.md` §13). Si cambia el reparto de los días, cambia solo en `extension/calendario.js`: la app lo carga tal cual.

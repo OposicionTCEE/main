@@ -44,7 +44,7 @@ const { crear } = require('./servidor');
       const filas = await p.locator('.fila').count();
       if (filas < 1) fallos.push('la búsqueda «deficit» no encuentra nada');
       await p.screenshot({ path: path.join(salida, 'buscar.png') });
-      await p.click('a[data-seccion="cante"]');
+      await p.click('a[data-seccion="test"]');
       await p.waitForSelector('.vacia');
       await p.screenshot({ path: path.join(salida, 'vacia.png') });
       // datos leídos: títulos sin LaTeX y cuántos temas hay

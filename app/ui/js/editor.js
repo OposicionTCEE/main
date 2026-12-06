@@ -92,15 +92,24 @@ window.PantallaEditor = (() => {
       for (const c of (params.get('pestanas') || '').split(',')) if (CODIGO.test(c) && !pestanas.includes(c)) pestanas.push(c);
     }
     if (codigo && !pestanas.includes(codigo)) pestanas.push(codigo);
-    if (!pestanas.length) { location.hash = (window.App && window.App.temas) || '#temas'; return; }
+    if (!pestanas.length) { vacio(); return; }
     activar(pestanas.includes(codigo) ? codigo : pestanas.includes(activa) ? activa : pestanas[0]);
     for (const c of pestanas) pedirDatos(estado(c));   // los títulos de las pestañas recuperadas
+  }
+
+  /** Sin temas abiertos: el editor sigue en su sección (es una del menú), con el buscador y la nota a mano */
+  function vacio() {
+    activa = null;
+    pintarPestanas();
+    raiz.querySelector('.ed-vacio').hidden = false;
+    if (location.hash !== '#editor') history.replaceState(null, '', '#editor');
   }
 
   function activar(codigo) {
     const previa = activa && estados.get(activa);
     if (previa && previa.codigo !== codigo) soltar(previa);
     activa = codigo;
+    raiz.querySelector('.ed-vacio').hidden = true;
     const e = estado(codigo);
     if (!e.pagina) {
       construir(e);
@@ -136,12 +145,7 @@ window.PantallaEditor = (() => {
       e.firmaLeyenda = '';
     }
     pestanas.splice(k, 1);
-    if (!pestanas.length) {
-      activa = null;
-      pintarPestanas();
-      location.hash = (window.App && window.App.temas) || '#temas';
-      return;
-    }
+    if (!pestanas.length) { vacio(); return; }
     if (codigo === activa) activar(pestanas[Math.min(k, pestanas.length - 1)]);
     else { pintarPestanas(); escribirDireccion(); }
   }
@@ -162,7 +166,6 @@ window.PantallaEditor = (() => {
 
   function pintarPestanas() {
     if (!raiz) return;
-    raiz.querySelector('.ed-a-temas').setAttribute('href', (window.App && window.App.temas) || '#temas');
     const tira = raiz.querySelector('.ed-tiras');
     tira.innerHTML = pestanas.map((c) => {
       const e = estados.get(c);
@@ -739,11 +742,13 @@ window.PantallaEditor = (() => {
   // ------------------------------------------------------------------ eventos
   function montar() {
     raiz.innerHTML = `<div class="ed-pestanas">
-        <a class="ed-a-temas" href="#temas" title="Volver a Temas (los temas abiertos siguen aquí)"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Temas</a>
-        <div class="ed-herramientas"></div>
         <div class="ed-tiras" role="tablist" aria-label="Temas abiertos"></div>
+        <div class="ed-herramientas"></div>
       </div>
-      <div class="ed-paginas"></div>`;
+      <div class="ed-paginas"><section class="ed-vacio" hidden>
+        <p class="ed-vacio-titulo">Ningún tema abierto</p>
+        <p class="ed-vacio-texto">Busca uno con <kbd>⌘P</kbd> o elígelo en <a href="#temas">Temas</a>. Una nota nueva, con <kbd>⌘⇧N</kbd>.</p>
+      </section></div>`;
     barra = window.BarraEditor.crear(raiz.querySelector('.ed-herramientas'), {
       abrir: abrirTema, activo: () => activa, abiertos: () => pestanas.slice(), anadirNota,
     });
@@ -831,14 +836,15 @@ window.PantallaEditor = (() => {
   /** Teclas de la pantalla (las llama app.js): true si la ha usado */
   function tecla(ev) {
     if (!raiz || !document.body.classList.contains('en-editor')) return false;
-    const e = estados.get(activa);
-    if (!e) return false;
     const cmd = ev.metaKey && !ev.ctrlKey;
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'p' || ev.key === 'P')) { barra.buscar(); return true; }
     if (cmd && !ev.altKey && ev.shiftKey && (ev.key === 'n' || ev.key === 'N')) { barra.nota(); return true; }
+    const e = estados.get(activa);
+    if (!e) return false;
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === '1' || ev.key === '2')) { cambiarModo(e, MODOS[Number(ev.key) - 1][0]); return true; }
     if (cmd && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(e); return true; }
-    if (ev.ctrlKey && !ev.metaKey && ev.key === 'Tab') { saltar(ev.shiftKey ? -1 : 1); return true; }
+    // de un tema abierto al siguiente: ⌘⌥→ y ⌘⌥← (⌃Tab es el carrusel de secciones, app.js)
+    if (cmd && ev.altKey && !ev.shiftKey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { saltar(ev.key === 'ArrowRight' ? 1 : -1); return true; }
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'w' || ev.key === 'W')) { cerrar(activa); return true; }
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 's' || ev.key === 'S')) {
       avisar(e, 'Esta versión todavía no guarda: lo cambiado sigue aquí mientras la app esté abierta.');
@@ -848,5 +854,8 @@ window.PantallaEditor = (() => {
     return false;
   }
 
-  return { mostrar, tecla };
+  /** Para el carrusel de secciones: el tema a la vista y cuántos hay abiertos */
+  function resumen() { return { activa, n: pestanas.length }; }
+
+  return { mostrar, tecla, resumen };
 })();

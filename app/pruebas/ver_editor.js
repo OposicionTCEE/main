@@ -1,6 +1,7 @@
 // Capturas del editor con temas reales (claro y oscuro) y comprobaciones de uso: pestañas, «Limpio» (abrir un bloque,
 // escribir, Esc, Deshacer), «LaTeX» (escribir de corrido, notas al pie en el margen, fórmulas dibujadas que muestran su LaTeX al
-// pulsarlas, imágenes bajo su \imagenfit, deshacer), índice con su propia barra, PDF, ⌘R y volver a Temas.
+// pulsarlas, imágenes bajo su \imagenfit, deshacer), índice con su propia barra, PDF, ⌘R, la nota por pasos (texto → tema en el
+// buscador → ¿viene del abierto?), el menú plegable y el carrusel de ⌃Tab, y el editor sin temas abiertos.
 // Uso: node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de salida> [tema] [otro tema]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -24,6 +25,8 @@ const { crear } = require('./servidor');
 
   for (const esquema of ['light', 'dark']) {
     const ctx = await navegador.newContext({ viewport: { width: 1360, height: 860 }, colorScheme: esquema, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    // con el menú plegado, como se trabajará en el editor (abierto, a este ancho no cabe el margen de las notas)
+    await ctx.addInitScript(() => { try { localStorage.setItem('tcee.menuOculto', 'true'); } catch { /* sin almacenamiento */ } });
     const p = await ctx.newPage();
     p.on('console', (m) => { if (m.type() === 'error') errores.push(`${esquema}: ${m.text()}`); });
     p.on('response', (r) => { if (r.status() >= 400) errores.push(`${esquema}: ${r.status()} ${decodeURIComponent(r.url().replace(/^.*\/datos\//, ''))}`); });
@@ -235,25 +238,97 @@ const { crear } = require('./servidor');
         titulo: !!document.querySelector('.ed-pestana.activa .ed-p-titulo'),
       }));
       comprobar(dos.pestanas.length === 2 && dos.activa === otro && dos.direccion.includes(`pestanas=${tema},${otro}`) && dos.titulo, `al abrir otro tema: ${JSON.stringify(dos)}`);
-      // nota nueva (⌘⇧N): con el código de otro tema en el texto, va a ese tema
+      // nota nueva (⌘⇧N), por pasos como en VS Code: el texto → Intro → el tema, en el buscador (↓ ↑ e Intro) → ¿viene del abierto? → Intro
+      const herr = await p.evaluate(() => {
+        const b = document.querySelector('.ed-pestanas').getBoundingClientRect();
+        const nota = document.querySelector('.ed-boton-nota').getBoundingClientRect();
+        const busc = document.querySelector('.ed-buscador').getBoundingClientRect();
+        return { derecha: Math.round(b.right - busc.right), notaIzq: nota.right <= busc.left, sinTemas: !document.querySelector('.ed-a-temas') };
+      });
+      comprobar(herr.derecha < 20 && herr.notaIzq && herr.sinTemas, `la nota y el buscador, a la derecha (la nota a la izquierda del buscador) y sin «‹ Temas»: ${JSON.stringify(herr)}`);
       await p.keyboard.press('Meta+Shift+n');
-      await p.waitForSelector('.ed-notap:not([hidden])');
+      await p.waitForSelector('.ed-nota-texto');
       await p.keyboard.type(`Revisar esto en el ${tema.replace(/\./g, '')}`);
-      await p.waitForTimeout(500);
       await foto('editor-nota');
-      await p.keyboard.press('Meta+Enter');
-      await p.waitForSelector('.ed-notap-hecho:not([hidden])', { timeout: 15000 });
-      comprobar((await p.textContent('.ed-notap-hecho')).includes(tema), `la nota debe ir al tema cuyo código lleva: ${await p.textContent('.ed-notap-hecho')}`);
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('.ed-buscador.en-nota');
+      await p.waitForFunction(() => !document.querySelector('.ed-grupo-nota'), null, { timeout: 90000 });   // las sugerencias del índice completo
+      await p.waitForTimeout(150);
+      await foto('editor-nota-destino');
+      const primero = await p.evaluate(() => (document.querySelector('.ed-resultado[aria-selected="true"] .ed-resultado-codigo') || {}).textContent);
+      comprobar(primero === tema, `la primera sugerencia debe ser el tema cuyo código lleva la nota: ${primero}`);
+      await p.keyboard.press('ArrowDown');
+      await p.keyboard.press('ArrowDown');
+      await p.keyboard.press('ArrowUp');
+      await p.keyboard.press('ArrowUp');
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('.ed-opcion');
+      await foto('editor-nota-origen');
+      const opciones = await p.evaluate(() => [...document.querySelectorAll('.ed-opcion-titulo')].map((x) => x.textContent));
+      comprobar(opciones.length === 2 && opciones.includes(`Desde ${otro}`), `el tercer paso pregunta si viene del tema abierto: ${JSON.stringify(opciones)}`);
+      if (opciones[0] !== `Desde ${otro}`) await p.keyboard.press('ArrowDown');
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('.ed-nota-hecha:not([hidden])', { timeout: 15000 });
+      const hecha = await p.textContent('.ed-nota-hecha');
+      comprobar(hecha.includes(tema) && hecha.includes(`desde ${otro}`), `la nota va al tema cuyo código lleva, desde el abierto: ${hecha}`);
+      comprobar(await p.evaluate(() => document.querySelector('.ed-desplegable').hidden && !document.querySelector('.ed-buscador.en-nota')
+        && document.querySelector('.ed-buscar').placeholder === 'Buscar tema'), 'al mandarla se cierra y el buscador vuelve a ser buscador');
+      await foto('editor-nota-hecha');
+      // Esc a medias la deja, y lo escrito sigue ahí la próxima vez
+      await p.keyboard.press('Meta+Shift+n');
+      await p.waitForSelector('.ed-nota-texto');
+      await p.keyboard.type('borrador');
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Meta+Shift+n');
+      await p.waitForSelector('.ed-nota-texto');
+      comprobar(await p.inputValue('.ed-nota-texto') === 'borrador', 'lo escrito en una nota dejada a medias sigue ahí');
+      await p.fill('.ed-nota-texto', '');
       await p.keyboard.press('Escape');
       await p.waitForTimeout(100);
-      await p.keyboard.press('Control+Tab');
+      // de un tema abierto al otro: ⌘⌥← (⌃Tab es ahora el carrusel de secciones)
+      await p.keyboard.press('Meta+Alt+ArrowLeft');
       await p.waitForTimeout(200);
       const vuelta = await p.evaluate((a) => ({
         activa: document.querySelector('.ed-pestana.activa').dataset.codigo,
         estado: document.querySelector(`${a} .ed-estado`).innerText,
         sucia: document.querySelector('.ed-pestana.activa').classList.contains('sucia'),
       }), A);
-      comprobar(vuelta.activa === tema && /2 cambios/.test(vuelta.estado) && vuelta.sucia, `⌃Tab vuelve al primer tema con sus cambios (el párrafo y la nota): ${JSON.stringify(vuelta)}`);
+      comprobar(vuelta.activa === tema && /2 cambios/.test(vuelta.estado) && vuelta.sucia, `⌘⌥← vuelve al primer tema con sus cambios (el párrafo y la nota): ${JSON.stringify(vuelta)}`);
+
+      // ⌃Tab: el carrusel de secciones aparece mientras se mantiene ⌃ y cambia al soltarla (a la última usada: Temas)
+      await p.keyboard.down('Control');
+      await p.keyboard.press('Tab');
+      await p.waitForSelector('.carrusel:not([hidden])');
+      await p.keyboard.press('Tab');
+      await p.keyboard.press('Shift+Tab');
+      await foto('carrusel');
+      const enCarrusel = await p.evaluate(() => ({ elegida: document.querySelector('.carrusel-elem.elegido').dataset.seccion, sigue: location.hash.startsWith('#editor'),
+        detalle: (document.querySelector('.carrusel-elem[data-seccion="editor"] .carrusel-detalle') || {}).textContent }));
+      await p.keyboard.up('Control');
+      await p.waitForTimeout(300);
+      const trasCarrusel = await p.evaluate(() => ({ hash: location.hash, oculto: document.querySelector('.carrusel').hidden }));
+      comprobar(enCarrusel.sigue && enCarrusel.elegida === 'temas' && /y 1 más/.test(enCarrusel.detalle || ''), `con ⌃ pulsada no cambia y elige la anterior: ${JSON.stringify(enCarrusel)}`);
+      comprobar(trasCarrusel.hash.startsWith('#temas') && trasCarrusel.oculto, `al soltar ⌃ va a la elegida: ${JSON.stringify(trasCarrusel)}`);
+      // una pulsación rápida de ⌃Tab vuelve a la anterior (el editor), sin llegar a enseñar el carrusel, con las dos pestañas como estaban
+      await p.keyboard.down('Control');
+      await p.keyboard.press('Tab');
+      await p.keyboard.up('Control');
+      await p.waitForSelector(`.ed.activa[data-codigo="${tema}"]`, { state: 'attached' });
+      comprobar(await p.evaluate(() => document.querySelectorAll('.ed-pestana').length === 2 && document.querySelector('.carrusel').hidden), '⌃Tab rápido vuelve al editor con los temas abiertos');
+      // el menú (plegado al empezar): ⌃⌘S lo despliega y el editor se estrecha; el botón de tres rayas lo vuelve a plegar
+      const medir = () => p.evaluate(() => ({ ancho: document.getElementById('editor').getBoundingClientRect().width, lateral: document.getElementById('lateral').getBoundingClientRect().width,
+        hueco: parseFloat(getComputedStyle(document.querySelector('.ed-pestanas')).paddingLeft) }));
+      const plegadoAntes = await medir();
+      await p.keyboard.press('Control+Meta+KeyS');
+      await p.waitForTimeout(350);
+      const abierto = await medir();
+      await foto('menu-abierto');
+      comprobar(plegadoAntes.lateral < 2 && plegadoAntes.hueco >= 40 && abierto.lateral > 150 && abierto.ancho < plegadoAntes.ancho - 150 && abierto.hueco < 10,
+        `⌃⌘S despliega el menú y el editor se estrecha: ${JSON.stringify({ plegadoAntes, abierto })}`);
+      await p.click('#hamburguesa');
+      await p.waitForTimeout(350);
+      const plegado = await medir();
+      comprobar(plegado.lateral < 2 && plegado.ancho > abierto.ancho + 150 && plegado.hueco >= 40, `el botón de tres rayas lo pliega y el editor se ensancha: ${JSON.stringify(plegado)}`);
 
       // «LaTeX» con el PDF al lado: no cabe el margen y las notas al pie vuelven a su sitio
       await p.keyboard.press('Meta+2');
@@ -288,11 +363,22 @@ const { crear } = require('./servidor');
       await p.waitForTimeout(300);
       comprobar(await p.evaluate(() => [...document.querySelectorAll('.ed-pestana')].map((x) => x.dataset.codigo).join(',')) === `${tema},${otro}`, '⌘R debe volver a abrir las dos pestañas');
 
-      // ⌘W cierra la pestaña; volver a Temas
+      // ⌘W cierra la pestaña; con la última cerrada, el editor se queda vacío (es una sección del menú)
       await p.keyboard.press('Meta+w');
       await p.waitForTimeout(150);
       comprobar(await p.evaluate(() => document.querySelectorAll('.ed-pestana').length === 1), '⌘W cierra la pestaña');
-      await p.click('.ed-a-temas');
+      await p.keyboard.press('Meta+w');
+      await p.waitForSelector('.ed-vacio:not([hidden])');
+      await foto('editor-vacio');
+      comprobar(await p.evaluate(() => location.hash === '#editor' && document.body.classList.contains('en-editor')), 'sin temas, el editor sigue a la vista');
+      await p.keyboard.press('Meta+p');
+      await p.keyboard.type(tema.replace(/\./g, ''));
+      await p.waitForSelector('.ed-resultado');
+      await p.keyboard.press('Enter');
+      await p.waitForSelector(`.ed.activa[data-codigo="${tema}"]`, { state: 'attached' });
+      comprobar(await p.evaluate(() => document.querySelector('.ed-vacio').hidden), 'desde el editor vacío, ⌘P abre un tema');
+      await p.click('#hamburguesa');   // el menú estaba plegado
+      await p.click('a[data-seccion="temas"]');
       await p.waitForSelector('.lomo');
       comprobar(await p.evaluate(() => !document.body.classList.contains('en-editor')), 'al volver, sale del editor');
       // en Temas, pulsar otra vez el tema de la ficha abierta la cierra

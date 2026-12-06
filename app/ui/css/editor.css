@@ -31,14 +31,31 @@
 
 /* ---------------------------------------------------------------- disposición: las pestañas arriba y, debajo, el tema a la vista */
 #editor { display: none; min-width: 0; height: 100%; }
-body.en-editor { grid-template-columns: minmax(0, 1fr); }
-body.en-editor > .lateral, body.en-editor > main { display: none; }
+body.en-editor > main { display: none; }
 body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
 /* cada pestaña guarda su página: las de detrás no se ven, pero conservan dónde se estaba leyendo */
 .ed-paginas { position: relative; min-height: 0; }
 .ed-paginas > .ed { position: absolute; inset: 0; }
 .ed-paginas > .ed:not(.activa) { visibility: hidden; }
+
+/* sin temas abiertos */
+.ed-vacio { position: absolute; inset: 0; display: grid; place-content: center; padding: 0 40px 12vh; text-align: center; }
+.ed-vacio[hidden] { display: none; }
+.ed-vacio-titulo { margin: 0; font: 400 24px/1.3 var(--serif); }
+.ed-vacio-texto { margin: 10px 0 0; color: var(--gris); font: 15px/1.6 var(--serif); }
+.ed-vacio-texto a { color: var(--acento); }
+.ed-vacio kbd, .ed-nota-pie kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--linea);
+  border-radius: 4px;
+  background: var(--papel);
+  color: var(--gris);
+  font: 11px/16px var(--sans);
+  text-align: center;
+}
 
 .ed { display: grid; grid-template-columns: 268px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
 .ed-lado {
@@ -66,43 +83,77 @@ body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr
   height: 36px;
   background: var(--realce);
   box-shadow: inset 0 -1px 0 var(--linea);   /* la pestaña activa la tapa: sigue en su tema */
+  transition: padding-left 200ms cubic-bezier(.2, .7, .2, 1);
 }
+body.menu-oculto .ed-pestanas { padding-left: 44px; }   /* hueco para el botón del menú */
+@media (prefers-reduced-motion: reduce) { .ed-pestanas { transition: none; } }
 
-/* buscador de temas y nota nueva, a la izquierda de las pestañas */
-.ed-herramientas { display: flex; flex: none; align-items: center; gap: 4px; padding: 0 8px 0 10px; border-right: 1px solid var(--linea); }
-.ed-buscador { position: relative; display: flex; align-items: center; }
-.ed-buscador-lupa { position: absolute; left: 8px; display: grid; color: var(--gris); pointer-events: none; }
-.ed-buscar {
-  width: 216px;
+/* nota nueva y buscador de temas, a la derecha de las pestañas (la nota, a la izquierda del buscador) */
+.ed-herramientas { position: relative; display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; padding: 0 8px 0 8px; border-left: 1px solid var(--linea); }
+.ed-buscador {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 236px;
   height: 25px;
-  padding: 0 38px 0 26px;
+  padding: 0 7px 0 8px;
   border: 1px solid var(--linea);
   border-radius: 7px;
   background: var(--papel);
+  transition: width 160ms cubic-bezier(.2, .7, .2, 1);
+}
+.ed-buscador:focus-within { width: 340px; border-color: var(--acento); }
+@media (prefers-reduced-motion: reduce) { .ed-buscador { transition: none; } }
+.ed-buscador-lupa { display: grid; flex: none; color: var(--gris); }
+.ed-buscador.en-nota .ed-buscador-lupa { display: none; }
+.ed-buscador-modo {   /* en la nota, el buscador elige el tema de destino: lo dice esta etiqueta */
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 17px;
+  padding: 0 6px 0 5px;
+  border-radius: 5px;
+  background: var(--acento);
+  color: #fff;
+  font: 600 11px var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ed-buscador-modo[hidden] { display: none; }
+.ed-buscar {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--tinta);
   font: 12.5px var(--sans);
+  outline: none;
   -webkit-appearance: none;
   appearance: none;
 }
 .ed-buscar::placeholder { color: var(--gris); }
 .ed-buscar::-webkit-search-cancel-button { display: none; }
-.ed-buscar:focus { outline: none; border-color: var(--acento); }
-.ed-buscador-atajo { position: absolute; right: 7px; color: var(--gris-claro); font: 11px var(--sans); pointer-events: none; }
-.ed-buscar:focus ~ .ed-buscador-atajo { visibility: hidden; }
-.ed-resultados {
+.ed-buscador-atajo { flex: none; color: var(--gris-claro); font: 11px var(--sans); }
+.ed-buscador:focus-within .ed-buscador-atajo { visibility: hidden; }
+
+/* lo que se despliega debajo: resultados del buscador o la nota, paso a paso */
+.ed-desplegable {
   position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  width: 460px;
-  max-height: 380px;
-  overflow-y: auto;
+  top: calc(100% + 4px);
+  right: 8px;
+  width: 500px;
+  max-width: calc(100vw - 24px);
   padding: 4px;
   border: 1px solid var(--linea);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--papel);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16);
 }
-.ed-resultados[hidden] { display: none; }
+.ed-desplegable[hidden] { display: none; }
+.ed-lista, .ed-desplegable > div[role="listbox"] { max-height: 360px; overflow-y: auto; }
 .ed-resultado {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -112,100 +163,80 @@ body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr
   border-radius: 6px;
   cursor: pointer;
 }
-.ed-resultado[aria-selected="true"] { background: var(--realce); }
+.ed-resultado[aria-selected="true"] { background: var(--realce); box-shadow: inset 2px 0 0 var(--acento); }
 .ed-resultado-codigo { color: var(--gris); font-variant-numeric: tabular-nums; }
 .ed-resultado-titulo { overflow: hidden; color: var(--tinta); white-space: nowrap; text-overflow: ellipsis; }
-.ed-resultado-abierto { color: var(--gris-claro); font-size: 11.5px; }
-.ed-resultados-vacio { margin: 8px 9px; color: var(--gris); font-size: 12.5px; }
+.ed-resultado-motivo { max-width: 190px; overflow: hidden; color: var(--gris); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+.ed-desplegable-vacio { margin: 8px 9px; color: var(--gris); font-size: 12.5px; }
+.ed-grupo { margin: 8px 9px 3px; color: var(--gris); font-size: 11.5px; font-weight: 600; }
+.ed-grupo:first-child { margin-top: 4px; }
+.ed-grupo-nota { color: var(--gris-claro); font-weight: 400; }
+.ed-opcion { grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 7px 10px; }
+.ed-opcion-titulo { color: var(--tinta); }
+.ed-opcion-detalle { color: var(--gris); font-size: 12px; }
 
-.ed-nota-sitio { position: relative; }
 .ed-boton-nota { display: grid; place-items: center; width: 30px; height: 25px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--gris); cursor: pointer; }
 .ed-boton-nota:hover, .ed-boton-nota[aria-expanded="true"] { background: var(--papel); color: var(--tinta); }
-.ed-notap {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: -60px;
-  width: 400px;
-  padding: 12px 14px 12px;
-  border: 1px solid var(--linea);
-  border-radius: 10px;
-  background: var(--papel);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16);
-}
-.ed-notap[hidden] { display: none; }
-.ed-notap-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.ed-notap-titulo { margin: 0; font: 600 13px var(--sans); }
-.ed-notap-cerrar { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--gris); cursor: pointer; }
-.ed-notap-cerrar:hover { background: var(--realce); color: var(--tinta); }
-.ed-notap-texto {
+.ed-nota-paso { padding: 8px 8px 2px; }
+.ed-nota-pregunta { margin: 0 0 7px; font: 600 13px var(--sans); }
+.ed-nota-texto {
   display: block;
   width: 100%;
-  min-height: 78px;
+  min-height: 56px;
   padding: 7px 9px;
-  border: 1px solid var(--linea);
+  border: 1px solid var(--acento);
   border-radius: 7px;
   background: transparent;
   color: var(--tinta);
   font: 13px/1.45 var(--sans);
-  resize: vertical;
+  resize: none;
+  outline: none;
 }
-.ed-notap-texto:focus, .ed-notap-otro:focus { outline: none; border-color: var(--acento); }
-.ed-notap-etq { margin: 10px 0 5px; color: var(--gris); font-size: 12px; }
-.ed-notap-destinos { display: flex; flex-direction: column; gap: 2px; }
-.ed-notap-destino {
-  display: grid;
-  grid-template-columns: 50px minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
+.ed-nota-texto.vacia { animation: temblar 260ms; }
+@keyframes temblar { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .ed-nota-texto.vacia { animation: none; } }
+.ed-nota-cita {   /* la nota que se está mandando, encima de la pregunta del paso */
+  display: flex;
+  gap: 7px;
+  margin: 4px 4px 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--realce);
   color: var(--tinta);
   font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
+  line-height: 1.4;
 }
-.ed-notap-destino:hover { background: var(--realce); }
-.ed-notap-destino[aria-checked="true"] { background: var(--realce); box-shadow: inset 2px 0 0 var(--acento); }
-.ed-notap-cod { color: var(--gris); font-variant-numeric: tabular-nums; }
-.ed-notap-tit { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ed-notap-motivo { color: var(--gris-claro); font-size: 11px; }
-.ed-notap-ninguno { margin: 2px 8px; color: var(--gris); font-size: 12px; }
-.ed-notap-otro {
-  width: 100%;
-  height: 25px;
-  margin-top: 6px;
-  padding: 0 9px;
-  border: 1px solid var(--linea);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--tinta);
-  font: 12.5px var(--sans);
-}
-.ed-notap-desde { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--tinta); font-size: 12.5px; }
-.ed-notap-desde[hidden] { display: none; }
-.ed-notap-pie { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.ed-notap-pie kbd { color: var(--gris-claro); font: 11px var(--sans); }
-.ed-notap-anadir { padding: 4px 12px; border: 0; border-radius: 7px; background: var(--acento); color: #fff; font: 600 12.5px var(--sans); cursor: pointer; }
-.ed-notap-anadir:disabled { background: var(--linea); color: var(--gris); cursor: default; }
-.ed-notap-aviso { margin: 9px 0 0; color: var(--gris); font-size: 11.5px; line-height: 1.4; }
-.ed-notap-hecho { margin: 9px 0 0; padding: 7px 9px; border-radius: 7px; background: var(--realce); color: var(--tinta); font-size: 12.5px; }
-.ed-notap-hecho[hidden] { display: none; }
-.ed-notap-ver { margin-left: 4px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: var(--acento); font: inherit; font-weight: 600; cursor: pointer; }
-.ed-notap-ver:hover { background: var(--papel); }
-.ed-a-temas {
+.ed-nota-cita svg { flex: none; margin-top: 2px; color: var(--gris); }
+.ed-nota-cita span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ed-nota-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 6px 4px; color: var(--gris); font-size: 11.5px; }
+.ed-nota-pie > span { margin: 0 3px; color: var(--gris-claro); }
+.ed-nota-hecha {   /* aviso al añadir la nota (como la notificación de VS Code, con «Ver») */
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 8px;
   display: flex;
-  flex: none;
   align-items: center;
-  gap: 4px;
-  padding: 0 14px 0 10px;
-  border-right: 1px solid var(--linea);
-  color: var(--gris);
-  text-decoration: none;
+  gap: 8px;
+  max-width: 460px;
+  padding: 8px 8px 8px 11px;
+  border-radius: 9px;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 12.5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  animation: entrar-aviso 160ms ease-out both;
 }
-.ed-a-temas:hover { color: var(--tinta); }
-.ed-tiras { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ed-nota-hecha[hidden] { display: none; }
+@keyframes entrar-aviso { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ed-nota-hecha { animation: none; } }
+.ed-nota-hecha svg { flex: none; opacity: 0.8; }
+.ed-nota-ver { flex: none; padding: 2px 9px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.16); color: inherit; font: 600 12px var(--sans); cursor: pointer; }
+.ed-nota-ver:hover { background: rgba(255, 255, 255, 0.26); }
+@media (prefers-color-scheme: dark) {
+  .ed-nota-ver { background: rgba(0, 0, 0, 0.1); }
+  .ed-nota-ver:hover { background: rgba(0, 0, 0, 0.18); }
+}
+.ed-tiras { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ed-tiras::-webkit-scrollbar { display: none; }
 .ed-pestana {
   position: relative;

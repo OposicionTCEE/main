@@ -79,6 +79,12 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   (⌘P) y nota nueva (⌘⇧N); en Temas, pulsar otra vez el tema de la ficha la cierra.
   **Calendario** (6/12/2026, segunda pantalla, elegida por el usuario): solo para verlo, con la lógica y los datos del panel
   (`APP.md` §11); crear y ajustar calendarios sigue en VS Code hasta que la app guarde.
+  **Versión 0.2.0 de la envoltura** (6/12/2026, a petición del usuario; hay que reinstalar): menú de secciones plegable (tres rayas,
+  ⌃⌘S) con *Editor* como sección y carrusel de ⌃Tab que cambia al soltar ⌃ (`APP.md` §6); en el editor (v0.6), la nota y el buscador
+  a la derecha y la nota por pasos como en VS Code (texto → tema en el buscador → ¿viene del abierto?); en el Calendario, solo
+  códigos en los días y el **enlace con iCloud** en los dos sentidos (el usuario eligió «las dos cosas»: el plan, desde hoy, en un
+  calendario «TCEE» de iCloud y sus citas en la app; EventKit en la envoltura, `APP.md` §13); y la pantalla **Cante** (el usuario
+  eligió «ver y escuchar»: historial, transcripción y audio con la palabra que suena; grabar y transcribir siguen en VS Code; §12).
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -130,7 +136,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 ## Pendiente
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
-  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga del editor 0.4 al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
+  pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
+  La 0.2.0 (audios del cante, puente y EventKit) se escribió sin compilador: comprobar en el registro que compila y, en el Mac, que el
+  permiso del Calendario se pide, que se crea el calendario «TCEE» en iCloud, que se ven las citas y que el audio del cante suena.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

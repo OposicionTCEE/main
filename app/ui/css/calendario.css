@@ -23,7 +23,8 @@
 .cal-flecha:disabled { color: var(--gris-claro); cursor: default; }
 .cal-hoy { height: 28px; margin-left: 4px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--tinta); cursor: pointer; }
 .cal-hoy:hover { background: var(--realce); }
-.cal-resumen { margin: 8px 0 20px; color: var(--gris); }
+.cal-fila-resumen { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; margin: 8px 0 20px; }
+.cal-resumen { margin: 0; color: var(--gris); }
 .cal-nombre { color: var(--tinta); font-weight: 600; }
 .cal-elegir { margin-right: 4px; padding: 2px 6px; border: 1px solid var(--linea); border-radius: 6px; background: var(--papel); color: var(--tinta); font: inherit; }
 
@@ -44,13 +45,14 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  min-height: 108px;
+  min-height: 96px;
   padding: 6px 6px 8px;
   border-right: 1px solid var(--linea);
   border-bottom: 1px solid var(--linea);
   cursor: pointer;
 }
 .cal-dia.sin { cursor: default; }
+.cal-dia.sin.con-citas { cursor: pointer; }
 .cal-dia.banda1 { background: rgba(127, 127, 127, 0.045); }
 .cal-dia.de-la-semana { background: var(--realce); }
 .cal-dia.trabajada > :not(.cal-num) { opacity: 0.5; }
@@ -63,7 +65,10 @@
 .cal-dia.hoy .cal-num::before { content: ''; position: absolute; }
 
 .cal-chip {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
   min-width: 0;
   padding: 2px 5px 3px 6px;
   border-left: 3px solid var(--color, var(--gris-claro));
@@ -73,10 +78,8 @@
   font-size: 11.5px;
   line-height: 1.3;
 }
-.cal-chip-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .cal-chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cal-chip small { color: var(--gris); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.cal-breve { display: -webkit-box; overflow: hidden; color: var(--gris); font-size: 11px; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cal-cante { font-size: 11.5px; font-weight: 600; }
 .cal-cantados { display: flex; flex-wrap: wrap; gap: 3px; }
 .cal-mini { padding: 0 4px; border-left: 3px solid var(--color, var(--gris-claro)); border-radius: 3px; background: var(--papel); box-shadow: 0 0 0 1px var(--linea); font-size: 10.5px; font-variant-numeric: tabular-nums; }
@@ -108,3 +111,48 @@
 .cal-accion { padding: 3px 10px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--gris-claro); font: inherit; cursor: pointer; }
 .cal-nota { min-height: 1em; margin: 6px 0 0; color: var(--gris); font-size: 11.5px; }
 .cal-pista { margin: 0; color: var(--gris); font-size: 12px; line-height: 1.45; }
+
+/* ---------------------------------------------------------------- iCloud: tus citas y el enlace (main/APP.md §13) */
+.cal-citas { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
+.cal-cita { display: block; overflow: hidden; color: var(--gris); font-size: 11px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
+.cal-cita i, .cal-dia-citas li i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--c, var(--gris-claro)); vertical-align: 1px; }
+.cal-cita time { font-variant-numeric: tabular-nums; }
+.cal-cita-mas { color: var(--gris-claro); font-size: 10.5px; }
+.cal-dia-citas { margin-top: 12px; }
+.cal-dia-sub { margin: 0 0 4px; color: var(--gris); font-size: 11.5px; font-weight: 600; }
+.cal-dia-citas ul { list-style: none; margin: 0; padding: 0; }
+.cal-dia-citas li { display: grid; grid-template-columns: 10px 92px minmax(0, 1fr); align-items: baseline; margin: 0 0 4px; font-size: 12.5px; }
+.cal-dia-citas li i { margin: 0; }
+.cal-cita-hora { color: var(--gris); font-variant-numeric: tabular-nums; }
+.cal-cita-texto small { display: block; color: var(--gris-claro); font-size: 11px; }
+
+.cal-icloud { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; font-size: 12.5px; }
+.cal-icloud svg { flex: none; margin-right: 5px; vertical-align: -3px; }
+.cal-icloud-boton { display: inline-flex; align-items: center; height: 28px; padding: 0 12px 0 9px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--tinta); cursor: pointer; }
+.cal-icloud-boton:hover:not(:disabled) { background: var(--realce); }
+.cal-icloud-boton:disabled { color: var(--gris); cursor: default; }
+.cal-icloud-estado { color: var(--gris); }
+.cal-icloud-estado.mal { color: var(--error); }
+.cal-icloud-enlace { padding: 0; border: 0; background: none; color: var(--acento); font: inherit; cursor: pointer; }
+.cal-icloud-enlace:hover:not(:disabled) { text-decoration: underline; }
+.cal-icloud-enlace:disabled { color: var(--gris-claro); cursor: default; }
+.cal-icloud-dejado { max-width: 420px; margin: 0; color: var(--gris); line-height: 1.45; }
+.cal-icloud-panel {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  z-index: 6;
+  width: 380px;
+  padding: 14px 16px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.16);
+  line-height: 1.5;
+}
+.cal-icloud-panel p { margin: 0 0 8px; }
+.cal-icloud-titulo { font-weight: 600; }
+.cal-icloud-nota { color: var(--gris); font-size: 12px; }
+.cal-icloud-botones { display: flex; gap: 8px; margin-top: 4px; }
+.cal-icloud-si { padding: 4px 14px; border: 0; border-radius: 7px; background: var(--acento); color: #fff; font-weight: 600; cursor: pointer; }
+.cal-icloud-no { padding: 4px 12px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--tinta); cursor: pointer; }

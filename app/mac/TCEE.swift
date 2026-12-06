@@ -2,14 +2,22 @@
 // main/app/ui, que se leen de la carpeta cada vez que se abre la app (para ver un cambio basta con reabrirla o pulsar ⌘R).
 // Se fabrica con scripts/instalar_app.sh: swiftc -parse-as-library (el arranque es el @main del final).
 //
-// Fase visual: la app lee la carpeta TCEE y nunca escribe en ella. Todo pasa por el esquema tcee:// (un único origen):
-//   tcee://tcee/app/<ruta>     → main/app/ui/<ruta>
-//   tcee://tcee/datos/<ruta>   → <TCEE>/<ruta>                 (?hasta=N: solo los N primeros bytes;
-//                                                               ?opcional=1: si no existe, respuesta vacía 204, no un error)
-//   tcee://tcee/lista/<ruta>   → lo que hay en una carpeta de <TCEE>, en JSON: [{"nombre", "carpeta"}]
+// La app lee la carpeta TCEE y nunca escribe en ella. Todo pasa por el esquema tcee:// (un único origen):
+//   tcee://tcee/app/<ruta>      → main/app/ui/<ruta>
+//   tcee://tcee/datos/<ruta>    → <TCEE>/<ruta>                 (?hasta=N: solo los N primeros bytes;
+//                                                                ?opcional=1: si no existe, respuesta vacía 204, no un error)
+//   tcee://tcee/lista/<ruta>    → lo que hay en una carpeta de <TCEE>, en JSON: [{"nombre", "carpeta", "modificado", "tamano"}]
+//   tcee://tcee/audio/<fichero> → un audio de los cantes, de su carpeta (la misma que usa el panel: carpetaAudio), por trozos
+//                                 (cabecera Range) para poder escucharlo y saltar; 503 si iCloud aún lo está bajando
 // La carpeta TCEE la deja el instalador (scripts/instalar_app.sh) en Info.plist, clave TCEERaiz.
+//
+// Puente con la página (clase Puente, main/APP.md §13): la página manda {op, id, …} por window.webkit.messageHandlers.tcee y
+// la envoltura contesta con window.Nativo.respuesta({id, ok, …}). Sirve para el Calendario del Mac (EventKit, clase
+// CalendarioMac): publicar el plan de estudio en un calendario «TCEE» de iCloud y leer las citas de los demás calendarios.
+// Es lo único que escribe la app, y solo en ese calendario suyo.
 import Cocoa
 import WebKit
+import EventKit
 
 final class Esquema: NSObject, WKURLSchemeHandler {
     let raiz: URL
@@ -41,6 +49,8 @@ final class Esquema: NSObject, WKURLSchemeHandler {
             servirFichero(tarea, base: raiz, rel: resto, hasta: hasta, opcional: opcional)
         case "lista":
             servirLista(tarea, rel: resto)
+        case "audio":
+            servirAudio(tarea, nombre: resto)
         default:
             responder(tarea, 404, Data("No existe: \(tipo)".utf8), "text/plain; charset=utf-8")
         }
@@ -93,20 +103,106 @@ final class Esquema: NSObject, WKURLSchemeHandler {
         }
         var lista: [[String: Any]] = []
         for nombre in nombres.sorted() where !nombre.hasPrefix(".") {
+            let ruta = carpeta.appendingPathComponent(nombre).path
             var esCarpeta: ObjCBool = false
-            _ = fm.fileExists(atPath: carpeta.appendingPathComponent(nombre).path, isDirectory: &esCarpeta)
-            lista.append(["nombre": nombre, "carpeta": esCarpeta.boolValue])
+            _ = fm.fileExists(atPath: ruta, isDirectory: &esCarpeta)
+            var entrada: [String: Any] = ["nombre": nombre, "carpeta": esCarpeta.boolValue]
+            // fecha de la última modificación (milisegundos, como en JavaScript) y tamaño: la app no relee lo que no ha cambiado
+            if let atributos = try? fm.attributesOfItem(atPath: ruta) {
+                if let fecha = atributos[.modificationDate] as? Date { entrada["modificado"] = (fecha.timeIntervalSince1970 * 1000).rounded() }
+                if let tamano = atributos[.size] as? NSNumber { entrada["tamano"] = tamano.int64Value }
+            }
+            lista.append(entrada)
         }
         let json = (try? JSONSerialization.data(withJSONObject: lista)) ?? Data("[]".utf8)
         responder(tarea, 200, json, "application/json; charset=utf-8")
     }
 
-    private func responder(_ tarea: WKURLSchemeTask, _ codigo: Int, _ datos: Data, _ tipo: String) {
+    /// Carpeta de los audios del cante, la misma que usa el panel (extension/cante.js, carpetaAudio): la que diga
+    /// ~/.tcee_carpeta_cantes si existe; si no, «OPO - TCEE/Cantes» en iCloud Drive; si no, <TCEE>/.cantes-audio
+    private func carpetaAudio() -> URL {
+        let casa = FileManager.default.homeDirectoryForCurrentUser
+        let conf = casa.appendingPathComponent(".tcee_carpeta_cantes")
+        if let texto = try? String(contentsOf: conf, encoding: .utf8) {
+            var ruta = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ruta.hasPrefix("~") { ruta = casa.path + String(ruta.dropFirst()) }
+            if !ruta.isEmpty { return URL(fileURLWithPath: ruta, isDirectory: true) }
+        }
+        let icloud = casa.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/OPO - TCEE", isDirectory: true)
+        if FileManager.default.fileExists(atPath: icloud.path) { return icloud.appendingPathComponent("Cantes", isDirectory: true) }
+        return raiz.appendingPathComponent(".cantes-audio", isDirectory: true)
+    }
+
+    /// Un audio del cante, entero o el trozo que pida la cabecera Range («bytes=inicio-fin», «bytes=inicio-» o «bytes=-últimos»)
+    private func servirAudio(_ tarea: WKURLSchemeTask, nombre: String) {
+        let tipos = ["m4a": "audio/mp4", "mp4": "audio/mp4", "mp3": "audio/mpeg", "wav": "audio/wav", "aac": "audio/aac",
+                     "opus": "audio/ogg", "ogg": "audio/ogg", "caf": "audio/x-caf"]
+        let ext = (nombre as NSString).pathExtension.lowercased()
+        guard !nombre.isEmpty, !nombre.contains("/"), !nombre.hasPrefix("."), let tipo = tipos[ext] else {
+            responder(tarea, 403, Data("No es un audio del cante".utf8), "text/plain; charset=utf-8")
+            return
+        }
+        let fm = FileManager.default
+        let carpeta = carpetaAudio()
+        let fichero = carpeta.appendingPathComponent(nombre)
+        // iCloud Drive puede tenerlo solo en la nube: se le pide que lo baje y la página vuelve a probar al rato
+        let marcador = carpeta.appendingPathComponent("." + nombre + ".icloud")
+        var enLaNube = !fm.fileExists(atPath: fichero.path) && fm.fileExists(atPath: marcador.path)
+        if !enLaNube, let valores = try? fichero.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
+           let estado = valores.ubiquitousItemDownloadingStatus, estado == .notDownloaded {
+            enLaNube = true
+        }
+        if enLaNube {
+            try? fm.startDownloadingUbiquitousItem(at: fichero)
+            responder(tarea, 503, Data("Bajando el audio de iCloud".utf8), "text/plain; charset=utf-8")
+            return
+        }
+        guard fm.fileExists(atPath: fichero.path),
+              let atributos = try? fm.attributesOfItem(atPath: fichero.path),
+              let numero = atributos[.size] as? NSNumber else {
+            responder(tarea, 404, Data("No está el audio".utf8), "text/plain; charset=utf-8")
+            return
+        }
+        let tamano = numero.int64Value
+        var inicio: Int64 = 0
+        var fin: Int64 = tamano - 1
+        var parcial = false
+        if let rango = tarea.request.value(forHTTPHeaderField: "Range"), rango.hasPrefix("bytes=") {
+            let partes = rango.dropFirst(6).split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespaces) }
+            if partes.count == 2 {
+                if partes[0].isEmpty, let ultimos = Int64(partes[1]) {
+                    inicio = max(0, tamano - ultimos)
+                    parcial = true
+                } else if let a = Int64(partes[0]) {
+                    inicio = a
+                    if let b = Int64(partes[1]) { fin = min(b, tamano - 1) }
+                    parcial = true
+                }
+            }
+        }
+        if tamano <= 0 || inicio > fin || inicio >= tamano {
+            responder(tarea, 416, Data(), "text/plain; charset=utf-8", ["Content-Range": "bytes */\(tamano)"])
+            return
+        }
+        do {
+            let manejador = try FileHandle(forReadingFrom: fichero)
+            defer { try? manejador.close() }
+            try manejador.seek(toOffset: UInt64(inicio))
+            let datos = manejador.readData(ofLength: Int(fin - inicio + 1))
+            var extra = ["Accept-Ranges": "bytes"]
+            if parcial { extra["Content-Range"] = "bytes \(inicio)-\(inicio + Int64(datos.count) - 1)/\(tamano)" }
+            responder(tarea, parcial ? 206 : 200, datos, tipo, extra)
+        } catch {
+            responder(tarea, 500, Data("\(error.localizedDescription)".utf8), "text/plain; charset=utf-8")
+        }
+    }
+
+    private func responder(_ tarea: WKURLSchemeTask, _ codigo: Int, _ datos: Data, _ tipo: String, _ extra: [String: String] = [:]) {
+        var cabeceras = ["Content-Type": tipo, "Content-Length": String(datos.count), "Cache-Control": "no-store"]
+        for (clave, valor) in extra { cabeceras[clave] = valor }
         guard let url = tarea.request.url,
-              let respuesta = HTTPURLResponse(url: url, statusCode: codigo, httpVersion: "HTTP/1.1",
-                                              headerFields: ["Content-Type": tipo,
-                                                             "Content-Length": String(datos.count),
-                                                             "Cache-Control": "no-store"]) else { return }
+              let respuesta = HTTPURLResponse(url: url, statusCode: codigo, httpVersion: "HTTP/1.1", headerFields: cabeceras) else { return }
         tarea.didReceive(respuesta)
         tarea.didReceive(datos)
         tarea.didFinish()
@@ -123,8 +219,259 @@ final class Esquema: NSObject, WKURLSchemeHandler {
         case "jpg", "jpeg": return "image/jpeg"
         case "pdf": return "application/pdf"
         case "woff2": return "font/woff2"
+        case "m4a", "mp4": return "audio/mp4"
+        case "mp3": return "audio/mpeg"
+        case "wav": return "audio/wav"
+        case "opus", "ogg": return "audio/ogg"
         default: return "text/plain; charset=utf-8"
         }
+    }
+}
+
+/// El Calendario del Mac (EventKit): el permiso, el calendario «TCEE» con el plan de estudio y las citas de los demás calendarios.
+/// Los eventos de la app llevan la dirección tcee://calendario/<día> (y una frase fija en las notas): solo esos se cambian o se borran.
+final class CalendarioMac {
+    private var almacen = EKEventStore()
+    private let claveCalendario = "TCEE.calendario"
+    private let firmaNotas = "Lo pone al día la app TCEE"
+    private let formatoDia: DateFormatter
+    private let formatoHora: DateFormatter
+
+    init() {
+        let d = DateFormatter()
+        d.locale = Locale(identifier: "en_US_POSIX")
+        d.calendar = Calendar(identifier: .gregorian)
+        d.dateFormat = "yyyy-MM-dd"
+        formatoDia = d
+        let h = DateFormatter()
+        h.locale = Locale(identifier: "en_US_POSIX")
+        h.dateFormat = "HH:mm"
+        formatoHora = h
+    }
+
+    /// 'sin-pedir' | 'concedido' | 'denegado' | 'restringido' | 'solo-escritura'
+    /// (3 es «authorized» hasta macOS 13 y «fullAccess» desde macOS 14: los dos valen)
+    func permiso() -> String {
+        switch EKEventStore.authorizationStatus(for: .event).rawValue {
+        case 0: return "sin-pedir"
+        case 1: return "restringido"
+        case 3: return "concedido"
+        case 4: return "solo-escritura"
+        default: return "denegado"
+        }
+    }
+
+    func estado() -> [String: Any] {
+        var r: [String: Any] = ["ok": true, "permiso": permiso()]
+        if permiso() == "concedido", let cal = buscarCalendario(nombre: "TCEE") { r["calendario"] = describir(cal) }
+        return r
+    }
+
+    /// Pide permiso (el Mac enseña su aviso la primera vez). listo se llama en cualquier hilo: quien lo usa vuelve al principal
+    func pedirPermiso(_ listo: @escaping () -> Void) {
+        if #available(macOS 14.0, *) {
+            almacen.requestFullAccessToEvents { _, _ in listo() }
+        } else {
+            almacen.requestAccess(to: .event) { _, _ in listo() }
+        }
+    }
+
+    /// Tras dar el permiso, un almacén nuevo ve ya los calendarios
+    func renovar() { almacen = EKEventStore() }
+
+    private func describir(_ cal: EKCalendar) -> [String: Any] {
+        return ["id": cal.calendarIdentifier, "titulo": cal.title, "fuente": cal.source?.title ?? ""]
+    }
+
+    /// El calendario de la app: el que se guardó; si no, uno que se llame así y se pueda cambiar (mejor el de iCloud)
+    private func buscarCalendario(nombre: String) -> EKCalendar? {
+        if let id = UserDefaults.standard.string(forKey: claveCalendario), let cal = almacen.calendar(withIdentifier: id) {
+            return cal
+        }
+        let candidatos = almacen.calendars(for: .event).filter { $0.title == nombre && $0.allowsContentModifications }
+        let elegido = candidatos.first(where: { $0.source?.sourceType == .calDAV }) ?? candidatos.first
+        if let cal = elegido { UserDefaults.standard.set(cal.calendarIdentifier, forKey: claveCalendario) }
+        return elegido
+    }
+
+    /// Uno nuevo, en la cuenta de iCloud si la hay (si no, en la de los eventos nuevos o en la local)
+    private func crearCalendario(nombre: String) throws -> EKCalendar {
+        let fuentes = almacen.sources
+        let icloud = fuentes.first(where: { $0.sourceType == .calDAV && $0.title.lowercased().contains("icloud") })
+        guard let fuente = icloud ?? almacen.defaultCalendarForNewEvents?.source ?? fuentes.first(where: { $0.sourceType == .local }) else {
+            throw NSError(domain: "TCEE", code: 1, userInfo: [NSLocalizedDescriptionKey: "No hay ninguna cuenta de calendarios en este Mac."])
+        }
+        let cal = EKCalendar(for: .event, eventStore: almacen)
+        cal.title = nombre
+        cal.source = fuente
+        cal.cgColor = NSColor(srgbRed: 0.69, green: 0.07, blue: 0.24, alpha: 1).cgColor   // carmesí, como los títulos del editor
+        try almacen.saveCalendar(cal, commit: true)
+        UserDefaults.standard.set(cal.calendarIdentifier, forKey: claveCalendario)
+        return cal
+    }
+
+    private func dia(_ texto: String?) -> Date? {
+        guard let t = texto else { return nil }
+        formatoDia.timeZone = TimeZone.current
+        return formatoDia.date(from: t)
+    }
+
+    /// Deja en el calendario «TCEE», entre desde y hasta (días AAAA-MM-DD), los eventos de día entero que manda la página
+    /// ({dia, titulo, notas}): crea los que faltan, cambia los distintos y borra los de la app que ya no tocan. Lo demás no se toca.
+    func publicar(_ cuerpo: [String: Any]) -> [String: Any] {
+        guard permiso() == "concedido" else {
+            return ["ok": false, "codigo": "permiso", "error": "Sin permiso para el Calendario del Mac."]
+        }
+        let nombre = (cuerpo["nombre"] as? String) ?? "TCEE"
+        guard let desde = dia(cuerpo["desde"] as? String), let ultimo = dia(cuerpo["hasta"] as? String),
+              let hasta = Calendar.current.date(byAdding: .day, value: 1, to: ultimo) else {
+            return ["ok": false, "error": "Faltan las fechas."]
+        }
+        let eventos = (cuerpo["eventos"] as? [[String: Any]]) ?? []
+        do {
+            let cal: EKCalendar
+            if let existente = buscarCalendario(nombre: nombre) { cal = existente } else { cal = try crearCalendario(nombre: nombre) }
+            formatoDia.timeZone = TimeZone.current
+            let predicado = almacen.predicateForEvents(withStart: desde, end: hasta, calendars: [cal])
+            var existentes: [String: EKEvent] = [:]
+            var sobran: [EKEvent] = []
+            for ev in almacen.events(matching: predicado) {
+                let deLaApp = ev.url?.scheme == "tcee" || (ev.notes ?? "").contains(firmaNotas)
+                guard deLaApp, let inicio = ev.startDate else { continue }
+                let clave = ev.url?.scheme == "tcee" ? (ev.url?.lastPathComponent ?? "") : formatoDia.string(from: inicio)
+                if existentes[clave] == nil { existentes[clave] = ev } else { sobran.append(ev) }
+            }
+            var creados = 0
+            var cambiados = 0
+            var borrados = 0
+            var vistos = Set<String>()
+            for e in eventos {
+                guard let clave = e["dia"] as? String, let inicio = dia(clave) else { continue }
+                let titulo = (e["titulo"] as? String) ?? ""
+                let notas = (e["notas"] as? String) ?? ""
+                vistos.insert(clave)
+                if let ev = existentes[clave] {
+                    let igual = (ev.title ?? "") == titulo && (ev.notes ?? "") == notas && ev.isAllDay && ev.url?.scheme == "tcee"
+                    if !igual {
+                        ev.title = titulo
+                        ev.notes = notas
+                        ev.isAllDay = true
+                        ev.startDate = inicio
+                        ev.endDate = inicio
+                        ev.url = URL(string: "tcee://calendario/\(clave)")
+                        try almacen.save(ev, span: .thisEvent, commit: false)
+                        cambiados += 1
+                    }
+                } else {
+                    let ev = EKEvent(eventStore: almacen)
+                    ev.calendar = cal
+                    ev.title = titulo
+                    ev.notes = notas
+                    ev.isAllDay = true
+                    ev.startDate = inicio
+                    ev.endDate = inicio
+                    ev.url = URL(string: "tcee://calendario/\(clave)")
+                    try almacen.save(ev, span: .thisEvent, commit: false)
+                    creados += 1
+                }
+            }
+            for (clave, ev) in existentes where !vistos.contains(clave) {
+                try almacen.remove(ev, span: .thisEvent, commit: false)
+                borrados += 1
+            }
+            for ev in sobran {
+                try almacen.remove(ev, span: .thisEvent, commit: false)
+                borrados += 1
+            }
+            try almacen.commit()
+            return ["ok": true, "creados": creados, "cambiados": cambiados, "borrados": borrados, "calendario": describir(cal)]
+        } catch {
+            almacen.reset()
+            return ["ok": false, "error": error.localizedDescription]
+        }
+    }
+
+    /// Las citas de los demás calendarios entre desde y hasta (días AAAA-MM-DD), sin las canceladas
+    func citas(_ cuerpo: [String: Any]) -> [String: Any] {
+        guard permiso() == "concedido" else {
+            return ["ok": false, "codigo": "permiso", "error": "Sin permiso para el Calendario del Mac."]
+        }
+        guard let desde = dia(cuerpo["desde"] as? String), let ultimo = dia(cuerpo["hasta"] as? String),
+              let hasta = Calendar.current.date(byAdding: .day, value: 1, to: ultimo) else {
+            return ["ok": false, "error": "Faltan las fechas."]
+        }
+        let propio = buscarCalendario(nombre: "TCEE")?.calendarIdentifier
+        let otros = almacen.calendars(for: .event).filter { $0.calendarIdentifier != propio }
+        var lista: [[String: Any]] = []
+        if !otros.isEmpty {
+            formatoDia.timeZone = TimeZone.current
+            formatoHora.timeZone = TimeZone.current
+            let predicado = almacen.predicateForEvents(withStart: desde, end: hasta, calendars: otros)
+            for ev in almacen.events(matching: predicado) {
+                guard ev.status != .canceled, let inicio = ev.startDate, let fin = ev.endDate else { continue }
+                let ultimoInstante = fin > inicio ? fin.addingTimeInterval(-1) : inicio
+                lista.append([
+                    "titulo": ev.title ?? "",
+                    "dia": formatoDia.string(from: inicio),
+                    "diaFin": formatoDia.string(from: ultimoInstante),
+                    "hora": ev.isAllDay ? "" : formatoHora.string(from: inicio),
+                    "horaFin": ev.isAllDay ? "" : formatoHora.string(from: fin),
+                    "todoElDia": ev.isAllDay,
+                    "calendario": ev.calendar?.title ?? "",
+                    "color": hex(ev.calendar?.cgColor),
+                ])
+                if lista.count >= 3000 { break }
+            }
+        }
+        return ["ok": true, "citas": lista]
+    }
+
+    private func hex(_ color: CGColor?) -> String {
+        guard let c = color, let n = NSColor(cgColor: c)?.usingColorSpace(.sRGB) else { return "" }
+        let canal = { (x: CGFloat) -> Int in max(0, min(255, Int((x * 255).rounded()))) }
+        return String(format: "#%02X%02X%02X", canal(n.redComponent), canal(n.greenComponent), canal(n.blueComponent))
+    }
+}
+
+/// Puente con la página: recibe {op, id, …} y contesta con window.Nativo.respuesta({id, ok, …}) (main/APP.md §13)
+final class Puente: NSObject, WKScriptMessageHandler {
+    weak var web: WKWebView?
+    let calendario = CalendarioMac()
+
+    func userContentController(_ controlador: WKUserContentController, didReceive mensaje: WKScriptMessage) {
+        guard let cuerpo = mensaje.body as? [String: Any], let op = cuerpo["op"] as? String else { return }
+        let id = (cuerpo["id"] as? NSNumber)?.intValue ?? 0
+        switch op {
+        case "estado":
+            contestar(id, calendario.estado())
+        case "permiso":
+            calendario.pedirPermiso {
+                DispatchQueue.main.async {
+                    self.calendario.renovar()
+                    self.contestar(id, self.calendario.estado())
+                }
+            }
+        case "publicar":
+            contestar(id, calendario.publicar(cuerpo))
+        case "citas":
+            contestar(id, calendario.citas(cuerpo))
+        case "ajustes":
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
+                _ = NSWorkspace.shared.open(url)
+            }
+            contestar(id, ["ok": true])
+        default:
+            contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
+        }
+    }
+
+    private func contestar(_ id: Int, _ datos: [String: Any]) {
+        var respuesta = datos
+        respuesta["id"] = id
+        guard JSONSerialization.isValidJSONObject(respuesta),
+              let json = try? JSONSerialization.data(withJSONObject: respuesta),
+              let texto = String(data: json, encoding: .utf8) else { return }
+        web?.evaluateJavaScript("window.Nativo && window.Nativo.respuesta(\(texto))", completionHandler: nil)
     }
 }
 
@@ -132,17 +479,21 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var ventana: NSWindow!
     var web: WKWebView!
     var esquema: Esquema!   // se guarda aquí para que viva tanto como la app
+    var puente: Puente!
 
     func applicationDidFinishLaunching(_ aviso: Notification) {
         let configuracion = WKWebViewConfiguration()
         esquema = Esquema(raiz: Delegado.carpetaTCEE())
         configuracion.setURLSchemeHandler(esquema, forURLScheme: "tcee")
+        puente = Puente()
+        configuracion.userContentController.add(puente, name: "tcee")
         configuracion.preferences.setValue(true, forKey: "developerExtrasEnabled")   // inspector: clic derecho › Inspeccionar
 
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracion)
         web.navigationDelegate = self
         web.setValue(false, forKey: "drawsBackground")   // sin destello blanco al abrir en modo oscuro
         if #available(macOS 13.3, *) { web.isInspectable = true }
+        puente.web = web
 
         ventana = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable],

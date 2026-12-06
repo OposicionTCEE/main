@@ -26,6 +26,10 @@
 	<string>12.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSCalendarsUsageDescription</key>
+	<string>TCEE pone tu plan de estudio en un calendario «TCEE» de iCloud y te enseña tus citas en su pantalla Calendario. No cambia tus otros calendarios.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>TCEE pone tu plan de estudio en un calendario «TCEE» de iCloud y te enseña tus citas en su pantalla Calendario. No cambia tus otros calendarios.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Oposición TCEE</string>
 	<key>TCEERaiz</key>
