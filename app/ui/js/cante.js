@@ -3,6 +3,8 @@
 // de muestra o audios adjuntos), marcar la exposición y los descartes en la línea del tiempo o seleccionando el texto, cambiar la
 // voz de unas palabras, corregir palabras, nombres de las voces, Guardar, Editar y Eliminar. Todo eso es DE PRUEBA: la app solo
 // lee y no guarda nada (aviso con «Deshacer»); grabar y transcribir de verdad siguen en VS Code.
+// Desde el 7/12/2026: la forma de onda en la línea del tiempo (la calcula la envoltura 0.6 con AVFoundation: op «onda» del puente)
+// y los trabajos en marcha, transcribir e identificar voces, también de prueba (trabajos.js: avance simulado; no cambian nada).
 // Mismas reglas que el panel (main/CANTE.md §5-8): duración real = exposición menos lo descartado; párrafos de un minuto, del
 // mismo tipo y de la misma voz; lo guardado (🔒) enseña solo la exposición. Las fichas son progreso/cantes/<id>.json y el audio
 // lo sirve la envoltura desde la carpeta de audios del cante (tcee://tcee/audio/<fichero>). Dirección: #cante?id=<id>
@@ -41,6 +43,10 @@ window.PantallaCante = (() => {
   // El reproductor vive fuera de la página, para que repintar no corte el audio
   const AUD = new Audio();
   AUD.preload = 'metadata';
+  // Forma de onda de cada audio (nombre del fichero → {estado: 'cargando'|'lista'|'vieja'|'error', onda, paso}): la calcula la
+  // envoltura (0.6) y se pide una vez por audio mientras la página siga abierta
+  const ondas = new Map();
+  const T = () => window.Trabajos || null;   // trabajos en marcha (trabajos.js), de prueba
 
   // ---------------------------------------------------------------- formato
   const dos = (n) => String(n).padStart(2, '0');
@@ -208,11 +214,14 @@ window.PantallaCante = (() => {
 
   function filaLista(x) {
     const pasado = x.objetivo && x.real > x.objetivo;
+    const tr = T() && T().de(x.id);
+    const enMarcha = !tr ? '' : tr.estado === 'en cola' ? '<span class="cante-estado en-marcha">en cola</span>'
+      : `<span class="cante-estado en-marcha">${tr.tipo === 'voces' ? 'voces' : 'transcribiendo'} <span data-trabajo-pct="${esc(x.id)}">${tr.pct} %</span></span>`;
     const marca = x.nuevo ? '<span class="cante-de-prueba" title="Cante de prueba: no se guarda">prueba</span>' : x.cambiado ? '<span class="cante-de-prueba" title="Con cambios de prueba: no se guardan">cambios</span>' : '';
     return `<li><a class="cante-fila${x.id === elegido ? ' elegida' : ''}" href="#cante?id=${encodeURIComponent(x.id)}" data-id="${esc(x.id)}"${x.id === elegido ? ' aria-current="true"' : ''}>
       <span class="cante-fila-cab"><b>${esc(x.codigo)}</b>${x.guardado ? '<span class="cante-candado" title="Guardado: solo se ve la exposición">🔒</span>' : ''}${marca}<span class="cante-fila-fecha">${esc(fechaCorta(x.fecha))}</span></span>
       <span class="cante-fila-titulo">${esc(x.titulo || '')}</span>
-      <span class="cante-fila-datos"><span class="${pasado ? 'pasado' : ''}" title="${x.marcado ? `Exposición; el audio dura ${esc(reloj(x.duracion))}` : 'Duración del audio'}">${esc(reloj(x.real))}${x.marcado ? ' ✂' : ''}</span>${x.objetivo ? `<span class="tenue">/ ${esc(reloj(x.objetivo))}</span>` : ''}${x.ppm ? `<span class="tenue">· ${x.ppm} pal./min</span>` : ''}${ESTADOS[x.estado] ? `<span class="cante-estado">${esc(ESTADOS[x.estado])}</span>` : ''}</span>
+      <span class="cante-fila-datos"><span class="${pasado ? 'pasado' : ''}" title="${x.marcado ? `Exposición; el audio dura ${esc(reloj(x.duracion))}` : 'Duración del audio'}">${esc(reloj(x.real))}${x.marcado ? ' ✂' : ''}</span>${x.objetivo ? `<span class="tenue">/ ${esc(reloj(x.objetivo))}</span>` : ''}${x.ppm ? `<span class="tenue">· ${x.ppm} pal./min</span>` : ''}${enMarcha || (ESTADOS[x.estado] ? `<span class="cante-estado">${esc(ESTADOS[x.estado])}</span>` : '')}</span>
     </a></li>`;
   }
 
@@ -288,18 +297,14 @@ window.PantallaCante = (() => {
         <h2 class="cante-det-titulo">${esc(f.titulo || '')}</h2>
         <p class="cante-det-fecha">${esc(fechaLarga(f.fecha).replace(/^./, (x) => x.toUpperCase()))}</p>
         <p class="cante-det-datos">${datos.join('<span class="sep">·</span>')}</p>
-        <p class="cante-acciones">${bloq ? '<button type="button" data-c="editar">Editar</button>'
-          : `<button type="button" class="primario" data-c="guardar" ${f.estado === 'transcrito' ? '' : 'disabled title="Se puede guardar cuando esté transcrito"'}>💾 Guardar</button>
-            ${f.estado === 'pendiente' || f.estado === 'error' ? '<button type="button" data-c="transcribir">Transcribir</button>' : ''}`}
-          <button type="button" class="peligro" data-c="eliminar">Eliminar</button></p>
+        <p class="cante-acciones">${accionesHTML(f, bloq)}</p>
         <div class="cante-confirmar"></div>
       </header>
       <div class="cante-fijo"><div class="cante-reproductor">${reproductor(f, c)}</div>${visibles.length && !bloq ? barraSeleccion(f) : ''}</div>
       <div class="cante-edicion">${edicion(f, c)}</div>
-      ${seccionVoces(f, bloq)}
-      ${f.estado === 'pendiente' ? '<p class="tenue cante-pendiente">Pendiente de transcribir. La transcripción se hace en VS Code (whisper, en el Mac): tarda unos minutos.</p>' : ''}
-      ${f.estado === 'error' ? `<p class="aviso">${esc(f.error || 'Error al transcribir.')} Se vuelve a intentar en VS Code.</p>` : ''}
-      ${visibles.length ? `${porFrase && !bloq ? '<p class="tenue cante-aviso-frase">Este cante se transcribió sin el instante de cada palabra: al seleccionar se marca la frase entera.</p>' : ''}
+      <div class="cante-voces-sitio">${seccionVoces(f, bloq)}</div>
+      <div class="cante-trabajo-sitio">${trabajoHTML(f)}</div>
+      ${visibles.length ? `${porFrase && !bloq ? `<p class="tenue cante-aviso-frase">${avisoFraseHTML(f)}</p>` : ''}
         <div class="cante-texto${bloq ? '' : ' editable'}">${visibles.map((p, i) => {
     const qx = quitarDe(p, i);
     // el tipo se dice al empezar cada tramo, no en cada párrafo (cuando hablan dos, los párrafos son cortos); donde empieza una
@@ -314,14 +319,98 @@ window.PantallaCante = (() => {
     principal.scrollTop = scroll;
     wActual = -1;
     pintarSeleccion();
+    dibujarOnda();
     actualizar();
   }
 
-  /** Voces: leyenda con el tiempo de cada una; sin guardar, los nombres se cambian ahí (de prueba) */
+  // ---- lo que depende de los trabajos en marcha (trabajos.js, de prueba): se repinta solo esto cuando empiezan o terminan
+  /** Los botones de arriba: Guardar (no mientras se transcribe), Transcribir (pendiente o con error) y Eliminar; guardado, Editar */
+  function accionesHTML(f, bloq) {
+    const tr = T() && T().de(f.id);
+    const transcribe = !!(tr && tr.tipo === 'transcribir');
+    if (bloq) return '<button type="button" data-c="editar">Editar</button><button type="button" class="peligro" data-c="eliminar">Eliminar</button>';
+    const motivo = f.estado !== 'transcrito' ? 'Se puede guardar cuando esté transcrito' : transcribe ? 'Se puede guardar cuando termine la transcripción' : '';
+    return `<button type="button" class="primario" data-c="guardar"${motivo ? ` disabled title="${motivo}"` : ''}>💾 Guardar</button>
+      ${(f.estado === 'pendiente' || f.estado === 'error') && !transcribe ? '<button type="button" data-c="transcribir">Transcribir</button>' : ''}
+      <button type="button" class="peligro" data-c="eliminar">Eliminar</button>`;
+  }
+
+  /** La transcripción en marcha o en cola (con su avance y Cancelar) o, si no, si está pendiente o falló */
+  function trabajoHTML(f) {
+    const tr = T() && T().de(f.id);
+    if (tr && tr.tipo === 'transcribir') {
+      const id = esc(f.id);
+      const despues = T().estado().cola.length - (tr.estado === 'en cola' ? 1 : 0);
+      const prueba = '<p class="cante-trabajo-prueba">De prueba: la app todavía no transcribe; así se verá mientras whisper trabaja en el Mac.</p>';
+      if (tr.estado === 'en cola') {
+        const n = tr.delante;
+        const cuando = tr.esperaVoces ? `termine la identificación de voces en marcha${n ? ` y ${n === 1 ? 'la transcripción' : `las ${n} transcripciones`} de delante` : ''}`
+          : n <= 1 ? 'termine la transcripción en marcha' : `terminen las ${n} transcripciones de delante`;
+        return `<section class="cante-trabajo" aria-label="En cola para transcribir"><p class="cante-trabajo-cab"><b>En cola para transcribir</b></p>
+          <p class="tenue">Se transcribe cuando ${cuando}.</p>
+          <p class="cante-botones"><button type="button" data-c="quitarCola">Quitar de la cola</button><span class="tenue">Queda pendiente y puedes transcribirlo más tarde.</span></p>${prueba}</section>`;
+      }
+      return `<section class="cante-trabajo" aria-label="Transcribiendo">
+        <p class="cante-trabajo-cab"><b>Transcribiendo…</b><span class="cante-trabajo-pct" data-trabajo-pct="${id}">${tr.pct} %</span></p>
+        <span class="cante-trabajo-barra"><span data-trabajo-barra="${id}" style="width:${tr.pct}%"></span></span>
+        <p class="tenue">Se hace en segundo plano: puedes seguir trabajando o cambiar de sección; te aviso al terminar.${despues > 0 ? ` Después: ${despues} más.` : ''}</p>
+        <p class="cante-botones"><button type="button" data-c="cancelar">Cancelar</button><span class="tenue">${despues > 0 ? 'Para esta y vacía la cola: los cantes quedan pendientes.' : 'El cante queda pendiente y puedes transcribirlo más tarde.'}</span></p>${prueba}</section>`;
+    }
+    if (f.estado === 'pendiente') return '<p class="tenue cante-pendiente">Pendiente de transcribir. Tarda unos minutos y el Mac trabaja a tope: mejor con el cargador puesto. En la app, <em>Transcribir</em> es de prueba (lo de verdad sigue en VS Code).</p>';
+    if (f.estado === 'error') return `<p class="aviso">${esc(f.error || 'Error al transcribir.')} Se vuelve a intentar en VS Code.</p>`;
+    return '';
+  }
+
+  /** Cantes transcritos sin el instante de cada palabra: se marca la frase entera; se pueden volver a transcribir con precisión */
+  function avisoFraseHTML(f) {
+    const tr = T() && T().de(f.id);
+    return `Este cante se transcribió sin el instante de cada palabra: al seleccionar se marca la frase entera.${tr && tr.tipo === 'transcribir' ? ''
+      : ' <button type="button" class="cante-enlace" data-c="retranscribir" title="Conserva los tramos; se pierden las correcciones del texto">Volver a transcribir con precisión por palabra</button>'}`;
+  }
+
+  /** Avisos de trabajos.js: al empezar o terminar algo se repinta lo que depende de ello; con el avance, solo porcentajes y barras */
+  function alCambiarTrabajos(ev) {
+    if (!principal || !principal.querySelector('.cante-cuerpo') || !T()) return;
+    if (ev.tipo === 'estado') {
+      pintarHistorial();
+      if (!ficha || !principal.querySelector('.cante-detalle .cante-det-cab')) return;
+      const bloq = !!ficha.guardado;
+      const a = principal.querySelector('.cante-acciones');
+      if (a) a.innerHTML = accionesHTML(ficha, bloq);
+      const s = principal.querySelector('.cante-trabajo-sitio');
+      if (s) s.innerHTML = trabajoHTML(ficha);
+      const v = principal.querySelector('.cante-voces-sitio');
+      // si se está escribiendo el nombre de una voz, no se le quita el cuadro de delante
+      if (v && !(document.activeElement && document.activeElement.tagName === 'INPUT' && v.contains(document.activeElement))) v.innerHTML = seccionVoces(ficha, bloq);
+      const fr = principal.querySelector('.cante-aviso-frase');
+      if (fr) fr.innerHTML = avisoFraseHTML(ficha);
+      return;
+    }
+    for (const el of principal.querySelectorAll('[data-trabajo-pct]')) { const tr = T().de(el.dataset.trabajoPct); if (tr) el.textContent = `${tr.pct} %`; }
+    for (const el of principal.querySelectorAll('[data-trabajo-barra]')) { const tr = T().de(el.dataset.trabajoBarra); if (tr) el.style.width = `${tr.pct}%`; }
+  }
+  if (T()) T().escuchar(alCambiarTrabajos);
+
+  /**
+   * Voces: leyenda con el tiempo de cada una; sin guardar, los nombres se cambian ahí (de prueba). Identificar voces (de prueba:
+   * trabajos.js) con el número de voces, como el panel; mientras tanto, su avance. No mientras se transcribe ni si hay otra en marcha.
+   */
   function seccionVoces(f, bloq) {
     if (f.estado !== 'transcrito') return '';
+    const tr = T() && T().de(f.id);
+    if (tr && tr.tipo === 'voces') {
+      const id = esc(f.id);
+      return `<section class="cante-trabajo" aria-label="Identificando voces">
+        <p class="cante-trabajo-cab"><b>👥 Identificando voces…</b><span class="cante-trabajo-pct" data-trabajo-pct="${id}">${tr.pct} %</span></p>
+        <span class="cante-trabajo-barra"><span data-trabajo-barra="${id}" style="width:${tr.pct}%"></span></span>
+        <p class="tenue">Tarda unos minutos y el Mac trabaja a tope; puedes seguir con otra cosa: te aviso al terminar.</p>
+        <p class="cante-trabajo-prueba">De prueba: la app todavía no identifica voces; así se verá mientras lo hace el Mac.</p></section>`;
+    }
+    const e = T() ? T().estado() : null;
+    const ocupado = !e ? '' : e.identificando ? 'Hay otra identificación de voces en marcha.' : e.transcribiendo ? 'Espera a que termine la transcripción en marcha.' : '';
+    const boton = (texto, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-c="voces"${ocupado ? ` disabled title="${esc(ocupado)}"` : ''}>${texto}</button>`;
     if (!f.voces) {
-      return bloq ? '' : `<p class="cante-voces"><button type="button" data-c="voces">👥 Identificar voces</button><span class="tenue">Distingue quién habla en cada momento (tú, la preparadora…).</span></p>`;
+      return bloq ? '' : `<p class="cante-voces">${boton('👥 Identificar voces')}${selectorVoces()}<span class="tenue">Distingue quién habla en cada momento (tú, la preparadora…). Va mejor con voces claras que no se pisen; si sabes cuántas hay, elígelo.</span></p>`;
     }
     const tiempo = {};
     for (const [a, b, h] of f.voces.tramos || []) tiempo[h] = (tiempo[h] || 0) + (b - a);
@@ -329,8 +418,11 @@ window.PantallaCante = (() => {
     return `<p class="cante-voces">${hs.map((h) => (bloq
       ? `<span class="cante-voz-ley"><i class="cante-punto v${h % 6}"></i>${esc(nombreVoz(f, h))} <span class="tenue">${esc(reloj(tiempo[h] || 0))}</span></span>`
       : `<span class="cante-voz-ley"><i class="cante-punto v${h % 6}"></i><input type="text" class="cante-voz-nombre" data-voz="${h}" value="${esc(nombreVoz(f, h))}" size="${Math.max(6, nombreVoz(f, h).length + 1)}" aria-label="Nombre de la voz ${h + 1}" title="Cambiar el nombre de esta voz"> <span class="tenue">${esc(reloj(tiempo[h] || 0))}</span></span>`)).join('')}
-      ${bloq ? '' : '<button type="button" class="cante-enlace" data-c="voces">Volver a identificar</button>'}</p>`;
+      ${bloq ? '' : `<span class="cante-voces-otra">${boton('Volver a identificar', 'cante-enlace')}${selectorVoces()}</span>`}</p>`;
   }
+  /** Cuántas voces hay en la grabación (como el panel): automático, 2, 3 o 4; se recuerda */
+  const selectorVoces = () => `<select class="cante-nvoces" aria-label="Cuántas voces hay en la grabación" title="Cuántas voces hay en la grabación (si lo sabes, mejor)">${[[0, 'Nº de voces: automático'], [2, '2 voces'], [3, '3 voces'], [4, '4 voces']]
+    .map(([v, t]) => `<option value="${v}"${(Number(guardado().leer('canteNVoces', 0)) || 0) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
 
   /** Barra de la selección del texto: dos renglones de alto fijo (que el texto no se mueva bajo el ratón al seleccionar) */
   function barraSeleccion(f) {
@@ -360,6 +452,12 @@ window.PantallaCante = (() => {
     const bloq = !!f.guardado;
     const e = c.t.exposicion;
     const enCurso = descIni != null ? [[Math.min(descIni, AUD.currentTime || 0), Math.max(descIni, AUD.currentTime || 0)]] : [];
+    // la forma de onda: su sitio se reserva desde el principio (que la página no se mueva cuando llegue)
+    const on = ondaDe(f);
+    const nota = !on || on.estado === 'lista' ? ''
+      : on.estado === 'cargando' ? '<span class="cante-onda-nota espera">Leyendo el audio para dibujar la forma de onda…</span>'
+        : on.estado === 'vieja' ? '<span class="cante-onda-nota">Para ver la forma de onda hay que actualizar la app: en VS Code, tarea «Instalar o actualizar la app TCEE».</span>'
+          : `<span class="cante-onda-nota" title="${esc(on.error || '')}">No se ha podido dibujar la forma de onda de este audio.</span>`;
     return `<div class="cante-mandos">
         <button type="button" class="cante-play" data-r="play" aria-label="${AUD.paused ? 'Escuchar' : 'Pausa'}" title="Escuchar o pausa (espacio)">${AUD.paused ? ICONO_PLAY : ICONO_PAUSA}</button>
         <span class="cante-pos"><span class="cante-ahora">${esc(reloj(AUD.currentTime || 0))}</span> / ${esc(reloj(dur))}</span>
@@ -367,8 +465,8 @@ window.PantallaCante = (() => {
         <span class="cante-vel" role="group" aria-label="Velocidad">${VELOCIDADES.map((v) => `<button type="button" data-vel="${v}" aria-pressed="${v === vel}">${String(v).replace('.', ',')}×</button>`).join('')}</span>
         ${audio.estado === 'cargando' ? '<span class="tenue cante-cargando">preparando el audio…</span>' : ''}
       </div>
-      <div class="cante-linea${e && !bloq ? ' con-bordes' : ''}" role="slider" tabindex="0" aria-label="Posición en el audio" aria-valuemin="0" aria-valuemax="${Math.round(dur)}" aria-valuenow="${Math.round(AUD.currentTime || 0)}">
-        <span class="cante-pista">${c.marcado ? `${tramo(c.exposicion, 'expo')}${tramo(c.complementario, 'comp')}${tramo(c.descartar, 'desc')}` : tramo([[0, dur]], 'expo')}${tramo(enCurso, 'desc en-curso')}</span>
+      <div class="cante-linea${e && !bloq ? ' con-bordes' : ''}${on ? ' con-onda' : ''}" role="slider" tabindex="0" aria-label="Posición en el audio" aria-valuemin="0" aria-valuemax="${Math.round(dur)}" aria-valuenow="${Math.round(AUD.currentTime || 0)}">
+        <span class="cante-pista">${c.marcado ? `${tramo(c.exposicion, 'expo')}${tramo(c.complementario, 'comp')}${tramo(c.descartar, 'desc')}` : tramo([[0, dur]], 'expo')}${on ? '<canvas class="cante-onda" aria-hidden="true"></canvas>' : ''}${tramo(enCurso, 'desc en-curso')}</span>${nota}
         ${f.voces && (f.voces.tramos || []).length ? `<span class="cante-pista-voces">${f.voces.tramos.map(([a, b, h]) => `<span class="cante-tramo v${h % 6}" style="left:${pct(a)};width:${pct(b - a)}"></span>`).join('')}</span>` : ''}
         ${e && !bloq ? `<span class="cante-borde" data-borde="ini" style="left:${pct(e[0])}" title="Arrastra para mover el inicio de la exposición"></span><span class="cante-borde" data-borde="fin" style="left:${pct(e[1])}" title="Arrastra para mover el fin de la exposición"></span>` : ''}
         <span class="cante-cabezal" style="left:${pct(AUD.currentTime || 0)}"></span>
@@ -590,8 +688,24 @@ window.PantallaCante = (() => {
     if (!ficha) return;
     if (a === 'guardar') { ficha.guardado = new Date().toISOString(); selK = null; descIni = null; cambiado(); avisar('Cante guardado (de prueba): ahora solo se ve la exposición.'); return; }
     if (a === 'editar') { delete ficha.guardado; cambiado(); return; }
-    if (a === 'transcribir') { avisar('La transcripción se hace en VS Code (whisper, en el Mac): la app todavía no transcribe.'); return; }
-    if (a === 'voces') { avisar('Identificar voces se hace en VS Code (en el Mac): la app todavía no lo hace.'); return; }
+    // transcribir e identificar voces: de prueba (trabajos.js), con las reglas del panel
+    const sinAudio = audio && audio.id === ficha.id && /^(falta|icloud|error|sin-ruta)$/.test(audio.estado);
+    if (a === 'transcribir' || a === 'retranscribir') {
+      if (!T()) { avisar('La transcripción se hace en VS Code (whisper, en el Mac): la app todavía no transcribe.'); return; }
+      if (a === 'retranscribir' && sinAudio) { avisar('El audio de este cante no está en este Mac: sin él no se puede volver a transcribir.'); return; }
+      T().transcribir({ id: ficha.id, codigo: ficha.codigo, duracion: ficha.duracion });
+      return;
+    }
+    if (a === 'voces') {
+      if (!T()) { avisar('Identificar voces se hace en VS Code (en el Mac): la app todavía no lo hace.'); return; }
+      if (sinAudio) { avisar('El audio de este cante no está en este Mac: sin él no se pueden identificar las voces.'); return; }
+      const sel = principal.querySelector('.cante-nvoces');
+      const r = T().identificar({ id: ficha.id, codigo: ficha.codigo, duracion: ficha.duracion, n: sel ? Number(sel.value) || 0 : Number(guardado().leer('canteNVoces', 0)) || 0 });
+      if (!r.ok) avisar(r.error);
+      return;
+    }
+    if (a === 'cancelar') { if (T()) T().cancelar(); return; }
+    if (a === 'quitarCola') { if (T()) { T().quitar(ficha.id); avisar(`El cante de ${ficha.codigo} sale de la cola: queda pendiente.`); } return; }
     if (a === 'deshacer') {
       const id = ficha.id;
       if (originales.has(id)) {
@@ -615,6 +729,7 @@ window.PantallaCante = (() => {
   }
 
   function quitarDeLaLista(id) {
+    if (T()) T().quitar(id);   // si se estaba transcribiendo o identificando sus voces (de prueba), se para
     if (originales.has(id)) eliminados.add(id);
     else {
       const f = prueba.get(id);
@@ -857,6 +972,7 @@ window.PantallaCante = (() => {
     }
     audio.url = `/audio/${encodeURIComponent(encontrado)}`;
     audio.nombre = encontrado;
+    pedirOnda(encontrado);
     AUD.src = audio.url;
     AUD.playbackRate = guardado().leer('canteVelocidad', 1) || 1;
     audio.estado = 'listo';
@@ -905,7 +1021,73 @@ window.PantallaCante = (() => {
     r.innerHTML = reproductor(ficha, c);
     const ed = principal.querySelector('.cante-edicion');
     if (ed) ed.innerHTML = edicion(ficha, c);
+    dibujarOnda();
     actualizar();
+  }
+
+  // ---------------------------------------------------------------- forma de onda (main/APP.md §12)
+  const hayPuente = () => !!(window.Nativo && window.Nativo.disponible());
+
+  /**
+   * La onda del cante a la vista, si se espera: con la envoltura (fuera de la app no hay quien la calcule) y con el audio de la
+   * carpeta de los cantes (no los de prueba). Mientras se busca el audio o llega la onda, {estado: 'cargando'}. Si no, null.
+   */
+  function ondaDe(f) {
+    if (!hayPuente() || !audio || audio.id !== f.id || !(audio.estado === 'listo' || audio.estado === 'cargando')) return null;
+    if (prueba.has(f.id) && !originales.has(f.id)) return null;
+    return (audio.nombre && ondas.get(audio.nombre)) || { estado: 'cargando' };
+  }
+
+  /** Pide la onda de un audio a la envoltura (una vez; si falló, otra vez al volver a abrirlo) y la dibuja al llegar */
+  function pedirOnda(nombre) {
+    if (!nombre || !hayPuente()) return;
+    const antes = ondas.get(nombre);
+    if (antes && antes.estado !== 'error') return;
+    const o = { estado: 'cargando' };
+    ondas.set(nombre, o);
+    window.Nativo.pedir('onda', { fichero: nombre }, 180000)
+      .then((r) => {
+        o.onda = Array.isArray(r.onda) ? r.onda : [];
+        o.paso = Number(r.paso) || 0.1;
+        o.estado = o.onda.length ? 'lista' : 'error';
+        if (!o.onda.length) o.error = 'El audio no tiene sonido.';
+      })
+      .catch((e) => { o.estado = e && e.codigo === 'op' ? 'vieja' : 'error'; o.error = (e && e.message) || ''; })
+      .then(() => { if (audio && audio.nombre === nombre) repintarReproductor(); });
+  }
+
+  /**
+   * Dibuja la onda en su lienzo: barras de 2 px con 1 px de hueco; cada una, el sonido más alto de su trozo de tiempo, del color
+   * del tramo en que cae (exposición, material complementario o descartado). Se dibuja de nuevo al repintar el reproductor, al
+   * cambiar los tramos, al cambiar el ancho y al pasar a modo claro u oscuro.
+   */
+  function dibujarOnda() {
+    const cv = principal && principal.querySelector('canvas.cante-onda');
+    if (!cv || !ficha) return;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const on = ondaDe(ficha);
+    if (!on || on.estado !== 'lista') return;
+    const css = getComputedStyle(cv);
+    const color = { exposicion: css.getPropertyValue('--t-expo').trim(), complementario: css.getPropertyValue('--t-comp').trim(), descartado: css.getPropertyValue('--t-desc').trim() };
+    const c = calcular(ficha);
+    const dur = Number(ficha.duracion) || 1, o = on.onda, paso = on.paso, fin = o.length * paso;
+    const ANCHO = 2, PASO = 3, mitad = h / 2, alto = h / 2 - 3;
+    for (let x = 0; x + ANCHO <= w; x += PASO) {
+      const t0 = (x / w) * dur, t1 = ((x + PASO) / w) * dur;
+      if (t0 >= fin) break;   // el audio acaba antes que la línea
+      const i0 = Math.floor(t0 / paso), i1 = Math.max(i0 + 1, Math.ceil(t1 / paso));
+      let m = 0;
+      for (let i = i0; i < i1 && i < o.length; i++) if (o[i] > m) m = o[i];
+      const a = Math.max(1, (m / 100) * alto);
+      g.fillStyle = color[tipoEn(c, (t0 + t1) / 2)] || color.exposicion;
+      g.fillRect(x, mitad - a, ANCHO, a * 2);
+    }
   }
 
   function irA(t, tocar) {
@@ -984,6 +1166,8 @@ window.PantallaCante = (() => {
   function conectar() {
     if (conectado === principal) return;
     conectado = principal;
+    // la onda se vuelve a dibujar al cambiar el ancho (la ventana, o el menú al plegarse o desplegarse)
+    if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(dibujarOnda)).observe(principal);
     principal.addEventListener('click', (ev) => {
       if (!principal.querySelector('.cante')) return;
       const t = ev.target;
@@ -1058,6 +1242,7 @@ window.PantallaCante = (() => {
       if (!principal.querySelector('.cante')) return;
       const t = ev.target;
       if (t.id === 'c-ficheros') { ficherosElegidos(t); return; }
+      if (t.classList.contains('cante-nvoces')) { guardado().poner('canteNVoces', Number(t.value) || 0); return; }
       if (t.id === 'c-fecha' && adj) { adj.fecha = t.value; return; }
       if ((t.id === 'c-tema' || t.id === 'c-obj') && principal.querySelector('.cante-nuevo')) { preferenciasForm(); return; }
       if (t.dataset && t.dataset.voz != null && ficha && ficha.voces) {
@@ -1127,6 +1312,10 @@ window.PantallaCante = (() => {
     if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { irA((AUD.currentTime || 0) + (ev.key === 'ArrowLeft' ? -2 : 2) * (ev.shiftKey ? 5 : 1), false); return true; }
     return false;
   }
+
+  // La onda toma los colores del modo claro u oscuro: al cambiar de modo, se vuelve a dibujar
+  const oscuro = matchMedia('(prefers-color-scheme: dark)');
+  if (oscuro.addEventListener) oscuro.addEventListener('change', () => dibujarOnda()); else if (oscuro.addListener) oscuro.addListener(() => dibujarOnda());
 
   // Al salir de la sección el audio se para (no se oye nada sin ver de dónde sale); la grabación de muestra sigue su reloj
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#cante')) AUD.pause(); });

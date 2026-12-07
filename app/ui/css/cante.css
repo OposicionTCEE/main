@@ -125,6 +125,36 @@
   pointer-events: none;
 }
 .cante-globo[hidden] { display: none; }
+/* con la forma de onda (la calcula la envoltura 0.6): la pista crece y la onda va encima, con barras del color de su tramo; los
+   tramos quedan de fondo, más suaves. El alto se reserva desde el principio, aunque la onda tarde en llegar o no llegue */
+.cante-linea.con-onda { height: 54px; }
+.cante-linea.con-onda .cante-pista { height: 42px; border-radius: 5px; }
+.cante-linea.con-onda .cante-pista-voces { top: 46px; }
+.cante-linea.con-onda .cante-tramo.expo { opacity: 0.16; }
+.cante-linea.con-onda .cante-tramo.comp { opacity: 0.2; }
+.cante-linea.con-onda .cante-tramo.desc { opacity: 0.45; }
+.cante-linea.con-onda .cante-borde { height: 50px; }
+.cante-onda { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.cante-onda-nota {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--gris);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+/* «Leyendo el audio…» solo si tarda: aparece a los 0,6 s */
+.cante-onda-nota.espera { opacity: 0; animation: cante-aparecer 200ms ease 600ms forwards; }
+@keyframes cante-aparecer { to { opacity: 1; } }
 .cante-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; }
 .cante-leyenda [class^="l-"]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 .l-expo::before { background: var(--t-expo); opacity: 0.6; }
@@ -288,6 +318,24 @@
 .cante-descartes { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .cante-descartes li { margin: 1px 0; }
 .cante-pendiente { margin: 14px 0 0; }
+
+/* trabajos en marcha (de prueba, trabajos.js): transcribir e identificar voces, con su avance; en el historial, su etiqueta */
+.cante-trabajo { max-width: 640px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 10px; }
+.cante-trabajo-cab { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.cante-trabajo-cab b { font-weight: 600; }
+.cante-trabajo-pct { margin-left: auto; color: var(--gris); font-variant-numeric: tabular-nums; }
+.cante-trabajo-barra { display: block; height: 4px; margin: 9px 0 0; overflow: hidden; border-radius: 2px; background: var(--realce); }
+.cante-trabajo-barra > span { display: block; height: 100%; border-radius: 2px; background: var(--acento); transition: width 250ms linear; }
+.cante-trabajo > p:not(.cante-trabajo-cab) { margin: 8px 0 0; font-size: 12.5px; }
+.cante-trabajo .cante-botones { margin-top: 10px; }
+.cante-trabajo-prueba { display: flex; align-items: center; gap: 7px; color: var(--gris); }
+.cante-trabajo .cante-trabajo-prueba { font-size: 11.5px; }
+.cante-trabajo-prueba::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--acento); }
+.cante-estado.en-marcha { background: none; box-shadow: inset 0 0 0 1px var(--acento); color: var(--acento); font-variant-numeric: tabular-nums; }
+.cante-nvoces { padding: 2px 4px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--tinta); font: inherit; font-size: 12px; }
+.cante-voces-otra { display: inline-flex; align-items: center; gap: 8px; }
+.cante-aviso-frase .cante-enlace { margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .cante-trabajo-barra > span { transition: none; } }
 
 /* barra de la selección: dos renglones de alto fijo */
 .cante-seltxt { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linea); }

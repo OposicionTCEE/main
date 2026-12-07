@@ -31,7 +31,7 @@ Arquitectura del prototipo 0.1:
 
 | Fichero | Qué hace |
 |---|---|
-| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3; *TCEE › Ajustes…* ⌘,, desde la 0.4), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13; `GitMac`: git, §15; `CuentaGitHub`: la cuenta de GitHub, desde la 0.5, §15). |
+| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3; *TCEE › Ajustes…* ⌘,, desde la 0.4), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13; `GitMac`: git, §15; `CuentaGitHub`: la cuenta de GitHub, desde la 0.5, §15; `OndaAudio`: la forma de onda de un audio del cante, desde la 0.6, §12). |
 | `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). Lleva los textos del permiso del Calendario (`NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription`). |
 | `app/mac/icono.svg`, `app/mac/TCEE.iconset/` | Icono (libros en un estante con los colores de los bloques) y sus tamaños. |
 | `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: menú de secciones (plegable) y zona principal; estilo; carrusel de ⌃Tab (§6). |
@@ -46,14 +46,15 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/nativo.js` | El lado de la página del puente con la envoltura: `Nativo.pedir(op, datos)` y `Nativo.respuesta` (§13). |
 | `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): admiten `require('./otro')` y, si quien los carga se los da, `fs` y `path` (Idiomas da a `idiomasPanel.js` un `fs` de solo lectura en memoria, §14). |
 | `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario: verlo y su enlace con iCloud (§11 y §13). |
-| `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes y, de prueba (sin guardar), el resto del gadget del panel (§12). |
+| `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes, con la forma de onda (0.6), y, de prueba (sin guardar), el resto del gadget del panel (§12). |
+| `app/ui/js/trabajos.js`, `app/ui/css/trabajos.css` | Trabajos en marcha (transcribir, identificar voces): reglas del panel, avance en el menú lateral (y en el botón del menú oculto) y aviso al terminar; de prueba, con el avance simulado (§12). |
 | `app/ui/js/test.js`, `app/ui/css/test.css` | Pantalla Test: el banco de preguntas, pruebas de los cuatro tipos con su corrección, tu progreso y la revisión; de prueba, sin guardar lo respondido (§18). |
 | `app/ui/js/idiomas.js`, `app/ui/css/idiomas.css` | Pantalla Idiomas: la academia de idiomas del panel (inicio, fichas, práctica, clases y biblioteca de textos), de prueba (§14). Sus partes: `idiomasPersonal.js` (subrayados y notas, Mi diccionario y el cajón del diccionario, Libreta, Ajustes), `idiomasVerbos.js` (Practica los verbos) e `idiomasExpresion.js` (Expresión escrita, oral y Examen). |
-| `app/ui/js/app.js` | Menú de secciones (plegable con ⌥S; recuerda la última dirección de cada sección; abajo, el punto de GitHub), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa (no con los Ajustes abiertos) y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
+| `app/ui/js/app.js` | Menú de secciones (plegable con ⌥S; recuerda la última dirección de cada sección; abajo, el punto de GitHub y, encima, los trabajos en marcha), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa (no con los Ajustes abiertos) y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
 | `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya (§16). |
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -97,6 +98,8 @@ Swift, §13), nunca por este esquema: el Calendario del Mac (§13) y git (§15).
   `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.
   Prueba del script con herramientas simuladas (cinco casos, en Linux): se hizo el 6/12/2026 al escribir los arreglos.
 - **Cambios en `app/ui/`**: no hace falta reinstalar; basta con reabrir la app o pulsar ⌘R (*Visualización › Recargar*).
+- **0.6.0 (7/12/2026)** cambió `app/mac/` (la forma de onda del cante, §12): hay que reinstalar una vez. Con una app anterior, la línea
+  del tiempo del Cante dice que hay que actualizarla y lo demás funciona igual. Solo lee los audios (AVFoundation).
 - **0.5.0 (7/12/2026)** cambió `app/mac/` (la cuenta de GitHub vinculada desde la app, §15): hay que reinstalar una vez. Con una app
   anterior, Ajustes › General pide reinstalar y git sigue con lo que tenga el Mac. [Seguro] Con la firma local, tras cada reinstalación
   macOS pregunta una vez si TCEE puede usar «TCEE GitHub» del llavero: *Permitir siempre* (con la contraseña del Mac, que pone el
@@ -324,6 +327,16 @@ intervención y el nombre de una voz, corregir una palabra con doble clic, *Guar
 de muestra (cronómetro, objetivo, *Terminar*; en oscuro, *Descartar*).
 Chromium no lee AAC: en la carpeta de prueba la ficha apunta a un `.wav` de 90 s. Las fichas de prueba son copias de las reales y no
 se guardan en ningún repositorio.
+`node main/app/pruebas/ver_cante_onda.js <carpeta TCEE> <carpeta de capturas>` (7/12/2026): la forma de onda y los trabajos en
+marcha. Fabrica con ffmpeg un audio de prueba tan largo como el cante 3.B.19 (una hora de ruido que sube y baja como una voz, con
+pausas; en `<capturas>/audios`) e imita la envoltura en la página: `onda` va a `POST /onda` del servidor (con ffmpeg, como el panel).
+Comprueba: el sitio de la onda se reserva antes de que llegue (la página no se mueve) y se pide una vez; la onda cubre todo el audio
+y cada barra lleva el color de su tramo, también tras marcar la exposición con los botones; con el menú oculto se dibuja a la nueva
+medida; con una app anterior a la 0.6, el aviso de actualizarla; sin envoltura, la línea de siempre. Y los trabajos (más deprisa:
+`TCEE_PRUEBA_RAPIDEZ`): identificar voces con 2 voces (se recuerda) y su avance en el detalle, el historial y el menú; un cante de
+prueba mandado a transcribir espera en cola (*+1 en cola*) y empieza solo al terminar las voces, con aviso y *Ver*; no se
+identifican voces mientras se transcribe; fuera del Cante sigue en el menú y, con el menú oculto, en la barrita; *Ver* lleva al
+cante, que sigue pendiente; *Cancelar*.
 `node main/app/pruebas/ver_idiomas.js <carpeta TCEE> <carpeta de capturas>`: Idiomas con el paquete (`idiomas`, el repositorio público) y
 un perfil (`idiomas-<nombre>`, copia del de prueba del usuario, que no se guarda en ningún repositorio): inicio en la lengua del perfil
 (interfaz en inglés), francés (interfaz y dirección), bloque y nivel (botón y ←), una ficha (secciones, botón ES), practicarla (fallo
@@ -370,9 +383,10 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
 - Editor: lo que diga el usuario al probar la v0.6 y después la primera escritura: guardado, autoría (`AUTORIA.md`) y fusión (`EDICION_SIMULTANEA.md`) hechos en código nativo, y *Revisar* sincronizado.
 - Calendario: lo que diga al verlo y al probar el enlace con iCloud; crear calendarios y los ajustes del día a día (librar, mover el
   cante, traer temas…) cuando la app guarde (las mismas funciones de `calendario.js`, que ya carga).
-- Cante: la forma de onda (la hace el panel con ffmpeg; en la app, con AVFoundation en la envoltura); lo de prueba (v0.2) pasa a
-  guardarse cuando la app guarde; grabar (micrófono: `NSMicrophoneUsageDescription` y AVFoundation), juntar audios y transcribir en
-  la app es lo último (necesita ffmpeg y whisper.cpp desde Swift).
+- Cante: lo de prueba (v0.2) pasa a guardarse cuando la app guarde; grabar (micrófono: `NSMicrophoneUsageDescription` y
+  AVFoundation), juntar audios, transcribir e identificar voces de verdad en la app es lo último (necesita ffmpeg, whisper.cpp y
+  sherpa-onnx desde Swift; los trabajos en marcha ya tienen su sitio y sus reglas: `trabajos.js`, §12). La forma de onda ya la
+  calcula la envoltura (0.6, AVFoundation).
 - Idiomas: lo que diga el usuario al verla. Desde la v0.2 está todo lo del panel, de prueba, salvo lo que necesita la envoltura o
   las herramientas del Mac: grabar (el oral, el examen y las clases, con el micrófono, como en el Cante), transcribir (whisper),
   corregir solo (LanguageTool y el modelo local), la voz neuronal (Piper) y crear o eliminar perfiles y clases. Cuando la app guarde:
@@ -398,7 +412,8 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
     (Nueva nota ya está en la barra del editor).
   - ~~Calendario: crear un calendario, librar días, estudiar el día libre, mover el cante, traer y mover temas~~ (hechos el
     7/12/2026, de prueba: §11, «Cambios de prueba»).
-  - Cante: la forma de onda y los trabajos en marcha (transcribir, identificar voces) con su progreso, en la cabecera.
+  - ~~Cante: la forma de onda y los trabajos en marcha (transcribir, identificar voces) con su progreso, en la cabecera~~ (hechos
+    el 7/12/2026: la onda, de verdad, con la envoltura 0.6; los trabajos, de prueba, en el menú lateral: §12).
   - Idiomas: grabar (oral, examen, clases), transcribir y corregir solo, como vista previa; crear y eliminar perfiles y clases.
   - Ajustes del panel que aún no tienen sitio: dónde se abre Claude, autoría automática, fusión al guardar, preámbulo plegado al
     abrir y qué acciones se ven (tienen sentido cuando la app guarde).
@@ -465,7 +480,7 @@ que la pestaña Calendario del Panel Oposición porque usa su misma lógica y su
     necesita los minutos que faltan de los temas del calendario.
   - Prueba: `ver_calendario_cambios.js` (§9).
 
-## 12. Cante (v0.1: ver y escuchar; v0.2: el resto del gadget, de prueba)
+## 12. Cante (v0.1: ver y escuchar; v0.2: el resto del gadget, de prueba; 7/12/2026: forma de onda y trabajos en marcha)
 
 La tercera pantalla migrada (6/12/2026; el usuario eligió «ver y escuchar»: grabar, adjuntar, transcribir, marcar tramos, voces y
 guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`CANTE.md` §5-8), copiadas de `media/cante.js`
@@ -489,7 +504,7 @@ guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`
   sincronizan por GitHub) y el texto se puede leer igual; si iCloud lo está bajando, vuelve a probar cada 4 s (hasta 20 veces); con
   una app anterior a la 0.2, pide reinstalarla. Si WebKit no pudiera reproducirlo desde la envoltura, se trae entero y se reproduce
   desde la memoria. El reproductor vive fuera de la página (repintar no corta el audio) y se para al salir de la sección.
-- Sin forma de onda: la hace el panel con ffmpeg (que la app no tiene); queda en §10.
+- La forma de onda, en la línea del tiempo: desde la envoltura 0.6 (ver «Forma de onda», al final de este apartado).
 - Dirección: `#cante?id=2026-12-04_1107_3.A.39`. Medido en Chromium con tres cantes reales: ~0,4 s en abrirse.
 - **Sin saltos** (7/12/2026, lo señaló el usuario: al pulsar un cante, la pestaña se deslizaba hacia abajo y escondía el título y el
   botón): elegir un cante no mueve la página; solo con la ventana estrecha (≤ 980 px, el cante debajo de la lista) se lleva el cante
@@ -518,14 +533,46 @@ uno creado aquí, «prueba» (y *Quitarlo*). Lo que vuelve a quedar igual que en
   (vacío la borra; si aparece más veces, *Cambiar también las otras N apariciones*; Intro cambia, Esc cancela); en los cantes
   transcritos sin el instante de cada palabra, la frase entera. Donde empieza una marca, su etiqueta lleva un ✕ para quitarla.
 - **Voces**: la etiqueta de cada intervención abre la lista de voces (con *Otra voz*) para esa intervención entera; los nombres se
-  cambian en la leyenda. *Identificar voces* y *Transcribir* dicen que siguen en VS Code.
+  cambian en la leyenda. *Identificar voces* y *Transcribir*, de prueba desde el 7/12/2026 (ver «Trabajos en marcha», abajo).
 - **Eliminar** pide confirmación en la página y deja *Deshacer* en un aviso abajo (el de la carpeta no se toca).
 - Las reglas de los tramos y las voces son las del panel (`normalizar`, `asignarVoz`…, `CANTE.md` §5-8); el formulario guarda en
   `App.guardado` el tema y el objetivo (`canteNuevo`).
 
+**Forma de onda (7/12/2026; la calcula la envoltura 0.6).** Como la del panel (`CANTE.md` §6): el sonido más alto de cada 0,1 s,
+de 0 a 100 (100 = el más alto del audio). La página la pide por el puente (op `onda`, `{fichero}` → `{onda, paso: 0.1}`) para el audio
+que suena, solo si es de la carpeta de los cantes (los de prueba no la tienen), una vez por audio mientras la página siga abierta; la
+envoltura (clase `OndaAudio`) lee el audio con AVFoundation a trozos de 10 s (sin cargarlo entero; con dos canales, el más alto) y
+guarda lo calculado mientras la app siga abierta, por ruta, tamaño y fecha. El panel lo hace con ffmpeg (mono a 8 kHz): las dos
+ondas se parecen pero no son idénticas.
+- Se dibuja en un lienzo dentro de la pista: barras de 2 px con 1 px de hueco, cada una del color del tramo en que cae (exposición
+  verde, material complementario ámbar, descartado gris), sobre los tramos de siempre, más suaves. Se vuelve a dibujar al cambiar los
+  tramos (también mientras se arrastra un borde), el ancho (ventana, menú) o el modo claro u oscuro.
+- La pista crece de 18 a 42 px (la línea, de 30 a 54) y **el sitio se reserva desde que se abre el cante**, aunque la onda tarde o no
+  llegue: la página no se mueve. Si tarda más de 0,6 s, «Leyendo el audio para dibujar la forma de onda…».
+- Con una app anterior a la 0.6, en la pista: hay que actualizarla (tarea *Instalar o actualizar la app TCEE*). Si el audio no se
+  puede leer, lo dice. Fuera de la app (pruebas, navegador), la línea de siempre, sin onda.
+
+**Trabajos en marcha (7/12/2026, de prueba: `trabajos.js`).** Transcribir e identificar voces, con las reglas del panel
+(`CANTE.md` §8 y §10, `extension/cante.js`): una transcripción cada vez y las demás en cola; una identificación de voces cada vez;
+mientras se identifican voces, la transcripción espera; mientras se transcribe, no se identifican voces (el botón, apagado, dice
+por qué); *Cancelar* para la transcripción en curso y vacía la cola; eliminar un cante lo quita de la cola o para lo suyo. **La app
+todavía no lanza whisper ni la identificación de voces**: el avance se simula (12 a 40 s la transcripción y 8 a 25 s las voces,
+según lo que dura el audio) y al terminar no cambia nada (el aviso lo dice).
+- **En el Cante**: *Transcribir* (pendiente o con error) y *Volver a transcribir con precisión por palabra* (los transcritos sin el
+  instante de cada palabra) abren la tarjeta del avance (*Transcribiendo… N %*, barra, *Después: N más*, *Cancelar*) o la de la cola
+  (*En cola para transcribir*, por qué espera, *Quitar de la cola*); *Identificar voces* y *Volver a identificar* llevan al lado el
+  número de voces (automático, 2, 3 o 4; se recuerda en `canteNVoces`, como el panel) y, mientras, *Identificando voces… N %*.
+  *Guardar* espera a que termine la transcripción. En el historial, la etiqueta *transcribiendo N %*, *en cola* o *voces N %*.
+- **En todas las secciones**: en el menú lateral, encima de GitHub, una tarjeta con un anillo de avance, qué se hace, el tema y el
+  porcentaje, y *+N en cola* (pulsarla abre ese cante); con el menú oculto, una barrita en el botón del menú. Al terminar o
+  cancelar, un aviso abajo a la derecha (los de cada pantalla van abajo en el centro), con *Ver* si ese cante no está a la vista;
+  se va solo a los 10 s.
+- Solo cambian los trozos que dependen de los trabajos (botones, tarjeta, voces, aviso de las frases y la lista): el texto, la
+  selección y lo que se esté escribiendo no se tocan. Las pruebas aceleran el avance con `window.TCEE_PRUEBA_RAPIDEZ`.
+
 ## 13. Puente con macOS: el Calendario y iCloud (v0.2)
 
-(Desde la 0.4, el mismo puente lleva también git: §15.)
+(Desde la 0.4, el mismo puente lleva también git: §15; desde la 0.6, la forma de onda de un audio del cante, op `onda`: §12.)
 
 Lo que una página no puede hacer sola lo hace la envoltura. La página manda `{op, id, …}` por `window.webkit.messageHandlers.tcee`
 (`Nativo.pedir`, `nativo.js`) y la envoltura contesta llamando a `window.Nativo.respuesta({id, ok, …})` (clase `Puente` de

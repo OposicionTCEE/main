@@ -49,8 +49,9 @@
 
   // ---------------------------------------------------------------- menú
   lateral.innerHTML = `<div class="lateral-dentro"><ul>${SECCIONES.map(([s, n]) => `<li><a href="${ultimo[s] || `#${s}`}" data-seccion="${s}">${ICONOS[s]}<span>${n}</span></a></li>`).join('')}</ul>
-    <div class="gh-chip" hidden></div></div>`;
+    <div class="tr-chip" hidden></div><div class="gh-chip" hidden></div></div>`;
   if (window.GitHub) window.GitHub.montar(lateral.querySelector('.gh-chip'));
+  if (window.Trabajos) window.Trabajos.montar(lateral.querySelector('.tr-chip'), boton);   // trabajos en marcha (trabajos.js)
   window.App.abrirAjustes = (id) => { if (window.Ajustes) window.Ajustes.abrir(id); };   // TCEE › Ajustes… (⌘,) de la envoltura
 
   function plegar(si, animar = true) {

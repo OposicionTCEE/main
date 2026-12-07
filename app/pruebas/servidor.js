@@ -4,6 +4,8 @@
 //   /datos/<ruta>   → <TCEE>/<ruta>  (?hasta=N: los N primeros bytes; ?opcional=1: si no existe, 204 vacío; con Range, ese trozo)
 //   /lista/<ruta>   → [{nombre, carpeta, modificado, tamano}] de una carpeta de <TCEE>
 //   /audio/<fichero> → un audio del cante, de la carpeta TCEE_AUDIO (o <TCEE>/.cantes-audio), con peticiones de un trozo (Range)
+//   POST /onda      → la forma de onda de un audio del cante (la envoltura la da por el puente, op «onda», desde la 0.6; clase
+//                     OndaAudio de TCEE.swift): {fichero} → {ok, onda: [0-100 cada 0,1 s], paso}. Aquí, con ffmpeg, como el panel.
 //   POST /git       → lo que la envoltura hace con git (clase GitMac de TCEE.swift; main/APP.md §15): {op, …} → {ok, …}, con el git de
 //                     verdad sobre la carpeta de prueba (preparar_git.js la prepara, con su «GitHub» en carpetas locales). «Sincronizar»
 //                     es una imitación del script (guarda, baja y sube, e informa igual), que solo toca esas carpetas. La cuenta de
@@ -13,7 +15,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 
 const UI = path.join(__dirname, '..', 'ui');
 const AUDIO = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.opus': 'audio/ogg', '.ogg': 'audio/ogg', '.aac': 'audio/aac' };
@@ -38,6 +40,37 @@ function trozo(req, res, f, mime) {
   fs.closeSync(fd);
   res.writeHead(206, { 'Content-Type': mime, 'Content-Length': datos.length, 'Content-Range': `bytes ${ini}-${fin}/${total}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
   return res.end(datos);
+}
+
+// ---------------------------------------------------------------- forma de onda, como la envoltura (TCEE.swift, clase OndaAudio)
+const carpetaAudio = (raiz) => path.resolve(process.env.TCEE_AUDIO || path.join(raiz, '.cantes-audio'));
+/** El sonido más alto de cada 0,1 s, de 0 a 100 (100 = el más alto del audio). Con ffmpeg (mono a 8 kHz), como el panel (extension/cante.js) */
+function opOnda(raiz, c) {
+  return new Promise((ok) => {
+    const nombre = String(c.fichero || '');
+    const ext = path.extname(nombre).toLowerCase();
+    if (!nombre || nombre.includes('/') || nombre.startsWith('.') || !['.m4a', '.mp4', '.mp3', '.wav', '.aac', '.caf', '.aif', '.aiff'].includes(ext)) {
+      return ok({ ok: false, codigo: 'nombre', error: 'No es un audio del cante.' });
+    }
+    const f = path.join(carpetaAudio(raiz), nombre);
+    if (!fs.existsSync(f)) return ok({ ok: false, codigo: 'falta', error: 'El audio no está en este Mac.' });
+    const picos = [];
+    let max = 0, n = 0, resto = null;
+    const p = spawn(process.env.FFMPEG || 'ffmpeg', ['-hide_banner', '-nostdin', '-i', f, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    p.stdout.on('data', (b) => {
+      if (resto) { b = Buffer.concat([resto, b]); resto = null; }
+      const fin = b.length - (b.length % 2);
+      for (let i = 0; i < fin; i += 2) { const v = Math.abs(b.readInt16LE(i)); if (v > max) max = v; if (++n === 800) { picos.push(max); max = 0; n = 0; } }
+      if (fin < b.length) resto = b.subarray(fin);
+    });
+    p.on('error', () => ok({ ok: false, codigo: 'formato', error: 'Sin ffmpeg para leer el audio.' }));
+    p.on('close', (codigo) => {
+      if (n) picos.push(max);
+      if (codigo !== 0 && !picos.length) return ok({ ok: false, codigo: 'formato', error: 'No se puede leer este audio.' });
+      const tope = Math.max(1, picos.reduce((a, b) => (b > a ? b : a), 0));
+      return ok({ ok: true, onda: picos.map((v) => Math.min(100, Math.round((v / tope) * 100))), paso: 0.1 });
+    });
+  });
 }
 
 // ---------------------------------------------------------------- git, como la envoltura (TCEE.swift, clase GitMac)
@@ -223,8 +256,18 @@ function crear(raizTCEE) {
         });
         return undefined;
       }
+      if (tipo === 'onda' && req.method === 'POST') {
+        let cuerpo = '';
+        req.on('data', (x) => { cuerpo += x; });
+        req.on('end', () => {
+          let c = {};
+          try { c = JSON.parse(cuerpo || '{}'); } catch { /* vacío */ }
+          opOnda(raiz, c).then((r) => enviar(200, JSON.stringify(r), 'application/json; charset=utf-8'));
+        });
+        return undefined;
+      }
       if (tipo === 'audio') {
-        const carpeta = path.resolve(process.env.TCEE_AUDIO || path.join(raiz, '.cantes-audio'));
+        const carpeta = carpetaAudio(raiz);
         const ext = path.extname(rel).toLowerCase();
         if (rel.includes('/') || rel.startsWith('.') || !AUDIO[ext]) return enviar(403, 'No es un audio', 'text/plain');
         const f = path.join(carpeta, rel);

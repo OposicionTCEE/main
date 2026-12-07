@@ -128,6 +128,7 @@ Estados: `pendiente` (por transcribir), `transcrito`, `error`.
   Si la palabra aparece más veces, se puede cambiar en todas (útil para un autor mal escrito). Se conservan los instantes; la ficha queda `editado: true`.
   Igual en las clases de Idiomas desde la v0.51 (`main/IDIOMAS.md`, «Clases con profesores»), sin tramos.
 - **Por qué una copia MP3:** el reproductor de VS Code no lee AAC (`.m4a`). La copia y la forma de onda (pico cada 0,1 s) se guardan en la carpeta de datos de la extensión.
+  En la app propia (`main/APP.md` §12, desde la envoltura 0.6), la misma onda la calcula la envoltura con AVFoundation (sin ffmpeg ni copia MP3).
 - Las reglas están dos veces, iguales: `normalizarTramos`/`calcularTramos` en `extension/cante.js` y `normalizar`/`calcular` en `extension/media/cante.js`.
 
 ## 7. Guardar y Editar (decisiones del usuario, 13 de octubre de 2026)
@@ -209,6 +210,8 @@ Estados: `pendiente` (por transcribir), `transcrito`, `error`.
 - **Aviso al terminar:** en el panel si está abierto; si no, notificación de VS Code (`avisarFin`). Antes, las clases y los orales no avisaban
   con el panel cerrado.
 - **Prueba:** `node extension/pruebas/panel_desplazamiento.js`, comprobaciones «trabajos» (se ve, no mueve la lectura, no cambia el alto, desaparece).
+- **En la app propia** (`main/APP.md` §12, 7/12/2026): las mismas reglas en `app/ui/js/trabajos.js`, con el aviso en el menú lateral (encima de GitHub;
+  con el menú oculto, una barrita en su botón) y el aviso al terminar abajo a la derecha. De momento, de prueba: el avance se simula y no cambia nada.
 
 ## 11. Ideas para más adelante (no hechas)
 

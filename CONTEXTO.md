@@ -123,6 +123,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   **Calendario de la app: los cambios del panel, de prueba** (7/12/2026): crear un calendario con vista previa, librar, estudiar el
   día libre, mover el cante, ordenar, mover y traer temas, ampliar y reorganizar, con `calendario.js` y `afinidad.js` tal cual,
   sobre una copia en memoria (el fichero no cambia; iCloud no publica lo de prueba). `APP.md` §11.
+  **Cante de la app: forma de onda y trabajos en marcha** (7/12/2026): la onda, de verdad, la calcula la envoltura 0.6 con
+  AVFoundation (op `onda` del puente; la página reserva su sitio para no moverse); transcribir e identificar voces, de prueba
+  (`app/ui/js/trabajos.js`: reglas del panel, avance simulado en el menú lateral y aviso al terminar; no cambian nada). `APP.md` §12.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -197,8 +200,11 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   llavero fuera de VS Code: `APP.md` §15), que *Sincronizar* da el mismo informe que la tarea y que el historial de un tema se abre.
   Comprobado por el usuario el 7/12/2026: la 0.4 compiló y funciona («Todo parece funcionar bien»).
   La 0.5.0 (cuenta de GitHub nativa) compiló a la primera (registro del 7/12/2026, 14:31). El usuario registró la *OAuth App*
-  «TCEE» y su *Client ID* está en `main/config/github.json`. Queda solo que vincule la cuenta (Ajustes › General › *Vincular
-  cuenta*; GitHub pide autorizarlo en su navegador); macOS preguntará por el llavero tras cada reinstalación (*Permitir siempre*).
+  «TCEE» y su *Client ID* está en `main/config/github.json`. El usuario vinculó la cuenta con éxito el 7/12/2026 (Ajustes ›
+  General › *Vincular cuenta*); macOS preguntará por el llavero tras cada reinstalación (*Permitir siempre*).
+  La 0.6.0 (forma de onda del cante, clase `OndaAudio` con AVFoundation) se escribió sin compilador: comprobar en el registro que
+  compila y, en el Mac, que la onda de un cante sale en la línea del tiempo (si dice «No se ha podido dibujar», leer el error que
+  enseña al pasar el ratón).
   Lo que falta del traslado gráfico y qué se hace de ello (decisión del 7/12/2026): `APP.md` §10.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,

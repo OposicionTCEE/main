@@ -23,10 +23,13 @@
 // escribe en la carpeta TCEE, y solo cuando el usuario lo pide. Y TCEE › Ajustes… (⌘,).
 // Desde la 0.5 (clase CuentaGitHub, main/APP.md §15): la cuenta de GitHub se vincula desde la app con el código de GitHub (sin
 // contraseñas en la app); la sesión va al llavero del Mac, se renueva sola y git la usa en lo que lanza la app.
+// Desde la 0.6 (clase OndaAudio, main/APP.md §12): la forma de onda de un audio del cante, que la página pide por el puente (op
+// «onda»). Solo lee el audio.
 import Cocoa
 import Security
 import WebKit
 import EventKit
+import AVFoundation
 
 final class Esquema: NSObject, WKURLSchemeHandler {
     let raiz: URL
@@ -132,8 +135,9 @@ final class Esquema: NSObject, WKURLSchemeHandler {
     }
 
     /// Carpeta de los audios del cante, la misma que usa el panel (extension/cante.js, carpetaAudio): la que diga
-    /// ~/.tcee_carpeta_cantes si existe; si no, «OPO - TCEE/Cantes» en iCloud Drive; si no, <TCEE>/.cantes-audio
-    private func carpetaAudio() -> URL {
+    /// ~/.tcee_carpeta_cantes si existe; si no, «OPO - TCEE/Cantes» en iCloud Drive; si no, <TCEE>/.cantes-audio.
+    /// También la usa el puente para la forma de onda (op «onda», clase OndaAudio)
+    func carpetaAudio() -> URL {
         let casa = FileManager.default.homeDirectoryForCurrentUser
         let conf = casa.appendingPathComponent(".tcee_carpeta_cantes")
         if let texto = try? String(contentsOf: conf, encoding: .utf8) {
@@ -247,6 +251,79 @@ final class Esquema: NSObject, WKURLSchemeHandler {
         case "opus", "ogg": return "audio/ogg"
         default: return "text/plain; charset=utf-8"
         }
+    }
+}
+
+/// Forma de onda de un audio del cante (desde la 0.6; main/APP.md §12), como la del panel (extension/cante.js, «escucha»): el
+/// sonido más alto de cada 0,1 s, escalado de 0 a 100 (100 = el más alto de todo el audio). El audio se lee a trozos de 10 s con
+/// AVFoundation (sin cargarlo entero en memoria) y, si tiene dos canales, cuenta el más alto. Solo lee el fichero. Lo calculado
+/// se guarda mientras la app siga abierta, por ruta, tamaño y fecha (si el audio cambia, se vuelve a calcular).
+final class OndaAudio {
+    private var hechas: [String: [Int]] = [:]
+    private let cerrojo = NSLock()
+
+    func calcular(_ fichero: URL) -> [String: Any] {
+        guard let atributos = try? FileManager.default.attributesOfItem(atPath: fichero.path),
+              let tamano = (atributos[.size] as? NSNumber)?.int64Value else {
+            return ["ok": false, "codigo": "falta", "error": "El audio no está en este Mac."]
+        }
+        let fecha = (atributos[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let clave = "\(fichero.path)|\(tamano)|\(fecha)"
+        cerrojo.lock()
+        let antes = hechas[clave]
+        cerrojo.unlock()
+        if let onda = antes { return ["ok": true, "onda": onda, "paso": 0.1] }
+
+        let archivo: AVAudioFile
+        do {
+            archivo = try AVAudioFile(forReading: fichero)
+        } catch {
+            return ["ok": false, "codigo": "formato", "error": "No se puede leer este audio: \(error.localizedDescription)"]
+        }
+        let formato = archivo.processingFormat
+        let canales = Int(formato.channelCount)
+        let porPico = max(1, Int((formato.sampleRate * 0.1).rounded()))
+        let capacidad = AVAudioFrameCount(porPico * 100)
+        guard canales > 0, let trozo = AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: capacidad) else {
+            return ["ok": false, "codigo": "formato", "error": "No se puede leer este audio."]
+        }
+        var picos: [Float] = []
+        var maximo: Float = 0
+        var cuenta = 0
+        while archivo.framePosition < archivo.length {
+            let quedan = archivo.length - archivo.framePosition
+            do {
+                try archivo.read(into: trozo, frameCount: AVAudioFrameCount(min(Int64(capacidad), quedan)))
+            } catch {
+                if picos.isEmpty {
+                    return ["ok": false, "codigo": "formato", "error": "No se puede leer este audio: \(error.localizedDescription)"]
+                }
+                break
+            }
+            let n = Int(trozo.frameLength)
+            guard n > 0, let datos = trozo.floatChannelData else { break }
+            for i in 0..<n {
+                var a: Float = 0
+                for c in 0..<canales {
+                    let v = abs(datos[c][i])
+                    if v > a && v.isFinite { a = v }
+                }
+                if a > maximo { maximo = a }
+                cuenta += 1
+                if cuenta == porPico {
+                    picos.append(maximo)
+                    maximo = 0
+                    cuenta = 0
+                }
+            }
+        }
+        if cuenta > 0 { picos.append(maximo) }
+        let tope = max(picos.max() ?? 0, 0.000001)
+        let onda = picos.map { min(100, Int(($0 / tope * 100).rounded())) }
+        cerrojo.lock()
+        hechas[clave] = onda
+        cerrojo.unlock()
+        return ["ok": true, "onda": onda, "paso": 0.1]
     }
 }
 
@@ -1006,9 +1083,11 @@ final class GitMac {
 /// Puente con la página: recibe {op, id, …} y contesta con window.Nativo.respuesta({id, ok, …}) (main/APP.md §13)
 final class Puente: NSObject, WKScriptMessageHandler {
     weak var web: WKWebView?
+    weak var esquema: Esquema?   // para la carpeta de los audios del cante (op «onda»)
     let calendario = CalendarioMac()
     let git: GitMac
     let cuenta: CuentaGitHub
+    let onda = OndaAudio()
     private var sincronizando = false
 
     init(raiz: URL) {
@@ -1094,6 +1173,19 @@ final class Puente: NSObject, WKScriptMessageHandler {
                     self.contestar(id, r)
                 }
             }
+        case "onda":
+            // forma de onda de un audio del cante (0.6): solo el nombre de un fichero de su carpeta, como tcee://tcee/audio/
+            let nombre = cuerpo["fichero"] as? String ?? ""
+            let ext = (nombre as NSString).pathExtension.lowercased()
+            guard !nombre.isEmpty, !nombre.contains("/"), !nombre.hasPrefix("."),
+                  ["m4a", "mp4", "mp3", "wav", "aac", "caf", "aif", "aiff"].contains(ext),
+                  let carpeta = esquema?.carpetaAudio() else {
+                contestar(id, ["ok": false, "codigo": "nombre", "error": "No es un audio del cante."])
+                return
+            }
+            let o = onda
+            let fichero = carpeta.appendingPathComponent(nombre)
+            enSegundoPlano(id) { o.calcular(fichero) }
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }
@@ -1120,6 +1212,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         esquema = Esquema(raiz: Delegado.carpetaTCEE())
         configuracion.setURLSchemeHandler(esquema, forURLScheme: "tcee")
         puente = Puente(raiz: Delegado.carpetaTCEE())
+        puente.esquema = esquema
         configuracion.userContentController.add(puente, name: "tcee")
         configuracion.preferences.setValue(true, forKey: "developerExtrasEnabled")   // inspector: clic derecho › Inspeccionar
 
