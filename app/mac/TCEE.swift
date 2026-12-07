@@ -21,7 +21,10 @@
 // Desde la 0.4 (clase GitMac, main/APP.md §15): git del Mac para leer el estado de los repositorios, comprobar GitHub y el historial
 // de un tema, y «Sincronizar», que ejecuta el mismo script que la tarea de VS Code (scripts/sincronizar_todo.sh): lo único que
 // escribe en la carpeta TCEE, y solo cuando el usuario lo pide. Y TCEE › Ajustes… (⌘,).
+// Desde la 0.5 (clase CuentaGitHub, main/APP.md §15): la cuenta de GitHub se vincula desde la app con el código de GitHub (sin
+// contraseñas en la app); la sesión va al llavero del Mac, se renueva sola y git la usa en lo que lanza la app.
 import Cocoa
+import Security
 import WebKit
 import EventKit
 
@@ -473,14 +476,326 @@ final class CalendarioMac {
     }
 }
 
-/// git del Mac (main/APP.md §15). Lee (estado de cada repositorio, GitHub, historial y versiones de un tema) y, solo cuando el
-/// usuario pulsa «Sincronizar», ejecuta scripts/sincronizar_todo.sh, el mismo de la tarea de VS Code, que guarda, baja y sube
-/// cumpliendo las reglas de la autoría (main/AUTORIA.md). Nunca pide contraseñas: usa las del llavero del Mac y, si faltan, falla.
-final class GitMac {
+/// La cuenta de GitHub de la app (main/APP.md §15). Se vincula con el «device flow» de GitHub: la app pide un código, el usuario lo
+/// pega en github.com/login/device y pulsa Authorize; la app no ve nunca su contraseña. La sesión se guarda en el llavero del Mac; si
+/// GitHub la da con caducidad (8 horas, renovable durante 6 meses sin usarla), se renueva sola. git la usa con un ayudante de
+/// credenciales propio, solo en lo que lanza la app (GitMac). El «Client ID» de la app registrada en GitHub, en main/config/github.json.
+final class CuentaGitHub {
+    struct Sesion {
+        let token: String
+        let usuario: String
+    }
+
     let raiz: URL
-    static let repositorios = ["main", "temario", "progreso", "test", "idiomas"]
+    private let servicio = "TCEE GitHub"
+    private let cerrojo = NSLock()          // el inicio de sesión en marcha
+    private let cerrojoToken = NSLock()     // el llavero y la renovación, de uno en uno
+    private var guardada: [String: Any]?
+    private var leida = false
+    private var estadoFlujo = "ninguno"     // ninguno | esperando | hecho | denegado | caducado | error
+    private var errorFlujo = ""
+    private var codigo = ""
+    private var url = ""
+    private var turno = 0
 
     init(raiz: URL) { self.raiz = raiz }
+
+    /// El «Client ID» de la app registrada en GitHub; nil si aún no está (entonces no se puede vincular)
+    func clientId() -> String? {
+        let fichero = raiz.appendingPathComponent("main/config/github.json")
+        guard let datos = try? Data(contentsOf: fichero),
+              let obj = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
+              let id = obj["clientId"] as? String,
+              id.range(of: "^[A-Za-z0-9._-]{8,60}$", options: .regularExpression) != nil else { return nil }
+        return id
+    }
+
+    // MARK: el llavero (siempre con cerrojoToken)
+    private func consulta() -> [String: Any] {
+        return [kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: servicio,
+                kSecAttrAccount as String: "cuenta"]
+    }
+
+    private func leer() -> [String: Any]? {
+        if leida { return guardada }
+        var q = consulta()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var resultado: CFTypeRef?
+        let estado = SecItemCopyMatching(q as CFDictionary, &resultado)
+        if estado == errSecSuccess, let datos = resultado as? Data,
+           let obj = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any] {
+            guardada = obj
+        } else {
+            guardada = nil
+        }
+        leida = true
+        return guardada
+    }
+
+    private func guardar(_ c: [String: Any]) {
+        guard JSONSerialization.isValidJSONObject(c), let datos = try? JSONSerialization.data(withJSONObject: c) else { return }
+        _ = SecItemDelete(consulta() as CFDictionary)
+        var q = consulta()
+        q[kSecValueData as String] = datos
+        q[kSecAttrLabel as String] = "TCEE: cuenta de GitHub"
+        _ = SecItemAdd(q as CFDictionary, nil)
+        guardada = c
+        leida = true
+    }
+
+    private func borrar() {
+        _ = SecItemDelete(consulta() as CFDictionary)
+        guardada = nil
+        leida = true
+    }
+
+    // MARK: GitHub
+    private final class Respuesta {
+        var codigo = 0
+        var json: [String: Any] = [:]
+    }
+
+    /// Una petición a GitHub, esperando la respuesta (se llama en segundo plano): (código HTTP, JSON)
+    private func pedir(_ direccion: String, formulario: [String: String]? = nil, token: String? = nil) -> (Int, [String: Any]) {
+        guard let u = URL(string: direccion) else { return (0, [:]) }
+        var pet = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        pet.setValue("application/json", forHTTPHeaderField: "Accept")
+        pet.setValue("TCEE", forHTTPHeaderField: "User-Agent")
+        if let t = token { pet.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        if let f = formulario {
+            pet.httpMethod = "POST"
+            pet.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            let cuerpo = f.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0.value)" }.joined(separator: "&")
+            pet.httpBody = cuerpo.data(using: .utf8)
+        }
+        let caja = Respuesta()
+        let espera = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: pet) { datos, respuesta, _ in
+            caja.codigo = (respuesta as? HTTPURLResponse)?.statusCode ?? 0
+            if let d = datos, let obj = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] { caja.json = obj }
+            espera.signal()
+        }.resume()
+        _ = espera.wait(timeout: .now() + 25)
+        return (caja.codigo, caja.json)
+    }
+
+    /// Un número de un JSON leído (NSNumber) o puesto aquí (Double)
+    private func numero(_ v: Any?) -> Double? {
+        if let d = v as? Double { return d }
+        if let n = v as? NSNumber { return n.doubleValue }
+        if let i = v as? Int { return Double(i) }
+        return nil
+    }
+
+    private func tokens(_ r: [String: Any]) -> [String: Any] {
+        var c: [String: Any] = ["access": (r["access_token"] as? String) ?? ""]
+        let ahora = Date().timeIntervalSince1970
+        if let t = r["refresh_token"] as? String { c["refresh"] = t }
+        if let e = numero(r["expires_in"]) { c["expira"] = ahora + e }
+        if let e = numero(r["refresh_token_expires_in"]) { c["renovarHasta"] = ahora + e }
+        return c
+    }
+
+    /// Lo que ha dicho GitHub, en castellano cuando se sabe qué es
+    private func explicar(_ r: [String: Any], _ http: Int) -> String {
+        let error = (r["error"] as? String) ?? ""
+        switch error {
+        case "device_flow_disabled":
+            return "En GitHub falta marcar «Enable Device Flow» en la app TCEE (github.com/settings/developers › TCEE)."
+        case "incorrect_client_credentials":
+            return "GitHub no reconoce el Client ID de main/config/github.json."
+        case "":
+            return http == 0 ? "Sin conexión con GitHub." : "GitHub ha contestado \(http)."
+        default:
+            return (r["error_description"] as? String) ?? error
+        }
+    }
+
+    /// Empieza a vincular: pide un código a GitHub, lo copia, abre github.com/login/device y espera (en segundo plano) a que se autorice
+    func vincular() -> [String: Any] {
+        guard let id = clientId() else {
+            return ["ok": false, "codigo": "sinApp", "error": "Falta registrar la app en GitHub (main/config/github.json)."]
+        }
+        cerrojo.lock()
+        if estadoFlujo == "esperando" {
+            let r: [String: Any] = ["ok": true, "codigo": codigo, "url": url]
+            cerrojo.unlock()
+            return r
+        }
+        cerrojo.unlock()
+        let (http, r) = pedir("https://github.com/login/device/code", formulario: ["client_id": id, "scope": "repo"])
+        guard let dispositivo = r["device_code"] as? String, let deUsuario = r["user_code"] as? String else {
+            let motivo = explicar(r, http)
+            cerrojo.lock()
+            estadoFlujo = "error"   // para que Ajustes lo enseñe al volver a leer la cuenta
+            errorFlujo = motivo
+            cerrojo.unlock()
+            return ["ok": false, "codigo": "github", "error": motivo]
+        }
+        let pagina = (r["verification_uri"] as? String) ?? "https://github.com/login/device"
+        let intervalo = max(5, Int(numero(r["interval"]) ?? 5))
+        let caduca = Date().addingTimeInterval(numero(r["expires_in"]) ?? 900)
+        cerrojo.lock()
+        turno += 1
+        let miTurno = turno
+        estadoFlujo = "esperando"
+        errorFlujo = ""
+        codigo = deUsuario
+        url = pagina
+        cerrojo.unlock()
+        DispatchQueue.main.async {
+            _ = NSPasteboard.general.clearContents()
+            _ = NSPasteboard.general.setString(deUsuario, forType: .string)
+            if let u = URL(string: pagina) { _ = NSWorkspace.shared.open(u) }
+        }
+        DispatchQueue.global(qos: .utility).async { self.esperar(id, dispositivo, intervalo, caduca, miTurno) }
+        return ["ok": true, "codigo": deUsuario, "url": pagina]
+    }
+
+    private func terminar(_ estado: String, _ error: String, _ miTurno: Int) {
+        cerrojo.lock()
+        if turno == miTurno {
+            estadoFlujo = estado
+            errorFlujo = error
+            codigo = ""
+            url = ""
+        }
+        cerrojo.unlock()
+    }
+
+    /// Pregunta a GitHub cada «intervalo» segundos si ya se ha autorizado (como dice su documentación del device flow)
+    private func esperar(_ id: String, _ dispositivo: String, _ intervaloInicial: Int, _ caduca: Date, _ miTurno: Int) {
+        var intervalo = intervaloInicial
+        while true {
+            Thread.sleep(forTimeInterval: Double(intervalo))
+            cerrojo.lock()
+            let sigue = turno == miTurno && estadoFlujo == "esperando"
+            cerrojo.unlock()
+            if !sigue { return }
+            if Date() > caduca { terminar("caducado", "", miTurno); return }
+            let (http, r) = pedir("https://github.com/login/oauth/access_token",
+                                  formulario: ["client_id": id, "device_code": dispositivo, "grant_type": "urn:ietf:params:oauth:grant-type:device_code"])
+            if let token = r["access_token"] as? String, !token.isEmpty {
+                var c = tokens(r)
+                let (_, u) = pedir("https://api.github.com/user", token: token)
+                c["login"] = (u["login"] as? String) ?? ""
+                c["nombre"] = (u["name"] as? String) ?? ""
+                c["avatar"] = (u["avatar_url"] as? String) ?? ""
+                cerrojoToken.lock()
+                guardar(c)
+                cerrojoToken.unlock()
+                terminar("hecho", "", miTurno)
+                return
+            }
+            let error = (r["error"] as? String) ?? ""
+            switch error {
+            case "", "authorization_pending":
+                continue   // sin respuesta (la red) o aún sin autorizar: se vuelve a preguntar
+            case "slow_down":
+                intervalo += 5
+            case "expired_token", "token_expired":
+                terminar("caducado", "", miTurno)
+                return
+            case "access_denied":
+                terminar("denegado", "", miTurno)
+                return
+            default:
+                terminar("error", explicar(r, http), miTurno)
+                return
+            }
+        }
+    }
+
+    /// La sesión para git, renovada si le quedan menos de 5 minutos. nil: sin cuenta, caducada o sin poder renovarla ahora
+    func sesion() -> Sesion? {
+        cerrojoToken.lock()
+        defer { cerrojoToken.unlock() }
+        guard var c = leer(), let access = c["access"] as? String, !access.isEmpty, (c["caducada"] as? Bool) != true else { return nil }
+        let login = (c["login"] as? String) ?? ""
+        let usuario = login.isEmpty ? "x-access-token" : login
+        if let expira = numero(c["expira"]), expira < Date().timeIntervalSince1970 + 300 {
+            guard let id = clientId(), let renovar = c["refresh"] as? String else { return nil }
+            let (_, r) = pedir("https://github.com/login/oauth/access_token",
+                               formulario: ["client_id": id, "grant_type": "refresh_token", "refresh_token": renovar])
+            guard let nuevo = r["access_token"] as? String, !nuevo.isEmpty else {
+                if let e = r["error"] as? String, !e.isEmpty {   // GitHub ha dicho que no (no es la red): hay que volver a vincular
+                    c["caducada"] = true
+                    guardar(c)
+                }
+                return nil
+            }
+            for (k, v) in tokens(r) { c[k] = v }
+            guardar(c)
+            return Sesion(token: nuevo, usuario: usuario)
+        }
+        return Sesion(token: access, usuario: usuario)
+    }
+
+    /// Lo que enseña Ajustes › General: si se puede vincular, si está vinculada (con quién) y el inicio de sesión en marcha
+    func info() -> [String: Any] {
+        var r: [String: Any] = ["ok": true]
+        let id = clientId()
+        r["configurado"] = id != nil
+        r["clientId"] = id ?? ""
+        cerrojoToken.lock()
+        let c = leer()
+        cerrojoToken.unlock()
+        if let c = c, let access = c["access"] as? String, !access.isEmpty {
+            r["vinculada"] = true
+            r["login"] = (c["login"] as? String) ?? ""
+            r["nombre"] = (c["nombre"] as? String) ?? ""
+            r["avatar"] = (c["avatar"] as? String) ?? ""
+            r["caducada"] = (c["caducada"] as? Bool) ?? false
+        } else {
+            r["vinculada"] = false
+        }
+        cerrojo.lock()
+        r["flujo"] = estadoFlujo
+        r["flujoError"] = errorFlujo
+        if estadoFlujo == "esperando" {
+            r["codigo"] = codigo
+            r["url"] = url
+        }
+        cerrojo.unlock()
+        return r
+    }
+
+    func cancelar() -> [String: Any] {
+        cerrojo.lock()
+        turno += 1
+        estadoFlujo = "ninguno"
+        errorFlujo = ""
+        codigo = ""
+        url = ""
+        cerrojo.unlock()
+        return ["ok": true]
+    }
+
+    /// Quita la sesión del llavero (el permiso sigue en GitHub hasta que se retire allí: Settings › Applications)
+    func desvincular() -> [String: Any] {
+        _ = cancelar()
+        cerrojoToken.lock()
+        borrar()
+        cerrojoToken.unlock()
+        return ["ok": true]
+    }
+}
+
+/// git del Mac (main/APP.md §15). Lee (estado de cada repositorio, GitHub, historial y versiones de un tema) y, solo cuando el
+/// usuario pulsa «Sincronizar», ejecuta scripts/sincronizar_todo.sh, el mismo de la tarea de VS Code, que guarda, baja y sube
+/// cumpliendo las reglas de la autoría (main/AUTORIA.md). Nunca pide contraseñas: con GitHub usa la cuenta vinculada en Ajustes
+/// (CuentaGitHub) o, si no la hay, lo que tenga guardado el git del Mac; si no basta, falla.
+final class GitMac {
+    let raiz: URL
+    let cuenta: CuentaGitHub?
+    static let repositorios = ["main", "temario", "progreso", "test", "idiomas"]
+
+    init(raiz: URL, cuenta: CuentaGitHub? = nil) {
+        self.raiz = raiz
+        self.cuenta = cuenta
+    }
 
     struct Resultado {
         let codigo: Int32
@@ -490,7 +805,9 @@ final class GitMac {
 
     /// Ejecuta un programa (git, por defecto) en una carpeta y espera a que acabe (como mucho «espera» segundos).
     /// La salida de errores va a un fichero temporal: leerla a la vez que la normal pediría dos hilos.
-    func ejecutar(_ argumentos: [String], en carpeta: URL, espera: TimeInterval = 30, programa: String = "/usr/bin/git") -> Resultado {
+    /// conCuenta: lo que habla con GitHub usa la sesión de la cuenta vinculada (si la hay), con un ayudante de credenciales propio que
+    /// sustituye a los del Mac solo en este proceso (GIT_CONFIG_*: primero se vacía la lista de ayudantes y luego se pone el nuestro).
+    func ejecutar(_ argumentos: [String], en carpeta: URL, espera: TimeInterval = 30, programa: String = "/usr/bin/git", conCuenta: Bool = false) -> Resultado {
         let proceso = Process()
         proceso.executableURL = URL(fileURLWithPath: programa)
         proceso.arguments = argumentos
@@ -499,6 +816,15 @@ final class GitMac {
         entorno["GIT_TERMINAL_PROMPT"] = "0"   // sin contraseña guardada, falla en vez de quedarse esperando
         entorno["GIT_OPTIONAL_LOCKS"] = "0"    // git status sin tocar el índice (no choca con VS Code ni con la autoría)
         entorno["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"   // como en la Terminal
+        if conCuenta, let s = cuenta?.sesion() {
+            entorno["GIT_CONFIG_COUNT"] = "2"
+            entorno["GIT_CONFIG_KEY_0"] = "credential.helper"
+            entorno["GIT_CONFIG_VALUE_0"] = ""
+            entorno["GIT_CONFIG_KEY_1"] = "credential.helper"
+            entorno["GIT_CONFIG_VALUE_1"] = "!f() { if test \"$1\" = get; then printf 'username=%s\\npassword=%s\\n' \"$TCEE_GITHUB_USUARIO\" \"$TCEE_GITHUB_TOKEN\"; fi; }; f"
+            entorno["TCEE_GITHUB_USUARIO"] = s.usuario
+            entorno["TCEE_GITHUB_TOKEN"] = s.token
+        }
         proceso.environment = entorno
         let tubo = Pipe()
         proceso.standardOutput = tubo
@@ -592,7 +918,7 @@ final class GitMac {
     private func remotoDe(_ nombre: String) -> [String: Any] {
         var r: [String: Any] = ["nombre": nombre]
         let rama = ejecutar(["rev-parse", "--abbrev-ref", "HEAD"], en: carpeta(nombre), espera: 10).salida.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lr = ejecutar(["ls-remote", "origin", "refs/heads/\(rama.isEmpty || rama == "HEAD" ? "main" : rama)"], en: carpeta(nombre), espera: 25)
+        let lr = ejecutar(["ls-remote", "origin", "refs/heads/\(rama.isEmpty || rama == "HEAD" ? "main" : rama)"], en: carpeta(nombre), espera: 25, conCuenta: true)
         if lr.codigo != 0 {
             r["conectado"] = false
             r["error"] = lr.error.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -672,7 +998,7 @@ final class GitMac {
     func sincronizar() -> [String: Any] {
         let guion = raiz.appendingPathComponent("main/scripts/sincronizar_todo.sh").path
         guard FileManager.default.fileExists(atPath: guion) else { return ["ok": false, "codigo": "guion", "error": "No encuentro main/scripts/sincronizar_todo.sh."] }
-        let r = ejecutar([guion], en: raiz, espera: 600, programa: "/bin/bash")
+        let r = ejecutar([guion], en: raiz, espera: 600, programa: "/bin/bash", conCuenta: true)
         return ["ok": true, "codigo": Int(r.codigo), "salida": r.salida, "error": r.error]
     }
 }
@@ -682,10 +1008,13 @@ final class Puente: NSObject, WKScriptMessageHandler {
     weak var web: WKWebView?
     let calendario = CalendarioMac()
     let git: GitMac
+    let cuenta: CuentaGitHub
     private var sincronizando = false
 
     init(raiz: URL) {
-        git = GitMac(raiz: raiz)
+        let c = CuentaGitHub(raiz: raiz)
+        cuenta = c
+        git = GitMac(raiz: raiz, cuenta: c)
         super.init()
     }
 
@@ -739,6 +1068,18 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "gitAutoria":
             let g = git
             enSegundoPlano(id) { g.autoria(cuerpo) }
+        case "githubCuenta":
+            let c = cuenta
+            enSegundoPlano(id) { c.info() }
+        case "githubVincular":
+            let c = cuenta
+            enSegundoPlano(id) { c.vincular() }
+        case "githubCancelar":
+            let c = cuenta
+            enSegundoPlano(id) { c.cancelar() }
+        case "githubDesvincular":
+            let c = cuenta
+            enSegundoPlano(id) { c.desvincular() }
         case "gitSincronizar":
             if sincronizando {
                 contestar(id, ["ok": false, "codigo": "ocupado", "error": "Ya se está sincronizando."])

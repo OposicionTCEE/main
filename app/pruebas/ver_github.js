@@ -1,9 +1,11 @@
 // Pruebas de GitHub, la ventana de Ajustes y el historial de un tema (main/APP.md §15-17), con capturas (claro y oscuro).
 // La envoltura se imita en la página: lo que la app le pide a git va al servidor de prueba (POST /git, servidor.js), que lo hace
 // con el git de verdad sobre la carpeta de prueba; preparar_git.js la deja siempre igual (ámbar: 4 por subir en temario y 1 por bajar
-// en progreso; el 3.A.25 con cinco sesiones). Comprueba: el punto del menú y Ajustes › General, Sincronizar (pasa a verde), ⌘, y Esc,
-// la pestaña de cada sección, la app antigua (gris), y el historial: la lista por días y sesiones, lo que cambió (palabras, párrafo
-// nuevo y quitado), quién lo hizo en una sesión con los dos, las tres vistas y moverse entre sesiones.
+// en progreso; el 3.A.25 con cinco sesiones). Comprueba: el punto del menú; Ajustes › General (solo Cuentas vinculadas y Acerca de)
+// y vincular la cuenta de GitHub con el código (imitado: servidor.js, opCuenta), también sin la app registrada; Sincronizar desde el
+// menú (el aviso con lo subido y bajado, y pasa a verde); ⌘, y Esc; la pestaña de cada sección; la app antigua (gris y «reinstálala»);
+// y el historial: la lista por días y sesiones, lo que cambió (palabras, párrafo nuevo y quitado), quién lo hizo en una sesión con los
+// dos, «Cambios» y «Entero», el modo LaTeX y moverse entre sesiones.
 // Uso: node main/app/pruebas/ver_github.js <carpeta TCEE> [carpeta de salida]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -59,33 +61,50 @@ const imitarEnvoltura = ({ viejo }) => {
     comprobar(/gh-ambar/.test(chip.clase) && chip.nombre === 'OposicionTCEE' && /subir y bajar/i.test(chip.estado), `ámbar con 4 por subir y 1 por bajar: ${JSON.stringify(chip)}`);
     await foto(p, 'github-menu', { clip: { x: 0, y: 560, width: 220, height: 340 } });
     await p.click('.gh-chip-abrir');
-    await p.waitForSelector('.aj-ventana .gh-estado');
-    await p.waitForFunction(() => /Comprobado/.test((document.querySelector('.gh-estado-cuando') || {}).textContent || ''), null, { timeout: 30000 });
+    await p.waitForSelector('.aj-ventana .aj-general [data-gh-cuenta="vincular"]', { timeout: 30000 });
     const gen = await p.evaluate(() => ({
       pestana: document.querySelector('.aj-pestana[aria-selected="true"]').textContent.trim(),
       pestanas: [...document.querySelectorAll('.aj-pestana')].map((x) => x.textContent.trim()),
-      filas: [...document.querySelectorAll('.aj-general .aj-fila')].map((f) => f.textContent.replace(/\s+/g, ' ').trim()).slice(0, 5),
-      usuario: (document.querySelector('.aj-general').textContent.match(/marceloortegar/) || [''])[0],
+      apartados: [...document.querySelectorAll('.aj-general .aj-titulo')].map((x) => x.textContent.trim()),
+      github: document.querySelector('.aj-general .aj-fila').textContent.replace(/\s+/g, ' ').trim(),
       inerte: document.getElementById('principal').inert,
     }));
     console.log(`Ajustes › General: ${JSON.stringify(gen)}`);
     comprobar(gen.pestana === 'General' && gen.pestanas.join(',') === 'General,Editor,Calendario,Cante,Idiomas', `la ventana abre en General con las cinco pestañas: ${JSON.stringify(gen.pestanas)}`);
-    comprobar(/temario.*4 cambios por subir/.test(gen.filas[0]) && /progreso.*por bajar/.test(gen.filas[2]) && /main.*Al día/.test(gen.filas[1]), `cada repositorio con su estado: ${JSON.stringify(gen.filas)}`);
-    comprobar(gen.usuario === 'marceloortegar' && gen.inerte, 'la cuenta y lo de detrás, inerte');
+    comprobar(gen.apartados.join(',') === 'Cuentas vinculadas,Acerca de' && /GitHub.*Sin vincular.*Vincular cuenta/.test(gen.github) && gen.inerte,
+      `General: solo Cuentas vinculadas (GitHub, sin vincular) y Acerca de, con lo de detrás inerte: ${JSON.stringify(gen)}`);
     await foto(p, 'ajustes-general');
-    // Sincronizar: guarda, baja y sube (imitación del script) y pasa a verde
-    await p.click('[data-gh="sincronizar"]');
-    await p.waitForFunction(() => /gh-verde/.test(document.querySelector('.gh-chip').className), null, { timeout: 60000 });
-    const tras = await p.evaluate(() => ({ informe: (document.querySelector('.gh-informe') || {}).textContent || '', estado: document.querySelector('.gh-estado-titulo').textContent }));
-    console.log(`Tras sincronizar: ${JSON.stringify({ ...tras, informe: tras.informe.replace(/\s+/g, ' ').slice(0, 120) })}`);
-    comprobar(/Subido: temario/.test(tras.informe) && /Bajado: progreso/.test(tras.informe) && /Al día con GitHub/.test(tras.estado), `Sincronizar sube temario, baja progreso y queda al día: ${JSON.stringify(tras)}`);
-    await foto(p, 'ajustes-general-sincronizado');
-    // Esc cierra y devuelve el foco; ⌘, abre (en Temas, en General)
+    // vincular: el código, que se espera y queda vinculada (la envoltura imitada lo da por autorizado a la tercera mirada)
+    await p.click('[data-gh-cuenta="vincular"]');
+    await p.waitForSelector('.aj-general .gh-codigo', { timeout: 15000 });
+    const codigo = await p.evaluate(() => ({ codigo: document.querySelector('.gh-codigo').textContent, espera: (document.querySelector('.gh-esperando') || {}).textContent || '',
+      enlace: (document.querySelector('.gh-vincular a') || {}).href || '' }));
+    comprobar(codigo.codigo === 'WDJB-MJHT' && /Esperando/.test(codigo.espera) && /github\.com\/login\/device/.test(codigo.enlace), `vincular enseña el código y espera: ${JSON.stringify(codigo)}`);
+    await foto(p, 'ajustes-general-codigo');
+    await p.waitForFunction(() => /Vinculada como/.test((document.querySelector('.aj-general .aj-fila') || {}).textContent || ''), null, { timeout: 20000 });
+    const vinc = await p.evaluate(() => document.querySelector('.aj-general .aj-fila').textContent.replace(/\s+/g, ' ').trim());
+    comprobar(/Cuenta de prueba \(@marceloortegar\)/.test(vinc) && /Desvincular/.test(vinc), `queda vinculada: ${vinc}`);
+    await foto(p, 'ajustes-general-vinculada');
+    // Esc cierra y devuelve el foco
     await p.keyboard.press('Escape');
     comprobar(await p.evaluate(() => !document.querySelector('.aj-ventana') && !document.getElementById('principal').inert), 'Esc cierra la ventana');
+    // Sincronizar desde el menú: guarda, baja y sube (imitación del script), avisa y pasa a verde
+    await p.click('.gh-chip-sinc');
+    await p.waitForSelector('.gh-aviso', { timeout: 60000 });
+    await p.waitForFunction(() => /gh-verde/.test(document.querySelector('.gh-chip').className), null, { timeout: 60000 });
+    const tras = await p.evaluate(() => ({ titulo: document.querySelector('.gh-aviso-titulo').textContent, texto: document.querySelector('.gh-aviso-texto').textContent,
+      grave: document.querySelector('.gh-aviso').classList.contains('grave'), estado: document.querySelector('.gh-chip-estado').textContent }));
+    console.log(`Tras sincronizar: ${JSON.stringify(tras)}`);
+    comprobar(/Sincronizado/.test(tras.titulo) && /Subido: temario/.test(tras.texto) && /Bajado: progreso/.test(tras.texto) && !tras.grave,
+      `Sincronizar sube temario, baja progreso y lo dice en un aviso: ${JSON.stringify(tras)}`);
+    await foto(p, 'github-sincronizado', { clip: { x: 0, y: 500, width: 440, height: 400 } });
+    // ⌘, abre (en Temas, en General); desvincular la deja como al principio
     await p.keyboard.press('Meta+Comma');
     await p.waitForSelector('.aj-ventana');
     comprobar(await p.evaluate(() => document.querySelector('.aj-pestana[aria-selected="true"]').dataset.ajPestana) === 'general', '⌘, abre los Ajustes en General desde Temas');
+    await p.click('[data-gh-cuenta="desvincular"]');
+    await p.waitForSelector('.aj-general [data-gh-cuenta="vincular"]', { timeout: 15000 });
+    comprobar(await p.evaluate(() => window.__git.pedidas.filter((o) => /^github(Vincular|Desvincular)$/.test(o)).join(',')) === 'githubVincular,githubDesvincular', 'vincular y desvincular, una vez cada uno');
     // las demás pestañas
     for (const id of ['editor', 'calendario', 'cante', 'idiomas']) {
       await p.click(`[data-aj-pestana="${id}"]`);
@@ -130,7 +149,26 @@ const imitarEnvoltura = ({ viejo }) => {
     await p.waitForSelector('.lomo', { timeout: 30000 });
     await p.waitForFunction(() => /Reinstala/.test((document.querySelector('.gh-chip-estado') || {}).textContent || ''), null, { timeout: 15000 });
     comprobar(/gh-gris/.test(await p.evaluate(() => document.querySelector('.gh-chip').className)), 'con la app antigua, el punto en gris');
+    await p.keyboard.press('Meta+Comma');
+    await p.waitForSelector('.aj-general .aj-fila');
+    await p.waitForTimeout(300);
+    const viejo = await p.evaluate(() => document.querySelector('.aj-general').textContent.replace(/\s+/g, ' '));
+    comprobar(/reinstálala/.test(viejo) && /Versión 0\.3 o anterior/.test(viejo), `con la app antigua, General pide reinstalar: ${viejo.slice(0, 160)}`);
     await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- sin la app registrada en GitHub (falta main/config/github.json)
+  {
+    process.env.TCEE_PRUEBA_SIN_APP = '1';
+    const { ctx, p } = await pagina('dark');
+    await p.goto(`${base}#temas`);
+    await p.waitForSelector('.lomo', { timeout: 30000 });
+    await p.keyboard.press('Meta+Comma');
+    await p.waitForFunction(() => /falta registrar/.test((document.querySelector('.aj-general .aj-fila') || {}).textContent || ''), null, { timeout: 15000 });
+    comprobar(await p.evaluate(() => !document.querySelector('[data-gh-cuenta="vincular"]')), 'sin la app registrada, no hay botón de vincular');
+    await foto(p, 'ajustes-general-sin-app-oscuro');
+    await ctx.close();
+    delete process.env.TCEE_PRUEBA_SIN_APP;
   }
 
   // ---------------------------------------------------------------- el historial del 3.A.25
@@ -173,13 +211,23 @@ const imitarEnvoltura = ({ viejo }) => {
     // «Ver el LaTeX» de un trozo
     await p.click('.hd .hd-ver-latex');
     comprobar(await p.evaluate(() => { const x = document.querySelector('.hd .hd-latex:not([hidden])'); return !!x && /hd-(ins|del)/.test(x.innerHTML); }), '«LaTeX» enseña el LaTeX con lo cambiado');
-    // tema entero y cómo quedó
+    // «Entero» (y solo dos vistas: «Cambios» y «Entero»)
     await p.click('[data-hd-vista="todo"]');
-    const todo = await p.evaluate(() => ({ b: document.querySelectorAll('.hd .hd-b').length, plegados: document.querySelectorAll('.hd .hd-plegado').length }));
-    await p.click('[data-hd-vista="limpio"]');
-    const limpio = await p.evaluate(() => ({ b: document.querySelectorAll('.hd .hd-b').length, marcas: document.querySelectorAll('.hd ins, .hd del, .hd-cambio').length }));
-    comprobar(todo.b > 30 && !todo.plegados && limpio.b > 30 && !limpio.marcas, `«Tema entero» con todo y «Cómo quedó» sin marcas: ${JSON.stringify({ todo, limpio })}`);
+    const todo = await p.evaluate(() => ({ b: document.querySelectorAll('.hd .hd-b').length, plegados: document.querySelectorAll('.hd .hd-plegado').length,
+      vistas: [...document.querySelectorAll('[data-hd-vista]')].map((x) => x.textContent).join(',') }));
+    comprobar(todo.b > 30 && !todo.plegados && todo.vistas === 'Cambios,Entero', `«Entero» con todo, y solo «Cambios» y «Entero»: ${JSON.stringify(todo)}`);
     await p.click('[data-hd-vista="cambios"]');
+    // el modo del editor manda: en LaTeX, el LaTeX con lo cambiado (sin cerrar el historial); y de vuelta, pintado
+    await p.click('.ed.activa [data-modo="latex"]');
+    await p.waitForSelector('.hd .hd-fuente .hd-cambio', { timeout: 30000 });
+    const lx = await p.evaluate(() => ({ abierto: !!document.querySelector('.hd'), ins: document.querySelectorAll('.hd-fuente ins.hd-ins').length,
+      del: document.querySelectorAll('.hd-fuente del.hd-del').length, ordenes: document.querySelectorAll('.hd-fuente .hl-orden').length,
+      modo: document.querySelector('.ed.activa [data-modo="latex"]').getAttribute('aria-checked'), autores: document.querySelectorAll('.hd-fuente .hd-autor').length }));
+    comprobar(lx.abierto && lx.ins >= 1 && lx.del >= 1 && lx.ordenes > 0 && lx.modo === 'true' && lx.autores >= 2, `en modo LaTeX, el historial en LaTeX: ${JSON.stringify(lx)}`);
+    await foto(p, 'historial-latex');
+    await p.click('.ed.activa [data-modo="limpio"]');
+    await p.waitForSelector('.hd .ed-hoja.hd-hoja .hd-cambio', { timeout: 30000 });
+    await p.click('.hd-cuando');
     // ← a las anteriores: ayer (un párrafo quitado) y hace tres días (uno nuevo y palabras)
     await p.keyboard.press('ArrowLeft');
     await p.waitForFunction(() => /Ayer/.test(document.querySelector('.hd-cuando').textContent) && document.querySelector('.hd .hd-cambio'), null, { timeout: 30000 });

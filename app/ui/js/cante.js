@@ -175,13 +175,18 @@ window.PantallaCante = (() => {
 
   function pintar() {
     if (G) { pintarGrabando(); return; }
+    // a la izquierda, «Nuevo» y debajo la lista de cantes (con su propio desplazamiento); a la derecha, el cante nuevo o el elegido
     principal.innerHTML = `<section class="cante">
-      <header class="cabecera"><h1>Cante</h1><p class="cante-sub"></p>
-        <button type="button" class="cante-nuevo-boton" data-c="nuevo" aria-expanded="${nuevo}">${ICONO_REC} Nuevo cante</button></header>
-      <div class="cante-nuevo-sitio"></div>
+      <header class="cabecera"><h1>Cante</h1><p class="cante-sub"></p></header>
       <div class="cante-cuerpo">
-        <nav class="cante-historial" aria-label="Historial de cantes"></nav>
-        <article class="cante-detalle" aria-live="polite"></article>
+        <div class="cante-izq">
+          <button type="button" class="cante-nuevo-boton" data-c="nuevo" aria-expanded="${nuevo}" title="Nuevo cante">${ICONO_REC} Nuevo</button>
+          <nav class="cante-historial" aria-label="Historial de cantes"></nav>
+        </div>
+        <div class="cante-der">
+          <div class="cante-nuevo-sitio"></div>
+          <article class="cante-detalle" aria-live="polite"></article>
+        </div>
       </div>
       <div class="cante-avisos" role="status"></div>
     </section>`;
@@ -229,7 +234,8 @@ window.PantallaCante = (() => {
     if (!f) { caja.innerHTML = '<p class="aviso">No se ha podido leer este cante.</p>'; return; }
     if (!ficha || ficha.id !== f.id) { ficha = f; prepararAudio(f); }
     pintarDetalle();
-    if (desdeClic) caja.scrollIntoView({ block: 'nearest' });
+    // solo con la lista encima del cante (ventana estrecha) hay que bajar a verlo; con las dos columnas, nada se mueve
+    if (desdeClic && matchMedia('(max-width: 980px)').matches) caja.scrollIntoView({ block: 'start' });
   }
 
   function pintarDetalle() {

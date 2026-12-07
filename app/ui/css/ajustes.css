@@ -272,54 +272,79 @@ body.en-editor .ed-pestanas { padding-right: 40px; }   /* su sitio en la tira de
 .gh-rojo { --gh: var(--gh-rojo); }
 .gh-gris { --gh: var(--gh-gris); }
 .gh-sinc { --gh: var(--acento); }
-.gh-chip .gh-punto, .gh-estado-punto, .gh-repo-estado i { background: var(--gh, var(--gh-gris)); }
+.gh-chip .gh-punto { background: var(--gh, var(--gh-gris)); }
 .gh-ambar .gh-chip-estado, .gh-rojo .gh-chip-estado { color: var(--tinta); }
-.gh-comprobando .gh-punto, .gh-sincronizando .gh-punto, .gh-estado.gh-sincronizando .gh-estado-punto { animation: gh-latir 1.2s ease-in-out infinite; }
+.gh-comprobando .gh-punto, .gh-sincronizando .gh-punto { animation: gh-latir 1.2s ease-in-out infinite; }
 @keyframes gh-latir { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .gh-sincronizando .gh-sinc-icono, .gh-comprobando .gh-punto, .gh-sincronizando .gh-punto, .gh-estado.gh-sincronizando .gh-estado-punto { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gh-sincronizando .gh-sinc-icono, .gh-comprobando .gh-punto, .gh-sincronizando .gh-punto { animation: none; } }
 
-/* ---------------------------------------------------------------- GitHub: Ajustes › General */
-.gh-estado {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px 12px;
-  padding: 14px 16px;
+/* ---------------------------------------------------------------- GitHub: Ajustes › General (cuentas vinculadas) */
+.aj-fila-titulo { display: inline-flex; align-items: center; gap: 9px; }
+.gh-cuenta-icono { display: grid; color: var(--gris); }
+.gh-cuenta-icono .icono { width: 18px; height: 18px; }
+.gh-avatar { width: 22px; height: 22px; border-radius: 50%; }
+.gh-aviso-linea { color: var(--error); }
+.gh-vincular { gap: 10px; }
+.gh-vincular-texto { margin: 0; color: var(--gris); font-size: 12.5px; line-height: 1.5; }
+.gh-vincular-texto b { color: var(--tinta); font-weight: 600; }
+.gh-codigo {
+  justify-self: start;
+  margin: 2px 0;
+  padding: 8px 16px;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  background: var(--realce);
+  color: var(--tinta);
+  font: 600 26px/1.1 var(--mono, ui-monospace, Menlo, monospace);
+  letter-spacing: 0.12em;
+  user-select: all;
+}
+.gh-vincular-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.gh-vincular-botones a.aj-boton { text-decoration: none; }
+.gh-esperando { margin-left: 6px; color: var(--gris); font-size: 12px; animation: gh-latir 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .gh-esperando { animation: none; } }
+
+/* el aviso de Sincronizar, junto al punto de GitHub (abajo del menú) */
+.gh-aviso {
+  position: fixed;
+  left: 12px;
+  bottom: 64px;
+  z-index: 45;
+  width: 300px;
+  padding: 11px 32px 12px 14px;
   border: 1px solid var(--linea);
   border-radius: 10px;
-  background: var(--aj-caja);
+  background: var(--papel);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
+  font-size: 12.5px;
+  line-height: 1.45;
+  animation: entrar-aviso 160ms ease-out both;
 }
-.gh-estado-punto { width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; }
-.gh-estado-titulo { margin: 0; font: 600 15px/1.35 var(--sans); }
-.gh-estado-ayuda { margin: 3px 0 0; color: var(--gris); font-size: 12.5px; line-height: 1.45; }
-.gh-estado-cuando { margin: 5px 0 0; color: var(--gris-claro); font-size: 12px; }
-.gh-estado-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.gh-repo { font-weight: 600; }
-.gh-repo-estado { display: inline-flex; align-items: center; gap: 6px; color: var(--tinta); font-size: 12.5px; white-space: nowrap; }
-.gh-repo-estado i { width: 7px; height: 7px; border-radius: 50%; }
-.gh-informe { padding: 11px 14px; border: 1px solid var(--linea); border-radius: 10px; background: var(--aj-caja); font-size: 12.5px; line-height: 1.5; }
-.gh-informe p { margin: 0; }
-.gh-informe p + p { margin-top: 6px; }
-.gh-detalles { margin: 6px 0 0; padding-left: 18px; color: var(--gris); }
+.gh-aviso.grave { border-color: var(--error); }
+.gh-aviso p { margin: 0; }
+.gh-aviso-titulo { font-weight: 600; }
+.gh-aviso.grave .gh-aviso-titulo { color: var(--error); }
+.gh-aviso-texto { margin-top: 3px !important; color: var(--gris); }
+.gh-aviso-cerrar { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--gris); font-size: 16px; line-height: 1; cursor: pointer; }
+.gh-aviso-cerrar:hover { background: var(--realce); color: var(--tinta); }
+@media (prefers-reduced-motion: reduce) { .gh-aviso { animation: none; } }
 .gh-salida { margin-top: 8px; }
 .gh-salida summary { color: var(--acento); cursor: pointer; }
 .gh-salida pre {
-  max-height: 220px;
+  max-height: 200px;
   margin: 8px 0 0;
-  padding: 9px 11px;
+  padding: 8px 10px;
   overflow: auto;
   border-radius: 7px;
   background: var(--realce);
   color: var(--tinta);
-  font: 11.5px/1.5 var(--mono, ui-monospace, Menlo, monospace);
+  font: 11px/1.5 var(--mono, ui-monospace, Menlo, monospace);
   white-space: pre-wrap;
 }
 
 @media (max-width: 640px) {
   .aj-barra { justify-content: flex-start; overflow-x: auto; padding-right: 40px; }
   .aj-cuerpo { padding: 18px 18px 28px; }
-  .gh-estado { grid-template-columns: auto minmax(0, 1fr); }
-  .gh-estado-botones { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
 /* ---------------------------------------------------------------- Ajustes › Idiomas: el formulario de la pestaña Idiomas, con recuadros como el resto */

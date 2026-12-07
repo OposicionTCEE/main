@@ -108,6 +108,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   Calendario con el enlace de iCloud, Cante e Idiomas con su formulario); punto de GitHub abajo del menú, en tres colores, con
   *Sincronizar*; historial por días y sesiones con lo que cambió dentro del tema (palabras, trozos nuevos y quitados, de quién en las
   sesiones de los dos). `APP.md` §15-17.
+  **App 0.5** (7/12/2026, tras probar la 0.4: «todo parece funcionar bien», con correcciones): el historial sigue el modo del editor
+  (en LaTeX, el LaTeX con lo cambiado; antes se abría pintado aunque el editor estuviera en LaTeX) y solo tiene *Cambios* y *Entero*;
+  Cante con *Nuevo* encima de la lista y sin desplazarse al elegir un cante; Calendario con un solo icono de iCloud que dice el estado
+  y actualiza al pulsarlo, actualización automática una o dos veces al día y *Ver calendarios* con su lista desplegable (sin el
+  segundo interruptor ni *Actualizar ahora*); Ajustes de Idiomas en castellano; General solo con *Cuentas vinculadas* y *Acerca de*,
+  y el informe de *Sincronizar* en un aviso junto al punto. Envoltura 0.5.0: la cuenta de GitHub se vincula desde la app (clase
+  `CuentaGitHub`, *device flow* de GitHub, sesión en el llavero, git la usa solo en lo que lanza la app). `APP.md` §11, 12, 15-17.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -157,6 +164,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   ámbar (cambios por subir o por bajar), rojo (GitHub no responde o no reconoce la sesión); se descartó «conectado / no conectado»
   porque se vería verde con días de cambios sin subir. Icono neutro de rama, no el logotipo de GitHub. Historial agrupado por sesiones
   (menos de 45 minutos entre guardados), no guardado a guardado como la Línea de tiempo de VS Code.
+- **Inicio de sesión de GitHub nativo** (7/12/2026, `APP.md` §15): el usuario no quiere depender de la sesión de VS Code («no debería
+  ser así en producción»). Se eligió el *device flow* de OAuth (código que se pega en github.com, como `gh auth login`) con una *OAuth
+  App* propia de la organización, sin secreto en la app; la sesión, en el llavero; git la usa por variables de entorno solo en los
+  procesos de la app (no se toca la configuración de git del Mac). Mientras no se vincule, la app usa lo que tenga el Mac.
 - **Cabecera y preámbulo plegado** (19/10/2026): en las páginas numeradas (de la Introducción a la Conclusión), el título completo del
   `\title` sin «Tema X.Y.N --», en letra pequeña y una talla menos si no cabe en dos líneas (el usuario prefirió el título entero a la
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
@@ -172,6 +183,12 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   La 0.4.0 (git: estado, GitHub, historial, *Sincronizar*; *TCEE › Ajustes…*) también sin compilador: comprobar en el registro que
   compila y, en el Mac, que el punto de GitHub sale con color (si sale en rojo «GitHub no te reconoce», la sesión de GitHub no está en el
   llavero fuera de VS Code: `APP.md` §15), que *Sincronizar* da el mismo informe que la tarea y que el historial de un tema se abre.
+  Comprobado por el usuario el 7/12/2026: la 0.4 compiló y funciona («Todo parece funcionar bien»).
+  La 0.5.0 (cuenta de GitHub nativa) también sin compilador: comprobar en el registro que compila. Para vincular falta un paso del
+  usuario: registrar la *OAuth App* «TCEE» en github.com/settings/developers con *Enable Device Flow* y pasar a Claude el *Client ID*
+  (público), que va en `main/config/github.json` (instrucciones enviadas el 7/12/2026). Después, en el Mac: Ajustes › General ›
+  *Vincular cuenta*; macOS preguntará por el llavero tras cada reinstalación (*Permitir siempre*). Comprobar que el punto sigue con
+  color y que *Sincronizar* funciona con la cuenta. Lo que falta del traslado gráfico (inventario del 7/12/2026): `APP.md` §10.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

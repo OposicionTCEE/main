@@ -95,8 +95,10 @@ De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS 
 calendario «TCEE» de iCloud (puente página → Swift con EventKit, `app/ui/js/nativo.js`; `main/APP.md` §13), y, desde la 0.4 y solo cuando
 el usuario pulsa *Sincronizar*, lo mismo que la tarea de VS Code (`scripts/sincronizar_todo.sh`). La envoltura usa el git del Mac (clase
 `GitMac`): estado de los cinco repositorios en tres colores abajo del menú (`github.js`, §15) e historial de cada tema en el editor, por
-días y sesiones, con lo cambiado dentro del tema (`historial.js`, §17). Ajustes de todas las secciones en una ventana (⚙ arriba a la
-derecha, ⌘,; `ajustes.js`, §16: cada sección registra su pestaña). Menú plegable (⌥S: queda solo el botón del menú) y carrusel de ⌃Tab
+días y sesiones, con lo cambiado dentro del tema y en el modo del editor (`historial.js`, §17). Desde la 0.5, la cuenta de GitHub se
+vincula desde la app (clase `CuentaGitHub`: código de GitHub, sesión en el llavero; *Client ID* en `main/config/github.json`, §15).
+Ajustes de todas las secciones en una ventana (⚙ arriba a la derecha, ⌘,; `ajustes.js`, §16: cada sección registra su pestaña;
+General: *Cuentas vinculadas* y *Acerca de*). Menú plegable (⌥S: queda solo el botón del menú) y carrusel de ⌃Tab
 en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
 `app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`;
 el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.2: todo lo del panel salvo grabar, transcribir y corregir solo, con `main/extension/idiomas.js`,

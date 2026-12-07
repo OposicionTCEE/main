@@ -538,6 +538,9 @@ window.IdiomasPersonal = {
     }
 
     // ================================================================ Ajustes › Idiomas (de prueba: al guardar, el perfil cambia en memoria)
+    // Siempre en castellano, como el resto de la ventana de Ajustes (decisión del usuario, 7/12/2026), aunque Idiomas esté en otra lengua.
+    const es = (t, ...a) => a.reduce((x, v, i) => x.split(`{${i}}`).join(v == null ? '' : String(v)), t);
+    const nomEs = (k) => ({ en: 'Inglés', fr: 'Francés' }[k] || k);
     const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
     const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     let AJ = null;      // borrador del perfil mientras se edita
@@ -553,29 +556,29 @@ window.IdiomasPersonal = {
       const sel = (id, v) => `<select data-aj-nivel="${id}">${A.NIVELES.map((n) => `<option ${n === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
       cont.innerHTML = `<div class="idi idi-en-ajustes">
         ${AJaviso ? `<p class="idi-aj-hecho" role="status">${esc(AJaviso)}</p>` : ''}
-        <section class="idi-caja"><h3>${esc(ui('Perfil'))}</h3>
-          <p><b>${esc(P.nombre || '')}</b> <span class="tenue">· ${esc(ui('carpeta'))} <code>${esc(B.dir)}</code></span></p>
-          ${B.perfiles.length > 1 ? `<label class="idi-fila">${esc(ui('Cambiar a'))} <select data-perfil>${B.perfiles.map((p) => `<option value="${esc(p.dir)}" ${p.dir === B.dir ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>` : ''}
-          <p class="tenue idi-mini">${esc(ui('Crear y eliminar perfiles sigue en VS Code.'))}</p></section>
-        <section class="idi-caja"><h3>${esc(ui('Nivel orientativo'))}</h3>
-          <div class="idi-form">${['en', segundo].map((l) => `<label class="idi-fila">${esc(A.nomL(l))} ${sel(l, (P.idiomas[l] || {}).nivel || 'B1')}</label>`).join('')}</div></section>
-        <section class="idi-caja"><h3>${esc(ui('Idioma del panel'))}</h3>
-          <p class="idi-ayuda">${esc(ui('Todo el panel —botones, fichas, explicaciones, correcciones— en la lengua que estudias, o en castellano.'))}</p>
-          <div class="segmentos" role="radiogroup" aria-label="${esc(ui('Idioma del panel'))}">
-            <button type="button" role="radio" data-aj-fichas="lengua" aria-pressed="${P.ajustes.idiomaFichas !== 'es'}" aria-checked="${P.ajustes.idiomaFichas !== 'es'}">${esc(ui('Idioma estudiado'))}</button>
-            <button type="button" role="radio" data-aj-fichas="es" aria-pressed="${P.ajustes.idiomaFichas === 'es'}" aria-checked="${P.ajustes.idiomaFichas === 'es'}">${esc(ui('Castellano'))}</button></div>
-          <p class="tenue idi-mini">${esc(ui('El cambio se aplica al guardar los ajustes.'))}</p></section>
-        <section class="idi-caja"><h3>${esc(ui('Sesiones'))}</h3>
-          <label class="idi-fila">${esc(ui('Ejercicios por sesión'))} <input type="number" data-aj-n min="4" max="40" value="${P.ajustes.ejercicios || 10}"></label></section>
-        <section class="idi-caja"><h3>${esc(ui('Compromisos'))}</h3><div class="idi-aj-reglas">${reglasHtml(P.compromisos)}</div></section>
-        <section class="idi-caja"><h3>${esc(ui('Medios de suscripción'))} <span class="tenue">${esc(ui('(fase 4)'))}</span></h3>
-          <p class="idi-ayuda">${esc(ui('Un enlace por línea (por ejemplo, la sección de un periódico). Solo se descargarán estos, una vez por semana, desde tu navegador y con tu sesión iniciada; se borran al renovarse y no salen de este Mac. El riesgo frente a las condiciones de uso de cada medio es tuyo.'))}</p>
+        <section class="idi-caja"><h3>${esc(es('Perfil'))}</h3>
+          <p><b>${esc(P.nombre || '')}</b> <span class="tenue">· ${esc(es('carpeta'))} <code>${esc(B.dir)}</code></span></p>
+          ${B.perfiles.length > 1 ? `<label class="idi-fila">${esc(es('Cambiar a'))} <select data-perfil>${B.perfiles.map((p) => `<option value="${esc(p.dir)}" ${p.dir === B.dir ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>` : ''}
+          <p class="tenue idi-mini">${esc(es('Crear y eliminar perfiles sigue en VS Code.'))}</p></section>
+        <section class="idi-caja"><h3>${esc(es('Nivel orientativo'))}</h3>
+          <div class="idi-form">${['en', segundo].map((l) => `<label class="idi-fila">${esc(nomEs(l))} ${sel(l, (P.idiomas[l] || {}).nivel || 'B1')}</label>`).join('')}</div></section>
+        <section class="idi-caja"><h3>${esc(es('Idioma del panel'))}</h3>
+          <p class="idi-ayuda">${esc(es('Todo el panel —botones, fichas, explicaciones, correcciones— en la lengua que estudias, o en castellano.'))}</p>
+          <div class="segmentos" role="radiogroup" aria-label="${esc(es('Idioma del panel'))}">
+            <button type="button" role="radio" data-aj-fichas="lengua" aria-pressed="${P.ajustes.idiomaFichas !== 'es'}" aria-checked="${P.ajustes.idiomaFichas !== 'es'}">${esc(es('Idioma estudiado'))}</button>
+            <button type="button" role="radio" data-aj-fichas="es" aria-pressed="${P.ajustes.idiomaFichas === 'es'}" aria-checked="${P.ajustes.idiomaFichas === 'es'}">${esc(es('Castellano'))}</button></div>
+          <p class="tenue idi-mini">${esc(es('El cambio se aplica al guardar los ajustes.'))}</p></section>
+        <section class="idi-caja"><h3>${esc(es('Sesiones'))}</h3>
+          <label class="idi-fila">${esc(es('Ejercicios por sesión'))} <input type="number" data-aj-n min="4" max="40" value="${P.ajustes.ejercicios || 10}"></label></section>
+        <section class="idi-caja"><h3>${esc(es('Compromisos'))}</h3><div class="idi-aj-reglas">${reglasHtml(P.compromisos)}</div></section>
+        <section class="idi-caja"><h3>${esc(es('Medios de suscripción'))} <span class="tenue">${esc(es('(fase 4)'))}</span></h3>
+          <p class="idi-ayuda">${esc(es('Un enlace por línea (por ejemplo, la sección de un periódico). Solo se descargarán estos, una vez por semana, desde tu navegador y con tu sesión iniciada; se borran al renovarse y no salen de este Mac. El riesgo frente a las condiciones de uso de cada medio es tuyo.'))}</p>
           <textarea class="idi-aj-medios" rows="4" placeholder="https://www.economist.com/finance-and-economics">${esc(P.medios.join('\n'))}</textarea></section>
-        <section class="idi-caja"><h3>${esc(ui('Herramientas locales'))}</h3>
-          <p class="tenue">${esc(ui('Las herramientas locales (LanguageTool, el modelo local, las voces de Piper, ffmpeg y whisper) son del panel de VS Code: la app aún no las usa.'))}</p></section>
-        <p class="idi-acciones"><button type="button" class="primario" data-aj="guardar">${esc(ui('Guardar ajustes'))}</button>
-          <button type="button" class="idi-boton" data-aj="descartar">${esc(ui('Descartar cambios'))}</button></p>
-        <p class="tenue idi-mini">${esc(ui('Cambios de prueba: no se guardan (esta versión de la app solo lee).'))}</p>
+        <section class="idi-caja"><h3>${esc(es('Herramientas locales'))}</h3>
+          <p class="tenue">${esc(es('Las herramientas locales (LanguageTool, el modelo local, las voces de Piper, ffmpeg y whisper) son del panel de VS Code: la app aún no las usa.'))}</p></section>
+        <p class="idi-acciones"><button type="button" class="primario" data-aj="guardar">${esc(es('Guardar ajustes'))}</button>
+          <button type="button" class="idi-boton" data-aj="descartar">${esc(es('Descartar cambios'))}</button></p>
+        <p class="tenue idi-mini">${esc(es('Cambios de prueba: no se guardan (esta versión de la app solo lee).'))}</p>
       </div>`;
       AJaviso = '';
       const repintarReglas = () => { const z = cont.querySelector('.idi-aj-reglas'); if (z && AJ) z.innerHTML = reglasHtml(AJ.compromisos); };
@@ -596,7 +599,7 @@ window.IdiomasPersonal = {
         if (!AJ) return;
         if (t.matches('[data-perfil]')) {
           AJ = null;
-          cont.innerHTML = `<p class="aj-nota">${esc(ui('Leyendo tus idiomas…'))}</p>`;
+          cont.innerHTML = `<p class="aj-nota">${esc(es('Leyendo tus idiomas…'))}</p>`;
           A.cambiarPerfil(t.value).then(() => window.Ajustes.repintar('idiomas'));
           return;
         }
@@ -611,18 +614,18 @@ window.IdiomasPersonal = {
       });
     }
     function reglasHtml(reglas) {
-      const lenguas = { cualquiera: ui('Cualquier idioma'), en: A.nomL('en'), fr: A.nomL('fr') };
-      const dias = ui('L,M,X,J,V,S,D').split(',');
+      const lenguas = { cualquiera: es('Cualquier idioma'), en: nomEs('en'), fr: nomEs('fr') };
+      const dias = es('L,M,X,J,V,S,D').split(',');
       const fila = (r, i) => `<div class="idi-regla-ed" data-i="${i}">
         <select data-r="lengua">${Object.entries(lenguas).map(([k, v]) => `<option value="${k}" ${r.lengua === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
-        <select data-r="cada"><option value="dia" ${r.cada === 'dia' ? 'selected' : ''}>${esc(ui('cada día'))}</option><option value="semana" ${r.cada === 'semana' ? 'selected' : ''}>${esc(ui('cada semana'))}</option>
-          <option value="semanas" ${r.cada === 'semanas' ? 'selected' : ''}>${esc(ui('cada varias semanas'))}</option></select>
-        ${r.cada === 'semanas' ? `<label>${ui('cada {0} semanas', `<input type="number" min="2" max="8" data-r="n" value="${r.n || 2}">`)}</label>` : ''}
-        ${r.cada !== 'dia' ? `<span class="idi-dias" title="${esc(ui('Días concretos (opcional)'))}">${DIAS.map((d, j) => `<label><input type="checkbox" data-dia="${j + 1}" ${(r.dias || []).includes(j + 1) ? 'checked' : ''}>${esc(dias[j] || d)}</label>`).join('')}</span>` : ''}
+        <select data-r="cada"><option value="dia" ${r.cada === 'dia' ? 'selected' : ''}>${esc(es('cada día'))}</option><option value="semana" ${r.cada === 'semana' ? 'selected' : ''}>${esc(es('cada semana'))}</option>
+          <option value="semanas" ${r.cada === 'semanas' ? 'selected' : ''}>${esc(es('cada varias semanas'))}</option></select>
+        ${r.cada === 'semanas' ? `<label>${es('cada {0} semanas', `<input type="number" min="2" max="8" data-r="n" value="${r.n || 2}">`)}</label>` : ''}
+        ${r.cada !== 'dia' ? `<span class="idi-dias" title="${esc(es('Días concretos (opcional)'))}">${DIAS.map((d, j) => `<label><input type="checkbox" data-dia="${j + 1}" ${(r.dias || []).includes(j + 1) ? 'checked' : ''}>${esc(dias[j] || d)}</label>`).join('')}</span>` : ''}
         <label><input type="number" min="0" max="600" step="5" data-r="minutos" value="${r.minutos || ''}" placeholder="—"> min</label>
-        <button type="button" class="idi-x" data-quitar-regla="${i}" title="${esc(ui('Quitar'))}" aria-label="${esc(ui('Quitar'))}">✕</button></div>`;
-      return `${reglas.map(fila).join('') || `<p class="tenue">${esc(ui('Sin compromisos: sesiones cuando quieras.'))}</p>`}
-        <p class="tenue idi-mini">${esc(ui('Minutos vacíos = basta con hacer una sesión.'))}</p><button type="button" class="idi-boton" data-nueva-regla>${esc(ui('+ Añadir compromiso'))}</button>`;
+        <button type="button" class="idi-x" data-quitar-regla="${i}" title="${esc(es('Quitar'))}" aria-label="${esc(es('Quitar'))}">✕</button></div>`;
+      return `${reglas.map(fila).join('') || `<p class="tenue">${esc(es('Sin compromisos: sesiones cuando quieras.'))}</p>`}
+        <p class="tenue idi-mini">${esc(es('Minutos vacíos = basta con hacer una sesión.'))}</p><button type="button" class="idi-boton" data-nueva-regla>${esc(es('+ Añadir compromiso'))}</button>`;
     }
     function guardarAjustes(cont) {
       const P = AJ;
@@ -637,7 +640,7 @@ window.IdiomasPersonal = {
       AJ = null;
       // Idiomas, si está a la vista, pasa ya a lo guardado (en la lengua elegida, si ha cambiado) con el aviso de prueba
       if (A.aLaVista()) { if (cambiaUI) A.cambiarModoUI().then(() => A.ponerBandaPrueba()); else { A.refrescar(); A.ponerBandaPrueba(); } }
-      AJaviso = ui('Ajustes guardados (de prueba).');
+      AJaviso = es('Ajustes guardados (de prueba).');
       window.Ajustes.repintar('idiomas');
     }
 

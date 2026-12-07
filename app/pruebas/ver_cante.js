@@ -56,6 +56,15 @@ const { crear } = require('./servidor');
     await p.click(`.cante-fila[data-id="${conAudio}"]`);
     await p.waitForSelector('.cante-play', { timeout: 15000 });
     await p.waitForTimeout(300);
+    // «Nuevo», bajo el título y encima de la lista; al elegir un cante, la pantalla no se mueve (el título sigue a la vista)
+    const sitio = await p.evaluate(() => {
+      const b = document.querySelector('.cante-nuevo-boton').getBoundingClientRect();
+      const l = document.querySelector('.cante-historial').getBoundingClientRect();
+      const h = document.querySelector('.cante .cabecera h1').getBoundingClientRect();
+      return { texto: document.querySelector('.cante-nuevo-boton').textContent.trim(), encima: b.bottom <= l.top + 1 && Math.abs(b.left - l.left) < 2, bajoTitulo: b.top >= h.bottom,
+        desplazado: document.getElementById('principal').scrollTop };
+    });
+    comprobar(sitio.texto === 'Nuevo' && sitio.encima && sitio.bajoTitulo && sitio.desplazado === 0, `«Nuevo» encima de la lista y sin saltos al elegir un cante: ${JSON.stringify(sitio)}`);
     const linea = await p.evaluate(() => ({
       expo: document.querySelectorAll('.cante-pista .cante-tramo.expo').length,
       desc: document.querySelectorAll('.cante-pista .cante-tramo.desc').length,

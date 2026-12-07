@@ -3,7 +3,7 @@
 App propia que sustituirá a VS Code y al panel TCEE. **Fase visual** (desde el 6/12/2026): se construye pantalla a pantalla para
 ver qué forma debe tener; **solo lee** la carpeta TCEE y no cambia nada en ella. Lo único que escribe: desde la 0.2 y si el usuario
 lo enlaza, su propio calendario «TCEE» de iCloud (§13); desde la 0.4, *Sincronizar* con GitHub, solo cuando el usuario lo pulsa
-(el mismo script que VS Code: §15). El usuario sigue trabajando en VS Code hasta que la app haga lo necesario.
+(el mismo script que VS Code: §15); desde la 0.5, la sesión de GitHub en el llavero del Mac, si el usuario vincula su cuenta (§15). El usuario sigue trabajando en VS Code hasta que la app haga lo necesario.
 
 ## 1. Por qué y con qué
 
@@ -31,7 +31,7 @@ Arquitectura del prototipo 0.1:
 
 | Fichero | Qué hace |
 |---|---|
-| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3; *TCEE › Ajustes…* ⌘,, desde la 0.4), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13; `GitMac`: git, §15). |
+| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3; *TCEE › Ajustes…* ⌘,, desde la 0.4), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13; `GitMac`: git, §15; `CuentaGitHub`: la cuenta de GitHub, desde la 0.5, §15). |
 | `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). Lleva los textos del permiso del Calendario (`NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription`). |
 | `app/mac/icono.svg`, `app/mac/TCEE.iconset/` | Icono (libros en un estante con los colores de los bloques) y sus tamaños. |
 | `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: menú de secciones (plegable) y zona principal; estilo; carrusel de ⌃Tab (§6). |
@@ -96,6 +96,10 @@ Swift, §13), nunca por este esquema: el Calendario del Mac (§13) y git (§15).
   `xcode-select --install`), siempre con el visto bueno del usuario y explicándole los pasos.
   Prueba del script con herramientas simuladas (cinco casos, en Linux): se hizo el 6/12/2026 al escribir los arreglos.
 - **Cambios en `app/ui/`**: no hace falta reinstalar; basta con reabrir la app o pulsar ⌘R (*Visualización › Recargar*).
+- **0.5.0 (7/12/2026)** cambió `app/mac/` (la cuenta de GitHub vinculada desde la app, §15): hay que reinstalar una vez. Con una app
+  anterior, Ajustes › General pide reinstalar y git sigue con lo que tenga el Mac. [Seguro] Con la firma local, tras cada reinstalación
+  macOS pregunta una vez si TCEE puede usar «TCEE GitHub» del llavero: *Permitir siempre* (con la contraseña del Mac, que pone el
+  usuario). El *Client ID* de `main/config/github.json` no pide reinstalar: la envoltura lo lee cada vez.
 - **0.4.0 (7/12/2026)** cambió `app/mac/` (git: estado, comprobar GitHub, historial y *Sincronizar*; *TCEE › Ajustes…* ⌘,): hay que
   reinstalar una vez. Con una app anterior, el punto de GitHub sale en gris con «Reinstala la app» y el historial lo dice; lo demás
   funciona igual (⌘, también lo recoge la página).
@@ -325,12 +329,15 @@ con un párrafo nuevo y palabras cambiadas, una del usuario que quita un párraf
 otra solo con una figura), que acaban en el `main.tex` de siempre (las demás pruebas no notan nada). La configuración de git de las
 pruebas va aparte (`gitconfig` junto a la carpeta TCEE: usuario «marceloortegar», sin firmas). La envoltura se imita en la página: lo
 de git va a `POST /git` del servidor de prueba, que lo hace con git (*Sincronizar* es una imitación del script con el mismo informe).
-Comprueba: el punto en ámbar y Ajustes › General con cada repositorio; *Sincronizar* (sube temario, baja progreso, pasa a verde); Esc,
-⌘, (en Temas, General; en el Calendario, su pestaña), cambiar de sección cierra la ventana; las pestañas Editor, Calendario, Cante e
-Idiomas (lo que recuerdan); la app antigua (gris, «Reinstala la app»); y el historial: la lista (días, sesiones, quién, el aviso de
-autoría, «Solo figuras»), la sesión de los dos (palabras cambiadas, también en las notas al pie, de quién es cada trozo, lo plegado y el
-preámbulo), *LaTeX*, *Tema entero* y *Cómo quedó*, ← a la de ayer (párrafo quitado) y a la de Claude (párrafo nuevo y su mensaje),
-Esc y ⌘Y; y, por dentro, las diferencias y las palabras con su formato. También la ventana de Ajustes con 820 px de ancho.
+Comprueba: el punto en ámbar; Ajustes › General solo con *Cuentas vinculadas* y *Acerca de*, y vincular la cuenta (el código, que
+se espera, y queda vinculada; desvincular), también sin la app registrada (0.5: la cuenta se imita en `servidor.js`, sin red);
+*Sincronizar* desde el menú (sube temario, baja progreso, el aviso y pasa a verde); Esc, ⌘, (en Temas, General; en el Calendario, su
+pestaña), cambiar de sección cierra la ventana; las pestañas Editor, Calendario, Cante e Idiomas (lo que recuerdan); la app antigua
+(gris, «Reinstala la app» y General pide reinstalar); y el historial: la lista (días, sesiones, quién, el aviso de autoría, «Solo
+figuras»), la sesión de los dos (palabras cambiadas, también en las notas al pie, de quién es cada trozo, lo plegado y el preámbulo),
+*LaTeX* de un trozo, *Entero* (y solo *Cambios* y *Entero*), el modo LaTeX del editor (el historial en LaTeX, sin cerrarse, y de
+vuelta pintado), ← a la de ayer (párrafo quitado) y a la de Claude (párrafo nuevo y su mensaje), Esc y ⌘Y; y, por dentro, las
+diferencias y las palabras con su formato. También la ventana de Ajustes con 820 px de ancho.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
@@ -346,10 +353,27 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   las herramientas del Mac: grabar (el oral, el examen y las clases, con el micrófono, como en el Cante), transcribir (whisper),
   corregir solo (LanguageTool y el modelo local), la voz neuronal (Piper) y crear o eliminar perfiles y clases. Cuando la app guarde:
   las sesiones, los textos, las clases, las anotaciones, Mi diccionario, los verbos, los escritos y los Ajustes.
-- GitHub y el historial (0.4): lo que diga el usuario al probarlos. Si el Mac no tiene guardada la sesión de GitHub fuera de VS Code
-  (el punto en rojo: «GitHub no te reconoce»), iniciar sesión desde la app (GitHub CLI o el llavero) antes de dejar VS Code. Cuando la
-  app guarde: recuperar una versión (o un trozo) desde el historial, y la sincronización y los conflictos hechos en código nativo.
-- Pantallas que faltan: Test y Relaciones.
+- GitHub y el historial: registrar la app en GitHub (paso del usuario: *OAuth App* con *Enable Device Flow*; Claude pone su *Client
+  ID* en `main/config/github.json`), reinstalar la 0.5 y vincular la cuenta (§15). Cuando la app guarde: recuperar una versión (o un
+  trozo) desde el historial, y la sincronización y los conflictos hechos en código nativo.
+- **Lo que falta del traslado gráfico** (inventario del 7/12/2026, a petición del usuario; sin Relaciones, que va aparte):
+  - Pantalla **Test** entera (`TEST.md`): el banco, responder, los fallos por tema y repasarlos.
+  - Editor: **Revisar** (LaTeX y PDF lado a lado y sincronizados por SyncTeX, PDF fijo hasta *Actualizar*: `REVISAR.md`; hoy solo
+    hay el PDF al lado, sin sincronizar), **compilar** (botón, progreso, errores con su línea y páginas del cuerpo; hoy «compílalo en
+    VS Code»), los **atajos de escritura** que faltan de `escritura.js` (⌃H, ⌘⌥U, `$` automático, `\color` → `\textcolor`, `\hl`,
+    ⌃C, listas con `\lnum`/`\la` e Intro, `\cita`; solo están ⌘B y ⌘I) y la hoja de **Atajos** (⌘⌥K); el tiempo restante y las
+    páginas del cuerpo del tema abierto (la cabecera de Acciones del panel).
+  - Un sitio para las **acciones** del panel (`acciones.js`): Compilar, Revisar, Notas del tema con Claude, Rehacer informes, Atajos
+    (Nueva nota ya está en la barra del editor).
+  - Calendario: crear un calendario (temático, correlativo o aleatorio), librar días, estudiar el día libre, mover el cante, traer y
+    mover temas (hoy los botones dicen que sigue en VS Code).
+  - Cante: la forma de onda y los trabajos en marcha (transcribir, identificar voces) con su progreso, en la cabecera.
+  - Idiomas: grabar (oral, examen, clases), transcribir y corregir solo, como vista previa; crear y eliminar perfiles y clases.
+  - Ajustes del panel que aún no tienen sitio: dónde se abre Claude, autoría automática, fusión al guardar, preámbulo plegado al
+    abrir y qué acciones se ven (tienen sentido cuando la app guarde).
+  - [Suposición] Buscar texto en todos los temas (hoy, la búsqueda de VS Code) y actualizar la propia app sin la tarea de VS Code.
+  Lo que ata a VS Code y no es gráfico: guardar (con autoría y fusión: `AUTORIA.md`, `EDICION_SIMULTANEA.md`), compilar de verdad y
+  dónde se trabaja con Claude Code (hoy, dentro de VS Code: decisión pendiente del usuario).
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
 
 ## 11. Calendario (v0.2: verlo y su enlace con iCloud)
@@ -373,13 +397,24 @@ que la pestaña Calendario del Panel Oposición porque usa su misma lógica y su
   traer y mover temas. Los botones del día están y avisan de que eso sigue en VS Code hasta que la app guarde.
 - **iCloud** (v0.2): el plan se publica en un calendario «TCEE» de iCloud y las citas de los demás calendarios se ven en los días
   (en gris, con el punto del color de su calendario: hasta tres y «N más») y en el día elegido. Cómo funciona: §13.
+- **El icono de iCloud** (arriba, bajo el mes; 7/12/2026, a petición del usuario: «solo un icono de ajustes»; el ⚙ es el de la app,
+  §16): dice cómo está la publicación («En iCloud, al día», «iCloud: cambios sin publicar» con un punto ámbar, «Actualizando iCloud…»,
+  «iCloud: algo ha fallado» en rojo, «iCloud: solo tus citas» o «iCloud en pausa» si no se publica, «Sin permiso…») y **pulsarlo
+  actualiza** (publica el plan si se publica y vuelve a leer las citas). Sin enlazar, *Enlazar con iCloud*. Al pasar por encima, el
+  detalle (cuándo se actualizó y cada cuánto se hace solo).
+- **Actualización automática** (7/12/2026): una o dos veces al día (*Actualizar solo*, en Ajustes; por defecto, dos). Al abrir el
+  Calendario y cada 30 minutos con la ventana a la vista se mira si han pasado 24 o 12 horas desde la última; si es así, se publica.
+  Sustituye a lo anterior (al abrir, si hacía más de 3 horas o el plan había cambiado). Que el plan cambió se sigue viendo en el
+  icono («cambios sin publicar»), sin publicarlo por eso.
 - **Ajustes del enlace** (v0.3, a petición del usuario: «seleccionar los calendarios que se muestran»; desde la 0.4, en la ventana de
-  Ajustes, pestaña Calendario, §16, que también abre el botón *Ajustes* junto al estado). Dos interruptores, *Publicar el plan en el calendario «TCEE»* y *Ver aquí tus citas*, y la lista de los calendarios del Mac
-  agrupados por cuenta (iCloud, Exchange, Otros…), con su color, para marcar los que se ven (*Todos*, *Ninguno*); «TCEE» no sale
-  (sus días ya están en la rejilla). Se aplica al momento (se filtra en la página por el calendario de cada cita) y se recuerda
-  en este Mac (`App.guardado`, clave `icloud`: `publicar`, `verCitas`, `ocultos`). Sin publicar, el estado dice «iCloud: solo tus
-  citas» (o «iCloud en pausa» si tampoco se ven) y no hay *Actualizar*; lo ya publicado se queda en iCloud. *Dejar de enlazar*
-  está ahora en este panel. Con una app anterior a la 0.3, la lista pide reinstalar.
+  Ajustes, pestaña Calendario, §16). Filas: el estado del calendario «TCEE»; *Publicar el plan*; *Actualizar solo* (*Una vez al día*,
+  *Dos veces al día*); *Ver calendarios*, un interruptor que, encendido, despliega debajo la lista de los calendarios del Mac
+  agrupados por cuenta (iCloud, Exchange, Otros…), con su color, para marcar los que se ven (*Todos*, *Ninguno*) y una línea que dice
+  cuántos se ven y confirma cada cambio («Ya no se ven en el Calendario las citas de «Trabajo».»: la rejilla queda detrás de la
+  ventana y el cambio no se veía); y *Dejar de enlazar*. «TCEE» no sale en la lista (sus días ya están en la rejilla). Se aplica al
+  momento (se filtra en la página por el calendario de cada cita) y se recuerda en este Mac (`App.guardado`, clave `icloud`:
+  `publicar`, `verCitas`, `ocultos`, `frecuencia`). Se quitaron el botón *Actualizar ahora* (lo hace el icono) y el segundo
+  interruptor de las citas (7/12/2026). Lo ya publicado se queda en iCloud. Con una app anterior a la 0.3, la lista pide reinstalar.
 - Medido en Chromium con el calendario real (18 semanas): ~1 s en abrirse.
 
 ## 12. Cante (v0.1: ver y escuchar; v0.2: el resto del gadget, de prueba)
@@ -387,7 +422,8 @@ que la pestaña Calendario del Panel Oposición porque usa su misma lógica y su
 La tercera pantalla migrada (6/12/2026; el usuario eligió «ver y escuchar»: grabar, adjuntar, transcribir, marcar tramos, voces y
 guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`CANTE.md` §5-8), copiadas de `media/cante.js`
 (`normalizar`, `restar`, `calcular`, `palabrasDe`, `tipoEn`, `hablanteEn`):
-- **Historial** (a la izquierda, fijo al desplazar): del más reciente al más antiguo, con código, fecha, título, duración real (✂ si
+- **Historial** (a la izquierda, fijo al desplazar, con *Nuevo* encima y su propia barra de desplazamiento; 7/12/2026, a petición
+  del usuario): del más reciente al más antiguo, con código, fecha, título, duración real (✂ si
   hay tramos; en rojo si pasa del objetivo) frente al objetivo, palabras por minuto de la exposición, 🔒 si está guardado y el
   estado si no está transcrito. Lee `progreso/cantes/*.json` de tres en tres y no vuelve a leer las fichas que no han cambiado
   (fecha de `/lista`).
@@ -407,12 +443,15 @@ guardar siguen en el Panel Oposición de VS Code). Mismas reglas que el panel (`
   desde la memoria. El reproductor vive fuera de la página (repintar no corta el audio) y se para al salir de la sección.
 - Sin forma de onda: la hace el panel con ffmpeg (que la app no tiene); queda en §10.
 - Dirección: `#cante?id=2026-12-04_1107_3.A.39`. Medido en Chromium con tres cantes reales: ~0,4 s en abrirse.
+- **Sin saltos** (7/12/2026, lo señaló el usuario: al pulsar un cante, la pestaña se deslizaba hacia abajo y escondía el título y el
+  botón): elegir un cante no mueve la página; solo con la ventana estrecha (≤ 980 px, el cante debajo de la lista) se lleva el cante
+  a la vista. `ver_cante.js` lo comprueba.
 
 **v0.2 (7/12/2026; el usuario: «implementar el resto de configuraciones del gadget de VS Code para ver el estilo que tendrían»).**
 Todo lo del panel que faltaba, **de prueba**: funciona en la memoria de la página y no se guarda nada (la app solo lee). Un cante
 con cambios lleva el aviso «Cambios de prueba: no se guardan» con *Deshacer los cambios* y la etiqueta «cambios» en el historial;
 uno creado aquí, «prueba» (y *Quitarlo*). Lo que vuelve a quedar igual que en la carpeta deja de ser de prueba. Se pierde al recargar.
-- **Nuevo cante** (botón arriba a la derecha): Tema (el tema abierto en el editor de la app, la semana en curso del calendario de
+- **Nuevo** (el botón encima de la lista; antes, *Nuevo cante* en el lateral): Tema (el tema abierto en el editor de la app, la semana en curso del calendario de
   vueltas más reciente y todos por ejercicio y parte; se recuerda el último), tiempo objetivo y micrófono. *Empezar cante* enseña la
   pantalla de grabación (cronómetro grande, barra del objetivo con lo que queda o lo que pasa, nivel del micrófono **simulado**,
   ■ Terminar y Descartar con confirmación), pero no graba: la app no usa el micrófono (no tiene el permiso). *Terminar* deja un
@@ -599,19 +638,50 @@ Repositorios: `main`, `temario`, `progreso`, `test` e `idiomas` (las carpetas de
 **Página** (`github.js`): abajo del menú lateral, un icono de rama (neutro: no es el logotipo de GitHub) con el punto de color,
 «OposicionTCEE» y el estado en palabras («Al día con GitHub», «4 cambios sin subir», «Por subir y bajar», «Hay cambios en GitHub»,
 «Sin conexión con GitHub», «GitHub no te reconoce», «Comprobando…», «Sincronizando…», «Reinstala la app»); al lado, el botón de
-sincronizar. Al pulsarlo, Ajustes › General: el estado con su explicación, *Comprobar ahora* y *Sincronizar*; cada repositorio con lo
-suyo; el informe de la última sincronización (subido, bajado, conflictos y errores, como los dice el script, y el informe entero);
-la organización y el nombre con el que firma este Mac; y *Acerca de* (versión, carpeta, qué escribe la app).
+sincronizar, que al acabar deja un aviso encima («Sincronizado. Subido: temario. Bajado: progreso.»; se va a los 7 s). Si hay
+conflictos, errores o no hay conexión, el aviso se queda, en rojo, con lo que hay que hacer y el informe entero del script en un
+desplegable. Al pulsar el nombre, Ajustes › General: desde el 7/12/2026 (el usuario: «la pestaña de cambios redunda; tampoco los
+repositorios») solo *Cuentas vinculadas* (GitHub) y *Acerca de* (versión, carpeta, qué escribe la app).
 - **Cuándo mira**: lo de este Mac al abrir, cada 2 minutos y al volver a la app; GitHub al abrir (1,2 s después), cada 10 minutos, al
   volver a la app si hace más de 5 y tras sincronizar. Con la ventana escondida, no.
 - **Por subir** = guardados que GitHub no tiene + ficheros sin guardar (lo que subiría *Sincronizar*); en `idiomas`, nada (solo se
   baja). **Por bajar** = GitHub tiene algo que aquí no está (lo dice `gitRemoto`) o ya se bajó la referencia y falta traerlo.
 - **Rojo, de cuál**: «no te reconoce» si git habla de sesión (`Authentication`, `could not read Username`, `terminal prompts
   disabled`, 401/403, `Repository not found`, `Permission denied`); si no, «sin conexión».
-- [Probable] La sesión: VS Code se identifica en GitHub por su cuenta (GUIA_INSTALACION.md, paso 6) y, al sincronizar desde VS Code,
-  git guarda esa sesión en el llavero del Mac (el ayudante `osxkeychain` del git de Apple y del de Homebrew); la app la usa después. Si
-  la app dice «GitHub no te reconoce», sincronizar una vez desde VS Code debería bastar; si no, hay que mirar `credential.helper`.
-- Tras *Sincronizar*, si se bajó algo, la página dice que se recargue (⌘R) para verlo: lo ya abierto no se vuelve a leer solo.
+- [Probable] Sin cuenta vinculada (0.4, o 0.5 sin vincular): VS Code se identifica en GitHub por su cuenta (GUIA_INSTALACION.md,
+  paso 6) y, al sincronizar desde VS Code, git guarda esa sesión en el llavero del Mac (el ayudante `osxkeychain` del git de Apple y
+  del de Homebrew); la app la usa después. Si la app dice «GitHub no te reconoce», sincronizar una vez desde VS Code debería bastar.
+- Tras *Sincronizar*, si se bajó algo, el aviso dice que se recargue (⌘R) para verlo: lo ya abierto no se vuelve a leer solo.
+
+**Cuenta de GitHub (0.5, 7/12/2026).** A petición del usuario («no entiendo por qué iniciamos sesión a través de VS Code; ¿se puede de
+forma nativa, como Overleaf o VS Code?»): la app se vincula a GitHub por su cuenta con el *device flow* de OAuth de GitHub (el de
+`gh auth login` y de los gestores de credenciales de git): pide un código, lo copia al portapapeles y abre github.com/login/device; el
+usuario lo pega, pulsa *Continue* y *Authorize* (antes, *Grant* junto a OposicionTCEE si la organización restringe las apps). La app
+no ve la contraseña ni guarda un secreto (una app de escritorio no puede guardarlo: por eso este flujo y no el de redirección).
+- **Registro** (una vez, paso del usuario): una *OAuth App* «TCEE» en github.com/settings/developers con *Enable Device Flow*; su
+  *Client ID* (público) va en `main/config/github.json` (`{"clientId": "…"}`), que la envoltura lee cada vez. Sin él, General dice
+  que falta ese paso y la app sigue con lo que tenga el Mac. Permiso que se pide: `repo` (los repositorios privados).
+- **Envoltura** (clase `CuentaGitHub`): `githubCuenta` → `{configurado, clientId, vinculada, login, nombre, avatar, caducada, flujo,
+  flujoError, codigo?, url?}` (`flujo`: ninguno, esperando, hecho, denegado, caducado o error); `githubVincular` (pide el código a
+  `github.com/login/device/code`, lo copia, abre la página y pregunta en segundo plano a `/login/oauth/access_token` cada `interval`
+  segundos, 5 más si GitHub dice `slow_down`, hasta que se autoriza, se deniega o el código caduca a los 15 minutos; después lee
+  `api.github.com/user` para el nombre y la foto); `githubCancelar`; `githubDesvincular` (quita la sesión del llavero; el permiso
+  sigue en GitHub hasta retirarlo en *Settings › Applications*). Mientras espera, la página mira `githubCuenta` cada 2 s. Los errores
+  conocidos salen en castellano (sin *Enable Device Flow*, *Client ID* que GitHub no reconoce, sin conexión).
+- **La sesión**, en el llavero del Mac (contraseña genérica, servicio «TCEE GitHub», un JSON): el token y, si GitHub lo da con
+  caducidad (8 horas, renovable durante 6 meses sin usarlo), el de renovarlo; se renueva cuando le quedan menos de 5 minutos (para
+  los tokens del *device flow* no hace falta el secreto). Si GitHub rechaza la renovación, queda *caducada* y General pide volver a
+  vincular; si es la red, esa vez git usa lo del Mac.
+- **git con la cuenta**: solo lo que habla con GitHub (`gitRemoto` y `gitSincronizar`) y solo en los procesos que lanza la app:
+  `GIT_CONFIG_COUNT=2` con `credential.helper` vacío (vacía la lista de ayudantes del Mac en ese proceso) y luego uno propio que
+  contesta a `get` con el usuario y el token de dos variables de entorno (`TCEE_GITHUB_USUARIO`, `TCEE_GITHUB_TOKEN`). No toca la
+  configuración de git del Mac ni deja el token en un fichero. Probado con `git credential fill/approve/reject` (contesta a `get`,
+  sale bien en lo demás y tapa al ayudante configurado).
+- Vinculada pero sin entrar en los privados («Repository not found»): lo normal es que la organización no haya dado acceso a la app;
+  General lo dice y enlaza a la página de la app en GitHub (*Grant* junto a OposicionTCEE).
+- Prueba: `servidor.js` imita la cuenta sin red (código fijo, vinculada a la tercera mirada; con `TCEE_PRUEBA_SIN_APP=1`, sin
+  registrar) y `ver_github.js` recorre vincular, desvincular, sin registrar y la app antigua. El Swift no se compila en la nube: lo
+  compila el instalador en el Mac (si falla, su registro `app/.instalacion.log`).
 
 ## 16. Ajustes (0.4, 7/12/2026)
 
@@ -626,11 +696,11 @@ interruptor y botones de una sola elección (`Ajustes.piezas`).
 
 | Pestaña | Qué tiene | Dónde estaba |
 |---|---|---|
-| General | GitHub y *Acerca de* (§15) | — (nuevo; la nota «solo muestra» del menú pasa a *Acerca de*) |
+| General | *Cuentas vinculadas* (GitHub: vincular, el código mientras se espera, con quién, desvincular; §15) y *Acerca de* (versión, carpeta, qué escribe la app). Desde el 7/12/2026, sin el estado ni los repositorios (están en el punto del menú) | — (nuevo; la nota «solo muestra» del menú pasa a *Acerca de*) |
 | Editor | Modo al abrir un tema (Limpio, LaTeX o el último usado: se recuerda entre aperturas, `editorModo`, `editorUltimoModo`) y *PDF al lado* (`editorPdf`) | — (nuevo; antes, el último modo solo mientras la app estaba abierta) |
-| Calendario | El enlace con iCloud: enlazar (explicado ahí mismo), el estado y *Actualizar ahora*, publicar el plan, ver las citas, qué calendarios se ven (por cuenta, *Todos*, *Ninguno*), sin permiso (*Abrir Ajustes del Sistema*, *Volver a pedirlo*) y *Dejar de enlazar* | Panel bajo el botón *Ajustes* del Calendario, que ahora abre esta pestaña |
+| Calendario | El enlace con iCloud: enlazar (explicado ahí mismo), el estado, *Publicar el plan*, *Actualizar solo* (una o dos veces al día), *Ver calendarios* (encendido, la lista por cuenta con *Todos* y *Ninguno*), sin permiso (*Abrir Ajustes del Sistema*, *Volver a pedirlo*) y *Dejar de enlazar* (§11) | Panel bajo el botón *Ajustes* del Calendario (quitado el 7/12/2026: queda el icono de iCloud, que actualiza) |
 | Cante | Velocidad al escuchar (`canteVelocidad`) y tiempo objetivo de un cante nuevo (`canteNuevo.objetivo`) | Se recordaban al usarlos; siguen recordándose igual |
-| Idiomas | El formulario de Ajustes de Idiomas (perfil, nivel, idioma del panel, sesiones, compromisos, medios), en la lengua del panel | Vista `#idiomas?vista=ajustes` y su ⚙ |
+| Idiomas | El formulario de Ajustes de Idiomas (perfil, nivel, idioma del panel, sesiones, compromisos, medios), siempre en castellano (7/12/2026, a petición del usuario: es la ventana de la app, no el panel de Idiomas) | Vista `#idiomas?vista=ajustes` y su ⚙ |
 
 Desde otra sección, los ajustes del Calendario y de Idiomas no pintan su pantalla (que no está a la vista): solo cuando lo está.
 
@@ -654,9 +724,13 @@ Code es un caos» (la Línea de tiempo lista cada guardado suelto: con la autor�
   una etiqueta) se ve en LaTeX; cada trozo cambiado tiene *LaTeX* (su LaTeX con lo cambiado). Los cambios del preámbulo y del final del
   fichero, en un desplegable con las líneas. En las sesiones de los dos, cada trozo dice de quién es (`gitAutoria`: las líneas de cada
   trozo, por el guardado que las dejó así).
-- **Vistas**: *Solo los cambios* (lo demás plegado en «N trozos sin cambios», que se despliega, con los títulos que llevan al cambio
-  siguiente), *Tema entero* (todo, con lo cambiado marcado) y *Cómo quedó* (el tema al acabar la sesión, sin marcas). ‹ › o ← → a la
-  sesión anterior o siguiente; Esc o *Cerrar*; cambiar de modo también lo cierra.
+- **Vistas**: *Cambios* (lo demás plegado en «N trozos sin cambios», que se despliega, con los títulos que llevan al cambio
+  siguiente) y *Entero* (todo, con lo cambiado marcado). *Cómo quedó* se quitó el 7/12/2026 a petición del usuario. ‹ › o ← → a la
+  sesión anterior o siguiente; Esc o *Cerrar*.
+- **El modo del editor manda** (7/12/2026; lo señaló el usuario: con el editor en *LaTeX*, el historial se abría pintado): en
+  *Limpio*, el tema pintado; en *LaTeX*, el LaTeX de cada trozo con los colores del modo LaTeX (órdenes, títulos, comentarios,
+  llaves) y lo cambiado marcado igual (palabras nuevas en verde, quitadas tachadas, trozos nuevos y quitados con su etiqueta). Cambiar
+  de modo con el historial abierto lo vuelve a pintar en el otro, en el mismo sitio, sin cerrarlo.
 - Solo lee. Recuperar un trozo: copiarlo de ahí. Volver a una versión entera llegará cuando la app guarde (mientras, Claude:
   `HISTORIAL.md`).
 - Coste: cada sesión abierta son dos `git show` del `main.tex` (se guardan mientras la app está abierta) y dos lecturas del LaTeX; en

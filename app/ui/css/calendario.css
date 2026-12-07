@@ -131,8 +131,14 @@
 .cal-icloud-boton { display: inline-flex; align-items: center; height: 28px; padding: 0 12px 0 9px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--tinta); cursor: pointer; }
 .cal-icloud-boton:hover:not(:disabled) { background: var(--realce); }
 .cal-icloud-boton:disabled { color: var(--gris); cursor: default; }
-.cal-icloud-estado { color: var(--gris); }
+/* el icono de iCloud: dice si está al día y, al pulsarlo, actualiza */
+.cal-icloud-estado { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--gris); font: inherit; cursor: pointer; }
+.cal-icloud-estado:hover:not(:disabled) { background: var(--realce); color: var(--tinta); }
+.cal-icloud-estado:disabled { cursor: default; }
 .cal-icloud-estado.mal { color: var(--error); }
+.cal-icloud-estado.pendiente { color: var(--tinta); }
+.cal-icloud-estado.pendiente::after { content: ''; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: #D18F00; }
+@media (prefers-color-scheme: dark) { .cal-icloud-estado.pendiente::after { background: #F0B23C; } }
 .cal-icloud-enlace { padding: 0; border: 0; background: none; color: var(--acento); font: inherit; cursor: pointer; }
 .cal-icloud-enlace:hover:not(:disabled) { text-decoration: underline; }
 .cal-icloud-enlace:disabled { color: var(--gris-claro); cursor: default; }
@@ -164,3 +170,5 @@
 .cal-icloud-cal { display: flex; align-items: center; gap: 7px; padding: 2px 0; cursor: pointer; }
 .cal-icloud-cal i { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--gris-claro)); }
 .cal-icloud-todos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 8px 0 0; }
+.cal-icloud-todos .aj-nota { margin: 0 0 0 6px; }
+.cal-icloud-lista { padding-top: 4px; }

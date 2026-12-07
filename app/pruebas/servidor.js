@@ -6,7 +6,8 @@
 //   /audio/<fichero> → un audio del cante, de la carpeta TCEE_AUDIO (o <TCEE>/.cantes-audio), con peticiones de un trozo (Range)
 //   POST /git       → lo que la envoltura hace con git (clase GitMac de TCEE.swift; main/APP.md §15): {op, …} → {ok, …}, con el git de
 //                     verdad sobre la carpeta de prueba (preparar_git.js la prepara, con su «GitHub» en carpetas locales). «Sincronizar»
-//                     es una imitación del script (guarda, baja y sube, e informa igual), que solo toca esas carpetas.
+//                     es una imitación del script (guarda, baja y sube, e informa igual), que solo toca esas carpetas. La cuenta de
+//                     GitHub (clase CuentaGitHub, órdenes github…) se imita sin red: ver opCuenta.
 // Solo lectura, como la app (salvo POST /git, que imita Sincronizar en la carpeta de prueba).
 'use strict';
 const http = require('http');
@@ -55,7 +56,32 @@ const ejecutar = (cwd, args, env) => new Promise((ok) => {
   });
 });
 
+// ---------------------------------------------------------------- la cuenta de GitHub, imitada (clase CuentaGitHub de TCEE.swift)
+// Sin red ni llavero: «Vincular» da siempre el mismo código y la cuenta queda vinculada a la tercera vez que Ajustes mira si ya está
+// (la página mira cada 2 s). Con TCEE_PRUEBA_SIN_APP=1, como si faltara registrar la app en GitHub (main/config/github.json).
+const CUENTA = { vinculada: false, flujo: 'ninguno', miradas: 0 };
+function opCuenta(c) {
+  const configurado = !process.env.TCEE_PRUEBA_SIN_APP;
+  if (c.op === 'githubCuenta') {
+    if (CUENTA.flujo === 'esperando' && ++CUENTA.miradas >= 3) { CUENTA.flujo = 'hecho'; CUENTA.vinculada = true; }
+    const r = { ok: true, configurado, clientId: configurado ? 'Ov23liPRUEBA00000000' : '', vinculada: CUENTA.vinculada, flujo: CUENTA.flujo, flujoError: '' };
+    if (CUENTA.vinculada) Object.assign(r, { login: 'marceloortegar', nombre: 'Cuenta de prueba', avatar: '', caducada: false });
+    if (CUENTA.flujo === 'esperando') Object.assign(r, { codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' });
+    return r;
+  }
+  if (c.op === 'githubVincular') {
+    if (!configurado) return { ok: false, codigo: 'sinApp', error: 'Falta registrar la app en GitHub (main/config/github.json).' };
+    if (CUENTA.flujo !== 'esperando') { CUENTA.flujo = 'esperando'; CUENTA.miradas = 0; }
+    return { ok: true, codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' };
+  }
+  if (c.op === 'githubCancelar') { CUENTA.flujo = 'ninguno'; return { ok: true }; }
+  if (c.op === 'githubDesvincular') { CUENTA.flujo = 'ninguno'; CUENTA.vinculada = false; return { ok: true }; }
+  return null;
+}
+
 async function opGit(raiz, c) {
+  const cuenta = /^github/.test(c.op || '') ? opCuenta(c) : null;
+  if (cuenta) return cuenta;
   const env = entornoGit(raiz);
   const en = (r) => path.join(raiz, r);
   const esRepo = (r) => fs.existsSync(path.join(raiz, r, '.git'));

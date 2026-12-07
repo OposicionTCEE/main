@@ -4,7 +4,9 @@
 //   verde: todo subido y bajado · ámbar: hay cambios por subir o por bajar · rojo: GitHub no responde o no te reconoce
 //   gris: comprobando, o la app instalada es anterior a la 0.4 (no sabe de git)
 // Cuándo mira: lo de este Mac (sin red) al abrir, cada 2 minutos y al volver a la app; GitHub (red) al abrir, cada 10 minutos,
-// al volver a la app si hace más de 5, y después de sincronizar.
+// al volver a la app si hace más de 5, y después de sincronizar. Lo que dice Sincronizar sale en un aviso junto al punto.
+// Ajustes › General: las cuentas vinculadas (GitHub: iniciar sesión desde la app con el código de GitHub, desde la 0.5; la envoltura
+// guarda la sesión en el llavero y la renueva) y Acerca de.
 'use strict';
 window.GitHub = (() => {
   const { esc } = window.Ajustes.piezas;
@@ -33,7 +35,11 @@ window.GitHub = (() => {
     sincronizando: false,
     informe: null,        // la última sincronización: {cuando, codigo, salida, error, resumen} o {cuando, fallo}
     errorLocal: null,
+    cuenta: null,         // githubCuenta: {configurado, vinculada, login, nombre, avatar, caducada, clientId, flujo, codigo, url, flujoError}
+    sinCuentaNativa: false,   // la app instalada no sabe vincular la cuenta (anterior a la 0.5)
+    errorCuenta: '',      // lo que contestó la envoltura si falló el último botón de la cuenta
   };
+  let sondeoCuenta = null;
   let chip = null;
   let iniciado = false;
 
@@ -81,11 +87,13 @@ window.GitHub = (() => {
     try {
       const r = await window.Nativo.pedir('gitSincronizar', {}, 11 * 60 * 1000);
       st.informe = { cuando: Date.now(), codigo: r.codigo, salida: r.salida || '', error: r.error || '', resumen: leerInforme(r.salida || '') };
+      avisoSincronizar();
     } catch (e) {
       if (!tropiezo(e)) {
         st.informe = { cuando: Date.now(), fallo: e.codigo === 'ocupado' ? 'Ya se estaba sincronizando: espera a que termine.'
           : e.codigo === 'sin-respuesta' ? 'La sincronización no ha terminado en 11 minutos. Puede que siga en marcha: vuelve a comprobar en un rato.'
             : `No se ha podido sincronizar: ${e.message || e}` };
+        avisoSincronizar();
       }
     }
     st.sincronizando = false;
@@ -158,7 +166,7 @@ window.GitHub = (() => {
       const sesion = caidos.some((r) => tipoFallo(r.red.error) === 'sesion');
       return sesion
         ? { color: 'rojo', estado: 'GitHub no te reconoce', titulo: 'GitHub no te reconoce desde la app',
-          explicacion: `No ha aceptado tu sesión en ${lista(caidos.map((r) => r.nombre))}. Sincroniza una vez desde VS Code (tarea «Sincronizar»): el Mac guarda la sesión y la app la usa después. Si sigue en rojo, pídele a Claude que lo mire. ${resto}` }
+          explicacion: `No ha aceptado la sesión en ${lista(caidos.map((r) => r.nombre))}. ${st.cuenta && st.cuenta.vinculada ? 'Mira en Ajustes › General si hay que volver a vincular la cuenta o darle acceso a OposicionTCEE.' : 'Vincula tu cuenta en Ajustes › General.'} ${resto}` }
         : { color: 'rojo', estado: 'Sin conexión con GitHub', titulo: 'Sin conexión con GitHub',
           explicacion: `Tus cambios siguen guardados en este Mac; se subirán al sincronizar cuando vuelva la conexión. ${resto}` };
     }
@@ -224,88 +232,127 @@ window.GitHub = (() => {
     window.Ajustes.repintar('general');
   }
 
-  // ---------------------------------------------------------------- Ajustes › General
+  // ---------------------------------------------------------------- Ajustes › General: cuentas vinculadas y Acerca de
+  async function leerCuenta() {
+    if (!conPuente()) return;
+    try {
+      st.cuenta = await window.Nativo.pedir('githubCuenta', {}, 15000);
+      st.sinCuentaNativa = false;
+    } catch (e) { if (e.codigo === 'op') st.sinCuentaNativa = true; }
+    // mientras se espera a GitHub, se mira cada 2 segundos si ya está (lo hace la envoltura: aquí solo se lee)
+    const esperando = st.cuenta && st.cuenta.flujo === 'esperando';
+    if (esperando && !sondeoCuenta) sondeoCuenta = setInterval(leerCuenta, 2000);
+    if (!esperando && sondeoCuenta) {
+      clearInterval(sondeoCuenta);
+      sondeoCuenta = null;
+      if (st.cuenta && st.cuenta.flujo === 'hecho') { leerLocal(); comprobar(); }
+    }
+    window.Ajustes.repintar('general');
+  }
+
+  async function accionCuenta(a) {
+    st.errorCuenta = '';
+    try {
+      if (a === 'vincular') await window.Nativo.pedir('githubVincular', {}, 30000);
+      else if (a === 'cancelar') await window.Nativo.pedir('githubCancelar', {}, 10000);
+      else if (a === 'desvincular') { await window.Nativo.pedir('githubDesvincular', {}, 10000); comprobar(); }
+    } catch (e) { st.errorCuenta = e.message || String(e); }   // se enseña hasta el siguiente botón (leerCuenta no lo borra)
+    leerCuenta();
+  }
+
+  function filaGitHub() {
+    const { fila } = window.Ajustes.piezas;
+    const c = st.cuenta;
+    const icono = `<span class="gh-cuenta-icono">${RAMA}</span>`;
+    const titulo = `${icono}<span>GitHub</span>`;
+    if (!conPuente()) return fila(titulo, 'Solo en la app.', '');
+    if (st.viejo || st.sinCuentaNativa) {
+      return fila(titulo, 'Para vincular tu cuenta desde la app, reinstálala (en VS Code, tarea «Instalar o actualizar la app TCEE»). Mientras, la app usa la sesión que VS Code dejó en este Mac.', '');
+    }
+    if (!c) return fila(titulo, 'Leyendo…', '');
+    if (c.flujo === 'esperando' && c.codigo) {
+      return `<div class="aj-fila aj-fila-ancha gh-vincular"><div class="aj-fila-texto"><span class="aj-fila-titulo">${titulo}</span></div>
+        <p class="gh-vincular-texto">En la página de GitHub que se ha abierto, pega este código (ya está copiado: ⌘V), pulsa <b>Continue</b> y después <b>Authorize</b>. Si aparece OposicionTCEE con un botón <b>Grant</b>, púlsalo antes.</p>
+        <p class="gh-codigo" aria-label="Código: ${esc(c.codigo)}">${esc(c.codigo)}</p>
+        <p class="gh-vincular-botones"><a class="aj-boton" href="${esc(c.url || 'https://github.com/login/device')}" target="_blank" rel="noopener">Abrir GitHub otra vez</a>
+          <button type="button" class="aj-boton" data-gh-cuenta="cancelar">Cancelar</button><span class="gh-esperando" role="status">Esperando a GitHub…</span></p></div>`;
+    }
+    if (c.vinculada) {
+      const quien = c.nombre ? `${esc(c.nombre)} (@${esc(c.login)})` : `@${esc(c.login || '')}`;
+      const avatar = /^https:\/\/avatars\.githubusercontent\.com\//.test(c.avatar || '') ? `<img class="gh-avatar" src="${esc(c.avatar)}" alt="">` : '';
+      const sinAcceso = repos().some((x) => x.caido && tipoFallo(x.red.error) === 'sesion');
+      const ayuda = c.caducada ? '<span class="gh-aviso-linea">La sesión ha caducado: vuelve a vincular la cuenta.</span>'
+        : sinAcceso ? `GitHub no deja entrar a la app en OposicionTCEE. <a class="aj-enlace" href="https://github.com/settings/connections/applications/${esc(c.clientId || '')}" target="_blank" rel="noopener">Dale acceso en GitHub</a> (botón <i>Grant</i> junto a OposicionTCEE) y vuelve aquí.`
+          : `Vinculada como ${quien}. La sesión se guarda en el llavero del Mac; si caduca, la app la renueva sola.`;
+      return fila(`${avatar || icono}<span>GitHub</span>`, ayuda,
+        `${c.caducada ? '<button type="button" class="aj-boton primario" data-gh-cuenta="vincular">Volver a vincular</button>' : ''}<button type="button" class="aj-boton" data-gh-cuenta="desvincular">Desvincular</button>`);
+    }
+    if (!c.configurado) {
+      return fila(titulo, 'Sin vincular: la app usa, mientras, la sesión que VS Code dejó en este Mac. Para vincular tu cuenta aquí falta registrar la app en GitHub (un paso tuyo: pídele a Claude las instrucciones).', '');
+    }
+    const motivo = st.errorCuenta ? `${esc(st.errorCuenta)} ` : c.flujo === 'denegado' ? 'No se dio el permiso en GitHub. '
+      : c.flujo === 'caducado' ? 'El código caducó antes de usarlo (dura 15 minutos). ' : c.flujo === 'error' && c.flujoError ? `${esc(c.flujoError)} ` : '';
+    return fila(titulo, `${motivo}Sin vincular: la app usa, mientras, la sesión que VS Code dejó en este Mac.`,
+      '<button type="button" class="aj-boton primario" data-gh-cuenta="vincular">Vincular cuenta</button>');
+  }
+
   function pintarGeneral(cont) {
     const { grupo, fila } = window.Ajustes.piezas;
-    const r = resumen();
-    const puede = conPuente() && !st.viejo;
-    const comprobado = st.comprobando ? 'Comprobando ahora…' : st.cuandoRed ? `Comprobado ${hace(st.cuandoRed)}.` : '';
-    const estado = `<div class="gh-estado gh-${r.color}${st.sincronizando ? ' gh-sincronizando' : ''}" role="status">
-        <span class="gh-estado-punto" aria-hidden="true"></span>
-        <div class="gh-estado-texto"><p class="gh-estado-titulo">${esc(r.titulo)}</p>
-          ${r.explicacion ? `<p class="gh-estado-ayuda">${esc(r.explicacion)}</p>` : ''}
-          ${comprobado ? `<p class="gh-estado-cuando">${esc(comprobado)}</p>` : ''}</div>
-        ${puede ? `<div class="gh-estado-botones">
-          <button type="button" class="aj-boton" data-gh="comprobar" ${st.comprobando || st.sincronizando ? 'disabled' : ''}>Comprobar ahora</button>
-          <button type="button" class="aj-boton primario" data-gh="sincronizar" ${st.sincronizando ? 'disabled' : ''}>${st.sincronizando ? 'Sincronizando…' : 'Sincronizar'}</button></div>` : ''}
-      </div>`;
-    const filas = puede ? repos().map((x) => fila(`<span class="gh-repo">${esc(x.nombre)}</span>`, esc(x.que), estadoRepo(x))) : [];
-    const cuenta = [
-      fila('Organización', '', `<a class="aj-enlace" href="https://github.com/${ORGANIZACION}" target="_blank" rel="noopener">${ORGANIZACION}</a>`),
-      st.local && st.local.usuario ? fila('Tus cambios se firman como', 'El nombre de git de este Mac: en el historial de un tema eres «Tú».', esc(st.local.usuario)) : '',
-    ];
-    cont.innerHTML = `${estado}
-      ${puede ? grupo('Repositorios', filas, 'Ámbar: hay cambios en este Mac que no están en GitHub (también sin guardar) o al revés. El paquete de idiomas solo se baja.') : ''}
-      ${informeHtml()}
-      ${puede ? grupo('Cuenta', cuenta) : ''}
-      ${grupo('Acerca de', [
+    if (!st.cuenta && conPuente() && !st.viejo && !st.sinCuentaNativa) leerCuenta();
+    cont.innerHTML = grupo('Cuentas vinculadas', [filaGitHub()])
+      + grupo('Acerca de', [
         fila('TCEE', st.app && st.app.version ? `Versión ${esc(st.app.version)}` : st.viejo ? 'Versión 0.3 o anterior' : conPuente() ? '' : 'Fuera de la app', ''),
         st.app && st.app.raiz ? fila('Carpeta', '', `<code class="aj-ruta">${esc(st.app.raiz)}</code>`) : '',
-        fila('Qué cambia la app', 'Todavía no guarda cambios en tus temas. Solo escribe al sincronizar (cuando lo pides) y en tu calendario «TCEE» de iCloud, si lo enlazas.', ''),
-      ])}`;
+        fila('Qué cambia la app', 'Todavía no guarda cambios en tus temas. Solo escribe al sincronizar con GitHub (cuando lo pides, con el botón junto a OposicionTCEE), en tu calendario «TCEE» de iCloud, si lo enlazas, y en el llavero del Mac la sesión de GitHub, si vinculas tu cuenta.', ''),
+      ]);
     cont.addEventListener('click', (ev) => {
-      const b = ev.target.closest && ev.target.closest('[data-gh]');
-      if (!b || b.disabled) return;
-      if (b.dataset.gh === 'comprobar') { leerLocal(); comprobar(); } else if (b.dataset.gh === 'sincronizar') sincronizar();
+      const b = ev.target.closest && ev.target.closest('[data-gh-cuenta]');
+      if (b && !b.disabled) { b.disabled = true; accionCuenta(b.dataset.ghCuenta); }
     });
   }
 
-  function estadoRepo(x) {
-    let color = 'verde';
-    let texto = 'Al día';
-    if (!x.existe) { color = 'gris'; texto = 'No está en este Mac'; } else if (x.caido) {
-      color = 'rojo';
-      texto = tipoFallo(x.red.error) === 'sesion' ? 'No te reconoce' : 'Sin conexión';
-    } else if (x.porSubir || x.porBajar) {
-      color = 'ambar';
-      const partes = [];
-      if (x.porSubir) partes.push(`${cambios(x.porSubir)} por subir`);
-      if (x.porBajar) partes.push('cambios por bajar');
-      texto = partes.join(' y ');
-    } else if (!x.red) { color = 'gris'; texto = 'Comprobando…'; }
-    const titulo = x.caido && x.red.error ? ` title="${esc(x.red.error)}"` : x.sinGuardar ? ` title="${esc(`${x.guardados} guardados y ${x.sinGuardar} ficheros sin guardar`)}"` : '';
-    return `<span class="gh-repo-estado gh-${color}"${titulo}><i aria-hidden="true"></i>${esc(texto)}</span>`;
-  }
-
-  function informeHtml() {
+  // ---------------------------------------------------------------- el aviso de Sincronizar, junto al punto del menú
+  let avisoEl = null;
+  let avisoReloj = null;
+  function avisoSincronizar() {
     const i = st.informe;
-    if (!i) return '';
-    const cuando = `Última sincronización: ${hace(i.cuando)}`;
-    if (i.fallo) return `<section class="aj-apartado"><h3 class="aj-titulo">${esc(cuando)}</h3><p class="aj-aviso">${esc(i.fallo)}</p></section>`;
-    const r = i.resumen;
-    const partes = [];
-    if (r.sinConexion) partes.push('<p>Sin conexión con GitHub: no se ha sincronizado nada. Tus cambios siguen guardados en este Mac.</p>');
-    else {
-      partes.push(`<p>Subido: ${esc(lista(r.subidos) || 'nada')}. Bajado: ${esc(lista(r.actualizados) || 'nada')}.</p>`);
-      if (r.actualizados.length) partes.push('<p class="aj-nota">Para ver en la app lo que se ha bajado, recárgala (⌘R).</p>');
+    if (!i) return;
+    let titulo = 'Sincronizado';
+    let texto = '';
+    let grave = false;
+    if (i.fallo) { titulo = 'No se ha sincronizado'; texto = i.fallo; grave = true; } else {
+      const r = i.resumen;
+      if (r.sinConexion) { titulo = 'Sin conexión con GitHub'; texto = 'No se ha sincronizado nada. Tus cambios siguen guardados en este Mac.'; grave = true; } else {
+        texto = `Subido: ${lista(r.subidos) || 'nada'}. Bajado: ${lista(r.actualizados) || 'nada'}.${r.actualizados.length ? ' Para verlo en la app, recárgala (⌘R).' : ''}`;
+      }
+      if (r.conflictos.length) {
+        titulo = `Conflicto en ${lista(r.conflictos)}`;
+        texto = `El mismo texto se cambió en GitHub y en tu Mac. No se ha tocado nada en ${r.conflictos.length === 1 ? 'ese repositorio' : 'esos repositorios'}. Pídele a Claude: «resuelve el conflicto de sincronización».`;
+        grave = true;
+      } else if (r.errores.length) {
+        titulo = `No se pudo sincronizar ${lista(r.errores)}`;
+        texto = r.detalles.join(' ') || 'Mira el informe.';
+        grave = true;
+      }
+      if (r.faltaProgreso) texto += ' Falta la carpeta progreso: en VS Code, tarea «Descargar el temario (si falta)».';
     }
-    if (r.conflictos.length) {
-      partes.push(`<p class="aj-aviso">Conflicto en ${esc(lista(r.conflictos))}: el mismo texto se cambió en GitHub y en tu Mac. No se ha tocado nada en ese repositorio. Pídele a Claude: «resuelve el conflicto de sincronización».</p>`);
-    }
-    if (r.errores.length) {
-      partes.push(`<p class="aj-aviso">No se pudo sincronizar ${esc(lista(r.errores))}.</p>${r.detalles.length ? `<ul class="gh-detalles">${r.detalles.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}`);
-    }
-    if (r.faltaProgreso) partes.push('<p class="aj-nota">Falta la carpeta progreso: ejecuta en VS Code la tarea «Descargar el temario (si falta)».</p>');
-    const todo = `${i.salida}${i.error ? `\n${i.error}` : ''}`.trim();
-    return `<section class="aj-apartado"><h3 class="aj-titulo">${esc(cuando)}</h3><div class="gh-informe">${partes.join('')}
-      ${todo ? `<details class="gh-salida"><summary>Ver el informe completo</summary><pre>${esc(todo)}</pre></details>` : ''}</div></section>`;
+    const todo = i.fallo ? '' : `${i.salida}${i.error ? `\n${i.error}` : ''}`.trim();
+    if (!avisoEl) { avisoEl = document.createElement('div'); document.body.appendChild(avisoEl); }
+    clearTimeout(avisoReloj);
+    avisoEl.className = `gh-aviso${grave ? ' grave' : ''}`;
+    avisoEl.setAttribute('role', grave ? 'alert' : 'status');
+    avisoEl.innerHTML = `<p class="gh-aviso-titulo">${esc(titulo)}</p><p class="gh-aviso-texto">${esc(texto)}</p>
+      ${todo && grave ? `<details class="gh-salida"><summary>Ver el informe</summary><pre>${esc(todo)}</pre></details>` : ''}
+      <button type="button" class="gh-aviso-cerrar" aria-label="Cerrar el aviso">×</button>`;
+    avisoEl.querySelector('.gh-aviso-cerrar').addEventListener('click', () => { avisoEl.remove(); avisoEl = null; });
+    if (!grave) avisoReloj = setTimeout(() => { if (avisoEl) { avisoEl.remove(); avisoEl = null; } }, 7000);
   }
 
   // ---------------------------------------------------------------- cuándo se mira
   function iniciar() {
     if (iniciado || !conPuente()) return;
     iniciado = true;
-    info().then(() => leerLocal()).then(() => setTimeout(comprobar, 1200));   // lo de la red, un poco después: que la app arranque antes
+    info().then(() => leerLocal()).then(() => { leerCuenta(); setTimeout(comprobar, 1200); });   // lo de la red, un poco después: que la app arranque antes
     setInterval(() => { if (!document.hidden) leerLocal(); }, 2 * 60 * 1000);
     setInterval(() => { if (!document.hidden) comprobar(); }, 10 * 60 * 1000);
     const alVolver = () => {

@@ -141,7 +141,7 @@
 .hd-nuevo::before { background: var(--hd-ins-raya); }
 .hd-quitado::before { background: var(--hd-del-raya); }
 .hd-cambiado::before { background: var(--acento); }
-.hd-nuevo > :not(.hd-marca):not(.hd-autor):not(.hd-ver-latex):not(.hd-latex) { background: var(--hd-ins); box-shadow: 0 0 0 3px var(--hd-ins); border-radius: 2px; }
+.ed-hoja .hd-nuevo > :not(.hd-marca):not(.hd-autor):not(.hd-ver-latex):not(.hd-latex) { background: var(--hd-ins); box-shadow: 0 0 0 3px var(--hd-ins); border-radius: 2px; }
 .hd-quitado-texto { color: var(--hd-del-texto); text-decoration: line-through; text-decoration-color: rgba(194, 69, 58, 0.55); }
 .hd-quitado-texto * { color: inherit; }
 .hd-quitado-texto .katex, .hd-quitado-texto img { opacity: 0.6; }
@@ -213,8 +213,30 @@ del.hd-del .katex, del.hd-del img { opacity: 0.6; }
 .hd-contexto { opacity: 0.5; }
 .hd-contexto .ed-h { margin-top: 0.3em; }
 
-/* «Cómo quedó»: el tema limpio, sin marcas */
-.hd-limpia .hd-b { cursor: auto; }
+/* En el modo LaTeX: el LaTeX del tema, con la letra y los colores del modo LaTeX del editor */
+.hd-fuente {
+  max-width: calc(700px + 188px);
+  margin: 0 auto;
+  padding: 30px 40px 40px 132px;
+  color: var(--tinta);
+  font: 13px/21px var(--mono);
+}
+.hd-lb { position: relative; margin: 0 0 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hd-fuente .hd-cambio { margin-bottom: 21px; }
+.hd-fuente .hd-nuevo { border-radius: 2px; background: var(--hd-ins); box-shadow: 0 0 0 4px var(--hd-ins); }
+.hd-fuente .hd-quitado { border-radius: 2px; background: var(--hd-del); box-shadow: 0 0 0 4px var(--hd-del); }
+.hd-fuente .hd-cambio::before { left: -20px; }
+.hd-fuente .hd-marca, .hd-fuente .hd-autor { font-size: 11.5px; }
+.hd-fuente .hd-marca { top: 0.15em; }
+.hd-fuente .hd-autor { top: 1.75em; }
+.hd-fuente .hd-cambiado > .hd-autor { top: 0.15em; }
+.hd-fuente .hd-plegado, .hd-fuente .hd-fuera, .hd-fuente .hd-nada { font-family: var(--sans); }
+.hd-fuente .hd-contexto { opacity: 0.55; }
+.hl-orden { color: var(--r-cmd); }
+.hl-tit { color: var(--r-tit); font-weight: 700; }
+.hl-com { color: var(--gris-claro); font-style: italic; }
+.hl-llave { color: var(--gris-claro); }
+.hd-fuente del.hd-del .hl-orden, .hd-fuente del.hd-del .hl-tit, .hd-fuente .hd-quitado-texto span { color: inherit; }
 
 /* notas al pie con cambios: abiertas (también sin margen) y con su número marcado */
 .hd-hoja:not(.con-margen) .hd-margen-cambiada { border-left-color: var(--acento); }

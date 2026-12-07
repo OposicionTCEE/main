@@ -5,7 +5,9 @@
 // o mover el cante sigue en VS Code hasta que la app pueda guardar. Estado en la dirección: #calendario?mes=2026-12&dia=2026-12-07
 // Enlace con iCloud (main/APP.md §13; lo hace la envoltura con EventKit): el plan, desde hoy, se publica en un calendario «TCEE»
 // de iCloud (un evento de día entero por día de estudio y por cante) y las citas de los demás calendarios se ven aquí.
-// Los ajustes del enlace (qué se publica, qué calendarios se ven, dejar de enlazar) están en Ajustes › Calendario (ajustes.js).
+// Los ajustes del enlace (qué se publica, cada cuánto, qué calendarios se ven, dejar de enlazar) están en Ajustes › Calendario
+// (ajustes.js). En la cabecera queda solo el icono de iCloud: dice si está al día y, al pulsarlo, actualiza; además, se actualiza
+// solo una o dos veces al día (al abrir la app, al ver el Calendario y cada media hora se mira si toca).
 'use strict';
 window.PantallaCalendario = (() => {
   const { esc } = window.LatexHTML;
@@ -397,16 +399,17 @@ window.PantallaCalendario = (() => {
     }
     if (!r.enlazado) return `<button type="button" class="cal-icloud-boton" data-icloud="enlazar" ${ICLOUD.ocupado ? 'disabled' : ''}>${NUBE}${ICLOUD.ocupado ? 'Esperando el permiso…' : 'Enlazar con iCloud'}</button>`;
     if (ICLOUD.permiso && ICLOUD.permiso !== 'concedido') {
-      return `<span class="cal-icloud-estado mal" title="Ajustes del Sistema › Privacidad y seguridad › Calendarios › TCEE: acceso total">${NUBE}Sin permiso para el Calendario del Mac</span>`
-        + '<button type="button" class="cal-icloud-enlace" data-icloud="ajustes">Abrir Ajustes</button><button type="button" class="cal-icloud-enlace" data-icloud="enlazar">Volver a pedirlo</button>'
-        + '<button type="button" class="cal-icloud-enlace" data-icloud="desenlazar">Dejar de enlazar</button>';
+      return `<button type="button" class="cal-icloud-estado mal" data-icloud="ajustesEnlace" aria-haspopup="dialog" title="Sin permiso para el Calendario del Mac: en Ajustes › Calendario se arregla.">${NUBE}Sin permiso para el Calendario del Mac</button>`;
     }
     const cal = ICLOUD.calendario;
     const det = [`Calendario «TCEE»${cal && cal.fuente ? ` en ${cal.fuente}` : ''}`, !publicaPlan() ? 'el plan no se publica' : r.cuando ? `${r.eventos || 0} días desde hoy, actualizado ${hace(r.cuando)}` : '', ICLOUD.error || ''].filter(Boolean).join('. ');
-    const estado = ICLOUD.ocupado ? 'Actualizando iCloud…' : ICLOUD.error ? 'iCloud: algo ha fallado' : !publicaPlan() ? (verCitas() ? 'iCloud: solo tus citas' : 'iCloud en pausa') : r.cuando ? 'En iCloud, al día' : 'En iCloud';
-    return `<span class="cal-icloud-estado${ICLOUD.error ? ' mal' : ''}" title="${esc(det)}">${NUBE}${esc(estado)}</span>`
-      + `${publicaPlan() ? `<button type="button" class="cal-icloud-enlace" data-icloud="actualizar" ${ICLOUD.ocupado ? 'disabled' : ''}>Actualizar</button>` : ''}`
-      + '<button type="button" class="cal-icloud-enlace" data-icloud="ajustesEnlace" aria-haspopup="dialog">Ajustes</button>';
+    let estado = 'En iCloud, al día';
+    let clase = '';
+    if (ICLOUD.ocupado) estado = 'Actualizando iCloud…';
+    else if (ICLOUD.error) { estado = 'iCloud: algo ha fallado'; clase = ' mal'; } else if (!publicaPlan()) estado = verCitas() ? 'iCloud: solo tus citas' : 'iCloud en pausa';
+    else if (ICLOUD.pendiente || !r.cuando) { estado = 'iCloud: cambios sin publicar'; clase = ' pendiente'; }
+    const ayuda = publicaPlan() ? `Pulsa para actualizar ahora. Si no, se actualiza solo ${frecuencia() === 1 ? 'una vez' : 'dos veces'} al día.` : 'Pulsa para volver a leer tus citas.';
+    return `<button type="button" class="cal-icloud-estado${clase}" data-icloud="actualizar" ${ICLOUD.ocupado ? 'disabled' : ''} title="${esc(`${det}. ${ayuda}`)}">${NUBE}${esc(estado)}</button>`;
   }
 
   /** ¿Está el Calendario a la vista? (sus ajustes se pueden cambiar desde otra sección: entonces no se pinta) */
@@ -414,7 +417,7 @@ window.PantallaCalendario = (() => {
 
   /** Ajustes › Calendario: el enlace con iCloud. Qué se publica, si se ven las citas y de qué calendarios (al momento; se recuerdan) */
   function pintarAjustes(cont) {
-    const { grupo, fila, interruptor } = window.Ajustes.piezas;
+    const { grupo, fila, interruptor, segmentos } = window.Ajustes.piezas;
     const r = recuerdo();
     if (!conPuente()) {
       cont.innerHTML = grupo('Enlace con iCloud', [fila('Solo en la app', 'Fuera de la app no hay acceso al Calendario del Mac.', '')]);
@@ -437,42 +440,49 @@ window.PantallaCalendario = (() => {
     } else {
       const cal = ICLOUD.calendario;
       const estado = ICLOUD.ocupado ? 'Actualizando iCloud…' : !publicaPlan() ? 'El plan no se publica.'
-        : r.cuando ? `Al día: ${r.eventos || 0} días desde hoy, actualizado ${hace(r.cuando)}.` : 'Aún sin publicar.';
+        : ICLOUD.pendiente || !r.cuando ? 'Hay cambios sin publicar: saldrán en la próxima actualización (o al pulsar el icono de iCloud del Calendario).'
+          : `Al día: ${r.eventos || 0} días desde hoy, actualizado ${hace(r.cuando)}.`;
       const filas = [
-        fila(`Calendario «TCEE»${cal && cal.fuente ? ` en ${esc(cal.fuente)}` : ''}`, esc(estado),
-          publicaPlan() ? `<button type="button" class="aj-boton" data-icloud="actualizar" ${ICLOUD.ocupado ? 'disabled' : ''}>Actualizar ahora</button>` : ''),
-        fila('Publicar el plan', `Un evento por día de estudio y por cante, desde hoy. ${publicaPlan() ? 'Se pone al día solo.' : 'Lo ya publicado sigue en iCloud.'}`,
+        fila(`Calendario «TCEE»${cal && cal.fuente ? ` en ${esc(cal.fuente)}` : ''}`, esc(estado), ''),
+        fila('Publicar el plan', `Un evento por día de estudio y por cante, desde hoy.${publicaPlan() ? '' : ' Lo ya publicado sigue en iCloud.'}`,
           interruptor('data-icloud-opcion="publicar"', publicaPlan(), 'Publicar el plan')),
-        fila('Ver tus citas en el Calendario', 'De los calendarios que marques abajo.', interruptor('data-icloud-opcion="verCitas"', verCitas(), 'Ver tus citas')),
+        publicaPlan() ? fila('Actualizar solo', 'Y siempre que pulses el icono de iCloud del Calendario.',
+          segmentos('data-icloud-frecuencia', [[1, 'Una vez al día'], [2, 'Dos veces al día']], frecuencia(), 'Actualizar solo')) : '',
+        fila('Ver calendarios', 'Tus citas de los calendarios que marques salen en el Calendario.', interruptor('data-icloud-opcion="verCitas"', verCitas(), 'Ver calendarios')),
+        verCitas() ? listaCalendarios() : '',
       ];
       html = grupo('Enlace con iCloud', filas) + error;
-      if (verCitas()) {
-        if (ICLOUD.calendarios == null && !ICLOUD.leyendoCals) cargarCalendarios();
-        let lista;
-        if (!Array.isArray(ICLOUD.calendarios)) {
-          lista = fila(ICLOUD.calendarios && ICLOUD.calendarios.error ? esc(ICLOUD.calendarios.error) : 'Leyendo tus calendarios…', '', '', 'aj-fila-ancha');
-        } else {
-          const fuera = ocultos();
-          const porCuenta = new Map();
-          for (const c of ICLOUD.calendarios.filter((x) => !x.propio)) { const k = c.fuente || 'En este Mac'; if (!porCuenta.has(k)) porCuenta.set(k, []); porCuenta.get(k).push(c); }
-          lista = `<div class="aj-fila aj-fila-ancha"><div class="cal-icloud-cuentas">${[...porCuenta].map(([cuenta, cs]) => `<fieldset class="cal-icloud-cuenta"><legend>${esc(cuenta)}</legend>
-              ${cs.map((c) => `<label class="cal-icloud-cal"><input type="checkbox" data-icloud-cal="${esc(c.id)}" ${fuera.has(c.id) ? '' : 'checked'}>`
-                + `<i${/^#[0-9a-f]{6}$/i.test(c.color || '') ? ` style="--c:${c.color}"` : ''}></i>${esc(c.titulo || 'Sin nombre')}</label>`).join('')}</fieldset>`).join('')}</div>
-            <p class="cal-icloud-todos"><button type="button" class="aj-boton" data-icloud="todos">Todos</button><button type="button" class="aj-boton" data-icloud="ninguno">Ninguno</button></p></div>`;
-        }
-        html += grupo('Calendarios que se ven', [lista], '«TCEE» no sale en la lista: sus días ya están en la rejilla.');
-      }
       html += grupo('', [fila('Dejar de enlazar', 'El calendario «TCEE» seguirá en iCloud: si no lo quieres, bórralo en la app Calendario.',
         '<button type="button" class="aj-boton peligro" data-icloud="desenlazar">Dejar de enlazar</button>')]);
     }
     cont.innerHTML = html;
     cont.addEventListener('click', (ev) => {
       const b = ev.target.closest && ev.target.closest('button[data-icloud]');
-      if (b && !b.disabled) accionIcloud(b.dataset.icloud);
+      if (b && !b.disabled) { accionIcloud(b.dataset.icloud); return; }
+      const f = ev.target.closest && ev.target.closest('[data-icloud-frecuencia]');
+      if (f) { recordar({ frecuencia: Number(f.dataset.icloudFrecuencia) === 1 ? 1 : 2 }); repintarIcloud(); automatico(); }
     });
     cont.addEventListener('change', (ev) => {
       if (ev.target.dataset && (ev.target.dataset.icloudCal || ev.target.dataset.icloudOpcion)) cambioIcloud(ev.target);
     });
+  }
+
+  /** Bajo «Ver calendarios»: los calendarios del Mac por cuenta, para marcar los que se ven (se aplica al momento) */
+  function listaCalendarios() {
+    if (ICLOUD.calendarios == null && !ICLOUD.leyendoCals) cargarCalendarios();
+    if (!Array.isArray(ICLOUD.calendarios)) {
+      const texto = ICLOUD.calendarios && ICLOUD.calendarios.error ? esc(ICLOUD.calendarios.error) : 'Leyendo tus calendarios…';
+      return `<div class="aj-fila aj-fila-ancha cal-icloud-lista"><p class="aj-nota">${texto}</p></div>`;
+    }
+    const fuera = ocultos();
+    const porCuenta = new Map();
+    for (const c of ICLOUD.calendarios.filter((x) => !x.propio)) { const k = c.fuente || 'En este Mac'; if (!porCuenta.has(k)) porCuenta.set(k, []); porCuenta.get(k).push(c); }
+    const vistos = ICLOUD.calendarios.filter((c) => !c.propio && !fuera.has(c.id)).length;
+    return `<div class="aj-fila aj-fila-ancha cal-icloud-lista"><div class="cal-icloud-cuentas">${[...porCuenta].map(([cuenta, cs]) => `<fieldset class="cal-icloud-cuenta"><legend>${esc(cuenta)}</legend>
+        ${cs.map((c) => `<label class="cal-icloud-cal"><input type="checkbox" data-icloud-cal="${esc(c.id)}" ${fuera.has(c.id) ? '' : 'checked'}>`
+          + `<i${/^#[0-9a-f]{6}$/i.test(c.color || '') ? ` style="--c:${c.color}"` : ''}></i>${esc(c.titulo || 'Sin nombre')}</label>`).join('')}</fieldset>`).join('')}</div>
+      <p class="cal-icloud-todos"><button type="button" class="aj-boton" data-icloud="todos">Todos</button><button type="button" class="aj-boton" data-icloud="ninguno">Ninguno</button>
+        <span class="aj-nota" role="status">${ICLOUD.hechoAjustes ? esc(ICLOUD.hechoAjustes) : `${vistos} de ${ICLOUD.calendarios.filter((c) => !c.propio).length} a la vista. «TCEE» no sale: sus días ya están en la rejilla.`}</span></p></div>`;
   }
 
   /** El permiso del Calendario, si aún no se sabe (los ajustes se pueden abrir sin haber pasado por el Calendario) */
@@ -524,7 +534,33 @@ window.PantallaCalendario = (() => {
     repintarIcloud();
     if (ICLOUD.permiso !== 'concedido') return;
     if (st.mes) { const dias = rejilla(st.mes); cargarCitas(dias[0], dias[dias.length - 1]); }
-    if (publicaPlan()) sincronizarIcloud(false);
+    if (publicaPlan()) { await automatico(); calcularPendiente(); }
+  }
+
+  /** ¿Ha cambiado el plan desde la última vez que se publicó? (para que el icono de iCloud diga si está al día) */
+  async function calcularPendiente() {
+    if (!conPuente() || !recuerdo().enlazado || !publicaPlan() || ICLOUD.ocupado) return;
+    try {
+      await asegurarBase();
+      if (base.error || !base.cals.length) return;
+      const { cal, eventos } = await eventosIcloud();
+      const p = firma(JSON.stringify([cal && cal.id, eventos])) !== recuerdo().huella;
+      if (p !== !!ICLOUD.pendiente) { ICLOUD.pendiente = p; repintarIcloud(); }
+    } catch { /* se queda como estaba */ }
+  }
+
+  /** Cada cuánto se actualiza solo: una o dos veces al día (Ajustes › Calendario; dos, si no se ha elegido) */
+  const frecuencia = () => (recuerdo().frecuencia === 1 ? 1 : 2);
+
+  /** Actualizar solo, si toca: lo mira al abrir la app, al ver el Calendario y cada media hora */
+  async function automatico() {
+    if (!conPuente() || !recuerdo().enlazado || !publicaPlan() || ICLOUD.ocupado) return;
+    const r = recuerdo();
+    if (r.cuando && Date.now() - Date.parse(r.cuando) < (24 / frecuencia()) * 3600 * 1000) return;
+    if (ICLOUD.permiso == null) {
+      try { const e = await window.Nativo.pedir('estado'); ICLOUD.permiso = e.permiso; ICLOUD.calendario = e.calendario || null; } catch { return; }
+    }
+    if (ICLOUD.permiso === 'concedido') await sincronizarIcloud(true);
   }
 
   /** El calendario de vueltas que se publica: el que está en curso (el más reciente si hay varios) o el próximo */
@@ -592,6 +628,7 @@ window.PantallaCalendario = (() => {
         ICLOUD.calendario = r.calendario || ICLOUD.calendario;
         recordar({ huella, cuando: new Date().toISOString(), eventos: eventos.length });
       }
+      ICLOUD.pendiente = false;
     } catch (e) {
       ICLOUD.error = e.message || String(e);
       if (e.codigo === 'permiso') ICLOUD.permiso = 'denegado';
@@ -634,13 +671,14 @@ window.PantallaCalendario = (() => {
     if (a === 'enlazar') { ICLOUD.aviso = 'confirmar'; repintarIcloud(); const b = principal.querySelector('.cal-icloud-si'); if (b) b.focus(); }
     else if (a === 'si') enlazar();
     else if (a === 'no' || a === 'vale') { ICLOUD.aviso = null; repintarIcloud(); }
-    else if (a === 'actualizar') { rangos.clear(); sincronizarIcloud(true); if (st.mes) { const dias = rejilla(st.mes); cargarCitas(dias[0], dias[dias.length - 1]); } }
+    else if (a === 'actualizar') { rangos.clear(); if (publicaPlan()) sincronizarIcloud(true); if (st.mes && verCitas()) { const dias = rejilla(st.mes); cargarCitas(dias[0], dias[dias.length - 1]); } }
     else if (a === 'desenlazar') desenlazar();
     else if (a === 'ajustes') window.Nativo.pedir('ajustes').catch(() => {});
     else if (a === 'ajustesEnlace') window.Ajustes.abrir('calendario');
     else if (a === 'todos' || a === 'ninguno') {
       const ids = (Array.isArray(ICLOUD.calendarios) ? ICLOUD.calendarios : []).filter((c) => !c.propio).map((c) => c.id);
       recordar({ ocultos: a === 'todos' ? [] : ids });
+      ICLOUD.hechoAjustes = a === 'todos' ? 'Se ven las citas de todos tus calendarios.' : 'No se ve ninguna cita: marca los calendarios que quieras ver.';
       if (calVisible()) pintar();
       window.Ajustes.repintar('calendario');
     }
@@ -653,6 +691,9 @@ window.PantallaCalendario = (() => {
       const fuera = ocultos();
       if (input.checked) fuera.delete(input.dataset.icloudCal); else fuera.add(input.dataset.icloudCal);
       recordar({ ocultos: [...fuera] });
+      // la ventana de Ajustes tapa el Calendario: que se vea aquí que se ha aplicado
+      const c = (Array.isArray(ICLOUD.calendarios) ? ICLOUD.calendarios : []).find((x) => x.id === input.dataset.icloudCal);
+      ICLOUD.hechoAjustes = `${input.checked ? 'Ya se ven' : 'Ya no se ven'} en el Calendario las citas de «${c ? c.titulo : 'ese calendario'}».`;
       repintar();
       return;
     }
@@ -663,21 +704,20 @@ window.PantallaCalendario = (() => {
       repintar();
     } else if (o === 'verCitas') {
       recordar({ verCitas: input.checked });
+      ICLOUD.hechoAjustes = '';
       if (input.checked) { rangos.clear(); cargarCalendarios(); if (st.mes) { const dias = rejilla(st.mes); cargarCitas(dias[0], dias[dias.length - 1]); } }
       repintar();
     }
   }
 
-  /** Al abrir la app (app.js): si está enlazado y hace rato que no se publica, se publica en segundo plano */
+  /** Al abrir la app (app.js): si toca, se actualiza en segundo plano; después se mira cada media hora (con la app a la vista) */
+  let vigilando = false;
   function alArrancar() {
-    if (!conPuente() || !recuerdo().enlazado || !publicaPlan()) return;
-    const r = recuerdo();
-    if (r.cuando && Date.now() - Date.parse(r.cuando) < 3 * 3600 * 1000) return;
-    window.Nativo.pedir('estado').then((e) => {
-      ICLOUD.permiso = e.permiso;
-      ICLOUD.calendario = e.calendario || null;
-      if (e.permiso === 'concedido') sincronizarIcloud(false);
-    }).catch(() => {});
+    if (!conPuente()) return;
+    automatico();
+    if (vigilando) return;
+    vigilando = true;
+    setInterval(() => { if (!document.hidden) automatico(); }, 30 * 60 * 1000);
   }
 
   function escribirDireccion() {

@@ -137,8 +137,18 @@ const { crear } = require('./servidor');
     // ajustes del enlace: los calendarios del Mac por cuenta (sin «TCEE») y quitar uno quita sus citas
     if (!(await p.$(`.cal-dia.elegido[data-dia="${dia}"]`))) await p.click(`.cal-dia[data-dia="${dia}"]`);
     await p.waitForSelector('.cal-dia-citas li');
-    await p.click('[data-icloud="ajustesEnlace"]');
+    // en la cabecera, solo el icono de iCloud (sin «Actualizar» ni «Ajustes»); pulsarlo actualiza
+    const cab = await p.evaluate(() => ({ botones: [...document.querySelectorAll('.cal-icloud button')].map((b) => b.dataset.icloud), texto: document.querySelector('.cal-icloud').textContent.trim() }));
+    comprobar(JSON.stringify(cab.botones) === '["actualizar"]' && /al día/.test(cab.texto), `en la cabecera, solo el icono de iCloud: ${JSON.stringify(cab)}`);
+    await p.click('.cal-icloud-estado');
+    await p.waitForFunction(() => window.__icloud.publicados.length === 2, null, { timeout: 30000 });
+    await p.waitForFunction(() => /al día/.test(document.querySelector('.cal-icloud-estado').textContent), null, { timeout: 15000 });
+    await p.click('#boton-ajustes');
     await p.waitForSelector('.aj-calendario [data-icloud-cal]');
+    // un solo «Ver calendarios», con la lista dentro; «Actualizar solo» una o dos veces al día; sin «Actualizar ahora»
+    const forma = await p.evaluate(() => ({ ver: [...document.querySelectorAll('.aj-calendario .aj-fila-titulo')].filter((x) => /Ver/.test(x.textContent)).map((x) => x.textContent),
+      frecuencia: [...document.querySelectorAll('[data-icloud-frecuencia]')].map((b) => `${b.textContent}:${b.getAttribute('aria-checked')}`), ahora: !!document.querySelector('.aj-calendario [data-icloud="actualizar"]') }));
+    comprobar(JSON.stringify(forma.ver) === '["Ver calendarios"]' && forma.frecuencia.join() === 'Una vez al día:false,Dos veces al día:true' && !forma.ahora, `Ajustes › Calendario: ${JSON.stringify(forma)}`);
     const aj = await p.evaluate(() => ({ cuentas: [...document.querySelectorAll('.cal-icloud-cuenta legend')].map((x) => x.textContent),
       cals: [...document.querySelectorAll('[data-icloud-cal]')].map((x) => x.dataset.icloudCal), marcados: document.querySelectorAll('[data-icloud-cal]:checked').length }));
     await p.screenshot({ path: path.join(salida, 'calendario-icloud-ajustes.png') });
@@ -148,6 +158,7 @@ const { crear } = require('./servidor');
     await p.waitForTimeout(300);
     let quedan = await citasDia();
     comprobar(quedan.length === 1 && /Cumpleaños/.test(quedan[0]), `quitar «Personal» quita sus citas: ${JSON.stringify(quedan)}`);
+    comprobar(await p.evaluate(() => /Ya no se ven en el Calendario las citas de «Personal»/.test(document.querySelector('.cal-icloud-todos').textContent)), 'los Ajustes dicen que se ha aplicado');
     comprobar(await p.evaluate(() => !!document.querySelector('.aj-calendario') && document.activeElement && document.activeElement.dataset.icloudCal === 'p1'), 'los ajustes siguen abiertos y con el foco en la casilla');
     await p.click('[data-icloud="todos"]');
     await p.waitForTimeout(300);
@@ -159,14 +170,22 @@ const { crear } = require('./servidor');
     comprobar(sinCitas.citas === 0 && sinCitas.lista === 0 && /al día/.test(sinCitas.estado), `sin ver las citas: ${JSON.stringify(sinCitas)}`);
     await p.click('[data-icloud-opcion="publicar"]');
     await p.waitForTimeout(300);
-    const pausa = await p.evaluate(() => ({ estado: document.querySelector('.cal-icloud-estado').textContent, actualizar: !!document.querySelector('[data-icloud="actualizar"]') }));
-    comprobar(/en pausa/.test(pausa.estado) && !pausa.actualizar, `sin publicar ni ver citas, en pausa: ${JSON.stringify(pausa)}`);
+    const pausa = await p.evaluate(() => ({ estado: document.querySelector('.cal-icloud-estado').textContent, frecuencia: !!document.querySelector('[data-icloud-frecuencia]') }));
+    comprobar(/en pausa/.test(pausa.estado) && !pausa.frecuencia, `sin publicar ni ver citas, en pausa: ${JSON.stringify(pausa)}`);
     await p.click('[data-icloud-opcion="verCitas"]');
     await p.waitForSelector('.cal-cita', { timeout: 15000 });
     await p.click('[data-icloud-opcion="publicar"]');
-    await p.waitForFunction(() => window.__icloud.publicados.length === 2, null, { timeout: 30000 });
+    await p.waitForFunction(() => window.__icloud.publicados.length === 3, null, { timeout: 30000 });
+    // solo: una vez al día; si la última fue hace más de 24 horas, al mirar se actualiza
+    await p.click('[data-icloud-frecuencia="1"]');
+    comprobar(await p.evaluate(() => JSON.parse(localStorage.getItem('tcee.icloud')).frecuencia) === 1, '«Una vez al día» se recuerda');
+    await p.evaluate(() => { const r = JSON.parse(localStorage.getItem('tcee.icloud')); r.cuando = new Date(Date.now() - 25 * 3600 * 1000).toISOString(); localStorage.setItem('tcee.icloud', JSON.stringify(r)); window.PantallaCalendario.alArrancar(); });
+    await p.waitForFunction(() => window.__icloud.publicados.length === 4, null, { timeout: 30000 });
+    await p.evaluate(() => window.PantallaCalendario.alArrancar());
+    await p.waitForTimeout(800);
+    comprobar(await p.evaluate(() => window.__icloud.publicados.length) === 4, 'recién actualizado, no se vuelve a publicar solo');
     // dejar de enlazar (en los ajustes)
-    if (!(await p.$('.aj-calendario'))) await p.click('[data-icloud="ajustesEnlace"]');
+    if (!(await p.$('.aj-calendario'))) await p.click('#boton-ajustes');
     await p.click('.aj-calendario [data-icloud="desenlazar"]');
     await p.waitForSelector('.cal-icloud-dejado');
     comprobar(await p.evaluate(() => !!document.querySelector('.aj-calendario [data-icloud="si"]')), 'en los Ajustes, otra vez «Enlazar»');

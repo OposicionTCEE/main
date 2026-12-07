@@ -413,9 +413,8 @@ window.PantallaEditor = (() => {
   }
 
   function cambiarModo(e, m) {
-    if (!e) return;
-    if (window.HistorialTema.abierto(e.pagina)) window.HistorialTema.cerrarTodo(e.pagina);   // a ver el tema, en ese modo
-    if (m === e.modo) return;
+    if (!e || m === e.modo) return;
+    window.HistorialTema.cambiarModo(e.pagina, m);   // el historial abierto se ve en el modo elegido
     modoPreferido = m;
     guardado().poner('editorUltimoModo', m);
     if (e.editando != null) terminar(e);
@@ -637,7 +636,7 @@ window.PantallaEditor = (() => {
 
   /** Lo que el historial necesita del tema abierto */
   function contextoHistorial(e) {
-    return { pagina: e.pagina, codigo: e.codigo, carpeta: e.tema.ruta.replace(/^temario\//, ''),
+    return { pagina: e.pagina, codigo: e.codigo, modo: e.modo, carpeta: e.tema.ruta.replace(/^temario\//, ''),
       base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, notas: notasInfo };
   }
 

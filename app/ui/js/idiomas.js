@@ -1566,7 +1566,7 @@ window.PantallaIdiomas = (() => {
 
   /** Ajustes › Idiomas: lee el perfil si aún no se ha abierto Idiomas y le pasa el recuadro a la parte personal (idiomasPersonal.js) */
   async function pintarAjustes(cont) {
-    cont.innerHTML = `<p class="aj-nota">${esc(ui('Leyendo tus idiomas…'))}</p>`;
+    cont.innerHTML = '<p class="aj-nota">Leyendo tus idiomas…</p>';
     const r = await asegurarBase();
     if (!cont.isConnected) return;
     if (r.error) {

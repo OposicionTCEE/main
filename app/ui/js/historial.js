@@ -3,6 +3,7 @@
 // 45 minutos entre uno y otro), con quién los hizo («Tú» o «Claude») y qué apartados tocaron. Al pulsar una sesión, el tema se ve
 // con lo que cambió en ella: lo nuevo en verde, lo quitado tachado en rojo y, en lo cambiado, las palabras (gitVersion: el main.tex
 // justo antes de la sesión y al acabarla). En las sesiones con los dos autores, cada trozo cambiado dice de quién es (gitAutoria).
+// Se ve en el modo del editor: en «Limpio», el tema pintado; en «LaTeX», el LaTeX con lo cambiado (y cambiar de modo cambia la vista).
 // Solo lee: recuperar una versión llegará cuando la app pueda guardar.
 'use strict';
 window.HistorialTema = (() => {
@@ -391,17 +392,18 @@ window.HistorialTema = (() => {
     return { html: caja.innerHTML, soloLatex: false };
   }
 
-  /** El LaTeX de un trozo con lo quitado y lo añadido marcados (para «Ver el LaTeX» y los cambios que no se ven en el texto) */
-  function latexMarcado(viejo, nuevo) {
+  /** El LaTeX de un trozo con lo quitado y lo añadido marcados (para «Ver el LaTeX», los cambios que no se ven en el texto y «LaTeX») */
+  function latexMarcado(viejo, nuevo, color) {
+    const pinta = color ? (t) => resaltar(t) : esc;
     const trozos = (s) => String(s).match(/\\[A-Za-z]+|[\p{L}\p{N}]+|\s+|[^\s\p{L}\p{N}]/gu) || [];
     const a = trozos(viejo);
     const b = trozos(nuevo);
     const ops = diferencias(a, b, 2000);
-    if (!ops) return `<del class="hd-del">${esc(viejo)}</del><ins class="hd-ins">${esc(nuevo)}</ins>`;
+    if (!ops) return `<del class="hd-del">${pinta(viejo)}</del><ins class="hd-ins">${pinta(nuevo)}</ins>`;
     let html = '';
     let tipo = null;
     let buf = '';
-    const vaciar = () => { if (buf) html += tipo === '=' ? esc(buf) : `<${tipo === '-' ? 'del' : 'ins'} class="hd-${tipo === '-' ? 'del' : 'ins'}">${esc(buf)}</${tipo === '-' ? 'del' : 'ins'}>`; buf = ''; };
+    const vaciar = () => { if (buf) html += tipo === '=' ? pinta(buf) : `<${tipo === '-' ? 'del' : 'ins'} class="hd-${tipo === '-' ? 'del' : 'ins'}">${pinta(buf)}</${tipo === '-' ? 'del' : 'ins'}>`; buf = ''; };
     for (const [t, i, j] of ops) {
       if (t !== tipo) { vaciar(); tipo = t; }
       buf += t === '+' ? b[j] : a[i];
@@ -481,7 +483,7 @@ window.HistorialTema = (() => {
 
   // ---------------------------------------------------------------- la lista (se despliega bajo el botón)
   function estado(pagina) {
-    if (!paginas.has(pagina)) paginas.set(pagina, { lista: null, capa: null, i: -1, vista: 'cambios', pedido: 0 });
+    if (!paginas.has(pagina)) paginas.set(pagina, { lista: null, capa: null, i: -1, vista: 'cambios', modo: 'limpio', pedido: 0 });
     return paginas.get(pagina);
   }
 
@@ -617,6 +619,7 @@ window.HistorialTema = (() => {
   async function abrirSesion(ctx, k) {
     const h = estado(ctx.pagina);
     h.ctx = ctx;
+    if (!h.capa) h.modo = ctx.modo === 'latex' ? 'latex' : 'limpio';
     const hist = h.hist || historias.get(ctx.carpeta);
     if (!hist || !hist.sesiones[k]) return;
     h.hist = hist;
@@ -643,7 +646,6 @@ window.HistorialTema = (() => {
       return;
     }
     if (pedido !== h.pedido) return;
-    try { asegurarPintado(m); } catch (e) { hoja.innerHTML = `<p class="ed-aviso">No he podido pintar esta versión: ${esc(e.message || e)}</p>`; return; }
     pintarCabecera(ctx, h, s);
     pintarHoja(ctx, h, s, true);
     if (s.autores.size > 1 && s.texto && !m.sinTexto) {
@@ -667,7 +669,7 @@ window.HistorialTema = (() => {
           : s.texto ? 'El texto quedó igual.' : 'No cambió el texto.';
     }
     const figuras = s.figuras.size ? ` Figuras: ${[...s.figuras].slice(0, 4).join(', ')}${s.figuras.size > 4 ? ` y ${s.figuras.size - 4} más` : ''}.` : '';
-    const vistas = [['cambios', 'Solo los cambios'], ['todo', 'Tema entero'], ['limpio', 'Cómo quedó']];
+    const vistas = [['cambios', 'Cambios'], ['todo', 'Entero']];
     if (!h.capa.querySelector('.hd-cab')) {
       h.capa.innerHTML = `<header class="hd-cab">
           <div class="hd-cab-nav">
@@ -692,22 +694,23 @@ window.HistorialTema = (() => {
     h.capa.setAttribute('aria-label', `Historial: ${dia(s.ini)}, ${tramo(s)}`);
   }
 
-  /** El tema con lo que cambió en la sesión, según la vista (solo los cambios, el tema entero o cómo quedó) */
+  /**
+   * El tema con lo que cambió en la sesión, según la vista (solo los cambios o entero) y el modo del editor: en «Limpio», pintado
+   * (con las palabras cambiadas); en «LaTeX», su LaTeX con lo quitado y lo añadido.
+   */
   function pintarHoja(ctx, h, s, arriba) {
     const m = s.cambio;
     const hoja = h.capa.querySelector('.hd-hoja');
     const scroll = h.capa.querySelector('.hd-scroll');
-    hoja.classList.toggle('con-margen', scroll.clientWidth >= ANCHO_CON_MARGEN);
-    hoja.classList.toggle('hd-limpia', h.vista === 'limpio');
+    const latex = h.modo === 'latex';
+    if (!latex) {
+      try { asegurarPintado(m); } catch (e) { hoja.innerHTML = `<p class="ed-aviso">No he podido pintar esta versión: ${esc(e.message || e)}</p>`; return; }
+    }
+    hoja.className = latex ? 'hd-hoja hd-fuente' : 'ed-hoja hd-hoja';
+    hoja.classList.toggle('con-margen', !latex && scroll.clientWidth >= ANCHO_CON_MARGEN);
     const B = m.B;
     const A = m.A;
     const partes = [];
-    if (h.vista === 'limpio') {
-      for (const b of B.bloques) if (b.html) partes.push(`<div class="hd-b">${b.html}</div>`);
-      hoja.innerHTML = partes.join('') || '<p class="ed-aviso">El tema estaba vacío.</p>';
-      if (arriba) scroll.scrollTop = 0;
-      return;
-    }
     const n = m.cuenta.nuevos + m.cuenta.cambiados + m.cuenta.quitados;
     if (m.preambulo || m.final) {
       const det = [];
@@ -722,20 +725,21 @@ window.HistorialTema = (() => {
       return;
     }
     const items = m.items;
+    const cambio = latex ? cambioFuente : cambioHtml;
     if (h.vista === 'todo') {
-      items.forEach((it, k) => partes.push(it.t === '=' ? igualHtml(B, it.j) : cambioHtml(m, it, k)));
+      items.forEach((it, k) => partes.push(it.t === '=' ? igualHtml(B, it.j, latex) : cambio(m, it, k)));
     } else {
       for (let k = 0; k < items.length;) {
-        if (items[k].t !== '=') { partes.push(cambioHtml(m, items[k], k)); k++; continue; }
+        if (items[k].t !== '=') { partes.push(cambio(m, items[k], k)); k++; continue; }
         let f = k;
         while (f < items.length && items[f].t === '=') f++;
-        partes.push(tramoIgual(m, k, f, f < items.length));
+        partes.push(tramoIgual(m, k, f, f < items.length, latex));
         k = f;
       }
     }
     hoja.innerHTML = partes.join('');
     // las notas al pie con cambios, abiertas aunque no haya sitio en el margen (si no, el cambio no se vería), y su número marcado
-    for (const n of hoja.querySelectorAll('.ed-margen')) {
+    for (const n of latex ? [] : hoja.querySelectorAll('.ed-margen')) {
       if (!n.querySelector('ins.hd-ins, del.hd-del, .hd-ins-el') && !n.closest('del.hd-del')) continue;
       n.classList.add('ed-margen-abierta', 'hd-margen-cambiada');
       const ll = n.parentElement && n.parentElement.querySelector(`.ed-llamada[data-n="${n.dataset.n}"]`);
@@ -748,10 +752,11 @@ window.HistorialTema = (() => {
     }
   }
 
-  const igualHtml = (B, j) => (B.bloques[j].html ? `<div class="hd-b">${B.bloques[j].html}</div>` : '');
+  const igualHtml = (B, j, latex) => (latex ? `<div class="hd-lb">${resaltar(B.bloques[j].src.replace(/\s+$/, ''))}</div>`
+    : B.bloques[j].html ? `<div class="hd-b">${B.bloques[j].html}</div>` : '');
 
   /** Un tramo sin cambios: plegado, con los títulos que llevan al cambio siguiente (para saber dónde se está) */
-  function tramoIgual(m, desde, hasta, hayDespues) {
+  function tramoIgual(m, desde, hasta, hayDespues, latex) {
     const B = m.B;
     const cadena = [];
     if (hayDespues) {
@@ -763,7 +768,8 @@ window.HistorialTema = (() => {
     }
     const ocultos = (hasta - desde) - cadena.length;
     const plegado = ocultos > 0 ? `<button type="button" class="hd-plegado" data-hd-desplegar="${desde}-${hasta}">${ocultos} ${ocultos === 1 ? 'trozo' : 'trozos'} sin cambios${hayDespues ? '' : ' hasta el final'}</button>` : '';
-    return `<div class="hd-tramo">${plegado}${cadena.map((j) => `<div class="hd-b hd-contexto">${B.bloques[j].html}</div>`).join('')}</div>`;
+    const contexto = (j) => (latex ? `<div class="hd-lb hd-contexto">${resaltar(B.bloques[j].src.replace(/\s+$/, ''))}</div>` : `<div class="hd-b hd-contexto">${B.bloques[j].html}</div>`);
+    return `<div class="hd-tramo">${plegado}${cadena.map(contexto).join('')}</div>`;
   }
 
   /** Lo que se enseña de un trozo: su texto pintado o, si en «Limpio» no se ve nada (un comentario, un salto), su LaTeX */
@@ -797,6 +803,33 @@ window.HistorialTema = (() => {
         + `<pre class="hd-latex">${latexMarcado(a.src.trim(), b.src.trim())}</pre></div>`;
     }
     return `<div class="hd-b hd-cambio hd-cambiado" data-j="${it.j}">${it.marcado.html}${latex(a.src.trim(), b.src.trim())}</div>`;
+  }
+
+  /** En «LaTeX»: el LaTeX del trozo; lo nuevo, en verde; lo quitado, tachado; en lo cambiado, las palabras */
+  function cambioFuente(m, it) {
+    const { A, B } = m;
+    const fuente = (b) => b.src.replace(/\s+$/, '');
+    if (it.t === '+') return `<div class="hd-lb hd-cambio hd-nuevo" data-j="${it.j}"><span class="hd-marca">Nuevo</span>${resaltar(fuente(B.bloques[it.j]))}</div>`;
+    if (it.t === '-') return `<div class="hd-lb hd-cambio hd-quitado"><span class="hd-marca">Quitado</span><span class="hd-quitado-texto">${resaltar(fuente(A.bloques[it.i]))}</span></div>`;
+    return `<div class="hd-lb hd-cambio hd-cambiado" data-j="${it.j}">${latexMarcado(fuente(A.bloques[it.i]), fuente(B.bloques[it.j]), true)}</div>`;
+  }
+
+  /** LaTeX con color, como en el modo LaTeX del editor: órdenes, títulos, comentarios y llaves (texto sin escapar → HTML) */
+  const TITULOS = /^\\(part|chapter|section|subsection|subsubsection|paragraph|anexo)\*?$/;
+  function resaltar(texto) {
+    const re = /(\\[A-Za-z@]+\*?)|(\\.)|(%[^\n]*)|([{}])/g;
+    let html = '';
+    let k = 0;
+    let m;
+    while ((m = re.exec(texto))) {
+      html += esc(texto.slice(k, m.index));
+      if (m[1]) html += `<span class="${TITULOS.test(m[1]) ? 'hl-tit' : 'hl-orden'}">${esc(m[1])}</span>`;
+      else if (m[2]) html += esc(m[2]);
+      else if (m[3]) html += `<span class="hl-com">${esc(m[3])}</span>`;
+      else html += `<span class="hl-llave">${m[4]}</span>`;
+      k = re.lastIndex;
+    }
+    return html + esc(texto.slice(k));
   }
 
   /** En las sesiones con los dos, de quién es cada trozo nuevo o cambiado */
@@ -835,7 +868,7 @@ window.HistorialTema = (() => {
       }
       const v = t.closest('[data-hd-vista]');
       if (v) {
-        if (v.dataset.hdVista !== h.vista) { h.vista = v.dataset.hdVista; pintarCabecera(h.ctx, h, h.hist.sesiones[h.i]); if (h.hist.sesiones[h.i].cambio) pintarHoja(h.ctx, h, h.hist.sesiones[h.i], true); }
+        if (v.dataset.hdVista !== h.vista) { h.vista = v.dataset.hdVista === 'todo' ? 'todo' : 'cambios'; pintarCabecera(h.ctx, h, h.hist.sesiones[h.i]); if (h.hist.sesiones[h.i].cambio) pintarHoja(h.ctx, h, h.hist.sesiones[h.i], true); }
         return;
       }
       const p = t.closest('[data-hd-desplegar]');
@@ -843,7 +876,7 @@ window.HistorialTema = (() => {
         const [desde, hasta] = p.dataset.hdDesplegar.split('-').map(Number);
         const m = h.hist.sesiones[h.i].cambio;
         const tramoEl = p.closest('.hd-tramo');
-        tramoEl.innerHTML = m.items.slice(desde, hasta).map((it) => igualHtml(m.B, it.j)).join('');
+        tramoEl.innerHTML = m.items.slice(desde, hasta).map((it) => igualHtml(m.B, it.j, h.modo === 'latex')).join('');
         tramoEl.classList.add('abierto');
         return;
       }
@@ -863,7 +896,7 @@ window.HistorialTema = (() => {
       h.obs = new ResizeObserver(() => {
         const hoja = h.capa && h.capa.querySelector('.hd-hoja');
         const scroll = h.capa && h.capa.querySelector('.hd-scroll');
-        if (hoja && scroll) hoja.classList.toggle('con-margen', scroll.clientWidth >= ANCHO_CON_MARGEN);
+        if (hoja && scroll) hoja.classList.toggle('con-margen', h.modo !== 'latex' && scroll.clientWidth >= ANCHO_CON_MARGEN);
       });
       h.obs.observe(h.capa);
     }
@@ -896,12 +929,24 @@ window.HistorialTema = (() => {
     return false;
   }
 
-  /** Al cambiar de tema o de modo: la lista se cierra; el historial abierto, con cerrarTodo */
+  /** Al cambiar de tema: la lista se cierra; el historial abierto, con cerrarTodo */
   function soltar(pagina) { if (pagina) cerrarLista(pagina); }
+  /** El editor cambia de modo con el historial abierto: la sesión se ve en el modo nuevo, en el mismo sitio (más o menos) */
+  function cambiarModo(pagina, modo) {
+    const h = pagina && paginas.get(pagina);
+    if (!h || !h.capa || h.modo === modo) { if (h) h.modo = modo === 'latex' ? 'latex' : 'limpio'; return; }
+    h.modo = modo === 'latex' ? 'latex' : 'limpio';
+    const s = h.hist && h.hist.sesiones[h.i];
+    if (!s || !s.cambio) return;
+    const scroll = h.capa.querySelector('.hd-scroll');
+    const parte = scroll.scrollHeight > scroll.clientHeight ? scroll.scrollTop / (scroll.scrollHeight - scroll.clientHeight) : 0;
+    pintarHoja(h.ctx, h, s, false);
+    scroll.scrollTop = parte * Math.max(0, scroll.scrollHeight - scroll.clientHeight);
+  }
   function cerrarTodo(pagina) { if (pagina) { cerrarLista(pagina); cerrarCapa(pagina); } }
   const abierto = (pagina) => { const h = pagina && paginas.get(pagina); return !!(h && h.capa); };
 
-  return { boton, alternar, tecla, soltar, cerrarTodo, abierto, ICONO,
+  return { boton, alternar, tecla, soltar, cerrarTodo, abierto, cambiarModo, ICONO,
     // para las pruebas
     _diferencias: diferencias, _marcarPalabras: marcarPalabras, _agrupar: agrupar, _leerLog: leerLog, _comparar: comparar };
 })();
