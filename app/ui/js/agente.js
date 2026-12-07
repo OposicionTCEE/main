@@ -2,7 +2,9 @@
 // trabajar acordada con el usuario (GUIA_TEMAS.md §8.1):
 //   1. Encargo con un botón: tu plantilla es ya lo que hace por defecto (no hay que escribirla). Las indicaciones, opcionales.
 //   2. Lee el tema entero, infiere tus notas, critica su propia propuesta y te enseña el plan en tandas.
-//   3. Con tu visto bueno hace todas las tandas seguidas, una o dos líneas por tanda, y guarda el relevo al final de cada una.
+//   3. Con tu visto bueno, las tandas las lleva el distribuidor (el subagente de flujo), nunca el agente del tema: lanza cada una con
+//      un agente nuevo y el contexto limpio (el plan, el relevo y el tema tal como está), comprueba lo hecho y lanza la siguiente.
+//      Una línea por tanda; cada tanda deja el relevo al día, que es lo que lee la siguiente.
 //   4. Solo se para ante un cambio de estructura que el plan no preveía, un borrado sin destino, una contradicción entre tus notas o
 //      algo que la nota pide que decidas tú: una tarjeta con opciones y, si quieres, tu respuesta.
 //   5. Al acabar se para y deja un resumen de una página (hecho, decidido por inferencia, abierto, notas a otros temas y la
@@ -28,8 +30,14 @@ window.AgenteTema = (() => {
     { id: 'pasada', nombre: 'En una pasada', que: 'Para notas sencillas: las resuelve sin plan y se para al acabar.' },
   ];
   const PASOS = ['Lee el tema entero', 'Infiere los objetivos de tus notas', 'Critica su propia propuesta', 'Prepara el plan en tandas'];
+  // cada tanda: el distribuidor la lanza con un agente nuevo, el agente trabaja y el distribuidor comprueba lo hecho
+  const FASES = [0.3, 0.45, 0.25];                             // parte del tiempo de la tanda que ocupa cada fase
+  const fase = (t) => (t.cierre
+    ? ['Agente nuevo: lee el plan y el relevo', 'Compara el tema con la versión de antes del encargo', 'Prepara el resumen']
+    : ['Agente nuevo: lee el plan, el relevo y el tema', `Resuelve ${t.notas === 1 ? '1 nota' : `${t.notas} notas`}`,
+      'El distribuidor comprueba lo hecho'])[t.fase || 0];
   const ESTADOS = {
-    libre: 'Sin encargo', leyendo: 'Preparando el plan', plan: 'Espera tu visto bueno', trabajando: 'Trabajando',
+    libre: 'Sin encargo', leyendo: 'Preparando el plan', plan: 'Espera tu visto bueno', trabajando: 'Distribuidor en marcha',
     pausado: 'En pausa', parado: 'Necesita que decidas', terminado: 'Espera tu revisión',
   };
 
@@ -122,34 +130,47 @@ window.AgenteTema = (() => {
     tanda(r);
   }
 
+  // una tanda: el distribuidor la lanza con un agente nuevo (fase 0), el agente trabaja (1) y el distribuidor comprueba (2)
   function tanda(r) {
     clearTimeout(r.reloj);
     const t = r.plan[r.actual];
     if (!t) { terminar(r); return; }
-    t.estado = 'curso';
+    t.estado = 'curso'; t.fase = 0;
     pintar(r); pintarMenu();
     r.reloj = setTimeout(() => {
       if (r.estado !== 'trabajando') return;
-      if (r.actual === r.paradaEn && !r.decision && !r.decisiones.length) { pararEn(r, t); return; }
+      t.fase = 1; pintar(r);
+      r.reloj = setTimeout(() => {
+        if (r.estado !== 'trabajando') return;
+        if (r.actual === r.paradaEn && !r.decision && !r.decisiones.length) { pararEn(r, t); return; }
+        comprobar(r, t);
+      }, (MS_TANDA * FASES[1]) / rapidez());
+    }, (MS_TANDA * FASES[0]) / rapidez());
+  }
+
+  function comprobar(r, t) {
+    t.fase = 2; pintar(r);
+    r.reloj = setTimeout(() => {
+      if (r.estado !== 'trabajando') return;
       cerrarTanda(r, t);
       r.actual += 1;
       tanda(r);
-    }, MS_TANDA / rapidez());
+    }, (MS_TANDA * FASES[2]) / rapidez());
   }
 
   function cerrarTanda(r, t) {
     t.estado = 'hecha';
     t.linea = t.cierre ? 'Nada perdido respecto a la versión de antes del encargo.'
-      : `${t.notas === 1 ? '1 nota resuelta' : `${t.notas} notas resueltas`} · ${pp(t.paginas)}`;
+      : `${t.notas === 1 ? '1 nota resuelta' : `${t.notas} notas resueltas`} · ${pp(t.paginas)} · comprobada`;
     r.relevo = { cuando: Date.now(), tanda: t.n };
   }
 
   function pararEn(r, t) {
     const ronda = r.encargo === 'ronda';
     r.decision = ronda
-      ? { tipo: 'Contradicción entre tus notas', texto: `En «${t.titulo}», una nota lleva al anexo lo que otra pide ampliar en el cuerpo.`,
+      ? { tanda: t.n, tipo: 'Contradicción entre tus notas', texto: `En «${t.titulo}», una nota lleva al anexo lo que otra pide ampliar en el cuerpo.`,
         opciones: ['Manda la primera', 'Manda la segunda'] }
-      : { tipo: 'Cambio de estructura', texto: `En «${t.titulo}», una nota pide un apartado que el plan no preveía.`,
+      : { tanda: t.n, tipo: 'Cambio de estructura', texto: `En «${t.titulo}», una nota pide un apartado que el plan no preveía.`,
         opciones: ['Créalo', 'Intégralo en el apartado anterior', 'Déjalo para la próxima ronda'] };
     cambiar(r, 'parado');
   }
@@ -158,11 +179,8 @@ window.AgenteTema = (() => {
     if (!r.decision || !respuesta) return;
     r.decisiones.push({ tipo: r.decision.tipo, texto: r.decision.texto, respuesta });
     r.decision = null;
-    const t = r.plan[r.actual];
-    cerrarTanda(r, t);
-    r.actual += 1;
     cambiar(r, 'trabajando');
-    tanda(r);
+    comprobar(r, r.plan[r.actual]);   // con tu respuesta, el agente acaba la tanda y el distribuidor la comprueba
   }
 
   function terminar(r) {
@@ -270,7 +288,9 @@ window.AgenteTema = (() => {
     const total = r.plan.reduce((s, t) => s + t.notas, 0);
     const filas = r.plan.map((t) => `<li class="ag-tanda ag-${t.estado}${t.cierre ? ' ag-cierre' : ''}">
         <span class="ag-tanda-n">${esc(t.n)}</span>
-        <span class="ag-tanda-textos"><span class="ag-tanda-titulo">${esc(t.titulo)}</span>${t.linea ? `<span class="ag-tanda-linea">${esc(t.linea)}</span>`
+        <span class="ag-tanda-textos"><span class="ag-tanda-titulo">${esc(t.titulo)}</span>${t.estado === 'curso'
+          ? `<span class="ag-tanda-linea ag-fase">${esc(fase(t))}</span>`
+          : t.linea ? `<span class="ag-tanda-linea">${esc(t.linea)}</span>`
           : t.cierre ? '' : `<span class="ag-tanda-linea">${t.notas === 1 ? '1 nota' : `${t.notas} notas`} · ${pp(t.paginas)}</span>`}</span>
       </li>`).join('');
     const lista = `<ol class="ag-plan">${filas}</ol>`;
@@ -284,15 +304,16 @@ window.AgenteTema = (() => {
       <div class="ag-botones"><button type="button" class="ag-boton ag-principal" data-ag="aprobar">Aprobar y empezar</button>
         <button type="button" class="ag-boton" data-ag="partir">Tandas más pequeñas</button>
         <button type="button" class="ag-boton ag-discreto" data-ag="detener">Descartar</button></div>
-      <p class="ag-nota">Con tu visto bueno hace todas las tandas seguidas y solo se para si necesita que decidas.</p>`;
+      <p class="ag-nota">Con tu visto bueno, el distribuidor lanza cada tanda con un agente nuevo (el plan, el relevo y el tema) y la
+        comprueba antes de la siguiente. Solo te para si hace falta que decidas.</p>`;
   }
 
   function decision(r) {
     const d = r.decision;
     if (!d) return '';
     return `<section class="ag-decision" aria-label="Decisión">
-        <p class="ag-decision-tipo">${esc(d.tipo)}</p>
-        <p class="ag-decision-texto">${esc(d.texto)}</p>
+        <p class="ag-decision-tipo">${esc(d.tipo)} <span class="ag-cifra">· ${esc(d.tanda)}</span></p>
+        <p class="ag-decision-texto">${esc(d.texto)} El distribuidor no lanza la tanda siguiente hasta que respondas.</p>
         <div class="ag-opciones">${d.opciones.map((o) => `<button type="button" class="ag-boton" data-ag="opcion" data-opcion="${esc(o)}">${esc(o)}</button>`).join('')}</div>
         <label class="ag-extra"><span>U otra respuesta</span><textarea rows="2" class="ag-respuesta"></textarea></label>
         <div class="ag-botones"><button type="button" class="ag-boton ag-principal" data-ag="responder">Responder y seguir</button></div>
@@ -308,8 +329,8 @@ window.AgenteTema = (() => {
     const lista = (xs, vacio) => xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="ag-vacio">${esc(vacio)}</p>`;
     return `<section class="ag-resumen" aria-label="Resumen del encargo">
         <h3 class="ag-sub">Resumen</h3>
-        <p>${hechas.length === 1 ? '1 tanda' : `${hechas.length} tandas`}, ${notas === 1 ? '1 nota resuelta' : `${notas} notas resueltas`}, en ${min} min.
-          Las páginas del cuerpo se miden al compilar.</p>
+        <p>${hechas.length === 1 ? '1 tanda' : `${hechas.length} tandas`}, cada una con un agente nuevo y comprobada por el distribuidor;
+          ${notas === 1 ? '1 nota resuelta' : `${notas} notas resueltas`}, en ${min} min. Las páginas del cuerpo se miden al compilar.</p>
         ${decididas.length ? `<h4>Lo que decidiste</h4>${lista(decididas, '')}` : ''}
         <h4>Decidido por inferencia</h4>${lista(['Las notas que pedían explicar mejor se han resuelto con más claridad, no con más extensión.'], '')}
         <h4>Abierto</h4>${lista(abierto, 'Nada.')}
@@ -322,7 +343,7 @@ window.AgenteTema = (() => {
   }
 
   function pie(r) {
-    return `<footer class="ag-pie">${r.relevo ? `<span>Relevo guardado a las ${esc(hora(r.relevo.cuando))} (${esc(r.relevo.tanda)})</span>` : '<span>Sin relevo todavía</span>'}
+    return `<footer class="ag-pie">${r.relevo ? `<span>Relevo al día: ${esc(r.relevo.tanda)}, a las ${esc(hora(r.relevo.cuando))}</span>` : '<span>Sin relevo todavía</span>'}
         <span class="ag-prueba" title="La app todavía no lanza el agente: se simula con este tema y no escribe nada.">De prueba</span></footer>`;
   }
 

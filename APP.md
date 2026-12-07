@@ -1001,9 +1001,12 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
 - **Antes del plan**: lee el tema entero, infiere los objetivos de las notas, critica su propia propuesta y prepara el plan.
 - **Plan en tandas** (primero los anexos, después el cuerpo; las partes grandes, en dos; al final, la comprobación completa y el
   resumen), con las páginas del cuerpo de hoy frente al objetivo de 18 a 22. *Aprobar y empezar*, *Tandas más pequeñas* o *Descartar*.
-- **Con el visto bueno, todas las tandas seguidas**, una línea por tanda y el relevo guardado al final de cada una (en el pie). Solo se
-  para ante un cambio de estructura no previsto, un borrado sin destino, una contradicción o algo que decide el usuario: una tarjeta
-  con opciones y, si quiere, su respuesta.
+- **Con el visto bueno, las tandas las lleva el distribuidor** (el subagente de flujo, `GUIA_TEMAS.md` §8.1), nunca el agente del
+  tema: lanza cada una con un agente nuevo y el contexto limpio (el plan, el relevo y el tema), y la comprueba antes de la siguiente.
+  La tanda en curso dice en qué fase está (agente nuevo, trabajo, comprobación); las hechas, «comprobada»; el pie, cuándo quedó el
+  relevo al día y en qué tanda. Solo se para ante un cambio de estructura no previsto, un borrado sin destino, una contradicción o algo
+  que decide el usuario: una tarjeta que dice en qué tanda está, con opciones y, si quiere, su respuesta; con ella, esa tanda se
+  acaba y se comprueba.
 - **Al acabar**, se para y deja el resumen de una página: lo que decidió el usuario, lo decidido por inferencia, lo abierto, las notas a
   otros temas y la comprobación completa. Desde ahí, *Nueva ronda de notas* y *Compilar* (solo con el botón; nunca con notas magenta).
 - **Un agente por tema, varios a la vez**: siguen aunque se cierre el panel, la pestaña o se cambie de sección. En el menú lateral,

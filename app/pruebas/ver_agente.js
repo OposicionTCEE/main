@@ -2,8 +2,9 @@
 //   - El botón de la barra del tema se llama «Agente» y abre el panel a la derecha, con los tres encargos y las indicaciones opcionales.
 //   - «Empezar el tema»: los pasos (leer, inferir, criticarse, planificar) y el plan en tandas, con el cierre (comprobación completa y
 //     resumen) al final; «Tandas más pequeñas» no deja menos tandas.
-//   - «Aprobar y empezar»: trabaja solo, tanda tras tanda; se para con una decisión (y el menú lateral dice «decide tú»); al elegir una
-//     opción sigue hasta el final y deja el resumen de una página, con el relevo guardado en el pie y el menú en «espera tu revisión».
+//   - «Aprobar y empezar»: el distribuidor lanza cada tanda con un agente nuevo y la comprueba; se para con una decisión, que dice en
+//     qué tanda está (y el menú lateral dice «decide tú»); al elegir una opción sigue hasta el final y deja el resumen de una página,
+//     con las tandas comprobadas, el relevo al día en el pie y el menú en «espera tu revisión».
 //   - Cerrar el panel no para el agente; el menú lo vuelve a abrir, también desde otra sección y después de cerrar la pestaña del tema.
 //   - Ningún error en la consola.
 // Uso: node main/app/pruebas/ver_agente.js <carpeta TCEE> <carpeta de salida> [tema]
@@ -58,6 +59,8 @@ const errores = [], fallos = [];
     comprobar(tandas >= 2 && (await texto(`${pagina} .ag-tanda:last-child .ag-tanda-titulo`)) === 'Comprobación completa y resumen',
       `Plan en tandas con el cierre al final: ${tandas} tandas`);
     comprobar((await texto(`${pagina} .ag-ayuda`)).includes('de 18 a 22'), 'El plan da el cuerpo previsto frente al objetivo de 18 a 22 páginas');
+    comprobar((await texto(`${pagina} .ag-nota`)).includes('el distribuidor lanza cada tanda con un agente nuevo'),
+      'Antes de aprobar: las tandas las lanza el distribuidor, cada una con un agente nuevo');
     await foto('agente-plan');
     await p.click(`${pagina} [data-ag="partir"]`);
     const despues = await p.$$eval(`${pagina} .ag-tanda`, (xs) => xs.length);
@@ -69,6 +72,8 @@ const errores = [], fallos = [];
       .then(() => p.$(`${pagina} .ag-decision`)).then((x) => !!x);
     if (hayDecision) {
       comprobar((await texto('.ag-menu-fila')).includes('decide tú'), 'El menú lateral dice que el agente espera tu decisión');
+      comprobar(/· T\d+/.test(await texto(`${pagina} .ag-decision-tipo`)), 'La decisión dice en qué tanda se ha parado');
+      comprobar((await texto(`${pagina} .ag-curso .ag-fase`)).startsWith('Resuelve'), 'La tanda parada está a medio trabajo (aún sin comprobar)');
       await foto('agente-decision');
       await p.click(`${pagina} .ag-decision [data-ag="opcion"]`);
     }
@@ -76,7 +81,9 @@ const errores = [], fallos = [];
     const resumen = await texto(`${pagina} .ag-resumen`);
     comprobar(['Decidido por inferencia', 'Abierto', 'Notas a otros temas', 'Comprobación completa'].every((x) => resumen.includes(x)),
       'El resumen de una página: decidido, abierto, notas a otros temas y comprobación completa');
-    comprobar((await texto(`${pagina} .ag-pie`)).includes('Relevo guardado'), 'El pie dice cuándo se guardó el relevo');
+    comprobar(resumen.includes('comprobada por el distribuidor'), 'El resumen dice que cada tanda la comprobó el distribuidor');
+    comprobar((await texto(`${pagina} .ag-hecha:not(.ag-cierre) .ag-tanda-linea`)).includes('comprobada'), 'Cada tanda hecha figura como comprobada');
+    comprobar((await texto(`${pagina} .ag-pie`)).includes('Relevo al día'), 'El pie dice cuándo se dejó el relevo al día');
     comprobar((await texto('.ag-menu-fila')).includes('tu revisión'), 'El menú lateral dice que espera tu revisión');
     await foto('agente-resumen');
 

@@ -98,6 +98,7 @@
 .ag-hecha .ag-tanda-n::after { content: ' ✓'; }
 .ag-curso { color: var(--tinta); }
 .ag-curso .ag-tanda-n, .ag-curso .ag-tanda-titulo { color: var(--acento); font-weight: 600; }
+.ag-curso .ag-fase { color: var(--tinta); }
 .ag-cierre .ag-tanda-titulo { font-style: italic; }
 .ag-plegable { margin: 16px 0 0; }
 .ag-plegable summary { cursor: pointer; color: var(--gris); }
