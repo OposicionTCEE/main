@@ -70,7 +70,7 @@ const imitarEnvoltura = ({ viejo }) => {
       inerte: document.getElementById('principal').inert,
     }));
     console.log(`Ajustes › General: ${JSON.stringify(gen)}`);
-    comprobar(gen.pestana === 'General' && gen.pestanas.join(',') === 'General,Editor,Calendario,Cante,Idiomas', `la ventana abre en General con las cinco pestañas: ${JSON.stringify(gen.pestanas)}`);
+    comprobar(gen.pestana === 'General' && gen.pestanas.join(',') === 'General,Editor,Agente,Calendario,Cante,Idiomas', `la ventana abre en General con las seis pestañas: ${JSON.stringify(gen.pestanas)}`);
     comprobar(gen.apartados.join(',') === 'Cuentas vinculadas,Atajos de teclado,Acerca de' && /GitHub.*Sin vincular.*Vincular cuenta/.test(gen.github) && gen.inerte,
       `General: Cuentas vinculadas (GitHub, sin vincular), Atajos de teclado y Acerca de, con lo de detrás inerte: ${JSON.stringify(gen)}`);
     await foto(p, 'ajustes-general');
@@ -106,7 +106,7 @@ const imitarEnvoltura = ({ viejo }) => {
     await p.waitForSelector('.aj-general [data-gh-cuenta="vincular"]', { timeout: 15000 });
     comprobar(await p.evaluate(() => window.__git.pedidas.filter((o) => /^github(Vincular|Desvincular)$/.test(o)).join(',')) === 'githubVincular,githubDesvincular', 'vincular y desvincular, una vez cada uno');
     // las demás pestañas
-    for (const id of ['editor', 'calendario', 'cante', 'idiomas']) {
+    for (const id of ['editor', 'agente', 'calendario', 'cante', 'idiomas']) {
       await p.click(`[data-aj-pestana="${id}"]`);
       await p.waitForTimeout(id === 'idiomas' ? 1500 : 200);
       if (id === 'idiomas') await p.waitForSelector('.aj-idiomas .idi-caja', { timeout: 30000 });

@@ -994,23 +994,35 @@ A petición del usuario («una pestaña en ajustes para configurar los atajos de
 ## 20. Agente del tema (7/12/2026, de prueba)
 
 El botón *Agente* de la barra de cada tema (antes *Claude*) abre a la derecha el agente dedicado a ese tema, con la forma de trabajar
-acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/agente.css`; prueba `app/pruebas/ver_agente.js`.
+acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/agente.css`; modelos y potencias en
+`main/config/agente.json`; prueba `app/pruebas/ver_agente.js`.
 
-- **Encargo con un botón**: *Empezar el tema*, *Nueva ronda de notas* y *En una pasada*. Su plantilla ya es lo que el agente hace por
-  defecto; las indicaciones son opcionales.
-- **Antes del plan**: lee el tema entero, infiere los objetivos de las notas, critica su propia propuesta y prepara el plan.
-- **Plan en tandas** (primero los anexos, después el cuerpo; las partes grandes, en dos; al final, la comprobación completa y el
-  resumen), con las páginas del cuerpo de hoy frente al objetivo de 18 a 22. *Aprobar y empezar*, *Tandas más pequeñas* o *Descartar*.
-- **Con el visto bueno, las tandas las lleva el distribuidor** (el subagente de flujo, `GUIA_TEMAS.md` §8.1), nunca el agente del
+- **El panel**: arriba, *Volver al inicio*, el modelo y la potencia de ese agente; en medio, la conversación; abajo, siempre, la caja
+  para escribirle (Intro envía; ⇧Intro, salto de línea). Lo que se repinta mientras trabaja no toca la caja ni los desplegables.
+- **Encargo con un botón**: *Empezar el tema*, *Nueva ronda de notas* y *En una pasada*. Lo que se escribe antes de elegirlo va con él.
+- **Alineación, siempre en conversación** (en los tres encargos; el usuario, 7/12: «no lo puedo resolver con un botón, sino con
+  interacción»): lee el tema y su primer mensaje es su propuesta: la estructura del cuerpo (páginas de hoy y propuestas, frente al
+  objetivo de 18 a 22), los anexos (los que existen y los nuevos: todo el cuerpo se desarrolla en ellos), dónde va cada nota, lo que
+  se le ha pedido, sus dudas y el plan en tandas. El usuario le contesta con sus palabras y el agente responde con una propuesta nueva
+  que empieza por lo que ha cambiado; las anteriores quedan plegadas. Nada se lanza hasta *Aprobar el plan y lanzar las tandas*.
+- **Con el plan aprobado, las tandas las lleva el distribuidor** (el subagente de flujo, `GUIA_TEMAS.md` §8.1), nunca el agente del
   tema: lanza cada una con un agente nuevo y el contexto limpio (el plan, el relevo y el tema), y la comprueba antes de la siguiente.
-  La tanda en curso dice en qué fase está (agente nuevo, trabajo, comprobación); las hechas, «comprobada»; el pie, cuándo quedó el
-  relevo al día y en qué tanda. Solo se para ante un cambio de estructura no previsto, un borrado sin destino, una contradicción o algo
-  que decide el usuario: una tarjeta que dice en qué tanda está, con opciones y, si quiere, su respuesta; con ella, esa tanda se
-  acaba y se comprueba.
-- **Al acabar**, se para y deja el resumen de una página: lo que decidió el usuario, lo decidido por inferencia, lo abierto, las notas a
-  otros temas y la comprobación completa. Desde ahí, *Nueva ronda de notas* y *Compilar* (solo con el botón; nunca con notas magenta).
+  La tanda en curso dice en qué fase está (agente nuevo, con su modelo y potencia; trabajo; comprobación); las hechas, «comprobada»;
+  el pie, cuándo quedó el relevo al día y en qué tanda. Lo que se le escribe durante las tandas va al relevo, para las que faltan.
+  Solo se para ante un cambio de estructura no previsto, un borrado sin destino, una contradicción o algo que decide el usuario: una
+  tarjeta que dice en qué tanda está, con opciones, o la respuesta escrita en la caja; con ella, esa tanda se acaba y se comprueba.
+- **Al acabar**, se para y deja el resumen de una página: lo que decidió y pidió el usuario, lo decidido por inferencia, lo abierto, las
+  notas a otros temas, la comprobación completa y los modelos usados. Desde ahí, *Nueva ronda de notas* y *Compilar* (solo con el
+  botón; nunca con notas magenta).
+- **Volver al inicio**, siempre a mano: para lo que esté haciendo sin perder nada. El inicio enseña la *Memoria del tema* (último
+  encargo y dónde se quedó, decisiones, mensajes, qué guarda el relevo y las conversaciones anteriores) y *Retomar donde lo dejaste*
+  (si se empieza otro encargo, el anterior queda en la memoria, pero ya no se retoma).
+- **Modelo y potencia**: cada agente, en su panel (un cambio durante las tandas vale desde la siguiente y queda dicho en la
+  conversación); los de los agentes nuevos, en *Ajustes › Agente* (se guardan en el Mac). Potencias: baja, media, alta, muy alta y
+  máxima. La lista se confirma al conectar el Agent SDK.
 - **Un agente por tema, varios a la vez**: siguen aunque se cierre el panel, la pestaña o se cambie de sección. En el menú lateral,
-  *Agentes* dice en qué anda cada uno («T4 de 12», «decide tú», «tu revisión») y lleva a su tema con el panel abierto; si se para o
-  acaba sin estar a la vista, un aviso abajo a la derecha con *Ver*.
+  *Agentes* dice en qué anda cada uno («tu respuesta», «T4 de 12», «decide tú», «tu revisión», «en el inicio») y lleva a su tema con
+  el panel abierto; si contesta, se para o acaba sin estar a la vista, un aviso abajo a la derecha con *Ver*.
 - **De prueba**: la app todavía no lanza el agente (Agent SDK). Se simula con el tema real (bloques, anexos, notas magenta, páginas
-  del cuerpo medidas y remisiones a otros temas) y no escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
+  del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
+  palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.

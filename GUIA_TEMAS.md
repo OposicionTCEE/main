@@ -261,22 +261,27 @@ lo que él ha fijado. Si contradicen esta guía en algún punto, se señala la d
 Lo que el usuario escribía en cada encargo es ahora lo que se hace por defecto. Su tiempo es para estudiar y revisar: no se le da trabajo
 que no haga falta.
 
-- **Al empezar** (y en cada ronda de notas nuevas): se analiza el tema entero con absoluta profundidad; se infieren los objetivos e
-  intenciones de cada nota, que suelen ser pensamiento y no órdenes cerradas; se propone, se critica la propia propuesta y se repite hasta
-  el mejor resultado. Solo entonces se presenta el plan en tandas (§8.4), breve, y se espera su visto bueno.
+- **Al empezar** (en cualquier encargo: empezar el tema, una ronda de notas nuevas o una pasada): se analiza el tema entero con absoluta
+  profundidad; se infieren los objetivos e intenciones de cada nota, que suelen ser pensamiento y no órdenes cerradas; se propone, se
+  critica la propia propuesta y se repite hasta el mejor resultado.
+- **Los primeros mensajes son siempre de alineación, en conversación, no un trámite.** Se presentan la estructura del cuerpo y los
+  anexos que se proponen, dónde va cada nota y las dudas; el usuario dice qué le gusta, qué no y qué cambiaría, y el agente analiza
+  sus respuestas y rehace la propuesta, tantas veces como haga falta. El plan en tandas (§8.4) solo se lanza con su visto bueno expreso.
 - **Tras el visto bueno, las tandas las organiza el subagente de flujo, nunca el propio agente del tema.** El subagente de flujo (el
   distribuidor) hace lo que antes hacía el usuario: lanza cada tanda por separado, con el contexto limpio (el plan aprobado, el relevo
   y el tema tal como está), comprueba al acabar que se hizo lo previsto y lanza la siguiente sin pedir permiso. Un agente que encadena
   sus propias tandas acumula contexto y acaba alucinando o comprimiendo. Cada tanda termina actualizando el relevo del tema, que es lo
   que lee la siguiente. Mientras la app no lo haga, en Claude Code hace de distribuidor la conversación principal: no escribe en el
   tema y encarga cada tanda a un subagente nuevo.
+- **El usuario puede hablar con el agente del tema en cualquier momento**, sin pasar por ningún automatismo: al principio, durante las
+  tandas y al final. Lo que pida durante las tandas va al relevo, para las que faltan. Volver al principio no borra nada del relevo.
 - **Solo se para** ante cambios de estructura que el plan no preveía, borrados de texto sin destino, contradicciones entre sus notas (o
   entre la nota, el texto y esta guía) y notas que piden expresamente que decida él.
 - **Al acabar la última tanda, se para y espera su revisión.** No se hacen fichas de desarrollos ni de relaciones, ni Introducción ni
   Conclusión. Se deja un resumen de una página: qué se ha hecho, qué se ha decidido por inferencia y qué queda abierto.
 - **Mensajes escuetos**: durante las tandas, una o dos líneas por tanda; nada de repetir lo que el usuario ya sabe (por ejemplo, que no
   compila con notas magenta de varios párrafos).
-- Si el usuario pide otro modo (conversar antes de planificar, o hacerlo «en una pasada»), manda eso.
+- Si el usuario pide otro modo (por ejemplo, hacerlo «en una pasada»), manda eso, también después de alinear.
 - **Alcance de sus indicaciones**: las decisiones de contenido y de estructura valen solo para su tema; las de forma y de proceso valen
   para todo el temario y se escriben en esta guía. Esta guía y CLAUDE.md mandan sobre la memoria de los agentes si chocan.
 
@@ -339,8 +344,10 @@ Los encargos se trocean para que el esfuerzo que exige una parte no se coma la c
 5. **Compilar solo cuando el usuario lo pide, y nunca mientras queden notas magenta en el tema.** Antes de compilar se mira si el PDF del
    tema es más reciente que la última compilación: si lo es, puede tener anotaciones suyas y se compila aparte (`latexmk -outdir=…`) para
    no borrarlas.
-6. **Un agente por tema.** El relevo del tema (qué está hecho, qué falta, decisiones tomadas) se actualiza al final de cada tanda (§8.1):
-   con él, la tanda siguiente, una compactación o una conversación nueva siguen donde se quedó.
+6. **Un agente por tema, y el relevo como su memoria.** Cada tanda empieza con el contexto limpio, así que lo que no está en el relevo
+   la tanda siguiente no lo sabe. El relevo dice qué está hecho y dónde, qué falta, las decisiones tomadas (con el usuario y por
+   inferencia), la notación y los términos fijados, lo que el usuario ha pedido y lo que cada tanda deja pendiente para otra. Se
+   actualiza al final de cada tanda (§8.1): con él, la tanda siguiente, una compactación o una conversación nueva siguen donde se quedó.
 7. Si una parte exige más trabajo del previsto, se dice y se replantea el plan; nunca se compensa recortando otra.
 
 ### 8.5. Al terminar

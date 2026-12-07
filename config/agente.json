@@ -1,0 +1,17 @@
+{
+  "descripcion": "Modelos y potencias del agente de cada tema en la app TCEE (app/ui/js/agente.js; APP.md §20). El primero de cada lista no es el de por defecto: lo es «porDefecto», y Ajustes › Agente lo cambia en cada Mac. De prueba: la lista se confirma al conectar el agente (Agent SDK).",
+  "modelos": [
+    { "id": "claude-opus-5-5", "nombre": "Opus 5.5" },
+    { "id": "claude-fable-5-1", "nombre": "Fable 5.1" },
+    { "id": "claude-sonnet-5-5", "nombre": "Sonnet 5.5" },
+    { "id": "claude-haiku-4-5-20251001", "nombre": "Haiku 4.5" }
+  ],
+  "potencias": [
+    { "id": "low", "nombre": "Baja" },
+    { "id": "medium", "nombre": "Media" },
+    { "id": "high", "nombre": "Alta" },
+    { "id": "xhigh", "nombre": "Muy alta" },
+    { "id": "max", "nombre": "Máxima" }
+  ],
+  "porDefecto": { "modelo": "claude-opus-5-5", "potencia": "high" }
+}

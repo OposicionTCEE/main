@@ -157,6 +157,11 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   `GUIA_TEMAS.md`, en la versión anterior a «Guía: revisión del usuario del 7/12»).
   Prioridad del usuario: «seguridad y confianza al trabajar con agentes, no echarme trabajo encima porque sí»; informes escuetos. Reglas
   en `GUIA_TEMAS.md` §2.5, §4, §6, §7 y §8 (revisada por el usuario el mismo día en el documento «Guía para el desarrollo de temas»).
+  Y, el mismo día, al ver la interfaz: la alineación del principio es conversación, nunca un botón («eso no me ahorra tiempo, traslada
+  el problema a futuro; lo que me ahorra tiempo es que, aprobado el plan, el organizador lo lance de forma autónoma»), en todos los
+  encargos; hablar con el agente en cualquier momento; *Volver* siempre a mano, conservando toda la memoria; modelo y potencia
+  configurables («imprescindible para trabajar»). El relevo pasa a ser la memoria entre tandas (§8.4: lo que no está en él, la tanda
+  siguiente no lo sabe).
 
 - **«Hecho»** significa listo para pasar a estudiar sobre esquema, no memorizado.
 - El **tiempo restante** se muestra como un único número y un porcentaje, sin desglosar los indicadores.
@@ -219,7 +224,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 
 ## Pendiente
 
-- **Entorno agéntico de la app** (7/12/2026): hecha la interfaz del agente del tema, de prueba (`APP.md` §20); falta conectarlo al
+- **Entorno agéntico de la app** (7/12/2026): hecha la interfaz del agente del tema, de prueba (`APP.md` §20: alineación en
+  conversación, distribuidor, *Volver* con memoria, modelo y potencia); falta conectarlo al
   Agent SDK. Además: el subagente de flujo (distribuidor) que lanza cada tanda con el contexto limpio y para al usuario solo ante
   cambios de estructura, borrados sin destino o contradicciones (`GUIA_TEMAS.md` §8.1); ficha de cada tema (relevo, reglas, permisos,
   notas de otros temas); reglas en un solo sitio del repositorio; mapa de relaciones entre temas para coordinar cuerpo (memorización) y

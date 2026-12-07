@@ -28,9 +28,11 @@ La carpeta raíz (`TCEE/`) contiene:
   Lo esencial: **nunca comillas en el texto de un tema** (ni ``…'', ni «…», ni “…”), en todo caso cursiva; ecuaciones con `$…$`; en su propia línea, `\eqblock` en el cuerpo (forma, pie y nombre del modelo en `GUIA_TEMAS.md` §4) y `$$…$$` en anexos y notas; junto a cada ecuación, su fuente: modelo, autores, año y variante; remisiones `([\authorfont{Ver Tema 3.A.44}])`, autores en MAYÚSCULAS con año,
   nunca Markdown dentro de un `.tex` (rompe la compilación: ha pasado en 4.B.15 y 4.B.25); cuerpo de 18 a 22 páginas, sin enumeraciones y didáctico; los anexos desarrollan a fondo todo el cuerpo (son el manual) y las notas al pie solo aclaran (§2.5);
   nunca se pierde información, pero lo repetido se fusiona (§8.4).
-- **Desde el 7/12/2026** (`GUIA_TEMAS.md` §8.1): tras el visto bueno al plan, las tandas las lanza una a una el subagente de flujo (en Claude
-  Code, la conversación principal, que no escribe en el tema), cada una con el contexto limpio; nunca las encadena el propio agente. Cada
-  tanda actualiza el relevo y, al acabar, se para con un resumen de una página; mensajes escuetos. Solo compila cuando el usuario lo pide, nunca
+- **Desde el 7/12/2026** (`GUIA_TEMAS.md` §8.1): los primeros mensajes son siempre de alineación, en conversación (estructura, anexos,
+  notas y dudas), hasta el visto bueno expreso al plan; después, las tandas las lanza una a una el subagente de flujo (en Claude Code, la
+  conversación principal, que no escribe en el tema), cada una con el contexto limpio; nunca las encadena el propio agente. El relevo es
+  la memoria entre tandas (§8.4); el usuario puede escribir al agente en cualquier momento. Al acabar, se para con un resumen de una
+  página; mensajes escuetos. Solo compila cuando el usuario lo pide, nunca
   con notas magenta en el tema. Corrige los errores seguros sin consultar y marca los dudosos `[Probable]`. Las decisiones de contenido y
   estructura valen para su tema; las de forma y proceso, para todo el temario. Este fichero y la guía mandan sobre la memoria de los agentes.
 - Antes de modificar varios temas a la vez, enseñar al usuario qué se va a cambiar y esperar su visto bueno.
@@ -114,7 +116,7 @@ transcribir e identificar voces, de prueba, en `app/ui/js/trabajos.js`, con su a
 (`app/ui/js/test.js`, con las reglas de `TEST.md`; de prueba: no guarda lo respondido; §18) y el editor
 (pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo
 LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; nota por pasos y buscador de temas en `barra.js`; las ayudas de escritura de VS Code en `escritura.js`, con el del panel cargado tal cual
-y la hoja de atajos ⌘⌥K: `ESCRITURA.md`; se puede escribir para probar, pero no guarda; botón *Agente*: el agente del tema, de prueba, `app/ui/js/agente.js`, §20). Se instala con la tarea *Instalar o actualizar la app TCEE*
+y la hoja de atajos ⌘⌥K: `ESCRITURA.md`; se puede escribir para probar, pero no guarda; botón *Agente*: el agente del tema, de prueba, `app/ui/js/agente.js`: alineación en conversación, distribuidor de tandas, *Volver al inicio* con la memoria, modelo y potencia, §20). Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
 Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
 Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`; git de prueba con `preparar_git.js` y `ver_github.js`) y siguientes pasos: `main/APP.md`.

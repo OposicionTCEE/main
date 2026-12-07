@@ -1,8 +1,9 @@
-/* TCEE · el agente de un tema (agente.js; main/APP.md §20). Una columna a la derecha del tema, bajo la barra: el encargo, el plan
-   en tandas, la decisión cuando se para y el resumen de una página al acabar. Papel y tinta como el resto; el acento del sistema
-   solo para lo que está en marcha y para lo que espera una respuesta tuya. */
+/* TCEE · el agente de un tema (agente.js; main/APP.md §20). Una columna a la derecha del tema, bajo la barra: arriba el agente, su
+   modelo y su potencia; en medio, la conversación (la propuesta que se habla, el plan en tandas, la decisión cuando se para y el
+   resumen al acabar); abajo, siempre, la caja para escribirle. Papel y tinta como el resto; el acento del sistema solo para lo que
+   está en marcha y para lo que espera una respuesta tuya. */
 
-:root { --ag-ancho: 360px; }
+:root { --ag-ancho: 400px; }
 
 /* ---------------------------------------------------------------- sitio en el editor */
 .ed-zona.con-agente { grid-template-columns: minmax(0, 1fr) var(--ag-ancho); }
@@ -14,8 +15,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-  padding: 16px 18px 0;
+  overflow: hidden;
   border-left: 1px solid var(--linea);
   font: 13px/1.45 var(--sans);
   font-variant-numeric: tabular-nums;
@@ -25,47 +25,94 @@
 .ag[hidden] { display: none; }
 .ed-boton[data-accion="agente"][aria-pressed="true"] { background: var(--realce); font-weight: 600; }
 
-/* ---------------------------------------------------------------- cabeza y estado */
-.ag-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* ---------------------------------------------------------------- cabeza, modelo y potencia, estado */
+.ag-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px 0; }
 .ag-nombre { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .ag-tema { margin: 1px 0 0; color: var(--gris); }
+.ag-acciones { display: flex; align-items: center; gap: 4px; }
+.ag-volver { padding: 3px 9px; font-size: 12px; }
+.ag-volver[hidden] { display: none; }
 .ag-cerrar {
   flex: none; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--gris); font-size: 13px; cursor: pointer;
 }
 .ag-cerrar:hover { background: var(--realce); color: var(--tinta); }
+.ag-config { display: flex; gap: 10px; padding: 10px 16px 0; }
+.ag-campo { display: grid; flex: 1; gap: 2px; min-width: 0; color: var(--gris); font-size: 11.5px; }
+.ag-campo select {
+  width: 100%; padding: 4px 6px; border: 1px solid var(--linea); border-radius: 7px; background: var(--papel); color: var(--tinta);
+  font: 13px/1.3 var(--sans);
+}
+.ag-estado-zona { padding: 0 16px; }
 .ag-estado { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-weight: 600; }
 .ag-punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gris-claro); }
 .ag-estado-leyendo .ag-punto, .ag-estado-trabajando .ag-punto, .ag-menu-leyendo .ag-punto, .ag-menu-trabajando .ag-punto {
   background: var(--acento);
   animation: ag-latido 1.6s ease-in-out infinite;
 }
-.ag-estado-plan .ag-punto, .ag-estado-parado .ag-punto, .ag-menu-plan .ag-punto, .ag-menu-parado .ag-punto {
+.ag-estado-alineando .ag-punto, .ag-estado-parado .ag-punto, .ag-menu-alineando .ag-punto, .ag-menu-parado .ag-punto {
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--acento);
 }
 .ag-estado-terminado .ag-punto, .ag-menu-terminado .ag-punto { background: var(--tinta); }
 .ag-cifra { color: var(--gris); font-weight: 500; }
 @keyframes ag-latido { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .ag-punto { animation: none !important; } }
 .ag-barra { height: 3px; margin: 10px 0 0; border-radius: 2px; background: var(--linea); overflow: hidden; }
 .ag-barra > span { display: block; height: 100%; background: var(--acento); transition: width 0.3s ease; }
 
-/* ---------------------------------------------------------------- textos y botones */
+/* ---------------------------------------------------------------- la conversación (lo que se desplaza) */
+.ag-contenido { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 16px 16px; }
 .ag-ayuda { margin: 14px 0 10px; color: var(--gris); }
 .ag-nota { margin: 8px 0 0; color: var(--gris); font-size: 12px; }
-.ag-sub { margin: 18px 0 6px; font-size: 13px; font-weight: 650; }
-.ag-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.ag-sub { margin: 16px 0 6px; font-size: 13px; font-weight: 650; }
+.ag-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .ag-boton {
   padding: 5px 11px; border: 1px solid var(--linea); border-radius: 7px; background: var(--papel); color: var(--tinta);
   font: inherit; cursor: pointer;
 }
 .ag-boton:hover { background: var(--realce); }
+.ag-boton:disabled { opacity: 0.5; cursor: default; }
 .ag-principal { border-color: var(--acento); background: var(--acento); color: #fff; font-weight: 600; }
 .ag-principal:hover { background: var(--acento); filter: brightness(1.08); }
-.ag-discreto { border-color: transparent; color: var(--gris); }
-.ag button:focus-visible, .ag textarea:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.ag button:focus-visible, .ag textarea:focus-visible, .ag select:focus-visible, .ag summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.ag-plegable { margin: 12px 0 0; }
+.ag-plegable > summary { cursor: pointer; color: var(--gris); }
 
-/* ---------------------------------------------------------------- encargos */
+.ag-hilo { display: grid; gap: 12px; margin: 14px 0 0; }
+.ag-msg { min-width: 0; }
+.ag-msg p { margin: 0 0 6px; }
+.ag-msg p:last-child { margin-bottom: 0; }
+.ag-msg-tu {
+  justify-self: end; max-width: 88%; padding: 7px 11px; border-radius: 12px 12px 4px 12px; background: var(--realce);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ag-msg-agente { padding: 1px 0 1px 11px; border-left: 2px solid var(--linea); overflow-wrap: anywhere; }
+.ag-viva { border-left-color: var(--acento); }
+.ag-vieja > summary { cursor: pointer; color: var(--gris); font-weight: 600; }
+.ag-vieja[open] > summary { margin-bottom: 6px; }
+.ag-msg-quien { margin: 0 0 4px; color: var(--gris); font-size: 12px; font-weight: 600; }
+.ag-msg-agente h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 650; }
+.ag-msg-agente ul { margin: 0; padding-left: 16px; }
+.ag-msg-agente li { margin: 2px 0; }
+.ag-msg-nota { color: var(--gris); }
+.ag-msg-sistema { margin: 0; color: var(--gris); font-size: 12px; text-align: center; }
+.ag-msg-agente .ag-lista { padding: 0; list-style: none; }
+.ag-lista li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 3px 0; border-top: 1px solid var(--linea); }
+.ag-lista li:first-child { border-top: 0; }
+.ag-lista li > :last-child { flex: none; }
+.ag-etiqueta { padding: 0 6px; border: 1px solid var(--linea); border-radius: 5px; color: var(--gris); font-size: 11px; line-height: 18px; }
+.ag-etiqueta.ag-nuevo { border-color: var(--acento); color: var(--acento); }
+.ag-msg-agente .ag-notas { padding: 0; list-style: none; }
+.ag-notas li { display: grid; gap: 1px; padding: 4px 0; border-top: 1px solid var(--linea); }
+.ag-notas li:first-child { border-top: 0; }
+.ag-nota-donde { color: var(--gris); font-size: 12px; }
+.ag-pensando { margin: 12px 0 0; color: var(--gris); font-size: 12px; }
+.ag-pensando::after { content: '…'; display: inline-block; animation: ag-latido 1.2s ease-in-out infinite; }
+
+/* ---------------------------------------------------------------- inicio: memoria y encargos */
+.ag-memoria { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 9px; }
+.ag-memoria .ag-sub { margin-top: 0; }
+.ag-memoria p { margin: 0 0 4px; }
+.ag-relevo { margin: 6px 0 0; padding-left: 16px; }
 .ag-encargos { display: grid; gap: 8px; }
 .ag-encargo {
   display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 9px; background: none;
@@ -74,11 +121,6 @@
 .ag-encargo:hover { border-color: var(--acento); }
 .ag-encargo-nombre { font-weight: 650; }
 .ag-encargo-que { color: var(--gris); }
-.ag-extra { display: grid; gap: 4px; margin: 14px 0 0; color: var(--gris); font-size: 12px; }
-.ag-extra textarea {
-  width: 100%; padding: 7px 9px; border: 1px solid var(--linea); border-radius: 7px; background: var(--papel); color: var(--tinta);
-  font: 13px/1.4 var(--sans); resize: vertical;
-}
 
 /* ---------------------------------------------------------------- pasos y plan */
 .ag-pasos { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
@@ -88,7 +130,8 @@
 .ag-pasos li.curso { color: var(--tinta); font-weight: 600; }
 .ag-pasos li.curso::before { background: var(--acento); }
 .ag-plan { margin: 0; padding: 0; list-style: none; }
-.ag-tanda { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.ag-msg-agente .ag-plan { padding: 0; }
+.ag-tanda { display: flex; gap: 10px; margin: 0; padding: 7px 0; border-top: 1px solid var(--linea); }
 .ag-tanda:first-child { border-top: 0; }
 .ag-tanda-n { flex: none; width: 30px; color: var(--gris); font-weight: 600; }
 .ag-tanda-textos { display: grid; gap: 1px; min-width: 0; }
@@ -100,8 +143,6 @@
 .ag-curso .ag-tanda-n, .ag-curso .ag-tanda-titulo { color: var(--acento); font-weight: 600; }
 .ag-curso .ag-fase { color: var(--tinta); }
 .ag-cierre .ag-tanda-titulo { font-style: italic; }
-.ag-plegable { margin: 16px 0 0; }
-.ag-plegable summary { cursor: pointer; color: var(--gris); }
 
 /* ---------------------------------------------------------------- decisión y resumen */
 .ag-decision { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--linea); border-left: 3px solid var(--acento); border-radius: 9px; }
@@ -114,12 +155,17 @@
 .ag-resumen li { margin: 2px 0; }
 .ag-vacio { color: var(--gris); }
 
-/* ---------------------------------------------------------------- pie */
-.ag-pie {
-  position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 10px; margin: auto -18px 0; padding: 9px 18px;
-  border-top: 1px solid var(--linea); background: var(--papel); color: var(--gris); font-size: 12px;
+/* ---------------------------------------------------------------- escribirle (siempre abajo) y pie */
+.ag-escribir { display: flex; align-items: flex-end; gap: 8px; padding: 10px 16px 6px; border-top: 1px solid var(--linea); }
+.ag-texto {
+  flex: 1; min-width: 0; min-height: 38px; max-height: 180px; padding: 7px 9px; border: 1px solid var(--linea); border-radius: 9px;
+  background: var(--papel); color: var(--tinta); font: 13px/1.4 var(--sans); resize: vertical;
 }
+.ag-texto::placeholder { color: var(--gris); }
+.ag-pie { display: flex; justify-content: space-between; gap: 10px; padding: 4px 16px 9px; color: var(--gris); font-size: 12px; }
 .ag-prueba { flex: none; padding: 0 6px; border: 1px solid var(--linea); border-radius: 5px; }
+
+@media (prefers-reduced-motion: reduce) { .ag-punto, .ag-pensando::after { animation: none !important; } }
 
 /* ---------------------------------------------------------------- menú lateral: los agentes en marcha */
 .ag-menu { display: grid; gap: 2px; margin: 0 0 10px; }

@@ -1,11 +1,16 @@
 // El agente de un tema (js/agente.js; main/APP.md §20, 7/12/2026, de prueba). Comprueba, en claro y en oscuro:
-//   - El botón de la barra del tema se llama «Agente» y abre el panel a la derecha, con los tres encargos y las indicaciones opcionales.
-//   - «Empezar el tema»: los pasos (leer, inferir, criticarse, planificar) y el plan en tandas, con el cierre (comprobación completa y
-//     resumen) al final; «Tandas más pequeñas» no deja menos tandas.
-//   - «Aprobar y empezar»: el distribuidor lanza cada tanda con un agente nuevo y la comprueba; se para con una decisión, que dice en
-//     qué tanda está (y el menú lateral dice «decide tú»); al elegir una opción sigue hasta el final y deja el resumen de una página,
-//     con las tandas comprobadas, el relevo al día en el pie y el menú en «espera tu revisión».
-//   - Cerrar el panel no para el agente; el menú lo vuelve a abrir, también desde otra sección y después de cerrar la pestaña del tema.
+//   - El botón «Agente» abre el panel con los tres encargos, el modelo y la potencia, y la caja para escribirle; sin «Volver».
+//   - Lo escrito antes de elegir el encargo va con él. Antes de nada, su propuesta para hablarla: estructura del cuerpo, anexos, tus
+//     notas, lo que le has pedido, dudas y el plan en tandas, con el botón de aprobar.
+//   - Alineación en conversación: le escribes y contesta con una propuesta nueva, que dice qué ha cambiado; la anterior queda plegada.
+//   - Cambiar el modelo lo deja dicho en la conversación.
+//   - Con el plan aprobado, el distribuidor lanza cada tanda con un agente nuevo (que dice su modelo); escribirle durante las tandas
+//     lo anota en el relevo.
+//   - «Volver al inicio» conserva la memoria (y el menú lo dice); «Retomar» vuelve donde estaba, con la conversación entera.
+//   - Se para con una decisión que dice su tanda, y se contesta escribiendo; al acabar, el resumen con lo pedido durante las tandas,
+//     el relevo al día y el menú en «tu revisión».
+//   - Cerrar el panel no para el agente; el menú lo vuelve a abrir, también desde otra sección y tras cerrar la pestaña del tema.
+//   - Ajustes › Agente: el modelo y la potencia de los agentes nuevos.
 //   - Ningún error en la consola.
 // Uso: node main/app/pruebas/ver_agente.js <carpeta TCEE> <carpeta de salida> [tema]
 'use strict';
@@ -25,6 +30,7 @@ const errores = [], fallos = [];
   const base = `http://localhost:${servidor.address().port}/app/index.html`;
   const comprobar = (cond, texto) => { if (!cond) fallos.push(texto); else console.log(`  ✓ ${texto.split(':')[0]}`); };
   const pagina = `.ed[data-codigo="${tema}"]`;
+  const ag = `${pagina} .ag`;
 
   for (const esquema of ['light', 'dark']) {
     const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: esquema, deviceScaleFactor: 2, reducedMotion: 'reduce' });
@@ -38,6 +44,8 @@ const errores = [], fallos = [];
     p.on('pageerror', (e) => errores.push(`${esquema}: ${e.message}`));
     const foto = (nombre) => p.screenshot({ path: path.join(salida, `${nombre}${esquema === 'dark' ? '-oscuro' : ''}.png`) });
     const texto = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | '), sel);
+    const escribir = async (t) => { await p.fill(`${ag} .ag-texto`, t); await p.press(`${ag} .ag-texto`, 'Enter'); };
+    const rapidez = (n) => p.evaluate((x) => { window.TCEE_PRUEBA_RAPIDEZ = x; }, n);
     console.log(esquema === 'dark' ? 'Oscuro' : 'Claro');
 
     await p.goto(`${base}#editor?tema=${tema}`);
@@ -45,68 +53,110 @@ const errores = [], fallos = [];
     await p.waitForSelector(`${pagina} .ed-hoja .ed-bloque`, { state: 'attached', timeout: 60000 });
     comprobar((await texto(`${pagina} [data-accion="agente"]`)) === 'Agente', 'El botón se llama «Agente»');
     await p.click(`${pagina} [data-accion="agente"]`);
-    await p.waitForSelector(`${pagina} .ag:not([hidden]) .ag-encargo`);
-    comprobar((await p.$$eval(`${pagina} .ag-encargo`, (xs) => xs.length)) === 3, 'Tres encargos: empezar, nueva ronda y en una pasada');
-    comprobar(await p.$eval(`${pagina} [data-accion="agente"]`, (b) => b.getAttribute('aria-pressed') === 'true'), 'El botón queda pulsado con el panel abierto');
+    await p.waitForSelector(`${ag}:not([hidden]) .ag-encargo`);
+    comprobar((await p.$$eval(`${ag} .ag-encargo`, (xs) => xs.length)) === 3, 'Tres encargos: empezar, nueva ronda y en una pasada');
+    await p.waitForFunction((s) => document.querySelectorAll(`${s} .ag-modelo option`).length >= 3, ag);
+    const potencias = await p.$$eval(`${ag} .ag-potencia option`, (xs) => xs.map((x) => x.textContent));
+    comprobar(potencias.length === 5 && potencias.includes('Máxima'), `Modelo y potencia en el panel: ${potencias.join(', ')}`);
+    comprobar(await p.$eval(`${ag} .ag-volver`, (b) => b.hidden), 'En el inicio no hay «Volver al inicio»');
     await foto('agente-encargo');
 
-    await p.fill(`${pagina} .ag-extra-texto`, 'Presta atención a la nota de la preparadora');
-    await p.click(`${pagina} .ag-encargo[data-tipo="empezar"]`);
-    await p.waitForSelector(`${pagina} .ag-pasos li.curso`);
-    comprobar((await texto(`${pagina} .ag-pasos`)).includes('Infiere los objetivos de tus notas'), 'Antes del plan: lee, infiere, se critica y planifica');
-    await p.waitForSelector(`${pagina} [data-ag="aprobar"]`, { timeout: 20000 });
-    const tandas = await p.$$eval(`${pagina} .ag-tanda`, (xs) => xs.length);
-    comprobar(tandas >= 2 && (await texto(`${pagina} .ag-tanda:last-child .ag-tanda-titulo`)) === 'Comprobación completa y resumen',
-      `Plan en tandas con el cierre al final: ${tandas} tandas`);
-    comprobar((await texto(`${pagina} .ag-ayuda`)).includes('de 18 a 22'), 'El plan da el cuerpo previsto frente al objetivo de 18 a 22 páginas');
-    comprobar((await texto(`${pagina} .ag-nota`)).includes('el distribuidor lanza cada tanda con un agente nuevo'),
-      'Antes de aprobar: las tandas las lanza el distribuidor, cada una con un agente nuevo');
-    await foto('agente-plan');
-    await p.click(`${pagina} [data-ag="partir"]`);
-    const despues = await p.$$eval(`${pagina} .ag-tanda`, (xs) => xs.length);
-    comprobar(despues >= tandas, `«Tandas más pequeñas» no deja menos tandas: ${tandas} → ${despues}`);
+    // lo escrito antes de elegir el encargo va con él; y, antes de nada, la propuesta para hablarla
+    await p.fill(`${ag} .ag-texto`, 'Presta atención a la nota de la preparadora');
+    await p.click(`${ag} .ag-encargo[data-tipo="empezar"]`);
+    await p.waitForSelector(`${ag} .ag-pasos li.curso`);
+    comprobar((await texto(`${ag} .ag-msg-tu`)).includes('Presta atención'), 'Lo escrito antes de elegir el encargo va con él');
+    await p.waitForSelector(`${ag} .ag-viva [data-ag="aprobar"]`, { timeout: 20000 });
+    const secciones = await texto(`${ag} .ag-viva h4`);
+    comprobar(['Estructura del cuerpo', 'Anexos', 'Tus notas', 'Lo que me has pedido', 'Dudas'].every((x) => secciones.includes(x)),
+      `La propuesta: estructura del cuerpo, anexos, notas, lo pedido y dudas: ${secciones}`);
+    comprobar((await texto(`${ag} .ag-viva .ag-tanda:last-child .ag-tanda-titulo`)) === 'Comprobación completa y resumen', 'El plan en tandas, con el cierre al final');
+    comprobar(!(await p.$(`${ag} .ag-estado-trabajando`)), 'Nada se lanza sin tu visto bueno');
+    await foto('agente-propuesta');
 
-    await p.click(`${pagina} [data-ag="aprobar"]`);
-    await p.waitForSelector(`${pagina} .ag-estado-trabajando, ${pagina} .ag-decision, ${pagina} .ag-resumen`, { timeout: 20000 });
-    const hayDecision = await p.waitForSelector(`${pagina} .ag-decision, ${pagina} .ag-resumen`, { timeout: 60000 })
-      .then(() => p.$(`${pagina} .ag-decision`)).then((x) => !!x);
+    // alineación en conversación
+    const antes = await p.$$eval(`${ag} .ag-viva .ag-tanda`, (xs) => xs.length);
+    const nuevosAntes = await p.$$eval(`${ag} .ag-viva .ag-nuevo`, (xs) => xs.length);
+    await escribir('Haz las tandas más pequeñas y junta los anexos nuevos');
+    await p.waitForFunction((s) => /propuesta 2/.test((document.querySelector(`${s} .ag-viva .ag-msg-quien`) || {}).textContent || ''), ag, { timeout: 20000 });
+    comprobar((await texto(`${ag} .ag-viva h4`)).includes('Cambios respecto a la propuesta 1'), 'Le escribes y contesta con una propuesta nueva que dice qué cambia');
+    comprobar((await p.$$eval(`${ag} details.ag-vieja`, (xs) => xs.length)) >= 1, 'La propuesta anterior queda plegada');
+    const despues = await p.$$eval(`${ag} .ag-viva .ag-tanda`, (xs) => xs.length);
+    comprobar(despues > antes, `Le pides tandas más pequeñas y las hace: ${antes} → ${despues}`);
+    const nuevosDespues = await p.$$eval(`${ag} .ag-viva .ag-nuevo`, (xs) => xs.length);
+    comprobar(nuevosAntes < 2 || nuevosDespues === 1, `Le pides juntar los anexos nuevos y los junta: ${nuevosAntes} → ${nuevosDespues}`);
+    await foto('agente-conversacion');
+    const otro = await p.$$eval(`${ag} .ag-modelo option`, (xs) => xs[1].value);
+    await p.selectOption(`${ag} .ag-modelo`, otro);
+    comprobar((await texto(`${ag} .ag-msg-sistema`)).includes('Ahora:'), 'Cambiar el modelo queda dicho en la conversación');
+
+    // con el plan aprobado, el distribuidor; escribirle durante las tandas; volver y retomar
+    await rapidez(1);
+    await p.click(`${ag} .ag-viva [data-ag="aprobar"]`);
+    await p.waitForSelector(`${ag} .ag-curso .ag-fase`);
+    comprobar((await texto(`${ag} .ag-curso .ag-fase`)).startsWith('Agente nuevo ('), 'Cada tanda, con un agente nuevo que dice su modelo');
+    await escribir('En los anexos, usa la notación del tema 3.B.14');
+    await p.waitForFunction((s) => /Anotado en el relevo/.test(document.querySelector(`${s} .ag-contenido`).textContent), ag, { timeout: 20000 });
+    comprobar(true, 'Escribirle durante las tandas lo anota en el relevo');
+    await p.click(`${ag} .ag-volver`);
+    await p.waitForSelector(`${ag} [data-ag="retomar"]`);
+    comprobar((await texto(`${ag} .ag-memoria`)).includes('Memoria del tema'), 'Volver al inicio conserva la memoria del tema');
+    comprobar((await texto('.ag-menu-fila')).includes('en el inicio'), 'El menú lateral dice que está en el inicio');
+    await foto('agente-memoria');
+    await p.click(`${ag} [data-ag="retomar"]`);
+    await p.waitForSelector(`${ag} [data-ag="seguir"]`);
+    comprobar((await texto(`${ag} .ag-contenido`)).includes('Anotado en el relevo'), 'Retomar vuelve donde estaba, con la conversación entera');
+    await rapidez(25);
+    await p.click(`${ag} [data-ag="seguir"]`);
+
+    const hayDecision = await p.waitForSelector(`${ag} .ag-decision, ${ag} .ag-resumen`, { timeout: 60000 })
+      .then(() => p.$(`${ag} .ag-decision`)).then((x) => !!x);
     if (hayDecision) {
       comprobar((await texto('.ag-menu-fila')).includes('decide tú'), 'El menú lateral dice que el agente espera tu decisión');
-      comprobar(/· T\d+/.test(await texto(`${pagina} .ag-decision-tipo`)), 'La decisión dice en qué tanda se ha parado');
-      comprobar((await texto(`${pagina} .ag-curso .ag-fase`)).startsWith('Resuelve'), 'La tanda parada está a medio trabajo (aún sin comprobar)');
+      comprobar(/· T\d+/.test(await texto(`${ag} .ag-decision-tipo`)), 'La decisión dice en qué tanda se ha parado');
+      comprobar((await texto(`${ag} .ag-curso .ag-fase`)).startsWith('Resuelve'), 'La tanda parada está a medio trabajo (aún sin comprobar)');
       await foto('agente-decision');
-      await p.click(`${pagina} .ag-decision [data-ag="opcion"]`);
+      await escribir('Intégralo donde mejor encaje');
     }
-    await p.waitForSelector(`${pagina} .ag-resumen`, { timeout: 60000 });
-    const resumen = await texto(`${pagina} .ag-resumen`);
+    await p.waitForSelector(`${ag} .ag-resumen`, { timeout: 60000 });
+    const resumen = await texto(`${ag} .ag-resumen`);
     comprobar(['Decidido por inferencia', 'Abierto', 'Notas a otros temas', 'Comprobación completa'].every((x) => resumen.includes(x)),
       'El resumen de una página: decidido, abierto, notas a otros temas y comprobación completa');
     comprobar(resumen.includes('comprobada por el distribuidor'), 'El resumen dice que cada tanda la comprobó el distribuidor');
-    comprobar((await texto(`${pagina} .ag-hecha:not(.ag-cierre) .ag-tanda-linea`)).includes('comprobada'), 'Cada tanda hecha figura como comprobada');
-    comprobar((await texto(`${pagina} .ag-pie`)).includes('Relevo al día'), 'El pie dice cuándo se dejó el relevo al día');
+    comprobar(resumen.includes('Durante las tandas'), 'El resumen recoge lo que le pediste durante las tandas');
+    comprobar((await texto(`${ag} .ag-pie`)).includes('Relevo al día'), 'El pie dice cuándo se dejó el relevo al día');
     comprobar((await texto('.ag-menu-fila')).includes('tu revisión'), 'El menú lateral dice que espera tu revisión');
     await foto('agente-resumen');
 
     // cerrar el panel no para el agente; el menú lo vuelve a abrir
-    await p.click(`${pagina} [data-ag="cerrar"]`);
-    comprobar(await p.$eval(`${pagina} .ag`, (x) => x.hidden), 'El aspa cierra el panel');
+    await p.click(`${ag} [data-ag="cerrar"]`);
+    comprobar(await p.$eval(ag, (x) => x.hidden), 'El aspa cierra el panel');
     await p.click(`.ag-menu-fila[data-ag-tema="${tema}"]`);
-    await p.waitForSelector(`${pagina} .ag:not([hidden]) .ag-resumen`);
+    await p.waitForSelector(`${ag}:not([hidden]) .ag-resumen`);
     comprobar(true, 'El menú lateral vuelve a abrir el agente con su resumen');
-
-    // desde otra sección y después de cerrar la pestaña del tema
     await p.evaluate(() => { location.hash = '#temas'; });
     await p.waitForFunction(() => location.hash.startsWith('#temas'));
     await p.click(`.ag-menu-fila[data-ag-tema="${tema}"]`);
-    await p.waitForSelector(`${pagina} .ag:not([hidden]) .ag-resumen`, { timeout: 20000 });
+    await p.waitForSelector(`${ag}:not([hidden]) .ag-resumen`, { timeout: 20000 });
     comprobar(true, 'Desde otra sección, el menú lleva al tema con el agente abierto');
     await p.click(`.ed-pestana[data-codigo="${tema}"] .ed-p-cerrar`);
     await p.waitForFunction((s) => !document.querySelector(s), pagina);
     comprobar((await texto('.ag-menu-fila')).includes(tema), 'Al cerrar la pestaña, el agente sigue en el menú');
     await p.click(`.ag-menu-fila[data-ag-tema="${tema}"]`);
-    await p.waitForSelector(`${pagina} .ag:not([hidden]) .ag-resumen`, { timeout: 30000 });
+    await p.waitForSelector(`${ag}:not([hidden]) .ag-resumen`, { timeout: 30000 });
     comprobar(true, 'Y el menú vuelve a abrir el tema con su agente');
     await foto('agente-reabierto');
+
+    // Ajustes › Agente
+    await p.click('#boton-ajustes');
+    await p.click('[data-aj-pestana="agente"]');
+    await p.waitForSelector('[data-aj-agente-modelo]');
+    comprobar((await p.$$eval('[data-aj-agente-potencia]', (xs) => xs.length)) === 5, 'Ajustes › Agente: el modelo y la potencia de los agentes nuevos');
+    await p.click('[data-aj-agente-potencia="max"]');
+    await p.waitForSelector('[data-aj-agente-potencia="max"][aria-checked="true"]');
+    comprobar(true, 'Elegir la potencia por defecto se queda marcado');
+    await foto('agente-ajustes');
+    await p.keyboard.press('Escape');
     await ctx.close();
   }
 
