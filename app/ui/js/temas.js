@@ -16,7 +16,7 @@ window.PantallaTemas = (() => {
     const claro = '#' + [0, 2, 4].map((i) => Math.round(parseInt(m[1].slice(i, i + 2), 16) * 0.55 + 255 * 0.45).toString(16).padStart(2, '0')).join('');
     return `--color-dia:${c};--color-noche:${claro}`;
   }
-  const ORIENTACION = [25, 35];   // páginas del cuerpo (GUIA_TEMAS.md §2.5): una guía, no un límite
+  const ORIENTACION = [18, 22];   // páginas del cuerpo: el objetivo de GUIA_TEMAS.md §2.5 (7/12/2026)
   const TECHO = 50;               // el estante llega a 50 páginas; los temas más largos llegan arriba con una marca
 
   let datos = null;          // {temas, bloques}
@@ -123,8 +123,8 @@ window.PantallaTemas = (() => {
     let cuerpo = 'Sin medir: se mide al compilar';
     if (t.cuerpo != null) {
       cuerpo = `${t.cuerpo} páginas`;
-      if (t.cuerpo > ORIENTACION[1]) cuerpo += `, por encima de la orientación (${ORIENTACION[0]} a ${ORIENTACION[1]})`;
-      else if (t.cuerpo < ORIENTACION[0]) cuerpo += `, por debajo de la orientación (${ORIENTACION[0]} a ${ORIENTACION[1]})`;
+      if (t.cuerpo > ORIENTACION[1]) cuerpo += `, por encima del objetivo (${ORIENTACION[0]} a ${ORIENTACION[1]})`;
+      else if (t.cuerpo < ORIENTACION[0]) cuerpo += `, por debajo del objetivo (${ORIENTACION[0]} a ${ORIENTACION[1]})`;
     }
     const compilacion = t.estado === 'ok' ? 'Correcta' : t.estado === 'error' ? 'Con errores' : 'Sin compilar';
     return `<aside class="ficha" aria-label="Ficha del tema ${t.codigo}">

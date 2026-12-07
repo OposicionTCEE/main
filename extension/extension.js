@@ -234,10 +234,10 @@ function activate(context) {
     const r = progreso.calcular(codigo, uri, texto);
     ultimo = { codigo, ...r };
     const err = (r.test && r.test.errores) || 0;
-    // páginas del cuerpo en la última compilación (scripts/compilar.sh → .build/cuerpo; orientación 25–35, GUIA_TEMAS.md §2.5)
+    // páginas del cuerpo en la última compilación (scripts/compilar.sh → .build/cuerpo; objetivo 18–22, GUIA_TEMAS.md §2.5)
     let pags = null;
     try { pags = parseInt(fs.readFileSync(path.join(path.dirname(uri.fsPath), '.build', 'cuerpo'), 'utf8'), 10); } catch (e) { /* sin compilar */ }
-    const cuerpo = Number.isFinite(pags) ? ` · Cuerpo: ${pags} págs.${pags > 35 ? ' (orientación 25–35)' : ''}` : '';
+    const cuerpo = Number.isFinite(pags) ? ` · Cuerpo: ${pags} págs.${pags > 22 ? ' (objetivo 18–22)' : ''}` : '';
     vistaAcciones.title = `Tiempo restante: ${G.formatoTiempo(r.e.minutos)} (${r.e.pct} %)${err ? ` · ✗ ${err} ${err === 1 ? 'error' : 'errores'} de test` : ''}${cuerpo}`;
     vscode.commands.executeCommand('setContext', 'tcee.hayTema', true);
     vscode.commands.executeCommand('setContext', 'tcee.hecho', r.e.hecho);

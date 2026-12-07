@@ -145,14 +145,17 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
 - **Forma de trabajar con los agentes** (7/12/2026, tras analizar 25 conversaciones y la memoria de los agentes; documentos
-  «Tu forma de trabajar con los agentes» en claude.ai): un agente por tema; tras el visto bueno al plan hace todas las tandas seguidas,
-  guarda el relevo al final de cada una y se para al acabar con un resumen de una página (sin fichas de desarrollos o relaciones, sin
-  Introducción ni Conclusión, que el usuario retira por ahora). Cuerpo de 18 a 22 páginas, sin enumeraciones y didáctico. `\eqblock`
-  libres en reescrituras. Errores seguros, corregidos sin consultar; dudosos, `[Probable]`, única etiqueta en los temas. Nunca compilar con
-  notas magenta; solo cuando lo pida. Comprobación completa contra git al cerrar el ciclo, no en cada tanda. Reglas de forma y proceso,
-  generales y en el repositorio (no solo en la memoria). Ningún comentario humano es autoridad. El azul desaparece: las 23 notas azules
-  pasaron a rojo. Prioridad del usuario: «seguridad y confianza al trabajar con agentes, no echarme trabajo encima porque sí»; informes
-  escuetos. Reglas en `GUIA_TEMAS.md` §2.5, §4, §6, §7 y §8.
+  «Tu forma de trabajar con los agentes» en claude.ai): un agente por tema; tras el visto bueno al plan, las tandas las lanza una a una
+  el subagente de flujo (el distribuidor), cada una con el contexto limpio, nunca encadenadas por el propio agente («derivaría en
+  alucinaciones o compresiones»); el relevo se guarda al final de cada una y se para al acabar con un resumen de una página (sin fichas
+  de desarrollos o relaciones, sin Introducción ni Conclusión, que el usuario retira). Cuerpo de 18 a 22 páginas, sin enumeraciones y
+  didáctico; los anexos desarrollan a fondo todo el cuerpo (son el manual) y las notas al pie solo aclaran. `\eqblock` en el cuerpo, con
+  la forma y el pie de §4. Errores seguros, corregidos sin consultar; dudosos, `[Probable]`, única etiqueta en los temas. Nunca compilar
+  con notas magenta; solo cuando lo pida. Comprobación completa contra git al cerrar el ciclo, no en cada tanda. Reglas de forma y
+  proceso, generales y en el repositorio (no solo en la memoria). Ningún comentario humano es autoridad. El azul desaparece: las 23 notas
+  azules pasaron a rojo. Sin pasada de síntesis ni esquemas de resumen (ya no los hace; sus reglas siguen en git, guía de `740addb`).
+  Prioridad del usuario: «seguridad y confianza al trabajar con agentes, no echarme trabajo encima porque sí»; informes escuetos. Reglas
+  en `GUIA_TEMAS.md` §2.5, §4, §6, §7 y §8 (revisada por el usuario el mismo día en el documento «Guía para el desarrollo de temas»).
 
 - **«Hecho»** significa listo para pasar a estudiar sobre esquema, no memorizado.
 - El **tiempo restante** se muestra como un único número y un porcentaje, sin desglosar los indicadores.
@@ -162,7 +165,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   - La semana termina el día de cante. Hay un día libre semanal, el sábado.
   - Los temas de una semana pasada se dan por **trabajados**: no se marca nada.
 - El **cante con la preparadora** (un tema por semana) será una **acción aparte**, aún por definir.
-- **Extensión de los temas** (13/10/2026, tras medir las 681 versiones del historial): el **cuerpo** (del primer bloque tras la Introducción
+- **Extensión de los temas** (13/10/2026; **sustituida el 7/12/2026** por el objetivo de 18 a 22 páginas, sin pasada de síntesis:
+  `GUIA_TEMAS.md` §2.5), tras medir las 681 versiones del historial: el **cuerpo** (del primer bloque tras la Introducción
   hasta la Conclusión) ronda como orientación **25–35 páginas**; no es un límite y manda la profundidad (`GUIA_TEMAS.md` §2.5). Los temas
   del 3er ejercicio sin trabajar con Claude tienen una mediana de 22; los trabajados crecieron sobre todo por contenido nuevo, pedido en
   notas abiertas y sin presupuesto. Respuesta acordada: tamaño en el plan, páginas del cuerpo al compilar y en el panel, fusionar lo
@@ -215,12 +219,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 ## Pendiente
 
 - **Entorno agéntico de la app** (7/12/2026): hecha la interfaz del agente del tema, de prueba (`APP.md` §20); falta conectarlo al
-  Agent SDK. Además: un distribuidor que siga las tandas por el usuario y le pare solo ante cambios de
-  estructura, borrados sin destino o contradicciones; ficha de cada tema (relevo, reglas, permisos, notas de otros temas); reglas en un
-  solo sitio del repositorio; mapa de relaciones entre temas para coordinar cuerpo (memorización) y anexos (profundidad de cada
-  desarrollo compartido); PDF anotado protegido al compilar. Por decidir: qué hacer con las notas rojas, y si quitar de los temas las
-  627 etiquetas `[Seguro]` y pasar a `[Probable]` las 61 `[Suposición]` (varios temas: enseñar antes). Copia de la guía en el proyecto de
-  claude.ai (`claude/Guia_redaccion_temas_TCEE.md`): actualizarla con la guía del 7/12.
+  Agent SDK. Además: el subagente de flujo (distribuidor) que lanza cada tanda con el contexto limpio y para al usuario solo ante
+  cambios de estructura, borrados sin destino o contradicciones (`GUIA_TEMAS.md` §8.1); ficha de cada tema (relevo, reglas, permisos,
+  notas de otros temas); reglas en un solo sitio del repositorio; mapa de relaciones entre temas para coordinar cuerpo (memorización) y
+  anexos (profundidad de cada desarrollo compartido); PDF anotado protegido al compilar. Por decidir: qué hacer con las notas rojas.
+- **Antes de retirar Introducción y Conclusión de los temas** (el usuario las quita; varios temas: enseñar antes): adaptar
+  `scripts/compilar.sh`, que mide el cuerpo hasta la Conclusión y sin ella no mide (la bibliografía no lleva número de página); por
+  ejemplo, con el SyncTeX, hasta el `\pagenumbering{gobble}`. El panel y la app enseñan esa medida.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

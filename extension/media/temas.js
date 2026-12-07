@@ -56,8 +56,8 @@
         ${cerrado ? '' : `<div class="tb-cartas">${codigos.map((c) => carta(c, porCod[c])).join('')}</div>`}</section>`;
     };
 
-    // páginas del cuerpo en la última compilación (orientación 25–35, no es un límite: GUIA_TEMAS.md §2.5)
-    const pags = (n) => n == null ? '' : `<span class="tb-pag${n > 35 ? ' alto' : ''}" title="Cuerpo del tema (sin Introducción, Conclusión, bibliografía ni anexos) en la última compilación: ${n} páginas. Orientación: entre 25 y 35.">${n} págs.</span>`;
+    // páginas del cuerpo en la última compilación (objetivo 18–22: GUIA_TEMAS.md §2.5)
+    const pags = (n) => n == null ? '' : `<span class="tb-pag${n > 22 ? ' alto' : ''}" title="Cuerpo del tema (sin Introducción, Conclusión, bibliografía ni anexos) en la última compilación: ${n} páginas. Objetivo: entre 18 y 22.">${n} págs.</span>`;
 
     const carta = (c, t) => {
       if (!t) return `<div class="tb-carta falta"><div class="tb-fila"><span class="tb-cod">${esc(c)}</span></div><p class="tb-tit apagado">Sin carpeta en el temario</p></div>`;

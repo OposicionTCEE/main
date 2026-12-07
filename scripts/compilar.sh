@@ -29,8 +29,9 @@ latexmk -pdf -f -synctex=1 -interaction=nonstopmode -file-line-error -outdir="$T
 [ -f "$TMP/$BASE.log" ] && cp "$TMP/$BASE.log" "$OUT/$BASE.log"
 
 # Páginas del CUERPO (del primer bloque tras la Introducción hasta la Conclusión; sin Introducción, Conclusión, bibliografía ni anexos).
-# Orientación: entre 25 y 35 (main/GUIA_TEMAS.md, §2.5). Se leen del índice (.stc): la numeración arábiga empieza en la Introducción
+# Objetivo: entre 18 y 22 (main/GUIA_TEMAS.md, §2.5). Se leen del índice (.stc): la numeración arábiga empieza en la Introducción
 # y cada bloque empieza en página nueva, así que basta restar. Lo enseña el panel (cabecera de Acciones y pestaña Temas).
+# Sin Conclusión no se mide (la bibliografía no lleva número de página): antes de retirarlas de los temas, adaptar esto (CONTEXTO.md).
 CUERPO=""
 if [ -f "$TMP/$BASE.pdf" ] && [ -f "$TMP/$BASE.stc" ]; then
   CUERPO="$(awk '
@@ -63,8 +64,8 @@ if [ -f "$TMP/$BASE.pdf" ]; then
   echo ""
   echo "PDF actualizado: $DIR/$CODIGO.pdf"
   if [ -n "$CUERPO" ]; then
-    AVISO=""; [ "$CUERPO" -gt 35 ] && AVISO=" — por encima de la orientación (GUIA_TEMAS.md, §2.5)"
-    echo "Cuerpo del tema: $CUERPO páginas (orientación: entre 25 y 35)$AVISO"
+    AVISO=""; [ "$CUERPO" -gt 22 ] && AVISO=" — por encima del objetivo (GUIA_TEMAS.md, §2.5)"
+    echo "Cuerpo del tema: $CUERPO páginas (objetivo: entre 18 y 22)$AVISO"
   fi
 
   # Copia del PDF a iCloud (para leerlo desde el iPad). No se sube a GitHub.

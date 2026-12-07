@@ -25,11 +25,12 @@ La carpeta raíz (`TCEE/`) contiene:
   El estado de cada tema está en `main/ESTADO_COMPILACION.md`.
 - **Contenido, estilo, convenciones LaTeX, colores de las notas y protocolo para trabajar un tema: `main/GUIA_TEMAS.md`.**
   Es la única guía (la copia del proyecto de claude.ai, `claude/Guia_redaccion_temas_TCEE.md`, la reproduce); leerla antes de tocar un tema.
-  Lo esencial: **nunca comillas en el texto de un tema** (ni ``…'', ni «…», ni “…”), en todo caso cursiva; ecuaciones con `$…$` y `$$…$$` (en una reescritura, Claude puede crear, rehacer o retirar `\eqblock` si sabe usarlos, solo en el cuerpo; junto a cada ecuación, su fuente: modelo, autores, año y variante), remisiones `([\authorfont{Ver Tema 3.A.44}])`, autores en MAYÚSCULAS con año,
-  nunca Markdown dentro de un `.tex` (rompe la compilación: ha pasado en 4.B.15 y 4.B.25); cuerpo de 18 a 22 páginas, sin enumeraciones y didáctico, con lo accesorio en notas al pie y anexos (§2.5);
-  nunca se pierde información, pero lo repetido se fusiona (§8.4); pasada de síntesis cuando el usuario da el tema por acabado (§8.6).
-- **Desde el 7/12/2026** (`GUIA_TEMAS.md` §8.1): tras el visto bueno al plan, el agente hace todas las tandas seguidas, actualiza el relevo
-  al final de cada una y se para al acabar, con un resumen de una página; mensajes escuetos. Solo compila cuando el usuario lo pide, nunca
+  Lo esencial: **nunca comillas en el texto de un tema** (ni ``…'', ni «…», ni “…”), en todo caso cursiva; ecuaciones con `$…$`; en su propia línea, `\eqblock` en el cuerpo (forma, pie y nombre del modelo en `GUIA_TEMAS.md` §4) y `$$…$$` en anexos y notas; junto a cada ecuación, su fuente: modelo, autores, año y variante; remisiones `([\authorfont{Ver Tema 3.A.44}])`, autores en MAYÚSCULAS con año,
+  nunca Markdown dentro de un `.tex` (rompe la compilación: ha pasado en 4.B.15 y 4.B.25); cuerpo de 18 a 22 páginas, sin enumeraciones y didáctico; los anexos desarrollan a fondo todo el cuerpo (son el manual) y las notas al pie solo aclaran (§2.5);
+  nunca se pierde información, pero lo repetido se fusiona (§8.4).
+- **Desde el 7/12/2026** (`GUIA_TEMAS.md` §8.1): tras el visto bueno al plan, las tandas las lanza una a una el subagente de flujo (en Claude
+  Code, la conversación principal, que no escribe en el tema), cada una con el contexto limpio; nunca las encadena el propio agente. Cada
+  tanda actualiza el relevo y, al acabar, se para con un resumen de una página; mensajes escuetos. Solo compila cuando el usuario lo pide, nunca
   con notas magenta en el tema. Corrige los errores seguros sin consultar y marca los dudosos `[Probable]`. Las decisiones de contenido y
   estructura valen para su tema; las de forma y proceso, para todo el temario. Este fichero y la guía mandan sobre la memoria de los agentes.
 - Antes de modificar varios temas a la vez, enseñar al usuario qué se va a cambiar y esperar su visto bueno.
@@ -37,7 +38,7 @@ La carpeta raíz (`TCEE/`) contiene:
 - Autoría de los cambios (quién cambió qué y cuándo) en git, automática: el gancho de Claude Code (`scripts/autoria.sh`) y el panel (v0.58)
   firman cada versión y la guardan a nombre de quien la escribió, aunque haya varias sesiones a la vez. Con ella activa, **nunca `git commit`
   a mano en el temario** (el gancho lo bloquea); si no lo bloquea, manda el sistema anterior. Desde la nube, `autoria.sh firmar <ficheros>`.
-  Todo en `main/AUTORIA.md` y `GUIA_TEMAS.md` §8.7.
+  Todo en `main/AUTORIA.md`.
   Claude solo modifica el texto de los temas con sus herramientas de edición, no reescribe la historia de git ni sube nada.
 - Para ver o deshacer cambios antiguos de un tema: `main/HISTORIAL.md`.
   Si informa de un conflicto en un tema, resolverlo mostrando al usuario las dos versiones del fragmento y dejando que elija.

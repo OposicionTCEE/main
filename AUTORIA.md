@@ -73,7 +73,7 @@ está: `bash main/scripts/autoria.sh estado`.
 - **Nunca `git commit` a mano en el temario**. El gancho guarda solo, y bloquea el intento con un aviso: un commit a mano se llevaría
   también los cambios pendientes de otras sesiones y del usuario. Tampoco hace falta `git add`.
 - **El texto de los temas se cambia con las herramientas de edición** (Edit, Write); un script solo si el encargo lo exige
-  (`GUIA_TEMAS.md` §8.7). En los dos casos la autoría es automática.
+  (por ejemplo, el mismo cambio en varios temas). En los dos casos la autoría es automática.
 - **Desde la nube** (puente con el Mac): después de escribir en el temario,
   `bash ~/mnt/TCEE/main/scripts/autoria.sh firmar temario/Ejercicio-3/Parte-A/3.A.39/main.tex …` (rutas absolutas o relativas a la
   carpeta desde la que se lanza). Lo guarda el siguiente gancho del Mac o *Sincronizar*. Ningún `git` de escritura en el temario desde el

@@ -143,7 +143,7 @@ la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScr
   el de los bloques (`config/bloques.json`); el acento es el del sistema.
 - Títulos de los temas en Charter (la serif de texto de macOS); la interfaz, en la letra del sistema, con cifras alineadas.
 - Elemento propio: **el estante**. Cada tema es un lomo del color de su bloque y de la altura de las páginas del cuerpo
-  (`.build/cuerpo`), hasta 50 (los más largos llegan arriba con una muesca); una banda marca de 25 a 35 (orientación de
+  (`.build/cuerpo`), hasta 50 (los más largos llegan arriba con una muesca); una banda marca de 18 a 22 (objetivo de
   `GUIA_TEMAS.md` §2.5); lomo bajo y gris = sin medir; remate rojo = no compila.
 - Modo oscuro automático (el del sistema). Los colores de bloque muy oscuros (luminancia < 0,05) llevan una versión aclarada para la noche.
 - Movimiento solo cuando aporta: el estante crece una vez al abrir; la ficha entra deslizándose; se respeta *Reducir movimiento*.

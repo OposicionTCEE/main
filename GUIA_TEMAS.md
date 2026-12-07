@@ -1,13 +1,10 @@
 # Guía para el desarrollo de temas — Oposición TCEE
 
-Documento único sobre cómo se trabaja un tema: el nivel de exigencia, el estilo, las convenciones de LaTeX, el significado de los colores
-y el protocolo de trabajo con el usuario. Lo leen Claude Code (en VS Code) y Claude en claude.ai (copia en el Proyecto «Oposición TCEE»,
-`claude/Guia_redaccion_temas_TCEE.md`). **Este fichero manda**: si la copia del Proyecto difiere, vale esta. `CLAUDE.md` remite aquí para
-todo lo que es contenido de los temas y solo conserva lo técnico del entorno (compilar, sincronizar, panel).
+Documento único sobre cómo se trabaja un tema. **Este fichero manda**. `CLAUDE.md` remite aquí para todo lo que es contenido de los
+temas y solo conserva lo técnico del entorno.
 
-No describe una tarea concreta. La tarea se indica en cada caso (resolver las notas de un tema, completar un apartado, reescribirlo,
-construir un bloque, revisar un texto ya trabajado) y se resuelve aplicando todo lo que sigue en la medida en que proceda. El §8 dice
-cómo se trabaja con el usuario y en qué orden; el §9, cómo adaptar la guía a cada tipo de encargo.
+No describe una tarea concreta: la **tarea se indica en cada caso** y se resuelve aplicando todo lo que sigue en la medida en que proceda.
+El §8 dice cómo se trabaja con el usuario y en qué orden; el §9, cómo adaptar la guía a cada tipo de encargo.
 
 ---
 
@@ -27,7 +24,7 @@ De ahí se derivan sus dos exigencias, que tienen el mismo peso:
    a ideas que se puedan sostener y defender. No es un repositorio de información sin jerarquía.
 
 Cualquier material de partida (apuntes, temas de academia, versiones anteriores) es un **suelo, no un techo**: marca el contenido mínimo,
-pero nunca basta. El trabajo consiste en ir más allá, con la bibliografía de referencia, fuentes primarias (estadísticas, informes, normas,
+pero nunca basta. **El trabajo consiste en ir más allá**, con la bibliografía de referencia, fuentes primarias (estadísticas, informes, normas,
 documentos oficiales) y la literatura académica secundaria.
 
 ---
@@ -73,8 +70,8 @@ de ámbito internacional, España aparece solo cuando ilumina el argumento o es 
 
 Es imprescindible todo lo que sostiene el hilo principal y la tesis. Es útil, pero secundario: derivaciones formales completas, casos
 comparados accesorios, historia de detalle, ejemplos extensos, literatura de apoyo adicional, precisiones técnicas. El material útil **no
-se descarta: se reubica** en notas al pie, en recuadros de material complementario (§6) o en los anexos del tema. Ninguna aportación con
-contenido se pierde por razones de forma.
+se descarta: se reubica**. Su desarrollo va a los anexos (§2.5); a nota al pie, solo una aclaración breve; el material secundario, a un
+recuadro de material complementario (§6). Ninguna aportación con contenido se pierde por razones de forma.
 
 ### 2.4. Rigor y verificación
 
@@ -87,20 +84,23 @@ contenido se pierde por razones de forma.
   tenga valor analítico propio. Los errores seguros, también en los desarrollos de modelos, se corrigen sin consultar; los dudosos se
   marcan `[Probable]` (§8.2).
 
-### 2.5. Extensión orientativa del cuerpo
+### 2.5. Extensión del cuerpo y papel de los anexos
 
-El **cuerpo** del tema ocupa **entre 18 y 22 páginas** (decisión del usuario, 7/12/2026). El cuerpo va desde el primer bloque tras la
-Introducción hasta la Conclusión; no cuentan la Introducción, la Conclusión, la bibliografía ni los anexos. **Es un objetivo que debe
-poderse cumplir**: el cuerpo se reduce a lo esencial del título, sin enumeraciones y con enfoque didáctico, no retórico; lo accesorio va
-a nota al pie o a los anexos, que son el manual completo. Nada se pierde ni se recorta (§8.4). Con muchas figuras, el criterio es flexible.
+El **cuerpo** del tema ocupa **entre 18 y 22 páginas**. El cuerpo va desde el primer bloque hasta la Bibliografía; no cuentan la
+bibliografía ni los anexos. **Es un objetivo que debe poderse cumplir**: el cuerpo se reduce a lo esencial del título, sin enumeraciones
+y con enfoque didáctico, no retórico. Con muchas figuras, el criterio es flexible.
+
+**Los anexos no son el sitio de lo que no cabe: son el manual.** Todo el cuerpo se desarrolla en ellos con toda la profundidad del
+objeto (derivaciones, literatura, evidencia, casos), y el cuerpo es su versión esencial, la que se estudia y se expone. Las **notas al
+pie** solo aclaran lo que lo necesita: un desarrollo nunca cabe en una nota. Nada se pierde ni se recorta (§8.4).
 
 - **En el plan** (§8.4): cada nota lleva su tamaño estimado en páginas, y el plan da el total previsto del cuerpo. Si pasa de 22, se dice
-  en una línea qué irá a nota al pie o a los anexos.
+  en una línea qué queda solo en los anexos.
 - **Al compilar** (solo cuando el usuario lo pide, §8.4): la compilación imprime las páginas del cuerpo. El panel las enseña en la
   cabecera de Acciones y en cada carta de la pestaña Temas.
 
 Lo que más alarga un tema sin añadir información es explicar dos veces lo mismo: la redacción anterior y la nueva, o una recapitulación
-de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y la pasada de síntesis al acabar el tema (§8.6).
+de lo que se acaba de decir. Lo evita §8.4: fusionar en lugar de duplicar.
 
 ---
 
@@ -124,23 +124,35 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
 ## 4. Convenciones de formato y de LaTeX
 
 - **Autores en MAYÚSCULAS** con año: OATES (1972), WEINGAST, SHEPSLE y JOHNSEN (1981). El nombre de la revista no aparece en el texto.
-- **Ecuaciones**: `$…$` en el texto y `$$…$$` para las ecuaciones en su propia línea. Desde el 7/12/2026, en una reescritura Claude
-  puede crear, rehacer o retirar `\eqblock` si sabe usarlos: solo en el cuerpo, con el pie en el formato del 3.B.23 y el modelo nombrado
-  como en `analisis/desarrollos.json`; en los anexos nunca hay `\eqblock`, sino `$$…$$`.
-  Cada ecuación en su propia línea va acompañada, en la frase que la presenta, de su fuente: modelo, autores con año y variante
-  (p. ej. «Modelo de SOLOW (1956), versión con progreso técnico aumentador del trabajo»).
-- **Cifras en dígitos en modo matemático**: `$2,2\%$`, `$83.252$ millones`, `$-0,4\%$`; rangos `$35$-$40\%$`. Excepciones: los años no van
-  en modo matemático; los números de ley o decreto tampoco (Ley 22/2009); los números escritos con letra en la narración se quedan en letra.
-  Los números de artículo sí van en modo matemático (`art. $41$ CE`). Las variaciones de ratios se expresan en puntos, nunca en «%».
+- **Ecuaciones**: `$…$` en el texto. En su propia línea, `\eqblock` en el cuerpo y `$$…$$` en los anexos y en las notas al pie (en los
+  anexos nunca hay `\eqblock`). Claude puede crear, rehacer o retirar `\eqblock` si sabe usarlos: son el equivalente de `$$…$$` en el
+  cuerpo, se numeran (E.1, E.2…) y van, con su pie, al índice de ecuaciones. Cada ecuación en su propia línea va acompañada, en la frase
+  que la presenta, de su fuente: modelo, autores con año y variante (p. ej. «Modelo de SOLOW (1956), versión con progreso técnico
+  aumentador del trabajo»).
+  - **Forma**: `\eqblock{` ⏎ `\begin{aligned}` ⏎ la ecuación ⏎ `\end{aligned}` ⏎ `}{pie}`.
+  - **El pie** (segundo argumento) lleva, por este orden: lo que da la ecuación, con su símbolo entre paréntesis; la pregunta a la que
+    responde; entre paréntesis, el modelo, los autores en MAYÚSCULAS con su año (varios, separados por punto y coma) y, si no es la
+    versión original, la variante; y, tras un punto, el rótulo del bloque y el del apartado donde está la ecuación, separados por dos
+    puntos (el rótulo es la parte del título anterior a sus dos puntos). Una definición o una identidad sin modelo detrás va sin el
+    paréntesis. Ejemplos (3.B.23):
+    `Valor de una acción ($P_{j,0}$): ¿cuánto vale el derecho a los dividendos futuros? (descuento de dividendos, WILLIAMS, 1938). Rentabilidad y riesgo: Acción`;
+    `Línea del mercado de valores ($\beta_j$): ¿qué rentabilidad exige el mercado a cada acción? (CAPM, SHARPE, 1964; LINTNER, 1965). Valoración: Equilibrio`;
+    `Rentabilidad de una acción ($r_{j,1}$): ¿qué gana el accionista en un periodo? Rentabilidad y riesgo: Acción`.
+  - **El modelo se nombra como su familia en `main/analisis/desarrollos.json`** (`por_familia`), en minúscula salvo las siglas:
+    «selección de carteras media-varianza», «CAPM». La variante es la forma que da ese fichero cuando no es «Versión original»
+    (p. ej. «Capital Allocation Line»). Si el modelo no figura allí, se usa el nombre con que lo conoce la literatura.
+- **Cifras en dígitos en modo matemático**: `$2,2\%$`, `$83.252$ millones`, `$-0,4\%$`; rangos `$35$-$40\%$`; los números de artículo
+  (`art. $41$ CE`). **Excepciones**: los años no van en modo matemático; los números de ley o decreto tampoco (Ley 22/2009); los números
+  escritos con letra en la narración se quedan en letra. Las variaciones de ratios se expresan en puntos, nunca en «%».
 - Todo `%` se escapa (`\%`): un `%` desnudo es un comentario y rompe el documento. Nada de símbolos Unicode matemáticos fuera de modo
   matemático (`$\approx$`, `$\to$`, `$-$`).
-- **Nunca Markdown dentro de un `.tex`** (`#`, `**`, listas con guiones): rompe la compilación (pasó en 4.B.15 y 4.B.25). Las etiquetas de
-  confianza solo con la forma segura de §8.2.
+- **Nunca Markdown dentro de un `.tex`** (`#`, `**`, listas con guiones): rompe la compilación. Las etiquetas de confianza solo con la
+  forma segura de §8.2.
 - **Términos fijos**: «BdE»; «Unión» (salvo en denominaciones jurídicas: «Reglamento (UE) 2024/1263»); «shock», no «choque»;
   «art./arts.»; «trabajo» o «artículo» completo para las publicaciones.
 - **Negrita** para los conceptos clave, con moderación. **Cursiva** para los términos extranjeros y los títulos de obras.
-- **Nunca comillas en el texto de un tema** (ni ``así'', ni «así», ni “así”): lo que iría entre comillas va en cursiva o sin marca
-  (decisión del usuario, 25/10/2026). Ojo al quitarlas en bloque: `''` también es la segunda derivada ($u''$) y una lotería ($L''$).
+- **Nunca comillas en el texto de un tema** (ni ``así'', ni «así», ni “así”): lo que iría entre comillas va **en cursiva** o sin marca.
+  Ojo al quitarlas en bloque: `''` también es la segunda derivada ($u''$) y una lotería ($L''$).
 - **Remisiones a otros temas**: `([\authorfont{Ver Tema 4.B.24}])`; varios: `([\authorfont{Ver Tema 3.A.36, Tema 3.A.37}])`.
 - **Notas al pie**: en varias líneas, `\footnote{%` ⏎ contenido ⏎ `}` (la llave de cierre en una línea aparte). Dos notas seguidas se
   separan con `\textsuperscript{,}`.
@@ -163,23 +175,6 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
     tamaño natural (`[width=\linewidth]` solo si es más ancha que el texto), con el título en negrita encima y la fuente debajo, dentro
     de un `minipage` que lo mantiene unido:
     `\begin{center}\begin{minipage}{\linewidth}\centering {\small\textbf{Título}}\par\vspace{0.3em} \includegraphics{fichero.pdf}\par\vspace{0.3em} {\small\textit{Fuente: }…}\end{minipage}\end{center}`.
-  - **Los esquemas de resumen** que pide el usuario (una página que sintetiza un apartado, en un anexo) no llevan **ni título ni
-    fuente**: solo `\begin{center}\includegraphics[width=\linewidth,height=0.95\textheight,keepaspectratio]{fichero.pdf}\end{center}`.
-    Se diseñan como una **secuencia lógica**, no como un resumen del texto: el problema → la herramienta con que se aborda (qué
-    tenemos y por qué) → la solución o el método → el resultado. Cada paso muestra el concepto, la maniobra y su resultado con una
-    ilustración (tabla en miniatura, barras, flechas) y notación, y el mínimo de texto: fuera definiciones, fuentes estadísticas
-    concretas y frases que no añaden. Si usan notación, un glosario al pie. Una página cada uno, letra de 8 puntos como mínimo.
-    Nada de bloques estancos: la solución o el desarrollo es una **cadena de pasos numerados** (qué se hace y su fórmula, qué
-    significa, ilustración), unidos por flechas que dicen la maniobra que lleva de un paso al siguiente («se despeja $X$», «se lee
-    $L$ por columnas», «se abre la economía»). Para un modelo: problema → supuestos (qué supone cada uno y qué pasa si falla) →
-    solución en pasos → para qué sirve y dónde falla (cada límite con su alternativa). Títulos de las partes escuetos
-    («La herramienta: los supuestos», «La solución: la inversa de LEONTIEF»), sin coletillas del tipo «paso a paso» o «lo que tenemos».
-    Si el apartado gira en torno a una **tabla o matriz** (tabla input-output, matriz de transacciones, de balances), va **completa y en
-    el centro**, igual que en el texto, para que pueda dibujarse de memoria; todo lo demás (cuentas, saldos, identidades) se construye
-    a su alrededor con llaves numeradas sobre sus filas y llamadas que remiten a ellas. Debe verse **de dónde sale cada magnitud**:
-    en una matriz contable, las filas en el orden de la sucesión de cuentas y una fila de saldo en color al cerrar cada cuenta (la
-    suma de la columna desde arriba; en el total, la macromagnitud), con el mismo color en su llave, su fórmula y las celdas que
-    intervienen en ella.
 - **Cabecera**: en las páginas numeradas del tema (de la Introducción a la Conclusión) sale arriba el título completo del tema, tal como
   está en `\title`, sin «Tema X.Y.N --»: título y subtítulo seguidos, en letra pequeña (una talla menos si no cabe en dos líneas). Lo
   hace el bloque «Cabecera» del preámbulo; no se escribe nada en el texto. Va en el margen superior y no cambia las páginas del tema.
@@ -225,6 +220,7 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
 - **Recuadros** para el material secundario: `\begin{specialblock}{\textbf{Material complementario:} breve descripción}`, con moderación.
 - **Notas al pie** para la literatura de apoyo, los detalles técnicos y fórmulas accesorias, las remisiones a otros temas y los apartes con
   contenido, etiquetados `\textbf{OJO.-}` (advertencia conceptual) o `\textbf{NOTA.-}` (precisión, aplicación, dato de actualidad, conexión).
+  Una nota solo aclara lo que lo necesita: un desarrollo nunca cabe en ella y va a los anexos (§2.5).
 - **Anexos**: `\anexo{Título}` abre un anexo en página nueva y **hace de `\section`**: su título sale del tamaño de un bloque y dentro
   se usan los tres niveles inferiores, `\subsection`, `\subsubsection` y `\paragraph` (nunca `\section`), que se numeran I.1, I.1.1,
   I.1.1.1 (II.1… en el segundo anexo). Sus páginas se numeran I-1, I-2… (II-1… en el segundo). Orden: primero una **introducción al
@@ -268,8 +264,12 @@ que no haga falta.
 - **Al empezar** (y en cada ronda de notas nuevas): se analiza el tema entero con absoluta profundidad; se infieren los objetivos e
   intenciones de cada nota, que suelen ser pensamiento y no órdenes cerradas; se propone, se critica la propia propuesta y se repite hasta
   el mejor resultado. Solo entonces se presenta el plan en tandas (§8.4), breve, y se espera su visto bueno.
-- **Tras el visto bueno, se hacen todas las tandas seguidas**, sin pedir permiso entre una y otra. Al final de cada tanda se actualiza el
-  relevo del tema en la memoria, sin que lo pida.
+- **Tras el visto bueno, las tandas las organiza el subagente de flujo, nunca el propio agente del tema.** El subagente de flujo (el
+  distribuidor) hace lo que antes hacía el usuario: lanza cada tanda por separado, con el contexto limpio (el plan aprobado, el relevo
+  y el tema tal como está), comprueba al acabar que se hizo lo previsto y lanza la siguiente sin pedir permiso. Un agente que encadena
+  sus propias tandas acumula contexto y acaba alucinando o comprimiendo. Cada tanda termina actualizando el relevo del tema, que es lo
+  que lee la siguiente. Mientras la app no lo haga, en Claude Code hace de distribuidor la conversación principal: no escribe en el
+  tema y encarga cada tanda a un subagente nuevo.
 - **Solo se para** ante cambios de estructura que el plan no preveía, borrados de texto sin destino, contradicciones entre sus notas (o
   entre la nota, el texto y esta guía) y notas que piden expresamente que decida él.
 - **Al acabar la última tanda, se para y espera su revisión.** No se hacen fichas de desarrollos ni de relaciones, ni Introducción ni
@@ -322,8 +322,8 @@ Los encargos se trocean para que el esfuerzo que exige una parte no se coma la c
 1. **Plan primero, y breve**: una línea por nota, agrupadas por epígrafe, con lo que exige (aclarar, ampliar, construir un bloque nuevo,
    verificar) y su tamaño estimado en páginas; al final, el total previsto del cuerpo (§2.5). Sin justificar cada decisión ni repetir el
    contenido de las notas. Las grandes (un bloque nuevo, una revisión de literatura) se trocean a su vez. Se acuerda el orden con el usuario.
-2. **Tandas pequeñas, hechas seguidas** (§8.1): si una tanda abarca mucho contenido, se parte en dos, para que nada se pierda ni se
-   comprima.
+2. **Tandas pequeñas, cada una con el contexto limpio** (§8.1): si una tanda abarca mucho contenido, se parte en dos, para que nada se
+   pierda ni se comprima.
 3. **Nunca se pierde información.** El texto existente que la nota no manda cambiar se conserva, pero no se duplica: si lo nuevo explica lo
    mismo que una frase o un párrafo anterior, **se fusionan en una sola explicación** en lugar de dejar las dos, siempre que cada idea, dato,
    autor, cita y ejemplo siga en el texto. Las notas rojas del usuario no se fusionan ni se tocan (§7). Durante las tandas bastan
@@ -339,8 +339,8 @@ Los encargos se trocean para que el esfuerzo que exige una parte no se coma la c
 5. **Compilar solo cuando el usuario lo pide, y nunca mientras queden notas magenta en el tema.** Antes de compilar se mira si el PDF del
    tema es más reciente que la última compilación: si lo es, puede tener anotaciones suyas y se compila aparte (`latexmk -outdir=…`) para
    no borrarlas.
-6. **Un agente por tema.** El relevo del tema (qué está hecho, qué falta, decisiones tomadas) se actualiza al final de cada tanda (§8.1),
-   así que una compactación o una conversación nueva siguen donde se quedó.
+6. **Un agente por tema.** El relevo del tema (qué está hecho, qué falta, decisiones tomadas) se actualiza al final de cada tanda (§8.1):
+   con él, la tanda siguiente, una compactación o una conversación nueva siguen donde se quedó.
 7. Si una parte exige más trabajo del previsto, se dice y se replantea el plan; nunca se compensa recortando otra.
 
 ### 8.5. Al terminar
@@ -349,44 +349,13 @@ El resumen final (§8.1) cabe en una página y empieza por lo que importa: lo qu
 inferencia y los cambios de contenido relevantes. No se sincroniza con GitHub sin que el usuario lo pida (lo hace él con «Sincronizar»).
 Antes de modificar varios temas a la vez, se enseña qué se va a cambiar y se espera su visto bueno.
 
-### 8.6. Al acabar un tema: pasada de síntesis
-
-Cuando el usuario indica que el tema está acabado (por ejemplo, al terminar el último bloque que se trabaja), se relee el cuerpo entero
-buscando lo que ocupa sin añadir información:
-
-- explicaciones repetidas, sobre todo la redacción anterior y la nueva de la misma idea en sitios distintos;
-- recapitulaciones y frases de transición que repiten lo que se acaba de decir.
-
-Se presenta como una lista corta: dónde, qué se quita o se fusiona, cuántas palabras y **dónde sigue la información**. Se aplica lo que el
-usuario apruebe. No es un recorte: no se quita nada que no esté en otro sitio. Se dan las páginas del cuerpo antes y después.
-
-### 8.7. Autoría de los cambios (git)
-
-Quién hizo cada cambio de un tema, y cuándo, queda registrado en git sin hacer nada a mano (`main/AUTORIA.md`). Desde la versión 0.58 del
-panel es **automático**: cada versión de un fichero del temario se firma al escribirse (las de Claude, el gancho de Claude Code, también
-tras una orden de terminal; las del usuario, el panel al guardar en VS Code) y se guarda a nombre de quien la firmó, por turnos, aunque
-haya varias sesiones de Claude a la vez. Para Claude:
-
-- **Claude modifica el texto de los temas con sus herramientas de edición** (Edit, Write), no con `sed`, `perl` ni scripts, salvo que el
-  encargo lo exija (por ejemplo, el mismo cambio en varios temas). La autoría de lo que cambie un script también es automática.
-- **Nunca `git commit` a mano en el temario**: el gancho guarda solo y bloquea el intento con un aviso (un commit a mano se llevaría los
-  cambios pendientes de otras sesiones y del usuario). Solo si no lo bloquea y `bash main/scripts/autoria.sh estado` dice
-  `modo=anterior` (Mac sin el panel 0.58, o autoría automática apagada en Ajustes), vale la regla anterior: `AUTORIA.md`, apartado 6.
-- **Desde la nube** (puente con el Mac), tras escribir en el temario: `bash ~/mnt/TCEE/main/scripts/autoria.sh firmar <ficheros>`;
-  ningún `git` de escritura en el temario desde el puente.
-- **Claude no reescribe la historia de git** (`rebase`, `commit --amend`, `reset` de lo ya guardado) **ni sube nada** (`push`): sube el
-  usuario con «Sincronizar».
-- Quién cambió qué se ve en la **Línea de tiempo** de VS Code (barra del Explorador, con el tema abierto) o en el botón **History** del
-  fichero en GitHub. El registro es fiable desde el 14/10/2026 (`main/AUTORIA.md`, apartado 1, con la excepción de las sesiones
-  simultáneas hasta la 0.58).
-
 ---
 
 ## 9. Cómo adaptar esta guía al encargo
 
 Todo lo anterior se aplica siempre; cambia el margen de intervención:
 
-- **Resolver las notas de un tema.** El §8 manda: plan, tandas seguidas, pasadas y la etiqueta `[Probable]`. La profundidad de cada respuesta, la del §2.
+- **Resolver las notas de un tema.** El §8 manda: plan, tandas que lanza el subagente de flujo, pasadas y la etiqueta `[Probable]`. La profundidad de cada respuesta, la del §2.
 - **Complementar un apartado.** Se añade lo que falta para alcanzar el §2 (debate, fundamento, evidencia, datos, conexiones), respetando el
   texto existente y su línea argumental, integrando lo nuevo en la prosa sin duplicar.
 - **Reescribir o redesarrollar.** Libertad de estructura y redacción, conservando todo el contenido valioso del original y elevándolo al
