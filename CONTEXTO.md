@@ -117,6 +117,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   `CuentaGitHub`, *device flow* de GitHub, sesión en el llavero, git la usa solo en lo que lanza la app). `APP.md` §11, 12, 15-17.
   **Ayudas de escritura en el editor de la app** (7/12/2026): las de VS Code (`ESCRITURA.md`) en el modo LaTeX y en los bloques de
   «Limpio», con el `escritura.js` del panel cargado tal cual y la hoja de atajos (⌘⌥K). `APP.md` §8.
+  **Pantalla Test en la app** (7/12/2026, de prueba): las reglas de `TEST.md` (cuatro tipos de prueba, corrección, progreso por
+  bloque, últimas pruebas, prueba con teclado y reloj, resultado y revisión); no guarda lo respondido. `APP.md` §18. Pendiente, a
+  petición del usuario y para más adelante: una pestaña de atajos en Ajustes para cambiarlos (`APP.md` §10).
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 

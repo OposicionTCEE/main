@@ -47,12 +47,13 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): admiten `require('./otro')` y, si quien los carga se los da, `fs` y `path` (Idiomas da a `idiomasPanel.js` un `fs` de solo lectura en memoria, §14). |
 | `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario: verlo y su enlace con iCloud (§11 y §13). |
 | `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes y, de prueba (sin guardar), el resto del gadget del panel (§12). |
+| `app/ui/js/test.js`, `app/ui/css/test.css` | Pantalla Test: el banco de preguntas, pruebas de los cuatro tipos con su corrección, tu progreso y la revisión; de prueba, sin guardar lo respondido (§18). |
 | `app/ui/js/idiomas.js`, `app/ui/css/idiomas.css` | Pantalla Idiomas: la academia de idiomas del panel (inicio, fichas, práctica, clases y biblioteca de textos), de prueba (§14). Sus partes: `idiomasPersonal.js` (subrayados y notas, Mi diccionario y el cajón del diccionario, Libreta, Ajustes), `idiomasVerbos.js` (Practica los verbos) e `idiomasExpresion.js` (Expresión escrita, oral y Examen). |
 | `app/ui/js/app.js` | Menú de secciones (plegable con ⌥S; recuerda la última dirección de cada sección; abajo, el punto de GitHub), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa (no con los Ajustes abiertos) y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
 | `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya (§16). |
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -381,7 +382,10 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   solo importa al final) ni las acciones del panel (con la libertad de la interfaz nueva hay que repensarlas). Los ajustes de la
   forma de trabajar con agentes irán en Ajustes › General, pero no se tocan hasta repensar de cero ese entorno.
 - **Lo que falta del traslado gráfico** (inventario del 7/12/2026, a petición del usuario; sin Relaciones, que va aparte):
-  - Pantalla **Test** entera (`TEST.md`): el banco, responder, los fallos por tema y repasarlos.
+  - ~~Pantalla Test entera~~ (hecha el 7/12/2026, de prueba: §18).
+  - **Pestaña de atajos en Ajustes** (pedida por el usuario el 7/12/2026, para más adelante): ver y cambiar los atajos de teclado
+    de la app. Antes hay que reunir en un solo sitio los atajos, hoy repartidos (`escritura.js`, `editor.js`, `app.js`,
+    `historial.js`, la envoltura), para que cada pantalla pregunte por el suyo y un cambio valga en todas.
   - Editor: **Revisar** (LaTeX y PDF lado a lado y sincronizados por SyncTeX, PDF fijo hasta *Actualizar*: `REVISAR.md`; hoy solo
     hay el PDF al lado, sin sincronizar), **compilar** (botón, progreso, errores con su línea y páginas del cuerpo; hoy «compílalo en
     VS Code»), ~~los atajos de escritura y la hoja de Atajos~~ (hechos el 7/12/2026: §8, «Ayudas de escritura»); el tiempo restante y
@@ -760,3 +764,33 @@ Code es un caos» (la Línea de tiempo lista cada guardado suelto: con la autor�
   `HISTORIAL.md`).
 - Coste: cada sesión abierta son dos `git show` del `main.tex` (se guardan mientras la app está abierta) y dos lecturas del LaTeX; en
   las de los dos, un `git blame`. La lista de un tema con 3.000 guardados son unos cientos de KB.
+
+## 18. Test (7/12/2026, de prueba)
+
+Pantalla `#test` (`js/test.js`, `css/test.css`), con las reglas de `TEST.md` (las mismas que la pestaña Test del panel):
+- **Inicio**: cuántas preguntas, de cuántos temas y exámenes; *Nueva prueba* con los cuatro tipos (*Por tema o bloque*, con los bloques
+  de `config/bloques.json` por grupo, que se marcan enteros o se despliegan para elegir temas sueltos con su título; solo las nunca
+  respondidas; como mucho N; *Simulacro* de un examen en su orden o mezclado, con tiempo límite de 1,2 minutos por pregunta por
+  defecto y corrección al final; *Repaso de falladas*: las de última respuesta errónea o en blanco, de cualquier sesión y Mac;
+  *Aleatoria*), la corrección (al momento o al final) y *Empezar: N preguntas*. A la derecha, *Tu progreso* (respondidas alguna vez,
+  % acertadas en el último intento y una barra por bloque) y *Últimas pruebas* (las de `progreso/test/*.json` de todos los Mac).
+- **Prueba**: arriba, fija, el título, *Pregunta i de n*, el reloj (o lo que queda, en rojo los cinco últimos minutos; al acabarse,
+  se corrige sola) y *Terminar* (avisa de lo que no contará o irá en blanco). El enunciado y las opciones en Charter, con las
+  fórmulas dibujadas (KaTeX, el del panel) y la imagen si la hay; con corrección al momento, *Comprobar* (o *Dejar en blanco*) enseña
+  la correcta, la justificación si el banco la tiene y el informe de cobertura (`main/analisis/cobertura.json`, si existe). A la
+  derecha, el mapa de preguntas (respondida, acertada, fallada, en blanco, la actual). Teclado: A–D o 1–4 marcan, Intro comprueba o
+  sigue (en la última, pregunta si se termina y, con otro Intro, termina), ← y → cambian de pregunta, Esc deja de preguntar.
+- **Resultado**: la nota sobre 10, puntos, aciertos, errores, en blanco y tiempo; *Nueva prueba* y *Repasar las falladas de esta
+  prueba*; una barra por bloque; la revisión pregunta a pregunta (todas, falladas y en blanco, acertadas), que se despliega con las
+  opciones, tu respuesta, la correcta, el examen de origen y un enlace al tema en el editor.
+- **De prueba**: no se escribe nada. Lo respondido no va a `progreso/test` (sigue en VS Code); las pruebas terminadas aquí salen en
+  *Últimas pruebas* con la etiqueta *de prueba* hasta cerrar la app, y quitar una de la lista no la borra del fichero. La prueba en
+  marcha y lo elegido en *Nueva prueba* sí se recuerdan en este Mac (`App.guardado`, claves `test` y `testRun`), para que ⌘R no la
+  corte. Al volver a la pantalla, el historial se vuelve a leer.
+- **Diferencias con el panel**: también dibuja las fórmulas escritas como `$…$` cuando dentro hay algo de fórmula (`\`, `^`, `_` o
+  `{`), que en el panel salían tal cual (un `$` suelto, como el del dólar, no se toca); el enlace del informe de cobertura abre el
+  tema, aún sin ir a la línea; y no hay efecto en el progreso del tema hasta que la app guarde.
+- Prueba: `node main/app/pruebas/ver_test.js <carpeta TCEE> <carpeta de capturas>`: el inicio con el historial de prueba, un bloque y
+  sus temas, una prueba de 3 con el teclado (A, 2, Intro, en blanco, terminar con Intro), el resultado y la revisión, repasar las
+  falladas sin comprobar ninguna (no cuenta), un simulacro del último examen con su tiempo que sigue tras recargar y cuenta las
+  vacías en blanco, y las fórmulas de un tema.

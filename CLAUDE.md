@@ -102,7 +102,8 @@ General: *Cuentas vinculadas* y *Acerca de*). Menú plegable (⌥S: queda solo e
 en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
 `app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`;
 el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.2: todo lo del panel salvo grabar, transcribir y corregir solo, con `main/extension/idiomas.js`,
-`idiomasTextos.js`, `media/i18n-idiomas.js` e `idiomasPanel.js` —este, con un `fs` de solo lectura en memoria— cargados tal cual; partes en `app/ui/js/idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; de prueba; `main/APP.md` §14) y el editor
+`idiomasTextos.js`, `media/i18n-idiomas.js` e `idiomasPanel.js` —este, con un `fs` de solo lectura en memoria— cargados tal cual; partes en `app/ui/js/idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; de prueba; `main/APP.md` §14), Test
+(`app/ui/js/test.js`, con las reglas de `TEST.md`; de prueba: no guarda lo respondido; §18) y el editor
 (pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo
 LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; nota por pasos y buscador de temas en `barra.js`; las ayudas de escritura de VS Code en `escritura.js`, con el del panel cargado tal cual
 y la hoja de atajos ⌘⌥K: `ESCRITURA.md`; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*

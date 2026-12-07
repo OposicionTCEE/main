@@ -19,7 +19,7 @@
     ['relaciones', 'Relaciones'],
   ];
   const NOMBRE = Object.fromEntries(SECCIONES);
-  const PENDIENTES = { test: 'los test siguen', relaciones: 'las relaciones entre temas siguen' };
+  const PENDIENTES = { relaciones: 'las relaciones entre temas siguen' };
   const trazo = (d) => `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const ICONOS = {
     temas: trazo('<path d="M3.5 20.5h17"/><rect x="5" y="6" width="3.4" height="14.5" rx=".7"/><rect x="9.6" y="3.5" width="3.4" height="17" rx=".7"/><path d="M14.6 7.3l3.1-.9 3.6 13.1-3.1.9z"/>'),
@@ -99,7 +99,7 @@
     }
     document.title = `${NOMBRE[seccion]} · TCEE`;
     document.body.classList.toggle('en-editor', seccion === 'editor');
-    const pantallas = { editor: window.PantallaEditor, calendario: window.PantallaCalendario, cante: window.PantallaCante, idiomas: window.PantallaIdiomas, temas: window.PantallaTemas };
+    const pantallas = { editor: window.PantallaEditor, calendario: window.PantallaCalendario, cante: window.PantallaCante, test: window.PantallaTest, idiomas: window.PantallaIdiomas, temas: window.PantallaTemas };
     if (pantallas[seccion]) {
       pantalla = pantallas[seccion];
       pantalla.mostrar(seccion === 'editor' ? editor : principal, params);

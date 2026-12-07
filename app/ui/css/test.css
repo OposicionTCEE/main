@@ -1,0 +1,246 @@
+/* TCEE · Test (main/APP.md §18). Inicio: la nueva prueba a la izquierda y, a la derecha, tu progreso por bloque y las últimas
+   pruebas. La prueba, como una hoja de examen: el enunciado y las opciones en Charter, grandes, con la letra en un círculo; el mapa
+   de preguntas a la derecha y la barra con el reloj arriba, fija. El resultado: la nota grande, el desglose por bloque y la revisión.
+   Verde acertada, rojo fallada, gris en blanco; el color de cada bloque, el de config/bloques.json. */
+
+:root { --ts-ok: #2f8f5f; --ts-ko: #c2412f; --ts-blanco: #a4a7ac; }
+@media (prefers-color-scheme: dark) { :root { --ts-ok: #4cc38a; --ts-ko: #ef6b5b; --ts-blanco: #6e7177; } }
+
+.ts { max-width: 1180px; }
+.ts .cabecera { flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 6px 18px; }
+.ts-sub { margin: 0; color: var(--gris); }
+.ts-aviso-prueba { margin: 10px 0 0; color: var(--gris); font-size: 12.5px; }
+.ts-nota-breve { margin: 8px 0 0; color: var(--tinta); font-size: 12.5px; }
+.ts h2 { margin: 0 0 12px; font: 600 15px var(--sans); }
+.ts-explica { margin: 8px 0 0; color: var(--gris); font-size: 12.5px; line-height: 1.45; }
+.ts-explica-en-linea { color: var(--gris); font-size: 12px; }
+.ts-cod { color: var(--gris); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ts-punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--b, var(--acento)); }
+
+/* botones */
+.ts-empezar button, .ts-botones button, .ts-nav button, .ts-confirma button, .ts-terminar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: none;
+  color: var(--tinta);
+  font: 13px var(--sans);
+  cursor: pointer;
+}
+.ts-empezar button:hover:not(:disabled), .ts-botones button:hover:not(:disabled), .ts-nav button:hover:not(:disabled),
+.ts-confirma button:hover, .ts-terminar:hover { background: var(--realce); }
+.ts button:disabled { color: var(--gris-claro); cursor: default; }
+.ts button.primario { border-color: transparent; background: var(--acento); color: #fff; }
+.ts button.primario:hover:not(:disabled) { background: var(--acento); filter: brightness(1.08); }
+.ts button.primario:disabled { background: var(--realce); color: var(--gris-claro); filter: none; }
+.ts button.grande { padding: 7px 20px; font-size: 14px; }
+.ts input[type="number"], .ts select {
+  padding: 2px 6px;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+}
+.ts input[type="number"] { width: 64px; font-variant-numeric: tabular-nums; }
+.ts select { max-width: 100%; }
+.ts input:focus-visible, .ts select:focus-visible { outline: none; border-color: var(--acento); }
+
+/* ---------------------------------------------------------------- inicio */
+.ts-columnas { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 52px; align-items: start; margin-top: 28px; }
+@media (max-width: 1040px) { .ts-columnas { grid-template-columns: minmax(0, 1fr); } }
+.ts-modos { flex-wrap: wrap; margin: 0 0 6px; }
+.ts-opciones { max-width: 640px; font-size: 13.5px; }
+.ts-grupo { margin: 16px 0 4px; color: var(--gris); font: 600 12px var(--sans); }
+.ts-bloques { margin: 6px 0 0; }
+.ts-bfila { display: flex; align-items: center; gap: 4px; min-height: 28px; }
+.ts-desplegar { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--gris); font-size: 11px; cursor: pointer; }
+.ts-desplegar:hover { background: var(--realce); color: var(--tinta); }
+.ts-bnombre { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.ts-bn { color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts-temas { display: grid; gap: 1px; margin: 2px 0 8px 26px; }
+.ts-temas label { display: grid; grid-template-columns: auto 50px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 2px 0; }
+.ts-ttitulo { overflow: hidden; color: var(--gris); font: 13.5px var(--serif); white-space: nowrap; text-overflow: ellipsis; }
+.ts-temas .ts-sin { opacity: 0.45; }
+.ts-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 16px 0 0; }
+.ts-fila label, .ts-corr label { display: inline-flex; align-items: center; gap: 6px; }
+.ts-corr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 16px 0 0; padding: 0; border: 0; }
+.ts-corr legend { float: left; margin-right: 4px; padding: 0; color: var(--gris); }
+.ts-campo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; }
+.ts-empezar { margin: 24px 0 0; }
+
+.ts-lado { display: grid; gap: 34px; }
+.ts-cifra { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.ts-cifra strong { font-variant-numeric: tabular-nums; }
+.ts-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 8px 0 0; color: var(--gris); font-size: 11.5px; }
+.ts-leyenda i { display: inline-block; width: 10px; height: 7px; margin-left: 6px; border-radius: 2px; background: var(--linea); }
+.ts-leyenda i:first-child { margin-left: 0; }
+.ts-leyenda i.ok { background: var(--ts-ok); }
+.ts-leyenda i.ko { background: var(--ts-ko); }
+.ts-ests { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ts-est { display: grid; grid-template-columns: minmax(0, 1fr) 80px 40px; gap: 10px; align-items: center; font-size: 12.5px; }
+.ts-est-n { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ts-est-p { color: var(--gris); text-align: right; font-variant-numeric: tabular-nums; }
+.ts-barra { display: flex; height: 6px; overflow: hidden; border-radius: 3px; background: var(--linea); }
+.ts-barra .ok { background: var(--ts-ok); }
+.ts-barra .ko { background: var(--ts-ko); }
+
+.ts-ses { margin: 0; padding: 0; list-style: none; }
+.ts-ses li { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto auto 20px; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--linea); font-size: 12.5px; }
+.ts-ses-fecha { color: var(--gris); }
+.ts-ses-titulo { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ts-ses-nota { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ts-ses-n { color: var(--gris); font-variant-numeric: tabular-nums; }
+.ts-quitar { padding: 0; border: 0; background: none; color: var(--gris-claro); font-size: 11px; cursor: pointer; }
+.ts-quitar:hover { color: var(--tinta); }
+.ts-etiqueta { margin-left: 4px; padding: 0 5px; border-radius: 4px; background: var(--realce); color: var(--gris); font-size: 11px; }
+
+/* ---------------------------------------------------------------- la prueba */
+.ts-run { max-width: 1120px; }
+.ts-barra-prueba {
+  position: sticky;
+  top: -22px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  background: var(--papel);
+  box-shadow: 0 1px 0 var(--linea);
+}
+.ts-titulo-prueba { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ts-titulo-prueba strong { overflow: hidden; font: 600 14px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
+.ts-titulo-prueba span { color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ts-reloj { margin-left: auto; color: var(--gris); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts-reloj.poco { color: var(--error); font-weight: 600; }
+.ts-confirma { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
+
+.ts-cuerpo { display: grid; grid-template-columns: minmax(0, 720px) 196px; gap: 56px; justify-content: space-between; align-items: start; margin-top: 30px; }
+@media (max-width: 980px) { .ts-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+.ts-pregunta:focus { outline: none; }
+.ts-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--gris); font-size: 12.5px; }
+.ts-origen { margin-left: auto; color: var(--gris); font-size: 12.5px; }
+.ts-enun { margin: 14px 0 0; color: var(--tinta); font: 19px/1.55 var(--serif); }
+.ts-enun .katex { font-size: 1.05em; }
+.ts-img { display: block; max-width: 100%; margin: 16px 0 0; border-radius: 6px; }
+.ts-sin-img { margin: 14px 0 0; font-size: 13px; }
+.ts-ops { display: grid; gap: 8px; margin: 22px 0 0; }
+.ts-op {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: none;
+  color: var(--tinta);
+  font: 16px/1.5 var(--serif);
+  text-align: left;
+  cursor: pointer;
+}
+button.ts-op:hover:not(:disabled) { background: var(--realce); }
+.ts-op:disabled { cursor: default; }
+.ts .ts-op:disabled { color: var(--tinta); }   /* ya comprobada: se lee igual (solo la que no es se apaga) */
+.ts-letra {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--linea);
+  border-radius: 50%;
+  color: var(--gris);
+  font: 600 12.5px var(--sans);
+}
+.ts-op-texto { padding-top: 1px; }
+.ts-op.marcada { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.ts-op.marcada .ts-letra { border-color: var(--acento); background: var(--acento); color: #fff; }
+.ts-op.correcta { border-color: var(--ts-ok); box-shadow: inset 0 0 0 1px var(--ts-ok); }
+.ts-op.correcta .ts-letra { border-color: var(--ts-ok); background: var(--ts-ok); color: #fff; }
+.ts-op.erronea { border-color: var(--ts-ko); box-shadow: inset 0 0 0 1px var(--ts-ko); }
+.ts-op.erronea .ts-letra { border-color: var(--ts-ko); background: var(--ts-ko); color: #fff; }
+.ts .ts-op.apagada { color: var(--gris); }
+.ts-veredicto { margin: 18px 0 0; font: 600 14px var(--sans); }
+.ts-veredicto.ok { color: var(--ts-ok); }
+.ts-veredicto.ko { color: var(--ts-ko); }
+.ts-veredicto.blanco { color: var(--gris); }
+.ts-just { margin: 10px 0 0; font: 15.5px/1.55 var(--serif); }
+.ts-cob { margin: 14px 0 0; padding: 10px 14px; border-left: 3px solid var(--linea); border-radius: 0 7px 7px 0; background: var(--realce); font-size: 13px; line-height: 1.45; }
+.ts-cob.ok { border-left-color: var(--ts-ok); }
+.ts-cob.medio { border-left-color: #d18f00; }
+.ts-cob.ko { border-left-color: var(--ts-ko); }
+.ts-cob p { margin: 0; }
+.ts-cob p + p { margin-top: 6px; }
+.ts-cob a, .ts-rev-det a { color: var(--acento); text-decoration: none; }
+.ts-cob a:hover, .ts-rev-det a:hover { text-decoration: underline; }
+.ts-propuesta { color: var(--gris); }
+.ts-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 0; }
+.ts-hueco { flex: 1; }
+.ts-teclas { margin: 12px 0 0; color: var(--gris-claro); font-size: 11.5px; }
+
+.ts-mapa { position: sticky; top: 64px; display: grid; grid-template-columns: repeat(auto-fill, 32px); gap: 6px; align-content: start; }
+.ts-mapa button {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: none;
+  color: var(--gris);
+  font: 12px var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ts-mapa button:hover { background: var(--realce); color: var(--tinta); }
+.ts-mapa button.resp { border-color: var(--acento); color: var(--tinta); }
+.ts-mapa button.ok { border-color: var(--ts-ok); background: var(--ts-ok); color: #fff; }
+.ts-mapa button.ko { border-color: var(--ts-ko); background: var(--ts-ko); color: #fff; }
+.ts-mapa button.blanco { background: var(--realce); color: var(--gris); }
+.ts-mapa button.actual { box-shadow: 0 0 0 2px var(--papel), 0 0 0 3.5px var(--tinta); }
+
+/* ---------------------------------------------------------------- resultado */
+.ts-nota { margin: 26px 0 0; padding-bottom: 26px; border-bottom: 1px solid var(--linea); }
+.ts-nota-cifra { display: flex; align-items: baseline; gap: 12px; margin: 0; }
+.ts-grande { font: 400 68px/1 var(--serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ts-sobre { color: var(--gris); font-size: 14px; }
+.ts-cifras { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ts-cifras li.ok { color: var(--ts-ok); }
+.ts-cifras li.ko { color: var(--ts-ko); }
+.ts-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.ts-porbloque, .ts-revision { max-width: 780px; margin-top: 32px; }
+.ts-porbloque .ts-est { grid-template-columns: minmax(0, 1fr) 160px 56px; }
+.ts-revision .segmentos { margin: 0 0 6px; }
+.ts-rev { margin: 6px 0 0; padding: 0; list-style: none; }
+.ts-rev-item { border-bottom: 1px solid var(--linea); }
+.ts-rev-cab {
+  display: grid;
+  grid-template-columns: 10px 26px 50px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tinta);
+  font: 13.5px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.ts-rev-cab:hover { background: var(--realce); }
+.ts-rev-marca { align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--ts-blanco); }
+.ts-rev-item.ok .ts-rev-marca { background: var(--ts-ok); }
+.ts-rev-item.ko .ts-rev-marca { background: var(--ts-ko); }
+.ts-rev-num { color: var(--gris); text-align: right; font-variant-numeric: tabular-nums; }
+.ts-rev-txt { overflow: hidden; font-family: var(--serif); white-space: nowrap; text-overflow: ellipsis; }
+.ts-rev-det { padding: 2px 4px 20px 56px; }
+.ts-rev-det .ts-enun { margin-top: 6px; font-size: 16.5px; }
+.ts-rev-det .ts-ops { margin-top: 14px; }
+.ts-rev-det .ts-op { cursor: default; font-size: 15px; }
+.ts-tuya { color: var(--gris); font: italic 12.5px var(--sans); }
+.ts-rev-det .ts-origen { margin: 12px 0 0; }
+@media (max-width: 720px) { .ts-rev-det { padding-left: 4px; } }

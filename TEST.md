@@ -8,6 +8,10 @@ Código:
 
 Mantener este documento y el código a la vez.
 
+**En la app TCEE** (desde el 7/12/2026): la pantalla Test (`app/ui/js/test.js`; `APP.md` §18) sigue estas mismas reglas, de prueba: lee
+el banco, el historial y la cobertura, pero lo respondido no se guarda todavía. Si cambia una regla de este documento, cambiarla
+también allí y en su prueba (`app/pruebas/ver_test.js`). Diferencia: la app dibuja también las fórmulas escritas como `$…$`.
+
 ## Datos
 
 | Qué | Dónde | Visibilidad |
