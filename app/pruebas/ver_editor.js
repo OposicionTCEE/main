@@ -245,7 +245,9 @@ const { crear } = require('./servidor');
         const busc = document.querySelector('.ed-buscador').getBoundingClientRect();
         return { derecha: Math.round(b.right - busc.right), notaIzq: nota.right <= busc.left, sinTemas: !document.querySelector('.ed-a-temas') };
       });
-      comprobar(herr.derecha < 20 && herr.notaIzq && herr.sinTemas, `la nota y el buscador, a la derecha (la nota a la izquierda del buscador) y sin «‹ Temas»: ${JSON.stringify(herr)}`);
+      // a la derecha, dejando sitio al botón ⚙ de los Ajustes (40 px)
+      const engrane = await p.evaluate(() => { const g = document.getElementById('boton-ajustes').getBoundingClientRect(); const b = document.querySelector('.ed-buscador').getBoundingClientRect(); return { libre: g.left >= b.right, alto: Math.round(g.top + g.height / 2) }; });
+      comprobar(herr.derecha < 60 && herr.notaIzq && herr.sinTemas && engrane.libre, `la nota y el buscador, a la derecha (la nota a la izquierda del buscador, el ⚙ a su derecha) y sin «‹ Temas»: ${JSON.stringify({ ...herr, ...engrane })}`);
       await p.keyboard.press('Meta+Shift+n');
       await p.waitForSelector('.ed-nota-texto');
       await p.keyboard.type(`Revisar esto en el ${tema.replace(/\./g, '')}`);

@@ -4,11 +4,15 @@
 //   /datos/<ruta>   → <TCEE>/<ruta>  (?hasta=N: los N primeros bytes; ?opcional=1: si no existe, 204 vacío; con Range, ese trozo)
 //   /lista/<ruta>   → [{nombre, carpeta, modificado, tamano}] de una carpeta de <TCEE>
 //   /audio/<fichero> → un audio del cante, de la carpeta TCEE_AUDIO (o <TCEE>/.cantes-audio), con peticiones de un trozo (Range)
-// Solo lectura, como la app.
+//   POST /git       → lo que la envoltura hace con git (clase GitMac de TCEE.swift; main/APP.md §15): {op, …} → {ok, …}, con el git de
+//                     verdad sobre la carpeta de prueba (preparar_git.js la prepara, con su «GitHub» en carpetas locales). «Sincronizar»
+//                     es una imitación del script (guarda, baja y sube, e informa igual), que solo toca esas carpetas.
+// Solo lectura, como la app (salvo POST /git, que imita Sincronizar en la carpeta de prueba).
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 
 const UI = path.join(__dirname, '..', 'ui');
 const AUDIO = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.opus': 'audio/ogg', '.ogg': 'audio/ogg', '.aac': 'audio/aac' };
@@ -33,6 +37,120 @@ function trozo(req, res, f, mime) {
   fs.closeSync(fd);
   res.writeHead(206, { 'Content-Type': mime, 'Content-Length': datos.length, 'Content-Range': `bytes ${ini}-${fin}/${total}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
   return res.end(datos);
+}
+
+// ---------------------------------------------------------------- git, como la envoltura (TCEE.swift, clase GitMac)
+const REPOS = ['main', 'temario', 'progreso', 'test', 'idiomas'];
+const CARPETA_TEMA = /^Ejercicio-[34]\/Parte-[AB]\/[34]\.[AB]\.[0-9]+$/;
+const MAIN_TEX = /^Ejercicio-[34]\/Parte-[AB]\/[34]\.[AB]\.[0-9]+\/main\.tex$/;
+const HUELLA = /^[0-9a-f]{7,40}$/;
+
+function entornoGit(raiz) {
+  const conf = path.join(path.dirname(raiz), 'gitconfig');
+  return { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', ...(fs.existsSync(conf) ? { GIT_CONFIG_GLOBAL: conf, GIT_CONFIG_NOSYSTEM: '1' } : {}) };
+}
+const ejecutar = (cwd, args, env) => new Promise((ok) => {
+  execFile('git', args, { cwd, env, maxBuffer: 256 << 20, encoding: 'utf8' }, (err, salida, error) => {
+    ok({ codigo: err ? (typeof err.code === 'number' ? err.code : 1) : 0, salida: salida || '', error: error || '' });
+  });
+});
+
+async function opGit(raiz, c) {
+  const env = entornoGit(raiz);
+  const en = (r) => path.join(raiz, r);
+  const esRepo = (r) => fs.existsSync(path.join(raiz, r, '.git'));
+  const limpio = (x) => x.salida.trim();
+  if (c.op === 'info') return { ok: true, version: 'prueba', raiz };
+  if (c.op === 'gitEstado') {
+    const repos = [];
+    for (const nombre of REPOS) {
+      const r = { nombre, existe: esRepo(nombre) };
+      if (r.existe) {
+        const st = await ejecutar(en(nombre), ['status', '--porcelain=v2', '--branch'], env);
+        let pendientes = 0;
+        for (const l of st.salida.split('\n')) {
+          if (l.startsWith('# branch.head ')) r.rama = l.slice(14);
+          else if (l.startsWith('# branch.oid ')) r.cabeza = l.slice(13);
+          else if (l.startsWith('# branch.upstream ')) r.arriba = l.slice(18);
+          else if (l.startsWith('# branch.ab ')) { const [a, b] = l.slice(12).split(' '); r.porSubir = Number(a.slice(1)) || 0; r.porBajar = Number(b.slice(1)) || 0; } else if (l && !l.startsWith('#')) pendientes++;
+        }
+        r.sinGuardar = pendientes;
+        if (st.codigo) r.error = st.error.trim();
+        r.url = limpio(await ejecutar(en(nombre), ['remote', 'get-url', 'origin'], env));
+        r.ultimo = Number(limpio(await ejecutar(en(nombre), ['log', '-1', '--format=%ct'], env))) || 0;
+      }
+      repos.push(r);
+    }
+    return { ok: true, repos, usuario: limpio(await ejecutar(raiz, ['config', '--global', 'user.name'], env)) };
+  }
+  if (c.op === 'gitRemoto') {
+    const repos = await Promise.all(REPOS.filter(esRepo).map(async (nombre) => {
+      const d = en(nombre);
+      const r = { nombre };
+      const rama = limpio(await ejecutar(d, ['rev-parse', '--abbrev-ref', 'HEAD'], env));
+      const lr = await ejecutar(d, ['ls-remote', 'origin', `refs/heads/${!rama || rama === 'HEAD' ? 'main' : rama}`], env);
+      if (lr.codigo) return { ...r, conectado: false, error: lr.error.trim() };
+      r.conectado = true;
+      const sha = lr.salida.split('\t')[0].trim();
+      const cabeza = limpio(await ejecutar(d, ['rev-parse', 'HEAD'], env));
+      const contar = async (rango) => Number(limpio(await ejecutar(d, ['rev-list', '--count', rango], env))) || 0;
+      r.remoto = sha;
+      if (!sha) { r.porBajar = false; r.porSubir = await contar('HEAD'); } else if (sha === cabeza) { r.porBajar = false; r.porSubir = 0; } else if (!(await ejecutar(d, ['merge-base', '--is-ancestor', sha, 'HEAD'], env)).codigo) {
+        r.porBajar = false;
+        r.porSubir = await contar(`${sha}..HEAD`);
+      } else {
+        r.porBajar = true;
+        r.porSubir = (await ejecutar(d, ['cat-file', '-e', `${sha}^{commit}`], env)).codigo ? -1 : await contar(`${sha}..HEAD`);
+      }
+      return r;
+    }));
+    return { ok: true, repos };
+  }
+  if (c.op === 'gitHistorial') {
+    if (!CARPETA_TEMA.test(c.carpeta || '')) return { ok: false, codigo: 'ruta', error: 'Carpeta de tema no válida.' };
+    const tope = Math.max(1, Math.min(5000, Number(c.max) || 2000));
+    const r = await ejecutar(en('temario'), ['-c', 'core.quotepath=false', 'log', '-n', String(tope), '--format=%x1e%H%x1f%an%x1f%ct%x1f%s', '--numstat', '--', c.carpeta], env);
+    return r.codigo ? { ok: false, codigo: 'git', error: r.error.trim() } : { ok: true, texto: r.salida };
+  }
+  if (c.op === 'gitVersion') {
+    if (!MAIN_TEX.test(c.ruta || '')) return { ok: false, codigo: 'ruta', error: 'Ruta de tema no válida.' };
+    if (!HUELLA.test(c.sha || '')) return { ok: false, codigo: 'sha', error: 'Guardado no válido.' };
+    const r = await ejecutar(en('temario'), ['show', `${c.sha}${c.padre ? '^' : ''}:${c.ruta}`], env);
+    return r.codigo ? { ok: true, texto: '', existe: false } : { ok: true, texto: r.salida, existe: true };
+  }
+  if (c.op === 'gitAutoria') {
+    if (!MAIN_TEX.test(c.ruta || '')) return { ok: false, codigo: 'ruta', error: 'Ruta de tema no válida.' };
+    if (!HUELLA.test(c.primero || '') || !HUELLA.test(c.ultimo || '')) return { ok: false, codigo: 'sha', error: 'Guardado no válido.' };
+    let r = await ejecutar(en('temario'), ['blame', '--incremental', `${c.primero}^..${c.ultimo}`, '--', c.ruta], env);
+    if (r.codigo) r = await ejecutar(en('temario'), ['blame', '--incremental', c.ultimo, '--', c.ruta], env);
+    return r.codigo ? { ok: false, codigo: 'git', error: r.error.trim() } : { ok: true, texto: r.salida };
+  }
+  if (c.op === 'gitSincronizar') {
+    // imitación de main/scripts/sincronizar_todo.sh, con el mismo informe
+    const fecha = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const subidos = [];
+    const actualizados = [];
+    for (const nombre of ['main', 'temario', 'progreso', 'test']) {
+      if (!esRepo(nombre)) continue;
+      const d = en(nombre);
+      if (limpio(await ejecutar(d, ['status', '--porcelain'], env))) {
+        await ejecutar(d, ['add', '-A'], env);
+        await ejecutar(d, ['commit', '-q', '-m', `Cambios del ${fecha}`], env);
+      }
+      const antes = limpio(await ejecutar(d, ['rev-parse', 'HEAD'], env));
+      await ejecutar(d, ['pull', '-q', '--rebase', 'origin', 'main'], env);
+      if (antes !== limpio(await ejecutar(d, ['rev-parse', 'HEAD'], env))) actualizados.push(nombre);
+      if (limpio(await ejecutar(d, ['log', '--oneline', '@{u}..HEAD'], env)) && !(await ejecutar(d, ['push', '-q'], env)).codigo) subidos.push(nombre);
+    }
+    if (esRepo('idiomas')) {
+      const antes = limpio(await ejecutar(en('idiomas'), ['rev-parse', 'HEAD'], env));
+      await ejecutar(en('idiomas'), ['pull', '-q', '--ff-only', 'origin', 'main'], env);
+      if (antes !== limpio(await ejecutar(en('idiomas'), ['rev-parse', 'HEAD'], env))) actualizados.push('idiomas');
+    }
+    const salida = `\nSincronización terminada (${fecha})\n  Subidos a GitHub:          ${subidos.join(' ') || 'nada'}\n  Actualizados desde GitHub: ${actualizados.join(' ') || 'nada'}\n`;
+    return { ok: true, codigo: 0, salida, error: '' };
+  }
+  return { ok: false, codigo: 'op', error: `La app no sabe hacer «${c.op}».` };
 }
 
 function dentro(base, rel) {
@@ -67,6 +185,17 @@ function crear(raizTCEE) {
         const lista = fs.readdirSync(d).filter((n) => !n.startsWith('.')).sort()
           .map((n) => { const st = fs.statSync(path.join(d, n)); return { nombre: n, carpeta: st.isDirectory(), modificado: Math.round(st.mtimeMs), tamano: st.size }; });
         return enviar(200, JSON.stringify(lista), 'application/json; charset=utf-8');
+      }
+      if (tipo === 'git' && req.method === 'POST') {
+        let cuerpo = '';
+        req.on('data', (x) => { cuerpo += x; });
+        req.on('end', () => {
+          let c = {};
+          try { c = JSON.parse(cuerpo || '{}'); } catch { /* vacío */ }
+          opGit(raiz, c).then((r) => enviar(200, JSON.stringify(r), 'application/json; charset=utf-8'))
+            .catch((e) => enviar(200, JSON.stringify({ ok: false, codigo: 'error', error: String(e) }), 'application/json; charset=utf-8'));
+        });
+        return undefined;
       }
       if (tipo === 'audio') {
         const carpeta = path.resolve(process.env.TCEE_AUDIO || path.join(raiz, '.cantes-audio'));

@@ -101,7 +101,6 @@ body.menu-oculto > .lateral { width: 0; border-right-color: transparent; }
 .lateral a .icono { flex: none; width: 17px; height: 17px; }
 .lateral a:hover { color: var(--tinta); }
 .lateral a[aria-current="page"] { background: var(--realce); color: var(--tinta); font-weight: 600; }
-.nota-lateral { margin: auto 0 0; padding: 0 10px; color: var(--gris-claro); font-size: 11.5px; line-height: 1.4; }
 body.sin-animar .lateral, body.sin-animar .ed-pestanas { transition: none; }
 @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
 

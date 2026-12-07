@@ -101,6 +101,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   (tribunal con la voz del Mac, exponer y leer, con sus tiempos) y el Examen por pasos con su informe; todo de prueba. Sin grabar
   ni corregir solo (la app no tiene micrófono ni LanguageTool ni el modelo local). El diccionario y los verbos usan
   `idiomasPanel.js` tal cual, con un `fs` de solo lectura en memoria (`APP.md` §14).
+  **App 0.4: GitHub, Ajustes e historial** (7/12/2026; el usuario lo pidió así: «una pestaña global de ajustes» con ⚙ arriba a la
+  derecha que reúna los ajustes sueltos y se abra en la sección a la vista; «el icono GitHub con nuestro usuario y un icono verde si
+  estamos conectados, y rojo si no»; y, junto a «LaTeX», un botón que despliegue el historial del tema, «porque ahora mismo en VS Code
+  es un caos»). Envoltura 0.4.0 (hay que reinstalar): git del Mac en la clase `GitMac`. Ventana de Ajustes (General con GitHub, Editor,
+  Calendario con el enlace de iCloud, Cante e Idiomas con su formulario); punto de GitHub abajo del menú, en tres colores, con
+  *Sincronizar*; historial por días y sesiones con lo que cambió dentro del tema (palabras, trozos nuevos y quitados, de quién en las
+  sesiones de los dos). `APP.md` §15-17.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -145,6 +152,11 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   cualquier base. Orden: primero lo visual, sin prestaciones reales, para ir viendo qué hace falta; el usuario descartó, por ahora,
   convertir antes las reglas en código en VS Code. Base: Swift, por ahora (el usuario lo decidió el 6/12/2026 tras ver la comparación
   con Electron, que había marcado antes de conocer la opción Swift; Electron queda como alternativa).
+- **GitHub en la app** (7/12/2026, `APP.md` §15): *Ver y sincronizar*: el botón ejecuta el mismo script que la tarea de VS Code
+  (es lo primero que la app escribe en la carpeta TCEE, y solo cuando se pulsa). **Tres colores**, no dos: verde (todo subido y bajado),
+  ámbar (cambios por subir o por bajar), rojo (GitHub no responde o no reconoce la sesión); se descartó «conectado / no conectado»
+  porque se vería verde con días de cambios sin subir. Icono neutro de rama, no el logotipo de GitHub. Historial agrupado por sesiones
+  (menos de 45 minutos entre guardados), no guardado a guardado como la Línea de tiempo de VS Code.
 - **Cabecera y preámbulo plegado** (19/10/2026): en las páginas numeradas (de la Introducción a la Conclusión), el título completo del
   `\title` sin «Tema X.Y.N --», en letra pequeña y una talla menos si no cabe en dos líneas (el usuario prefirió el título entero a la
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
@@ -157,6 +169,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   permiso del Calendario se pide, que se crea el calendario «TCEE» en iCloud, que se ven las citas y que el audio del cante suena.
   Comprobado por el usuario: la 0.2.0 compiló y todo funcionó («Todo perfecto»). La 0.3.0 se escribió también sin compilador:
   comprobar en el registro que compila y, en el Mac, la lista de calendarios, ⌥S y el panel de abrir de *Adjuntar audio*.
+  La 0.4.0 (git: estado, GitHub, historial, *Sincronizar*; *TCEE › Ajustes…*) también sin compilador: comprobar en el registro que
+  compila y, en el Mac, que el punto de GitHub sale con color (si sale en rojo «GitHub no te reconoce», la sesión de GitHub no está en el
+  llavero fuera de VS Code: `APP.md` §15), que *Sincronizar* da el mismo informe que la tarea y que el historial de un tema se abre.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

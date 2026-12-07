@@ -457,6 +457,11 @@ window.PantallaIdiomas = (() => {
       }
     }
     if (valida(params.get('l')) && lenguas().includes(params.get('l'))) st.lengua = params.get('l');
+    if (params.get('vista') === 'ajustes') {   // los ajustes están ahora en la ventana de Ajustes (ajustes.js)
+      params = new URLSearchParams();
+      history.replaceState(null, '', dir());
+      setTimeout(() => window.Ajustes.abrir('idiomas'), 0);
+    }
     const v = params.get('vista'), fid = params.get('ficha'), cid = params.get('clase');
     pararVoz();
     partes();
@@ -508,7 +513,7 @@ window.PantallaIdiomas = (() => {
     return {
       esc, ui, enL, idiomaUI, lengua, lenguas, perfil, nomL, nivelDecl, NIVELES, L, loc, PR, hayPrueba, guardado, st, recordar,
       B: () => B, M: () => M, principal: () => principal, vista: () => vista, sesion: () => S, fichaAbierta: () => fichaAbierta,
-      marco, bandaPrueba, ponerBandaPrueba, avisar, enVSCode, dir, ir, conservarScroll, refrescar,
+      marco, bandaPrueba, ponerBandaPrueba, avisar, enVSCode, dir, ir, conservarScroll, refrescar, cambiarPerfil, aLaVista, cambiarModoUI,
       fechaCorta, fechaLarga, reloj, palabras, nPal, normal, btnEs, ocultaEs, sigEs,
       vozDisponible, decir, pararVoz, LECTOR, selectorVelocidad, parrafosHtml,
       cuerpoFicha, ficha, materiasDe, leerPaquete, jsonOpcional, enParalelo, regs, sesiones, textosHechos, anotaciones, miDicc, statsVerbos,
@@ -543,8 +548,7 @@ window.PantallaIdiomas = (() => {
         <div class="idi-cab-tit"><h1>${esc(nomL(l))}</h1></div>
         <div class="segmentos idi-lenguas" role="group" aria-label="${esc(ui('IDIOMA:').replace(/:$/, ''))}">${lenguas().map((k) => `<button type="button" data-lengua="${k}" aria-pressed="${k === l}">${esc(nomL(k))}</button>`).join('')}</div>
         <div class="idi-perfil" title="${esc(ui('Perfil'))}"><span class="idi-avatar">${esc((P.nombre || '?').trim().charAt(0).toUpperCase())}</span>
-          <span><b>${esc(P.nombre || '')}</b><small>${lenguas().map((k) => `${esc(nomL(k))} ${esc(nivelDecl(k))}`).join(' · ')}</small></span>
-          <a class="idi-ajustes" href="${dir({ vista: 'ajustes' })}" title="${esc(ui('Ajustes'))}" aria-label="${esc(ui('Ajustes'))}">⚙</a></div>
+          <span><b>${esc(P.nombre || '')}</b><small>${lenguas().map((k) => `${esc(nomL(k))} ${esc(nivelDecl(k))}`).join(' · ')}</small></span></div>
       </header>
       ${bandaPrueba()}
       ${compromisosHtml()}
@@ -1546,6 +1550,33 @@ window.PantallaIdiomas = (() => {
     if (cambiaUI) { cambiarModoUI(); return; }
     refrescar();
   }
+  /** Otro perfil (Ajustes › Idiomas): se lee de nuevo y los cambios de prueba del anterior se olvidan. Si Idiomas está a la vista, al inicio */
+  async function cambiarPerfil(dirPerfil) {
+    guardado().poner('idiomasPerfil', dirPerfil);
+    PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear();
+    PR.anotaciones = null; PR.miDicc = null; PR.verbos = {}; PR.escritos.clear();
+    for (const x of EXT || []) if (x.deshacer) x.deshacer();
+    B = null; cargando = null; paquetes.clear(); fichas.clear(); K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 }; BIB = null;
+    olvidarMotor();
+    await asegurarBase();
+    if (aLaVista()) ir({});
+  }
+  /** ¿Está Idiomas en pantalla? (sus ajustes se pueden cambiar desde otra sección) */
+  const aLaVista = () => !!(principal && principal.querySelector('.idi') && location.hash.startsWith('#idiomas'));
+
+  /** Ajustes › Idiomas: lee el perfil si aún no se ha abierto Idiomas y le pasa el recuadro a la parte personal (idiomasPersonal.js) */
+  async function pintarAjustes(cont) {
+    cont.innerHTML = `<p class="aj-nota">${esc(ui('Leyendo tus idiomas…'))}</p>`;
+    const r = await asegurarBase();
+    if (!cont.isConnected) return;
+    if (r.error) {
+      cont.innerHTML = `<p class="aj-aviso">${esc(r.error === 'perfil' ? 'Aún no tienes perfil de idiomas: créalo en VS Code (Panel Oposición › Idiomas).' : `No he podido leer tus idiomas: ${r.mensaje}`)}</p>`;
+      return;
+    }
+    partes();
+    parte('personal').pintarAjustesEn(cont);
+  }
+
   /** Vuelve a pintar la vista actual con los datos de ahora */
   function refrescar() {
     const ext = (EXT || []).find((x) => x.vistas && x.vistas[vista]);
@@ -1658,17 +1689,6 @@ window.PantallaIdiomas = (() => {
     principal.addEventListener('change', (ev) => {
       if (!principal.querySelector('.idi')) return;
       const t = ev.target;
-      if (t.matches('[data-perfil]')) {
-        guardado().poner('idiomasPerfil', t.value);
-        // otro perfil: se lee de nuevo y los cambios de prueba del anterior se olvidan
-        PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear();
-        PR.anotaciones = null; PR.miDicc = null; PR.verbos = {}; PR.escritos.clear();
-        for (const x of EXT || []) if (x.deshacer) x.deshacer();
-        B = null; cargando = null; paquetes.clear(); fichas.clear(); K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 }; BIB = null;
-        olvidarMotor();
-        ir({ vista: 'ajustes' });
-        return;
-      }
       for (const x of EXT || []) if (x.cambio && x.cambio(ev, t)) return;
       if (t.matches('[data-f]')) { st.bib = { ...st.bib, [t.dataset.f]: t.value }; recordar(); pintarListaBib(); return; }
       if (t.matches('[data-vel]')) { LECTOR.velocidad = Number(t.value) || 1; guardado().poner('idiomasVelocidadVoz', LECTOR.velocidad); if (LECTOR.activo) { LECTOR.pausa(); LECTOR.play(); } }
@@ -1763,6 +1783,10 @@ window.PantallaIdiomas = (() => {
 
   // Al salir de la sección se para lo que suene
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#idiomas')) { AUDK.pause(); pararVoz(); clearInterval(tic); } });
+
+  window.Ajustes.registrar('idiomas', { titulo: 'Idiomas', orden: 4, pintar: (cont) => {
+    pintarAjustes(cont).catch((e) => { cont.innerHTML = `<p class="aj-aviso">No he podido leer tus idiomas: ${esc(e.message || e)}</p>`; });
+  } });
 
   return { mostrar, tecla };
 })();

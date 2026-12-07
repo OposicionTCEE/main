@@ -205,14 +205,16 @@ const { crear } = require('./servidor');
       comprobar((esc.voz || esc.aviso) && !esc.texto, `escucha sin ver el texto: ${JSON.stringify(esc)}`);
       await foto('idiomas-escucha');
 
-      // ⚙ → Ajustes: interfaz en castellano, de prueba
+      // ⚙ (la ventana de Ajustes, pestaña Idiomas): interfaz en castellano, de prueba
       await p.goto(`${base}#idiomas?l=fr`);
       await p.waitForSelector('.idi-cartas');
-      await p.click('a.idi-ajustes');
-      await p.waitForSelector('[data-aj-fichas="es"]');
+      await p.click('#boton-ajustes');
+      await p.waitForSelector('.aj-idiomas [data-aj-fichas="es"]', { timeout: 30000 });
       await p.click('[data-aj-fichas="es"]');
       await p.click('[data-aj="guardar"]');
       await p.waitForFunction(() => document.querySelector('.idi-cab h1') && document.querySelector('.idi-cab h1').textContent === 'Francés', null, { timeout: 30000 });
+      comprobar(await p.evaluate(() => /guardados/.test((document.querySelector('.idi-aj-hecho') || {}).textContent || '')), 'Ajustes › Idiomas dice que se ha guardado');
+      await p.keyboard.press('Escape');
       comprobar(await p.evaluate(() => document.querySelector('[data-sesion="gramatica"] b').textContent.startsWith('Gramática')), 'con «Interfaz en castellano», todo en castellano');
       await foto('idiomas-es');
     }

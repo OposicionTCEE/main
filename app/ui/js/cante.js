@@ -6,6 +6,7 @@
 // Mismas reglas que el panel (main/CANTE.md §5-8): duración real = exposición menos lo descartado; párrafos de un minuto, del
 // mismo tipo y de la misma voz; lo guardado (🔒) enseña solo la exposición. Las fichas son progreso/cantes/<id>.json y el audio
 // lo sirve la envoltura desde la carpeta de audios del cante (tcee://tcee/audio/<fichero>). Dirección: #cante?id=<id>
+// Ajustes › Cante: la velocidad al escuchar y el tiempo objetivo de un cante nuevo (los mismos que se recuerdan al usarlos).
 'use strict';
 window.PantallaCante = (() => {
   const { esc } = window.LatexHTML;
@@ -1123,6 +1124,38 @@ window.PantallaCante = (() => {
 
   // Al salir de la sección el audio se para (no se oye nada sin ver de dónde sale); la grabación de muestra sigue su reloj
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#cante')) AUD.pause(); });
+
+  // ---------------------------------------------------------------- Ajustes › Cante
+  function pintarAjustes(cont) {
+    const { grupo, fila, segmentos, esc: e } = window.Ajustes.piezas;
+    const vel = guardado().leer('canteVelocidad', 1) || 1;
+    const obj = guardado().leer('canteNuevo', {}).objetivo;
+    cont.innerHTML = grupo('Escuchar', [
+      fila('Velocidad', 'La de los audios de los cantes. También se cambia al escuchar uno.',
+        segmentos('data-aj-vel', VELOCIDADES.map((v) => [v, `${String(v).replace('.', ',')}×`]), vel, 'Velocidad al escuchar')),
+    ]) + grupo('Cante nuevo', [
+      fila('Tiempo objetivo', 'El que se propone al empezar un cante; se puede cambiar en cada uno.',
+        `<input type="number" class="aj-numero" data-aj-objetivo min="0" max="240" step="1" value="${e(obj != null ? obj : 30)}" aria-label="Tiempo objetivo en minutos"><span class="aj-unidad">min</span>`),
+    ], 'En la app, el Cante aún es de prueba: lo que se graba o cambia aquí no se guarda. Grabar y transcribir de verdad siguen en VS Code.');
+    cont.addEventListener('click', (ev) => {
+      const b = ev.target.closest && ev.target.closest('[data-aj-vel]');
+      if (!b) return;
+      const v = Number(b.dataset.ajVel) || 1;
+      guardado().poner('canteVelocidad', v);
+      AUD.playbackRate = v;
+      if (principal) for (const x of principal.querySelectorAll('[data-vel]')) x.setAttribute('aria-pressed', String(Number(x.dataset.vel) === v));
+      window.Ajustes.repintar('cante');
+    });
+    cont.addEventListener('change', (ev) => {
+      if (!ev.target.matches('[data-aj-objetivo]')) return;
+      const n = Math.max(0, Math.min(240, Math.round(Number(ev.target.value) || 0)));
+      ev.target.value = n;
+      guardado().poner('canteNuevo', { ...guardado().leer('canteNuevo', {}), objetivo: n });
+      const campo = principal && principal.querySelector('#c-obj');
+      if (campo) campo.value = n;
+    });
+  }
+  window.Ajustes.registrar('cante', { titulo: 'Cante', orden: 3, pintar: pintarAjustes });
 
   return { mostrar, tecla };
 })();

@@ -1,7 +1,7 @@
 // Capturas de la pantalla Calendario (claro y oscuro) con los calendarios reales y comprobaciones de uso: rejilla del mes, temas de
 // cada día (solo códigos: los títulos, a la derecha), semana en curso, cambiar de mes, elegir un día y abrir un tema en el editor.
 // Y el enlace con iCloud con una envoltura simulada (fuera de la app no la hay): permiso, publicar el plan y ver las citas; y sus
-// ajustes (v0.3): qué calendarios se ven, no ver las citas y no publicar el plan.
+// ajustes (v0.3; desde la 0.4, en la ventana de Ajustes, pestaña Calendario): qué calendarios se ven, no ver las citas y no publicar el plan.
 // Uso: node main/app/pruebas/ver_calendario.js <carpeta TCEE> <carpeta de salida> [AAAA-MM]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -138,7 +138,7 @@ const { crear } = require('./servidor');
     if (!(await p.$(`.cal-dia.elegido[data-dia="${dia}"]`))) await p.click(`.cal-dia[data-dia="${dia}"]`);
     await p.waitForSelector('.cal-dia-citas li');
     await p.click('[data-icloud="ajustesEnlace"]');
-    await p.waitForSelector('.cal-icloud-ajustes [data-icloud-cal]');
+    await p.waitForSelector('.aj-calendario [data-icloud-cal]');
     const aj = await p.evaluate(() => ({ cuentas: [...document.querySelectorAll('.cal-icloud-cuenta legend')].map((x) => x.textContent),
       cals: [...document.querySelectorAll('[data-icloud-cal]')].map((x) => x.dataset.icloudCal), marcados: document.querySelectorAll('[data-icloud-cal]:checked').length }));
     await p.screenshot({ path: path.join(salida, 'calendario-icloud-ajustes.png') });
@@ -148,7 +148,7 @@ const { crear } = require('./servidor');
     await p.waitForTimeout(300);
     let quedan = await citasDia();
     comprobar(quedan.length === 1 && /Cumpleaños/.test(quedan[0]), `quitar «Personal» quita sus citas: ${JSON.stringify(quedan)}`);
-    comprobar(await p.evaluate(() => !!document.querySelector('.cal-icloud-ajustes') && document.activeElement && document.activeElement.dataset.icloudCal === 'p1'), 'los ajustes siguen abiertos y con el foco en la casilla');
+    comprobar(await p.evaluate(() => !!document.querySelector('.aj-calendario') && document.activeElement && document.activeElement.dataset.icloudCal === 'p1'), 'los ajustes siguen abiertos y con el foco en la casilla');
     await p.click('[data-icloud="todos"]');
     await p.waitForTimeout(300);
     comprobar((await citasDia()).length === 2, 'Todos vuelve a enseñar todas las citas');
@@ -166,9 +166,11 @@ const { crear } = require('./servidor');
     await p.click('[data-icloud-opcion="publicar"]');
     await p.waitForFunction(() => window.__icloud.publicados.length === 2, null, { timeout: 30000 });
     // dejar de enlazar (en los ajustes)
-    if (!(await p.$('.cal-icloud-ajustes'))) await p.click('[data-icloud="ajustesEnlace"]');
-    await p.click('[data-icloud="desenlazar"]');
+    if (!(await p.$('.aj-calendario'))) await p.click('[data-icloud="ajustesEnlace"]');
+    await p.click('.aj-calendario [data-icloud="desenlazar"]');
     await p.waitForSelector('.cal-icloud-dejado');
+    comprobar(await p.evaluate(() => !!document.querySelector('.aj-calendario [data-icloud="si"]')), 'en los Ajustes, otra vez «Enlazar»');
+    await p.keyboard.press('Escape');
     comprobar(await p.evaluate(() => !document.querySelector('.cal-cita')), 'al dejar de enlazar, las citas se van');
     await ctx.close();
   }

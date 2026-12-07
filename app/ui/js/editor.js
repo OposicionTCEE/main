@@ -2,6 +2,7 @@
 // notas al pie en el margen) o en «LaTeX» (el main.tex entero, editable de corrido como en VS Code: latexcm.js).
 // Fase visual: se puede probar a escribir, pero no se guarda nada (la app solo lee la carpeta TCEE). Lo cambiado vive en memoria
 // mientras la app está abierta, también si se cierra la pestaña del tema y se vuelve a abrir.
+// Junto a «Limpio · LaTeX», el historial del tema (historial.js, ⌘Y). Sus ajustes (modo y PDF al abrir), en Ajustes › Editor.
 'use strict';
 window.PantallaEditor = (() => {
   const { esc, NOTAS } = window.LatexHTML;
@@ -16,7 +17,10 @@ window.PantallaEditor = (() => {
   let pestanas = [];               // códigos de los temas abiertos, en orden
   let activa = null;               // el que está a la vista
   const estados = new Map();       // código → estado del tema; sigue aquí al cerrar su pestaña (los cambios de prueba no se pierden)
-  let modoPreferido = 'limpio';    // el último elegido: con él se abren los temas nuevos
+  const guardado = () => (window.App && window.App.guardado) || { leer: (k, d) => d, poner() {} };
+  // con qué modo se abren los temas nuevos (Ajustes › Editor): uno fijo o el último elegido (recordado entre aperturas)
+  const ajusteModo = () => { const v = guardado().leer('editorModo', 'ultimo'); return v === 'limpio' || v === 'latex' ? v : 'ultimo'; };
+  let modoPreferido = ajusteModo() === 'ultimo' ? (guardado().leer('editorUltimoModo', 'limpio') === 'latex' ? 'latex' : 'limpio') : ajusteModo();
   let notasInfo = null;
   let katex = null;
   let codemirror = null;
@@ -65,7 +69,8 @@ window.PantallaEditor = (() => {
   function estado(codigo) {
     let e = estados.get(codigo);
     if (!e) {
-      e = { codigo, tema: null, datos: null, doc: null, original: null, modo: modoPreferido, pdf: false, editando: null, pagina: null,
+      e = { codigo, tema: null, datos: null, doc: null, original: null, modo: ajusteModo() === 'ultimo' ? modoPreferido : ajusteModo(),
+        pdf: !!guardado().leer('editorPdf', false), editando: null, pagina: null,
         cm: null, reloj: null, abriendo: null, sucio: false, hojaVieja: false, hojaPintada: false, titulos: [], titulosI: [],
         firmaIndice: '', firmaLeyenda: '', aviso: null };
       estados.set(codigo, e);
@@ -107,7 +112,7 @@ window.PantallaEditor = (() => {
 
   function activar(codigo) {
     const previa = activa && estados.get(activa);
-    if (previa && previa.codigo !== codigo) soltar(previa);
+    if (previa && previa.codigo !== codigo) { soltar(previa); window.HistorialTema.soltar(previa.pagina); }
     activa = codigo;
     raiz.querySelector('.ed-vacio').hidden = true;
     const e = estado(codigo);
@@ -139,7 +144,7 @@ window.PantallaEditor = (() => {
       e.aviso = null;
       if (e.cm) { e.cm.destruir(); e.cm = null; }
       if (e.obs) { e.obs.disconnect(); e.obs = null; }
-      if (e.pagina) { e.pagina.remove(); e.pagina = null; }
+      if (e.pagina) { window.HistorialTema.cerrarTodo(e.pagina); e.pagina.remove(); e.pagina = null; }
       e.hojaPintada = false;
       e.firmaIndice = '';
       e.firmaLeyenda = '';
@@ -216,6 +221,7 @@ window.PantallaEditor = (() => {
         <header class="ed-barra">
           <div class="segmentos ed-modos" role="radiogroup" aria-label="Cómo se ve el tema">${MODOS.map(([v, t], k) =>
     `<button type="button" role="radio" data-modo="${v}" aria-checked="${v === e.modo}" title="⌘${k + 1}">${t}</button>`).join('')}</div>
+          ${window.HistorialTema.boton()}
           <p class="ed-estado" aria-live="polite"></p>
           <div class="ed-acciones">
             <button type="button" class="ed-boton" data-accion="pdf" aria-pressed="${e.pdf}" title="⌥⌘E">PDF</button>
@@ -407,8 +413,11 @@ window.PantallaEditor = (() => {
   }
 
   function cambiarModo(e, m) {
-    if (!e || m === e.modo) return;
+    if (!e) return;
+    if (window.HistorialTema.abierto(e.pagina)) window.HistorialTema.cerrarTodo(e.pagina);   // a ver el tema, en ese modo
+    if (m === e.modo) return;
     modoPreferido = m;
+    guardado().poner('editorUltimoModo', m);
     if (e.editando != null) terminar(e);
     let ancla = null;
     let pos = null;
@@ -619,10 +628,17 @@ window.PantallaEditor = (() => {
   }
 
   function accion(e, nombre) {
+    if (nombre === 'historial') { if (e.tema) window.HistorialTema.alternar(contextoHistorial(e)); return; }
     if (!e.doc) return;
     if (nombre === 'pdf') alternarPdf(e);
     else if (nombre === 'compilar') avisar(e, 'Compilar llegará cuando el editor pueda guardar. De momento, compila en VS Code.');
     else if (nombre === 'claude') avisar(e, 'Encargarle las notas a Claude desde aquí llegará más adelante. De momento, en VS Code.');
+  }
+
+  /** Lo que el historial necesita del tema abierto */
+  function contextoHistorial(e) {
+    return { pagina: e.pagina, codigo: e.codigo, carpeta: e.tema.ruta.replace(/^temario\//, ''),
+      base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, notas: notasInfo };
   }
 
   function deshacerTodo(e) {
@@ -775,7 +791,7 @@ window.PantallaEditor = (() => {
 
   function clic(ev) {
     const t = ev.target;
-    if (!t.closest) return;
+    if (!t.closest || t.closest('.hd, .hd-lista')) return;   // el historial se ocupa de lo suyo
     const x = t.closest('.ed-p-cerrar');
     if (x) { cerrar(x.closest('.ed-pestana').dataset.codigo); return; }
     const pest = t.closest('.ed-pestana');
@@ -809,7 +825,7 @@ window.PantallaEditor = (() => {
 
   function teclaLocal(ev) {
     const t = ev.target;
-    if (!t.closest) return;
+    if (!t.closest || t.closest('.hd, .hd-lista')) return;
     const pest = t.closest('.ed-pestana');
     if (pest) {
       const k = pestanas.indexOf(pest.dataset.codigo);
@@ -841,6 +857,8 @@ window.PantallaEditor = (() => {
     if (cmd && !ev.altKey && ev.shiftKey && (ev.key === 'n' || ev.key === 'N')) { barra.nota(); return true; }
     const e = estados.get(activa);
     if (!e) return false;
+    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'y' || ev.key === 'Y')) { accion(e, 'historial'); return true; }
+    if (window.HistorialTema.tecla(ev, e.pagina)) return true;
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === '1' || ev.key === '2')) { cambiarModo(e, MODOS[Number(ev.key) - 1][0]); return true; }
     if (cmd && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(e); return true; }
     // de un tema abierto al siguiente: ⌘⌥→ y ⌘⌥← (⌃Tab es el carrusel de secciones, app.js)
@@ -856,6 +874,30 @@ window.PantallaEditor = (() => {
 
   /** Para el carrusel de secciones: el tema a la vista y cuántos hay abiertos */
   function resumen() { return { activa, n: pestanas.length }; }
+
+  // ------------------------------------------------------------------ Ajustes › Editor
+  function pintarAjustes(cont) {
+    const { grupo, fila, segmentos, interruptor } = window.Ajustes.piezas;
+    cont.innerHTML = grupo('Al abrir un tema', [
+      fila('Modo', 'Cómo se ve un tema al abrirlo. Dentro de él se cambia con ⌘1 y ⌘2.',
+        segmentos('data-aj-modo', [['limpio', 'Limpio'], ['latex', 'LaTeX'], ['ultimo', 'El último usado']], ajusteModo(), 'Modo al abrir un tema')),
+      fila('PDF al lado', 'Abrir los temas con su PDF a la derecha (⌥⌘E lo enseña u oculta).', interruptor('data-aj-pdf', !!guardado().leer('editorPdf', false), 'PDF al lado')),
+    ], 'Valen para los temas que abras a partir de ahora; los que ya están abiertos siguen como están.')
+      + grupo('Historial', [
+        fila('Historial del tema', 'El botón de la rama, junto a «Limpio · LaTeX» (⌘Y): los guardados del tema por días y sesiones, y qué cambió en cada una.', ''),
+      ]);
+    cont.addEventListener('click', (ev) => {
+      const b = ev.target.closest && ev.target.closest('[data-aj-modo]');
+      if (!b) return;
+      guardado().poner('editorModo', b.dataset.ajModo);
+      if (b.dataset.ajModo !== 'ultimo') modoPreferido = b.dataset.ajModo;
+      window.Ajustes.repintar('editor');
+    });
+    cont.addEventListener('change', (ev) => {
+      if (ev.target.matches('[data-aj-pdf]')) guardado().poner('editorPdf', ev.target.checked);
+    });
+  }
+  window.Ajustes.registrar('editor', { titulo: 'Editor', orden: 1, pintar: pintarAjustes });
 
   return { mostrar, tecla, resumen };
 })();

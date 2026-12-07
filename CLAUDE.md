@@ -91,9 +91,13 @@ Historia del proyecto, decisiones tomadas y tareas pendientes: `main/CONTEXTO.md
 App propia que sustituirá a VS Code y al panel (decisión del 6/12/2026): pantallas web sin compilación en `main/app/ui/`, que la app lee de
 la carpeta cada vez que se abre (⌘R recarga), dentro de una envoltura nativa de macOS en Swift (`main/app/mac/TCEE.swift`, AppKit + WKWebView).
 Base: Swift, por ahora (decisión provisional del usuario, 6/12/2026); Electron queda como alternativa (`main/CONTEXTO.md`).
-De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code; lo único que escribe, si el usuario lo enlaza, es su
-calendario «TCEE» de iCloud (puente página → Swift con EventKit, `app/ui/js/nativo.js`; `main/APP.md` §13). Menú plegable (⌥S:
-queda solo el botón del menú) y carrusel de ⌃Tab en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
+De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS Code; lo único que escribe: si el usuario lo enlaza, su
+calendario «TCEE» de iCloud (puente página → Swift con EventKit, `app/ui/js/nativo.js`; `main/APP.md` §13), y, desde la 0.4 y solo cuando
+el usuario pulsa *Sincronizar*, lo mismo que la tarea de VS Code (`scripts/sincronizar_todo.sh`). La envoltura usa el git del Mac (clase
+`GitMac`): estado de los cinco repositorios en tres colores abajo del menú (`github.js`, §15) e historial de cada tema en el editor, por
+días y sesiones, con lo cambiado dentro del tema (`historial.js`, §17). Ajustes de todas las secciones en una ventana (⚙ arriba a la
+derecha, ⌘,; `ajustes.js`, §16: cada sección registra su pestaña). Menú plegable (⌥S: queda solo el botón del menú) y carrusel de ⌃Tab
+en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
 `app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`;
 el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.2: todo lo del panel salvo grabar, transcribir y corregir solo, con `main/extension/idiomas.js`,
 `idiomasTextos.js`, `media/i18n-idiomas.js` e `idiomasPanel.js` —este, con un `fs` de solo lectura en memoria— cargados tal cual; partes en `app/ui/js/idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; de prueba; `main/APP.md` §14) y el editor
@@ -101,7 +105,7 @@ el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.
 LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; nota por pasos y buscador de temas en `barra.js`; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
 Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
-Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`) y siguientes pasos: `main/APP.md`.
+Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`; git de prueba con `preparar_git.js` y `ver_github.js`) y siguientes pasos: `main/APP.md`.
 
 ## Relaciones entre temas
 `main/analisis/desarrollos.json` indica, para cada tema, qué modelos se DESARROLLAN matemáticamente y en qué epígrafes

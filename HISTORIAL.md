@@ -11,7 +11,16 @@ Esas fotos no se borran nunca: puedes volver a cualquier versión anterior de cu
 
 ## 1. Ver el historial
 
-### En VS Code (lo más cómodo)
+### En la app TCEE (desde la 0.4)
+1. Abre el tema en el editor.
+2. Pulsa el botón de la rama, junto a *Limpio · LaTeX* (o ⌘Y): salen los guardados del tema por días y por sesiones de trabajo,
+   con quién los hizo (tú o Claude) y en qué apartados.
+3. Pulsa una sesión: el tema se ve con lo que cambió en ella (lo nuevo en verde, lo quitado tachado en rojo). *Tema entero* lo enseña
+   todo y *Cómo quedó*, el tema al acabar la sesión. Con ‹ › (o ← →) pasas a la anterior o a la siguiente.
+4. Para recuperar un trozo, cópialo desde ahí. Volver a una versión entera desde la app llegará cuando la app pueda guardar; mientras,
+   pídeselo a Claude (apartado 2).
+
+### En VS Code
 1. Abre el `main.tex` del tema.
 2. En la barra izquierda, **Explorador** › abajo del todo, sección **Línea de tiempo** (*Timeline*).
 3. Aparece una lista con cada versión guardada de ese archivo (fecha y mensaje).

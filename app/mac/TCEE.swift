@@ -18,6 +18,9 @@
 // decir qué calendarios hay. Es lo único que escribe la app, y solo en ese calendario suyo.
 // Desde la 0.3: la orden Visualización › Mostrar u ocultar el menú lateral (⌥S) y el panel de abrir de macOS para los
 // <input type="file"> de la página (la app solo lee lo elegido).
+// Desde la 0.4 (clase GitMac, main/APP.md §15): git del Mac para leer el estado de los repositorios, comprobar GitHub y el historial
+// de un tema, y «Sincronizar», que ejecuta el mismo script que la tarea de VS Code (scripts/sincronizar_todo.sh): lo único que
+// escribe en la carpeta TCEE, y solo cuando el usuario lo pide. Y TCEE › Ajustes… (⌘,).
 import Cocoa
 import WebKit
 import EventKit
@@ -470,10 +473,229 @@ final class CalendarioMac {
     }
 }
 
+/// git del Mac (main/APP.md §15). Lee (estado de cada repositorio, GitHub, historial y versiones de un tema) y, solo cuando el
+/// usuario pulsa «Sincronizar», ejecuta scripts/sincronizar_todo.sh, el mismo de la tarea de VS Code, que guarda, baja y sube
+/// cumpliendo las reglas de la autoría (main/AUTORIA.md). Nunca pide contraseñas: usa las del llavero del Mac y, si faltan, falla.
+final class GitMac {
+    let raiz: URL
+    static let repositorios = ["main", "temario", "progreso", "test", "idiomas"]
+
+    init(raiz: URL) { self.raiz = raiz }
+
+    struct Resultado {
+        let codigo: Int32
+        let salida: String
+        let error: String
+    }
+
+    /// Ejecuta un programa (git, por defecto) en una carpeta y espera a que acabe (como mucho «espera» segundos).
+    /// La salida de errores va a un fichero temporal: leerla a la vez que la normal pediría dos hilos.
+    func ejecutar(_ argumentos: [String], en carpeta: URL, espera: TimeInterval = 30, programa: String = "/usr/bin/git") -> Resultado {
+        let proceso = Process()
+        proceso.executableURL = URL(fileURLWithPath: programa)
+        proceso.arguments = argumentos
+        proceso.currentDirectoryURL = carpeta
+        var entorno = ProcessInfo.processInfo.environment
+        entorno["GIT_TERMINAL_PROMPT"] = "0"   // sin contraseña guardada, falla en vez de quedarse esperando
+        entorno["GIT_OPTIONAL_LOCKS"] = "0"    // git status sin tocar el índice (no choca con VS Code ni con la autoría)
+        entorno["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"   // como en la Terminal
+        proceso.environment = entorno
+        let tubo = Pipe()
+        proceso.standardOutput = tubo
+        proceso.standardInput = FileHandle.nullDevice
+        let ficheroError = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tcee-git-\(UUID().uuidString).txt")
+        FileManager.default.createFile(atPath: ficheroError.path, contents: nil)
+        let manejadorError = FileHandle(forWritingAtPath: ficheroError.path)
+        if let m = manejadorError { proceso.standardError = m }
+        defer {
+            try? manejadorError?.close()
+            try? FileManager.default.removeItem(at: ficheroError)
+        }
+        do {
+            try proceso.run()
+        } catch let fallo {
+            return Resultado(codigo: -1, salida: "", error: "No se pudo ejecutar \(programa): \(fallo.localizedDescription)")
+        }
+        let reloj = DispatchWorkItem { if proceso.isRunning { proceso.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + espera, execute: reloj)
+        let datos = tubo.fileHandleForReading.readDataToEndOfFile()
+        proceso.waitUntilExit()
+        reloj.cancel()
+        let textoError = (try? String(contentsOf: ficheroError, encoding: .utf8)) ?? ""
+        return Resultado(codigo: proceso.terminationStatus, salida: String(decoding: datos, as: UTF8.self), error: textoError)
+    }
+
+    private func carpeta(_ nombre: String) -> URL { raiz.appendingPathComponent(nombre, isDirectory: true) }
+    private func esRepositorio(_ nombre: String) -> Bool {
+        FileManager.default.fileExists(atPath: carpeta(nombre).appendingPathComponent(".git").path)
+    }
+
+    /// Estado local de cada repositorio, sin red: rama, lo que hay por subir y por bajar (según lo último que se bajó) y lo
+    /// pendiente de guardar. Un solo «git status --porcelain=v2 --branch» por repositorio.
+    func estado() -> [String: Any] {
+        var repos: [[String: Any]] = []
+        for nombre in GitMac.repositorios {
+            var r: [String: Any] = ["nombre": nombre, "existe": esRepositorio(nombre)]
+            if esRepositorio(nombre) {
+                let st = ejecutar(["status", "--porcelain=v2", "--branch"], en: carpeta(nombre), espera: 20)
+                var pendientes = 0
+                for linea in st.salida.split(separator: "\n") {
+                    if linea.hasPrefix("# branch.head ") { r["rama"] = String(linea.dropFirst(14)) }
+                    else if linea.hasPrefix("# branch.oid ") { r["cabeza"] = String(linea.dropFirst(13)) }
+                    else if linea.hasPrefix("# branch.upstream ") { r["arriba"] = String(linea.dropFirst(18)) }
+                    else if linea.hasPrefix("# branch.ab ") {
+                        let partes = linea.dropFirst(12).split(separator: " ")
+                        if partes.count == 2 {
+                            r["porSubir"] = Int(partes[0].dropFirst()) ?? 0
+                            r["porBajar"] = Int(partes[1].dropFirst()) ?? 0
+                        }
+                    } else if !linea.hasPrefix("#") && !linea.isEmpty { pendientes += 1 }
+                }
+                r["sinGuardar"] = pendientes
+                if st.codigo != 0 { r["error"] = st.error.trimmingCharacters(in: .whitespacesAndNewlines) }
+                let url = ejecutar(["remote", "get-url", "origin"], en: carpeta(nombre), espera: 10)
+                r["url"] = url.salida.trimmingCharacters(in: .whitespacesAndNewlines)
+                let ultimo = ejecutar(["log", "-1", "--format=%ct"], en: carpeta(nombre), espera: 10)
+                r["ultimo"] = Int(ultimo.salida.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+            }
+            repos.append(r)
+        }
+        let usuario = ejecutar(["config", "--global", "user.name"], en: raiz, espera: 10).salida.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ["ok": true, "repos": repos, "usuario": usuario]
+    }
+
+    /// GitHub, sin bajar nada: lo que tiene cada repositorio allí (git ls-remote) frente a lo de este Mac, los cinco a la vez.
+    /// porSubir: guardados de aquí que GitHub no tiene (-1: no se sabe); porBajar: GitHub tiene algo que aquí no está.
+    func remoto() -> [String: Any] {
+        let nombres = GitMac.repositorios.filter { esRepositorio($0) }
+        let caja = Caja(nombres.count)
+        DispatchQueue.concurrentPerform(iterations: nombres.count) { k in
+            let r = self.remotoDe(nombres[k])
+            caja.poner(k, r)
+        }
+        return ["ok": true, "repos": caja.todos()]
+    }
+
+    /// Resultados de varios hilos, cada uno en su casilla
+    final class Caja {
+        private var casillas: [[String: Any]]
+        private let cerrojo = NSLock()
+        init(_ n: Int) { casillas = Array(repeating: [:], count: n) }
+        func poner(_ k: Int, _ r: [String: Any]) { cerrojo.lock(); casillas[k] = r; cerrojo.unlock() }
+        func todos() -> [[String: Any]] { cerrojo.lock(); defer { cerrojo.unlock() }; return casillas }
+    }
+
+    private func contar(_ argumentos: [String], _ nombre: String) -> Int {
+        Int(ejecutar(argumentos, en: carpeta(nombre), espera: 20).salida.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+    }
+
+    private func remotoDe(_ nombre: String) -> [String: Any] {
+        var r: [String: Any] = ["nombre": nombre]
+        let rama = ejecutar(["rev-parse", "--abbrev-ref", "HEAD"], en: carpeta(nombre), espera: 10).salida.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lr = ejecutar(["ls-remote", "origin", "refs/heads/\(rama.isEmpty || rama == "HEAD" ? "main" : rama)"], en: carpeta(nombre), espera: 25)
+        if lr.codigo != 0 {
+            r["conectado"] = false
+            r["error"] = lr.error.trimmingCharacters(in: .whitespacesAndNewlines)
+            return r
+        }
+        r["conectado"] = true
+        let sha = String(lr.salida.split(separator: "\t").first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let cabeza = ejecutar(["rev-parse", "HEAD"], en: carpeta(nombre), espera: 10).salida.trimmingCharacters(in: .whitespacesAndNewlines)
+        r["remoto"] = sha
+        if sha.isEmpty {
+            r["porBajar"] = false
+            r["porSubir"] = contar(["rev-list", "--count", "HEAD"], nombre)
+        } else if sha == cabeza {
+            r["porBajar"] = false
+            r["porSubir"] = 0
+        } else if ejecutar(["merge-base", "--is-ancestor", sha, "HEAD"], en: carpeta(nombre), espera: 20).codigo == 0 {
+            r["porBajar"] = false
+            r["porSubir"] = contar(["rev-list", "--count", "\(sha)..HEAD"], nombre)
+        } else {
+            r["porBajar"] = true
+            let conocido = ejecutar(["cat-file", "-e", "\(sha)^{commit}"], en: carpeta(nombre), espera: 10).codigo == 0
+            r["porSubir"] = conocido ? contar(["rev-list", "--count", "\(sha)..HEAD"], nombre) : -1
+        }
+        return r
+    }
+
+    /// Carpeta de un tema dentro del temario (Ejercicio-3/Parte-A/3.A.13) y su main.tex: nada más se deja pedir
+    private func carpetaTema(_ ruta: String?) -> String? {
+        guard let r = ruta, r.range(of: "^Ejercicio-[34]/Parte-[AB]/[34]\\.[AB]\\.[0-9]+$", options: .regularExpression) != nil else { return nil }
+        return r
+    }
+    private func rutaTema(_ ruta: String?) -> String? {
+        guard let r = ruta, r.range(of: "^Ejercicio-[34]/Parte-[AB]/[34]\\.[AB]\\.[0-9]+/main\\.tex$", options: .regularExpression) != nil else { return nil }
+        return r
+    }
+    private func esHuella(_ x: String?) -> Bool {
+        guard let h = x else { return false }
+        return h.range(of: "^[0-9a-f]{7,40}$", options: .regularExpression) != nil
+    }
+
+    /// Historial de un tema (su carpeta: el texto y las figuras): cada guardado con su autor, fecha, mensaje y, por fichero,
+    /// las líneas añadidas y quitadas; los más recientes primero
+    func historial(_ cuerpo: [String: Any]) -> [String: Any] {
+        guard let ruta = carpetaTema(cuerpo["carpeta"] as? String) else { return ["ok": false, "codigo": "ruta", "error": "Carpeta de tema no válida."] }
+        let tope = max(1, min(5000, (cuerpo["max"] as? NSNumber)?.intValue ?? 2000))
+        let r = ejecutar(["-c", "core.quotepath=false", "log", "-n", "\(tope)", "--format=%x1e%H%x1f%an%x1f%ct%x1f%s", "--numstat", "--", ruta],
+                         en: carpeta("temario"), espera: 60)
+        if r.codigo != 0 { return ["ok": false, "codigo": "git", "error": r.error.trimmingCharacters(in: .whitespacesAndNewlines)] }
+        return ["ok": true, "texto": r.salida]
+    }
+
+    /// El main.tex de un tema tal como quedó en un guardado (o justo antes de él, con padre: true).
+    /// Si entonces no existía, texto vacío y existe: false
+    func version(_ cuerpo: [String: Any]) -> [String: Any] {
+        guard let ruta = rutaTema(cuerpo["ruta"] as? String) else { return ["ok": false, "codigo": "ruta", "error": "Ruta de tema no válida."] }
+        guard let sha = cuerpo["sha"] as? String, esHuella(sha) else { return ["ok": false, "codigo": "sha", "error": "Guardado no válido."] }
+        let padre = (cuerpo["padre"] as? Bool) ?? false
+        let r = ejecutar(["show", "\(sha)\(padre ? "^" : ""):\(ruta)"], en: carpeta("temario"), espera: 30)
+        if r.codigo != 0 { return ["ok": true, "texto": "", "existe": false] }
+        return ["ok": true, "texto": r.salida, "existe": true]
+    }
+
+    /// Quién escribió cada línea del main.tex en una sesión (git blame --incremental, del guardado anterior a «primero» hasta «ultimo»)
+    func autoria(_ cuerpo: [String: Any]) -> [String: Any] {
+        guard let ruta = rutaTema(cuerpo["ruta"] as? String) else { return ["ok": false, "codigo": "ruta", "error": "Ruta de tema no válida."] }
+        guard let primero = cuerpo["primero"] as? String, esHuella(primero),
+              let ultimo = cuerpo["ultimo"] as? String, esHuella(ultimo) else { return ["ok": false, "codigo": "sha", "error": "Guardado no válido."] }
+        var r = ejecutar(["blame", "--incremental", "\(primero)^..\(ultimo)", "--", ruta], en: carpeta("temario"), espera: 60)
+        if r.codigo != 0 {   // «primero» es el primer guardado del repositorio: sin anterior
+            r = ejecutar(["blame", "--incremental", ultimo, "--", ruta], en: carpeta("temario"), espera: 60)
+        }
+        if r.codigo != 0 { return ["ok": false, "codigo": "git", "error": r.error.trimmingCharacters(in: .whitespacesAndNewlines)] }
+        return ["ok": true, "texto": r.salida]
+    }
+
+    /// «Sincronizar»: el script de siempre, con su informe. Puede tardar (hasta 10 minutos)
+    func sincronizar() -> [String: Any] {
+        let guion = raiz.appendingPathComponent("main/scripts/sincronizar_todo.sh").path
+        guard FileManager.default.fileExists(atPath: guion) else { return ["ok": false, "codigo": "guion", "error": "No encuentro main/scripts/sincronizar_todo.sh."] }
+        let r = ejecutar([guion], en: raiz, espera: 600, programa: "/bin/bash")
+        return ["ok": true, "codigo": Int(r.codigo), "salida": r.salida, "error": r.error]
+    }
+}
+
 /// Puente con la página: recibe {op, id, …} y contesta con window.Nativo.respuesta({id, ok, …}) (main/APP.md §13)
 final class Puente: NSObject, WKScriptMessageHandler {
     weak var web: WKWebView?
     let calendario = CalendarioMac()
+    let git: GitMac
+    private var sincronizando = false
+
+    init(raiz: URL) {
+        git = GitMac(raiz: raiz)
+        super.init()
+    }
+
+    /// Lo de git, fuera del hilo principal (git puede tardar) y con la respuesta de vuelta en él
+    private func enSegundoPlano(_ id: Int, _ trabajo: @escaping () -> [String: Any]) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = trabajo()
+            DispatchQueue.main.async { self.contestar(id, r) }
+        }
+    }
 
     func userContentController(_ controlador: WKUserContentController, didReceive mensaje: WKScriptMessage) {
         guard let cuerpo = mensaje.body as? [String: Any], let op = cuerpo["op"] as? String else { return }
@@ -499,6 +721,38 @@ final class Puente: NSObject, WKScriptMessageHandler {
                 _ = NSWorkspace.shared.open(url)
             }
             contestar(id, ["ok": true])
+        case "info":
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            contestar(id, ["ok": true, "version": version, "raiz": git.raiz.path])
+        case "gitEstado":
+            let g = git
+            enSegundoPlano(id) { g.estado() }
+        case "gitRemoto":
+            let g = git
+            enSegundoPlano(id) { g.remoto() }
+        case "gitHistorial":
+            let g = git
+            enSegundoPlano(id) { g.historial(cuerpo) }
+        case "gitVersion":
+            let g = git
+            enSegundoPlano(id) { g.version(cuerpo) }
+        case "gitAutoria":
+            let g = git
+            enSegundoPlano(id) { g.autoria(cuerpo) }
+        case "gitSincronizar":
+            if sincronizando {
+                contestar(id, ["ok": false, "codigo": "ocupado", "error": "Ya se está sincronizando."])
+                return
+            }
+            sincronizando = true
+            let g = git
+            DispatchQueue.global(qos: .userInitiated).async {
+                let r = g.sincronizar()
+                DispatchQueue.main.async {
+                    self.sincronizando = false
+                    self.contestar(id, r)
+                }
+            }
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }
@@ -524,7 +778,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         let configuracion = WKWebViewConfiguration()
         esquema = Esquema(raiz: Delegado.carpetaTCEE())
         configuracion.setURLSchemeHandler(esquema, forURLScheme: "tcee")
-        puente = Puente()
+        puente = Puente(raiz: Delegado.carpetaTCEE())
         configuracion.userContentController.add(puente, name: "tcee")
         configuracion.preferences.setValue(true, forKey: "developerExtrasEnabled")   // inspector: clic derecho › Inspeccionar
 
@@ -576,6 +830,11 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         web.evaluateJavaScript("window.App && window.App.alternarMenu && window.App.alternarMenu()", completionHandler: nil)
     }
 
+    /// TCEE › Ajustes… (⌘,): la ventanita de ajustes de la página (ajustes.js), en la pestaña de la sección a la vista
+    @objc func abrirAjustes(_ emisor: Any?) {
+        web.evaluateJavaScript("window.App && window.App.abrirAjustes && window.App.abrirAjustes()", completionHandler: nil)
+    }
+
     // <input type="file"> de la página: el panel de abrir de macOS. La app solo lee lo elegido; no lo mueve ni lo cambia
     func webView(_ webView: WKWebView, runOpenPanelWith parametros: WKOpenPanelParameters,
                  initiatedByFrame marco: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
@@ -616,6 +875,8 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         }
         submenu("TCEE", [
             elemento("Acerca de TCEE", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            NSMenuItem.separator(),
+            elemento("Ajustes…", #selector(Delegado.abrirAjustes(_:)), ","),
             NSMenuItem.separator(),
             elemento("Ocultar TCEE", #selector(NSApplication.hide(_:)), "h"),
             elemento("Ocultar las demás", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

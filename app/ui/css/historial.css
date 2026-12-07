@@ -1,0 +1,223 @@
+/* TCEE · el historial de un tema en el editor (historial.js; main/APP.md §17).
+   La lista se despliega bajo el botón de la rama, como la nota; una sesión se ve encima del tema, con la misma letra:
+   lo nuevo en verde, lo quitado tachado en rojo, lo cambiado con su raya de color a la izquierda y las palabras marcadas. */
+
+:root {
+  --hd-ins: rgba(47, 158, 90, 0.17);
+  --hd-ins-raya: #2F9E5A;
+  --hd-del: rgba(184, 58, 46, 0.1);
+  --hd-del-texto: #9E3328;
+  --hd-del-raya: #C2453A;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hd-ins: rgba(76, 196, 127, 0.22);
+    --hd-ins-raya: #4CC47F;
+    --hd-del: rgba(226, 105, 92, 0.16);
+    --hd-del-texto: #F0897D;
+    --hd-del-raya: #E2695C;
+  }
+}
+
+/* ---------------------------------------------------------------- el botón, junto a «Limpio · LaTeX» */
+.ed-zona { position: relative; }
+.ed-cuerpo { position: relative; }
+.ed-historial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  margin-left: -10px;   /* pegado a los modos: va con ellos */
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--gris);
+  cursor: pointer;
+}
+.ed-historial:hover, .ed-historial[aria-expanded="true"] { background: var(--realce); color: var(--tinta); }
+.ed-historial.activo { color: var(--acento); }
+
+/* ---------------------------------------------------------------- la lista */
+.hd-lista {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 410px;
+  max-width: calc(100% - 16px);
+  max-height: min(580px, 72vh);
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16);
+  animation: entrar-aviso 140ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) { .hd-lista { animation: none; } }
+.hd-lista-cab { padding: 11px 14px 9px; border-bottom: 1px solid var(--linea); }
+.hd-lista-titulo { margin: 0; font: 600 13px var(--sans); }
+.hd-lista-sub { margin: 2px 0 0; color: var(--gris); font-size: 12px; }
+.hd-lista-cuerpo { min-height: 0; padding: 2px 6px 8px; overflow-y: auto; }
+.hd-dia { margin: 12px 8px 3px; color: var(--gris); font-size: 11.5px; font-weight: 600; }
+.hd-fila {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 9px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+}
+.hd-fila:hover, .hd-fila:focus-visible { background: var(--realce); }
+.hd-fila:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--acento); }
+.hd-fila.actual { background: var(--realce); box-shadow: inset 2px 0 0 var(--acento); }
+.hd-fila-linea { display: flex; align-items: baseline; gap: 10px; }
+.hd-hora { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hd-autores { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 4px; }
+.hd-quien { font-size: 12px; }
+.hd-quien::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--gris-claro); }
+.hd-quien-claude::before { background: #8E6AD8; }
+.hd-quien-tu::before { background: var(--acento); }
+.hd-n { margin-right: 6px; color: var(--gris); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.hd-que { color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hd-asunto { overflow: hidden; color: var(--tinta); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.hd-asunto::before { content: '«'; color: var(--gris); }
+.hd-asunto::after { content: '»'; color: var(--gris); }
+.hd-aviso-autoria { margin: 12px 8px 2px; padding: 7px 9px; border-radius: 7px; background: var(--realce); color: var(--gris); font-size: 11.5px; line-height: 1.4; }
+.hd-enlace { padding: 0; border: 0; background: none; color: var(--acento); font: inherit; cursor: pointer; }
+
+/* ---------------------------------------------------------------- una sesión, encima del tema */
+.hd {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--papel);
+}
+.hd-cab {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--linea);
+  background: var(--realce);
+}
+.hd-cab-nav { display: flex; flex: none; gap: 2px; }
+.hd-nav {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0 0 2px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 17px/1 var(--sans);
+  cursor: pointer;
+}
+.hd-nav:disabled { color: var(--gris-claro); cursor: default; }
+.hd-cab-texto { flex: 1 1 auto; min-width: 0; }
+.hd-cuando { margin: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.hd-quienes { color: var(--gris); font-weight: 400; }
+.hd-resumen { display: -webkit-box; margin: 1px 0 0; overflow: hidden; color: var(--gris); font-size: 12px; line-height: 1.4; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hd-vistas { flex: none; }
+.hd-cerrar { flex: none; }
+.hd-scroll { position: relative; min-height: 0; overflow-y: auto; }
+.hd-hoja { padding-left: 132px; max-width: calc(var(--medida) + 188px + var(--margen)); padding-bottom: 40px; }
+.hd-pie { max-width: 640px; margin: 0 auto 60px; padding: 0 56px; color: var(--gris-claro); font: 12px/1.45 var(--sans); text-align: center; }
+
+/* los trozos */
+.hd-b { position: relative; }
+.hd-cambio { margin: 0 0 0.9em; }
+.hd-cambio::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: -18px; width: 3px; border-radius: 2px; }
+.hd-nuevo::before { background: var(--hd-ins-raya); }
+.hd-quitado::before { background: var(--hd-del-raya); }
+.hd-cambiado::before { background: var(--acento); }
+.hd-nuevo > :not(.hd-marca):not(.hd-autor):not(.hd-ver-latex):not(.hd-latex) { background: var(--hd-ins); box-shadow: 0 0 0 3px var(--hd-ins); border-radius: 2px; }
+.hd-quitado-texto { color: var(--hd-del-texto); text-decoration: line-through; text-decoration-color: rgba(194, 69, 58, 0.55); }
+.hd-quitado-texto * { color: inherit; }
+.hd-quitado-texto .katex, .hd-quitado-texto img { opacity: 0.6; }
+.hd-marca, .hd-autor, .hd-ver-latex {
+  position: absolute;
+  right: calc(100% + 26px);
+  width: 96px;
+  font: 11.5px/1.3 var(--sans);
+  text-align: right;
+}
+.hd-marca { top: 0.45em; color: var(--gris); }
+.hd-autor { top: 1.9em; color: var(--tinta); font-weight: 600; }
+.hd-cambiado > .hd-autor { top: 0.45em; }
+.hd-ver-latex { top: 3.3em; padding: 0; border: 0; background: none; color: var(--acento); cursor: pointer; }
+.hd-cambiado > .hd-ver-latex { top: 1.9em; }
+.hd-cambiado > .hd-autor ~ .hd-ver-latex, .hd-cambiado > .hd-marca ~ .hd-ver-latex { top: 3.3em; }
+.hd-ver-latex:hover { text-decoration: underline; }
+.hd-ver-latex[aria-expanded="true"] { color: var(--tinta); }
+
+/* las palabras */
+ins.hd-ins { background: var(--hd-ins); color: inherit; text-decoration: none; border-radius: 2px; box-shadow: 0 0 0 1px var(--hd-ins); }
+del.hd-del { background: var(--hd-del); color: var(--hd-del-texto); text-decoration: line-through; text-decoration-color: rgba(194, 69, 58, 0.6); border-radius: 2px; }
+del.hd-del .katex, del.hd-del img { opacity: 0.6; }
+.hd-ins-el { outline: 2px solid var(--hd-ins-raya); outline-offset: 2px; border-radius: 2px; }
+.hd-hoja .ed-margen del.hd-del, .hd-hoja .ed-margen ins.hd-ins { font-size: inherit; }
+
+/* el LaTeX de un trozo (al pedirlo, o cuando el cambio no se ve en el texto) y el de fuera del texto */
+.hd-latex, .hd-lineas {
+  margin: 0.5em 0 0;
+  padding: 9px 12px;
+  overflow-x: auto;
+  border-radius: 7px;
+  background: var(--realce);
+  color: var(--tinta);
+  font: 12px/1.55 var(--mono, ui-monospace, Menlo, monospace);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.hd-latex[hidden] { display: none; }
+.hd-lineas { white-space: pre; }
+.hd-l { display: inline; }
+.hd-l-ins { background: var(--hd-ins); }
+.hd-l-ins::before { content: '+ '; color: var(--hd-ins-raya); }
+.hd-l-del { background: var(--hd-del); color: var(--hd-del-texto); }
+.hd-l-del::before { content: '− '; }
+.hd-l-salto { color: var(--gris-claro); }
+.hd-fuera { margin: 0 0 1.4em; font: 13px/1.45 var(--sans); }
+.hd-fuera summary { color: var(--gris); cursor: pointer; }
+.hd-fuera-titulo { margin: 10px 0 0; color: var(--gris); font-size: 12px; font-weight: 600; }
+.hd-nada { margin: 40px 0; color: var(--gris); font: 15px/1.6 var(--serif); }
+
+/* lo que no cambió: plegado, con los títulos que llevan al cambio siguiente */
+.hd-tramo { margin: 0 0 0.9em; }
+.hd-tramo.abierto { opacity: 0.85; }
+.hd-plegado {
+  display: block;
+  width: 100%;
+  margin: 0.2em 0 0.9em;
+  padding: 3px 0;
+  border: 0;
+  border-top: 1px dashed var(--linea);
+  border-bottom: 1px dashed var(--linea);
+  background: none;
+  color: var(--gris);
+  font: 12px var(--sans);
+  cursor: pointer;
+}
+.hd-plegado:hover { background: var(--realce); color: var(--tinta); }
+.hd-contexto { opacity: 0.5; }
+.hd-contexto .ed-h { margin-top: 0.3em; }
+
+/* «Cómo quedó»: el tema limpio, sin marcas */
+.hd-limpia .hd-b { cursor: auto; }
+
+/* notas al pie con cambios: abiertas (también sin margen) y con su número marcado */
+.hd-hoja:not(.con-margen) .hd-margen-cambiada { border-left-color: var(--acento); }
+.hd-llamada-cambiada { background: var(--hd-ins); }
+/* CodeMirror (modo LaTeX) en su propia capa: sus márgenes (z-index altos) no asoman por encima de la lista ni del historial */
+.ed-cm { isolation: isolate; }

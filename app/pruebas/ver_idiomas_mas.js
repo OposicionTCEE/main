@@ -43,8 +43,8 @@ const { crear } = require('./servidor');
 
     // ---------------------------------------------------------------- inicio: ya no queda nada «en VS Code» en las sesiones
     await ir('#idiomas', '.idi-cartas');
-    const ini = await p.evaluate(() => ({ vs: document.querySelectorAll('.idi-sesion-btn.en-vs, .idi-personal .idi-vs, .idi-barra-verbos .idi-vs').length, ajustes: (document.querySelector('a.idi-ajustes') || {}).hash }));
-    comprobar(ini.vs === 0 && /vista=ajustes/.test(ini.ajustes), `inicio sin botones «VS Code» y ⚙ lleva a Ajustes: ${JSON.stringify(ini)}`);
+    const ini = await p.evaluate(() => ({ vs: document.querySelectorAll('.idi-sesion-btn.en-vs, .idi-personal .idi-vs, .idi-barra-verbos .idi-vs').length, ajustes: !!document.querySelector('a.idi-ajustes') }));
+    comprobar(ini.vs === 0 && !ini.ajustes, `inicio sin botones «VS Code» y sin ⚙ propio (los ajustes, en la ventana de Ajustes): ${JSON.stringify(ini)}`);
 
     if (esquema === 'light') {
       // ---------------------------------------------------------------- subrayar y anotar una ficha (de prueba)
@@ -125,12 +125,13 @@ const { crear } = require('./servidor');
       await p.click('.idi-cajon-cerrar');
 
       // ---------------------------------------------------------------- Ajustes: idioma del panel en castellano, de prueba
-      await ir('#idiomas?vista=ajustes', '[data-aj-fichas]');
+      await ir('#idiomas?vista=ajustes', '.aj-idiomas [data-aj-fichas]');   // la dirección antigua abre la ventana de Ajustes en Idiomas
       await foto('idiomas-ajustes');
       await p.click('[data-aj-fichas="es"]');
       await p.click('[data-nueva-regla]');
       await p.click('[data-aj="guardar"]');
       await p.waitForFunction(() => document.querySelector('.idi-cab h1') && document.querySelector('.idi-cab h1').textContent === 'Inglés', null, { timeout: 30000 });
+      await p.keyboard.press('Escape');
       const aj = await p.evaluate(() => ({ banda: !!document.querySelector('.idi-prueba'), regla: document.querySelectorAll('.idi-reglas .idi-regla').length }));
       comprobar(aj.banda && aj.regla >= 1, `Ajustes en castellano y con un compromiso, de prueba: ${JSON.stringify(aj)}`);
       await p.click('[data-a="deshacerPrueba"]');

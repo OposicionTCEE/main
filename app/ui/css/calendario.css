@@ -157,16 +157,10 @@
 .cal-icloud-si { padding: 4px 14px; border: 0; border-radius: 7px; background: var(--acento); color: #fff; font-weight: 600; cursor: pointer; }
 .cal-icloud-no { padding: 4px 12px; border: 1px solid var(--linea); border-radius: 7px; background: none; color: var(--tinta); cursor: pointer; }
 
-/* ajustes del enlace: qué se publica, si se ven las citas y de qué calendarios */
-.cal-icloud-ajustes { top: calc(100% + 8px); width: 400px; }
-.cal-icloud-opcion { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 10px; cursor: pointer; }
-.cal-icloud-opcion input { margin-top: 3px; }
-.cal-icloud-opcion span { display: flex; flex-direction: column; }
-.cal-icloud-opcion small { color: var(--gris); font-size: 12px; }
-.cal-icloud-cuentas { max-height: 260px; margin: 4px 0 6px 24px; overflow-y: auto; overscroll-behavior: contain; }
+/* los calendarios del Mac, en Ajustes › Calendario (por cuenta, en columnas) */
+.cal-icloud-cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 18px; }
 .cal-icloud-cuenta { margin: 0 0 8px; padding: 0; border: 0; }
 .cal-icloud-cuenta legend { padding: 0; color: var(--gris); font-size: 11.5px; font-weight: 600; }
 .cal-icloud-cal { display: flex; align-items: center; gap: 7px; padding: 2px 0; cursor: pointer; }
 .cal-icloud-cal i { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--gris-claro)); }
-.cal-icloud-todos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px 24px; }
-.cal-icloud-enlace.peligro { margin-left: auto; color: var(--error); }
+.cal-icloud-todos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 8px 0 0; }

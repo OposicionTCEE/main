@@ -2,7 +2,7 @@
 // (con su diálogo de alta), el diccionario bilingüe (cajón a la derecha), la Libreta y los Ajustes. Lo mismo que el panel
 // (main/extension/media/idiomas.js), con la búsqueda y las definiciones de idiomasPanel.js tal cual (A.Motor). Todo lo que se cambia
 // es DE PRUEBA: va a A.PR (anotaciones, miDicc, perfil) y no se guarda.
-// Direcciones: #idiomas?vista=diccionario · #idiomas?vista=libreta · #idiomas?vista=ajustes
+// Direcciones: #idiomas?vista=diccionario · #idiomas?vista=libreta. Los Ajustes, en la ventana de Ajustes (pestaña Idiomas)
 'use strict';
 window.IdiomasPersonal = {
   crear(A) {
@@ -16,6 +16,7 @@ window.IdiomasPersonal = {
         'Cargando el diccionario… La primera búsqueda tarda unos segundos.': 'Loading the dictionary… The first search takes a few seconds.',
         'Entrada borrada (de prueba).': 'Entry deleted (test).',
         'Anotación de prueba: no se guarda.': 'Test note: it is not saved.',
+        'Descartar cambios': 'Discard changes',
       },
       fr: {
         'Cambios de prueba: no se guardan.': 'Modifications d’essai : elles ne sont pas enregistrées.',
@@ -25,6 +26,7 @@ window.IdiomasPersonal = {
         'Cargando el diccionario… La primera búsqueda tarda unos segundos.': 'Chargement du dictionnaire… La première recherche prend quelques secondes.',
         'Entrada borrada (de prueba).': 'Entrée supprimée (à l’essai).',
         'Anotación de prueba: no se guarda.': 'Annotation d’essai : elle n’est pas enregistrée.',
+        'Descartar cambios': 'Annuler les modifications',
       },
     });
     const principal = () => A.principal();
@@ -535,11 +537,13 @@ window.IdiomasPersonal = {
       if (z) z.innerHTML = tarjetas.length ? tarjetas.join('') : `<p class="vacio">${esc(ui('Aún no hay anotaciones. Abre una ficha, selecciona un texto y elige un color o «{0}».', `✎ ${ui('Nota')}`))}</p>`;
     }
 
-    // ================================================================ Ajustes (de prueba: al guardar, el perfil cambia en memoria)
+    // ================================================================ Ajustes › Idiomas (de prueba: al guardar, el perfil cambia en memoria)
     const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
     const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    let AJ = null;   // borrador del perfil mientras se edita
-    function pintarAjustes() {
+    let AJ = null;      // borrador del perfil mientras se edita
+    let AJaviso = '';   // «Ajustes guardados», tras guardar
+    /** En la ventana de Ajustes (ajustes.js): el recuadro es suyo, con sus manejadores */
+    function pintarAjustesEn(cont) {
       const B = A.B();
       if (!AJ) {
         AJ = JSON.parse(JSON.stringify(A.perfil()));
@@ -547,14 +551,11 @@ window.IdiomasPersonal = {
       }
       const P = AJ, segundo = P.segundo || 'fr';
       const sel = (id, v) => `<select data-aj-nivel="${id}">${A.NIVELES.map((n) => `<option ${n === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-      principal().innerHTML = A.marco('idi-v-ajustes', `<div class="idi-barra"><a href="${A.dir()}" class="idi-volver">← ${esc(ui('Volver'))}</a><h2>⚙ ${esc(ui('Ajustes de idiomas'))}</h2></div>
-        ${A.bandaPrueba()}
-        <div class="idi-ajustes-rejilla">
+      cont.innerHTML = `<div class="idi idi-en-ajustes">
+        ${AJaviso ? `<p class="idi-aj-hecho" role="status">${esc(AJaviso)}</p>` : ''}
         <section class="idi-caja"><h3>${esc(ui('Perfil'))}</h3>
           <p><b>${esc(P.nombre || '')}</b> <span class="tenue">· ${esc(ui('carpeta'))} <code>${esc(B.dir)}</code></span></p>
           ${B.perfiles.length > 1 ? `<label class="idi-fila">${esc(ui('Cambiar a'))} <select data-perfil>${B.perfiles.map((p) => `<option value="${esc(p.dir)}" ${p.dir === B.dir ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>` : ''}
-          <p class="idi-acciones"><button type="button" class="idi-boton" data-vs="+ Crear otro perfil">${esc(ui('+ Crear otro perfil'))} <span class="idi-vs">VS Code</span></button>
-            <button type="button" class="idi-boton peligro" data-vs="Eliminar este perfil…">${esc(ui('Eliminar este perfil…'))} <span class="idi-vs">VS Code</span></button></p>
           <p class="tenue idi-mini">${esc(ui('Crear y eliminar perfiles sigue en VS Code.'))}</p></section>
         <section class="idi-caja"><h3>${esc(ui('Nivel orientativo'))}</h3>
           <div class="idi-form">${['en', segundo].map((l) => `<label class="idi-fila">${esc(A.nomL(l))} ${sel(l, (P.idiomas[l] || {}).nivel || 'B1')}</label>`).join('')}</div></section>
@@ -566,14 +567,48 @@ window.IdiomasPersonal = {
           <p class="tenue idi-mini">${esc(ui('El cambio se aplica al guardar los ajustes.'))}</p></section>
         <section class="idi-caja"><h3>${esc(ui('Sesiones'))}</h3>
           <label class="idi-fila">${esc(ui('Ejercicios por sesión'))} <input type="number" data-aj-n min="4" max="40" value="${P.ajustes.ejercicios || 10}"></label></section>
-        <section class="idi-caja doble"><h3>${esc(ui('Compromisos'))}</h3><div class="idi-aj-reglas">${reglasHtml(P.compromisos)}</div></section>
-        <section class="idi-caja doble"><h3>${esc(ui('Medios de suscripción'))} <span class="tenue">${esc(ui('(fase 4)'))}</span></h3>
+        <section class="idi-caja"><h3>${esc(ui('Compromisos'))}</h3><div class="idi-aj-reglas">${reglasHtml(P.compromisos)}</div></section>
+        <section class="idi-caja"><h3>${esc(ui('Medios de suscripción'))} <span class="tenue">${esc(ui('(fase 4)'))}</span></h3>
           <p class="idi-ayuda">${esc(ui('Un enlace por línea (por ejemplo, la sección de un periódico). Solo se descargarán estos, una vez por semana, desde tu navegador y con tu sesión iniciada; se borran al renovarse y no salen de este Mac. El riesgo frente a las condiciones de uso de cada medio es tuyo.'))}</p>
           <textarea class="idi-aj-medios" rows="4" placeholder="https://www.economist.com/finance-and-economics">${esc(P.medios.join('\n'))}</textarea></section>
-        <section class="idi-caja doble"><h3>${esc(ui('Herramientas locales'))}</h3>
+        <section class="idi-caja"><h3>${esc(ui('Herramientas locales'))}</h3>
           <p class="tenue">${esc(ui('Las herramientas locales (LanguageTool, el modelo local, las voces de Piper, ffmpeg y whisper) son del panel de VS Code: la app aún no las usa.'))}</p></section>
-        </div>
-        <p class="idi-acciones"><button type="button" class="primario" data-aj="guardar">${esc(ui('Guardar ajustes'))}</button><a class="idi-boton" href="${A.dir()}">${esc(ui('Cancelar'))}</a></p>`);
+        <p class="idi-acciones"><button type="button" class="primario" data-aj="guardar">${esc(ui('Guardar ajustes'))}</button>
+          <button type="button" class="idi-boton" data-aj="descartar">${esc(ui('Descartar cambios'))}</button></p>
+        <p class="tenue idi-mini">${esc(ui('Cambios de prueba: no se guardan (esta versión de la app solo lee).'))}</p>
+      </div>`;
+      AJaviso = '';
+      const repintarReglas = () => { const z = cont.querySelector('.idi-aj-reglas'); if (z && AJ) z.innerHTML = reglasHtml(AJ.compromisos); };
+      cont.addEventListener('click', (ev) => {
+        const t = ev.target;
+        if (!t.closest || !AJ) return;
+        const fi = t.closest('[data-aj-fichas]');
+        if (fi) { AJ.ajustes.idiomaFichas = fi.dataset.ajFichas; cont.querySelectorAll('[data-aj-fichas]').forEach((x) => { x.setAttribute('aria-pressed', String(x === fi)); x.setAttribute('aria-checked', String(x === fi)); }); return; }
+        const aj = t.closest('[data-aj]');
+        if (aj && aj.dataset.aj === 'guardar') { guardarAjustes(cont); return; }
+        if (aj && aj.dataset.aj === 'descartar') { AJ = null; window.Ajustes.repintar('idiomas'); return; }
+        if (t.closest('[data-nueva-regla]')) { AJ.compromisos.push({ lengua: AJ.segundo || 'fr', cada: 'semana', dias: [], minutos: 30, desde: hoyIso() }); repintarReglas(); return; }
+        const qr = t.closest('[data-quitar-regla]');
+        if (qr) { AJ.compromisos.splice(Number(qr.dataset.quitarRegla), 1); repintarReglas(); }
+      });
+      cont.addEventListener('change', (ev) => {
+        const t = ev.target;
+        if (!AJ) return;
+        if (t.matches('[data-perfil]')) {
+          AJ = null;
+          cont.innerHTML = `<p class="aj-nota">${esc(ui('Leyendo tus idiomas…'))}</p>`;
+          A.cambiarPerfil(t.value).then(() => window.Ajustes.repintar('idiomas'));
+          return;
+        }
+        const f = t.closest('.idi-regla-ed');
+        if (!f) return;
+        const r = AJ.compromisos[Number(f.dataset.i)]; if (!r) return;
+        if (t.matches('[data-dia]')) { const d = Number(t.dataset.dia); r.dias = (r.dias || []).filter((x) => x !== d); if (t.checked) r.dias.push(d); r.dias.sort(); return; }
+        if (t.matches('[data-r]')) {
+          const k = t.dataset.r; r[k] = t.type === 'number' ? (t.value === '' ? null : Number(t.value)) : t.value;
+          if (k === 'cada') { r.desde = hoyIso(); if (r.cada === 'dia') r.dias = []; repintarReglas(); }
+        }
+      });
     }
     function reglasHtml(reglas) {
       const lenguas = { cualquiera: ui('Cualquier idioma'), en: A.nomL('en'), fr: A.nomL('fr') };
@@ -589,33 +624,32 @@ window.IdiomasPersonal = {
       return `${reglas.map(fila).join('') || `<p class="tenue">${esc(ui('Sin compromisos: sesiones cuando quieras.'))}</p>`}
         <p class="tenue idi-mini">${esc(ui('Minutos vacíos = basta con hacer una sesión.'))}</p><button type="button" class="idi-boton" data-nueva-regla>${esc(ui('+ Añadir compromiso'))}</button>`;
     }
-    const repintarReglas = () => { const z = principal().querySelector('.idi-aj-reglas'); if (z && AJ) z.innerHTML = reglasHtml(AJ.compromisos); };
-    function guardarAjustes() {
-      const pr = principal(), P = AJ;
+    function guardarAjustes(cont) {
+      const P = AJ;
       const idiomas = { ...P.idiomas };
-      pr.querySelectorAll('[data-aj-nivel]').forEach((s) => { idiomas[s.dataset.ajNivel] = { ...(idiomas[s.dataset.ajNivel] || {}), nivel: s.value }; });
-      const medios = pr.querySelector('.idi-aj-medios').value.split('\n').map((s) => s.trim()).filter((s) => /^https?:\/\//.test(s));
-      const n = Number(pr.querySelector('[data-aj-n]').value) || 10;
+      cont.querySelectorAll('[data-aj-nivel]').forEach((s) => { idiomas[s.dataset.ajNivel] = { ...(idiomas[s.dataset.ajNivel] || {}), nivel: s.value }; });
+      const medios = cont.querySelector('.idi-aj-medios').value.split('\n').map((s) => s.trim()).filter((s) => /^https?:\/\//.test(s));
+      const n = Number(cont.querySelector('[data-aj-n]').value) || 10;
       const antes = A.perfil();
       const cambiaUI = ((antes.ajustes || {}).idiomaFichas === 'es') !== (P.ajustes.idiomaFichas === 'es');
       A.PR.perfil = { ...antes, idiomas: { ...antes.idiomas, ...idiomas }, compromisos: P.compromisos, medios,
         ajustes: { ...(antes.ajustes || {}), ejercicios: Math.max(4, Math.min(40, n)), idiomaFichas: P.ajustes.idiomaFichas || 'lengua' } };
       AJ = null;
-      A.ir({});
-      // la pantalla entera pasa ya a la lengua elegida (el inicio se pinta con ella)
-      setTimeout(() => A.avisar(ui('Ajustes guardados (de prueba).')), cambiaUI ? 400 : 50);
+      // Idiomas, si está a la vista, pasa ya a lo guardado (en la lengua elegida, si ha cambiado) con el aviso de prueba
+      if (A.aLaVista()) { if (cambiaUI) A.cambiarModoUI().then(() => A.ponerBandaPrueba()); else { A.refrescar(); A.ponerBandaPrueba(); } }
+      AJaviso = ui('Ajustes guardados (de prueba).');
+      window.Ajustes.repintar('idiomas');
     }
 
     // ================================================================ lo que llama idiomas.js
     return {
       nombre: 'personal',
-      habilitarMarcas, abrirAlta, buscarEnCajon,
+      habilitarMarcas, abrirAlta, buscarEnCajon, pintarAjustesEn,
       vistas: {
         diccionario: () => { pintarDicc(); pintarCajon(); },
         libreta: () => { pintarCajon(); return pintarLibreta(); },
-        ajustes: () => { AJ = null; pintarAjustes(); pintarCajon(); },
       },
-      refrescar(v) { if (v === 'diccionario') pintarDicc(); else if (v === 'libreta') pintarLibreta(); else if (v === 'ajustes') { AJ = null; pintarAjustes(); } },
+      refrescar(v) { if (v === 'diccionario') pintarDicc(); else if (v === 'libreta') pintarLibreta(); },
       /** Al cambiar de vista (antes de pintarla): fuera la barra; el cajón, tras pintar */
       salir() { quitarBarra(); setTimeout(pintarCajon, 0); },
       cambioModo() { if (CJ) CJ.dataset.firma = ''; },
@@ -629,28 +663,6 @@ window.IdiomasPersonal = {
           if (ed) { const x = A.miDicc().find((y) => y.id === ed.dataset.editar); if (x) abrirAlta({ ...x }); return true; }
           const bo = t.closest('[data-borrar]');
           if (bo) { borrarEntrada(bo.dataset.borrar); A.avisar(ui('Entrada borrada (de prueba).')); pintarDicc(); return true; }
-        }
-        if (v === 'ajustes' && AJ) {
-          const fi = t.closest('[data-aj-fichas]');
-          if (fi) { AJ.ajustes.idiomaFichas = fi.dataset.ajFichas; principal().querySelectorAll('[data-aj-fichas]').forEach((x) => { x.setAttribute('aria-pressed', String(x === fi)); x.setAttribute('aria-checked', String(x === fi)); }); return true; }
-          if (t.closest('[data-aj="guardar"]')) { guardarAjustes(); return true; }
-          if (t.closest('[data-nueva-regla]')) { AJ.compromisos.push({ lengua: AJ.segundo || 'fr', cada: 'semana', dias: [], minutos: 30, desde: hoyIso() }); repintarReglas(); return true; }
-          const qr = t.closest('[data-quitar-regla]');
-          if (qr) { AJ.compromisos.splice(Number(qr.dataset.quitarRegla), 1); repintarReglas(); return true; }
-        }
-        return false;
-      },
-      cambio(ev, t) {
-        if (A.vista() !== 'ajustes' || !AJ) return false;
-        const f = t.closest('.idi-regla-ed');
-        if (f) {
-          const r = AJ.compromisos[Number(f.dataset.i)]; if (!r) return true;
-          if (t.matches('[data-dia]')) { const d = Number(t.dataset.dia); r.dias = (r.dias || []).filter((x) => x !== d); if (t.checked) r.dias.push(d); r.dias.sort(); return true; }
-          if (t.matches('[data-r]')) {
-            const k = t.dataset.r; r[k] = t.type === 'number' ? (t.value === '' ? null : Number(t.value)) : t.value;
-            if (k === 'cada') { r.desde = hoyIso(); if (r.cada === 'dia') r.dias = []; repintarReglas(); }
-            return true;
-          }
         }
         return false;
       },

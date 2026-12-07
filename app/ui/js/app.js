@@ -2,6 +2,7 @@
 // de sección
 // (como ⌘Tab en el Mac: aparece mientras se mantiene ⌃ y cambia al soltarla), la navegación por la dirección (#temas,
 // #editor?tema=…, para que ⌘R vuelva al mismo sitio) y las teclas generales. main/APP.md §6.
+// Abajo del menú, GitHub (github.js); arriba a la derecha, los Ajustes (ajustes.js).
 'use strict';
 (() => {
   const principal = document.getElementById('principal');
@@ -48,7 +49,9 @@
 
   // ---------------------------------------------------------------- menú
   lateral.innerHTML = `<div class="lateral-dentro"><ul>${SECCIONES.map(([s, n]) => `<li><a href="${ultimo[s] || `#${s}`}" data-seccion="${s}">${ICONOS[s]}<span>${n}</span></a></li>`).join('')}</ul>
-    <p class="nota-lateral">Esta versión solo muestra: todavía no cambia nada en tus temas.</p></div>`;
+    <div class="gh-chip" hidden></div></div>`;
+  if (window.GitHub) window.GitHub.montar(lateral.querySelector('.gh-chip'));
+  window.App.abrirAjustes = (id) => { if (window.Ajustes) window.Ajustes.abrir(id); };   // TCEE › Ajustes… (⌘,) de la envoltura
 
   function plegar(si, animar = true) {
     document.body.classList.toggle('sin-animar', !animar);
@@ -202,6 +205,7 @@
   window.addEventListener('blur', () => cerrarCarrusel(false));
 
   document.addEventListener('keydown', (e) => {
+    if (window.Ajustes && window.Ajustes.abierta()) return;   // la ventana de Ajustes, encima: sus teclas son suyas
     if (pantalla && pantalla.tecla(e)) e.preventDefault();
   });
   window.addEventListener('hashchange', (ev) => {
