@@ -115,6 +115,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   segundo interruptor ni *Actualizar ahora*); Ajustes de Idiomas en castellano; General solo con *Cuentas vinculadas* y *Acerca de*,
   y el informe de *Sincronizar* en un aviso junto al punto. Envoltura 0.5.0: la cuenta de GitHub se vincula desde la app (clase
   `CuentaGitHub`, *device flow* de GitHub, sesión en el llavero, git la usa solo en lo que lanza la app). `APP.md` §11, 12, 15-17.
+  **Ayudas de escritura en el editor de la app** (7/12/2026): las de VS Code (`ESCRITURA.md`) en el modo LaTeX y en los bloques de
+  «Limpio», con el `escritura.js` del panel cargado tal cual y la hoja de atajos (⌘⌥K). `APP.md` §8.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 

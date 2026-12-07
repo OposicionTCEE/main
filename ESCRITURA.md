@@ -3,6 +3,11 @@
 Código: `extension/escritura.js` (funciones puras, probadas fuera de VS Code), `envolver` y `activarEscritura` en `extension/extension.js`,
 `config/colores.json` (paleta de colores con significado) y `scripts/preambulo_resaltado.js`. Mantener este documento y el código a la vez.
 
+**En la app TCEE** (desde el 7/12/2026): las mismas ayudas, en el modo LaTeX y en el LaTeX de un bloque de «Limpio»
+(`app/ui/js/escritura.js`; `APP.md` §8). Carga `extension/escritura.js` tal cual, así que una regla cambiada aquí cambia en los dos
+sitios; lo que en VS Code hacían el editor y sus sugerencias (la lista junto al cursor, los fragmentos con Tab, la hoja de atajos)
+está escrito en la app. Si se cambia una regla de este documento, mirar también ese fichero y su prueba (`app/pruebas/ver_escritura.js`).
+
 ## Atajos
 
 | Atajo (Mac) | Qué hace |

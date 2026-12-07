@@ -845,6 +845,7 @@ window.EditorLatex = (() => {
       estilos,
       colores,
       tema,
+      opciones.escritura || [],   // ayudas de escritura (js/escritura.js), con prioridad sobre las teclas de abajo
       keymap.of([
         { key: 'Mod-b', run: envolver('textbf') },
         { key: 'Mod-i', run: envolver('textit') },

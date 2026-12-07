@@ -447,6 +447,7 @@ window.PantallaEditor = (() => {
       capa.innerHTML = '';
       e.cm = window.EditorLatex.crear(capa, e.doc.texto(), {
         notas: notasInfo, base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, alCambiar: () => programar(e), alDesplazar: () => espiar(e),
+        escritura: window.Escritura ? window.Escritura.codemirror({ avisar: (t) => avisar(e, t) }) : null,
       });
     } else {
       e.cm.ponerTexto(e.doc.texto());   // lo cambiado en «Limpio»
@@ -672,6 +673,7 @@ window.PantallaEditor = (() => {
     nodo.innerHTML = `<div class="ed-edicion">
       <div class="ed-edicion-barra"><span class="ed-edicion-titulo">LaTeX de este ${NOMBRE_BLOQUE[b.tipo] || 'bloque'}</span>
         <span class="ed-atajo"><kbd>⌘B</kbd> negrita</span><span class="ed-atajo"><kbd>⌘I</kbd> cursiva</span>
+        <button type="button" class="ed-atajo ed-ver-atajos" title="Todos los atajos (⌘⌥K)"><kbd>⌘⌥K</kbd> más atajos</button>
         <button type="button" class="ed-listo" title="Esc">Listo</button></div>
       <div class="ed-fuente"><pre class="ed-fuente-color" aria-hidden="true"></pre><textarea class="ed-fuente-texto" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="LaTeX del bloque"></textarea></div>
       <p class="ed-edicion-nota">Esta versión todavía no guarda: lo que cambies aquí se pierde al cerrar la app.</p>
@@ -679,8 +681,12 @@ window.PantallaEditor = (() => {
     const ta = nodo.querySelector('textarea');
     ta.value = b.src.replace(/\s+$/, '');
     colorear(ta);
+    // las ayudas de escritura van antes que las teclas del bloque (si usan una tecla, el bloque no la ve)
+    if (window.Escritura) window.Escritura.textarea(ta, { avisar: (t) => avisar(e, t), documento: () => e.doc.texto(), alCambiar: () => colorear(ta) });
     ta.addEventListener('input', () => colorear(ta));
     ta.addEventListener('keydown', (ev) => teclaFuente(e, ev));
+    nodo.querySelector('.ed-ver-atajos').addEventListener('mousedown', (ev) => ev.preventDefault());
+    nodo.querySelector('.ed-ver-atajos').addEventListener('click', () => { if (window.Escritura) window.Escritura.abrirAtajos(); });
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(0, 0);
     const scroll = $(e, '.ed-scroll');
@@ -750,6 +756,7 @@ window.PantallaEditor = (() => {
   function teclaFuente(e, ev) {
     const ta = ev.currentTarget;
     if (ev.key === 'Escape' || (ev.key === 'Enter' && ev.metaKey)) { ev.preventDefault(); ev.stopPropagation(); terminar(e); return; }
+    if (window.Escritura) return;   // ⌘B, ⌘I y lo demás: js/escritura.js
     if (ev.metaKey && !ev.altKey && !ev.shiftKey && (ev.key === 'b' || ev.key === 'B')) { ev.preventDefault(); ev.stopPropagation(); envolver(ta, 'textbf'); return; }
     if (ev.metaKey && !ev.altKey && !ev.shiftKey && (ev.key === 'i' || ev.key === 'I')) { ev.preventDefault(); ev.stopPropagation(); envolver(ta, 'textit'); }
   }
@@ -860,6 +867,7 @@ window.PantallaEditor = (() => {
     if (window.HistorialTema.tecla(ev, e.pagina)) return true;
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === '1' || ev.key === '2')) { cambiarModo(e, MODOS[Number(ev.key) - 1][0]); return true; }
     if (cmd && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(e); return true; }
+    if (cmd && ev.altKey && !ev.shiftKey && ev.code === 'KeyK' && window.Escritura) { window.Escritura.abrirAtajos(); return true; }
     // de un tema abierto al siguiente: ⌘⌥→ y ⌘⌥← (⌃Tab es el carrusel de secciones, app.js)
     if (cmd && ev.altKey && !ev.shiftKey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { saltar(ev.key === 'ArrowRight' ? 1 : -1); return true; }
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'w' || ev.key === 'W')) { cerrar(activa); return true; }

@@ -52,7 +52,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya (§16). |
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -258,6 +258,19 @@ pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuent
 - Rendimiento medido en Chromium: 3.B.15 (427 bloques) se abre en ~0,5 s y 3.B.20 (1.309 bloques, ~800 fórmulas) en ~1 s; pasar
   a *LaTeX* la primera vez, ~0,1 s.
 - `alert()` y `confirm()` no funcionan en la app (la envoltura no tiene delegado de interfaz): no usarlos.
+- **Ayudas de escritura** (7/12/2026, a petición del usuario; `js/escritura.js`, `css/escritura.css`; reglas en `ESCRITURA.md`): las
+  mismas que en VS Code, en el modo *LaTeX* y en el LaTeX de un bloque de *Limpio*. ⌘B, ⌘I y ⌃H envuelven, salen del grupo o quitan la
+  orden (también sobre una parte); ⌘⌥U, mayúsculas sin tocar órdenes, fórmulas ni comentarios; `$` automático; al escribir `\col`,
+  `\hig` o `\hl`, `\ln`, `\la` y `\ci` sale una lista junto al cursor (↑ ↓, Intro o Tab, Esc) con `\color` → `\textcolor{}{}` y la
+  lista de colores de `config/colores.json` con su significado (con un color válido, el cursor salta al texto), `\highlight` →
+  `\hl{}`, `\lnum` y `\la` → lista con su primer `\item`, y `\cita` → la cita, donde Tab pasa por el texto, Autor, Año y Obra; ⌃C rodea
+  la selección de color; Intro en una lista añade `\item` y, en uno vacío, sale de la lista; Tab tras `\color`, `\highlight` o ⌃C sin
+  selección sale detrás de la `}` (el `$0` de esos fragmentos en VS Code). ⌘⌥K abre la hoja de atajos (también el botón *más
+  atajos* de un bloque): las de escribir, Intro o un clic las hace en el texto. En el modo *LaTeX* se ve además el resaltado de
+  `\hl{…}`, el significado de cada color al pasar el ratón (y un subrayado rojo si no es un color que LaTeX conozca) y, en las citas,
+  el dato que va en un corchete vacío y un subrayado en el que sigue sin rellenar. Las reglas sobre el texto son las del panel:
+  `main/extension/escritura.js` se carga tal cual (`modulos.js`), así que una regla cambiada allí cambia aquí. Lo que no hay: cambiar
+  un atajo (el ⚙ de la ventana de atajos de VS Code). Prueba: `ver_escritura.js` (§9).
 
 ### CodeMirror en la app
 
@@ -322,6 +335,12 @@ castellano con un compromiso (abiertos con la dirección antigua `#idiomas?vista
 corrección, el final de prueba y «prendre» entre los flojos); una tarea escrita (contador, valoración con la rúbrica: 12 de 20 →
 6/10, en «Mis escritos»); el tribunal (pregunta escrita, cinco preguntas) y exponer un texto (guion, *Exponer*, *He terminado*);
 y un examen corto entero hasta el informe (tiempos de los siete pasos, rúbrica) y su línea en las últimas sesiones.
+`node main/app/pruebas/ver_escritura.js <carpeta TCEE> <carpeta de capturas> [tema]` (7/12/2026): las reglas de las ayudas de
+escritura sobre el texto, con el `escritura.js` del panel y la paleta de verdad (⌘B dentro, fuera, vacío y sobre una parte; una
+selección que corta llaves; los cuatro casos del `$`; ⌘⌥U; Intro en una lista, en un `\item` vacío y dentro de una nota; las
+sugerencias; el salto del color; ⌃C; la cita y sus Tab; salir con Tab), y luego con el teclado en el modo LaTeX (⌘B, `$`, `\lnum`,
+`\cita` con Tab, `\color` y la lista, ⌃C, ⌃H, ⌘⌥U, ⌘B sobre una parte, lo que se ve y la hoja de atajos) y en un bloque de *Limpio*
+(`\color`, la lista, Tab, `$` y ⌘B). Para que CodeMirror tome ⌘ como en el Mac, la página dice ser un Mac (`navigator.platform`).
 `node main/app/pruebas/ver_github.js <carpeta TCEE> <carpeta de capturas>` (0.4): antes y después, `preparar_git.js --rehacer` deja la
 carpeta de prueba con git de verdad: los cinco repositorios con su «GitHub» en carpetas locales (`origenes/`, junto a la carpeta TCEE),
 4 guardados por subir en el temario, 1 por bajar en progreso y el 3.A.25 con cinco sesiones (una de antes del 14/10/2026, una de Claude
@@ -365,9 +384,8 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   - Pantalla **Test** entera (`TEST.md`): el banco, responder, los fallos por tema y repasarlos.
   - Editor: **Revisar** (LaTeX y PDF lado a lado y sincronizados por SyncTeX, PDF fijo hasta *Actualizar*: `REVISAR.md`; hoy solo
     hay el PDF al lado, sin sincronizar), **compilar** (botón, progreso, errores con su línea y páginas del cuerpo; hoy «compílalo en
-    VS Code»), los **atajos de escritura** que faltan de `escritura.js` (⌃H, ⌘⌥U, `$` automático, `\color` → `\textcolor`, `\hl`,
-    ⌃C, listas con `\lnum`/`\la` e Intro, `\cita`; solo están ⌘B y ⌘I) y la hoja de **Atajos** (⌘⌥K); el tiempo restante y las
-    páginas del cuerpo del tema abierto (la cabecera de Acciones del panel).
+    VS Code»), ~~los atajos de escritura y la hoja de Atajos~~ (hechos el 7/12/2026: §8, «Ayudas de escritura»); el tiempo restante y
+    las páginas del cuerpo del tema abierto (la cabecera de Acciones del panel).
   - Un sitio para las **acciones** del panel (`acciones.js`): Compilar, Revisar, Notas del tema con Claude, Rehacer informes, Atajos
     (Nueva nota ya está en la barra del editor).
   - Calendario: crear un calendario (temático, correlativo o aleatorio), librar días, estudiar el día libre, mover el cante, traer y
