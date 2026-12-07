@@ -95,8 +95,8 @@ De momento **solo lee** (esquema `tcee://`) y el usuario sigue trabajando en VS 
 calendario «TCEE» de iCloud (puente página → Swift con EventKit, `app/ui/js/nativo.js`; `main/APP.md` §13). Menú plegable (⌥S:
 queda solo el botón del menú) y carrusel de ⌃Tab en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
 `app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`;
-el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.1: inicio, fichas, práctica, clases y biblioteca, con `main/extension/idiomas.js`,
-`idiomasTextos.js` y `media/i18n-idiomas.js` cargados tal cual; de prueba; `main/APP.md` §14) y el editor
+el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.2: todo lo del panel salvo grabar, transcribir y corregir solo, con `main/extension/idiomas.js`,
+`idiomasTextos.js`, `media/i18n-idiomas.js` e `idiomasPanel.js` —este, con un `fs` de solo lectura en memoria— cargados tal cual; partes en `app/ui/js/idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; de prueba; `main/APP.md` §14) y el editor
 (pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo
 LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; nota por pasos y buscador de temas en `barra.js`; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.

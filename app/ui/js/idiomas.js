@@ -4,9 +4,11 @@
 // o en castellano, como diga el perfil («Idioma del panel»).
 // v0.1: Inicio (sesiones, cuaderno de errores, últimas sesiones, fichas por bloque y nivel con sus roscos), Ficha, Práctica con la
 // corrección del panel, Clases (lista y cada clase con su audio y su transcripción) y la biblioteca de textos con Comprensión lectora
-// y auditiva (voz del sistema). Lo que se hace aquí es DE PRUEBA: vive en la memoria de la página y no se guarda (aviso con
-// «Deshacer»). Expresión escrita, oral, examen, verbos, Mi diccionario, Libreta y Ajustes siguen en VS Code.
+// y auditiva (voz del sistema). v0.2: subrayados y notas en las fichas, Mi diccionario y el diccionario bilingüe, Libreta, Ajustes
+// (idiomasPersonal.js), Practica los verbos (idiomasVerbos.js), Expresión escrita, oral y Examen sin grabar (idiomasExpresion.js).
+// Lo que se hace aquí es DE PRUEBA: vive en la memoria de la página y no se guarda (aviso con «Deshacer»).
 // Direcciones: #idiomas · #idiomas?ficha=fr.g.adjetivos · #idiomas?vista=clases · #idiomas?clase=<id> · #idiomas?vista=biblioteca
+//   · #idiomas?vista=diccionario|libreta|ajustes|verbos|escritura|oral|examen
 'use strict';
 window.PantallaIdiomas = (() => {
   const { esc } = window.LatexHTML;
@@ -39,20 +41,22 @@ window.PantallaIdiomas = (() => {
       avance: 'Progress', dominio: 'Mastery', hechos: (a, b) => `${a} of ${b} exercises done`,
       vacio: 'No topics in this block at this level.', oficial: 'Official label', sinEmpezar: 'Not started', loc: 'en-GB' },
   };
-  // seis destrezas y competencias y las sesiones especiales; vs: aún solo en VS Code
+  // seis destrezas y competencias y las sesiones especiales (vs: aún solo en VS Code; desde la v0.2, ninguna)
   const DESTREZAS = [
     ['gramatica', '🧩', 'Gramática', 'Competencia gramatical'],
     ['lexico', '🔤', 'Léxico', 'Vocabulario y expresiones'],
     ['lectura', '📖', 'Comprensión lectora', 'Leer un texto y resumirlo'],
     ['escucha', '🎧', 'Comprensión auditiva', 'Escuchar un texto y resumirlo'],
-    ['escrito', '✍️', 'Expresión escrita', 'Tareas con rúbrica y corrección', 'vs'],
-    ['oral', '🗣️', 'Expresión oral', 'Exposición, lectura y tribunal', 'vs'],
+    ['escrito', '✍️', 'Expresión escrita', 'Tareas con rúbrica y corrección'],
+    ['oral', '🗣️', 'Expresión oral', 'Exposición, lectura y tribunal'],
   ];
   const ESPECIALES = [
     ['repaso', '⟳', 'Repaso', 'Fichas con el repaso vencido'],
     ['azar', '🎲', 'Al azar', 'Según tus puntos débiles'],
-    ['examen', '🎓', 'Examen', 'Escrito y oral, como el BOE', 'vs'],
+    ['examen', '🎓', 'Examen', 'Escrito y oral, como el BOE'],
   ];
+  // sesiones que abren una vista de las partes de idiomasExpresion.js
+  const VISTA_SESION = { escrito: 'escritura', oral: 'oral', examen: 'examen' };
   const NOMBRE_SESION = { gramatica: 'Gramática', lexico: 'Léxico', repaso: 'Repaso', azar: 'Al azar', ficha: 'Ficha', errores: 'Errores', examen: 'Examen',
     lectura: 'Comprensión lectora', escucha: 'Comprensión auditiva', escrito: 'Escritura', oral: 'Oral', verbos: 'Verbos' };
   const TIPO_EJ = { hueco: 'Completa', eleccion: 'Elige', transformar: 'Transforma', corregir: 'Corrige', ordenar: 'Ordena' };
@@ -70,9 +74,6 @@ window.PantallaIdiomas = (() => {
       Deshacer: 'Undo',
       'sigue en VS Code': 'still in VS Code',
       '{0} sigue en VS Code (Panel Oposición › Idiomas).': '{0} is still in VS Code (Panel Oposición › Idiomas).',
-      'Ajustes, perfiles y compromisos siguen en VS Code.': 'Settings, profiles and commitments are still in VS Code.',
-      'Interfaz en castellano': 'Interface in Spanish',
-      'Ver la interfaz y las fichas en castellano (solo aquí, de prueba)': 'Show the interface and the cards in Spanish (only here, as a test)',
       'Perfil': 'Profile',
       'Biblioteca': 'Library',
       'Textos para leer o escuchar y resumir': 'Texts to read or listen to and summarise',
@@ -115,9 +116,6 @@ window.PantallaIdiomas = (() => {
       Deshacer: 'Annuler',
       'sigue en VS Code': 'toujours dans VS Code',
       '{0} sigue en VS Code (Panel Oposición › Idiomas).': '{0} reste dans VS Code (Panel Oposición › Idiomas).',
-      'Ajustes, perfiles y compromisos siguen en VS Code.': 'Les réglages, les profils et les engagements restent dans VS Code.',
-      'Interfaz en castellano': 'Interface en espagnol',
-      'Ver la interfaz y las fichas en castellano (solo aquí, de prueba)': 'Afficher l’interface et les fiches en espagnol (ici seulement, à l’essai)',
       'Perfil': 'Profil',
       'Biblioteca': 'Bibliothèque',
       'Textos para leer o escuchar y resumir': 'Des textes à lire ou à écouter, puis à résumer',
@@ -166,8 +164,9 @@ window.PantallaIdiomas = (() => {
   const fichas = new Map();     // `${l}|${modo}|${id}` → ficha
   const st = Object.assign({ lengua: 'en', bloque: 'gramatica', nivelVista: {}, bib: { nivel: '', campo: '', tipo: '', hechos: 'todos' }, modo: 'lectura', plegada: false, conf: { longitud: 'estandar', preguntas: true, resumen: true } },
     guardado().leer('idiomas', {}));
-  const recordar = () => guardado().poner('idiomas', { lengua: st.lengua, bloque: st.bloque, nivelVista: st.nivelVista, bib: st.bib, modo: st.modo, plegada: st.plegada, conf: st.conf });
-  let uiEs = null;             // «Interfaz en castellano» de prueba (null = lo que diga el perfil)
+  // lo que recuerdan las partes (cajón, verbos, filtros…) va en st.mas
+  const recordar = () => guardado().poner('idiomas', { lengua: st.lengua, bloque: st.bloque, nivelVista: st.nivelVista, bib: st.bib, modo: st.modo, plegada: st.plegada, conf: st.conf, mas: st.mas });
+  st.mas = st.mas || {};
   let vista = 'inicio';
   let fichaAbierta = null;     // {l, f}
   let S = null;                // sesión de práctica en curso
@@ -175,9 +174,12 @@ window.PantallaIdiomas = (() => {
   let K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 };   // clases
   let BIB = null;              // biblioteca leída: {l, modo, textos, recomendado, nivel}
   let TX = null;               // texto en curso (lectura o escucha)
-  // de prueba: nada de esto se guarda
-  const PR = { perfil: null, regs: {}, errores: null, sesiones: [], textos: {}, clases: new Map() };
-  const hayPrueba = () => !!(PR.perfil || Object.keys(PR.regs).length || PR.errores || PR.sesiones.length || Object.keys(PR.textos).length || PR.clases.size);
+  // de prueba: nada de esto se guarda (anotaciones y miDicc: la copia entera cuando cambian; verbos: lo practicado; escritos: id → escrito)
+  const PR = { perfil: null, regs: {}, errores: null, sesiones: [], textos: {}, clases: new Map(), anotaciones: null, miDicc: null, verbos: {}, escritos: new Map() };
+  const hayPrueba = () => !!(PR.perfil || Object.keys(PR.regs).length || PR.errores || PR.sesiones.length || Object.keys(PR.textos).length || PR.clases.size
+    || PR.anotaciones || PR.miDicc || Object.keys(PR.verbos).length || PR.escritos.size);
+  // las partes de idiomasPersonal.js, idiomasVerbos.js e idiomasExpresion.js (se crean al abrir la pantalla por primera vez)
+  let EXT = null;
 
   // Audio de las clases (fuera de la página: repintar no lo corta) y voz del sistema para leer textos
   const AUDK = new Audio();
@@ -190,8 +192,7 @@ window.PantallaIdiomas = (() => {
   const lengua = () => (lenguas().includes(st.lengua) ? st.lengua : 'en');
   const idiomaUI = () => {
     const p = perfil();
-    const es = uiEs != null ? uiEs : !!(p && p.ajustes && p.ajustes.idiomaFichas === 'es');
-    return es ? 'es' : lengua();
+    return p && p.ajustes && p.ajustes.idiomaFichas === 'es' ? 'es' : lengua();
   };
   const enL = () => idiomaUI() !== 'es';
   const L = () => T[idiomaUI()] || T.es;
@@ -286,7 +287,7 @@ window.PantallaIdiomas = (() => {
     try { return JSON.parse(t); } catch { return null; }
   }
   async function leerPerfil(dir) {
-    const [perfilJ, regs, errores, ses, anot, rev, dicc, textos] = await Promise.all([
+    const [perfilJ, regs, errores, ses, anot, rev, dicc, textos, verbos] = await Promise.all([
       window.Datos.json(`${dir}/perfil.json`),
       jsonOpcional(`${dir}/materias.json`),
       jsonOpcional(`${dir}/errores.json`),
@@ -295,10 +296,11 @@ window.PantallaIdiomas = (() => {
       jsonOpcional(`${dir}/revision.json`),
       jsonOpcional(`${dir}/diccionario.json`),
       jsonOpcional(`${dir}/textos.json`),
+      jsonOpcional(`${dir}/verbos.json`),
     ]);
     const sesiones = String(ses || '').split('\n').filter(Boolean).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean);
     return { dir, perfil: perfilJ, regs: regs || {}, errores: Array.isArray(errores) ? errores : [], sesiones, anotaciones: anot || {},
-      revision: Array.isArray(rev) ? rev : [], miDicc: Array.isArray(dicc) ? dicc : [], textos: textos || {} };
+      revision: Array.isArray(rev) ? rev : [], miDicc: Array.isArray(dicc) ? dicc : [], textos: textos || {}, verbos: verbos || {} };
   }
   async function asegurarBase() {
     if (B) return B;
@@ -314,6 +316,75 @@ window.PantallaIdiomas = (() => {
   const errores = () => PR.errores || B.errores;
   const sesiones = () => [...B.sesiones, ...PR.sesiones];
   const textosHechos = () => ({ ...B.textos, ...PR.textos });
+  const anotaciones = () => PR.anotaciones || B.anotaciones;
+  const miDicc = () => PR.miDicc || B.miDicc;
+  const statsVerbos = () => ({ ...B.verbos, ...PR.verbos });
+
+  // ---------------------------------------------------------------- motor: buscar, definir y los verbos de idiomasPanel.js, tal cual
+  // idiomasPanel.js lee con el fs de Node, síncrono: aquí lee de FSV, un fs de solo lectura en memoria con los ficheros que necesita
+  // cada función, traídos antes por /datos. Solo se llaman funciones que leen (buscar, definirConLema, verbosInicio, verbosBuscar,
+  // verbosSesion); lo que el panel guarda (Mi diccionario, anotaciones, verbos practicados) se hace en las partes, en memoria.
+  const RAIZ = '/TCEE';
+  const FSV = { f: new Map(), dinamicos: new Map(), dirs: new Map(), pedidos: new Map(), faltan: new Set() };
+  const sinFichero = (p) => { FSV.faltan.add(p); return Object.assign(new Error(`ENOENT: ${p}`), { code: 'ENOENT' }); };
+  const hayFichero = (p) => FSV.dinamicos.has(p) || (FSV.f.has(p) && FSV.f.get(p) != null);
+  const soloLee = () => { throw new Error('La app solo lee.'); };
+  const fsv = {
+    readFileSync(p) { if (FSV.dinamicos.has(p)) return FSV.dinamicos.get(p)(); if (hayFichero(p)) return FSV.f.get(p); throw sinFichero(p); },
+    statSync(p) { const f = hayFichero(p); if (!f && !FSV.dirs.has(p)) throw sinFichero(p); return { mtimeMs: 1, isFile: () => f, isDirectory: () => !f }; },
+    existsSync(p) { return hayFichero(p) || FSV.dirs.has(p); },
+    readdirSync(p) { if (!FSV.dirs.has(p)) throw sinFichero(p); return FSV.dirs.get(p).slice(); },
+    writeFileSync: soloLee, appendFileSync: soloLee, renameSync: soloLee, mkdirSync: soloLee,
+  };
+  const pathv = {
+    sep: '/',
+    join: (...xs) => { const abs = String(xs[0] || '').startsWith('/'), out = []; for (const s of xs.join('/').split('/')) { if (!s || s === '.') continue; if (s === '..') out.pop(); else out.push(s); } return (abs ? '/' : '') + out.join('/'); },
+    dirname: (p) => p.slice(0, Math.max(0, p.lastIndexOf('/'))) || '/',
+    basename: (p, ext) => { const b = p.slice(p.lastIndexOf('/') + 1); return ext && b.endsWith(ext) ? b.slice(0, -ext.length) : b; },
+    extname: (p) => { const b = p.slice(p.lastIndexOf('/') + 1), i = b.lastIndexOf('.'); return i > 0 ? b.slice(i) : ''; },
+  };
+  /** Trae a FSV ficheros de la carpeta TCEE (rutas relativas); los que no existen quedan como ausentes */
+  function traer(rutas) {
+    return Promise.all(rutas.map((r) => {
+      const p = `${RAIZ}/${r}`;
+      if (!FSV.pedidos.has(p)) FSV.pedidos.set(p, window.Datos.texto(r, { opcional: true }).then((t) => { FSV.f.set(p, t); }));
+      return FSV.pedidos.get(p);
+    }));
+  }
+  let MOTOR = null;
+  function motor() {
+    if (!MOTOR) {
+      MOTOR = (async () => {
+        const mod = await window.Modulos.cargar('main/extension/idiomasPanel.js', { fs: fsv, path: pathv });
+        const d = B.dir;
+        FSV.dirs.set(RAIZ, [d]);   // solo el perfil abierto
+        // el perfil y lo practicado de los verbos, como están ahora (con los cambios de prueba)
+        FSV.dinamicos.set(`${RAIZ}/${d}/perfil.json`, () => JSON.stringify(perfil()));
+        FSV.dinamicos.set(`${RAIZ}/${d}/verbos.json`, () => JSON.stringify(statsVerbos()));
+        return mod.crearIdiomas({ raiz: () => RAIZ, globalState: { get: () => d, update() {} } });
+      })().catch((e) => { MOTOR = null; throw e; });
+    }
+    return MOTOR;
+  }
+  const CONJ = ['grupo1', 'grupo2', 'grupo3', 'irregulares', 'compuestos'];
+  // ficheros que lee cada función (definiciones.json, solo con la interfaz en la lengua estudiada: son 6–11 MB)
+  const necesita = {
+    dicc: (l) => [`idiomas/${l}/diccionario.json`, ...(enL() ? [`idiomas/${l}/definiciones.json`] : []), ...(l === 'fr' ? ['idiomas/fr/verbos.json'] : [])],
+    verbos: () => ['idiomas/fr/verbos.json', 'idiomas/fr/diccionario.json', ...CONJ.flatMap((n) => [`idiomas/fr/conjugacion/${n}.json`, `idiomas/fr/lengua/conjugacion/${n}.json`])],
+  };
+  const Motor = {
+    /** Diccionario bilingüe: {resultados, fuente} o {falta: true} */
+    async buscar(m) { await traer(necesita.dicc(m.lengua)); return (await motor()).buscar(m); },
+    /** Definición de una palabra o expresión (o de su forma base): {definicion, lema, definicion_l?} */
+    async definir(m) { await traer(necesita.dicc(m.lengua)); return (await motor()).definirConLema(m); },
+    async verbosInicio() { await traer(necesita.verbos()); return (await motor()).verbosInicio(); },
+    async verbosBuscar(m) { await traer(necesita.verbos()); return (await motor()).verbosBuscar(m); },
+    async verbosSesion(m) { await traer(necesita.verbos()); return (await motor()).verbosSesion(m); },
+    /** Si el diccionario de esa lengua ya está leído (la primera búsqueda tarda unos segundos) */
+    listo: (l) => necesita.dicc(l).every((r) => FSV.f.has(`${RAIZ}/${r}`)),
+  };
+  /** Al cambiar de perfil: el motor se crea de nuevo (sus cachés del paquete siguen en FSV) */
+  const olvidarMotor = () => { MOTOR = null; FSV.dinamicos.clear(); FSV.dirs.clear(); };
 
   /** Un fichero JSON del paquete en la lengua del panel: la copia de <l>/lengua/<rel> si la interfaz no está en castellano y existe */
   async function leerPaquete(l, rel) {
@@ -388,6 +459,10 @@ window.PantallaIdiomas = (() => {
     if (valida(params.get('l')) && lenguas().includes(params.get('l'))) st.lengua = params.get('l');
     const v = params.get('vista'), fid = params.get('ficha'), cid = params.get('clase');
     pararVoz();
+    partes();
+    for (const x of EXT) if (x.salir) x.salir(v);
+    const ext = v && EXT.find((x) => x.vistas && x.vistas[v]);
+    if (ext) { vista = v; await ext.vistas[v](params); return; }
     if (fid) { vista = 'ficha'; await abrirFicha(fid); return; }
     if (cid) { vista = 'clase'; await abrirClase(cid); return; }
     if (v === 'clases') { vista = 'clases'; await pintarClases(); return; }
@@ -417,6 +492,40 @@ window.PantallaIdiomas = (() => {
   const enVSCode = (nombre) => avisar(ui('{0} sigue en VS Code (Panel Oposición › Idiomas).', nombre));
   const marco = (clase, html) => `<section class="idi ${clase}">${html}<div class="idi-avisos" role="status"></div></section>`;
   const conservarScroll = (f) => { const y = principal.scrollTop; f(); principal.scrollTop = y; };
+  /** El aviso de prueba al día en una vista ya pintada: se pone tras el primer cambio y se quita si ya no hay ninguno */
+  function ponerBandaPrueba() {
+    if (!principal) return;
+    const b = principal.querySelector('.idi-prueba');
+    if (!hayPrueba()) { if (b) b.remove(); return; }
+    if (b) return;
+    const ancla = principal.querySelector('.idi > .idi-barra, .idi > .idi-cab, .idi > .idi-p-cab');
+    if (ancla) ancla.insertAdjacentHTML('afterend', bandaPrueba());
+    else { const s = principal.querySelector('.idi'); if (s) s.insertAdjacentHTML('afterbegin', bandaPrueba()); }
+  }
+
+  /** Lo que las partes (idiomasPersonal.js, idiomasVerbos.js, idiomasExpresion.js) usan de aquí */
+  function contexto() {
+    return {
+      esc, ui, enL, idiomaUI, lengua, lenguas, perfil, nomL, nivelDecl, NIVELES, L, loc, PR, hayPrueba, guardado, st, recordar,
+      B: () => B, M: () => M, principal: () => principal, vista: () => vista, sesion: () => S, fichaAbierta: () => fichaAbierta,
+      marco, bandaPrueba, ponerBandaPrueba, avisar, enVSCode, dir, ir, conservarScroll, refrescar,
+      fechaCorta, fechaLarga, reloj, palabras, nPal, normal, btnEs, ocultaEs, sigEs,
+      vozDisponible, decir, pararVoz, LECTOR, selectorVelocidad, parrafosHtml,
+      cuerpoFicha, ficha, materiasDe, leerPaquete, jsonOpcional, enParalelo, regs, sesiones, textosHechos, anotaciones, miDicc, statsVerbos,
+      leerBiblioteca, cartaTexto, textoParaPracticar, Motor, tituloDe,
+      /** Textos propios de una parte, en las dos lenguas estudiadas (como APP_TR) */
+      textos(t) { for (const lg of Object.keys(t)) APP_TR[lg] = Object.assign(APP_TR[lg] || {}, t[lg]); },
+      /** Lo de otra parte (p. ej. Expresión usa el diccionario de Personal) */
+      parte: (nombre) => (EXT || []).find((x) => x.nombre === nombre) || null,
+    };
+  }
+  function partes() {
+    if (EXT) return EXT;
+    const A = contexto();
+    EXT = [window.IdiomasPersonal, window.IdiomasVerbos, window.IdiomasExpresion].filter(Boolean).map((x) => x.crear(A));
+    return EXT;
+  }
+  const parte = (nombre) => (EXT || []).find((x) => x.nombre === nombre) || null;
 
   // ---------------------------------------------------------------- inicio
   async function pintarInicio() {
@@ -435,8 +544,7 @@ window.PantallaIdiomas = (() => {
         <div class="segmentos idi-lenguas" role="group" aria-label="${esc(ui('IDIOMA:').replace(/:$/, ''))}">${lenguas().map((k) => `<button type="button" data-lengua="${k}" aria-pressed="${k === l}">${esc(nomL(k))}</button>`).join('')}</div>
         <div class="idi-perfil" title="${esc(ui('Perfil'))}"><span class="idi-avatar">${esc((P.nombre || '?').trim().charAt(0).toUpperCase())}</span>
           <span><b>${esc(P.nombre || '')}</b><small>${lenguas().map((k) => `${esc(nomL(k))} ${esc(nivelDecl(k))}`).join(' · ')}</small></span>
-          <button type="button" class="idi-ajustes" data-a="ajustes" aria-expanded="false" title="${esc(ui('Ajustes'))}">⚙</button></div>
-        <div class="idi-ajustes-sitio"></div>
+          <a class="idi-ajustes" href="${dir({ vista: 'ajustes' })}" title="${esc(ui('Ajustes'))}" aria-label="${esc(ui('Ajustes'))}">⚙</a></div>
       </header>
       ${bandaPrueba()}
       ${compromisosHtml()}
@@ -446,7 +554,7 @@ window.PantallaIdiomas = (() => {
           <section class="idi-caja"><h3>${esc(ui('Empezar sesión'))}</h3><p class="idi-sub">${esc(ui('Destrezas y competencias'))}</p>
             <div class="idi-destrezas">${DESTREZAS.map((d) => botonSesion(d, pendientes)).join('')}</div>
             <div class="idi-especiales">${ESPECIALES.map((d) => botonSesion(d, pendientes)).join('')}</div></section>
-          ${l === 'fr' ? `<button type="button" class="idi-barra-verbos" data-vs="Practica los verbos"><span class="idi-ico">🔁</span><span><b>${esc(ui('Practica los verbos'))}</b><small>${esc(ui('Entrenador de conjugación · 7.000 verbos · fichas de los grupos'))}</small></span><span class="idi-vs">VS Code</span></button>` : ''}
+          ${l === 'fr' ? `<a class="idi-barra-verbos" href="${dir({ vista: 'verbos' })}"><span class="idi-ico">🔁</span><span><b>${esc(ui('Practica los verbos'))}</b><small>${esc(ui('Entrenador de conjugación · 7.000 verbos · fichas de los grupos'))}</small></span></a>` : ''}
           ${cuadernoHtml(l, ms)}
           ${personalesHtml(l)}
           ${historialHtml(l)}
@@ -512,11 +620,11 @@ window.PantallaIdiomas = (() => {
   }
 
   function personalesHtml(l) {
-    const d = B.miDicc.filter((x) => x.lengua === l);
-    const notas = Object.entries(B.anotaciones).filter(([id]) => id.startsWith(`${l}.`)).reduce((a, [, x]) => a + (x.marcas || []).length + (x.texto ? 1 : 0), 0);
+    const d = miDicc().filter((x) => x.lengua === l);
+    const notas = Object.entries(anotaciones()).filter(([id]) => id.startsWith(`${l}.`)).reduce((a, [, x]) => a + (x.marcas || []).length + (x.texto ? 1 : 0), 0);
     return `<section class="idi-caja idi-personales">
-      <button type="button" class="idi-personal" data-vs="Mi diccionario"><span class="idi-ico">📖</span><span><b>${esc(ui('Mi diccionario'))}</b><small>${esc(d.length === 1 ? ui('{0} entrada', d.length) : ui('{0} entradas', d.length))}</small></span><span class="idi-vs">VS Code</span></button>
-      <button type="button" class="idi-personal" data-vs="Libreta"><span class="idi-ico">📒</span><span><b>${esc(ui('Libreta'))}</b><small>${esc(notas === 1 ? ui('{0} subrayado o nota de tus fichas', notas) : ui('{0} subrayados y notas de tus fichas', notas))}</small></span><span class="idi-vs">VS Code</span></button>
+      <a class="idi-personal" href="${dir({ vista: 'diccionario' })}"><span class="idi-ico">📖</span><span><b>${esc(ui('Mi diccionario'))}</b><small>${esc(d.length === 1 ? ui('{0} entrada', d.length) : ui('{0} entradas', d.length))}</small></span></a>
+      <a class="idi-personal" href="${dir({ vista: 'libreta' })}"><span class="idi-ico">📒</span><span><b>${esc(ui('Libreta'))}</b><small>${esc(notas === 1 ? ui('{0} subrayado o nota de tus fichas', notas) : ui('{0} subrayados y notas de tus fichas', notas))}</small></span></a>
     </section>`;
   }
 
@@ -555,7 +663,7 @@ window.PantallaIdiomas = (() => {
 
   const anillo = (p, etiqueta, clase = '') => `<span class="idi-rosco"><span class="idi-anillo ${clase}" style="--p:${p}"><b>${p}</b></span><small>${esc(etiqueta)}</small></span>`;
   function carta(m, t, r) {
-    const tieneNota = B.anotaciones[m.id];
+    const tieneNota = anotaciones()[m.id];
     if (!m.ficha) {
       return `<article class="idi-carta prep n-${m.nivel}"><div class="idi-carta-fila"><span class="idi-chip-niv">${m.nivel}</span><span class="idi-chip-bloque">${esc(t[m.bloque] || m.bloque)}</span></div>
         <h4>${esc(tituloDe(m))}</h4><p class="idi-carta-desc">${esc(descDe(m))}</p><div class="idi-carta-pie"><span class="tenue">⏳ ${esc(t.prep)}</span></div></article>`;
@@ -575,18 +683,6 @@ window.PantallaIdiomas = (() => {
     </a>`;
   }
 
-  /** ⚙: la interfaz en castellano (de prueba) y, si hay varios, el perfil; el resto de Ajustes sigue en VS Code */
-  function pintarAjustes(abrir) {
-    const sitio = principal.querySelector('.idi-ajustes-sitio'), b = principal.querySelector('[data-a="ajustes"]');
-    if (!sitio) return;
-    if (!abrir) { sitio.innerHTML = ''; if (b) b.setAttribute('aria-expanded', 'false'); return; }
-    if (b) b.setAttribute('aria-expanded', 'true');
-    sitio.innerHTML = `<div class="idi-menu" role="dialog" aria-label="${esc(ui('Ajustes'))}">
-      <label class="idi-opcion"><input type="checkbox" data-ui-es ${idiomaUI() === 'es' ? 'checked' : ''}><span><b>${esc(ui('Interfaz en castellano'))}</b><small>${esc(ui('Ver la interfaz y las fichas en castellano (solo aquí, de prueba)'))}</small></span></label>
-      ${B.perfiles.length > 1 ? `<label class="idi-opcion-sel">${esc(ui('Perfil'))} <select data-perfil>${B.perfiles.map((p) => `<option value="${esc(p.dir)}" ${p.dir === B.dir ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>` : ''}
-      <p class="idi-mini tenue">${esc(ui('Ajustes, perfiles y compromisos siguen en VS Code.'))}</p></div>`;
-  }
-
   // ---------------------------------------------------------------- ficha
   async function abrirFicha(id) {
     const l = id.split('.')[0];
@@ -595,8 +691,14 @@ window.PantallaIdiomas = (() => {
     const [f, ms] = await Promise.all([ficha(lengua(), id), materiasDe(lengua())]);
     if (vista !== 'ficha') return;
     if (!f) { principal.innerHTML = marco('idi-v-ficha', `<p class="aviso">${esc(ui('Falta la ficha {0}.', id))}</p><p><a href="${dir()}">← ${esc(ui('Volver a las fichas'))}</a></p>`); return; }
-    fichaAbierta = { l: lengua(), f, m: (ms || []).find((x) => x.id === id) || {} };
+    const m = (ms || []).find((x) => x.id === id) || {};
+    fichaAbierta = { l: lengua(), f, m: { ...m, relacionadas: relacionadas(ms, m) } };
     pintarFicha();
+  }
+  /** Subrayados y notas sobre un cuerpo de ficha recién pintado (idiomasPersonal.js) */
+  function marcarFicha(cont, fid) {
+    const p = parte('personal');
+    if (p && cont) p.habilitarMarcas(cont, fid);
   }
   function pintarFicha() {
     const { l, f, m } = fichaAbierta;
@@ -613,41 +715,63 @@ window.PantallaIdiomas = (() => {
           ${r.due ? `<span>${ui('próximo repaso {0}', `<b>${esc(fechaCorta(r.due))}</b>`)}</span>` : ''}` : `<span>${esc(ui('Aún sin practicar'))}</span>`}
           <span>${ui('{0} ejercicios', `<b>${(f.ejercicios || []).length}</b>`)}</span></p>
       </header>
-      <div class="idi-ficha-cuerpo" lang="${l}">${cuerpoFicha(f, l, m)}</div>
+      <div class="idi-ficha-cuerpo" lang="${l}">${cuerpoFicha(f, l, m, { marcable: true })}</div>
       <p class="idi-acciones centro"><button type="button" class="primario" data-practicar="${esc(f.id)}">▶ ${esc(ui('Practicar esta ficha'))}</button></p>`);
+    marcarFicha(principal.querySelector('.idi-ficha-cuerpo'), f.id);
     principal.scrollTop = 0;
   }
 
-  /** Cuerpo de la ficha: las mismas secciones, en el mismo orden, para todas (como cuerpoFicha del panel, sin las anotaciones) */
-  function cuerpoFicha(f, l, m, { compacta } = {}) {
-    const sec = (clase, icono, titulo, html, abierta = true) => (html ? `<details class="idi-sec ${clase}" ${abierta ? 'open' : ''}>
-      <summary><span class="idi-sec-ico">${icono}</span>${titulo}</summary><div class="idi-sec-cuerpo">${html}</div></details>` : '');
+  /**
+   * Cuerpo de la ficha: las mismas secciones, en el mismo orden, para todas (como cuerpoFicha del panel). Los bloques llevan data-k
+   * para anclar subrayados y notas (idiomasPersonal.js); con marcable, también la pista, la nota general y «＋ nota» en cada sección.
+   */
+  function cuerpoFicha(f, l, m, { compacta, marcable } = {}) {
+    const sec = (clase, k, icono, titulo, html, abierta = true) => (html ? `<details class="idi-sec ${clase}" ${abierta ? 'open' : ''}>
+      <summary><span class="idi-sec-ico">${icono}</span>${titulo}${marcable ? `<button type="button" class="idi-sec-nota" data-nota-sec="${k}" title="${esc(ui('Añadir un recuadro de nota al final de esta sección'))}">＋ ${esc(ui('nota'))}</button>` : ''}</summary>
+      <div class="idi-sec-cuerpo" data-k="${k}">${html}</div></details>` : '');
     const cx = f.contexto || {};
     const resaltar = (s) => { const x = esc(s); const i = x.indexOf(':'); return i > 0 && i < 70 ? `<b>${x.slice(0, i)}</b>${x.slice(i)}` : x; };
-    const que = `<p class="idi-desc">${esc(f.descripcion_larga_es || f.descripcion_es || (m && m.descripcion_es) || '')}</p>
+    const que = `<p class="idi-desc" data-k="desc">${esc(f.descripcion_larga_es || f.descripcion_es || (m && m.descripcion_es) || '')}</p>
       ${cx.que_es || cx.por_que_importa || cx.cuando_se_usa ? `<div class="idi-ctx-rejilla">${[['que_es', '🔎', 'Qué es'], ['por_que_importa', '⭐', 'Por qué importa'], ['cuando_se_usa', '🕒', 'Cuándo se usa']]
-        .filter(([c]) => cx[c]).map(([c, i, t]) => `<div class="idi-ctx"><h5>${i} ${esc(ui(t))}</h5><p>${esc(cx[c])}</p></div>`).join('')}</div>` : ''}
-      ${f.resumen ? `<p class="idi-resumen">${esc(f.resumen)}</p>` : ''}`;
-    const reglas = (f.explicacion || []).map((b) => (b.tipo === 'texto' ? `<div class="idi-clave">${esc(b.texto)}</div>`
-      : b.tipo === 'lista' ? `<ul class="idi-lista">${(b.items || []).map((x) => `<li>${resaltar(x)}</li>`).join('')}</ul>`
-        : `<div class="idi-tabla-env"><table class="idi-tabla"><thead><tr>${(b.cabecera || []).map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${(b.filas || []).map((rw) => `<tr>${rw.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)).join('');
+        .filter(([c]) => cx[c]).map(([c, i, t]) => `<div class="idi-ctx"><h5>${i} ${esc(ui(t))}</h5><p data-k="ctx-${c}">${esc(cx[c])}</p></div>`).join('')}</div>` : ''}
+      ${f.resumen ? `<p class="idi-resumen" data-k="resumen">${esc(f.resumen)}</p>` : ''}`;
+    const reglas = (f.explicacion || []).map((b, i) => (b.tipo === 'texto' ? `<div class="idi-clave" data-k="r${i}">${esc(b.texto)}</div>`
+      : b.tipo === 'lista' ? `<ul class="idi-lista" data-k="r${i}">${(b.items || []).map((x) => `<li>${resaltar(x)}</li>`).join('')}</ul>`
+        : `<div class="idi-tabla-env" data-k="r${i}"><table class="idi-tabla"><thead><tr>${(b.cabecera || []).map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${(b.filas || []).map((rw) => `<tr>${rw.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)).join('');
     const voz = vozDisponible();
-    const ejemplos = (f.ejemplos || []).length ? `<div class="idi-ejemplos">${f.ejemplos.map((e) => `<div class="idi-ejemplo">
+    const ejemplos = (f.ejemplos || []).length ? `<div class="idi-ejemplos">${f.ejemplos.map((e, i) => `<div class="idi-ejemplo" data-k="ej${i}">
         <div class="idi-ej-frase">${voz ? `<button type="button" class="idi-voz" data-decir="${esc(e.frase)}" title="${esc(ui('Escuchar'))}" aria-label="${esc(ui('Escuchar'))}">🔊</button>` : ''}<b lang="${l}">${esc(e.frase)}</b>${e.traduccion && enL() ? btnEs() : ''}</div>
         ${e.traduccion ? (enL() ? ocultaEs(e.traduccion, 'div', 'idi-ej-trad') : `<div class="idi-ej-trad">${esc(e.traduccion)}</div>`) : ''}</div>`).join('')}</div>` : '';
-    const errs = (f.errores_hispanohablantes || []).length ? `<div class="idi-errores">${f.errores_hispanohablantes.map((e) => `<div class="idi-error">
+    const errs = (f.errores_hispanohablantes || []).length ? `<div class="idi-errores">${f.errores_hispanohablantes.map((e, i) => `<div class="idi-error" data-k="err${i}">
         <div class="idi-err-mal">✗ ${esc(e.mal)}</div><div class="idi-err-bien">✓ ${esc(e.bien)}</div>${e.nota ? `<div class="idi-err-nota">${esc(e.nota)}</div>` : ''}</div>`).join('')}</div>` : '';
     const fu = f.fuente || {};
+    const rel = (m && m.relacionadas) || [];
     const material = `${fu.nombre && fu.nombre !== 'propia'
       ? `<p>📚 ${esc(ui('Fuente:'))} <b>${esc(fu.nombre)}</b>${fu.autores ? `, ${esc(fu.autores)}` : ''}${fu.licencia ? ` (${esc(fu.licencia)})` : ''}${fu.url ? ` · <a href="${esc(fu.url)}" target="_blank" rel="noopener">${esc(ui('ver la página original'))}</a>` : ''}</p>`
       : `<p class="tenue">${esc(ui('Ficha propia del panel (CC BY-SA 4.0).'))}</p>`}
       ${m && m.oficial ? `<p>📘 <b>${l === 'fr' ? 'Inventaire linguistique des contenus clés des niveaux du CECRL' : 'Core Inventory for General English'}</b>
-        (${l === 'fr' ? 'Eaquals–CIEP' : 'British Council–EAQUALS'}): <i>${esc(m.oficial)}</i>${m.nivel_oficial ? ` · ${esc(ui('nivel {0}', m.nivel_oficial))}` : ''}</p>` : ''}`;
-    return `${sec('s-que', '🎯', esc(ui('De qué trata')), que)}
-      ${sec('s-reglas', '📐', esc(ui('Reglas y claves')), reglas)}
-      ${sec('s-ejemplos', '💬', `${esc(ui('Ejemplos'))} <span class="tenue">(${(f.ejemplos || []).length})</span>`, ejemplos)}
-      ${sec('s-errores', '⚠️', `${esc(ui('Errores típicos de hispanohablantes'))} <span class="tenue">(${(f.errores_hispanohablantes || []).length})</span>`, errs)}
-      ${sec('s-material', '📎', esc(ui('Material complementario')), material, !compacta)}`;
+        (${l === 'fr' ? 'Eaquals–CIEP' : 'British Council–EAQUALS'}): <i>${esc(m.oficial)}</i>${m.nivel_oficial ? ` · ${esc(ui('nivel {0}', m.nivel_oficial))}` : ''}</p>` : ''}
+      ${rel.length ? `<p class="idi-rel-tit">${esc(ui('Fichas relacionadas'))}</p><div class="idi-rel">${rel.map((r) => `<a class="idi-rel-chip n-${r.nivel}" href="${dir({ ficha: r.id })}"><span class="idi-chip-niv">${r.nivel}</span>${esc(tituloDe(r))}</a>`).join('')}</div>` : ''}
+      <p class="idi-rel-tit">${esc(ui('Conjugar y escuchar'))}</p><p class="idi-mini">${l === 'fr'
+        ? `<a href="https://leconjugueur.lefigaro.fr/" target="_blank" rel="noopener">Le Conjugueur</a> · <a href="https://tatoeba.org/fra/sentences/search?from=fra&amp;to=spa" target="_blank" rel="noopener">${esc(ui('Frases de Tatoeba'))}</a> · <a href="https://forvo.com/languages/fr/" target="_blank" rel="noopener">${esc(ui('Pronunciación (Forvo)'))}</a>`
+        : `<a href="https://dictionary.cambridge.org/" target="_blank" rel="noopener">Cambridge Dictionary</a> · <a href="https://tatoeba.org/eng/sentences/search?from=eng&amp;to=spa" target="_blank" rel="noopener">${esc(ui('Frases de Tatoeba'))}</a> · <a href="https://youglish.com/english" target="_blank" rel="noopener">YouGlish</a>`}</p>`;
+    return `${marcable ? `<p class="idi-pista-marcas">✎ ${ui('Selecciona cualquier texto de la ficha para {0} o {1}; con «＋ nota» añades un recuadro al final de una sección.', `<b>${esc(ui('subrayarlo'))}</b>`, `<b>${esc(ui('anotarlo'))}</b>`)}</p>
+      <div class="idi-nota-general" data-k="general"></div>` : ''}
+      ${sec('s-que', 'sec-que', '🎯', esc(ui('De qué trata')), que)}
+      ${sec('s-reglas', 'sec-reglas', '📐', esc(ui('Reglas y claves')), reglas)}
+      ${sec('s-ejemplos', 'sec-ejemplos', '💬', `${esc(ui('Ejemplos'))} <span class="tenue">(${(f.ejemplos || []).length})</span>`, ejemplos)}
+      ${sec('s-errores', 'sec-errores', '⚠️', `${esc(ui('Errores típicos de hispanohablantes'))} <span class="tenue">(${(f.errores_hispanohablantes || []).length})</span>`, errs)}
+      ${sec('s-material', 'sec-material', '📎', esc(ui('Material complementario')), material, !compacta)}`;
+  }
+  /** Fichas relacionadas: del mismo bloque, a un nivel de distancia como mucho, con más palabras del título en común (como el panel) */
+  function relacionadas(ms, m) {
+    if (!m || !m.id || !ms) return [];
+    const nv = NIVELES.indexOf(m.nivel);
+    const pal = (s) => new Set(String(s || '').toLowerCase().split(/[^a-záéíóúñü]+/).filter((w) => w.length > 4));
+    const p0 = pal(`${m.titulo_es || m.titulo} ${m.descripcion}`);
+    return ms.filter((x) => x.id !== m.id && x.ficha && x.bloque === m.bloque && Math.abs(NIVELES.indexOf(x.nivel) - nv) <= 1)
+      .map((x) => { let c = 0; for (const w of pal(`${x.titulo_es || x.titulo} ${x.descripcion}`)) if (p0.has(w)) c += 1; return { x, c }; })
+      .sort((a, b) => b.c - a.c || NIVELES.indexOf(a.x.nivel) - NIVELES.indexOf(b.x.nivel)).slice(0, 5).map((y) => y.x);
   }
 
   // ---------------------------------------------------------------- práctica (como empezar/responder/terminar de idiomasPanel.js, en memoria)
@@ -711,10 +835,11 @@ window.PantallaIdiomas = (() => {
         <aside class="idi-pr-ficha">
           <div class="idi-pr-ficha-cab"><button type="button" class="idi-plegar" data-a="plegar" title="${esc(plegada ? ui('Desplegar la ficha') : ui('Plegar la ficha'))}" aria-label="${esc(plegada ? ui('Desplegar la ficha') : ui('Plegar la ficha'))}">${plegada ? '▶' : '◀'}</button>
             ${plegada ? `<span class="idi-vertical">${esc(ui('Ficha'))}</span>` : `<span class="idi-chip-niv n-${b.ficha.nivel}">${esc(b.ficha.nivel)}</span><b>${esc(b.ficha.titulo)}</b>`}</div>
-          ${plegada ? '' : `<div class="idi-pr-ficha-cuerpo" lang="${l}">${cuerpoFicha(b.ficha, l, null, { compacta: true })}</div>`}
+          ${plegada ? '' : `<div class="idi-pr-ficha-cuerpo" lang="${l}">${cuerpoFicha(b.ficha, l, null, { compacta: true, marcable: true })}</div>`}
         </aside>
         <section class="idi-pr-ej"></section></div>`);
       S.fichaPintada = `${b.ficha.id}|${plegada}`;
+      if (!plegada) marcarFicha(principal.querySelector('.idi-pr-ficha-cuerpo'), b.ficha.id);
     }
     const zona = principal.querySelector('.idi-pr-ej');
     zona.innerHTML = `<div class="idi-pr-cab">
@@ -1159,14 +1284,19 @@ window.PantallaIdiomas = (() => {
     });
     fondo.querySelector('[data-dlg="empezar"]').focus();
   }
+  /** Un texto de la biblioteca listo para practicar (como abrir() de idiomasPracticas.js): sus párrafos hasta la longitud pedida y lo suyo */
+  async function textoParaPracticar(l, id, longitud) {
+    const t = await leerPaquete(l, `textos/${id.split('.').slice(2).join('.')}.json`);
+    if (!t) return null;
+    const r = M.X.recortar(t, longitud === 'completo' ? 'completo' : longitud || 'estandar');
+    return { id: t.id, lengua: l, titulo: t.titulo, titulo_es: t.titulo_es, nivel: t.nivel, campo: t.campo, tipo: t.tipo, fuente: t.fuente || {}, parrafos: r.parrafos, k: r.k,
+      total: t.parrafos.length, entero: r.entero, palabras: r.palabras, extension: M.X.extensionResumen(r.palabras), preguntas: r.preguntas, glosario: r.glosario,
+      tribunal: t.tribunal || [], resumenModelo: r.resumenModelo, ideas: r.ideas || [] };
+  }
   async function abrirTexto(ix, conf) {
     const l = BIB.l;
-    const t = await leerPaquete(l, `textos/${ix.id.split('.').slice(2).join('.')}.json`);
-    if (!t) { avisar(ui('Texto no encontrado. Ejecuta «Sincronizar» para actualizar el paquete de idiomas.')); return; }
-    const r = M.X.recortar(t, conf.longitud === 'completo' ? 'completo' : conf.longitud || 'estandar');
-    const texto = { id: t.id, lengua: l, titulo: t.titulo, titulo_es: t.titulo_es, nivel: t.nivel, campo: t.campo, fuente: t.fuente || {}, parrafos: r.parrafos, k: r.k,
-      total: t.parrafos.length, entero: r.entero, palabras: r.palabras, extension: M.X.extensionResumen(r.palabras), preguntas: r.preguntas, glosario: r.glosario,
-      tribunal: t.tribunal || [], resumenModelo: r.resumenModelo };
+    const texto = await textoParaPracticar(l, ix.id, conf.longitud);
+    if (!texto) { avisar(ui('Texto no encontrado. Ejecuta «Sincronizar» para actualizar el paquete de idiomas.')); return; }
     const etapas = [st.modo === 'escucha' ? 'escuchar' : 'leer'];
     if (conf.resumen) etapas.push('resumen');
     if (conf.preguntas && texto.preguntas.length) etapas.push('preguntas');
@@ -1407,13 +1537,19 @@ window.PantallaIdiomas = (() => {
 
   // ---------------------------------------------------------------- acciones
   function deshacerPrueba() {
+    const cambiaUI = !!(PR.perfil && ((PR.perfil.ajustes || {}).idiomaFichas === 'es') !== (((B.perfil || {}).ajustes || {}).idiomaFichas === 'es'));
     PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear();
+    PR.anotaciones = null; PR.miDicc = null; PR.verbos = {}; PR.escritos.clear();
+    for (const x of EXT || []) if (x.deshacer) x.deshacer();
     if (K.clase) { const id = K.clase.id; K.clase = null; if (vista === 'clase') { abrirClase(id); return; } }
     if (BIB) { const h = textosHechos(); BIB.textos = BIB.textos.map((t) => ({ ...t, hecho: h[t.id] || null })); }
+    if (cambiaUI) { cambiarModoUI(); return; }
     refrescar();
   }
   /** Vuelve a pintar la vista actual con los datos de ahora */
   function refrescar() {
+    const ext = (EXT || []).find((x) => x.vistas && x.vistas[vista]);
+    if (ext) { if (ext.refrescar) ext.refrescar(vista); else ext.vistas[vista](new URLSearchParams(location.hash.split('?')[1] || '')); return; }
     if (vista === 'inicio') pintarInicio();
     else if (vista === 'ficha' && fichaAbierta) pintarFicha();
     else if (vista === 'clases') pintarClases();
@@ -1423,10 +1559,11 @@ window.PantallaIdiomas = (() => {
     else if (vista === 'texto' && TX) pintarTexto();
     else if (vista === 'sesion' && S) { S.fichaPintada = null; pintarSesion(); }
   }
-  /** Cambio de lengua de la interfaz o de perfil: las cachés del paquete dependen del modo */
+  /** Cambio de lengua de la interfaz (Ajustes, de prueba): las cachés del paquete dependen del modo */
   async function cambiarModoUI() {
     BIB = null;
     fichaAbierta = fichaAbierta && { ...fichaAbierta, f: await ficha(fichaAbierta.l, fichaAbierta.f.id) || fichaAbierta.f };
+    for (const x of EXT || []) if (x.cambioModo) x.cambioModo();
     refrescar();
   }
 
@@ -1437,6 +1574,7 @@ window.PantallaIdiomas = (() => {
     principal.addEventListener('click', (ev) => {
       if (!principal.querySelector('.idi')) return;
       const t = ev.target;
+      for (const x of EXT || []) if (x.clic && x.clic(ev, t)) return;
       const es = t.closest('[data-es-ver]');
       if (es) {
         ev.preventDefault();
@@ -1468,7 +1606,7 @@ window.PantallaIdiomas = (() => {
       const se = t.closest('[data-sesion]');
       if (se && !se.disabled) {
         const k = se.dataset.sesion;
-        if (k === 'lectura' || k === 'escucha') { st.modo = k; recordar(); ir({ vista: 'biblioteca', modo: k }); } else empezar(k);
+        if (k === 'lectura' || k === 'escucha') { st.modo = k; recordar(); ir({ vista: 'biblioteca', modo: k }); } else if (VISTA_SESION[k]) ir({ vista: VISTA_SESION[k] }); else empezar(k);
         return;
       }
       const er = t.closest('[data-errores]');
@@ -1520,19 +1658,25 @@ window.PantallaIdiomas = (() => {
     principal.addEventListener('change', (ev) => {
       if (!principal.querySelector('.idi')) return;
       const t = ev.target;
-      if (t.matches('[data-ui-es]')) { uiEs = t.checked; cambiarModoUI(); return; }
       if (t.matches('[data-perfil]')) {
         guardado().poner('idiomasPerfil', t.value);
-        B = null; cargando = null; paquetes.clear(); fichas.clear(); deshacerPrueba();
-        mostrar(principal, new URLSearchParams());
+        // otro perfil: se lee de nuevo y los cambios de prueba del anterior se olvidan
+        PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear();
+        PR.anotaciones = null; PR.miDicc = null; PR.verbos = {}; PR.escritos.clear();
+        for (const x of EXT || []) if (x.deshacer) x.deshacer();
+        B = null; cargando = null; paquetes.clear(); fichas.clear(); K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 }; BIB = null;
+        olvidarMotor();
+        ir({ vista: 'ajustes' });
         return;
       }
+      for (const x of EXT || []) if (x.cambio && x.cambio(ev, t)) return;
       if (t.matches('[data-f]')) { st.bib = { ...st.bib, [t.dataset.f]: t.value }; recordar(); pintarListaBib(); return; }
       if (t.matches('[data-vel]')) { LECTOR.velocidad = Number(t.value) || 1; guardado().poner('idiomasVelocidadVoz', LECTOR.velocidad); if (LECTOR.activo) { LECTOR.pausa(); LECTOR.play(); } }
     });
     principal.addEventListener('input', (ev) => {
       if (!principal.querySelector('.idi')) return;
       const t = ev.target;
+      for (const x of EXT || []) if (x.entrada && x.entrada(ev, t)) return;
       if (t.matches('.idi-tx-notas') && TX) TX.notas = t.value;
       else if (t.matches('.idi-resumen') && TX) contarResumen();
       else if (t.matches('[data-escribe]') && TX) TX.respuestas[t.closest('[data-preg]').dataset.preg] = t.value;
@@ -1541,6 +1685,7 @@ window.PantallaIdiomas = (() => {
     principal.addEventListener('keydown', (ev) => {
       if (!principal.querySelector('.idi')) return;
       const t = ev.target;
+      for (const x of EXT || []) if (x.teclaCampo && x.teclaCampo(ev, t)) return;
       // Intro corrige; el mismo Intro no debe llegar a las teclas generales (pasaría ya al siguiente ejercicio)
       if (ev.key === 'Enter' && t.matches('.idi-resp')) { ev.preventDefault(); ev.stopPropagation(); comprobar(false); return; }
       if (ev.key === 'Enter' && t.matches('input[data-escribe]') && TX) { ev.preventDefault(); ev.stopPropagation(); comprobarPregunta(t.closest('[data-preg]').dataset.preg); }
@@ -1571,9 +1716,8 @@ window.PantallaIdiomas = (() => {
     principal.addEventListener('wheel', () => { K.desplazadoA = Date.now(); }, { passive: true });
   }
 
-  function accion(a, el) {
+  function accion(a) {
     if (a === 'deshacerPrueba') { deshacerPrueba(); return; }
-    if (a === 'ajustes') { pintarAjustes(el.getAttribute('aria-expanded') !== 'true'); return; }
     if (a === 'plegar') { st.plegada = !st.plegada; recordar(); if (S) { S.fichaPintada = null; pintarSesion(); } return; }
     if (a === 'comprobar') { comprobar(false); return; }
     if (a === 'nose') { comprobar(true); return; }
@@ -1594,12 +1738,14 @@ window.PantallaIdiomas = (() => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
     if (ev.key === 'Escape') {
       if (document.querySelector('.idi-dlg-fondo')) return false;
-      const aj = principal.querySelector('.idi-menu');
-      if (aj) { pintarAjustes(false); return true; }
+      for (const x of EXT || []) if (x.escape && x.escape(ev)) return true;
+      const ext = (EXT || []).find((x) => x.vistas && x.vistas[vista]);
+      if (ext) { const q = ext.atras ? ext.atras(vista) : {}; if (q) { ir(q); return true; } return false; }
       if (vista === 'ficha' || vista === 'clases' || vista === 'biblioteca' || vista === 'fin') { ir({}); return true; }
       if (vista === 'clase') { ir({ vista: 'clases' }); return true; }
       return false;
     }
+    for (const x of EXT || []) if (x.tecla && x.tecla(ev, enCampo)) return true;
     if (enCampo) return false;
     if (vista === 'inicio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
       const i = NIVELES.indexOf(nivelVista(lengua())) + (ev.key === 'ArrowLeft' ? -1 : 1);

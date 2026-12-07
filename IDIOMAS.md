@@ -6,8 +6,11 @@ Es una **academia continua**, no una copia de la estructura del examen. Cubre **
 Mantener este documento y el código a la vez.
 
 En la **app TCEE** (7/12/2026) hay ya una pantalla Idiomas que lee este mismo paquete y el perfil con la misma lógica
-(`idiomas.js`, `idiomasTextos.js` y `media/i18n-idiomas.js`, cargados tal cual): `main/APP.md` §14. Al cambiar sus reglas o sus
-textos, la app los toma solos; lo que la app copia de `idiomasPanel.js` y de `media/idiomas*.js` está dicho allí.
+(`idiomas.js`, `idiomasTextos.js` y `media/i18n-idiomas.js`, cargados tal cual; desde su v0.2, también `idiomasPanel.js` para el
+diccionario y los verbos, con un `fs` de solo lectura en memoria): `main/APP.md` §14. Tiene todo lo de esta pestaña salvo grabar,
+transcribir, la corrección automática, la voz de Piper y crear o eliminar perfiles y clases; lo que se hace allí es de prueba (no se
+guarda). Al cambiar sus reglas o sus textos, la app los toma solos; lo que la app copia de `idiomasPanel.js` y de `media/idiomas*.js`
+(las pantallas) está dicho allí: al cambiar esas pantallas del panel, mirar si la app debe cambiar igual.
 
 ## Decisiones (octubre de 2026, con el usuario)
 

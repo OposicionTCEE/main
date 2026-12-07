@@ -1,12 +1,13 @@
 // Módulos del panel de VS Code usados tal cual en la app (main/APP.md §2): los de main/extension/ que son lógica pura en CommonJS
 // (calendario.js, progreso.js, inferencia.js, parser.js…), sin dependencias de VS Code. Se leen de la carpeta TCEE, así que una
-// regla cambiada en el panel cambia también aquí. Solo admiten require('./otro'): lo demás (fs, path, vscode) no existe en la app.
+// regla cambiada en el panel cambia también aquí. Admiten require('./otro'); lo demás (fs, path, vscode) no existe en la app, salvo
+// que quien lo carga lo dé en «externos» (Idiomas da a idiomasPanel.js un fs de solo lectura en memoria: APP.md §14).
 'use strict';
 window.Modulos = (() => {
   const cache = new Map();   // ruta → promesa de sus exports
 
-  /** ruta relativa a la carpeta TCEE, p. ej. 'main/extension/calendario.js' */
-  function cargar(ruta) {
+  /** ruta relativa a la carpeta TCEE, p. ej. 'main/extension/calendario.js'; externos: {fs, path…} para sus require (solo el módulo pedido) */
+  function cargar(ruta, externos) {
     if (!cache.has(ruta)) {
       cache.set(ruta, (async () => {
         const codigo = await window.Datos.texto(ruta);
@@ -20,6 +21,7 @@ window.Modulos = (() => {
         const module = { exports: {} };
         const requerir = (n) => {
           if (n in deps) return deps[n];
+          if (externos && Object.prototype.hasOwnProperty.call(externos, n)) return externos[n];
           throw new Error(`${ruta} pide «${n}», que no existe en la app.`);
         };
         // eslint-disable-next-line no-new-func

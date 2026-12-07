@@ -2,7 +2,7 @@
 // inicio en la lengua del perfil (interfaz en la lengua estudiada), cambiar de idioma, de bloque y de nivel (también con ← →), abrir una
 // ficha, practicarla (fallo, «No lo sé» y acierto, con la corrección ampliada), el resultado y el aviso de prueba con «Deshacer», las
 // clases (lista, transcripción, audio que suena, pulsar una palabra, ver un fichero), la biblioteca y un texto de principio a fin
-// (lectura, resumen con el modelo, preguntas, resultado), la escucha y la interfaz en castellano (⚙).
+// (lectura, resumen con el modelo, preguntas, resultado), la escucha y la interfaz en castellano (⚙ › Ajustes). Lo de la v0.2, en ver_idiomas_mas.js.
 // Uso: node main/app/pruebas/ver_idiomas.js <carpeta TCEE> <carpeta de salida>
 'use strict';
 const path = require('path');
@@ -43,7 +43,7 @@ const { crear } = require('./servidor');
       niveles: document.querySelectorAll('.idi-nivel').length, sesiones: document.querySelectorAll('.idi-sesion-btn').length, lenguas: [...document.querySelectorAll('[data-lengua]')].map((b) => b.textContent),
       vs: document.querySelectorAll('.idi-sesion-btn.en-vs').length }));
     if (esquema === 'light') console.log(`Abrir Idiomas: ${ms} ms · ${JSON.stringify(ini)}`);
-    comprobar(ini.h1 === 'English' && ini.cartas > 0 && ini.niveles === 6 && ini.sesiones === 9 && ini.vs === 3, `inicio en inglés (interfaz en la lengua estudiada): ${JSON.stringify(ini)}`);
+    comprobar(ini.h1 === 'English' && ini.cartas > 0 && ini.niveles === 6 && ini.sesiones === 9 && ini.vs === 0, `inicio en inglés (interfaz en la lengua estudiada): ${JSON.stringify(ini)}`);
     await foto('idiomas');
 
     // francés: interfaz en francés
@@ -205,12 +205,13 @@ const { crear } = require('./servidor');
       comprobar((esc.voz || esc.aviso) && !esc.texto, `escucha sin ver el texto: ${JSON.stringify(esc)}`);
       await foto('idiomas-escucha');
 
-      // ⚙: interfaz en castellano, de prueba
+      // ⚙ → Ajustes: interfaz en castellano, de prueba
       await p.goto(`${base}#idiomas?l=fr`);
       await p.waitForSelector('.idi-cartas');
-      await p.click('[data-a="ajustes"]');
-      await p.waitForSelector('[data-ui-es]');
-      await p.check('[data-ui-es]');
+      await p.click('a.idi-ajustes');
+      await p.waitForSelector('[data-aj-fichas="es"]');
+      await p.click('[data-aj-fichas="es"]');
+      await p.click('[data-aj="guardar"]');
       await p.waitForFunction(() => document.querySelector('.idi-cab h1') && document.querySelector('.idi-cab h1').textContent === 'Francés', null, { timeout: 30000 });
       comprobar(await p.evaluate(() => document.querySelector('[data-sesion="gramatica"] b').textContent.startsWith('Gramática')), 'con «Interfaz en castellano», todo en castellano');
       await foto('idiomas-es');

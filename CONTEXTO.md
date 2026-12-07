@@ -95,6 +95,12 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   **Idiomas** (v0.1, `APP.md` §14): la academia del panel con su misma lógica y datos (inicio, fichas, práctica con la corrección
   del panel, clases con audio y transcripción, biblioteca con comprensión lectora y auditiva), todo de prueba y en la lengua del
   perfil; escrito, oral, examen, verbos, diccionario, libreta y ajustes siguen en VS Code.
+  **Idiomas v0.2** (7/12/2026; el usuario dio la v0.1 por buena: «implementemos más de Idiomas, vamos con la siguiente parte»; no
+  hay que reinstalar, basta ⌘R): subrayados y notas en las fichas, Mi diccionario con el cajón del diccionario bilingüe y la barra
+  al seleccionar, Libreta, Ajustes, Practica los verbos, Expresión escrita (tareas y valoración con la rúbrica), Expresión oral
+  (tribunal con la voz del Mac, exponer y leer, con sus tiempos) y el Examen por pasos con su informe; todo de prueba. Sin grabar
+  ni corregir solo (la app no tiene micrófono ni LanguageTool ni el modelo local). El diccionario y los verbos usan
+  `idiomasPanel.js` tal cual, con un `fs` de solo lectura en memoria (`APP.md` §14).
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 

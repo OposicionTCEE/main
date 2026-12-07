@@ -43,12 +43,12 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor: pestañas, *Limpio* y *LaTeX* (§8). |
 | `app/ui/js/barra.js` | Barra de pestañas del editor, a la derecha: nota nueva por pasos (⌘⇧N) y buscador de temas (⌘P) (§8). |
 | `app/ui/js/nativo.js` | El lado de la página del puente con la envoltura: `Nativo.pedir(op, datos)` y `Nativo.respuesta` (§13). |
-| `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): solo admiten `require('./otro')`. |
+| `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): admiten `require('./otro')` y, si quien los carga se los da, `fs` y `path` (Idiomas da a `idiomasPanel.js` un `fs` de solo lectura en memoria, §14). |
 | `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario: verlo y su enlace con iCloud (§11 y §13). |
 | `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes y, de prueba (sin guardar), el resto del gadget del panel (§12). |
-| `app/ui/js/idiomas.js`, `app/ui/css/idiomas.css` | Pantalla Idiomas: la academia de idiomas del panel (inicio, fichas, práctica, clases y biblioteca de textos), de prueba (§14). |
+| `app/ui/js/idiomas.js`, `app/ui/css/idiomas.css` | Pantalla Idiomas: la academia de idiomas del panel (inicio, fichas, práctica, clases y biblioteca de textos), de prueba (§14). Sus partes: `idiomasPersonal.js` (subrayados y notas, Mi diccionario y el cajón del diccionario, Libreta, Ajustes), `idiomasVerbos.js` (Practica los verbos) e `idiomasExpresion.js` (Expresión escrita, oral y Examen). |
 | `app/ui/js/app.js` | Menú de secciones (plegable con ⌥S; recuerda la última dirección de cada sección), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js` | Servidor que imita el esquema (también los audios por trozos); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante e Idiomas). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js` | Servidor que imita el esquema (también los audios por trozos); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante e Idiomas). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -301,8 +301,16 @@ un perfil (`idiomas-<nombre>`, copia del de prueba del usuario, que no se guarda
 con Intro, «No lo sé» y acierto con la respuesta del paquete), el resultado de prueba, su sesión y su tarjeta en el inicio, «Deshacer»,
 las clases (lista, transcripción con voces, audio que suena, pulsar una palabra, ver un fichero), la biblioteca (propuesta, filtro de
 nivel), un texto entero (lectura, resumen con lo copiado y el modelo, una pregunta, resultado de prueba), la escucha (sin ver el
-texto) y la interfaz en castellano (⚙). La carpeta de prueba necesita además `main/extension/media/i18n-idiomas.js` y
-`main/extension/lib/ts-fsrs.cjs`.
+texto) y la interfaz en castellano (⚙ › Ajustes). La carpeta de prueba necesita además `main/extension/media/i18n-idiomas.js`,
+`main/extension/lib/ts-fsrs.cjs` e `idiomasPanel.js`.
+`node main/app/pruebas/ver_idiomas_mas.js <carpeta TCEE> <carpeta de capturas>`: lo de la v0.2 de Idiomas. Inicio sin botones «VS Code»
+y ⚙ que lleva a Ajustes; subrayar en verde un trozo de una ficha (con el aviso de prueba), «＋ nota» al final de una sección y
+escribir en ella, y la Libreta con los dos; el cajón del diccionario (primera búsqueda, con su tiempo), «＋» con la definición
+fija del diccionario y la entrada nueva en Mi diccionario; seleccionar una palabra en un texto y buscarla en el cajón; Ajustes en
+castellano con un compromiso y «Deshacer»; una ronda de verbos («prendre», presente: dos bien, el teclado de acentos, la
+corrección, el final de prueba y «prendre» entre los flojos); una tarea escrita (contador, valoración con la rúbrica: 12 de 20 →
+6/10, en «Mis escritos»); el tribunal (pregunta escrita, cinco preguntas) y exponer un texto (guion, *Exponer*, *He terminado*);
+y un examen corto entero hasta el informe (tiempos de los siete pasos, rúbrica) y su línea en las últimas sesiones.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
@@ -314,9 +322,10 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
 - Cante: la forma de onda (la hace el panel con ffmpeg; en la app, con AVFoundation en la envoltura); lo de prueba (v0.2) pasa a
   guardarse cuando la app guarde; grabar (micrófono: `NSMicrophoneUsageDescription` y AVFoundation), juntar audios y transcribir en
   la app es lo último (necesita ffmpeg y whisper.cpp desde Swift).
-- Idiomas: lo que diga el usuario al verla; después, lo que falta (Expresión escrita y oral, examen, verbos, Mi diccionario, Libreta,
-  subrayados y notas en las fichas, Ajustes) y, cuando la app guarde, guardar las sesiones, los textos y las clases. Grabar y
-  transcribir las clases, como en el Cante, lo último. La voz neuronal (Piper) necesitaría la envoltura.
+- Idiomas: lo que diga el usuario al verla. Desde la v0.2 está todo lo del panel, de prueba, salvo lo que necesita la envoltura o
+  las herramientas del Mac: grabar (el oral, el examen y las clases, con el micrófono, como en el Cante), transcribir (whisper),
+  corregir solo (LanguageTool y el modelo local), la voz neuronal (Piper) y crear o eliminar perfiles y clases. Cuando la app guarde:
+  las sesiones, los textos, las clases, las anotaciones, Mi diccionario, los verbos, los escritos y los Ajustes.
 - Pantallas que faltan: Test y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
 
@@ -438,7 +447,7 @@ Lado de la página (`calendario.js`):
 - [Probable] Los eventos de iCloud guardan la dirección `tcee://…` (Calendario la enseña como URL del evento); si algún servidor la
   quitara, la frase de las notas sigue identificándolos.
 
-## 14. Idiomas (v0.1, 7/12/2026: la academia del panel, de prueba)
+## 14. Idiomas (v0.1 y v0.2, 7/12/2026: la academia del panel, de prueba)
 
 A petición del usuario («vamos a implementar también la pestaña de idiomas»). Es la pestaña Idiomas del Panel Oposición
 (`IDIOMAS.md`) con el aire de la app, leyendo lo mismo y con la misma lógica:
@@ -447,21 +456,31 @@ A petición del usuario («vamos a implementar también la pestaña de idiomas»
   de la interfaz `media/i18n-idiomas.js`, cargados tal cual con `modulos.js` (también `lib/ts-fsrs.cjs`). `idiomasTextos.js` usa
   lookbehind: si el WebKit no lo entiende (§5), la pantalla usa una copia de esas tres reglas. Lo que en el panel hace
   `idiomasPanel.js` con `fs` (paquete, perfil, empezar, responder, terminar) está copiado en `app/ui/js/idiomas.js`.
+- **Motor del diccionario y los verbos** (v0.2): `idiomasPanel.js` se carga tal cual con un `fs` de solo lectura en memoria
+  (`FSV` en `idiomas.js`): antes de cada llamada se traen por `/datos` los ficheros que lee (`<l>/diccionario.json`; con la interfaz
+  en la lengua estudiada, también `<l>/definiciones.json`, de 6 a 11 MB; `fr/verbos.json` y `fr/conjugacion/`); el perfil y lo
+  practicado de los verbos se le dan como están en memoria, con los cambios de prueba. Solo se llaman funciones que leen (`buscar`,
+  `definirConLema`, `verbosInicio`, `verbosBuscar`, `verbosSesion`); lo que el panel guarda se hace en las partes, en memoria. La
+  primera búsqueda de cada lengua prepara los índices y ocupa la página uno o dos segundos (medido en Chromium: 0,8 s en inglés y
+  1,9 s en francés con las definiciones); el cajón la adelanta al abrirse, con un aviso.
+- **Partes** (v0.2): `idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; cada una recibe de `idiomas.js` lo que usa
+  (`contexto()`) y le devuelve sus vistas, sus clics y teclas, su «Deshacer» y su Esc. Sus textos propios van con `A.textos`.
 - **Datos**: el paquete `TCEE/idiomas/<l>/` (materias, títulos, fichas, textos; con la interfaz en la lengua estudiada, la copia
   traducida de `<l>/lengua/` si existe) y el perfil `TCEE/idiomas-<nombre>/` (perfil, materias, errores, sesiones, anotaciones,
-  diccionario, textos y clases). Con varios perfiles, se elige en ⚙ (se recuerda en este Mac).
+  diccionario, textos, verbos practicados, escritos, grabaciones del oral y clases). Con varios perfiles, se elige en Ajustes (se
+  recuerda en este Mac).
 - **Lengua de la interfaz**: la del perfil («Idioma del panel»: la estudiada o castellano), con la misma tabla que el panel; lo que
-  solo tiene la app lleva sus traducciones en `APP_TR` (inglés y francés). En ⚙, *Interfaz en castellano* la cambia solo aquí y
-  de prueba (no toca el perfil).
-- **Inicio**: el idioma (Inglés · Francés, en la dirección: `#idiomas?l=fr`), el perfil con sus niveles, los compromisos, los avisos
-  del nivel estimado (*Cambiar mi nivel*, de prueba); a la izquierda, *Empezar sesión* (seis destrezas y Repaso, Al azar, Examen),
-  la barra de los verbos (francés), el cuaderno de errores (barra, *Repasar los errores*, detalle por ficha con *Practicar* y
-  *quitar*), Mi diccionario y Libreta con sus recuentos y las últimas sesiones; a la derecha, el bloque (Gramática, Léxico, Fonética,
+  solo tiene la app lleva sus traducciones en `APP_TR` (inglés y francés; las de cada parte, con `A.textos`). Desde la v0.2 se
+  cambia en Ajustes › *Idioma del panel*, de prueba (el ⚙ de la v0.1 con *Interfaz en castellano* ya no está).
+- **Inicio**: el idioma (Inglés · Francés, en la dirección: `#idiomas?l=fr`), el perfil con sus niveles y ⚙ (Ajustes), los
+  compromisos, los avisos del nivel estimado (*Cambiar mi nivel*, de prueba); a la izquierda, *Empezar sesión* (seis destrezas y
+  Repaso, Al azar, Examen), la barra de los verbos (francés), el cuaderno de errores (barra, *Repasar los errores*, detalle por ficha
+  con *Practicar* y *quitar*), Mi diccionario y Libreta con sus recuentos y las últimas sesiones; a la derecha, el bloque (Gramática, Léxico, Fonética,
   Destrezas, Todas), los niveles A1–C2 (con la parte dominada; ● el tuyo; ← → los cambian), *Biblioteca*, *Clases* y las tarjetas
   con los roscos de Avance y Dominio. Color de nivel en tarjetas, fichas y textos (de A1, verde, a C2, ciruela).
 - **Ficha** (`#idiomas?ficha=fr.g.adjetivos`): De qué trata (con Qué es · Por qué importa · Cuándo se usa), Reglas y claves,
   Ejemplos (🔊 con la voz del sistema; traducción tras «ES» con la interfaz en la lengua estudiada), Errores típicos de
-  hispanohablantes y Material complementario. Sin los subrayados y notas del panel (siguen allí).
+  hispanohablantes y Material complementario (con las fichas relacionadas y los enlaces para conjugar y escuchar).
 - **Práctica** (Gramática, Léxico, Repaso, Al azar, Errores, una ficha): la ficha a la izquierda, plegable, y el ejercicio; la
   respuesta siempre escrita; Intro corrige y pasa; la corrección ampliada del panel (tu respuesta frente a la buena con lo que sobra
   en rojo, la frase completa con 🔊 y su traducción, por qué, la regla aplicada, todas las opciones y el vocabulario). Al terminar,
@@ -480,9 +499,49 @@ A petición del usuario («vamos a implementar también la pestaña de idiomas»
   texto, vocabulario, preguntas del tribunal). **Comprensión auditiva**: la voz del sistema (`speechSynthesis`, la mejor voz en-GB o
   fr-FR del Mac) lee el texto frase a frase sin verlo, con pausa, frase anterior y velocidad. La corrección del resumen (LanguageTool
   y el modelo local) y la voz neuronal de Piper siguen en VS Code. Lo hecho queda en memoria, de prueba.
-- **Siguen en VS Code** (botón con la marca «VS Code» y un aviso al pulsarlo): Expresión escrita, Expresión oral, Examen, Practica los
-  verbos, Mi diccionario, Libreta, Nueva clase, Eliminar y el resto de Ajustes.
-- Teclas: Esc vuelve atrás (ficha, clases, biblioteca, resultado → inicio; clase → clases); en una clase, espacio y ← → (5 s; con ⇧,
-  10 s). Al salir de la sección se para el audio y la voz.
+- **Subrayados y notas** (v0.2): en la ficha y en la de la práctica, como en el panel: seleccionar un texto saca la barra (cuatro
+  colores, *Nota*, 📖 añadir a Mi diccionario, 🔎 buscar); pulsar un subrayado, cambiar el color, ver la nota o quitarlo; «＋ nota»
+  al final de cada sección y la nota general. Van a `PR.anotaciones` (de prueba) y se ven en las tarjetas (📝) y en la Libreta.
+- **Mi diccionario** (`#idiomas?vista=diccionario`, v0.2): vocabulario por campo semántico y estructuras por ficha, filtro, editar,
+  borrar y *Añadir a mano*. El diálogo de alta trae la definición del diccionario del paquete (fija; si es una forma conjugada, la de
+  su forma base, «Del diccionario, como … (forma base)»), el tipo y el campo (por defecto, la ficha abierta). Seleccionar un texto
+  en cualquier parte (un texto de la biblioteca, una corrección…) ofrece añadirlo o buscarlo.
+- **Cajón del diccionario** (v0.2): a la derecha, en todas las vistas de Idiomas (plegado, una pestaña «📚 Diccionario»): lengua →
+  castellano, castellano → lengua y *Por significado* (describir en castellano), con la categoría, la pronunciación, 🔊, la
+  traducción (con la interfaz en la lengua estudiada, primero la definición en esa lengua) y «＋» para Mi diccionario. Abierto, la
+  sección deja su sitio (más de 1100 px de ancho). Recuerda si estaba abierto y el modo.
+- **Libreta** (`#idiomas?vista=libreta`, v0.2): por ficha, cada subrayado con su contexto (en una tabla, la fila con sus columnas;
+  en una lista, el punto; en un texto, la frase) y cada nota; también las de las fichas de conjugación.
+- **Ajustes** (`#idiomas?vista=ajustes`, v0.2; ⚙ en el inicio): perfil (cambiar de perfil si hay varios; crear y eliminar siguen
+  en VS Code), nivel orientativo, idioma del panel (la lengua estudiada o castellano: toda la pantalla cambia), ejercicios por
+  sesión, compromisos (añadir, quitar, cada día, cada semana o cada varias, días concretos, minutos) y medios. *Guardar ajustes*
+  cambia el perfil en memoria (de prueba, con «Deshacer»). Las herramientas locales son del panel.
+- **Practica los verbos** (`#idiomas?l=fr&vista=verbos`, v0.2): a la izquierda, las fichas de conjugación (grupos, irregulares y
+  compuestos, con sus verbos modelo y los modos en color; se pueden subrayar) y, a la derecha, el entrenador: grupos, solo
+  frecuentes, tiempos (básicos, todos, ninguno), verbos elegidos con el buscador (o 3 al azar), *Tabla* (seis personas) o *Mezcla*
+  (una forma), *Lo que más fallo*; la ronda con el teclado de acentos, Intro de casilla en casilla, ≈ si solo fallan los acentos, la
+  ficha que sigue al verbo, y el resultado. Lo practicado cuenta ya (en memoria) para los verbos flojos.
+- **Expresión escrita** (`#idiomas?vista=escritura`, v0.2): tareas del paquete (filtros de nivel y tipo), tus escritos (los del
+  perfil y los de prueba) y los resúmenes, que se hacen en la biblioteca. Una tarea: enunciado, contador frente a la extensión,
+  estructura, expresiones útiles y el banco de expresiones; *Terminar y valorarlo* la deja de prueba y abre su valoración. Un
+  escrito: tu texto (lo copiado del texto, en morado; los errores de LanguageTool si vienen de VS Code), la rúbrica de cinco
+  criterios que valoras tú (*Guardar mi valoración*: la nota sobre 10, como `notaRubrica`), las ideas del texto y el texto o el
+  resumen modelo. La corrección automática sigue en VS Code.
+- **Expresión oral** (`#idiomas?vista=oral`, v0.2): preguntas del tribunal (las de tu nivel o una más, barajadas; te las lee la voz
+  del Mac, *Repetir*, *Ver la pregunta escrita*, *Pista*, un reloj por pregunta), exponer un texto (10 minutos de preparación con
+  guion y cuenta atrás, después *Exponer* con su reloj) y leer en voz alta (con *Escuchar cómo suena*). Sin grabar: el oral cuenta
+  como una sesión de prueba. *Mis grabaciones* enseña las hechas en VS Code (cifras, audio y transcripción).
+- **Examen** (`#idiomas?vista=examen`, v0.2): elegir los dos textos (o los propuestos) y la versión corta; los ocho pasos con el reloj
+  de cada uno (avisa al pasarse, nunca corta): la escucha una sola vez con la voz del Mac y notas, el resumen con contador, la
+  preparación, lectura, exposición y tu escrito (sin grabar), el tribunal (cuatro preguntas, la mitad sobre el texto) y el informe:
+  extensión, tiempo de cada paso, tu resumen con lo copiado, la rúbrica y las ideas que valoras tú, el resumen modelo y las
+  preguntas. *Terminar* lo deja como sesión de prueba con su nota. *Salir* pregunta antes (en la página: la envoltura no enseña los
+  `confirm()`).
+- **Siguen en VS Code**: grabar y transcribir (oral, examen y clases), la corrección automática, la voz de Piper, *Nueva clase*,
+  *Eliminar* una clase y crear o eliminar perfiles.
+- Teclas: Esc vuelve atrás (ficha, clases, biblioteca, resultado, Mi diccionario, Libreta, Ajustes, verbos, escritura, oral → inicio;
+  clase → clases; un escrito → la escritura) salvo si se perdería algo (una ronda de verbos, un texto a medio escribir, el examen);
+  con la barra de subrayar a la vista, Esc la quita. En una clase, espacio y ← → (5 s; con ⇧, 10 s). Al salir de la sección se para
+  el audio y la voz, y el cajón se esconde.
 - Medido en Chromium con el paquete real y el perfil de prueba: ~0,5–0,9 s en abrir el inicio (lee las fichas de la lengua para sus
   datos y las guarda para abrirlas al momento).
