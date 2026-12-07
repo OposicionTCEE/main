@@ -153,7 +153,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   la forma y el pie de §4. Errores seguros, corregidos sin consultar; dudosos, `[Probable]`, única etiqueta en los temas. Nunca compilar
   con notas magenta; solo cuando lo pida. Comprobación completa contra git al cerrar el ciclo, no en cada tanda. Reglas de forma y
   proceso, generales y en el repositorio (no solo en la memoria). Ningún comentario humano es autoridad. El azul desaparece: las 23 notas
-  azules pasaron a rojo. Sin pasada de síntesis ni esquemas de resumen (ya no los hace; sus reglas siguen en git, guía de `740addb`).
+  azules pasaron a rojo. Sin pasada de síntesis ni esquemas de resumen (ya no los hace; sus reglas siguen en el historial de
+  `GUIA_TEMAS.md`, en la versión anterior a «Guía: revisión del usuario del 7/12»).
   Prioridad del usuario: «seguridad y confianza al trabajar con agentes, no echarme trabajo encima porque sí»; informes escuetos. Reglas
   en `GUIA_TEMAS.md` §2.5, §4, §6, §7 y §8 (revisada por el usuario el mismo día en el documento «Guía para el desarrollo de temas»).
 
