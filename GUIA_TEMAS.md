@@ -84,7 +84,8 @@ contenido se pierde por razones de forma.
 - Lo que no puede confirmarse no se presenta como cierto: se marca con su etiqueta de confianza en la primera pasada (§8.2), se formula
   con la cautela debida o se anota en «Cuestiones pendientes de verificar» (§6).
 - Si un material de partida contiene errores, el texto afirma directamente el dato correcto, sin aludir al error, salvo que la corrección
-  tenga valor analítico propio. Los posibles errores en los desarrollos de modelos se enseñan al usuario antes de corregirlos.
+  tenga valor analítico propio. Los errores seguros, también en los desarrollos de modelos, se corrigen sin consultar; los dudosos se
+  marcan `[Probable]` (§8.2).
 
 ### 2.5. Extensión orientativa del cuerpo
 
@@ -385,7 +386,7 @@ haya varias sesiones de Claude a la vez. Para Claude:
 
 Todo lo anterior se aplica siempre; cambia el margen de intervención:
 
-- **Resolver las notas de un tema.** El §8 manda: plan, epígrafe a epígrafe, pasadas y etiquetas. La profundidad de cada respuesta, la del §2.
+- **Resolver las notas de un tema.** El §8 manda: plan, tandas seguidas, pasadas y la etiqueta `[Probable]`. La profundidad de cada respuesta, la del §2.
 - **Complementar un apartado.** Se añade lo que falta para alcanzar el §2 (debate, fundamento, evidencia, datos, conexiones), respetando el
   texto existente y su línea argumental, integrando lo nuevo en la prosa sin duplicar.
 - **Reescribir o redesarrollar.** Libertad de estructura y redacción, conservando todo el contenido valioso del original y elevándolo al
