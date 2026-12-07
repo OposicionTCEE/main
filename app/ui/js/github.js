@@ -6,7 +6,7 @@
 // Cuándo mira: lo de este Mac (sin red) al abrir, cada 2 minutos y al volver a la app; GitHub (red) al abrir, cada 10 minutos,
 // al volver a la app si hace más de 5, y después de sincronizar. Lo que dice Sincronizar sale en un aviso junto al punto.
 // Ajustes › General: las cuentas vinculadas (GitHub: iniciar sesión desde la app con el código de GitHub, desde la 0.5; la envoltura
-// guarda la sesión en el llavero y la renueva) y Acerca de.
+// guarda la sesión en el llavero y la renueva), los atajos de teclado (atajos.js) y Acerca de.
 'use strict';
 window.GitHub = (() => {
   const { esc } = window.Ajustes.piezas;
@@ -300,6 +300,7 @@ window.GitHub = (() => {
     const { grupo, fila } = window.Ajustes.piezas;
     if (!st.cuenta && conPuente() && !st.viejo && !st.sinCuentaNativa) leerCuenta();
     cont.innerHTML = grupo('Cuentas vinculadas', [filaGitHub()])
+      + (window.Atajos ? window.Atajos.apartado() : '')
       + grupo('Acerca de', [
         fila('TCEE', st.app && st.app.version ? `Versión ${esc(st.app.version)}` : st.viejo ? 'Versión 0.3 o anterior' : conPuente() ? '' : 'Fuera de la app', ''),
         st.app && st.app.raiz ? fila('Carpeta', '', `<code class="aj-ruta">${esc(st.app.raiz)}</code>`) : '',
@@ -308,8 +309,13 @@ window.GitHub = (() => {
     cont.addEventListener('click', (ev) => {
       const b = ev.target.closest && ev.target.closest('[data-gh-cuenta]');
       if (b && !b.disabled) { b.disabled = true; accionCuenta(b.dataset.ghCuenta); }
+      const a = ev.target.closest && ev.target.closest('[data-atajos="ver"]');
+      if (a && window.Atajos) window.Atajos.abrir();
     });
   }
+  // Sincronizar: una orden sin atajo de fábrica (se le puede poner uno en Ajustes › General › Atajos de teclado)
+  window.Comandos.definir({ id: 'app.sincronizar', titulo: 'Sincronizar con GitHub', descripcion: 'Lo mismo que el botón junto a OposicionTCEE, abajo del menú: sube y baja los cinco repositorios.',
+    seccion: 'General', donde: 'app', boton: '.gh-chip-sinc', puede: () => conPuente() && !st.viejo && !st.sincronizando, hacer: () => { sincronizar(); } });
 
   // ---------------------------------------------------------------- el aviso de Sincronizar, junto al punto del menú
   let avisoEl = null;

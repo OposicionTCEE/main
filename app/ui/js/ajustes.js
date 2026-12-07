@@ -2,6 +2,7 @@
 // Una ventanita con pestañas, una por parte de la app: General (GitHub y la app, github.js), Editor, Calendario, Cante e Idiomas.
 // Cada parte registra la suya (Ajustes.registrar) y la pinta ella misma en el recuadro que se le da, con sus propios manejadores;
 // al cambiar de pestaña o cerrar, el recuadro se tira. Se abre en la pestaña de la sección a la vista (en Temas, en General).
+// Encima de la ventana puede abrirse otra (Ajustes.encima), como las hojas de Ajustes del Sistema: la de los atajos (atajos.js).
 'use strict';
 window.Ajustes = (() => {
   const trazo = (d) => `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -15,17 +16,19 @@ window.Ajustes = (() => {
   let focoPrevio = null;
   let fuera = [];             // lo que queda detrás, inerte mientras la ventana está abierta
   let seccionAlAbrir = '';    // la sección a la vista al abrir: si cambia, la ventana se va
+  let encima = null;          // la ventana abierta encima de esta (Ajustes.encima): {fondo, alCerrar, alEsc, foco}
 
   const boton = document.createElement('button');
   boton.type = 'button';
   boton.id = 'boton-ajustes';
   boton.className = 'boton-ajustes';
-  boton.title = 'Ajustes (⌘,)';
+  const tituloBoton = () => { const k = window.Comandos ? window.Comandos.tecla('app.ajustes') : ''; boton.title = `Ajustes${k ? ` (${k})` : ''}`; };
   boton.setAttribute('aria-label', 'Ajustes');
   boton.setAttribute('aria-haspopup', 'dialog');
   boton.innerHTML = RUEDA;
   boton.addEventListener('click', () => (capa ? cerrar() : abrir()));
   document.body.appendChild(boton);
+  tituloBoton();
 
   /** Una parte de la app registra su pestaña. orden: dónde va (General es la 0) */
   function registrar(id, def) {
@@ -41,6 +44,7 @@ window.Ajustes = (() => {
 
   /** Abre la ventana (si ya está abierta, solo cambia de pestaña). Sin pestaña: la de la sección a la vista */
   function abrir(id) {
+    if (encima) return;   // con la ventana de encima abierta (los atajos), ⌘, no cambia nada debajo
     const destino = pestanas.find((p) => p.id === id) ? id
       : pestanas.find((p) => p.id === POR_SECCION[seccion()]) ? POR_SECCION[seccion()] : (pestanas[0] && pestanas[0].id);
     if (!destino) return;
@@ -141,6 +145,7 @@ window.Ajustes = (() => {
 
   function cerrar() {
     if (!capa) return;
+    cerrarEncima();
     const p = pestanas.find((x) => x.id === actual);
     capa.remove();
     capa = null;
@@ -152,19 +157,57 @@ window.Ajustes = (() => {
     focoPrevio = null;
   }
 
-  // Esc cierra; ⌘, abre (en la app, el menú TCEE › Ajustes… lo hace antes que la página: los dos caminos abren, no alternan).
-  // Con la ventana abierta, las teclas no llegan a la pantalla de detrás: app.js no se las pasa (Ajustes.abierta()).
+  // ⌘, abre (comandos.js: la orden «app.ajustes»; en la app, también el menú TCEE › Ajustes…: los dos caminos abren, no alternan).
+  window.Comandos.definir({ id: 'app.ajustes', titulo: 'Ajustes', descripcion: 'Abre esta ventana, en la pestaña de la sección a la vista.',
+    seccion: 'General', donde: 'app', teclas: '⌘,', menu: 'ajustes', hacer: () => abrir() });
+  window.Comandos.escuchar(tituloBoton);
+  // Esc cierra la de encima, si la hay, y si no esta. Con la ventana abierta, las teclas no llegan a la pantalla de detrás: app.js no
+  // se las pasa (Ajustes.abierta()) y comandos.js no hace las órdenes de la pantalla (hay una capa encima).
   window.addEventListener('keydown', (ev) => {
-    if (ev.metaKey && !ev.ctrlKey && !ev.altKey && ev.key === ',') { ev.preventDefault(); ev.stopPropagation(); abrir(); return; }
     if (capa && ev.key === 'Escape' && !ev.defaultPrevented) {
       ev.preventDefault();
       ev.stopPropagation();
-      cerrar();
+      if (encima) { if (!(encima.alEsc && encima.alEsc())) cerrarEncima(); } else cerrar();
     }
   }, true);
   // Otra sección (⌃Tab, un enlace): la ventana se va. Un cambio de dirección dentro de la misma sección no la cierra: lo hace la propia
   // pantalla al repintarse (Idiomas al crear o cambiar de perfil desde estos ajustes, 7/12/2026); un enlace pulsado aquí dentro, sí.
   window.addEventListener('hashchange', () => { if (capa && seccion() !== seccionAlAbrir) cerrar(); });
+
+  // ---------------------------------------------------------------- una ventana encima de esta (como una hoja de Ajustes del Sistema)
+  /**
+   * def: {titulo, clase?, pintar(cuerpo, {cerrar}), alCerrar?(), alEsc?() (true si Esc ya ha hecho algo dentro: entonces no cierra)}.
+   * La de debajo queda inerte mientras tanto; Esc, el aspa o pulsar fuera la cierran y el foco vuelve a donde estaba.
+   */
+  function abrirEncima(def) {
+    if (!capa) return null;
+    cerrarEncima();
+    const fondo = document.createElement('div');
+    fondo.className = 'aj-encima-fondo';
+    fondo.innerHTML = `<div class="aj-encima${def.clase ? ` ${def.clase}` : ''}" role="dialog" aria-modal="true" aria-labelledby="aj-encima-titulo">
+        <div class="aj-encima-cab"><h2 id="aj-encima-titulo">${def.titulo}</h2>
+          <button type="button" class="aj-cerrar aj-encima-cerrar" aria-label="Cerrar" title="Cerrar (Esc)">
+            <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
+        <div class="aj-encima-cuerpo"></div></div>`;
+    document.body.appendChild(fondo);
+    encima = { fondo, alCerrar: def.alCerrar, alEsc: def.alEsc, foco: document.activeElement };
+    capa.inert = true;
+    fondo.addEventListener('mousedown', (ev) => { if (ev.target === fondo) { ev.preventDefault(); cerrarEncima(); } });
+    fondo.querySelector('.aj-encima-cerrar').addEventListener('click', cerrarEncima);
+    try { def.pintar(fondo.querySelector('.aj-encima-cuerpo'), { cerrar: cerrarEncima }); } catch (e) {
+      fondo.querySelector('.aj-encima-cuerpo').innerHTML = `<p class="aj-aviso">No he podido abrir esta ventana: ${esc(String(e.message || e))}</p>`;
+    }
+    return fondo;
+  }
+  function cerrarEncima() {
+    if (!encima) return;
+    const e = encima;
+    encima = null;
+    e.fondo.remove();
+    if (capa) capa.inert = false;
+    if (e.alCerrar) { try { e.alCerrar(); } catch { /* nada */ } }
+    if (e.foco && document.body.contains(e.foco) && e.foco.focus) e.foco.focus({ preventScroll: true });
+  }
 
   // ---------------------------------------------------------------- piezas para las pestañas
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,5 +226,6 @@ window.Ajustes = (() => {
       + ` aria-checked="${String(v) === String(valor)}" aria-pressed="${String(v) === String(valor)}">${t}</button>`).join('')}</div>`,
   };
 
-  return { registrar, abrir, cerrar, repintar, visible: (id) => !!capa && actual === id, abierta: () => !!capa, piezas, RUEDA };
+  return { registrar, abrir, cerrar, repintar, visible: (id) => !!capa && actual === id, abierta: () => !!capa, piezas, RUEDA,
+    encima: abrirEncima, cerrarEncima, hayEncima: () => !!encima };
 })();

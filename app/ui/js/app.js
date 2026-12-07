@@ -54,13 +54,19 @@
   if (window.Trabajos) window.Trabajos.montar(lateral.querySelector('.tr-chip'), boton);   // trabajos en marcha (trabajos.js)
   window.App.abrirAjustes = (id) => { if (window.Ajustes) window.Ajustes.abrir(id); };   // TCEE › Ajustes… (⌘,) de la envoltura
 
+  /** El título del botón de tres rayas, con el atajo de ahora (comandos.js) */
+  function tituloBoton() {
+    const si = document.body.classList.contains('menu-oculto');
+    const t = si ? 'Mostrar el menú' : 'Ocultar el menú';
+    const k = window.Comandos.tecla('app.menuLateral');
+    boton.setAttribute('aria-label', t);
+    boton.title = k ? `${t} (${k})` : t;
+  }
   function plegar(si, animar = true) {
     document.body.classList.toggle('sin-animar', !animar);
     document.body.classList.toggle('menu-oculto', si);
     boton.setAttribute('aria-expanded', String(!si));
-    const t = si ? 'Mostrar el menú (⌥S)' : 'Ocultar el menú (⌥S)';
-    boton.setAttribute('aria-label', t.replace(/ \(.*/, ''));
-    boton.title = t;
+    tituloBoton();
     lateral.inert = si;   // plegado, sus enlaces no reciben el foco con Tab
     guardado.poner('menuOculto', si);
     if (!animar) requestAnimationFrame(() => document.body.classList.remove('sin-animar'));
@@ -69,6 +75,13 @@
   const alternarMenu = () => plegar(!document.body.classList.contains('menu-oculto'));
   window.App.alternarMenu = alternarMenu;   // la orden Visualización › Mostrar u ocultar el menú lateral (⌥S) de la envoltura
   boton.addEventListener('click', alternarMenu);
+  // ⌥S oculta o muestra el menú, también con el foco en un campo o en el editor: la letra que escribiría ⌥S (∫ en el teclado
+  // español) no se escribe. La orden del menú Visualización de la envoltura dice lo mismo (comandos.js le manda el atajo).
+  window.Comandos.definir({ id: 'app.menuLateral', titulo: 'Mostrar u ocultar el menú lateral', descripcion: 'Deja solo el botón de tres rayas (comprime el menú) o lo vuelve a desplegar.',
+    seccion: 'General', donde: 'app', teclas: '⌥S', menu: 'menuLateral', hacer: alternarMenu });
+  window.Comandos.definir({ id: 'app.recargar', titulo: 'Recargar la app', descripcion: 'Vuelve a leer las pantallas de la carpeta; se pierde lo que sea de prueba.',
+    seccion: 'General', donde: 'app', teclas: '⌘R', menu: 'recargar', nativo: true, hacer: () => location.reload() });
+  window.Comandos.escuchar(tituloBoton);
 
   // ---------------------------------------------------------------- secciones
   function leer() {
@@ -115,10 +128,17 @@
     if (s === actual) return;
     location.hash = ultimo[s] || `#${s}`;
   }
+  // ir a cada sección: órdenes sin atajo de fábrica (se le puede poner uno en Ajustes › General › Atajos de teclado)
+  for (const [s, n] of SECCIONES) {
+    window.Comandos.definir({ id: `app.ir.${s}`, titulo: `Ir a ${n}`, descripcion: 'Donde la dejaste (la misma pestaña del editor, el mismo mes…).',
+      seccion: 'General', donde: 'app', hacer: () => ir(s) });
+  }
 
   // ---------------------------------------------------------------- carrusel ⌃Tab
   // Con ⌃ pulsada, cada Tab pasa a la siguiente (⇧Tab, a la anterior; también ← →); al soltar ⌃ se va a la elegida;
   // Esc lo cierra sin cambiar. Orden de uso, como ⌘Tab: la sección actual primero, así que una pulsación rápida vuelve a la anterior.
+  // Con otro atajo (Ajustes › General › Atajos de teclado), igual: mientras se mantienen sus modificadores, su tecla pasa a la
+  // siguiente, y al soltarlos se va a la elegida.
   const carrusel = { abierto: false, visible: false, lista: [], i: 0, reloj: null };
   const capa = document.createElement('div');
   capa.className = 'carrusel';
@@ -176,32 +196,28 @@
   });
 
   // ---------------------------------------------------------------- teclas
-  // En fase de captura: el carrusel y ⌥S van antes que el editor de LaTeX o cualquier campo
+  // El atajo del carrusel lo recibe comandos.js (el primer escuchador de la página) y lo abre; con el carrusel abierto, comandos.js
+  // no hace nada y sus teclas son estas (en fase de captura: antes que el editor de LaTeX o cualquier campo).
+  const atajoCarrusel = () => window.Comandos.atajo('app.carrusel');
+  /** ¿Siguen pulsados los modificadores del atajo del carrusel? Al soltarlos, se va a la elegida */
+  const sigueModificador = (e, c) => !c || ((!c.ctrl || e.ctrlKey) && (!c.alt || e.altKey) && (!c.meta || e.metaKey) && (c.ctrl || c.alt || c.meta));
+  window.Comandos.definir({ id: 'app.carrusel', titulo: 'Cambiar de sección (carrusel)',
+    descripcion: 'Como ⌘Tab en el Mac: mientras lo mantienes, cada pulsación pasa a la siguiente sección (con ⇧, a la anterior); al soltar, vas a la elegida.',
+    seccion: 'General', donde: 'app', teclas: '⌃Tab', conMayus: true,
+    hacer: (e) => { const c = atajoCarrusel(); abrirCarrusel(e.shiftKey && !(c && c.shift) ? -1 : 1); } });
+  window.App.carruselAbierto = () => carrusel.abierto;
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab' && e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (carrusel.abierto) moverCarrusel(e.shiftKey ? -1 : 1); else abrirCarrusel(e.shiftKey ? -1 : 1);
-      return;
-    }
-    if (carrusel.abierto) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.key === 'Escape') cerrarCarrusel(false);
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') moverCarrusel(e.key === 'ArrowRight' ? 1 : -1);
-      else if (e.key === 'Enter' || !e.ctrlKey) cerrarCarrusel(true);   // sin ⌃: se soltó sin que llegara su aviso
-      return;
-    }
-    // ⌥S oculta o muestra el menú (queda solo el botón de tres rayas), también con el foco en un campo o en el editor: la letra que
-    // escribiría ⌥S (∫ en el teclado español) no se escribe. La orden del menú Visualización de la envoltura dice lo mismo.
-    if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyS') {
-      e.preventDefault();
-      e.stopPropagation();
-      alternarMenu();
-    }
+    if (!carrusel.abierto) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const c = atajoCarrusel();
+    if (e.key === 'Escape') cerrarCarrusel(false);
+    else if (c && e.code === c.code) moverCarrusel(e.shiftKey && !c.shift ? -1 : 1);
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') moverCarrusel(e.key === 'ArrowRight' ? 1 : -1);
+    else if (e.key === 'Enter' || !sigueModificador(e, c)) cerrarCarrusel(true);   // soltado sin que llegara su aviso
   }, true);
   window.addEventListener('keyup', (e) => {
-    if (carrusel.abierto && (e.key === 'Control' || !e.ctrlKey)) cerrarCarrusel(true);
+    if (carrusel.abierto && !sigueModificador(e, atajoCarrusel())) cerrarCarrusel(true);
   }, true);
   window.addEventListener('blur', () => cerrarCarrusel(false));
 

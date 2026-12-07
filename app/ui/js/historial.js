@@ -488,7 +488,8 @@ window.HistorialTema = (() => {
   }
 
   function boton() {
-    return `<button type="button" class="ed-historial" data-accion="historial" aria-haspopup="true" aria-expanded="false" title="Historial del tema (⌘Y)" aria-label="Historial del tema">${ICONO}</button>`;
+    const k = window.Comandos ? window.Comandos.tecla('editor.historial') : '';
+    return `<button type="button" class="ed-historial" data-accion="historial" aria-haspopup="true" aria-expanded="false" title="Historial del tema${k ? ` (${k})` : ''}" aria-label="Historial del tema">${ICONO}</button>`;
   }
 
   function alternar(ctx) {

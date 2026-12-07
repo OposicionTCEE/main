@@ -4,6 +4,8 @@
 // lista; \cita con Tab por Autor, Año y Obra; y la hoja de atajos (⌘⌥K). Las reglas de texto son las del panel
 // (main/extension/escritura.js, cargado tal cual); aquí va lo que en VS Code ponían el editor y sus sugerencias, para los dos sitios
 // donde se escribe: el modo LaTeX (CodeMirror: Escritura.codemirror) y el LaTeX de un bloque en «Limpio» (Escritura.textarea).
+// ⌃H, ⌃C y ⌘⌥U son atajos de la app (comandos.js: se cambian en Ajustes › General › Atajos de teclado) y llegan por ejecutar();
+// ⌘B y ⌘I no son atajos (decisión del usuario, 7/12/2026): siguen aquí, fijos.
 'use strict';
 window.Escritura = (() => {
   let E = null;          // main/extension/escritura.js
@@ -140,7 +142,7 @@ window.Escritura = (() => {
 
   const PLANTILLAS = [
     { id: 'color', etiqueta: '\\color', detalle: '\\textcolor{color}{texto}', vale: (w) => w.length >= 3 && 'color'.startsWith(w) },
-    { id: 'hl', etiqueta: '\\highlight', detalle: '\\hl{texto}, resaltado amarillo (⌃H)', vale: (w) => (w.length >= 3 && 'highlight'.startsWith(w)) || w === 'hl' },
+    { id: 'hl', etiqueta: '\\highlight', get detalle() { const k = window.Comandos ? window.Comandos.tecla('escritura.resaltado') : ''; return `\\hl{texto}, resaltado amarillo${k ? ` (${k})` : ''}`; }, vale: (w) => (w.length >= 3 && 'highlight'.startsWith(w)) || w === 'hl' },
     { id: 'lnum', etiqueta: '\\lnum', detalle: 'lista numerada: 1. 2. 3.', vale: (w) => w.length >= 2 && 'lnum'.startsWith(w) },
     { id: 'la', etiqueta: '\\la', detalle: 'lista alfabética: a) b) c)', vale: (w) => w === 'la' },
     { id: 'cita', etiqueta: '\\cita', detalle: 'cita textual (Tab: Autor, Año, Obra)', vale: (w) => w.length >= 2 && 'cita'.startsWith(w) },
@@ -297,6 +299,7 @@ window.Escritura = (() => {
 
   // ------------------------------------------------------------------ cada sitio donde se escribe
   let ultimo = null;   // el último sitio con el foco (para la hoja de atajos)
+  const vivos = new Set();   // todos los sitios donde se escribe (para los atajos: el que tiene el foco ahora mismo)
 
   /**
    * s: {texto(), sel() → [a, b], aplicar(r), coords(pos) → {left, top, bottom}, foco(), vivo(), avisar(texto), documento()}
@@ -407,6 +410,7 @@ window.Escritura = (() => {
     c.alSalir = () => cerrar();
     c.alEntrar = () => { ultimo = c; };
     c.s = s;
+    vivos.add(c);
     return c;
   }
 
@@ -427,6 +431,7 @@ window.Escritura = (() => {
       coords: (pos) => vista.coordsAtPos(pos),
       foco: () => vista.focus(),
       vivo: () => !!vista && vista.dom.isConnected,
+      tieneFoco: () => !!vista && vista.hasFocus,
       avisar: (t) => (opciones && opciones.avisar ? opciones.avisar(t) : console.warn(t)),
       documento: () => vista.state.doc.toString(),
     };
@@ -445,14 +450,12 @@ window.Escritura = (() => {
       return true;
     };
     const t = (nombre, multi) => (v) => { vista = v; if (!un(v)) return multi ? multi(v) : false; return c.tecla(nombre); };
+    // los atajos (⌃H, ⌃C, ⌘⌥U o los que se hayan puesto) llegan desde comandos.js
+    c.ejecutar = (nombre) => (vista ? t(nombre, nombre === 'resaltado' ? varios('hl') : null)(vista) : false);
     return [
       CM.Prec.highest(CM.keymap.of([
         { key: 'Mod-b', run: t('negrita', varios('textbf')) },
         { key: 'Mod-i', run: t('cursiva', varios('textit')) },
-        { key: 'Ctrl-h', run: t('resaltado', varios('hl')) },
-        { key: 'Mod-Alt-u', run: t('mayusculas') },
-        { key: 'Ctrl-c', run: t('color') },
-        { key: 'Mod-Alt-k', run: (v) => { vista = v; return c.tecla('atajos'); } },
         { key: 'Enter', run: t('intro') },
         { key: 'Tab', run: t('tab'), shift: t('tabAtras') },
         { key: 'Escape', run: t('escape') },
@@ -575,6 +578,7 @@ window.Escritura = (() => {
       },
       foco: () => ta.focus(),
       vivo: () => ta.isConnected,
+      tieneFoco: () => document.activeElement === ta,
       avisar: (t) => (opciones.avisar ? opciones.avisar(t) : console.warn(t)),
       documento: () => (opciones.documento ? opciones.documento() : ta.value),
     };
@@ -596,15 +600,10 @@ window.Escritura = (() => {
   /** La tecla del textarea, con el mismo nombre que en CodeMirror */
   function nombreTecla(ev) {
     const cmd = ev.metaKey && !ev.ctrlKey;
-    const ctrl = ev.ctrlKey && !ev.metaKey;
     const nada = !ev.metaKey && !ev.ctrlKey && !ev.altKey;
     const letra = (ev.code || '').replace(/^Key/, '').toLowerCase();
     if (cmd && !ev.altKey && !ev.shiftKey && letra === 'b') return 'negrita';
     if (cmd && !ev.altKey && !ev.shiftKey && letra === 'i') return 'cursiva';
-    if (ctrl && !ev.altKey && !ev.shiftKey && letra === 'h') return 'resaltado';
-    if (cmd && ev.altKey && !ev.shiftKey && letra === 'u') return 'mayusculas';
-    if (ctrl && !ev.altKey && !ev.shiftKey && letra === 'c') return 'color';
-    if (cmd && ev.altKey && !ev.shiftKey && letra === 'k') return 'atajos';
     if (ev.key === 'Tab' && nada) return ev.shiftKey ? 'tabAtras' : 'tab';
     if (!nada || ev.shiftKey && ev.key !== '$') return null;
     if (ev.key === 'Enter') return 'intro';
@@ -616,13 +615,16 @@ window.Escritura = (() => {
   }
 
   // ------------------------------------------------------------------ hoja de atajos (⌘⌥K)
-  const ATAJOS = [
+  /** Las filas de la hoja; las de los atajos, con los de ahora (comandos.js). Sin atajo: «—» */
+  const k = (id) => (window.Comandos ? window.Comandos.tecla(id) : '') || '—';
+  const k2 = (a, b) => { const x = k(a); const y = k(b); return x === '—' && y === '—' ? '—' : `${x} / ${y}`; };
+  const ATAJOS = () => [
     ['Al escribir', [
       ['⌘B', 'Negrita: envuelve, sale del grupo o la quita', 'negrita'],
       ['⌘I', 'Cursiva, igual que la negrita', 'cursiva'],
-      ['⌃H', 'Resaltado amarillo, \\hl{…}', 'resaltado'],
-      ['⌘⌥U', 'Mayúsculas, sin tocar órdenes ni fórmulas', 'mayusculas'],
-      ['⌃C', 'Rodear de color, \\textcolor{…}{…}', 'color'],
+      [k('escritura.resaltado'), 'Resaltado amarillo, \\hl{…}', 'resaltado'],
+      [k('escritura.mayusculas'), 'Mayúsculas, sin tocar órdenes ni fórmulas', 'mayusculas'],
+      [k('escritura.color'), 'Rodear de color, \\textcolor{…}{…}', 'color'],
       ['$', 'Fórmula, $…$ con el cursor dentro'],
       ['\\color e Intro', '\\textcolor{color}{texto}, con la lista de colores'],
       ['\\highlight e Intro', '\\hl{texto}'],
@@ -631,16 +633,16 @@ window.Escritura = (() => {
       ['\\cita e Intro', 'Cita textual; Tab pasa por Autor, Año y Obra'],
     ]],
     ['En el editor', [
-      ['⌘1 / ⌘2', 'Limpio o LaTeX'],
+      [k2('editor.limpio', 'editor.latex'), 'Limpio o LaTeX'],
       ['Esc o ⌘Intro', 'Terminar de cambiar un bloque, en Limpio'],
       ['⌘F', 'Buscar en el LaTeX'],
-      ['⌘Y', 'Historial del tema'],
-      ['⌥⌘E', 'PDF al lado'],
-      ['⌘P', 'Abrir un tema'],
-      ['⇧⌘N', 'Nota nueva'],
-      ['⌘⌥← / ⌘⌥→', 'Tema anterior o siguiente'],
-      ['⌘W', 'Cerrar el tema'],
-      ['⌘⌥K', 'Esta hoja'],
+      [k('editor.historial'), 'Historial del tema'],
+      [k('editor.pdf'), 'PDF al lado'],
+      [k('editor.abrirTema'), 'Abrir un tema'],
+      [k('editor.notaNueva'), 'Nota nueva'],
+      [k2('editor.temaAnterior', 'editor.temaSiguiente'), 'Tema anterior o siguiente'],
+      [k('editor.cerrarTema'), 'Cerrar el tema'],
+      [k('editor.hojaAtajos'), 'Esta hoja'],
     ]],
   ];
 
@@ -653,8 +655,9 @@ window.Escritura = (() => {
     hoja.className = 'esc-atajos-fondo';
     hoja.innerHTML = `<div class="esc-atajos" role="dialog" aria-modal="true" aria-labelledby="esc-atajos-titulo" tabindex="-1">
       <h2 id="esc-atajos-titulo">Atajos</h2>
-      <p class="esc-atajos-nota">${origen ? 'Intro o un clic hacen lo de la fila en el texto que estabas escribiendo. Esc cierra.' : 'Esc cierra.'}</p>
-      ${ATAJOS.map(([titulo, filas]) => `<h3>${esc(titulo)}</h3><ul>${filas.map(([k, que, accion]) => `<li class="esc-atajo"${accion && origen ? ` data-accion="${accion}"` : ''}>`
+      <p class="esc-atajos-nota">${origen ? 'Intro o un clic hacen lo de la fila en el texto que estabas escribiendo. Esc cierra.' : 'Esc cierra.'}
+        Los atajos se cambian en Ajustes › General › Atajos de teclado.</p>
+      ${ATAJOS().map(([titulo, filas]) => `<h3>${esc(titulo)}</h3><ul>${filas.map(([k, que, accion]) => `<li class="esc-atajo"${accion && origen ? ` data-accion="${accion}"` : ''}>`
         + `<kbd>${esc(k)}</kbd><span>${esc(que)}</span></li>`).join('')}</ul>`).join('')}
     </div>`;
     document.body.appendChild(hoja);
@@ -673,7 +676,7 @@ window.Escritura = (() => {
     };
     const teclas = (ev) => {
       ev.stopPropagation();
-      if (ev.key === 'Escape' || (ev.metaKey && ev.altKey && ev.code === 'KeyK')) { ev.preventDefault(); cerrar(); return; }
+      if (ev.key === 'Escape' || (window.Comandos && window.Comandos.coincide('editor.hojaAtajos', ev))) { ev.preventDefault(); cerrar(); return; }
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
         if (filas.length) marcar(k < 0 ? (ev.key === 'ArrowDown' ? 0 : filas.length - 1) : (k + (ev.key === 'ArrowDown' ? 1 : -1) + filas.length) % filas.length);
@@ -688,11 +691,38 @@ window.Escritura = (() => {
     caja.focus();
   }
 
+  // ------------------------------------------------------------------ atajos de la app (comandos.js)
+  /** El sitio donde se está escribiendo ahora mismo (el modo LaTeX o el LaTeX de un bloque), mirando el foco de verdad: CodeMirror
+   *  avisa de que lo ha recibido un poco después, y un atajo pulsado enseguida no debe perderse */
+  function conFoco() {
+    for (const c of vivos) {
+      if (!c.s.vivo()) { if (c.visto) vivos.delete(c); continue; }   // el que ya no está (un tema cerrado, un bloque terminado), fuera
+      c.visto = true;
+      if (c.s.tieneFoco()) return c;
+    }
+    return null;
+  }
+  const enFoco = () => !!conFoco();
+  /** Hace una de las ayudas en lo que se está escribiendo: true si ha hecho algo (si no, la tecla sigue su camino) */
+  function ejecutar(nombre) {
+    const c = conFoco();
+    if (!c) return false;
+    ultimo = c;
+    return c.ejecutar ? c.ejecutar(nombre) : c.tecla(nombre);
+  }
+  for (const [id, nombre, titulo, descripcion, teclas] of [
+    ['escritura.resaltado', 'resaltado', 'Resaltado amarillo', '\\hl{…}: envuelve lo seleccionado, sale del grupo o lo quita.', '⌃H'],
+    ['escritura.color', 'color', 'Rodear de color (nota de color)', '\\textcolor{…}{…} con la lista de colores y su significado.', '⌃C'],
+    ['escritura.mayusculas', 'mayusculas', 'Mayúsculas', 'La selección o la palabra del cursor, sin tocar órdenes ni fórmulas.', '⌥⌘U'],
+  ]) window.Comandos.definir({ id, titulo, descripcion, seccion: 'Al escribir', donde: 'escritura', teclas, hacer: () => ejecutar(nombre) });
+
   return {
     listo,
     codemirror,
     textarea,
     abrirAtajos,
+    enFoco,
+    ejecutar,
     abierta: () => !!hoja,
     _ops: { envolver, mayusculas, dolar, intro, colorear, saltoColor, sugerencias, plantilla, elegirColor, campoCita, bloqueCita, salidaGrupo },
     _usar(modulo, paleta) { E = modulo; PALETA = paleta || PALETA; },

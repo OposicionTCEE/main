@@ -1,0 +1,158 @@
+/* TCEE · atajos de teclado (js/atajos.js, js/comandos.js; main/APP.md §19): la ventana que se abre encima de Ajustes
+   (Ajustes.encima, como una hoja de Ajustes del Sistema) con el buscador de acciones y los atajos establecidos.
+   Sigue a la ventana de Ajustes: recuadros con filas; la combinación, en una tecla dibujada a la derecha de cada fila. */
+
+/* ---------------------------------------------------------------- la ventana de encima (ajustes.js) */
+.aj-encima-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: max(36px, calc(50vh - 300px)) 24px 24px;
+  background: rgba(24, 24, 26, 0.08);
+}
+@media (prefers-color-scheme: dark) { .aj-encima-fondo { background: rgba(0, 0, 0, 0.24); } }
+.aj-encima {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(660px, 100%);
+  height: min(560px, calc(100vh - 72px));
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--papel);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 30px 80px rgba(0, 0, 0, 0.3);
+  animation: aj-encima 160ms cubic-bezier(.2, .7, .2, 1) both;
+}
+@media (prefers-color-scheme: dark) { .aj-encima { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 30px 80px rgba(0, 0, 0, 0.6); } }
+@keyframes aj-encima { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .aj-encima { animation: none; } }
+.aj-encima-cab { position: relative; padding: 14px 48px 10px 22px; border-bottom: 1px solid var(--linea); background: var(--realce); }
+.aj-encima-cab h2 { margin: 0; font: 600 14px/1.3 var(--sans); color: var(--tinta); }
+.aj-encima-cerrar { top: 10px; }
+.aj-encima-cuerpo { min-height: 0; }
+
+/* ---------------------------------------------------------------- atajos */
+.at { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.at-busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 22px 4px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--aj-caja);
+}
+.at-busca:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.16); }
+.at-lupa { display: grid; flex: none; color: var(--gris); }
+.at-buscar {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--tinta);
+  font: 13.5px var(--sans);
+}
+.at-buscar::-webkit-search-cancel-button { cursor: pointer; }
+.at-por-teclas {
+  flex: none;
+  margin: 3px 0;
+  padding: 3px 9px;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  background: var(--papel);
+  color: var(--gris);
+  font: 12px var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.at-por-teclas:hover { color: var(--tinta); }
+.at-por-teclas[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); font-weight: 600; }
+
+.at-lista { overflow-y: auto; padding: 4px 22px 18px; }
+.at-intro { margin: 8px 2px 2px; color: var(--gris); font-size: 12px; line-height: 1.45; }
+.at-grupo { display: flex; align-items: baseline; gap: 8px; margin: 16px 2px 6px; font: 600 12.5px/1.3 var(--sans); color: var(--tinta); }
+.at-cuenta { color: var(--gris); font-weight: 400; font-variant-numeric: tabular-nums; }
+.at-vacio { margin: 8px 2px; color: var(--gris); font-size: 12.5px; line-height: 1.5; }
+
+/* cada acción: qué es a la izquierda; su combinación, a la derecha (en un recuadro por grupo, como las filas de Ajustes) */
+.at-caja { overflow: hidden; border: 1px solid var(--linea); border-radius: 9px; background: var(--aj-caja); }
+.at-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 12px;
+}
+.at-fila + .at-fila { border-top: 1px solid var(--linea); }
+.at-que { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.at-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--tinta); font-size: 13px; }
+.at-prueba { color: var(--acento); font-size: 11px; }
+.at-detalle { overflow: hidden; color: var(--gris); font-size: 11.5px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.at-fila:hover .at-detalle, .at-fila:focus-within .at-detalle { white-space: normal; }
+.at-tecla { display: flex; align-items: center; gap: 4px; }
+
+/* la combinación, como una tecla */
+.at-combo {
+  min-width: 46px;
+  padding: 3px 9px;
+  border: 1px solid var(--linea);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 500 12.5px/1.3 var(--sans);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.at-combo:hover:not(:disabled) { border-color: var(--gris-claro); }
+.at-combo:disabled { color: var(--gris); cursor: default; }
+.at-combo.vacio { border-style: dashed; border-bottom-width: 1px; color: var(--gris); letter-spacing: 0; font-weight: 400; }
+.at-combo.grabando {
+  border-color: var(--acento);
+  color: var(--acento);
+  letter-spacing: 0;
+  font-weight: 600;
+  animation: at-latir 1.2s ease-in-out infinite;
+}
+@keyframes at-latir { 50% { opacity: 0.55; } }
+.at-fila.hecho .at-combo { border-color: var(--acento); background: var(--realce); }
+.at-mini {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--gris);
+  font-size: 12px;
+  cursor: pointer;
+}
+.at-mini:hover { background: var(--realce); color: var(--tinta); }
+/* quitar, solo al pasar por la fila o con el foco en ella (en todas las filas a la vez, era ruido) */
+.at-mini[data-at="quitar"] { opacity: 0; }
+.at-fila:hover .at-mini[data-at="quitar"], .at-fila:focus-within .at-mini[data-at="quitar"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .at-combo.grabando { animation: none; } }
+
+/* lo que dice al pulsar una combinación que no vale o que ya tiene otra acción */
+.at-msg { grid-column: 1 / -1; margin: 2px 0 0; color: var(--tinta); font-size: 12.5px; line-height: 1.45; }
+.at-msg.error { color: var(--error); }
+.at-msg.aviso { color: var(--gris); }
+.at-msg-botones { display: inline-flex; gap: 6px; margin-left: 6px; vertical-align: middle; }
+
+.at-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 22px 12px;
+  border-top: 1px solid var(--linea);
+}
+.at-pie-nota { margin: 0; color: var(--gris); font-size: 12px; line-height: 1.4; }

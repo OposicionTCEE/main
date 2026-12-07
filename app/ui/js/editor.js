@@ -18,6 +18,9 @@ window.PantallaEditor = (() => {
   let activa = null;               // el que está a la vista
   const estados = new Map();       // código → estado del tema; sigue aquí al cerrar su pestaña (los cambios de prueba no se pierden)
   const guardado = () => (window.App && window.App.guardado) || { leer: (k, d) => d, poner() {} };
+  /** El atajo de ahora de una orden (comandos.js), para los títulos y textos: «⌘P», o '' si no tiene */
+  const teclaDe = (id) => (window.Comandos ? window.Comandos.tecla(id) : '');
+  const conTecla = (texto, id) => { const k = teclaDe(id); return k ? `${texto} (${k})` : texto; };
   // con qué modo se abren los temas nuevos (Ajustes › Editor): uno fijo o el último elegido (recordado entre aperturas)
   const ajusteModo = () => { const v = guardado().leer('editorModo', 'ultimo'); return v === 'limpio' || v === 'latex' ? v : 'ultimo'; };
   let modoPreferido = ajusteModo() === 'ultimo' ? (guardado().leer('editorUltimoModo', 'limpio') === 'latex' ? 'latex' : 'limpio') : ajusteModo();
@@ -179,7 +182,7 @@ window.PantallaEditor = (() => {
       const sucia = !!(e && e.sucio);
       return `<div class="ed-pestana${si ? ' activa' : ''}${sucia ? ' sucia' : ''}" role="tab" tabindex="${si ? 0 : -1}" aria-selected="${si}" data-codigo="${esc(c)}" title="${esc(titlePestana(c, t, sucia))}">`
         + `<span class="ed-p-codigo">${esc(c)}</span>${t ? `<span class="ed-p-titulo">${esc(t.titulo)}</span>` : ''}`
-        + `<button type="button" class="ed-p-cerrar" tabindex="-1" aria-label="Cerrar el tema ${esc(c)}" title="Cerrar (⌘W)">`
+        + `<button type="button" class="ed-p-cerrar" tabindex="-1" aria-label="Cerrar el tema ${esc(c)}" title="${esc(conTecla('Cerrar', 'editor.cerrarTema'))}">`
         + '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>';
     }).join('');
     const a = tira.querySelector('.ed-pestana.activa');
@@ -220,11 +223,11 @@ window.PantallaEditor = (() => {
       <section class="ed-zona">
         <header class="ed-barra">
           <div class="segmentos ed-modos" role="radiogroup" aria-label="Cómo se ve el tema">${MODOS.map(([v, t], k) =>
-    `<button type="button" role="radio" data-modo="${v}" aria-checked="${v === e.modo}" title="⌘${k + 1}">${t}</button>`).join('')}</div>
+    `<button type="button" role="radio" data-modo="${v}" aria-checked="${v === e.modo}" title="${esc(teclaDe(`editor.${v}`))}">${t}</button>`).join('')}</div>
           ${window.HistorialTema.boton()}
           <p class="ed-estado" aria-live="polite"></p>
           <div class="ed-acciones">
-            <button type="button" class="ed-boton" data-accion="pdf" aria-pressed="${e.pdf}" title="⌥⌘E">PDF</button>
+            <button type="button" class="ed-boton" data-accion="pdf" aria-pressed="${e.pdf}" title="${esc(conTecla('PDF al lado', 'editor.pdf'))}">PDF</button>
             <button type="button" class="ed-boton" data-accion="compilar" aria-disabled="true">Compilar</button>
             <button type="button" class="ed-boton" data-accion="claude" aria-disabled="true">Claude</button>
           </div>
@@ -673,7 +676,7 @@ window.PantallaEditor = (() => {
     nodo.innerHTML = `<div class="ed-edicion">
       <div class="ed-edicion-barra"><span class="ed-edicion-titulo">LaTeX de este ${NOMBRE_BLOQUE[b.tipo] || 'bloque'}</span>
         <span class="ed-atajo"><kbd>⌘B</kbd> negrita</span><span class="ed-atajo"><kbd>⌘I</kbd> cursiva</span>
-        <button type="button" class="ed-atajo ed-ver-atajos" title="Todos los atajos (⌘⌥K)"><kbd>⌘⌥K</kbd> más atajos</button>
+        <button type="button" class="ed-atajo ed-ver-atajos" title="${esc(conTecla('Todos los atajos', 'editor.hojaAtajos'))}">${teclaDe('editor.hojaAtajos') ? `<kbd>${esc(teclaDe('editor.hojaAtajos'))}</kbd> más atajos` : 'Más atajos'}</button>
         <button type="button" class="ed-listo" title="Esc">Listo</button></div>
       <div class="ed-fuente"><pre class="ed-fuente-color" aria-hidden="true"></pre><textarea class="ed-fuente-texto" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="LaTeX del bloque"></textarea></div>
       <p class="ed-edicion-nota">Esta versión todavía no guarda: lo que cambies aquí se pierde al cerrar la app.</p>
@@ -769,8 +772,9 @@ window.PantallaEditor = (() => {
       </div>
       <div class="ed-paginas"><section class="ed-vacio" hidden>
         <p class="ed-vacio-titulo">Ningún tema abierto</p>
-        <p class="ed-vacio-texto">Busca uno con <kbd>⌘P</kbd> o elígelo en <a href="#temas">Temas</a>. Una nota nueva, con <kbd>⌘⇧N</kbd>.</p>
+        <p class="ed-vacio-texto"></p>
       </section></div>`;
+    textoVacio();
     barra = window.BarraEditor.crear(raiz.querySelector('.ed-herramientas'), {
       abrir: abrirTema, activo: () => activa, abiertos: () => pestanas.slice(), anadirNota,
     });
@@ -793,6 +797,16 @@ window.PantallaEditor = (() => {
       falta.textContent = pdf ? `Figura en PDF (${img.dataset.nombre}): se ve en el PDF del tema.` : `No encuentro la imagen ${img.dataset.nombre} en la carpeta Img del tema.`;
       img.replaceWith(falta);
     }, true);
+  }
+
+  /** El editor sin temas: cómo abrir uno o escribir una nota, con los atajos de ahora */
+  function textoVacio() {
+    const z = raiz && raiz.querySelector('.ed-vacio-texto');
+    if (!z) return;
+    const kp = teclaDe('editor.abrirTema');
+    const kn = teclaDe('editor.notaNueva');
+    z.innerHTML = `${kp ? `Busca uno con <kbd>${esc(kp)}</kbd>` : 'Busca uno en la barra'} o elígelo en <a href="#temas">Temas</a>.`
+      + ` Una nota nueva, ${kn ? `con <kbd>${esc(kn)}</kbd>` : 'con el botón de la barra'}.`;
   }
 
   function clic(ev) {
@@ -855,22 +869,33 @@ window.PantallaEditor = (() => {
     if (a) a.focus();
   }
 
-  /** Teclas de la pantalla (las llama app.js): true si la ha usado */
+  // ------------------------------------------------------------------ atajos (comandos.js: se cambian en Ajustes › General)
+  /** El tema a la vista, si el editor está a la vista */
+  const temaVista = () => (raiz && document.body.classList.contains('en-editor') ? estados.get(activa) || null : null);
+  const ORDENES = [
+    ['editor.abrirTema', 'Abrir un tema', 'El buscador de temas de la barra del editor.', '⌘P', () => !!raiz, () => barra.buscar()],
+    ['editor.notaNueva', 'Nota nueva', 'Una nota para el tema que elijas, por pasos: el texto, el tema y de dónde viene.', '⇧⌘N', () => !!raiz, () => barra.nota()],
+    ['editor.historial', 'Historial del tema', 'Los guardados del tema por días y sesiones, y qué cambió en cada una.', '⌘Y', () => !!temaVista(), () => accion(temaVista(), 'historial'), '[data-accion="historial"]'],
+    ['editor.limpio', 'Ver el tema en Limpio', 'El tema como se lee, con las notas de color y al pie.', '⌘1', () => !!temaVista(), () => cambiarModo(temaVista(), 'limpio'), '[data-modo="limpio"]'],
+    ['editor.latex', 'Ver el tema en LaTeX', 'El LaTeX del tema, con las ayudas de escritura.', '⌘2', () => !!temaVista(), () => cambiarModo(temaVista(), 'latex'), '[data-modo="latex"]'],
+    ['editor.pdf', 'PDF al lado', 'Enseña u oculta el PDF del tema a la derecha.', '⌥⌘E', () => !!(temaVista() && temaVista().doc), () => alternarPdf(temaVista()), '[data-accion="pdf"]'],
+    ['editor.hojaAtajos', 'Hoja de atajos', 'Los atajos del editor y las ayudas de escritura, a mano.', '⌥⌘K', () => !!(temaVista() && window.Escritura), () => window.Escritura.abrirAtajos()],
+    ['editor.temaAnterior', 'Tema anterior', 'La pestaña de la izquierda (de la primera, a la última).', '⌥⌘←', () => !!temaVista(), () => saltar(-1)],
+    ['editor.temaSiguiente', 'Tema siguiente', 'La pestaña de la derecha (de la última, a la primera).', '⌥⌘→', () => !!temaVista(), () => saltar(1)],
+    ['editor.cerrarTema', 'Cerrar el tema', 'Cierra la pestaña del tema a la vista (sus cambios de prueba siguen ahí si lo vuelves a abrir).', '⌘W', () => !!temaVista(), () => cerrar(activa)],
+  ];
+  for (const [id, titulo, descripcion, teclas, puede, hacer, boton] of ORDENES) {
+    window.Comandos.definir({ id, titulo, descripcion, seccion: 'Editor', donde: 'editor', teclas, puede, hacer, boton });
+  }
+  window.Comandos.escuchar(() => { pintarPestanas(); textoVacio(); });
+
+  /** Teclas de la pantalla (las llama app.js): true si la ha usado. Los atajos van por comandos.js; aquí, Esc y ⌘S */
   function tecla(ev) {
     if (!raiz || !document.body.classList.contains('en-editor')) return false;
     const cmd = ev.metaKey && !ev.ctrlKey;
-    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'p' || ev.key === 'P')) { barra.buscar(); return true; }
-    if (cmd && !ev.altKey && ev.shiftKey && (ev.key === 'n' || ev.key === 'N')) { barra.nota(); return true; }
     const e = estados.get(activa);
     if (!e) return false;
-    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'y' || ev.key === 'Y')) { accion(e, 'historial'); return true; }
     if (window.HistorialTema.tecla(ev, e.pagina)) return true;
-    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === '1' || ev.key === '2')) { cambiarModo(e, MODOS[Number(ev.key) - 1][0]); return true; }
-    if (cmd && ev.altKey && ev.code === 'KeyE') { if (e.doc) alternarPdf(e); return true; }
-    if (cmd && ev.altKey && !ev.shiftKey && ev.code === 'KeyK' && window.Escritura) { window.Escritura.abrirAtajos(); return true; }
-    // de un tema abierto al siguiente: ⌘⌥→ y ⌘⌥← (⌃Tab es el carrusel de secciones, app.js)
-    if (cmd && ev.altKey && !ev.shiftKey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { saltar(ev.key === 'ArrowRight' ? 1 : -1); return true; }
-    if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 'w' || ev.key === 'W')) { cerrar(activa); return true; }
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 's' || ev.key === 'S')) {
       avisar(e, 'Esta versión todavía no guarda: lo cambiado sigue aquí mientras la app esté abierta.');
       return true;
@@ -886,12 +911,12 @@ window.PantallaEditor = (() => {
   function pintarAjustes(cont) {
     const { grupo, fila, segmentos, interruptor } = window.Ajustes.piezas;
     cont.innerHTML = grupo('Al abrir un tema', [
-      fila('Modo', 'Cómo se ve un tema al abrirlo. Dentro de él se cambia con ⌘1 y ⌘2.',
+      fila('Modo', `Cómo se ve un tema al abrirlo.${teclaDe('editor.limpio') && teclaDe('editor.latex') ? ` Dentro de él se cambia con ${teclaDe('editor.limpio')} y ${teclaDe('editor.latex')}.` : ''}`,
         segmentos('data-aj-modo', [['limpio', 'Limpio'], ['latex', 'LaTeX'], ['ultimo', 'El último usado']], ajusteModo(), 'Modo al abrir un tema')),
-      fila('PDF al lado', 'Abrir los temas con su PDF a la derecha (⌥⌘E lo enseña u oculta).', interruptor('data-aj-pdf', !!guardado().leer('editorPdf', false), 'PDF al lado')),
+      fila('PDF al lado', `Abrir los temas con su PDF a la derecha${teclaDe('editor.pdf') ? ` (${teclaDe('editor.pdf')} lo enseña u oculta)` : ''}.`, interruptor('data-aj-pdf', !!guardado().leer('editorPdf', false), 'PDF al lado')),
     ], 'Valen para los temas que abras a partir de ahora; los que ya están abiertos siguen como están.')
       + grupo('Historial', [
-        fila('Historial del tema', 'El botón de la rama, junto a «Limpio · LaTeX» (⌘Y): los guardados del tema por días y sesiones, y qué cambió en cada una.', ''),
+        fila('Historial del tema', `El botón de la rama, junto a «Limpio · LaTeX»${teclaDe('editor.historial') ? ` (${teclaDe('editor.historial')})` : ''}: los guardados del tema por días y sesiones, y qué cambió en cada una.`, ''),
       ]);
     cont.addEventListener('click', (ev) => {
       const b = ev.target.closest && ev.target.closest('[data-aj-modo]');

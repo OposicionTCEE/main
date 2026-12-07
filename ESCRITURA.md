@@ -7,6 +7,7 @@ Código: `extension/escritura.js` (funciones puras, probadas fuera de VS Code), 
 (`app/ui/js/escritura.js`; `APP.md` §8). Carga `extension/escritura.js` tal cual, así que una regla cambiada aquí cambia en los dos
 sitios; lo que en VS Code hacían el editor y sus sugerencias (la lista junto al cursor, los fragmentos con Tab, la hoja de atajos)
 está escrito en la app. Si se cambia una regla de este documento, mirar también ese fichero y su prueba (`app/pruebas/ver_escritura.js`).
+En la app, ⌃H, ⌃C y ⌘⌥U son atajos que se cambian en Ajustes › General › Atajos de teclado (de prueba; `APP.md` §19); ⌘B y ⌘I, no.
 
 ## Atajos
 

@@ -1186,6 +1186,42 @@ final class Puente: NSObject, WKScriptMessageHandler {
             let o = onda
             let fichero = carpeta.appendingPathComponent(nombre)
             enSegundoPlano(id) { o.calcular(fichero) }
+        case "menuAtajos":
+            // los atajos del menú que también son atajos de la página (0.7, main/APP.md §19): TCEE › Ajustes…, Visualización ›
+            // Mostrar u ocultar el menú lateral y Visualización › Recargar. {menu: {ajustes: {tecla, mods}, menuLateral: …,
+            // recargar: …}}: tecla, el carácter de NSMenuItem.keyEquivalent («» deja la orden sin atajo); mods, de «ctrl», «alt»,
+            // «shift» y «meta». La página manda los de ahora al abrirse (los de fábrica) y cada vez que cambia uno.
+            let pedidos = cuerpo["menu"] as? [String: Any] ?? [:]
+            let acciones: [String: Selector] = [
+                "ajustes": #selector(Delegado.abrirAjustes(_:)),
+                "menuLateral": #selector(Delegado.alternarMenu(_:)),
+                "recargar": #selector(Delegado.recargar(_:)),
+            ]
+            var hechos = 0
+            func recorrer(_ menu: NSMenu) {
+                for elemento in menu.items {
+                    if let sub = elemento.submenu { recorrer(sub) }
+                    guard let accion = elemento.action else { continue }
+                    for (clave, sel) in acciones where accion == sel {
+                        guard let d = pedidos[clave] as? [String: Any] else { continue }
+                        var mascara: NSEvent.ModifierFlags = []
+                        for m in d["mods"] as? [String] ?? [] {
+                            switch m {
+                            case "meta": mascara.insert(.command)
+                            case "ctrl": mascara.insert(.control)
+                            case "alt": mascara.insert(.option)
+                            case "shift": mascara.insert(.shift)
+                            default: break
+                            }
+                        }
+                        elemento.keyEquivalent = d["tecla"] as? String ?? ""
+                        elemento.keyEquivalentModifierMask = mascara
+                        hechos += 1
+                    }
+                }
+            }
+            if let menu = NSApp.mainMenu { recorrer(menu) }
+            contestar(id, ["ok": true, "hechos": hechos])
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }

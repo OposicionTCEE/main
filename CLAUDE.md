@@ -98,7 +98,8 @@ el usuario pulsa *Sincronizar*, lo mismo que la tarea de VS Code (`scripts/sincr
 días y sesiones, con lo cambiado dentro del tema y en el modo del editor (`historial.js`, §17). Desde la 0.5, la cuenta de GitHub se
 vincula desde la app (clase `CuentaGitHub`: código de GitHub, sesión en el llavero; *Client ID* en `main/config/github.json`, §15).
 Ajustes de todas las secciones en una ventana (⚙ arriba a la derecha, ⌘,; `ajustes.js`, §16: cada sección registra su pestaña;
-General: *Cuentas vinculadas* y *Acerca de*). Menú plegable (⌥S: queda solo el botón del menú) y carrusel de ⌃Tab
+General: *Cuentas vinculadas*, *Atajos de teclado* y *Acerca de*). Atajos (`comandos.js` + `atajos.js`, §19; de prueba): toda acción
+nueva sin botón se declara con `Comandos.definir` junto a su código; las de botón (con un `data-*` fijo y texto) salen solas. Menú plegable (⌥S: queda solo el botón del menú) y carrusel de ⌃Tab
 en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
 `app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven; crear un calendario, librar días,
 mover el cante y traer o mover temas, de prueba, con `afinidad.js` también tal cual: §11), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`

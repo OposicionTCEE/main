@@ -1,7 +1,7 @@
 // Pruebas de GitHub, la ventana de Ajustes y el historial de un tema (main/APP.md §15-17), con capturas (claro y oscuro).
 // La envoltura se imita en la página: lo que la app le pide a git va al servidor de prueba (POST /git, servidor.js), que lo hace
 // con el git de verdad sobre la carpeta de prueba; preparar_git.js la deja siempre igual (ámbar: 4 por subir en temario y 1 por bajar
-// en progreso; el 3.A.25 con cinco sesiones). Comprueba: el punto del menú; Ajustes › General (solo Cuentas vinculadas y Acerca de)
+// en progreso; el 3.A.25 con cinco sesiones). Comprueba: el punto del menú; Ajustes › General (Cuentas vinculadas, Atajos de teclado y Acerca de)
 // y vincular la cuenta de GitHub con el código (imitado: servidor.js, opCuenta), también sin la app registrada; Sincronizar desde el
 // menú (el aviso con lo subido y bajado, y pasa a verde); ⌘, y Esc; la pestaña de cada sección; la app antigua (gris y «reinstálala»);
 // y el historial: la lista por días y sesiones, lo que cambió (palabras, párrafo nuevo y quitado), quién lo hizo en una sesión con los
@@ -71,8 +71,8 @@ const imitarEnvoltura = ({ viejo }) => {
     }));
     console.log(`Ajustes › General: ${JSON.stringify(gen)}`);
     comprobar(gen.pestana === 'General' && gen.pestanas.join(',') === 'General,Editor,Calendario,Cante,Idiomas', `la ventana abre en General con las cinco pestañas: ${JSON.stringify(gen.pestanas)}`);
-    comprobar(gen.apartados.join(',') === 'Cuentas vinculadas,Acerca de' && /GitHub.*Sin vincular.*Vincular cuenta/.test(gen.github) && gen.inerte,
-      `General: solo Cuentas vinculadas (GitHub, sin vincular) y Acerca de, con lo de detrás inerte: ${JSON.stringify(gen)}`);
+    comprobar(gen.apartados.join(',') === 'Cuentas vinculadas,Atajos de teclado,Acerca de' && /GitHub.*Sin vincular.*Vincular cuenta/.test(gen.github) && gen.inerte,
+      `General: Cuentas vinculadas (GitHub, sin vincular), Atajos de teclado y Acerca de, con lo de detrás inerte: ${JSON.stringify(gen)}`);
     await foto(p, 'ajustes-general');
     // vincular: el código, que se espera y queda vinculada (la envoltura imitada lo da por autorizado a la tercera mirada)
     await p.click('[data-gh-cuenta="vincular"]');

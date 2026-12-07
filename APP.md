@@ -31,7 +31,7 @@ Arquitectura del prototipo 0.1:
 
 | Fichero | Qué hace |
 |---|---|
-| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3; *TCEE › Ajustes…* ⌘,, desde la 0.4), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13; `GitMac`: git, §15; `CuentaGitHub`: la cuenta de GitHub, desde la 0.5, §15; `OndaAudio`: la forma de onda de un audio del cante, desde la 0.6, §12). |
+| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3; *TCEE › Ajustes…* ⌘,, desde la 0.4; desde la 0.7, la página le cambia el atajo a esas tres: op `menuAtajos`, §19), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13; `GitMac`: git, §15; `CuentaGitHub`: la cuenta de GitHub, desde la 0.5, §15; `OndaAudio`: la forma de onda de un audio del cante, desde la 0.6, §12). |
 | `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). Lleva los textos del permiso del Calendario (`NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription`). |
 | `app/mac/icono.svg`, `app/mac/TCEE.iconset/` | Icono (libros en un estante con los colores de los bloques) y sus tamaños. |
 | `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: menú de secciones (plegable) y zona principal; estilo; carrusel de ⌃Tab (§6). |
@@ -50,11 +50,13 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/trabajos.js`, `app/ui/css/trabajos.css` | Trabajos en marcha (transcribir, identificar voces): reglas del panel, avance en el menú lateral (y en el botón del menú oculto) y aviso al terminar; de prueba, con el avance simulado (§12). |
 | `app/ui/js/test.js`, `app/ui/css/test.css` | Pantalla Test: el banco de preguntas, pruebas de los cuatro tipos con su corrección, tu progreso y la revisión; de prueba, sin guardar lo respondido (§18). |
 | `app/ui/js/idiomas.js`, `app/ui/css/idiomas.css` | Pantalla Idiomas: la academia de idiomas del panel (inicio, fichas, práctica, clases y biblioteca de textos), de prueba (§14). Sus partes: `idiomasPersonal.js` (subrayados y notas, Mi diccionario y el cajón del diccionario, Libreta, Ajustes), `idiomasVerbos.js` (Practica los verbos) e `idiomasExpresion.js` (Expresión escrita, oral y Examen). |
+| `app/ui/js/comandos.js` | Las órdenes y sus atajos (§19): el registro (`Comandos.definir`), el escuchador de teclas único (el primero de la página), los choques, las combinaciones del Mac que no valen, la grabación de una combinación, el menú de la envoltura (op `menuAtajos`) y las acciones de botón, que salen solas del código de las pantallas. |
+| `app/ui/js/atajos.js`, `app/ui/css/atajos.css` | Atajos de teclado (§19): la fila de Ajustes › General y la ventana que se abre encima de Ajustes (buscador de acciones y atajos establecidos); de prueba. |
 | `app/ui/js/app.js` | Menú de secciones (plegable con ⌥S; recuerda la última dirección de cada sección; abajo, el punto de GitHub y, encima, los trabajos en marcha), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa (no con los Ajustes abiertos) y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
-| `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya (§16). |
+| `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya, y encima puede abrirse otra ventana (`Ajustes.encima`: la de los atajos) (§16). |
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -273,8 +275,9 @@ pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuent
   atajos* de un bloque): las de escribir, Intro o un clic las hace en el texto. En el modo *LaTeX* se ve además el resaltado de
   `\hl{…}`, el significado de cada color al pasar el ratón (y un subrayado rojo si no es un color que LaTeX conozca) y, en las citas,
   el dato que va en un corchete vacío y un subrayado en el que sigue sin rellenar. Las reglas sobre el texto son las del panel:
-  `main/extension/escritura.js` se carga tal cual (`modulos.js`), así que una regla cambiada allí cambia aquí. Lo que no hay: cambiar
-  un atajo (el ⚙ de la ventana de atajos de VS Code). Prueba: `ver_escritura.js` (§9).
+  `main/extension/escritura.js` se carga tal cual (`modulos.js`), así que una regla cambiada allí cambia aquí. Desde el 7/12/2026,
+  ⌃H, ⌃C y ⌘⌥U, y los atajos del editor (⌘P, ⇧⌘N, ⌘Y, ⌘1, ⌘2, ⌥⌘E, ⌥⌘K, ⌥⌘← ⌥⌘→, ⌘W), se cambian en Ajustes › General › Atajos
+  de teclado (§19), de prueba; ⌘B y ⌘I quedan fijos. Prueba: `ver_escritura.js` (§9).
 
 ### CodeMirror en la app
 
@@ -381,13 +384,24 @@ pruebas va aparte (`gitconfig` junto a la carpeta TCEE: usuario «marceloortegar
 de git va a `POST /git` del servidor de prueba, que lo hace con git (*Sincronizar* es una imitación del script con el mismo informe).
 Comprueba: el punto en ámbar; Ajustes › General solo con *Cuentas vinculadas* y *Acerca de*, y vincular la cuenta (el código, que
 se espera, y queda vinculada; desvincular), también sin la app registrada (0.5: la cuenta se imita en `servidor.js`, sin red);
-*Sincronizar* desde el menú (sube temario, baja progreso, el aviso y pasa a verde); Esc, ⌘, (en Temas, General; en el Calendario, su
-pestaña), cambiar de sección cierra la ventana (un cambio de dirección dentro de la misma sección, no: `ver_idiomas_prueba.js`); las pestañas Editor, Calendario, Cante e Idiomas (lo que recuerdan); la app antigua
+*Sincronizar* desde el menú (sube temario, baja progreso, el aviso y pasa a verde); Esc, ⌘, (en Temas, General, con *Cuentas
+vinculadas*, *Atajos de teclado* y *Acerca de*; en el Calendario, su pestaña), cambiar de sección cierra la ventana (un cambio de
+dirección dentro de la misma sección, no: `ver_idiomas_prueba.js`); las pestañas Editor, Calendario, Cante e Idiomas (lo que recuerdan); la app antigua
 (gris, «Reinstala la app» y General pide reinstalar); y el historial: la lista (días, sesiones, quién, el aviso de autoría, «Solo
 figuras»), la sesión de los dos (palabras cambiadas, también en las notas al pie, de quién es cada trozo, lo plegado y el preámbulo),
 *LaTeX* de un trozo, *Entero* (y solo *Cambios* y *Entero*), el modo LaTeX del editor (el historial en LaTeX, sin cerrarse, y de
 vuelta pintado), ← a la de ayer (párrafo quitado) y a la de Claude (párrafo nuevo y su mensaje), Esc y ⌘Y; y, por dentro, las
 diferencias y las palabras con su formato. También la ventana de Ajustes con 820 px de ancho.
+`node main/app/pruebas/ver_atajos.js <carpeta TCEE> <carpeta de capturas> [tema]` (7/12/2026): los atajos de teclado (§19), con una
+envoltura imitada en la página que apunta lo que se le manda con `menuAtajos` (o, como la app anterior a la 0.7, dice que no lo
+sabe hacer). Comprueba: al abrir, el menú de la app recibe los de fábrica; ⌃⇧Tab abre el carrusel hacia atrás; Ajustes › General con la fila de atajos y ninguno a la
+vista; la ventana de encima (lo de debajo, inerte; el buscador con el foco; solo los establecidos, sin ⌘B ni ⌘I); «nueva clase»,
+una acción de botón que sale sola, con ⌃⌥N; ⌘P para el resaltado choca con «Abrir un tema» y pregunta; ⌘Q y ⌥2 no valen; el
+resaltado con ⌃⌥H; el menú lateral con ⌃⌥M (y el menú de la app lo recibe); el carrusel con ⌃⌥J; buscar pulsando ⌘P; Esc limpia la
+búsqueda y luego cierra la ventana, y General cuenta 4 cambiados. Después los usa: ⌥S ya no pliega el menú y ⌃⌥M sí; el carrusel con
+⌃⌥J (manteniendo ⌃⌥, J pasa a la siguiente; al soltar, va a la elegida); ⌃⌥N abre *Nueva clase* en Idiomas; en el editor, ⌃⌥H
+resalta y ⌃H ya no; la hoja ⌥⌘K enseña ⌃⌥H. Al recargar, vuelven los de fábrica (también en el menú de la app). Con la app anterior:
+los del menú, desactivados, y ⌘, no se le puede poner a otra acción.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
@@ -415,9 +429,8 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   forma de trabajar con agentes irán en Ajustes › General, pero no se tocan hasta repensar de cero ese entorno.
 - **Lo que falta del traslado gráfico** (inventario del 7/12/2026, a petición del usuario; sin Relaciones, que va aparte):
   - ~~Pantalla Test entera~~ (hecha el 7/12/2026, de prueba: §18).
-  - **Pestaña de atajos en Ajustes** (pedida por el usuario el 7/12/2026, para más adelante): ver y cambiar los atajos de teclado
-    de la app. Antes hay que reunir en un solo sitio los atajos, hoy repartidos (`escritura.js`, `editor.js`, `app.js`,
-    `historial.js`, la envoltura), para que cada pantalla pregunte por el suyo y un cambio valga en todas.
+  - ~~**Pestaña de atajos en Ajustes**~~ (hecha el 7/12/2026, de prueba: §19; los atajos, reunidos en `comandos.js`). Cuando la
+    app guarde: guardarlos (¿en este Mac o comunes a todos?, decisión del usuario pendiente para entonces).
   - Editor: **Revisar** (LaTeX y PDF lado a lado y sincronizados por SyncTeX, PDF fijo hasta *Actualizar*: `REVISAR.md`; hoy solo
     hay el PDF al lado, sin sincronizar), **compilar** (botón, progreso, errores con su línea y páginas del cuerpo; hoy «compílalo en
     VS Code»), ~~los atajos de escritura y la hoja de Atajos~~ (hechos el 7/12/2026: §8, «Ayudas de escritura»); el tiempo restante y
@@ -587,7 +600,8 @@ según lo que dura el audio) y al terminar no cambia nada (el aviso lo dice).
 
 ## 13. Puente con macOS: el Calendario y iCloud (v0.2)
 
-(Desde la 0.4, el mismo puente lleva también git: §15; desde la 0.6, la forma de onda de un audio del cante, op `onda`: §12.)
+(Desde la 0.4, el mismo puente lleva también git: §15; desde la 0.6, la forma de onda de un audio del cante, op `onda`: §12; desde la
+0.7, el atajo de tres órdenes del menú, op `menuAtajos`: §19.)
 
 Lo que una página no puede hacer sola lo hace la envoltura. La página manda `{op, id, …}` por `window.webkit.messageHandlers.tcee`
 (`Nativo.pedir`, `nativo.js`) y la envoltura contesta llamando a `window.Nativo.respuesta({id, ok, …})` (clase `Puente` de
@@ -841,11 +855,14 @@ pestaña de la sección a la vista (Temas y las que no tienen pestaña: General)
 llegan (`app.js`). Cada parte registra su pestaña (`Ajustes.registrar(id, {titulo, orden, icono?, pintar(cont)})`) y la pinta en un
 recuadro nuevo cada vez, con sus manejadores; `Ajustes.repintar(id)` la vuelve a pintar si está a la vista y devuelve el foco al mismo
 control (por su atributo `data-*`). Piezas comunes: apartado con recuadro y filas (lo que es a la izquierda, el control a la derecha),
-interruptor y botones de una sola elección (`Ajustes.piezas`).
+interruptor y botones de una sola elección (`Ajustes.piezas`). Desde el 7/12/2026, encima de la ventana puede abrirse otra, como las
+hojas de Ajustes del Sistema (`Ajustes.encima({titulo, pintar(cuerpo), alEsc?, alCerrar?})`): la de debajo queda inerte; Esc cierra
+primero lo de dentro (si `alEsc` dice que ha hecho algo) y después la de encima; el aspa o pulsar fuera, también; ⌘, no cambia nada
+debajo; cerrar Ajustes la cierra. La usan los atajos de teclado (§19).
 
 | Pestaña | Qué tiene | Dónde estaba |
 |---|---|---|
-| General | *Cuentas vinculadas* (GitHub: vincular, el código mientras se espera, con quién, desvincular; §15) y *Acerca de* (versión, carpeta, qué escribe la app). Desde el 7/12/2026, sin el estado ni los repositorios (están en el punto del menú) | — (nuevo; la nota «solo muestra» del menú pasa a *Acerca de*) |
+| General | *Cuentas vinculadas* (GitHub: vincular, el código mientras se espera, con quién, desvincular; §15), *Atajos de teclado* (desde el 7/12/2026: cuántos hay y *Ver y editar…*, que abre la ventana de los atajos; §19) y *Acerca de* (versión, carpeta, qué escribe la app). Desde el 7/12/2026, sin el estado ni los repositorios (están en el punto del menú) | — (nuevo; la nota «solo muestra» del menú pasa a *Acerca de*) |
 | Editor | Modo al abrir un tema (Limpio, LaTeX o el último usado: se recuerda entre aperturas, `editorModo`, `editorUltimoModo`) y *PDF al lado* (`editorPdf`) | — (nuevo; antes, el último modo solo mientras la app estaba abierta) |
 | Calendario | El enlace con iCloud: enlazar (explicado ahí mismo), el estado, *Publicar el plan*, *Actualizar solo* (una o dos veces al día), *Ver calendarios* (encendido, la lista por cuenta con *Todos* y *Ninguno*), sin permiso (*Abrir Ajustes del Sistema*, *Volver a pedirlo*) y *Dejar de enlazar* (§11) | Panel bajo el botón *Ajustes* del Calendario (quitado el 7/12/2026: queda el icono de iCloud, que actualiza) |
 | Cante | Velocidad al escuchar (`canteVelocidad`) y tiempo objetivo de un cante nuevo (`canteNuevo.objetivo`) | Se recordaban al usarlos; siguen recordándose igual |
@@ -914,3 +931,62 @@ Pantalla `#test` (`js/test.js`, `css/test.css`), con las reglas de `TEST.md` (la
   sus temas, una prueba de 3 con el teclado (A, 2, Intro, en blanco, terminar con Intro), el resultado y la revisión, repasar las
   falladas sin comprobar ninguna (no cuenta), un simulacro del último examen con su tiempo que sigue tras recargar y cuenta las
   vacías en blanco, y las fórmulas de un tema.
+
+## 19. Atajos de teclado (7/12/2026; de prueba; envoltura 0.7 para los del menú)
+
+A petición del usuario («una pestaña en ajustes para configurar los atajos de teclado») y con su diseño:
+- **Qué es un atajo** (decisión del usuario): una combinación que hace algo con una finalidad propia en el entorno de trabajo:
+  cambiar de pestaña o de sección, comprimir el menú, resaltar, poner notas de color… No lo son Esc, Intro, las flechas, el espacio,
+  las letras del Test, ⌘B ni ⌘I: siguen en cada pantalla, fijos, y no salen en la lista.
+- **Dónde**: Ajustes › General, debajo de *Cuentas vinculadas*: una fila «Atajos» con cuántos hay (y cuántos cambiados) y *Ver y
+  editar…*. En General no se ve ninguno (decisión del usuario). El botón abre una ventana encima de Ajustes (`Ajustes.encima`,
+  §16), como *Funciones rápidas de teclado…* en Ajustes del Sistema: arriba, el buscador; debajo, solo los atajos establecidos,
+  por grupos (General, Editor, Al escribir y, si se ponen, los de cada sección).
+- **Las acciones salen solas** (el usuario: «crear un código tipo… sin necesidad de introducir nosotros manualmente todo lo que se
+  puede hacer»): el buscador encuentra (1) las órdenes declaradas con `Comandos.definir` y (2) las de los botones, que se leen del
+  código de las pantallas la primera vez que se abre la ventana (`Comandos.descubrir`: los mismos ficheros que ha cargado la página;
+  cada `<button>` con un atributo `data-*` fijo pasa a ser una orden con su texto, o su `title`, y su sección). Unas 180 el
+  7/12/2026. Dos botones de la misma sección con el mismo texto se distinguen por su nombre interno legible («Corregir · corregir
+  examen»). Se busca por el texto del botón, lo que hace, la sección, la parte (verbos, diccionario y libreta…) y la combinación.
+  Se dejan fuera los genéricos (Cancelar, Sí, No, Vale, Seguir, Cerrar, Quitar, Ver) y los de Ajustes. Los comentarios de las
+  funciones no sirven para buscar: solo 18 de 180 acciones tienen uno que las describa, y varios describen otra cosa (probado).
+- **El código tipo, para lo que se haga desde ahora**: una acción con botón no necesita nada más que un atributo `data-*` fijo y un
+  texto (o `title`); una sin botón (una tecla que hace algo del entorno) se declara junto a su código con
+  `Comandos.definir({id, titulo, descripcion, seccion, donde, teclas?, hacer, puede?})` y ya sale en la ventana. `donde`: `app`
+  (en toda la app, también escribiendo en un campo), `editor`, `escritura` (escribiendo en el editor) o una sección. Un botón que
+  hace lo mismo que una orden declarada se le indica (`boton: selector`) para que no salga dos veces.
+- **Las de fábrica** (las de siempre): General: ⌘, Ajustes; ⌥S menú lateral; ⌘R recargar; ⌃Tab carrusel (con ⇧, hacia atrás);
+  *Ir a* cada sección y *Sincronizar con GitHub*, sin atajo. Editor: ⌘P abrir un tema; ⇧⌘N nota nueva; ⌘Y historial; ⌘1 y ⌘2 Limpio
+  y LaTeX; ⌥⌘E PDF al lado; ⌥⌘K hoja de atajos; ⌥⌘← y ⌥⌘→ tema anterior y siguiente; ⌘W cerrar el tema. Al escribir: ⌃H resaltado;
+  ⌃C rodear de color; ⌥⌘U mayúsculas.
+- **Cambiar uno**: pulsar su combinación (o *Añadir atajo*) y la nueva. No valen: sin ⌘, ⌃ ni ⌥; Esc; las del Mac y de edición
+  (⌘Q, ⌘H, ⌘M, ⌘C, ⌘V, ⌘X, ⌘A, ⌘Z, ⇧⌘Z, ⌃⌘F, ⌘Tab, ⌘Espacio, capturas, ⌘ y ⌥ con las flechas, ⌥⌫, ⌘⌫); ⌥ sola con una tecla que
+  no es letra (en el teclado español, ⌥ escribe @, #, \, |, [, ], {, }…). ⌥ sola con una letra vale, con un aviso (deja de escribir
+  ∫, €…). Si choca con otra que puede estar activa a la vez (en toda la app con todas; el editor con «al escribir»; cada sección con
+  sus botones), pregunta *Sustituir* o *Cancelar*; con las fijas (⌘B, ⌘I, ⌘S y ⌘F del editor, ⌘F de Temas), no deja. ↺ vuelve a la
+  de fábrica (preguntando si otra la tiene ahora), ✕ la quita (sale al pasar por la fila), *Restaurar todos*. *Pulsar teclas*
+  busca por la combinación (quién la usa o si está libre). Esc: primero lo de dentro (un aviso, la búsqueda) y después la ventana.
+- **Cómo funciona** (`comandos.js`): un solo escuchador de teclas, el primero de la página (fase de captura), busca la orden con esa
+  combinación que valga donde se está: las de toda la app, siempre; las del editor y de cada sección, si no hay nada encima (Ajustes,
+  la hoja ⌥⌘K, un diálogo de Idiomas); las de «al escribir», si el foco está en el modo LaTeX o en el LaTeX de un bloque (se mira el
+  foco de verdad: CodeMirror avisa de que lo ha recibido un poco después y un atajo pulsado enseguida no debe perderse); las de botón,
+  si el botón está a la vista y sin desactivar (con algo encima, solo los de encima), y entonces lo pulsa. Si la orden no se puede hacer
+  ahora, la tecla sigue su camino. Mientras la ventana espera una combinación, la siguiente pulsación es para ella y no hace nada más
+  (pulsar en otro sitio lo cancela). Las combinaciones se guardan por la tecla física (`KeyK`, `Comma`…): valen con cualquier
+  distribución; se enseñan con la tecla de tu teclado (Ñ, Ç…).
+- **El carrusel** con otro atajo: mientras se mantienen sus modificadores, su tecla pasa a la siguiente sección (con ⇧, a la
+  anterior), y al soltarlos se va a la elegida (`app.js`).
+- **Lo que enseña los atajos** sale de `comandos.js`: el título del botón ⚙ y el de tres rayas, la barra del editor (⌘P en el
+  buscador, la nota), las pestañas, *PDF*, el historial, el editor vacío, Ajustes › Editor y la hoja ⌥⌘K (que dice dónde se cambian).
+- **El menú de la envoltura** (0.7, op `menuAtajos` del puente, §13): *TCEE › Ajustes…*, *Visualización › Mostrar u ocultar el menú
+  lateral* y *Visualización › Recargar* tienen también su atajo. La página le manda los de ahora al abrirse (los de fábrica: los
+  cambios de prueba se pierden al recargar) y cada vez que se cambia uno: `{menu: {ajustes, menuLateral, recargar: {tecla, mods}}}`
+  (`tecla`: el carácter de `NSMenuItem.keyEquivalent`, «» sin atajo). Ajustes y el menú lateral los hace la página (la envoltura le
+  pasa antes las teclas, como ⌘W); Recargar, el menú (`reloadFromOrigin`): con la envoltura, la página no toca su tecla. Con una app
+  anterior a la 0.7 (contesta que no sabe hacer `menuAtajos`), esos tres quedan fijos: desactivados en la ventana, con la nota de
+  reinstalar, y sus combinaciones no se pueden poner a otra acción.
+- **De prueba** (decisión del usuario, 7/12/2026): los cambios viven en memoria y se pierden al recargar la app o cerrarla. Cuando la
+  app guarde, se decidirá si en este Mac (`App.guardado`) o comunes a todos (en la carpeta TCEE).
+- [Probable] Que la página reciba antes que el menú de la envoltura una combinación que este también tiene (así pasa con ⌘W y ⌥S)
+  solo se puede comprobar en el Mac: la prueba en la nube usa Chromium.
+- Prueba: `ver_atajos.js` (§9).

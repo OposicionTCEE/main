@@ -133,6 +133,14 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   pasos (LanguageTool y el modelo local no se llaman) y los controles objetivos de verdad (fuera de tema → nota 0). Todo en memoria;
   basta ⌘R. De paso, la ventana de Ajustes ya no se cierra cuando la sección de detrás cambia su dirección sin cambiar de sección.
   `APP.md` §14 y §16.
+  **Atajos de teclado en la app** (7/12/2026; diseño del usuario; `APP.md` §19): en Ajustes › General, debajo de Cuentas vinculadas,
+  una fila con cuántos hay y *Ver y editar…*, que abre una ventana encima de Ajustes con un buscador de acciones y, debajo, solo los
+  atajos establecidos. Atajo, para el usuario: lo que hace algo con finalidad propia en el entorno (cambiar de pestaña, comprimir
+  el menú, resaltar, notas de color); Esc, A–D del Test, ⌘B o ⌘I no lo son. Las acciones no se apuntan a mano: las de los botones
+  salen solas del código de las pantallas, y las que no tienen botón se declaran junto a su código (`Comandos.definir`, el «código
+  tipo», como en VS Code). Los cambios, de prueba (se pierden al recargar). Los del menú de la envoltura (⌘, ⌥S ⌘R), editables con la
+  0.7 (hay que reinstalar). Se descartó listar los atajos en General (el usuario: «no se ve ninguno») y buscar en los comentarios del
+  código (solo 18 de 180 acciones tienen uno que sirva).
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
@@ -211,6 +219,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   General › *Vincular cuenta*); macOS preguntará por el llavero tras cada reinstalación (*Permitir siempre*).
   La 0.6.0 (forma de onda del cante, clase `OndaAudio` con AVFoundation) se escribió sin compilador y compiló a la primera
   (registro del 7/12/2026, 16:51); el usuario la probó: «todo funciona perfectamente hasta ahora».
+  La 0.7.0 (op `menuAtajos`: el atajo de *Ajustes…*, el menú lateral y *Recargar* lo pone la página) se escribió sin compilador:
+  comprobar en el registro que compila y, en el Mac, que al cambiar en la ventana de atajos el del menú lateral o el de Ajustes, el
+  menú de la app enseña el nuevo y el viejo deja de hacer nada; y que ⌃Tab, ⌥S, ⌘, y los del editor siguen como antes.
   Lo que falta del traslado gráfico y qué se hace de ello (decisión del 7/12/2026): `APP.md` §10.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,

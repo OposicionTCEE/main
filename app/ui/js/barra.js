@@ -77,15 +77,27 @@ window.BarraEditor = (() => {
    * anadirNota(código, texto, origen) → promesa de {ok, aviso}}. Devuelve {buscar(), nota()} para los atajos.
    */
   function crear(sitio, op) {
-    sitio.innerHTML = `<button type="button" class="ed-boton-nota" aria-label="Nota nueva" title="Nota nueva (⌘⇧N)" aria-haspopup="dialog" aria-expanded="false">${NOTA}</button>
+    sitio.innerHTML = `<button type="button" class="ed-boton-nota" aria-label="Nota nueva" title="Nota nueva" aria-haspopup="dialog" aria-expanded="false">${NOTA}</button>
       <div class="ed-buscador">
         <span class="ed-buscador-lupa">${LUPA}</span>
         <span class="ed-buscador-modo" hidden></span>
         <input type="search" class="ed-buscar" placeholder="Buscar tema" aria-label="Buscar un tema y abrirlo" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="ed-desplegable" aria-autocomplete="list">
-        <kbd class="ed-buscador-atajo">⌘P</kbd>
+        <kbd class="ed-buscador-atajo"></kbd>
       </div>
       <div class="ed-desplegable" id="ed-desplegable" hidden></div>
       <div class="ed-nota-hecha" role="status" hidden></div>`;
+    // los atajos de ahora (comandos.js; se cambian en Ajustes › General › Atajos de teclado)
+    const atajos = () => {
+      const C = window.Comandos;
+      const kn = C ? C.tecla('editor.notaNueva') : '';
+      const kp = C ? C.tecla('editor.abrirTema') : '';
+      sitio.querySelector('.ed-boton-nota').title = kn ? `Nota nueva (${kn})` : 'Nota nueva';
+      const kbd = sitio.querySelector('.ed-buscador-atajo');
+      kbd.textContent = kp;
+      kbd.hidden = !kp;
+    };
+    atajos();
+    if (window.Comandos) window.Comandos.escuchar(atajos);
 
     const boton = sitio.querySelector('.ed-boton-nota');
     const caja = sitio.querySelector('.ed-buscador');
