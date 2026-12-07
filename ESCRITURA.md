@@ -76,10 +76,10 @@ Paleta (`config/colores.json`, se puede editar):
 |---|---|
 | magenta | Indicación para Claude |
 | red | Pendiente / OJO (nota tuya) |
-| blue | Revisar / preservar (no cambiar sin preguntar) |
 | orange | Duda: dato por verificar |
 
-Solo los colores recurrentes en la relación con Claude. Verde y gris se quitaron a petición del usuario.
+Solo los colores recurrentes en la relación con Claude. Verde y gris se quitaron a petición del usuario, y el azul el 7/12/2026 (las notas
+azules de los temas pasaron a rojo).
 
 `red` conserva el uso que ya tenía en el temario: 220 marcas en 65 temas, del tipo «OJO», «Añadir…», «Poner título…».
 Por eso las indicaciones para Claude van en `magenta`. Si fueran en rojo, las notas antiguas se confundirían con órdenes.

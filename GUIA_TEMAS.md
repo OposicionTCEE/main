@@ -88,16 +88,15 @@ contenido se pierde por razones de forma.
 
 ### 2.5. Extensión orientativa del cuerpo
 
-Como orientación, el **cuerpo** del tema ocupa **entre 25 y 35 páginas**. El cuerpo va desde el primer bloque tras la Introducción hasta
-la Conclusión; no cuentan la Introducción, la Conclusión, la bibliografía ni los anexos. **No es una exigencia formal ni un límite**: es
-una guía para planificar y para que el crecimiento no pase inadvertido. Lo que se pide sigue siendo profundidad (§1 y §2): ningún
-desarrollo se empobrece para caber, y un tema que necesite más páginas las tiene.
+El **cuerpo** del tema ocupa **entre 18 y 22 páginas** (decisión del usuario, 7/12/2026). El cuerpo va desde el primer bloque tras la
+Introducción hasta la Conclusión; no cuentan la Introducción, la Conclusión, la bibliografía ni los anexos. **Es un objetivo que debe
+poderse cumplir**: el cuerpo se reduce a lo esencial del título, sin enumeraciones y con enfoque didáctico, no retórico; lo accesorio va
+a nota al pie o a los anexos, que son el manual completo. Nada se pierde ni se recorta (§8.4). Con muchas figuras, el criterio es flexible.
 
-- **En el plan** (§8.4): cada nota lleva su tamaño estimado en páginas, y el plan da el total previsto del cuerpo. Si pasa de 35, se dice
-  en una línea y se pregunta al usuario cómo seguir: igual, o llevando algo a nota al pie, a anexo o a remisión. Nada se recorta por
-  iniciativa propia.
-- **Al cerrar cada epígrafe**: la compilación imprime las páginas del cuerpo y el resumen del epígrafe las da («cuerpo: 31 páginas»).
-  El panel las enseña en la cabecera de Acciones y en cada carta de la pestaña Temas.
+- **En el plan** (§8.4): cada nota lleva su tamaño estimado en páginas, y el plan da el total previsto del cuerpo. Si pasa de 22, se dice
+  en una línea qué irá a nota al pie o a los anexos.
+- **Al compilar** (solo cuando el usuario lo pide, §8.4): la compilación imprime las páginas del cuerpo. El panel las enseña en la
+  cabecera de Acciones y en cada carta de la pestaña Temas.
 
 Lo que más alarga un tema sin añadir información es explicar dos veces lo mismo: la redacción anterior y la nueva, o una recapitulación
 de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y la pasada de síntesis al acabar el tema (§8.6).
@@ -124,10 +123,11 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
 ## 4. Convenciones de formato y de LaTeX
 
 - **Autores en MAYÚSCULAS** con año: OATES (1972), WEINGAST, SHEPSLE y JOHNSEN (1981). El nombre de la revista no aparece en el texto.
-- **Ecuaciones**: `$…$` en el texto y `$$…$$` para las ecuaciones en su propia línea. Claude no usa `\eqblock`: lo pone el usuario cuando
-  lo cree conveniente. Los `\eqblock` que ya existen no se tocan ni se convierten.
+- **Ecuaciones**: `$…$` en el texto y `$$…$$` para las ecuaciones en su propia línea. Desde el 7/12/2026, en una reescritura Claude
+  puede crear, rehacer o retirar `\eqblock` si sabe usarlos: solo en el cuerpo, con el pie en el formato del 3.B.23 y el modelo nombrado
+  como en `analisis/desarrollos.json`; en los anexos nunca hay `\eqblock`, sino `$$…$$`.
   Cada ecuación en su propia línea va acompañada, en la frase que la presenta, de su fuente: modelo, autores con año y variante
-  (p. ej. «Modelo de SOLOW (1956), versión con progreso técnico aumentador del trabajo»). Con eso el usuario redacta el pie del `\eqblock`.
+  (p. ej. «Modelo de SOLOW (1956), versión con progreso técnico aumentador del trabajo»).
 - **Cifras en dígitos en modo matemático**: `$2,2\%$`, `$83.252$ millones`, `$-0,4\%$`; rangos `$35$-$40\%$`. Excepciones: los años no van
   en modo matemático; los números de ley o decreto tampoco (Ley 22/2009); los números escritos con letra en la narración se quedan en letra.
   Los números de artículo sí van en modo matemático (`art. $41$ CE`). Las variaciones de ratios se expresan en puntos, nunca en «%».
@@ -193,8 +193,8 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
 - **Obligatorio: al terminar cada redacción (cada epígrafe trabajado), toda obra citada o utilizada que aún no figure
   en la bibliografía del tema se añade en ese mismo momento**, en su bloque y en su orden, con las normas de este apartado. No se deja
   para el final del tema ni se da por hecho: una cita en el texto sin su entrada en la bibliografía es un encargo incompleto. Antes de
-  añadirla se comprueba que no esté ya (una sola entrada por título). En el resumen del epígrafe (§8.1) se enumeran las entradas añadidas
-  y las que quedaron pendientes de verificar.
+  añadirla se comprueba que no esté ya (una sola entrada por título). En el resumen final (§8.1) solo se citan las entradas que quedaron
+  pendientes de verificar.
 - **APA 7 en español**, en tres bloques: **Legislación** (normas, tratados y jurisprudencia), **Investigación** (obras académicas e informes
   institucionales de carácter analítico) y **Complementario** (prensa, notas de prensa, datos y blogs).
 - **Al cerrar cada epígrafe (o cada tanda) se actualiza la bibliografía del tema**: se añaden todas las obras nuevas citadas o
@@ -232,9 +232,8 @@ de lo que se acaba de decir. Lo evitan §8.4 (fusionar en lugar de duplicar) y l
   En el índice de contenido inicial solo figura el nombre del anexo. `\anexo*{Título}`: el mismo anexo sin su índice. Como cualquier
   índice, se completa en la segunda compilación (la acción «Compilar tema» ya compila las veces necesarias). Los anexos escritos antes
   del 18/10/2026, con títulos en negrita (`\textbf{1.- …}`), siguen funcionando y se pasarán a esta estructura más adelante.
-- **Introducción y conclusión** (Recapitulación, Extensiones, Opinión, Idea final): las redacta el autor, salvo encargo expreso. La
-  conclusión incluye, cuando procede, una lista numerada de «Cuestiones pendientes de verificar» (una entrada por objeto, sin repeticiones);
-  Claude puede añadir entradas a esa lista.
+- **Introducción y conclusión** (Recapitulación, Extensiones, Opinión, Idea final): las redacta el autor. Por ahora el usuario las
+  retira de los temas (7/12/2026); Claude no las escribe ni las toca.
 
 ---
 
@@ -246,8 +245,12 @@ Paleta en `main/config/colores.json` (la enseña el panel al escribir `\textcolo
 |---|---|---|
 | **magenta** | Indicación del usuario **para Claude** | Es el encargo: se resuelve (§8.3) y, una vez resuelta, se quita la nota. |
 | **red** | **Nota del usuario para sí mismo** (pendiente, OJO, recordatorio) | **No es una orden.** No se ejecuta, no se borra ni se cambia. Si afecta a lo que se está haciendo, se comenta en la conversación. |
-| **blue** | Aportación o fragmento del usuario a preservar | Se conserva literal. No se cambia sin preguntar. |
 | **orange** | Duda: dato por verificar (del usuario) o etiqueta de confianza (de Claude, §8.2) | Si es del usuario y se puede comprobar, se comprueba, se corrige si hace falta y se informa; quitar el color, solo con su visto bueno. Las etiquetas de Claude siguen §8.2. |
+
+El color azul ya no se usa (7/12/2026): las notas azules que había pasaron a rojo.
+
+**Ningún comentario humano es autoridad** (ni las notas de la preparadora, ni los apuntes, ni las notas del propio usuario): cualquiera
+puede equivocarse. Si algo puede estar mal, se dice en una línea, con la información sobre la mesa, y se sigue.
 
 Fuera de estos colores, **las ediciones del autor son la mejor fuente sobre sus preferencias**: no se reescribe por estilo ni se reordena
 lo que él ha fijado. Si contradicen esta guía en algún punto, se señala la discrepancia y se confirma antes de aplicarla en general.
@@ -256,34 +259,43 @@ lo que él ha fijado. Si contradicen esta guía en algún punto, se señala la d
 
 ## 8. Protocolo de trabajo con el usuario
 
-### 8.1. Interacción frecuente (prioritaria)
+### 8.1. Cómo se trabaja un tema (desde el 7/12/2026)
 
-El usuario quiere alinear el trabajo autónomo con su criterio, así que la interacción manda sobre la velocidad. En Claude Code se usan las
-preguntas con opciones cuando estén disponibles; si no, preguntas breves en el chat.
+Lo que el usuario escribía en cada encargo es ahora lo que se hace por defecto. Su tiempo es para estudiar y revisar: no se le da trabajo
+que no haga falta.
 
-- **Antes de empezar**: el plan (§8.4), breve, y esperar su visto bueno.
-- **Por cada epígrafe**: (1) qué notas hay y cómo se propone resolver cada una, con una frase por nota; (2) tras su visto bueno, se
-  redacta; (3) se resume qué se ha hecho, qué se ha decidido por inferencia y qué no se ha podido verificar, y se espera antes de seguir.
-- **Se para y se pregunta siempre** ante: notas que piden decidir al usuario («proponer pros y contras y dejar a su elección»); notas
-  vacías o ambiguas («…», «continuar», «Hay que realizar los siguientes cambios» sin más); cambios de estructura (crear, fusionar o mover
-  epígrafes); borrar texto que la nota no manda borrar; y cualquier contradicción entre la nota, el texto y esta guía.
-- No se pregunta por cada párrafo: el punto de control es el epígrafe.
+- **Al empezar** (y en cada ronda de notas nuevas): se analiza el tema entero con absoluta profundidad; se infieren los objetivos e
+  intenciones de cada nota, que suelen ser pensamiento y no órdenes cerradas; se propone, se critica la propia propuesta y se repite hasta
+  el mejor resultado. Solo entonces se presenta el plan en tandas (§8.4), breve, y se espera su visto bueno.
+- **Tras el visto bueno, se hacen todas las tandas seguidas**, sin pedir permiso entre una y otra. Al final de cada tanda se actualiza el
+  relevo del tema en la memoria, sin que lo pida.
+- **Solo se para** ante cambios de estructura que el plan no preveía, borrados de texto sin destino, contradicciones entre sus notas (o
+  entre la nota, el texto y esta guía) y notas que piden expresamente que decida él.
+- **Al acabar la última tanda, se para y espera su revisión.** No se hacen fichas de desarrollos ni de relaciones, ni Introducción ni
+  Conclusión. Se deja un resumen de una página: qué se ha hecho, qué se ha decidido por inferencia y qué queda abierto.
+- **Mensajes escuetos**: durante las tandas, una o dos líneas por tanda; nada de repetir lo que el usuario ya sabe (por ejemplo, que no
+  compila con notas magenta de varios párrafos).
+- Si el usuario pide otro modo (conversar antes de planificar, o hacerlo «en una pasada»), manda eso.
+- **Alcance de sus indicaciones**: las decisiones de contenido y de estructura valen solo para su tema; las de forma y de proceso valen
+  para todo el temario y se escriben en esta guía. Esta guía y CLAUDE.md mandan sobre la memoria de los agentes si chocan.
 
 ### 8.2. Pasadas y etiquetas de confianza
 
 **El usuario dice en qué pasada se está** (la acción «Notas del tema con Claude» del panel lo pregunta y lo escribe en el mensaje):
 
 - **Primera pasada**: la primera vez que Claude trabaja las notas de ese tema (o de ese epígrafe). Se resuelven las notas magenta y **se
-  etiqueta todo lo nuevo que no sea seguro**, justo después de la frase o del dato al que se refiere:
-  `\textcolor{orange}{\textsuperscript{[Probable]}}` (inferencia fuerte) o `\textcolor{orange}{\textsuperscript{[Suposición]}}` (completa
-  información que falta). Lo seguro no se etiqueta. Es la única forma admitida de etiqueta dentro de un `.tex`: compila (nada de corchetes
-  sueltos ni Markdown). Toda cita, autor, año o cifra nueva que no se haya comprobado lleva etiqueta.
+  etiqueta todo lo nuevo que no sea seguro**, justo después de la frase o del dato al que se refiere, con
+  `\textcolor{orange}{\textsuperscript{[Probable]}}`. Es la **única** etiqueta admitida dentro de un `.tex` (7/12/2026): lo seguro no se
+  etiqueta, y lo que sería una suposición se verifica o va como `[Probable]`; `[Seguro]` y `[Suposición]` no se usan en los temas.
+  Compila (nada de corchetes sueltos ni Markdown). Toda cita, autor, año o cifra nueva que no se haya comprobado lleva etiqueta.
+- **Errores**: los que se detectan con seguridad se corrigen directamente, sin consultar; los dudosos se marcan `[Probable]`. En el
+  resumen final solo se mencionan si cambian algo importante.
 - **Segunda pasada**: después de que el usuario ha revisado la primera y ha dejado notas nuevas. Se resuelven las notas nuevas (magenta) y
   **se quitan todas las etiquetas de confianza anteriores**: lo que el usuario no ha objetado se da por validado. Si al lado de una etiqueta
   hay una nota suya, se atiende la nota. En la segunda pasada no se ponen etiquetas nuevas: lo que no se pueda confirmar se formula con
   cautela o va a «Cuestiones pendientes de verificar», y se dice en la conversación.
-- Si el mensaje no dice la pasada, se pregunta antes de tocar nada. Pista: si el tema ya tiene etiquetas `[Probable]`/`[Suposición]`,
-  probablemente es una segunda pasada.
+- Si el mensaje no dice la pasada, se pregunta antes de tocar nada. Pista: si el tema ya tiene etiquetas `[Probable]`, probablemente es
+  una segunda pasada.
 
 ### 8.3. Cómo se resuelve una nota magenta
 
@@ -309,31 +321,32 @@ Los encargos se trocean para que el esfuerzo que exige una parte no se coma la c
 1. **Plan primero, y breve**: una línea por nota, agrupadas por epígrafe, con lo que exige (aclarar, ampliar, construir un bloque nuevo,
    verificar) y su tamaño estimado en páginas; al final, el total previsto del cuerpo (§2.5). Sin justificar cada decisión ni repetir el
    contenido de las notas. Las grandes (un bloque nuevo, una revisión de literatura) se trocean a su vez. Se acuerda el orden con el usuario.
-2. **Un epígrafe por vez**, con parada al final (§8.1).
+2. **Tandas pequeñas, hechas seguidas** (§8.1): si una tanda abarca mucho contenido, se parte en dos, para que nada se pierda ni se
+   comprima.
 3. **Nunca se pierde información.** El texto existente que la nota no manda cambiar se conserva, pero no se duplica: si lo nuevo explica lo
    mismo que una frase o un párrafo anterior, **se fusionan en una sola explicación** en lugar de dejar las dos, siempre que cada idea, dato,
-   autor, cita y ejemplo siga en el texto. Lo que el usuario marcó en azul y sus notas rojas no se fusionan ni se tocan (§7). Al cerrar cada
-   epígrafe se revisa con `git diff` cada línea borrada y se clasifica:
+   autor, cita y ejemplo siga en el texto. Las notas rojas del usuario no se fusionan ni se tocan (§7). Durante las tandas bastan
+   comprobaciones baratas (cruce de autores, años y cifras). La comprobación completa se hace **una vez, al acabar la última tanda**:
+   se compara con `git diff` el tema con su versión anterior al encargo y cada línea borrada se clasifica:
    - **la propia nota magenta resuelta**: es lo esperado, no es una pérdida;
    - **texto que la nota mandaba reformular o sustituir**: es lo esperado, pero se comprueba que cada idea, dato, autor o cita que contenía
      sigue en la redacción nueva, salvo que la nota mandara quitarlo;
    - **texto fusionado**: una explicación repetida que se ha unido con la nueva; se comprueba dónde sigue cada idea;
-   - **cualquier otra cosa** (texto ajeno a la nota, notas rojas o azules, otras notas magenta): es una pérdida; se restaura o se avisa
-     al usuario antes de seguir.
-   En el resumen del epígrafe se dice qué se borró de las tres primeras clases (de lo fusionado, dónde sigue) y, si se perdió algo de la
-   redacción anterior, qué y por qué.
-4. **Bibliografía al cerrar cada epígrafe**: se añaden las referencias nuevas según §5 antes de dar el epígrafe por terminado.
-5. **Compilar al cerrar cada epígrafe**, arreglar los errores que haya introducido y dar en el resumen las páginas del cuerpo que imprime
-   la compilación (§2.5).
-6. **Una conversación por encargo** (un tema, o una sección si el tema tiene muchas notas). Si la conversación se alarga mucho (el asistente resume lo antiguo y pierde detalle), se propone seguir en
-   una nueva y se deja escrito un relevo breve: qué está hecho, qué falta, decisiones tomadas.
+   - **cualquier otra cosa** (texto ajeno a la nota, notas rojas, otras notas magenta): es una pérdida; se restaura.
+   En el resumen final solo se dice si se perdió algo de la redacción anterior, qué y por qué.
+4. **Bibliografía al cerrar cada tanda**: se añaden las referencias nuevas según §5.
+5. **Compilar solo cuando el usuario lo pide, y nunca mientras queden notas magenta en el tema.** Antes de compilar se mira si el PDF del
+   tema es más reciente que la última compilación: si lo es, puede tener anotaciones suyas y se compila aparte (`latexmk -outdir=…`) para
+   no borrarlas.
+6. **Un agente por tema.** El relevo del tema (qué está hecho, qué falta, decisiones tomadas) se actualiza al final de cada tanda (§8.1),
+   así que una compactación o una conversación nueva siguen donde se quedó.
 7. Si una parte exige más trabajo del previsto, se dice y se replantea el plan; nunca se compensa recortando otra.
 
 ### 8.5. Al terminar
 
-Se informa primero de lo que importa: lo que no se pudo verificar, las decisiones tomadas por inferencia y los cambios de contenido
-relevantes. No se sincroniza con GitHub sin que el usuario lo pida (lo hace él con «Sincronizar»). Antes de modificar varios temas a la
-vez, se enseña qué se va a cambiar y se espera su visto bueno.
+El resumen final (§8.1) cabe en una página y empieza por lo que importa: lo que no se pudo verificar, las decisiones tomadas por
+inferencia y los cambios de contenido relevantes. No se sincroniza con GitHub sin que el usuario lo pida (lo hace él con «Sincronizar»).
+Antes de modificar varios temas a la vez, se enseña qué se va a cambiar y se espera su visto bueno.
 
 ### 8.6. Al acabar un tema: pasada de síntesis
 

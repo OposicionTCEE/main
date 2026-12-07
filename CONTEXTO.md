@@ -144,6 +144,16 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 
+- **Forma de trabajar con los agentes** (7/12/2026, tras analizar 25 conversaciones y la memoria de los agentes; documentos
+  «Tu forma de trabajar con los agentes» en claude.ai): un agente por tema; tras el visto bueno al plan hace todas las tandas seguidas,
+  guarda el relevo al final de cada una y se para al acabar con un resumen de una página (sin fichas de desarrollos o relaciones, sin
+  Introducción ni Conclusión, que el usuario retira por ahora). Cuerpo de 18 a 22 páginas, sin enumeraciones y didáctico. `\eqblock`
+  libres en reescrituras. Errores seguros, corregidos sin consultar; dudosos, `[Probable]`, única etiqueta en los temas. Nunca compilar con
+  notas magenta; solo cuando lo pida. Comprobación completa contra git al cerrar el ciclo, no en cada tanda. Reglas de forma y proceso,
+  generales y en el repositorio (no solo en la memoria). Ningún comentario humano es autoridad. El azul desaparece: las 23 notas azules
+  pasaron a rojo. Prioridad del usuario: «seguridad y confianza al trabajar con agentes, no echarme trabajo encima porque sí»; informes
+  escuetos. Reglas en `GUIA_TEMAS.md` §2.5, §4, §6, §7 y §8.
+
 - **«Hecho»** significa listo para pasar a estudiar sobre esquema, no memorizado.
 - El **tiempo restante** se muestra como un único número y un porcentaje, sin desglosar los indicadores.
   Introducción, Conclusión y Preguntas Test no cuentan.
@@ -203,6 +213,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
 
 ## Pendiente
+
+- **Entorno agéntico de la app** (7/12/2026): un distribuidor que siga las tandas por el usuario y le pare solo ante cambios de
+  estructura, borrados sin destino o contradicciones; ficha de cada tema (relevo, reglas, permisos, notas de otros temas); reglas en un
+  solo sitio del repositorio; mapa de relaciones entre temas para coordinar cuerpo (memorización) y anexos (profundidad de cada
+  desarrollo compartido); PDF anotado protegido al compilar. Por decidir: qué hacer con las notas rojas, y si quitar de los temas las
+  627 etiquetas `[Seguro]` y pasar a `[Probable]` las 61 `[Suposición]` (varios temas: enseñar antes). Copia de la guía en el proyecto de
+  claude.ai (`claude/Guia_redaccion_temas_TCEE.md`): actualizarla con la guía del 7/12.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

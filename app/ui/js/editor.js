@@ -7,7 +7,7 @@
 window.PantallaEditor = (() => {
   const { esc, NOTAS } = window.LatexHTML;
   const MODOS = [['limpio', 'Limpio'], ['latex', 'LaTeX']];
-  const ORDEN_NOTAS = ['magenta', 'red', 'blue', 'orange'];
+  const ORDEN_NOTAS = ['magenta', 'red', 'orange'];
   const ANCHO_CON_MARGEN = 1000;   // «Limpio»: a partir de aquí, las notas al pie van en el margen
   const ESPERA = 260;              // «LaTeX»: ms sin escribir antes de rehacer el índice y los recuentos
   const CODIGO = /^[34]\.[AB]\.\d+$/;

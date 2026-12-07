@@ -10,7 +10,6 @@ window.LatexHTML = (() => {
   const NOTAS = {
     magenta: { nombre: 'Para Claude', significado: 'Indicación para Claude' },
     red: { nombre: 'Tus notas', significado: 'Pendiente / OJO (nota tuya)' },
-    blue: { nombre: 'No cambiar', significado: 'Revisar / preservar (no cambiar sin preguntar)' },
     orange: { nombre: 'Por verificar', significado: 'Duda: dato por verificar' },
   };
 

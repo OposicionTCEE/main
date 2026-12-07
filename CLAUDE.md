@@ -25,9 +25,13 @@ La carpeta raíz (`TCEE/`) contiene:
   El estado de cada tema está en `main/ESTADO_COMPILACION.md`.
 - **Contenido, estilo, convenciones LaTeX, colores de las notas y protocolo para trabajar un tema: `main/GUIA_TEMAS.md`.**
   Es la única guía (la copia del proyecto de claude.ai, `claude/Guia_redaccion_temas_TCEE.md`, la reproduce); leerla antes de tocar un tema.
-  Lo esencial: **nunca comillas en el texto de un tema** (ni ``…'', ni «…», ni “…”), en todo caso cursiva; ecuaciones con `$…$` y `$$…$$` (el `\eqblock` solo lo pone el usuario; los existentes no se tocan; Claude indica junto a cada ecuación su fuente: modelo, autores, año y variante), remisiones `([\authorfont{Ver Tema 3.A.44}])`, autores en MAYÚSCULAS con año,
-  nunca Markdown dentro de un `.tex` (rompe la compilación: ha pasado en 4.B.15 y 4.B.25); extensión orientativa del cuerpo entre 25 y 35 páginas, que no es un límite: manda la profundidad (§2.5);
+  Lo esencial: **nunca comillas en el texto de un tema** (ni ``…'', ni «…», ni “…”), en todo caso cursiva; ecuaciones con `$…$` y `$$…$$` (en una reescritura, Claude puede crear, rehacer o retirar `\eqblock` si sabe usarlos, solo en el cuerpo; junto a cada ecuación, su fuente: modelo, autores, año y variante), remisiones `([\authorfont{Ver Tema 3.A.44}])`, autores en MAYÚSCULAS con año,
+  nunca Markdown dentro de un `.tex` (rompe la compilación: ha pasado en 4.B.15 y 4.B.25); cuerpo de 18 a 22 páginas, sin enumeraciones y didáctico, con lo accesorio en notas al pie y anexos (§2.5);
   nunca se pierde información, pero lo repetido se fusiona (§8.4); pasada de síntesis cuando el usuario da el tema por acabado (§8.6).
+- **Desde el 7/12/2026** (`GUIA_TEMAS.md` §8.1): tras el visto bueno al plan, el agente hace todas las tandas seguidas, actualiza el relevo
+  al final de cada una y se para al acabar, con un resumen de una página; mensajes escuetos. Solo compila cuando el usuario lo pide, nunca
+  con notas magenta en el tema. Corrige los errores seguros sin consultar y marca los dudosos `[Probable]`. Las decisiones de contenido y
+  estructura valen para su tema; las de forma y proceso, para todo el temario. Este fichero y la guía mandan sobre la memoria de los agentes.
 - Antes de modificar varios temas a la vez, enseñar al usuario qué se va a cambiar y esperar su visto bueno.
 - Para sincronizar con GitHub (main + temario): `bash main/scripts/sincronizar_todo.sh` desde la carpeta TCEE.
 - Autoría de los cambios (quién cambió qué y cuándo) en git, automática: el gancho de Claude Code (`scripts/autoria.sh`) y el panel (v0.58)
@@ -66,7 +70,7 @@ en `scripts/autoria.sh`. Reglas y pruebas: `main/AUTORIA.md`.
 Escritura (`escritura.js`, reglas en `main/ESCRITURA.md`): ⌘B/⌘I/⌃H salen del grupo o quitan la orden; ⌘⌥U mayúsculas; `$` automático; `\color` → `\textcolor{}{}`;
 `\hl{}` (paquete soul); ⌃C rodea de color; ⌘⌥K y la acción «Atajos» muestran los atajos;
 `\lnum`/`\la` + Intro → lista; Intro en una lista añade `\item`; `\cita` → `\begin{cita}[Autor][Año][Obra]` (entorno definido en todos los temas). Paleta en `config/colores.json`. **Para Claude**: qué significa cada color en un tema
-(magenta = indicación para Claude; rojo = nota del usuario, no es una orden; azul = no cambiar; naranja = por verificar) y qué hacer con él: `main/GUIA_TEMAS.md` §7.
+(magenta = indicación para Claude; rojo = nota del usuario, no es una orden; naranja = por verificar; el azul ya no se usa) y qué hacer con él: `main/GUIA_TEMAS.md` §7.
 Idiomas (pestaña del Panel Oposición; interfaz y datos en la lengua del panel: textos de interfaz en `media/i18n-idiomas.js` con `ui()`/`tr()`, datos traducidos en `<l>/lengua/` del paquete, definiciones en `<l>/definiciones.json`; fases 1–3 hechas: `idiomas.js`, `idiomasPanel.js`, `media/idiomas.js`; fases 2–3 en `idiomasPracticas.js`, `idiomasTextos.js`, `idiomasHerramientas.js`, `media/idiomasPracticas.js`; clases con profesores en `idiomasClases.js` (transcripción palabra a palabra, corrección con doble clic y voces como en el cante desde la v0.51); voces neuronales Piper en `idiomasVoz.js` + `scripts/idiomas/voz.py`): diseño, fases, fuentes, licencias y reglas en `main/IDIOMAS.md`. Contenido en el repositorio público `idiomas` (`TCEE/idiomas`; solo se descarga: tarea «Descargar o actualizar el paquete de idiomas» y *Sincronizar*);
 datos del usuario solo en local (`TCEE/idiomas-<nombre>/`; `revision.json` = preguntas que el usuario marcó para revisar contigo: léelas por el puente con su Mac cuando lo pida). Fuentes descargadas en el Mac con `scripts/idiomas/descargar_fuentes.sh` (`TCEE/.fuentes-idiomas/`; sin tarea: ver abajo).
 Acción Notas del tema con Claude (`tcee.notasClaude`): pide tema y pasada (primera/segunda; propone segunda si hay etiquetas naranjas) y abre Claude Code con el encargo prellenado donde diga Ajustes: barra lateral, pestaña o ventana aparte, la misma si ya hay una (`claudeCode.js`, también para Rehacer informes; siempre lo copia; reglas en `main/AJUSTES.md` §4).
@@ -122,13 +126,13 @@ El Excel equivalente con más detalle está en `main/analisis/Desarrollos_modelo
 `main/analisis/armonizacion.json`: informes de armonización de los modelos compartidos (enfoque, divergencias, posibles errores
 verificados, propuesta y resumen por tema), con la huella de cada desarrollo para detectar cambios. Los muestra la pestaña Relaciones
 (`desarrollos.js`, `relacionesPanel.js`, `media/relaciones.js`, KaTeX en `media/katex/`). Método, encargos y cómo actualizarlos
-(`scripts/armonizacion.js estado | preparar | unir`): `main/RELACIONES.md`. Los posibles errores NO se corrigen en los temas sin enseñárselos antes al usuario.
+(`scripts/armonizacion.js estado | preparar | unir`): `main/RELACIONES.md`. Los errores seguros se corrigen en los temas sin consultar; los dudosos se marcan `[Probable]` (`GUIA_TEMAS.md` §8.2).
 
 ## Estilo de interacción (preferencias del usuario)
 1. No abrir nunca dando la razón; la primera frase cuestiona una asunción, señala un riesgo u omisión, o hace una pregunta que revele una falla.
 2. Ante un desacuerdo: "No estoy de acuerdo porque [RAZÓN]. El riesgo de tu enfoque es [CONSECUENCIA ESPECÍFICA]."
 3. La verdad incómoda va primero.
-4. Etiquetar las afirmaciones propias como [Seguro], [Probable] o [Suposición] (en la conversación; dentro de un `.tex`, solo con el formato seguro de `GUIA_TEMAS.md` §8.2: `\textcolor{orange}{\textsuperscript{[Probable]}}`).
+4. Etiquetar las afirmaciones propias como [Seguro], [Probable] o [Suposición] (en la conversación; dentro de un `.tex`, solo `[Probable]`, con el formato de `GUIA_TEMAS.md` §8.2: `\textcolor{orange}{\textsuperscript{[Probable]}}`).
 5. Prohibido: "Buena pregunta", "Tienes toda la razón", "Eso tiene mucho sentido", "Por supuesto", "Definitivamente".
 6. Sin introducciones innecesarias.
 7. Mantener la postura salvo que el usuario aporte información genuinamente nueva.
