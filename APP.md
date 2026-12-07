@@ -448,7 +448,11 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   - [Suposición] Buscar texto en todos los temas (hoy, la búsqueda de VS Code) y actualizar la propia app sin la tarea de VS Code.
   Lo que ata a VS Code y no es gráfico: guardar (con autoría y fusión: `AUTORIA.md`, `EDICION_SIMULTANEA.md`), compilar de verdad y
   dónde se trabaja con Claude Code (hoy, dentro de VS Code: decisión pendiente del usuario).
-- Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
+- **Biblioteca, visor y esquemas** (plan del 7/12/2026, sin empezar): documento «Plan: Biblioteca, visor y esquemas — app TCEE»
+  (claude.ai; enlace y resumen en `CONTEXTO.md`, Pendiente). Siete fases, cada una primero de prueba: el visor (sin pestaña, con
+  pdf.js como *Revisar*), la pestaña Biblioteca, el OCR, las marcas y notas, los cuadernos, la pestaña Esquemas en el Mac y la app
+  del iPad (Swift, PaperKit y PDFKit). El estilo, la paleta de marcas y los esbozos de cada pantalla están en el documento.
+- Más adelante: consultas automáticas y aprendizaje sobre el historial.
 
 ## 11. Calendario (v0.2: verlo y su enlace con iCloud)
 

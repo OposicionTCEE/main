@@ -233,6 +233,17 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Antes de retirar Introducción y Conclusión de los temas** (el usuario las quita; varios temas: enseñar antes): adaptar
   `scripts/compilar.sh`, que mide el cuerpo hasta la Conclusión y sin ella no mide (la bibliografía no lleva número de página); por
   ejemplo, con el SyncTeX, hasta el `\pagenumbering{gobble}`. El panel y la app enseñan esa medida.
+- **Biblioteca, visor y esquemas de la app** (plan del 7/12/2026; nada construido): documento «Plan: Biblioteca, visor y esquemas —
+  app TCEE» (https://claude.ai/artifact/JnjxXWGhSf5CB74XGDs8uJ). Se empieza cuando el usuario marque en él sus siete decisiones y
+  corrija el estilo y los esbozos. Resumen: un visor de documentos propio, sin pestaña (pdf.js, como *Revisar*), con marcas y notas
+  de tres tipos (rojo para él, magenta para el agente del tema, naranja por verificar) guardadas en `progreso/biblioteca/marcas/`;
+  la pestaña Biblioteca, que lee `OPO - TCEE` donde está, sin mover nada (Bibliografía TCEE, la carpeta Temas con CECO y el
+  Repositorio, Primer Ejercicio), con su catálogo en `progreso/biblioteca/`; cuadernos en `progreso/cuadernos/`; OCR con el motor de
+  Apple tras una prueba con 10 PDF (alternativa: OCRmyPDF y Tesseract); y esquemas a mano: pestaña en el Mac y app propia del iPad
+  (Swift, PaperKit y PDFKit; 99 USD al año) sobre ficheros de iCloud, con recortes del PDF del tema que caen en el esquema con su
+  página. Medido el 7/12/2026, solo en lo descargado: sin texto, 5 de 229 PDF de la Bibliografía (3.765 páginas) y 168 de 741 de
+  CECO y el Repositorio (15.861 páginas); 35 esquemas de GoodNotes en `OPO - TCEE/Esquemas - GoodNotes`. Orden: visor, Biblioteca,
+  OCR, marcas, cuadernos, esquemas en el Mac y app del iPad, cada fase primero de prueba (los esquemas pueden adelantarse).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
