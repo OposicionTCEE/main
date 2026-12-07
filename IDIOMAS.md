@@ -5,6 +5,10 @@ Es una **academia continua**, no una copia de la estructura del examen. Cubre **
 
 Mantener este documento y el código a la vez.
 
+En la **app TCEE** (7/12/2026) hay ya una pantalla Idiomas que lee este mismo paquete y el perfil con la misma lógica
+(`idiomas.js`, `idiomasTextos.js` y `media/i18n-idiomas.js`, cargados tal cual): `main/APP.md` §14. Al cambiar sus reglas o sus
+textos, la app los toma solos; lo que la app copia de `idiomasPanel.js` y de `media/idiomas*.js` está dicho allí.
+
 ## Decisiones (octubre de 2026, con el usuario)
 
 - **Sin «definir el nivel» a mano.** La primera vez se crea un **perfil**: nombre, segundo idioma y nivel orientativo de cada idioma.

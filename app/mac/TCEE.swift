@@ -16,7 +16,7 @@
 // la envoltura contesta con window.Nativo.respuesta({id, ok, …}). Sirve para el Calendario del Mac (EventKit, clase
 // CalendarioMac): publicar el plan de estudio en un calendario «TCEE» de iCloud, leer las citas de los demás calendarios y
 // decir qué calendarios hay. Es lo único que escribe la app, y solo en ese calendario suyo.
-// Desde la 0.3: la orden Visualización › Mostrar u ocultar el menú lateral (⌃⌘S) y el panel de abrir de macOS para los
+// Desde la 0.3: la orden Visualización › Mostrar u ocultar el menú lateral (⌥S) y el panel de abrir de macOS para los
 // <input type="file"> de la página (la app solo lee lo elegido).
 import Cocoa
 import WebKit
@@ -571,14 +571,9 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
 
     @objc func recargar(_ emisor: Any?) { web.reloadFromOrigin() }
 
-    /// Visualización › Mostrar u ocultar el menú lateral (⌃⌘S): lo hace la página (app.js, App.alternarMenu)
+    /// Visualización › Mostrar u ocultar el menú lateral (⌥S; queda solo el botón del menú): lo hace la página (app.js, App.alternarMenu)
     @objc func alternarMenu(_ emisor: Any?) {
         web.evaluateJavaScript("window.App && window.App.alternarMenu && window.App.alternarMenu()", completionHandler: nil)
-    }
-
-    /// Visualización › Comprimir o ampliar el menú lateral (⌥⌘S): solo los iconos (app.js, App.comprimirMenu)
-    @objc func comprimirMenu(_ emisor: Any?) {
-        web.evaluateJavaScript("window.App && window.App.comprimirMenu && window.App.comprimirMenu()", completionHandler: nil)
     }
 
     // <input type="file"> de la página: el panel de abrir de macOS. La app solo lee lo elegido; no lo mueve ni lo cambia
@@ -637,8 +632,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
             elemento("Seleccionar todo", #selector(NSText.selectAll(_:)), "a"),
         ])
         submenu("Visualización", [
-            elemento("Mostrar u ocultar el menú lateral", #selector(Delegado.alternarMenu(_:)), "s", [.command, .control]),
-            elemento("Comprimir o ampliar el menú lateral", #selector(Delegado.comprimirMenu(_:)), "s", [.command, .option]),
+            elemento("Mostrar u ocultar el menú lateral", #selector(Delegado.alternarMenu(_:)), "s", [.option]),
             NSMenuItem.separator(),
             elemento("Recargar", #selector(Delegado.recargar(_:)), "r"),
             elemento("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),

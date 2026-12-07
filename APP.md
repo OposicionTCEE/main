@@ -30,7 +30,7 @@ Arquitectura del prototipo 0.1:
 
 | Fichero | Qué hace |
 |---|---|
-| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌃⌘S y *Comprimir o ampliar el menú lateral* ⌥⌘S, desde la 0.3), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13). |
+| `app/mac/TCEE.swift` | Envoltura: ventana (recuerda tamaño y posición), menús en castellano (⌘R recarga; *Visualización › Mostrar u ocultar el menú lateral* ⌥S, desde la 0.3), esquema `tcee://` (también los audios del cante, §3), enlaces http(s) al navegador, el panel de abrir de macOS para los `<input type="file">` de la página (desde la 0.3: *Adjuntar audio* del Cante) y el puente con la página (`Puente`, `CalendarioMac`: el Calendario del Mac, §13). |
 | `app/mac/Info.plist` | Plantilla: el instalador pone la versión (`app/mac/VERSION`) y la carpeta TCEE (clave `TCEERaiz`). Lleva los textos del permiso del Calendario (`NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription`). |
 | `app/mac/icono.svg`, `app/mac/TCEE.iconset/` | Icono (libros en un estante con los colores de los bloques) y sus tamaños. |
 | `app/ui/index.html`, `app/ui/css/app.css` | Esqueleto: menú de secciones (plegable) y zona principal; estilo; carrusel de ⌃Tab (§6). |
@@ -46,8 +46,9 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): solo admiten `require('./otro')`. |
 | `app/ui/js/calendario.js`, `app/ui/css/calendario.css` | Pantalla Calendario: verlo y su enlace con iCloud (§11 y §13). |
 | `app/ui/js/cante.js`, `app/ui/css/cante.css` | Pantalla Cante: ver y escuchar los cantes y, de prueba (sin guardar), el resto del gadget del panel (§12). |
-| `app/ui/js/app.js` | Menú de secciones (plegable y comprimible; recuerda la última dirección de cada sección), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js` | Servidor que imita el esquema (también los audios por trozos); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada y Cante). |
+| `app/ui/js/idiomas.js`, `app/ui/css/idiomas.css` | Pantalla Idiomas: la academia de idiomas del panel (inicio, fichas, práctica, clases y biblioteca de textos), de prueba (§14). |
+| `app/ui/js/app.js` | Menú de secciones (plegable con ⌥S; recuerda la última dirección de cada sección), carrusel de ⌃Tab, navegación por la dirección (`#temas?ej=3&parte=A`, `#editor?tema=3.B.15&pestanas=3.B.15,3.A.13`, `#cante?id=…`: ⌘R vuelve al mismo sitio), teclas de la pantalla activa y `App.guardado` (lo que la app recuerda en este Mac, en `localStorage`). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js` | Servidor que imita el esquema (también los audios por trozos); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante e Idiomas). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -93,7 +94,7 @@ las pantallas usan `fetch('/datos/…')` sin más. Lo que no es leer va por el p
 - **Cambios en `app/ui/`**: no hace falta reinstalar; basta con reabrir la app o pulsar ⌘R (*Visualización › Recargar*).
 - **0.3.0 (7/12/2026)** cambió `app/mac/` (órdenes del menú lateral, lista de calendarios del Mac, panel de abrir ficheros, `Range`
   en `/datos`): hay que reinstalar una vez. Con una app anterior, la página lo dice donde hace falta (elegir calendarios) y lo demás
-  funciona igual (⌃⌘S y ⌥⌘S también los recoge la página).
+  funciona igual (⌥S también lo recoge la página).
 - **0.2.0 (6/12/2026)** cambió `app/mac/` (audios del cante, puente y Calendario): hay que reinstalar una vez. Al enlazar con iCloud,
   macOS pide permiso para el Calendario con el texto de `Info.plist`. [Probable] Como la firma es local (`codesign -s -`) y cambia al
   volver a fabricar la app, macOS puede volver a pedir ese permiso tras cada reinstalación; si lo da por denegado sin preguntar, se
@@ -130,7 +131,7 @@ la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScr
 - Modo oscuro automático (el del sistema). Los colores de bloque muy oscuros (luminancia < 0,05) llevan una versión aclarada para la noche.
 - Movimiento solo cuando aporta: el estante crece una vez al abrir; la ficha entra deslizándose; se respeta *Reducir movimiento*.
 - **Menú de secciones** (v0.2, a petición del usuario): Temas, Editor, Calendario, Cante, Test, Idiomas y Relaciones, cada una con su
-  icono de trazo fino. Se pliega con el botón de tres rayas (arriba a la izquierda, siempre en el mismo sitio) o ⌃⌘S: el menú se
+  icono de trazo fino. Se pliega con el botón de tres rayas (arriba a la izquierda, siempre en el mismo sitio) o ⌥S: el menú se
   estrecha hasta desaparecer y la sección a la vista se ensancha (en el editor, las pestañas dejan sitio al botón); al desplegarlo
   vuelve a estrecharse. Se recuerda plegado o no. Cada sección se abre como se dejó (`App.guardado`, clave `ultimo`: pestañas del
   editor, mes del Calendario, filtros de Temas, cante elegido). El editor es una sección más: ya no se oculta el menú al entrar ni
@@ -139,10 +140,11 @@ la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScr
   ← →) en un panel centrado con los iconos; al soltar ⌃ se va a la elegida; Esc lo cierra sin cambiar; también se puede pulsar una.
   Orden de uso (la actual primero), así que una pulsación rápida vuelve a la anterior sin llegar a enseñar el panel (aparece a los
   130 ms). En el Editor dice el tema a la vista y cuántos más hay. Va en fase de captura, antes que el editor de LaTeX o cualquier campo.
-- **Menú comprimido** (v0.3, a petición del usuario: «un nuevo comando para comprimir el menú de pestañas»): ⌥⌘S, la orden
-  *Visualización › Comprimir o ampliar el menú lateral* o el botón de abajo del menú lo dejan en una columna de 52 px con solo los
-  iconos (cada uno dice su nombre al pasar el ratón); otra vez, entero. Si estaba oculto, aparece comprimido. Se recuerda. ⌃⌘S
-  (ocultarlo del todo) también es ahora una orden del menú *Visualización*: funciona aunque el foco esté en un campo.
+- **⌥S** (v0.3, a petición del usuario: «un nuevo comando para comprimir el menú de pestañas», que aclaró el 7/12/2026: «es dejar
+  solo el botón de menú. ¿Puede ser solo ⌥S?»): oculta o muestra el menú y deja solo el botón de tres rayas. Es también la orden
+  *Visualización › Mostrar u ocultar el menú lateral* de la envoltura. La recoge la página en fase de captura, así que funciona con
+  el foco en un campo o en el editor; a cambio, ⌥S ya no escribe su letra (∫ en el teclado español). Sustituye a ⌃⌘S. Una versión
+  de solo iconos que se hizo antes de la aclaración se quitó.
 
 ## 7. Pantalla Temas (v0.1)
 
@@ -259,7 +261,7 @@ Lo hace Claude cuando haga falta; no necesita tarea.
 
 `node main/app/pruebas/ver.js <carpeta TCEE> <carpeta de capturas>`: capturas en claro y oscuro con Playwright y comprobaciones
 (sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos
-y el menú comprimido: ⌥⌘S, que se recuerde al recargar y el botón de abajo).
+y ⌥S: oculta el menú y deja su botón; con el foco en el buscador, también, sin escribir nada en él; y lo vuelve a mostrar).
 `node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema] [otro tema]`: el editor con temas reales. En *LaTeX*:
 preámbulo plegado, notas al pie en su número y su texto en el margen derecho, números de línea, barra del índice que no pasa por
 debajo de *Notas de color*, nota del margen con fórmulas dibujada, fórmula dibujada que al pulsarla muestra su LaTeX y al salir vuelve
@@ -272,7 +274,7 @@ buscador (⌘P), una nota nueva (⌘⇧N) que va al tema cuyo código lleva, y l
 tema. Desde la v0.6 (empieza con el menú plegado, como se trabajará en el editor): la nota y el buscador a la derecha y sin
 *‹ Temas*; la nota por pasos (texto → Intro → la primera sugerida es el tema cuyo código lleva, con el índice completo → ↓↑ Intro →
 *Desde X* → Intro → aviso, y el buscador vuelve a ser buscador); Esc a medias guarda lo escrito; ⌘⌥← entre pestañas; el carrusel de
-⌃Tab (con ⌃ pulsada no cambia; al soltarla va a la elegida; pulsación rápida vuelve a la anterior); ⌃⌘S y el botón de tres rayas
+⌃Tab (con ⌃ pulsada no cambia; al soltarla va a la elegida; pulsación rápida vuelve a la anterior); ⌥S y el botón de tres rayas
 (el editor se estrecha y se ensancha); y el editor vacío al cerrar la última pestaña, desde el que ⌘P abre un tema.
 Las figuras que no estén en la carpeta de prueba salen en la consola como 404. La carpeta de prueba necesita también
 `main/extension/*.js` (el buscador y la nota usan `inferencia.js`) y `main/analisis/desarrollos.json` (las sugerencias de la nota).
@@ -293,6 +295,14 @@ intervención y el nombre de una voz, corregir una palabra con doble clic, *Guar
 de muestra (cronómetro, objetivo, *Terminar*; en oscuro, *Descartar*).
 Chromium no lee AAC: en la carpeta de prueba la ficha apunta a un `.wav` de 90 s. Las fichas de prueba son copias de las reales y no
 se guardan en ningún repositorio.
+`node main/app/pruebas/ver_idiomas.js <carpeta TCEE> <carpeta de capturas>`: Idiomas con el paquete (`idiomas`, el repositorio público) y
+un perfil (`idiomas-<nombre>`, copia del de prueba del usuario, que no se guarda en ningún repositorio): inicio en la lengua del perfil
+(interfaz en inglés), francés (interfaz y dirección), bloque y nivel (botón y ←), una ficha (secciones, botón ES), practicarla (fallo
+con Intro, «No lo sé» y acierto con la respuesta del paquete), el resultado de prueba, su sesión y su tarjeta en el inicio, «Deshacer»,
+las clases (lista, transcripción con voces, audio que suena, pulsar una palabra, ver un fichero), la biblioteca (propuesta, filtro de
+nivel), un texto entero (lectura, resumen con lo copiado y el modelo, una pregunta, resultado de prueba), la escucha (sin ver el
+texto) y la interfaz en castellano (⚙). La carpeta de prueba necesita además `main/extension/media/i18n-idiomas.js` y
+`main/extension/lib/ts-fsrs.cjs`.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
 
 ## 10. Siguientes pasos
@@ -304,7 +314,10 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
 - Cante: la forma de onda (la hace el panel con ffmpeg; en la app, con AVFoundation en la envoltura); lo de prueba (v0.2) pasa a
   guardarse cuando la app guarde; grabar (micrófono: `NSMicrophoneUsageDescription` y AVFoundation), juntar audios y transcribir en
   la app es lo último (necesita ffmpeg y whisper.cpp desde Swift).
-- Pantallas que faltan: Test, Idiomas y Relaciones.
+- Idiomas: lo que diga el usuario al verla; después, lo que falta (Expresión escrita y oral, examen, verbos, Mi diccionario, Libreta,
+  subrayados y notas en las fichas, Ajustes) y, cuando la app guarde, guardar las sesiones, los textos y las clases. Grabar y
+  transcribir las clases, como en el Cante, lo último. La voz neuronal (Piper) necesitaría la envoltura.
+- Pantallas que faltan: Test y Relaciones.
 - Más adelante: iPad, consultas automáticas y aprendizaje sobre el historial.
 
 ## 11. Calendario (v0.2: verlo y su enlace con iCloud)
@@ -424,3 +437,52 @@ Lado de la página (`calendario.js`):
   sin plan pero con citas también se puede elegir.
 - [Probable] Los eventos de iCloud guardan la dirección `tcee://…` (Calendario la enseña como URL del evento); si algún servidor la
   quitara, la frase de las notas sigue identificándolos.
+
+## 14. Idiomas (v0.1, 7/12/2026: la academia del panel, de prueba)
+
+A petición del usuario («vamos a implementar también la pestaña de idiomas»). Es la pestaña Idiomas del Panel Oposición
+(`IDIOMAS.md`) con el aire de la app, leyendo lo mismo y con la misma lógica:
+- **Lógica**: `main/extension/idiomas.js` (corrección, elección de ejercicios, repaso con ts-fsrs, nivel estimado, recomendaciones,
+  compromisos), `idiomasTextos.js` (recortar un texto por párrafos, extensión del resumen, fragmentos copiados) y la tabla de textos
+  de la interfaz `media/i18n-idiomas.js`, cargados tal cual con `modulos.js` (también `lib/ts-fsrs.cjs`). `idiomasTextos.js` usa
+  lookbehind: si el WebKit no lo entiende (§5), la pantalla usa una copia de esas tres reglas. Lo que en el panel hace
+  `idiomasPanel.js` con `fs` (paquete, perfil, empezar, responder, terminar) está copiado en `app/ui/js/idiomas.js`.
+- **Datos**: el paquete `TCEE/idiomas/<l>/` (materias, títulos, fichas, textos; con la interfaz en la lengua estudiada, la copia
+  traducida de `<l>/lengua/` si existe) y el perfil `TCEE/idiomas-<nombre>/` (perfil, materias, errores, sesiones, anotaciones,
+  diccionario, textos y clases). Con varios perfiles, se elige en ⚙ (se recuerda en este Mac).
+- **Lengua de la interfaz**: la del perfil («Idioma del panel»: la estudiada o castellano), con la misma tabla que el panel; lo que
+  solo tiene la app lleva sus traducciones en `APP_TR` (inglés y francés). En ⚙, *Interfaz en castellano* la cambia solo aquí y
+  de prueba (no toca el perfil).
+- **Inicio**: el idioma (Inglés · Francés, en la dirección: `#idiomas?l=fr`), el perfil con sus niveles, los compromisos, los avisos
+  del nivel estimado (*Cambiar mi nivel*, de prueba); a la izquierda, *Empezar sesión* (seis destrezas y Repaso, Al azar, Examen),
+  la barra de los verbos (francés), el cuaderno de errores (barra, *Repasar los errores*, detalle por ficha con *Practicar* y
+  *quitar*), Mi diccionario y Libreta con sus recuentos y las últimas sesiones; a la derecha, el bloque (Gramática, Léxico, Fonética,
+  Destrezas, Todas), los niveles A1–C2 (con la parte dominada; ● el tuyo; ← → los cambian), *Biblioteca*, *Clases* y las tarjetas
+  con los roscos de Avance y Dominio. Color de nivel en tarjetas, fichas y textos (de A1, verde, a C2, ciruela).
+- **Ficha** (`#idiomas?ficha=fr.g.adjetivos`): De qué trata (con Qué es · Por qué importa · Cuándo se usa), Reglas y claves,
+  Ejemplos (🔊 con la voz del sistema; traducción tras «ES» con la interfaz en la lengua estudiada), Errores típicos de
+  hispanohablantes y Material complementario. Sin los subrayados y notas del panel (siguen allí).
+- **Práctica** (Gramática, Léxico, Repaso, Al azar, Errores, una ficha): la ficha a la izquierda, plegable, y el ejercicio; la
+  respuesta siempre escrita; Intro corrige y pasa; la corrección ampliada del panel (tu respuesta frente a la buena con lo que sobra
+  en rojo, la frase completa con 🔊 y su traducción, por qué, la regla aplicada, todas las opciones y el vocabulario). Al terminar,
+  lo que guardaría el panel (registro de la ficha, repaso con ts-fsrs, cuaderno de errores, línea de sesión) se hace **en memoria**:
+  se ve en el inicio (tarjetas, cuaderno, últimas sesiones) con el aviso «Cambios de prueba…» y *Deshacer*.
+- **Clases** (`#idiomas?vista=clases`, `#idiomas?clase=<id>`): lista del idioma y cada clase con su audio (la envoltura lo sirve
+  por trozos desde `/datos`, §3; mismos mandos y línea del tiempo que el Cante, con las voces), la transcripción palabra a palabra
+  (párrafos por voz y minuto, marca de tiempo para oír desde ahí, pulsar una palabra la hace sonar, la que suena se resalta y la vista
+  la sigue), las notas (de prueba), los ficheros (texto, imagen o PDF, a la vista) y *Guardar*/*Editar*/*Recuperar audio* (de
+  prueba). Grabar, subir audio, transcribir, identificar voces y corregir siguen en VS Code.
+- **Biblioteca** (`#idiomas?vista=biblioteca&modo=lectura|escucha`): *Te propongo* (la misma regla que el panel), filtros de nivel,
+  tema, tipo y hechos, y las tarjetas de los textos con lo hecho. Un texto: longitud y actividades; **Comprensión lectora**: lectura
+  (con 🔊 *Escucharlo*), notas, resumen con el contador frente a la extensión recomendada y *Comparar con el resumen modelo* (el
+  modelo, si es el texto entero, y lo copiado del texto: cinco palabras seguidas o más), preguntas (verdadero/falso y elegir se corrigen
+  al pulsar; vocabulario, con las reglas de las fichas; la respuesta breve, autoevaluada frente a la modelo) y el resultado (resumen,
+  texto, vocabulario, preguntas del tribunal). **Comprensión auditiva**: la voz del sistema (`speechSynthesis`, la mejor voz en-GB o
+  fr-FR del Mac) lee el texto frase a frase sin verlo, con pausa, frase anterior y velocidad. La corrección del resumen (LanguageTool
+  y el modelo local) y la voz neuronal de Piper siguen en VS Code. Lo hecho queda en memoria, de prueba.
+- **Siguen en VS Code** (botón con la marca «VS Code» y un aviso al pulsarlo): Expresión escrita, Expresión oral, Examen, Practica los
+  verbos, Mi diccionario, Libreta, Nueva clase, Eliminar y el resto de Ajustes.
+- Teclas: Esc vuelve atrás (ficha, clases, biblioteca, resultado → inicio; clase → clases); en una clase, espacio y ← → (5 s; con ⇧,
+  10 s). Al salir de la sección se para el audio y la voz.
+- Medido en Chromium con el paquete real y el perfil de prueba: ~0,5–0,9 s en abrir el inicio (lee las fichas de la lengua para sus
+  datos y las guarda para abrirlas al momento).

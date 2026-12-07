@@ -1084,6 +1084,7 @@ window.PantallaCante = (() => {
       document.addEventListener('mouseup', soltar);
     });
     principal.addEventListener('mousemove', (ev) => {
+      if (!principal.querySelector('.cante')) return;   // la línea de las clases de Idiomas usa las mismas clases
       const linea = ev.target.closest && ev.target.closest('.cante-linea');
       const globo = principal.querySelector('.cante-globo');
       if (!globo) return;

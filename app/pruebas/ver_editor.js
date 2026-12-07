@@ -315,16 +315,16 @@ const { crear } = require('./servidor');
       await p.keyboard.up('Control');
       await p.waitForSelector(`.ed.activa[data-codigo="${tema}"]`, { state: 'attached' });
       comprobar(await p.evaluate(() => document.querySelectorAll('.ed-pestana').length === 2 && document.querySelector('.carrusel').hidden), '⌃Tab rápido vuelve al editor con los temas abiertos');
-      // el menú (plegado al empezar): ⌃⌘S lo despliega y el editor se estrecha; el botón de tres rayas lo vuelve a plegar
+      // el menú (plegado al empezar): ⌥S lo despliega (también con el foco en el editor) y el editor se estrecha; el botón de tres rayas lo vuelve a plegar
       const medir = () => p.evaluate(() => ({ ancho: document.getElementById('editor').getBoundingClientRect().width, lateral: document.getElementById('lateral').getBoundingClientRect().width,
         hueco: parseFloat(getComputedStyle(document.querySelector('.ed-pestanas')).paddingLeft) }));
       const plegadoAntes = await medir();
-      await p.keyboard.press('Control+Meta+KeyS');
+      await p.keyboard.press('Alt+KeyS');
       await p.waitForTimeout(350);
       const abierto = await medir();
       await foto('menu-abierto');
       comprobar(plegadoAntes.lateral < 2 && plegadoAntes.hueco >= 40 && abierto.lateral > 150 && abierto.ancho < plegadoAntes.ancho - 150 && abierto.hueco < 10,
-        `⌃⌘S despliega el menú y el editor se estrecha: ${JSON.stringify({ plegadoAntes, abierto })}`);
+        `⌥S despliega el menú y el editor se estrecha: ${JSON.stringify({ plegadoAntes, abierto })}`);
       await p.click('#hamburguesa');
       await p.waitForTimeout(350);
       const plegado = await medir();
