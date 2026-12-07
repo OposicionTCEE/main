@@ -39,7 +39,7 @@ window.AgenteTema = (() => {
   let CONFIG = BASE;
   const runs = new Map();          // código del tema → agente
   const vistas = new Map();        // código del tema → {pagina, ctx, el}
-  let menu = null;                 // la lista del menú lateral
+  let menu = null;                 // la lista de agentes que se despliega en la barra del editor
   let avisos = null;               // abajo a la derecha
   const de = (codigo) => runs.get(codigo);
 
@@ -75,6 +75,10 @@ window.AgenteTema = (() => {
     libre: 'Sin encargo', leyendo: 'Preparando su propuesta', alineando: 'Hablando contigo', trabajando: 'Distribuidor en marcha',
     pausado: 'En pausa', parado: 'Necesita que decidas', terminado: 'Espera tu revisión',
   };
+  const ESPERAN = ['alineando', 'parado', 'terminado'];      // los estados en los que el agente espera algo de ti
+  const necesita = (r) => !!r.atencion && ESPERAN.includes(r.estado) && !r.pensando;
+  const FLECHA = '<svg class="ag-flecha" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DESTELLO = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M7 1.8l1.35 3.6 3.6 1.35-3.6 1.35L7 11.7 5.65 8.1 2.05 6.75l3.6-1.35z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M12.3 9.8l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z" fill="currentColor"/></svg>';
   const ESCRIBIR = {
     libre: 'Escríbele, o da indicaciones para el encargo que elijas (opcional)',
     leyendo: 'Escríbele: lo tendrá en cuenta en su propuesta',
@@ -220,6 +224,7 @@ window.AgenteTema = (() => {
     if (estado !== antes && estado !== 'alineando') r.alFinal = false;   // al cambiar de estado, arriba (salvo la propuesta)
     const h = ultimoEncargo(r);
     if (h && estado !== 'libre') h.estado = estado;
+    if (estado !== antes) r.atencion = ESPERAN.includes(estado);
     pintar(r);
     pintarMenu();
     if (estado !== antes && (estado === 'alineando' || estado === 'parado' || estado === 'terminado') && !aLaVista(r)) avisar(r);
@@ -292,6 +297,7 @@ window.AgenteTema = (() => {
     if (r.estado === 'parado') { decidir(r, texto); return true; }
     if (r.estado === 'leyendo') { r.pendientes.push(texto); pintar(r); return true; }
     r.pensando = true;
+    r.atencion = false;
     pintar(r); pintarMenu();
     const cuando = r.estado;
     r.relojRespuesta = setTimeout(() => {
@@ -309,6 +315,7 @@ window.AgenteTema = (() => {
       } else {
         decir(r, { quien: 'agente', texto: `De prueba: aquí te contestará el agente del tema, con lo que sabe de él y su memoria${ctx && ctx.titulo ? ` («${corta(ctx.titulo, 60)}»)` : ''}. Para trabajarlo, elige un encargo.` });
       }
+      if (r.estado === 'alineando') r.atencion = true;
       pintar(r); pintarMenu();
       if (r.estado === 'alineando' && !aLaVista(r)) avisar(r);
     }, MS_RESPUESTA / rapidez());
@@ -431,15 +438,18 @@ window.AgenteTema = (() => {
 
   function esqueleto(el) {
     el.innerHTML = `<header class="ag-cabeza">
-        <div class="ag-titulos"><h2 class="ag-nombre">Agente</h2><p class="ag-tema"></p></div>
+        <button type="button" class="ag-titulos" data-ag="config" aria-expanded="false" title="Modelo y potencia de este agente">
+          <span class="ag-nombre">Agente${FLECHA}</span><span class="ag-tema"></span>
+        </button>
         <div class="ag-acciones">
           <button type="button" class="ag-boton ag-volver" data-ag="volver" title="Vuelve a la pestaña inicial. No se pierde nada de la memoria del tema y puedes retomar donde lo dejaste.">Volver al inicio</button>
           <button type="button" class="ag-cerrar" data-ag="cerrar" aria-label="Cerrar el agente" title="Cerrar el panel (el agente sigue)">✕</button>
         </div>
       </header>
-      <div class="ag-config">
+      <div class="ag-config" hidden>
         <label class="ag-campo"><span>Modelo</span><select class="ag-modelo" data-ag-ajuste="modelo"></select></label>
         <label class="ag-campo"><span>Potencia</span><select class="ag-potencia" data-ag-ajuste="potencia"></select></label>
+        <p class="ag-config-nota">Para el agente de este tema. Los de los agentes nuevos, en Ajustes › Agente.</p>
       </div>
       <div class="ag-estado-zona"></div>
       <div class="ag-contenido"></div>
@@ -525,7 +535,9 @@ window.AgenteTema = (() => {
     const v = vistas.get(r.codigo);
     if (!v || !v.el || !v.el.isConnected) return;
     const el = v.el;
-    el.querySelector('.ag-tema').textContent = `Tema ${r.codigo}`;
+    el.querySelector('.ag-tema').textContent = `Tema ${r.codigo} · ${modeloYPotencia(r.modelo, r.potencia).replace('potencia ', '')}`;
+    const atendia = r.atencion;
+    if (aLaVista(r)) r.atencion = false;   // lo que pedía tu atención, ya lo has visto
     el.querySelector('.ag-volver').hidden = r.estado === 'libre';
     el.querySelector('.ag-estado-zona').innerHTML = estado(r);
     const c = el.querySelector('.ag-contenido');
@@ -543,6 +555,7 @@ window.AgenteTema = (() => {
     el.querySelector('.ag-enviar').disabled = !!r.pensando;
     sincronizarSelects(el, r);
     el.querySelector('.ag-pie').innerHTML = pie(r);
+    if (atendia !== r.atencion || (menu && !menu.hidden)) pintarMenu();
   }
 
   function estado(r) {
@@ -702,6 +715,13 @@ window.AgenteTema = (() => {
     if (!r || !v) return;
     const que = b.dataset.ag;
     if (que === 'cerrar') { cerrar(codigo); return; }
+    if (que === 'config') {
+      const c = v.el.querySelector('.ag-config'), abrirla = c.hidden;
+      c.hidden = !abrirla;
+      b.setAttribute('aria-expanded', String(abrirla));
+      if (abrirla) v.el.querySelector('.ag-modelo').focus();
+      return;
+    }
     if (que === 'volver') { volver(r); return; }
     if (que === 'retomar') { retomar(r); return; }
     if (que === 'encargo') {
@@ -722,14 +742,32 @@ window.AgenteTema = (() => {
     }
   }
 
-  // ---------------------------------------------------------------- el menú lateral y los avisos
-  function montar(el) {
-    menu = el || null;
-    if (menu) menu.addEventListener('click', (ev) => {
+  // ---------------------------------------------------------------- los agentes en la barra del editor y los avisos
+  // A la izquierda de la nota, junto al buscador: un botón con una burbuja que cuenta los agentes que esperan algo de ti
+  // (tu respuesta a su propuesta, una decisión o tu revisión) y, al pulsarlo, la lista de los que están en marcha y en qué andan.
+  let boton = null, burbuja = null;
+  function montar(sitio) {
+    if (!sitio) return;
+    sitio.innerHTML = `<button type="button" class="ag-agentes" aria-haspopup="dialog" aria-expanded="false" aria-label="Agentes de los temas">${DESTELLO}<span class="ag-burbuja" hidden></span></button>
+      <div class="ag-lista" role="dialog" aria-label="Agentes de los temas" hidden></div>`;
+    boton = sitio.querySelector('.ag-agentes');
+    burbuja = sitio.querySelector('.ag-burbuja');
+    menu = sitio.querySelector('.ag-lista');
+    boton.addEventListener('click', () => desplegar(menu.hidden));
+    menu.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-ag-tema]');
-      if (b) ir(b.dataset.agTema);
+      if (b) { desplegar(false); ir(b.dataset.agTema); }
     });
+    document.addEventListener('mousedown', (ev) => { if (menu && !menu.hidden && !sitio.contains(ev.target)) desplegar(false); });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && menu && !menu.hidden) { desplegar(false); boton.focus(); } });
     pintarMenu();
+  }
+
+  function desplegar(si) {
+    if (!menu) return;
+    menu.hidden = !si;
+    boton.setAttribute('aria-expanded', String(!!si));
+    if (si) pintarMenu();
   }
 
   function ir(codigo) {
@@ -750,12 +788,26 @@ window.AgenteTema = (() => {
   }
 
   function pintarMenu() {
-    if (!menu) return;
+    if (!boton) return;
     const activos = [...runs.values()].filter((r) => r.estado !== 'libre' || r.retomar);
-    menu.hidden = !activos.length;
-    menu.innerHTML = activos.length ? `<p class="ag-menu-titulo">Agentes</p>${activos.map((r) => `<button type="button" class="ag-menu-fila ag-menu-${r.estado}" data-ag-tema="${esc(r.codigo)}"
-        title="Agente del tema ${esc(r.codigo)}: ${esc(ESTADOS[r.estado])}"><span class="ag-punto" aria-hidden="true"></span><span class="ag-menu-codigo">${esc(r.codigo)}</span>
-        <span class="ag-menu-estado">${esc(corto(r))}</span></button>`).join('')}` : '';
+    const n = activos.filter(necesita).length;
+    burbuja.hidden = !n;
+    burbuja.textContent = n > 9 ? '9+' : String(n);
+    boton.title = n ? `Agentes: ${n === 1 ? '1 te necesita' : `${n} te necesitan`}` : activos.length ? `Agentes en marcha: ${activos.length}` : 'Agentes de los temas';
+    boton.classList.toggle('ag-hay', activos.length > 0);
+    if (menu.hidden) return;
+    menu.innerHTML = activos.length ? `<p class="ag-lista-titulo">Agentes de los temas</p>${activos.map((r) => {
+      const curso = r.estado === 'trabajando' || r.estado === 'pausado' || r.estado === 'parado';
+      const hechas = r.plan.filter((t) => t.estado === 'hecha').length;
+      const t = r.plan[r.actual];
+      return `<button type="button" class="ag-lista-fila ag-menu-${r.estado}${necesita(r) ? ' ag-te-necesita' : ''}" data-ag-tema="${esc(r.codigo)}">
+          <span class="ag-lista-cab"><span class="ag-punto" aria-hidden="true"></span><span class="ag-menu-codigo">${esc(r.codigo)}</span>
+            <span class="ag-menu-estado">${esc(corto(r))}</span>${necesita(r) ? '<span class="ag-lista-aviso">te necesita</span>' : ''}</span>
+          ${r.titulo ? `<span class="ag-lista-tema">${esc(corta(r.titulo, 70))}</span>` : ''}
+          ${curso ? `<span class="ag-barra"><span style="width:${r.plan.length ? (hechas / r.plan.length) * 100 : 0}%"></span></span>` : ''}
+          ${curso && t ? `<span class="ag-lista-que">${esc(t.n)} · ${esc(corta(t.titulo, 48))}${t.estado === 'curso' ? ` — ${esc(fase(t))}` : ''}</span>` : ''}
+        </button>`;
+    }).join('')}` : '<p class="ag-lista-vacia">Ningún agente en marcha. Cada tema tiene el suyo: botón <b>Agente</b> de su barra.</p>';
   }
 
   function avisar(r) {

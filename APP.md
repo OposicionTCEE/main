@@ -997,8 +997,9 @@ El botón *Agente* de la barra de cada tema (antes *Claude*) abre a la derecha e
 acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/agente.css`; modelos y potencias en
 `main/config/agente.json`; prueba `app/pruebas/ver_agente.js`.
 
-- **El panel**: arriba, *Volver al inicio*, el modelo y la potencia de ese agente; en medio, la conversación; abajo, siempre, la caja
-  para escribirle (Intro envía; ⇧Intro, salto de línea). Lo que se repinta mientras trabaja no toca la caja ni los desplegables.
+- **El panel**: arriba, el título *Agente*, que es el botón de su configuración (debajo dice el tema, el modelo y la potencia; al
+  pulsarlo se despliegan los dos), y *Volver al inicio*; en medio, la conversación; abajo, siempre, la caja para escribirle (Intro
+  envía; ⇧Intro, salto de línea). Lo que se repinta mientras trabaja no toca la caja ni los desplegables.
 - **Encargo con un botón**: *Empezar el tema*, *Nueva ronda de notas* y *En una pasada*. Lo que se escribe antes de elegirlo va con él.
 - **Alineación, siempre en conversación** (en los tres encargos; el usuario, 7/12: «no lo puedo resolver con un botón, sino con
   interacción»): lee el tema y su primer mensaje es su propuesta: la estructura del cuerpo (páginas de hoy y propuestas, frente al
@@ -1020,9 +1021,12 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
 - **Modelo y potencia**: cada agente, en su panel (un cambio durante las tandas vale desde la siguiente y queda dicho en la
   conversación); los de los agentes nuevos, en *Ajustes › Agente* (se guardan en el Mac). Potencias: baja, media, alta, muy alta y
   máxima. La lista se confirma al conectar el Agent SDK.
-- **Un agente por tema, varios a la vez**: siguen aunque se cierre el panel, la pestaña o se cambie de sección. En el menú lateral,
-  *Agentes* dice en qué anda cada uno («tu respuesta», «T4 de 12», «decide tú», «tu revisión», «en el inicio») y lleva a su tema con
-  el panel abierto; si contesta, se para o acaba sin estar a la vista, un aviso abajo a la derecha con *Ver*.
+- **Un agente por tema, varios a la vez**: siguen aunque se cierre el panel, la pestaña o se cambie de sección. En la barra del
+  editor, a la izquierda de la nota (no en el menú lateral: el usuario, 7/12, «no me sirve de nada»), el botón de los agentes, con una
+  burbuja que cuenta los que te necesitan (tu respuesta a su propuesta, una decisión o tu revisión, mientras no los hayas visto); al
+  pulsarlo, la lista de los que están en marcha: en qué anda cada uno («tu respuesta», «T4 de 12», «decide tú», «tu revisión», «en el
+  inicio»), la tanda, su fase y una barra; cada fila lleva a su tema con el panel abierto. Solo los agentes del editor. Si contesta,
+  se para o acaba sin estar a la vista, además, un aviso abajo a la derecha con *Ver* (también fuera del editor).
 - **De prueba**: la app todavía no lanza el agente (Agent SDK). Se simula con el tema real (bloques, anexos, notas magenta, páginas
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.

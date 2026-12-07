@@ -786,6 +786,14 @@ window.PantallaEditor = (() => {
     barra = window.BarraEditor.crear(raiz.querySelector('.ed-herramientas'), {
       abrir: abrirTema, activo: () => activa, abiertos: () => pestanas.slice(), anadirNota,
     });
+    // a la izquierda de la nota, los agentes de los temas: en qué anda cada uno y cuántos te necesitan (agente.js)
+    if (window.AgenteTema) {
+      const herramientas = raiz.querySelector('.ed-herramientas');
+      const sitioAgentes = document.createElement('div');
+      sitioAgentes.className = 'ag-sitio';
+      herramientas.insertBefore(sitioAgentes, herramientas.firstChild);
+      window.AgenteTema.montar(sitioAgentes);
+    }
     raiz.addEventListener('click', clic);
     raiz.addEventListener('mousedown', (ev) => { if (ev.button === 1 && ev.target.closest && ev.target.closest('.ed-pestana')) ev.preventDefault(); });
     raiz.addEventListener('auxclick', (ev) => {

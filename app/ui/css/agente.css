@@ -26,9 +26,17 @@
 .ed-boton[data-accion="agente"][aria-pressed="true"] { background: var(--realce); font-weight: 600; }
 
 /* ---------------------------------------------------------------- cabeza, modelo y potencia, estado */
-.ag-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px 0; }
-.ag-nombre { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
-.ag-tema { margin: 1px 0 0; color: var(--gris); }
+.ag-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px 0; }
+/* el título es el botón de la configuración: debajo dice el modelo y la potencia, y al pulsarlo se despliegan */
+.ag-titulos {
+  display: grid; gap: 1px; min-width: 0; margin: 0 0 0 -6px; padding: 2px 6px; border: 0; border-radius: 7px; background: none;
+  color: var(--tinta); font: inherit; text-align: left; cursor: pointer;
+}
+.ag-titulos:hover, .ag-titulos[aria-expanded="true"] { background: var(--realce); }
+.ag-nombre { display: flex; align-items: center; gap: 5px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.ag-flecha { color: var(--gris); transition: transform 0.15s ease; }
+.ag-titulos[aria-expanded="true"] .ag-flecha { transform: rotate(180deg); }
+.ag-tema { overflow: hidden; color: var(--gris); text-overflow: ellipsis; white-space: nowrap; }
 .ag-acciones { display: flex; align-items: center; gap: 4px; }
 .ag-volver { padding: 3px 9px; font-size: 12px; }
 .ag-volver[hidden] { display: none; }
@@ -36,7 +44,9 @@
   flex: none; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--gris); font-size: 13px; cursor: pointer;
 }
 .ag-cerrar:hover { background: var(--realce); color: var(--tinta); }
-.ag-config { display: flex; gap: 10px; padding: 10px 16px 0; }
+.ag-config { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 8px 16px 0; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 9px; }
+.ag-config[hidden] { display: none; }
+.ag-config-nota { grid-column: 1 / -1; margin: 0; color: var(--gris); font-size: 11.5px; }
 .ag-campo { display: grid; flex: 1; gap: 2px; min-width: 0; color: var(--gris); font-size: 11.5px; }
 .ag-campo select {
   width: 100%; padding: 4px 6px; border: 1px solid var(--linea); border-radius: 7px; background: var(--papel); color: var(--tinta);
@@ -165,19 +175,43 @@
 .ag-pie { display: flex; justify-content: space-between; gap: 10px; padding: 4px 16px 9px; color: var(--gris); font-size: 12px; }
 .ag-prueba { flex: none; padding: 0 6px; border: 1px solid var(--linea); border-radius: 5px; }
 
-@media (prefers-reduced-motion: reduce) { .ag-punto, .ag-pensando::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ag-punto, .ag-pensando::after { animation: none !important; } .ag-flecha { transition: none; } }
 
-/* ---------------------------------------------------------------- menú lateral: los agentes en marcha */
-.ag-menu { display: grid; gap: 2px; margin: 0 0 10px; }
-.ag-menu[hidden] { display: none; }
-.ag-menu-titulo { margin: 0 0 2px; padding: 0 10px; color: var(--gris); font: 600 12px/1.4 var(--sans); }
-.ag-menu-fila {
-  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 7px; padding: 4px 10px; border: 0; border-radius: 7px;
-  background: none; color: var(--tinta); font: 13px/1.35 var(--sans); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer;
+/* ---------------------------------------------------------------- los agentes, en la barra del editor (a la izquierda de la nota) */
+.ag-sitio { display: flex; align-items: center; }
+.ag-agentes {
+  position: relative; display: grid; place-items: center; width: 30px; height: 25px; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--gris); cursor: pointer;
 }
-.ag-menu-fila:hover { background: var(--realce); }
-.ag-menu-codigo { font-weight: 600; }
-.ag-menu-estado { overflow: hidden; color: var(--gris); text-overflow: ellipsis; white-space: nowrap; }
+.ag-agentes:hover, .ag-agentes[aria-expanded="true"] { background: var(--papel); color: var(--tinta); }
+.ag-agentes.ag-hay { color: var(--tinta); }
+.ag-agentes:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+.ag-burbuja {
+  position: absolute; top: -4px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--error); color: #fff; font: 650 10px/16px var(--sans); font-variant-numeric: tabular-nums; text-align: center;
+  box-shadow: 0 0 0 2px var(--realce);
+}
+.ag-burbuja[hidden] { display: none; }
+.ag-lista {
+  position: absolute; top: calc(100% + 4px); right: 8px; width: 380px; max-width: calc(100vw - 24px); max-height: 70vh; overflow-y: auto;
+  padding: 6px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: var(--tinta);
+  font: 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+.ag-lista[hidden] { display: none; }
+.ag-lista-titulo { margin: 4px 8px 6px; color: var(--gris); font-size: 12px; font-weight: 600; }
+.ag-lista-fila {
+  display: grid; gap: 3px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;
+  text-align: left; cursor: pointer;
+}
+.ag-lista-fila + .ag-lista-fila { margin-top: 2px; }
+.ag-lista-fila:hover, .ag-lista-fila:focus-visible { background: var(--realce); outline: none; }
+.ag-lista-cab { display: flex; align-items: center; gap: 7px; }
+.ag-menu-codigo { font-weight: 650; }
+.ag-menu-estado { color: var(--gris); }
+.ag-lista-aviso { margin-left: auto; padding: 0 6px; border-radius: 5px; background: var(--error); color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; }
+.ag-lista-tema, .ag-lista-que { overflow: hidden; color: var(--gris); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ag-lista .ag-barra { margin: 3px 0 1px; }
+.ag-lista-vacia { margin: 6px 8px; color: var(--gris); }
 
 /* ---------------------------------------------------------------- avisos */
 .ag-avisos { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; gap: 8px; }

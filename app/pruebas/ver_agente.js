@@ -1,15 +1,17 @@
 // El agente de un tema (js/agente.js; main/APP.md §20, 7/12/2026, de prueba). Comprueba, en claro y en oscuro:
-//   - El botón «Agente» abre el panel con los tres encargos, el modelo y la potencia, y la caja para escribirle; sin «Volver».
+//   - El botón «Agente» abre el panel con los tres encargos y la caja para escribirle; sin «Volver». El modelo y la potencia, detrás
+//     del título «Agente» (debajo dice cuáles son).
 //   - Lo escrito antes de elegir el encargo va con él. Antes de nada, su propuesta para hablarla: estructura del cuerpo, anexos, tus
 //     notas, lo que le has pedido, dudas y el plan en tandas, con el botón de aprobar.
 //   - Alineación en conversación: le escribes y contesta con una propuesta nueva, que dice qué ha cambiado; la anterior queda plegada.
-//   - Cambiar el modelo lo deja dicho en la conversación.
+//   - Cambiar el modelo lo deja dicho en la conversación y debajo del título.
 //   - Con el plan aprobado, el distribuidor lanza cada tanda con un agente nuevo (que dice su modelo); escribirle durante las tandas
 //     lo anota en el relevo.
-//   - «Volver al inicio» conserva la memoria (y el menú lo dice); «Retomar» vuelve donde estaba, con la conversación entera.
-//   - Se para con una decisión que dice su tanda, y se contesta escribiendo; al acabar, el resumen con lo pedido durante las tandas,
-//     el relevo al día y el menú en «tu revisión».
-//   - Cerrar el panel no para el agente; el menú lo vuelve a abrir, también desde otra sección y tras cerrar la pestaña del tema.
+//   - «Volver al inicio» conserva la memoria; «Retomar» vuelve donde estaba, con la conversación entera.
+//   - Los agentes, a la izquierda de la nota en la barra del editor: con el panel cerrado, la burbuja cuenta los que te necesitan; la
+//     lista dice en qué anda cada uno y lleva a su tema; al verlo, la burbuja se va.
+//   - Se para con una decisión que dice su tanda, y se contesta escribiendo; al acabar, el resumen con lo pedido durante las tandas.
+//   - Cerrar el panel o la pestaña del tema no para el agente; la lista lo vuelve a abrir.
 //   - Ajustes › Agente: el modelo y la potencia de los agentes nuevos.
 //   - Ningún error en la consola.
 // Uso: node main/app/pruebas/ver_agente.js <carpeta TCEE> <carpeta de salida> [tema]
@@ -46,20 +48,34 @@ const errores = [], fallos = [];
     const texto = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | '), sel);
     const escribir = async (t) => { await p.fill(`${ag} .ag-texto`, t); await p.press(`${ag} .ag-texto`, 'Enter'); };
     const rapidez = (n) => p.evaluate((x) => { window.TCEE_PRUEBA_RAPIDEZ = x; }, n);
+    const lista = async () => {   // abre la lista de agentes de la barra del editor y devuelve lo que dice
+      if (await p.$eval('.ag-lista', (x) => x.hidden)) await p.click('.ag-agentes');
+      await p.waitForSelector('.ag-lista:not([hidden])');
+      return texto('.ag-lista');
+    };
+    const burbuja = () => p.$eval('.ag-burbuja', (x) => (x.hidden ? 0 : Number(x.textContent) || 0));
     console.log(esquema === 'dark' ? 'Oscuro' : 'Claro');
 
     await p.goto(`${base}#editor?tema=${tema}`);
     await p.waitForSelector(`${pagina} [data-accion="agente"]`, { timeout: 60000 });
     await p.waitForSelector(`${pagina} .ed-hoja .ed-bloque`, { state: 'attached', timeout: 60000 });
     comprobar((await texto(`${pagina} [data-accion="agente"]`)) === 'Agente', 'El botón se llama «Agente»');
+    comprobar(await p.evaluate(() => { const a = document.querySelector('.ed-herramientas .ag-agentes'), n = document.querySelector('.ed-herramientas .ed-boton-nota');
+      return !!(a && n && (a.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'Los agentes, en la barra del editor, a la izquierda de la nota');
+    comprobar(!(await p.$('.lateral .ag-menu, .ag-menu')), 'Ya no hay agentes en el menú lateral');
     await p.click(`${pagina} [data-accion="agente"]`);
     await p.waitForSelector(`${ag}:not([hidden]) .ag-encargo`);
     comprobar((await p.$$eval(`${ag} .ag-encargo`, (xs) => xs.length)) === 3, 'Tres encargos: empezar, nueva ronda y en una pasada');
+    comprobar(await p.$eval(`${ag} .ag-config`, (x) => x.hidden), 'El modelo y la potencia no están siempre a la vista');
+    comprobar(/Opus|Fable|Sonnet|Haiku/.test(await texto(`${ag} .ag-tema`)), 'Debajo de «Agente» dice el modelo y la potencia');
+    await p.click(`${ag} .ag-titulos`);
+    await p.waitForSelector(`${ag} .ag-config:not([hidden])`);
     await p.waitForFunction((s) => document.querySelectorAll(`${s} .ag-modelo option`).length >= 3, ag);
     const potencias = await p.$$eval(`${ag} .ag-potencia option`, (xs) => xs.map((x) => x.textContent));
-    comprobar(potencias.length === 5 && potencias.includes('Máxima'), `Modelo y potencia en el panel: ${potencias.join(', ')}`);
+    comprobar(potencias.length === 5 && potencias.includes('Máxima'), `Al pulsar «Agente», el modelo y la potencia: ${potencias.join(', ')}`);
     comprobar(await p.$eval(`${ag} .ag-volver`, (b) => b.hidden), 'En el inicio no hay «Volver al inicio»');
     await foto('agente-encargo');
+    await p.click(`${ag} .ag-titulos`);
 
     // lo escrito antes de elegir el encargo va con él; y, antes de nada, la propuesta para hablarla
     await p.fill(`${ag} .ag-texto`, 'Presta atención a la nota de la preparadora');
@@ -72,6 +88,7 @@ const errores = [], fallos = [];
       `La propuesta: estructura del cuerpo, anexos, notas, lo pedido y dudas: ${secciones}`);
     comprobar((await texto(`${ag} .ag-viva .ag-tanda:last-child .ag-tanda-titulo`)) === 'Comprobación completa y resumen', 'El plan en tandas, con el cierre al final');
     comprobar(!(await p.$(`${ag} .ag-estado-trabajando`)), 'Nada se lanza sin tu visto bueno');
+    comprobar((await burbuja()) === 0, 'Con el panel a la vista, la propuesta no cuenta en la burbuja');
     await foto('agente-propuesta');
 
     // alineación en conversación
@@ -86,9 +103,13 @@ const errores = [], fallos = [];
     const nuevosDespues = await p.$$eval(`${ag} .ag-viva .ag-nuevo`, (xs) => xs.length);
     comprobar(nuevosAntes < 2 || nuevosDespues === 1, `Le pides juntar los anexos nuevos y los junta: ${nuevosAntes} → ${nuevosDespues}`);
     await foto('agente-conversacion');
-    const otro = await p.$$eval(`${ag} .ag-modelo option`, (xs) => xs[1].value);
-    await p.selectOption(`${ag} .ag-modelo`, otro);
+    await p.click(`${ag} .ag-titulos`);
+    const otro = await p.$$eval(`${ag} .ag-modelo option`, (xs) => xs[1]);
+    await p.selectOption(`${ag} .ag-modelo`, { index: 1 });
     comprobar((await texto(`${ag} .ag-msg-sistema`)).includes('Ahora:'), 'Cambiar el modelo queda dicho en la conversación');
+    comprobar((await texto(`${ag} .ag-tema`)).includes((await p.$eval(`${ag} .ag-modelo`, (s) => s.options[s.selectedIndex].text))), 'Y debajo de «Agente»');
+    void otro;
+    await p.click(`${ag} .ag-titulos`);
 
     // con el plan aprobado, el distribuidor; escribirle durante las tandas; volver y retomar
     await rapidez(1);
@@ -101,18 +122,28 @@ const errores = [], fallos = [];
     await p.click(`${ag} .ag-volver`);
     await p.waitForSelector(`${ag} [data-ag="retomar"]`);
     comprobar((await texto(`${ag} .ag-memoria`)).includes('Memoria del tema'), 'Volver al inicio conserva la memoria del tema');
-    comprobar((await texto('.ag-menu-fila')).includes('en el inicio'), 'El menú lateral dice que está en el inicio');
+    comprobar((await lista()).includes('en el inicio'), 'La lista de agentes dice que está en el inicio');
     await foto('agente-memoria');
+    await p.keyboard.press('Escape');
     await p.click(`${ag} [data-ag="retomar"]`);
     await p.waitForSelector(`${ag} [data-ag="seguir"]`);
     comprobar((await texto(`${ag} .ag-contenido`)).includes('Anotado en el relevo'), 'Retomar vuelve donde estaba, con la conversación entera');
-    await rapidez(25);
-    await p.click(`${ag} [data-ag="seguir"]`);
 
-    const hayDecision = await p.waitForSelector(`${ag} .ag-decision, ${ag} .ag-resumen`, { timeout: 60000 })
-      .then(() => p.$(`${ag} .ag-decision`)).then((x) => !!x);
-    if (hayDecision) {
-      comprobar((await texto('.ag-menu-fila')).includes('decide tú'), 'El menú lateral dice que el agente espera tu decisión');
+    // con el panel cerrado, lo que te necesita se cuenta en la burbuja; la lista lleva a su tema
+    await rapidez(3);
+    await p.click(`${ag} [data-ag="seguir"]`);
+    await p.click(`${ag} [data-ag="cerrar"]`);
+    await p.waitForFunction(() => { const b = document.querySelector('.ag-burbuja'); return b && !b.hidden; }, null, { timeout: 60000 });
+    comprobar((await burbuja()) === 1, 'Con el panel cerrado, la burbuja cuenta el agente que te necesita');
+    const enLista = await lista();
+    comprobar(/te necesita/.test(enLista) && /decide tú|tu revisión/.test(enLista), `La lista dice en qué anda y que te necesita: ${enLista.slice(0, 120)}`);
+    await foto('agente-lista');
+    await p.click(`.ag-lista-fila[data-ag-tema="${tema}"]`);
+    await p.waitForSelector(`${ag}:not([hidden])`);
+    await p.waitForFunction(() => document.querySelector('.ag-burbuja').hidden);
+    comprobar(true, 'La lista lleva a su tema con el panel abierto, y la burbuja se va');
+    await rapidez(25);
+    if (await p.$(`${ag} .ag-decision`)) {
       comprobar(/· T\d+/.test(await texto(`${ag} .ag-decision-tipo`)), 'La decisión dice en qué tanda se ha parado');
       comprobar((await texto(`${ag} .ag-curso .ag-fase`)).startsWith('Resuelve'), 'La tanda parada está a medio trabajo (aún sin comprobar)');
       await foto('agente-decision');
@@ -125,26 +156,22 @@ const errores = [], fallos = [];
     comprobar(resumen.includes('comprobada por el distribuidor'), 'El resumen dice que cada tanda la comprobó el distribuidor');
     comprobar(resumen.includes('Durante las tandas'), 'El resumen recoge lo que le pediste durante las tandas');
     comprobar((await texto(`${ag} .ag-pie`)).includes('Relevo al día'), 'El pie dice cuándo se dejó el relevo al día');
-    comprobar((await texto('.ag-menu-fila')).includes('tu revisión'), 'El menú lateral dice que espera tu revisión');
+    comprobar((await burbuja()) === 0, 'Lo terminado a la vista no cuenta en la burbuja');
     await foto('agente-resumen');
 
-    // cerrar el panel no para el agente; el menú lo vuelve a abrir
+    // cerrar el panel o la pestaña del tema no para el agente; la lista lo vuelve a abrir
     await p.click(`${ag} [data-ag="cerrar"]`);
     comprobar(await p.$eval(ag, (x) => x.hidden), 'El aspa cierra el panel');
-    await p.click(`.ag-menu-fila[data-ag-tema="${tema}"]`);
+    comprobar((await lista()).includes('tu revisión'), 'La lista dice que espera tu revisión');
+    await p.click(`.ag-lista-fila[data-ag-tema="${tema}"]`);
     await p.waitForSelector(`${ag}:not([hidden]) .ag-resumen`);
-    comprobar(true, 'El menú lateral vuelve a abrir el agente con su resumen');
-    await p.evaluate(() => { location.hash = '#temas'; });
-    await p.waitForFunction(() => location.hash.startsWith('#temas'));
-    await p.click(`.ag-menu-fila[data-ag-tema="${tema}"]`);
-    await p.waitForSelector(`${ag}:not([hidden]) .ag-resumen`, { timeout: 20000 });
-    comprobar(true, 'Desde otra sección, el menú lleva al tema con el agente abierto');
+    comprobar(true, 'La lista vuelve a abrir el agente con su resumen');
     await p.click(`.ed-pestana[data-codigo="${tema}"] .ed-p-cerrar`);
     await p.waitForFunction((s) => !document.querySelector(s), pagina);
-    comprobar((await texto('.ag-menu-fila')).includes(tema), 'Al cerrar la pestaña, el agente sigue en el menú');
-    await p.click(`.ag-menu-fila[data-ag-tema="${tema}"]`);
+    comprobar((await lista()).includes(tema), 'Al cerrar la pestaña, el agente sigue en la lista');
+    await p.click(`.ag-lista-fila[data-ag-tema="${tema}"]`);
     await p.waitForSelector(`${ag}:not([hidden]) .ag-resumen`, { timeout: 30000 });
-    comprobar(true, 'Y el menú vuelve a abrir el tema con su agente');
+    comprobar(true, 'Y la lista vuelve a abrir el tema con su agente');
     await foto('agente-reabierto');
 
     // Ajustes › Agente
