@@ -990,3 +990,24 @@ A petición del usuario («una pestaña en ajustes para configurar los atajos de
 - [Probable] Que la página reciba antes que el menú de la envoltura una combinación que este también tiene (así pasa con ⌘W y ⌥S)
   solo se puede comprobar en el Mac: la prueba en la nube usa Chromium.
 - Prueba: `ver_atajos.js` (§9).
+
+## 20. Agente del tema (7/12/2026, de prueba)
+
+El botón *Agente* de la barra de cada tema (antes *Claude*) abre a la derecha el agente dedicado a ese tema, con la forma de trabajar
+acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/agente.css`; prueba `app/pruebas/ver_agente.js`.
+
+- **Encargo con un botón**: *Empezar el tema*, *Nueva ronda de notas* y *En una pasada*. Su plantilla ya es lo que el agente hace por
+  defecto; las indicaciones son opcionales.
+- **Antes del plan**: lee el tema entero, infiere los objetivos de las notas, critica su propia propuesta y prepara el plan.
+- **Plan en tandas** (primero los anexos, después el cuerpo; las partes grandes, en dos; al final, la comprobación completa y el
+  resumen), con las páginas del cuerpo de hoy frente al objetivo de 18 a 22. *Aprobar y empezar*, *Tandas más pequeñas* o *Descartar*.
+- **Con el visto bueno, todas las tandas seguidas**, una línea por tanda y el relevo guardado al final de cada una (en el pie). Solo se
+  para ante un cambio de estructura no previsto, un borrado sin destino, una contradicción o algo que decide el usuario: una tarjeta
+  con opciones y, si quiere, su respuesta.
+- **Al acabar**, se para y deja el resumen de una página: lo que decidió el usuario, lo decidido por inferencia, lo abierto, las notas a
+  otros temas y la comprobación completa. Desde ahí, *Nueva ronda de notas* y *Compilar* (solo con el botón; nunca con notas magenta).
+- **Un agente por tema, varios a la vez**: siguen aunque se cierre el panel, la pestaña o se cambie de sección. En el menú lateral,
+  *Agentes* dice en qué anda cada uno («T4 de 12», «decide tú», «tu revisión») y lleva a su tema con el panel abierto; si se para o
+  acaba sin estar a la vista, un aviso abajo a la derecha con *Ver*.
+- **De prueba**: la app todavía no lanza el agente (Agent SDK). Se simula con el tema real (bloques, anexos, notas magenta, páginas
+  del cuerpo medidas y remisiones a otros temas) y no escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.

@@ -143,6 +143,7 @@ window.PantallaEditor = (() => {
     const e = estados.get(codigo);
     if (e) {
       soltar(e);
+      if (window.AgenteTema) window.AgenteTema.soltar(codigo);   // el agente sigue; solo se olvida su panel
       clearTimeout(e.aviso);
       e.aviso = null;
       if (e.cm) { e.cm.destruir(); e.cm = null; }
@@ -229,7 +230,7 @@ window.PantallaEditor = (() => {
           <div class="ed-acciones">
             <button type="button" class="ed-boton" data-accion="pdf" aria-pressed="${e.pdf}" title="${esc(conTecla('PDF al lado', 'editor.pdf'))}">PDF</button>
             <button type="button" class="ed-boton" data-accion="compilar" aria-disabled="true">Compilar</button>
-            <button type="button" class="ed-boton" data-accion="claude" aria-disabled="true">Claude</button>
+            <button type="button" class="ed-boton" data-accion="agente" aria-pressed="false" title="El agente de este tema (de prueba)">Agente</button>
           </div>
         </header>
         <div class="ed-cuerpo${e.pdf ? ' con-pdf' : ''}${e.modo === 'latex' ? ' modo-latex' : ''}">
@@ -314,6 +315,7 @@ window.PantallaEditor = (() => {
     marcarModo(e);
     if (e.modo === 'latex') entrarLatex(e, null); else pintarHoja(e, false);
     if (e.pdf) pintarPdf(e);
+    if (window.AgenteTema) window.AgenteTema.alVer(contextoAgente(e));   // si su agente estaba abierto, se vuelve a abrir
   }
 
   const $ = (e, sel) => e.pagina && e.pagina.querySelector(sel);
@@ -632,6 +634,7 @@ window.PantallaEditor = (() => {
 
   function accion(e, nombre) {
     if (nombre === 'historial') { if (e.tema) window.HistorialTema.alternar(contextoHistorial(e)); return; }
+    if (nombre === 'agente') { if (e.doc && window.AgenteTema) window.AgenteTema.alternar(contextoAgente(e)); return; }
     if (!e.doc) return;
     if (nombre === 'pdf') alternarPdf(e);
     else if (nombre === 'compilar') avisar(e, 'Compilar llegará cuando el editor pueda guardar. De momento, compila en VS Code.');
@@ -639,6 +642,11 @@ window.PantallaEditor = (() => {
   }
 
   /** Lo que el historial necesita del tema abierto */
+  /** Lo que el agente del tema necesita (agente.js): la página, el código, el título y el documento */
+  function contextoAgente(e) {
+    return { pagina: e.pagina, codigo: e.codigo, titulo: e.tema ? e.tema.titulo : '', cuerpo: e.tema ? e.tema.cuerpo : null, doc: e.doc };
+  }
+
   function contextoHistorial(e) {
     return { pagina: e.pagina, codigo: e.codigo, modo: e.modo, carpeta: e.tema.ruta.replace(/^temario\//, ''),
       base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, notas: notasInfo };

@@ -214,7 +214,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 
 ## Pendiente
 
-- **Entorno agéntico de la app** (7/12/2026): un distribuidor que siga las tandas por el usuario y le pare solo ante cambios de
+- **Entorno agéntico de la app** (7/12/2026): hecha la interfaz del agente del tema, de prueba (`APP.md` §20); falta conectarlo al
+  Agent SDK. Además: un distribuidor que siga las tandas por el usuario y le pare solo ante cambios de
   estructura, borrados sin destino o contradicciones; ficha de cada tema (relevo, reglas, permisos, notas de otros temas); reglas en un
   solo sitio del repositorio; mapa de relaciones entre temas para coordinar cuerpo (memorización) y anexos (profundidad de cada
   desarrollo compartido); PDF anotado protegido al compilar. Por decidir: qué hacer con las notas rojas, y si quitar de los temas las

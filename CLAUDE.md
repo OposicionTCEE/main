@@ -113,7 +113,7 @@ transcribir e identificar voces, de prueba, en `app/ui/js/trabajos.js`, con su a
 (`app/ui/js/test.js`, con las reglas de `TEST.md`; de prueba: no guarda lo respondido; §18) y el editor
 (pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo
 LaTeX sobre CodeMirror en `app/ui/lib/codemirror/`, con las notas al pie en el margen y las fórmulas e imágenes dibujadas; nota por pasos y buscador de temas en `barra.js`; las ayudas de escritura de VS Code en `escritura.js`, con el del panel cargado tal cual
-y la hoja de atajos ⌘⌥K: `ESCRITURA.md`; se puede escribir para probar, pero no guarda). Se instala con la tarea *Instalar o actualizar la app TCEE*
+y la hoja de atajos ⌘⌥K: `ESCRITURA.md`; se puede escribir para probar, pero no guarda; botón *Agente*: el agente del tema, de prueba, `app/ui/js/agente.js`, §20). Se instala con la tarea *Instalar o actualizar la app TCEE*
 (`scripts/instalar_app.sh`), necesaria solo cuando cambia `app/mac/`; su registro (`app/.instalacion.log`) se lee por el puente si algo falla.
 Antes de usar algo moderno de JavaScript o CSS, mirar la lista de compatibilidad con Safari (`main/APP.md` §5).
 Arquitectura, rutas, diseño, pruebas (`app/pruebas/ver.js`; git de prueba con `preparar_git.js` y `ver_github.js`) y siguientes pasos: `main/APP.md`.
