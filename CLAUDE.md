@@ -100,7 +100,8 @@ vincula desde la app (clase `CuentaGitHub`: código de GitHub, sesión en el lla
 Ajustes de todas las secciones en una ventana (⚙ arriba a la derecha, ⌘,; `ajustes.js`, §16: cada sección registra su pestaña;
 General: *Cuentas vinculadas* y *Acerca de*). Menú plegable (⌥S: queda solo el botón del menú) y carrusel de ⌃Tab
 en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extension/calendario.js` y `progreso.js` cargados tal cual por
-`app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`;
+`app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven; crear un calendario, librar días,
+mover el cante y traer o mover temas, de prueba, con `afinidad.js` también tal cual: §11), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`;
 el resto del gadget del panel, de prueba: en memoria, sin guardar), Idiomas (v0.2: todo lo del panel salvo grabar, transcribir y corregir solo, con `main/extension/idiomas.js`,
 `idiomasTextos.js`, `media/i18n-idiomas.js` e `idiomasPanel.js` —este, con un `fs` de solo lectura en memoria— cargados tal cual; partes en `app/ui/js/idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; de prueba; `main/APP.md` §14), Test
 (`app/ui/js/test.js`, con las reglas de `TEST.md`; de prueba: no guarda lo respondido; §18) y el editor

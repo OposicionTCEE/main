@@ -190,3 +190,7 @@ El calendario de la preparadora sirvió para fijar las reglas una vez, de modo q
 La app enseña el calendario con esta misma lógica (`APP.md` §11) y, si el usuario lo enlaza, publica el plan desde hoy en un
 calendario «TCEE» de iCloud (un evento de día entero por día de estudio y por cante) y enseña sus citas de los demás calendarios
 (`APP.md` §13). Si cambia el reparto de los días, cambia solo en `extension/calendario.js`: la app lo carga tal cual.
+Desde el 7/12/2026 la app tiene también, de prueba, todos los cambios del apartado 2 y del 7 (crear un calendario con vista previa,
+librar, estudiar el día libre, mover el cante, ordenar, mover y traer temas, ampliar y reorganizar), con `calendario.js` y
+`afinidad.js` cargados tal cual: si cambia una regla aquí y en esos ficheros, la app la sigue sin tocarla. Los cambios se hacen
+sobre una copia en memoria y no se guardan (`APP.md` §11).

@@ -120,6 +120,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   **Pantalla Test en la app** (7/12/2026, de prueba): las reglas de `TEST.md` (cuatro tipos de prueba, corrección, progreso por
   bloque, últimas pruebas, prueba con teclado y reloj, resultado y revisión); no guarda lo respondido. `APP.md` §18. Pendiente, a
   petición del usuario y para más adelante: una pestaña de atajos en Ajustes para cambiarlos (`APP.md` §10).
+  **Calendario de la app: los cambios del panel, de prueba** (7/12/2026): crear un calendario con vista previa, librar, estudiar el
+  día libre, mover el cante, ordenar, mover y traer temas, ampliar y reorganizar, con `calendario.js` y `afinidad.js` tal cual,
+  sobre una copia en memoria (el fichero no cambia; iCloud no publica lo de prueba). `APP.md` §11.
 
 ## Decisiones tomadas con el usuario (no reabrir sin motivo nuevo)
 

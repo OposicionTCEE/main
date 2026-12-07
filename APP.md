@@ -53,7 +53,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya (§16). |
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -285,7 +285,7 @@ Lo hace Claude cuando haga falta; no necesita tarea.
 ## 9. Pruebas
 
 `node main/app/pruebas/ver.js <carpeta TCEE> <carpeta de capturas>`: capturas en claro y oscuro con Playwright y comprobaciones
-(sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía, ningún resto de LaTeX en los títulos
+(sin errores en la consola, Esc cierra la ficha, 4.º ejercicio, una búsqueda, una sección vacía —Relaciones, la única sin hacer—, ningún resto de LaTeX en los títulos
 y ⌥S: oculta el menú y deja su botón; con el foco en el buscador, también, sin escribir nada en él; y lo vuelve a mostrar).
 `node main/app/pruebas/ver_editor.js <carpeta TCEE> <carpeta de capturas> [tema] [otro tema]`: el editor con temas reales. En *LaTeX*:
 preámbulo plegado, notas al pie en su número y su texto en el margen derecho, números de línea, barra del índice que no pasa por
@@ -303,6 +303,10 @@ tema. Desde la v0.6 (empieza con el menú plegado, como se trabajará en el edit
 (el editor se estrecha y se ensancha); y el editor vacío al cerrar la última pestaña, desde el que ⌘P abre un tema.
 Las figuras que no estén en la carpeta de prueba salen en la consola como 404. La carpeta de prueba necesita también
 `main/extension/*.js` (el buscador y la nota usan `inferencia.js`) y `main/analisis/desarrollos.json` (las sugerencias de la nota).
+`node main/app/pruebas/ver_calendario_cambios.js <carpeta TCEE> <carpeta de capturas>` (7/12/2026): los cambios de prueba del
+Calendario: librar un día y volver a estudiarlo, mover el cante, ↓ en la semana, pasar un tema a la siguiente, traer uno (con la
+afinidad calculada con los temas de la carpeta de prueba), deshacer, un calendario nuevo correlativo (18 semanas, empieza por A.1) y
+temático con vista previa, crearlo y quitarlo, Esc en el formulario, y que los ficheros de `progreso/calendarios` no cambien.
 `node main/app/pruebas/ver_calendario.js <carpeta TCEE> <carpeta de capturas> [AAAA-MM]`: el Calendario con los calendarios de la
 carpeta `progreso` (rejilla con solo códigos en los días, temas de cada día, semana, cambiar de mes, elegir un día y abrir su tema en
 el editor) y, con una envoltura simulada (`window.webkit.messageHandlers.tcee` falso), el enlace con iCloud: enlazar, el plan que se
@@ -392,8 +396,8 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
     las páginas del cuerpo del tema abierto (la cabecera de Acciones del panel).
   - Un sitio para las **acciones** del panel (`acciones.js`): Compilar, Revisar, Notas del tema con Claude, Rehacer informes, Atajos
     (Nueva nota ya está en la barra del editor).
-  - Calendario: crear un calendario (temático, correlativo o aleatorio), librar días, estudiar el día libre, mover el cante, traer y
-    mover temas (hoy los botones dicen que sigue en VS Code).
+  - ~~Calendario: crear un calendario, librar días, estudiar el día libre, mover el cante, traer y mover temas~~ (hechos el
+    7/12/2026, de prueba: §11, «Cambios de prueba»).
   - Cante: la forma de onda y los trabajos en marcha (transcribir, identificar voces) con su progreso, en la cabecera.
   - Idiomas: grabar (oral, examen, clases), transcribir y corregir solo, como vista previa; crear y eliminar perfiles y clases.
   - Ajustes del panel que aún no tienen sitio: dónde se abre Claude, autoría automática, fusión al guardar, preámbulo plegado al
@@ -443,6 +447,23 @@ que la pestaña Calendario del Panel Oposición porque usa su misma lógica y su
   `publicar`, `verCitas`, `ocultos`, `frecuencia`). Se quitaron el botón *Actualizar ahora* (lo hace el icono) y el segundo
   interruptor de las citas (7/12/2026). Lo ya publicado se queda en iCloud. Con una app anterior a la 0.3, la lista pide reinstalar.
 - Medido en Chromium con el calendario real (18 semanas): ~1 s en abrirse.
+- **Cambios de prueba** (7/12/2026, a petición del usuario; los de `calendarioPanel.js`, con `calendario.js` y `afinidad.js` del panel
+  cargados tal cual, reglas en `CALENDARIO.md` §2 y §7): bajo el resumen, *Nuevo calendario*, *Reorganizar semanas por venir* y
+  *Eliminar calendario* (estos dos, con confirmación). Al elegir un día de estudio: librarlo de tres maneras (*Repartir sus temas en la
+  semana*, *Pasarlos a la semana siguiente*, *Recolocarlos donde mejor encajen*); en uno libre o librado, *Estudiar este día*; en
+  cualquiera que no sea de cante, *Cantar aquí la semana N* y *Retrasar aquí el cante de la semana N−1*. En la semana, al pasar por
+  encima de cada tema: ↑ ↓ (orden de estudio) y *Mover* (a la semana siguiente o donde mejor encaje); y *Traer un tema a esta semana*
+  (los tres que mejor encajan, o cualquiera de las semanas por venir). Con dos o más semanas por venir sobrecargadas, la
+  recomendación de ampliar con sus dos opciones. *Nuevo calendario* abre un formulario encima (nombre, temas por semana, primer
+  cante, día libre, temático, correlativo o aleatorio, intercalar A y B, empezar por lo básico, un tema o uno al azar) con *Vista
+  previa* y *Otra variante* (otra semilla), y *Crear calendario*.
+  - DE PRUEBA: cada cambio se hace sobre una copia en memoria del calendario (si algo falla, no queda a medias); el fichero de
+    `progreso/calendarios` no cambia y iCloud solo publica los calendarios de verdad. Lo dice una línea bajo los botones, con
+    *Deshacer los cambios* (o *Quitarlo*, en uno creado aquí, que sale en la lista como «(de prueba)»). Se pierde al cerrar la app.
+  - La afinidad (traer, recolocar, ampliar, reorganizar y el modo temático) necesita el texto de todos los temas del ejercicio: la
+    primera vez se leen los 90 y se calcula (unos segundos; lo dice la pantalla), y queda para toda la sesión. Lo demás solo
+    necesita los minutos que faltan de los temas del calendario.
+  - Prueba: `ver_calendario_cambios.js` (§9).
 
 ## 12. Cante (v0.1: ver y escuchar; v0.2: el resto del gadget, de prueba)
 
