@@ -164,6 +164,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   ámbar (cambios por subir o por bajar), rojo (GitHub no responde o no reconoce la sesión); se descartó «conectado / no conectado»
   porque se vería verde con días de cambios sin subir. Icono neutro de rama, no el logotipo de GitHub. Historial agrupado por sesiones
   (menos de 45 minutos entre guardados), no guardado a guardado como la Línea de tiempo de VS Code.
+- **Traslado gráfico: qué sí y qué no** (7/12/2026, `APP.md` §10): sí, los atajos de escritura, lo que falta de Calendario, Cante
+  e Idiomas, y Test. No por ahora: *Revisar* y compilar (el usuario: «el agente de Claude se centra mucho en si compila o no, y eso
+  solo es importante al final»), ni las acciones del panel, que hay que repensar con la interfaz nueva. Los ajustes de la forma de
+  trabajar con agentes irán en Ajustes › General, pero se diseñarán al repensar de cero ese entorno: no tocarlos antes.
 - **Inicio de sesión de GitHub nativo** (7/12/2026, `APP.md` §15): el usuario no quiere depender de la sesión de VS Code («no debería
   ser así en producción»). Se eligió el *device flow* de OAuth (código que se pega en github.com, como `gh auth login`) con una *OAuth
   App* propia de la organización, sin secreto en la app; la sesión, en el llavero; git la usa por variables de entorno solo en los
@@ -184,11 +188,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   compila y, en el Mac, que el punto de GitHub sale con color (si sale en rojo «GitHub no te reconoce», la sesión de GitHub no está en el
   llavero fuera de VS Code: `APP.md` §15), que *Sincronizar* da el mismo informe que la tarea y que el historial de un tema se abre.
   Comprobado por el usuario el 7/12/2026: la 0.4 compiló y funciona («Todo parece funcionar bien»).
-  La 0.5.0 (cuenta de GitHub nativa) también sin compilador: comprobar en el registro que compila. Para vincular falta un paso del
-  usuario: registrar la *OAuth App* «TCEE» en github.com/settings/developers con *Enable Device Flow* y pasar a Claude el *Client ID*
-  (público), que va en `main/config/github.json` (instrucciones enviadas el 7/12/2026). Después, en el Mac: Ajustes › General ›
-  *Vincular cuenta*; macOS preguntará por el llavero tras cada reinstalación (*Permitir siempre*). Comprobar que el punto sigue con
-  color y que *Sincronizar* funciona con la cuenta. Lo que falta del traslado gráfico (inventario del 7/12/2026): `APP.md` §10.
+  La 0.5.0 (cuenta de GitHub nativa) compiló a la primera (registro del 7/12/2026, 14:31). El usuario registró la *OAuth App*
+  «TCEE» y su *Client ID* está en `main/config/github.json`. Queda solo que vincule la cuenta (Ajustes › General › *Vincular
+  cuenta*; GitHub pide autorizarlo en su navegador); macOS preguntará por el llavero tras cada reinstalación (*Permitir siempre*).
+  Lo que falta del traslado gráfico y qué se hace de ello (decisión del 7/12/2026): `APP.md` §10.
   Primera instalación (6/12/2026): un fichero de unas herramientas de Apple de 2023 chocaba con las actuales (apartado) y el script
   no pasaba el SDK al compilador (corregido; `APP.md` §4). El usuario reinstaló además las herramientas, limpias (Swift 6.3.3,
   SDK 26.5). Pendiente: comprobar en el registro que la app sale a la primera con el SDK 26.5. En el planteamiento (documento «Aplicación propia para la oposición

@@ -353,9 +353,14 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   las herramientas del Mac: grabar (el oral, el examen y las clases, con el micrófono, como en el Cante), transcribir (whisper),
   corregir solo (LanguageTool y el modelo local), la voz neuronal (Piper) y crear o eliminar perfiles y clases. Cuando la app guarde:
   las sesiones, los textos, las clases, las anotaciones, Mi diccionario, los verbos, los escritos y los Ajustes.
-- GitHub y el historial: registrar la app en GitHub (paso del usuario: *OAuth App* con *Enable Device Flow*; Claude pone su *Client
-  ID* en `main/config/github.json`), reinstalar la 0.5 y vincular la cuenta (§15). Cuando la app guarde: recuperar una versión (o un
-  trozo) desde el historial, y la sincronización y los conflictos hechos en código nativo.
+- GitHub (cerrado el 7/12/2026): app «TCEE» registrada en GitHub, *Client ID* en `main/config/github.json` y la 0.5 instalada
+  (compiló a la primera). Lo único que queda es del usuario: *Vincular cuenta* en Ajustes › General (GitHub pide autorizarlo en su
+  navegador). Cuando la app guarde: recuperar una versión (o un trozo) desde el historial, y la sincronización y los conflictos
+  hechos en código nativo.
+- **Qué se hace del inventario** (decisión del usuario, 7/12/2026): sí, los atajos de escritura, lo que falta de Calendario, Cante e
+  Idiomas, y la pantalla Test; por ahora no, *Revisar* y compilar (primero quiere trabajar unos días y ver si hacen falta; compilar
+  solo importa al final) ni las acciones del panel (con la libertad de la interfaz nueva hay que repensarlas). Los ajustes de la
+  forma de trabajar con agentes irán en Ajustes › General, pero no se tocan hasta repensar de cero ese entorno.
 - **Lo que falta del traslado gráfico** (inventario del 7/12/2026, a petición del usuario; sin Relaciones, que va aparte):
   - Pantalla **Test** entera (`TEST.md`): el banco, responder, los fallos por tema y repasarlos.
   - Editor: **Revisar** (LaTeX y PDF lado a lado y sincronizados por SyncTeX, PDF fijo hasta *Actualizar*: `REVISAR.md`; hoy solo
@@ -659,7 +664,9 @@ forma nativa, como Overleaf o VS Code?»): la app se vincula a GitHub por su cue
 usuario lo pega, pulsa *Continue* y *Authorize* (antes, *Grant* junto a OposicionTCEE si la organización restringe las apps). La app
 no ve la contraseña ni guarda un secreto (una app de escritorio no puede guardarlo: por eso este flujo y no el de redirección).
 - **Registro** (una vez, paso del usuario): una *OAuth App* «TCEE» en github.com/settings/developers con *Enable Device Flow*; su
-  *Client ID* (público) va en `main/config/github.json` (`{"clientId": "…"}`), que la envoltura lee cada vez. Sin él, General dice
+  *Client ID* (público) va en `main/config/github.json` (`{"clientId": "…"}`), que la envoltura lee cada vez. Registrada el
+  7/12/2026: `Ov23li7rywfjBtVItMow`. Desde la nube no se puede probar el código (el proxy no deja hablar con github.com/login): la
+  primera comprobación es *Vincular cuenta* en el Mac. Sin él, General dice
   que falta ese paso y la app sigue con lo que tenga el Mac. Permiso que se pide: `repo` (los repositorios privados).
 - **Envoltura** (clase `CuentaGitHub`): `githubCuenta` → `{configurado, clientId, vinculada, login, nombre, avatar, caducada, flujo,
   flujoError, codigo?, url?}` (`flujo`: ninguno, esperando, hecho, denegado, caducado o error); `githubVincular` (pide el código a
