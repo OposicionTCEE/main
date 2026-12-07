@@ -1,5 +1,5 @@
 {
- "generado": "2026-11-05",
+ "generado": "2026-12-07",
  "metodo": "Informes escritos por Claude leyendo los desarrollos de cada modelo en cada tema; los posibles errores fueron revisados por un segundo análisis independiente (ver RELACIONES.md). Cada tema guarda la huella de su desarrollo para avisar cuando cambia.",
  "modelos": {
   "Burbujas racionales": {
@@ -1762,12 +1762,23 @@
   "Equilibrio general walrasiano / Arrow-Debreu": {
    "familia": "Equilibrio general walrasiano / Arrow-Debreu",
    "prioridad": "media",
-   "motivo_prioridad": "Solo dos temas lo desarrollan y no se contradicen en el fondo, pero la profundidad es muy desigual (3.A.16 da una versión de equilibrio parcial con un único precio y sin la ecuación de ajuste; 3.A.21 da el sistema completo) y la notación del exceso de demanda y de la velocidad de ajuste no coincide. Además 3.A.21 contiene algunas erratas formales que conviene corregir antes del examen.",
-   "enfoque_comun": "Ambos temas presentan el equilibrio walrasiano a través de la función de exceso de demanda y del proceso de tâtonnement dirigido por un subastador ficticio: los precios suben con exceso de demanda y bajan con exceso de oferta, y el equilibrio es estable si el precio converge al de vaciado. Ambos subrayan que el tâtonnement es un proceso virtual sin comercio fuera del equilibrio.",
+   "motivo_prioridad": "La verificación independiente rebajó a dudosa la contradicción histórica sobre el subastador: la frase del 3.A.21 se refiere al tanteo como proceso ficticio, no a la paternidad de la figura. Queda un retoque de redacción y tres divergencias de notación, una de ellas interna al 3.A.16.",
+   "enfoque_comun": "Ambos tratan el equilibrio como el vector de precios que hace compatibles los planes individualmente óptimos, lo formalizan con la función de exceso de demanda y estudian el ajuste con la ecuación diferencial del tanteo, cuya estabilidad depende del signo de la pendiente del exceso de demanda en el equilibrio. Los dos señalan además la misma debilidad: el tanteo ocurre en tiempo lógico y necesita un agente que no maximiza nada. La división del trabajo es limpia: el 3.A.16 resuelve el caso escalar de un solo mercado y el 3.A.21 el caso vectorial de la economía entera, al que el 3.A.16 remite expresamente.",
    "divergencias": [
     {
-     "aspecto": "profundidad",
-     "descripcion": "3.A.16 usa el subastador walrasiano en un único mercado (equilibrio parcial) con z(p_x)=x(p_x)-Q(p_x) y la condición lím p_x=p_x^*, sin escribir la ecuación dinámica de ajuste; 3.A.21 desarrolla la economía completa (L bienes, I consumidores, J empresas), la FED individual y agregada, sus propiedades, la ley de WALRAS, el tâtonnement de SAMUELSON (1947) y la extensión con incertidumbre (ARROW-DEBREU, RADNER).",
+     "aspecto": "implicaciones",
+     "descripcion": "Posible error: el 3.A.21 cierra su nota al tanteo diciendo que el de «subastador walrasiano» es «de hecho el significado original que se le dio». Leída en su contexto —una traducción de MAS-COLELL, WHINSTON y GREEN (1995, §17.H)— la frase atribuye ese significado original al TANTEO como proceso tentativo en tiempo ficticio, no a la figura del subastador, de modo que no afirma estrictamente lo contrario que el 3.A.16. Pero la redacción invita a leerlo así, y en esa lectura choca con lo que el 3.A.16 documenta con el pasaje de los Éléments, donde WALRAS escribe «supposons qu'on y crie», en forma impersonal, y describe una determinación «sans calcul». Conviene devolver a la etiqueta el sentido de tanteo del original y decir que el subastador es una personificación posterior. Es un ajuste de redacción, no de fondo.",
+     "temas": [
+      "3.A.21"
+     ],
+     "error": true,
+     "verificacion": "dudoso",
+     "linea": 1115,
+     "nota_verificacion": "La frase está en una nota al pie que traduce a MAS-COLELL, WHINSTON y GREEN (1995) §17.H y atribuye el significado original al tâtonnement como proceso ficticio de prueba y error, usando subastador walrasiano solo como nombre del agente de mercado abstracto; no afirma que WALRAS creara la figura, aunque los dos puntos lo insinúan y ahí roza lo documentado en el 3.A.16. Error de redacción menor, no de fondo: basta devolver a la etiqueta el sentido de tanteo del original."
+    },
+    {
+     "aspecto": "notacion",
+     "descripcion": "La velocidad de ajuste es $k$ en el 3.A.16 y $c_\\ell$ en el 3.A.21. El 3.A.16 no puede ceder la letra $c$, que allí es el coste medio mínimo y la ordenada de la oferta lineal, de modo que la letra común debería ser $k$ (o $k_\\ell$ en el caso vectorial), sin valor propio en ninguno de los dos temas.",
      "temas": [
       "3.A.16",
       "3.A.21"
@@ -1775,7 +1786,14 @@
     },
     {
      "aspecto": "notacion",
-     "descripcion": "En 3.A.16 el exceso de demanda es z(p_x)=x(p_x)−Q(p_x) (demanda menos oferta del mercado) y la velocidad de ajuste se llama k (sin escribir la ecuación); en 3.A.21 el exceso de demanda es z_i(p)=x_i(p,p·ω_i)−ω_i agregado y la velocidad es c_ℓ en dp_ℓ/dt=c_ℓ z_ℓ(p).",
+     "descripcion": "La letra $z$ designa el exceso de demanda en los dos temas —escalar, $z(p_x)$, en el 3.A.16; vectorial, $z(\\mathbf p)\\in\\mathbb R^L$, en el 3.A.21—, lo que es coherente. Pero el 3.A.16 reutiliza $z_j$ en el problema del planificador (anexo III.3) para los recursos que consume la empresa $j$, de modo que $z_i$ y $z_j$ significan cosas distintas en los dos temas. Conviene cambiar la letra del planificador en el 3.A.16.",
+     "temas": [
+      "3.A.16"
+     ]
+    },
+    {
+     "aspecto": "supuestos",
+     "descripcion": "El 3.A.16 obtiene la estabilidad local como resultado casi automático ($z'=x'-Q'<0$ con demanda decreciente y oferta no decreciente) y localiza la inestabilidad en la oferta decreciente de pendiente mayor que la demanda. El 3.A.21 necesita condiciones fuertes (regularidad, axioma débil o sustituibilidad bruta) porque en equilibrio general los efectos riqueza pueden invertir el signo. No es una divergencia a corregir, sino el precio del aislamiento: conviene que cada tema lo diga, porque el contraste es la mejor justificación del equilibrio parcial.",
      "temas": [
       "3.A.16",
       "3.A.21"
@@ -1783,105 +1801,95 @@
     },
     {
      "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.21 (epígrafes 2.1.2.1 y anexo A2) las cinco propiedades de la FED agregada se numeran (1),(2),(1),(1),(1), aunque el texto luego remite a 'la propiedad (v)'; además la ley de WALRAS usa \\tilde z en 2.1.2.2 y \\hat z en el anexo para el mismo vector.",
+     "descripcion": "El 3.A.21 rotula como «Ley de WALRAS» el corolario de que basta comprobar el vaciado de $L-1$ mercados, cuando la ley es la identidad $\\mathbf p\\cdot z(\\mathbf p)=0$ que figura como propiedad (iii) de su propia lista. Es una conflación frecuente en los manuales, pero el enunciado y su corolario conviene separarlos. El 3.A.16 no enuncia la ley, al trabajar con un solo mercado, de modo que no hay choque.",
      "temas": [
-      "3.A.21"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 818,
-     "nota_verificacion": "Las cinco propiedades de la FED se numeran (1),(2),(1),(1),(1) (y otra vez en el anexo, l. 1429), pero luego se cita 'la propiedad (v)'. La ley de WALRAS usa \\tilde z en l. 815 y \\hat z en el anexo (l. 1446) para el mismo vector."
-    },
-    {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.21 (3.1.1.1, condiciones de RADNER) la anotación dice 'la contingencia ya se ha resuelto en t=0' para los mercados spot, cuando la incertidumbre se resuelve en t=1; y en el anexo A3 el problema del consumidor maximiza sobre (x_{1i},…,x_{Si}) dos veces, cuando la segunda variable debería ser (z_{1i},…,z_{Si})∈ℝ^S.",
-     "temas": [
-      "3.A.21"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 1536,
-     "nota_verificacion": "La anotación de la l.1097 dice 'OJO, la contingencia ya se ha resuelto en t=0' para los mercados spot de t=1, cuando el estado se revela en t=1. En el anexo (l.1496-1497) se maximiza sobre (x_{1i},…,x_{Si})∈R^{LS}_+ y de nuevo (x_{1i},…,x_{Si})∈R^S, cuando la segunda debería ser (z_{1i},…,z_{Si}) como en la l.1110."
-    },
-    {
-     "aspecto": "supuestos",
-     "descripcion": "3.A.16 formula la regla de estabilidad como 'exceso de oferta negativo → precios bajan' (expresión ambigua: el exceso de oferta es un exceso de demanda negativo); 3.A.21 lo plantea con sign(dp_ℓ/dt)=sign(z_ℓ) y añade las condiciones suficientes de estabilidad global (sustitución bruta / axioma débil agregado).",
-     "temas": [
-      "3.A.16",
       "3.A.21"
      ]
     }
    ],
-   "propuesta": "Tomar 3.A.21 como referencia para la notación: exceso de demanda z(p) y regla de ajuste dp_ℓ/dt=c_ℓ z_ℓ(p), c_ℓ>0. En 3.A.16 basta con escribir explícitamente la ecuación dinámica de un mercado, dp_x/dt=k·z(p_x) con k>0, corregir 'exceso de oferta negativo' por 'exceso de oferta (z<0)' y remitir a 3.A.21 para el caso de L mercados y la ley de WALRAS. En 3.A.21 renumerar las propiedades (i)-(v) de la FED, unificar \\tilde z/\\hat z, corregir 't=0' por 't=1' en la nota sobre los mercados spot de RADNER y la variable duplicada del problema del consumidor del anexo A3.",
+   "propuesta": "Tomar el 3.A.16 como referencia en el punto histórico: su afirmación sobre el subastador está respaldada por la cita original y el 3.A.21 debería corregir la frase, pasando a decir que la figura es una lectura posterior que ocupa el hueco del supuesto de precio-aceptación. En lo analítico la referencia es el 3.A.21, que da el caso general; el 3.A.16 ya remite a él para SCARF (1960) y la no convergencia. Unificar la velocidad de ajuste en $k$ y liberar $z_j$ en el planificador del 3.A.16. Mantener deliberadamente la diferencia de condiciones de estabilidad, explicándola en los dos temas como consecuencia del aislamiento parcial frente a los efectos riqueza del equilibrio general.",
    "referencia": "3.A.21",
    "temas": {
     "3.A.16": {
-     "epigrafe": "3.1.2.1 Tâtionnement: Subastador walrasiano",
-     "papel": "Usa el subastador walrasiano como mecanismo de ajuste vía precios para analizar la estabilidad del equilibrio parcial competitivo.",
-     "contexto": "Dentro del análisis de dinámicas de ajuste y estabilidad del equilibrio en competencia perfecta, junto a otros mecanismos (ajuste marshalliano, telaraña).",
+     "epigrafe": "II.10 El ajuste por precios: ¿llega el mercado al equilibrio?",
+     "papel": "Usa el tanteo walrasiano como uno de los dos criterios de ajuste cuyo contraste organiza el bloque de estabilidad.",
+     "contexto": "Anexo II del tema de referencia del bloque «Análisis de mercados», en un solo mercado con utilidad cuasilineal. El tanteo se presenta junto al ajuste marshalliano por cantidades para mostrar que pueden discrepar.",
      "supuestos": [
-      "Existe un subastador ficticio que canta los precios en términos de numerario",
-      "No hay transacciones fuera del equilibrio (WALRAS, 4ª edición de los Éléments)",
-      "El precio sube con exceso de demanda y baja con exceso de oferta"
+      "Un solo mercado aislado; el resto de precios dados",
+      "Precio-aceptación de todos los agentes",
+      "No se cierra ninguna operación a precios falsos (tiempo lógico)",
+      "Velocidad de ajuste proporcional al desajuste, $k>0$ constante",
+      "Demanda decreciente; oferta no decreciente en el caso ordinario"
      ],
      "ecuaciones": [
       {
-       "tex": "z(p_x)=x(p_x)-Q(p_x)",
-       "que": "Exceso de demanda del mercado del bien x"
+       "tex": "\\dot p_x = k\\, z(p_x), \\qquad k>0",
+       "que": "Regla del tanteo: el precio sube con exceso de demanda y baja con exceso de oferta"
       },
       {
-       "tex": "\\lim_{t\\to\\infty}p_x=p_x^*",
-       "que": "Condición de estabilidad del equilibrio"
+       "tex": "z(p_x) \\simeq z'(p_x^{*})\\,(p_x-p_x^{*})",
+       "que": "Linealización del exceso de demanda en torno al equilibrio"
+      },
+      {
+       "tex": "u(t) = u(0)\\,e^{\\,k\\,z'(p_x^{*})\\,t}",
+       "que": "Trayectoria de la desviación $u\\equiv p_x-p_x^{*}$"
+      },
+      {
+       "tex": "z'(p_x^{*}) < 0",
+       "que": "Condición de estabilidad local, que con $z'=x'-Q'$ se cumple automáticamente en el caso ordinario"
       }
      ],
-     "desarrollo": "Se define el exceso de demanda como diferencia entre demanda y oferta al precio vigente. El subastador ajusta el precio en la dirección del exceso de demanda, con una velocidad k, sin que haya intercambio hasta el vaciado. El equilibrio es estable si el precio converge a p_x^*; se distingue estabilidad local y global.",
+     "desarrollo": "Escribe la regla de ajuste en tiempo continuo, lineariza el exceso de demanda por TAYLOR usando $z(p_x^{*})=0$, resuelve la ecuación diferencial lineal resultante y lee la estabilidad en el signo del exponente. Demuestra después que con varios equilibrios estos se alternan necesariamente entre estables e inestables, porque entre dos cortes consecutivos $z$ conserva el signo, y concluye que los inestables no se observan y actúan como frontera entre cuencas de atracción. Cierra con el principio de correspondencia de SAMUELSON (1947), señalando que la misma desigualdad sirve para la unicidad, la estática comparativa y la estabilidad.",
      "implicaciones": [
-      "El ajuste walrasiano es vía precios y converge al equilibrio cuando la demanda tiene pendiente negativa y la oferta positiva",
-      "El tâtonnement es un proceso en tiempo lógico, sin pretensión realista"
+      "El equilibrio competitivo ordinario es localmente estable sin supuestos adicionales",
+      "La teoría no determina $k$, de modo que no dice si el desequilibrio dura horas o años, y de esa magnitud depende la discusión entre macroeconomía clásica y keynesiana",
+      "Con equilibrios múltiples la historia importa: una perturbación cerca de la frontera cambia permanentemente el equilibrio",
+      "El subastador no resuelve la paradoja de la precio-aceptación: la hace visible"
      ],
-     "huella": "11x2vh5",
+     "huella": "1uujurr",
      "epigrafes_analizados": [
-      "3.1.2.1 Tâtionnement: Subastador walrasiano"
+      "I.3.3 Dos aparatos para un mismo concepto: WALRAS y MARSHALL",
+      "I.3.5 La formalización: de HICKS a ARROW y DEBREU",
+      "II.10.2 El tâtonnement: ¿quién canta los precios?",
+      "II.10.3 La estabilidad local: ¿converge el precio si parte cerca?",
+      "II.10.4 La estabilidad global: ¿y si parte lejos?",
+      "II.10.5 El principio de correspondencia: ¿por qué reaparece la misma desigualdad?"
      ]
     },
     "3.A.21": {
-     "epigrafe": "2.1 Desarrollo formal (y anexo A2 Teoría del Equilibrio General (producción): ARROW-DEBREU)",
-     "papel": "Es el tema central del modelo: define el equilibrio general competitivo, sus propiedades positivas (existencia, unicidad, estabilidad) y normativas, y lo extiende a incertidumbre (ARROW-DEBREU, RADNER).",
-     "contexto": "Se presenta primero una economía de intercambio puro y, en anexo, la economía con producción de ARROW-DEBREU; después se introduce la incertidumbre con mercados contingentes y comercio secuencial.",
+     "epigrafe": "2.2.3.1 Tâtonnement en precios: General y reforzado",
+     "papel": "Estudia la estabilidad del equilibrio general competitivo como propiedad positiva del modelo, tras establecer su existencia y unicidad.",
+     "contexto": "Economía de intercambio con $L$ bienes formalizada mediante la función de exceso de demanda agregada, extensible a producción (ARROW-DEBREU).",
      "supuestos": [
-      "Preferencias racionales, localmente insaciables y estrictamente monótonas",
-      "Conjuntos de producción cerrados y estrictamente convexos; participaciones θ_ij con Σ_i θ_ij=1",
-      "Agentes precio-aceptantes; un precio para cada bien; sin restricciones informativas",
-      "Con incertidumbre: mercados contingentes completos e información simétrica (RADNER: expectativas autocumplidas)"
+      "$L$ bienes, $I$ consumidores, $J$ productores",
+      "Preferencias racionales, transitivas y estrictamente monótonas, de donde $\\mathbf p\\gg 0$ y $z(\\mathbf p)=0$",
+      "Exceso de demanda continuo, homogéneo de grado cero y acotado inferiormente",
+      "Para la convergencia global: equilibrio regular y axioma débil o sustituibilidad bruta"
      ],
      "ecuaciones": [
       {
-       "tex": "z_i(\\mathbf p)\\equiv x_i(\\mathbf p,\\mathbf p\\cdot\\omega_i)-\\omega_i,\\qquad z(\\mathbf p)\\equiv\\sum_i z_i(\\mathbf p)",
-       "que": "Función de exceso de demanda individual y agregada"
+       "tex": "z_i(\\mathbf p) \\equiv x_i(\\mathbf p, \\mathbf p\\cdot\\omega_i) - \\omega_i",
+       "que": "Exceso de demanda individual: lo que desea menos su dotación"
       },
       {
-       "tex": "\\mathbf p\\cdot z(\\mathbf p)=0\\;\\Rightarrow\\;\\mathbf p^*\\gg0 \\text{ es EGC}\\iff z_1(\\mathbf p^*)=\\cdots=z_{L-1}(\\mathbf p^*)=0",
-       "que": "Ley de WALRAS"
+       "tex": "\\mathbf p\\cdot z(\\mathbf p) = 0 \\quad \\forall \\mathbf p",
+       "que": "Ley de WALRAS propiamente dicha"
       },
       {
-       "tex": "\\frac{dp_\\ell}{dt}=c_\\ell\\, z_\\ell(\\mathbf p),\\quad c_\\ell>0",
-       "que": "Tâtonnement de SAMUELSON (1947)"
+       "tex": "\\frac{dp_\\ell}{dt} = c_\\ell\\, z_\\ell(\\mathbf p), \\qquad c_\\ell>0 \\quad \\forall \\ell",
+       "que": "Tanteo en precios en la versión diferencial de SAMUELSON (1947)"
       },
       {
-       "tex": "\\begin{cases}\\mathbf p\\cdot y_j\\le\\mathbf p\\cdot y_j^* & \\forall y_j\\in Y_j\\\\ x_i^* \\text{ máx. en } \\{x_i:\\mathbf p\\cdot x_i\\le\\mathbf p\\cdot\\omega_i+\\sum_j\\theta_{ij}\\mathbf p\\cdot y_j^*\\}\\\\ \\sum_i x_i^*=\\sum_i\\omega_i+\\sum_j y_j^*\\end{cases}",
-       "que": "Definición del equilibrio de ARROW-DEBREU con producción"
-      },
-      {
-       "tex": "\\max U_i(\\mathbf x_{1i},\\ldots,\\mathbf x_{Si})\\;\\text{s.a.}\\;\\sum_s q_s z_{si}\\le0,\\;\\; \\mathbf p_s\\cdot\\mathbf x_{si}\\le\\mathbf p_s\\cdot\\omega_{si}+p_{1s}z_{si}\\;\\forall s",
-       "que": "Problema del consumidor en el equilibrio de RADNER"
+       "tex": "\\lim_{t\\to\\infty}\\mathbf p(t) = \\mathbf p^{*} \\quad \\forall \\mathbf p(0)",
+       "que": "Convergencia global bajo regularidad y sustituibilidad bruta"
       }
      ],
-     "desarrollo": "Se define el equilibrio como un vector de precios con z(p)≤0 (z(p)=0 con preferencias estrictamente monótonas) y se enumeran las propiedades de la FED (continuidad, homogeneidad de grado 0, ley de WALRAS, cota inferior, comportamiento en la frontera). La ley de WALRAS reduce el sistema a L−1 mercados y determina solo precios relativos. La estabilidad se estudia con el tâtonnement de SAMUELSON, garantizada globalmente bajo sustitución bruta. Con incertidumbre, los bienes contingentes reproducen el equilibrio y RADNER muestra que basta comercio contingente en un bien (S mercados) más mercados spot y expectativas racionales; con activos, se requiere rango de la matriz de rendimientos igual a S.",
+     "desarrollo": "Define el exceso de demanda individual y agregado, deriva de la monotonía estricta que el equilibrio exige precios estrictamente positivos y vaciado exacto, y enuncia las cinco propiedades de la función agregada. Separa estabilidad local y global y presenta la versión diferencial del tanteo, concluyendo que la convergencia global requiere condiciones fuertes porque los efectos riqueza y la falta de sustituibilidad pueden invertir los efectos intuitivos.",
      "implicaciones": [
-      "Los mercados son interdependientes: si L−1 vacían, el último también",
-      "Solo se determinan precios relativos (homogeneidad de grado cero)",
-      "La estabilidad global exige condiciones fuertes (sustitución bruta); efectos riqueza pueden impedirla",
-      "Con mercados completos el equilibrio asigna eficientemente el riesgo; RADNER reduce los mercados necesarios de LS a S a costa de exigir previsión correcta de precios spot"
+      "Basta comprobar el vaciado de $L-1$ mercados: el último se sigue",
+      "El modelo determina precios relativos, no absolutos",
+      "La intuición de oferta y demanda no se generaliza sin condiciones fuertes",
+      "El tiempo del tanteo no puede ser real, porque un vector de desequilibrio no es compatible con la factibilidad"
      ],
      "huella": "1oexm9n",
      "epigrafes_analizados": [
@@ -1892,11 +1900,12 @@
       "3.1.1 Información simétrica: Mercado de activos",
       "3.1.1.1 Equilibrio de RADNER",
       "3.1.1.2 Desarrollo formal",
-      "A2 Teoría del Equilibrio General (producción): ARROW-DEBREU",
-      "A3 Teoría del Equilibrio General: Modelo de comercio secuancial (RADNER)"
+      "II Teoría del Equilibrio General (producción): ARROW-DEBREU",
+      "III Teoría del Equilibrio General: Modelo de comercio secuancial (RADNER)"
      ]
     }
-   }
+   },
+   "fecha": "2026-12-06"
   },
   "Equivalencia ricardiana": {
    "familia": "Equivalencia ricardiana",
@@ -2387,140 +2396,224 @@
   "Imposición / tarificación óptima de Ramsey": {
    "familia": "Imposición / tarificación óptima de Ramsey",
    "prioridad": "alta",
-   "motivo_prioridad": "Los dos temas se contradicen en la dirección del resultado: 3.A.20 dice que la carga se reduce a los bienes de demanda menos elástica y 4.B.11 escribe la regla de la elasticidad inversa con el cociente invertido (t_x/t_y = η_x/η_y), aunque su texto la explica bien. Es justo el resultado que se pide en el examen.",
-   "enfoque_comun": "Ambos temas plantean un problema de segundo óptimo: recaudar un ingreso dado (cubrir un coste fijo o financiar el gasto) con precios o impuestos distorsionantes y sin impuestos de suma fija, minimizando la pérdida de eficiencia. Los dos llegan a que el margen o el impuesto debe ser inversamente proporcional a la elasticidad de la demanda, y ambos señalan la equivalencia entre la tarifa de usuario de un monopolio natural y el impuesto óptimo.",
+   "motivo_prioridad": "El 3.A.20 enuncia en palabras lo contrario de lo que acaba de derivar en su propia fórmula —dice que la carga se reduce sobre lo rígido y se aumenta sobre lo elástico, cuando el margen que obtiene es inversamente proporcional a la elasticidad—, y su resultado está escrito sin valor absoluto, de modo que el margen sale negativo. Son los dos errores que más se castigan en un tema de imposición óptima.",
+   "enfoque_comun": "Los cuatro temas aplican el mismo principio: cuando hay que recaudar una cantidad dada con instrumentos que distorsionan, el óptimo iguala el coste marginal de recaudar la última unidad entre todos ellos, y el multiplicador de la restricción mide ese coste común. De ahí sale, con oferta perfectamente elástica y demandas independientes, la regla de la elasticidad inversa, cuya lectura general es que todos los mercados gravados reduzcan su cantidad en la misma proporción. El 3.A.16 enuncia el principio, el 4.B.11 lo desarrolla como imposición óptima sobre bienes, el 3.A.20 lo aplica a precios regulados que deben cubrir un coste fijo y el 3.B.16 al reparto entre impuestos ordinarios e impuesto inflacionista.",
    "divergencias": [
     {
      "aspecto": "implicaciones",
-     "descripcion": "Posible error: 3.A.20 concluye que los precios RAMSEY-BOITEUX reparten la carga 'reduciéndola sobre aquellos que tienen una elasticidad menor y aumentándola sobre aquellos que tienen una elasticidad mayor', lo contrario de su propia fórmula (p_i−c_i)/p_i = R/ε_i y de la regla de la elasticidad inversa de 4.B.11. En el ejemplo AC Transit/BART también dice que se suben los precios 'en la misma proporción', cuando lo que se iguala es la reducción proporcional de las cantidades.",
-     "temas": [
-      "3.A.20",
-      "4.B.11"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 815,
-     "nota_verificacion": "3.A.20 l.815 dice que Ramsey-Boiteux reduce la carga sobre los de elasticidad menor y la aumenta sobre los de mayor, lo contrario de su fórmula (p−c)/p=R/ε. En l.818 dice subir precios 'en la misma proporción', cuando lo que se iguala es la reducción proporcional de las cantidades."
-    },
-    {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 4.B.11 la regla de la elasticidad inversa aparece recuadrada como t_x/t_y = η_x/η_y; de t_xη_x = t_yη_y se obtiene t_x/t_y = η_y/η_x. Además, en la derivación del exceso de gravamen marginal, la segunda 'Regla de óptimo impositivo (X)' debería ser (Y), la aproximación se justifica con 'u_x ≫ 1' y '1/Δx = u_x/ΔX' es confusa.",
-     "temas": [
-      "4.B.11"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 790,
-     "nota_verificacion": "4.B.11 l.768 recuadra t_x/t_y=η_x/η_y, pero de t_xη_x=t_yη_y sale t_x/t_y=η_y/η_x (además 'dividiendo por t_y n η_x' es errata). En l.736 la regla de Y se rotula '(X)', en l.727 se justifica con 'u_x≫1' y l.714 escribe 1/Δx=u_x/Δx, confuso."
-    },
-    {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.20 la CPO se escribe −q_i + λ[q_i + (p_i−c_i)dq_i/dp_i] = 0, que corresponde a un objetivo de excedente del consumidor más beneficios, mientras que W se define como excedente bruto menos costes (su derivada es (p_i−c_i)dq_i/dp_i). La elasticidad aparece como ε_{p_i,x_i} y ε_{x_i,p_i} en la misma línea, y en la discusión se usa μ en lugar del número de RAMSEY R.",
+     "descripcion": "Posible error: el 3.A.20 escribe, justo después de derivar $\\frac{p_i-c_i}{p_i}=\\frac{R}{\\varepsilon_i}$, que la tarificación RAMSEY-BOITEUX reparte el coste fijo «reduciendo la carga sobre aquellos que tienen una elasticidad menor y aumentándola sobre aquellos que tienen una elasticidad mayor». Su propia fórmula dice lo contrario: el margen es inversamente proporcional a la elasticidad, de modo que la carga se concentra en los bienes de demanda RÍGIDA. El texto verbal contradice la ecuación que lo precede.",
      "temas": [
       "3.A.20"
      ],
      "error": true,
      "verificacion": "confirmado",
-     "linea": 833,
-     "nota_verificacion": "3.A.20: W (l.797) es excedente bruto menos costes, cuya derivada es (p_i−c_i)dq_i/dp_i, pero la CPO de l.804 tiene −q_i, propia de excedente neto del consumidor (más beneficios); además de esa CPO no se obtiene λ/(1+λ). En l.805 aparecen ε_{p_i,x_i} y ε_{x_i,p_i} a la vez y en l.808 se usa μ en vez de R."
+     "linea": 971,
+     "nota_verificacion": "La frase invierte el resultado: con $(p_i-c_i)/p_i=R/\\varepsilon_i$ el margen es mayor donde la demanda es más rígida, de modo que la carga del coste fijo sube, no baja, sobre los bienes de elasticidad menor. El propio tema lo dice bien en la línea 998 (la carga recae más en quienes reaccionan menos a los precios), luego se contradice consigo mismo."
     },
     {
-     "aspecto": "enfoque",
-     "descripcion": "3.A.20 usa el enfoque de regulación de un monopolio multiproducto con presupuesto equilibrado (Lagrangiano, mark-ups y número de RAMSEY R = λ/(1+λ)). 4.B.11 usa el enfoque de imposición sobre los bienes de ROSEN-GAYER (trapecios de exceso de gravamen, reducción proporcional igual de las cantidades) y GRUBER (MDWL_i/MR_i = λ), sin el Lagrangiano ni el número de RAMSEY.",
+     "aspecto": "ecuaciones",
+     "descripcion": "Posible error: en el 3.A.20 el resultado $\\frac{p_i-c_i}{p_i}=\\frac{1}{\\varepsilon_{p_i,x_i}}\\cdot\\frac{\\lambda}{1+\\lambda}$ usa la elasticidad con el signo que su propia definición le da, $\\varepsilon=\\frac{dq_i}{dp_i}\\frac{p_i}{q_i}<0$, de modo que el miembro derecho es negativo y el margen del izquierdo positivo. Falta el valor absoluto o el signo menos. El 3.A.16 escribe $\\lvert\\varepsilon_D\\rvert$ en todas las fórmulas de este grupo precisamente por esto.",
      "temas": [
-      "3.A.20",
+      "3.A.20"
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 961,
+     "nota_verificacion": "La elasticidad se define en la misma línea sin signo menos ni valor absoluto, $\\varepsilon=(\\mathrm dq_i/\\mathrm dp_i)(p_i/q_i)<0$, así que $R/\\varepsilon_i$ con $R=\\lambda/(1+\\lambda)>0$ da margen negativo; la CPO del propio problema conduce a $1/\\lvert\\varepsilon_i\\rvert$. No es convención del tema: en la línea 840 escribe el índice de LERNER con $\\lvert\\varepsilon_{p,x}\\rvert$, y el defecto se arrastra a las líneas 962 y 1097."
+    },
+    {
+     "aspecto": "notacion",
+     "descripcion": "Posible error: el 3.A.20 define el número de RAMSEY como $R=\\lambda/(1+\\lambda)$ y a renglón seguido escribe la condición de contorno con otra letra, «$F\\gg 0\\Rightarrow\\mu\\gg 0$», cuando el multiplicador de su problema es $\\lambda$ y $\\mu$ no se define en ningún sitio. Además la elasticidad aparece subindicada de dos formas en el mismo bloque, $\\varepsilon_{p_i,x_i}$ en los resultados y $\\varepsilon_{x_i,p_i}$ en la definición.",
+     "temas": [
+      "3.A.20"
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 964,
+     "nota_verificacion": "El multiplicador del lagrangiano es $\\lambda$ y $\\mu$ no aparece en ningún otro sitio del tema, de modo que la condición de contorno $F\\gg0\\Rightarrow\\mu\\gg0$ queda escrita con una letra sin definir (debe ser $\\lambda$, o $R$). En la línea 961 convive además $\\varepsilon_{p_i,x_i}$ en los resultados con $\\varepsilon_{x_i,p_i}$ en la definición, y el primer orden de subíndices es justo el de la elasticidad inversa."
+    },
+    {
+     "aspecto": "ecuaciones",
+     "descripcion": "Posible error: en la derivación del exceso de gravamen marginal del 4.B.11, el paso que iguala las dos medidas de la pendiente está escrito $\\frac{1}{\\Delta x}=\\frac{u_x}{\\Delta x}$, igualdad que solo se cumple si $u_x=1$. El denominador del segundo miembro debe ser la pérdida, no la cantidad: $\\frac{1}{\\Delta x}=\\frac{u_x}{\\Delta X}$, de donde $\\Delta X=u_x\\,\\Delta x$, que es lo que el resto de la derivación usa. Es una errata de un solo carácter que deja el paso sin sentido tal como está impreso.",
+     "temas": [
       "4.B.11"
-     ]
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 830,
+     "nota_verificacion": "En el .tex está escrito $\\frac{1}{\\Delta x}=\\frac{u_x}{\\Delta x}$, con el mismo denominador en los dos miembros, igualdad imposible salvo $u_x=1$; midiendo la pendiente de $D_x$ sobre el tramo del impuesto entero el denominador es $\\Delta X$. La propia derivación lo delata: de ahí sale $\\Delta x\\,u_x=\\Delta X$ y más abajo (línea 846) usa $\\Delta x=\\Delta X/u_x$."
     },
     {
      "aspecto": "supuestos",
-     "descripcion": "4.B.11 hace explícitos los supuestos de demandas compensadas, bienes independientes y oferta perfectamente elástica, y explica por qué no se puede gravar el ocio. 3.A.20 no menciona demandas independientes (implícito al usar elasticidades propias) ni la distinción compensada/ordinaria, y supone un regulador plenamente informado.",
+     "descripcion": "El 4.B.11 advierte expresamente que la elasticidad de la regla es la COMPENSADA; el 3.A.16 trabaja con la elasticidad ordinaria heredada de la fórmula de HARBERGER y no lo menciona. En su marco es inocuo, porque la cuasilinealidad anula los efectos renta y las dos elasticidades coinciden, pero conviene que el 3.A.16 lo diga en una línea para que la regla sea trasladable fuera de ese marco.",
      "temas": [
+      "3.A.16"
+     ]
+    },
+    {
+     "aspecto": "notacion",
+     "descripcion": "El tipo impositivo es una cuantía unitaria $t_k$ en el 3.A.16, de modo que su regla es sobre el cociente $t_k/p_k$; en el 4.B.11 es $u_x$ cuando es unitario y $t_x$ cuando se reinterpreta como ad valorem, con el cambio advertido; en el 3.A.20 no hay impuesto sino margen $(p_i-c_i)/p_i$; y en el 3.B.16 son $\\tau$ y la inflación $\\pi$. Las cuatro versiones son el mismo objeto —la distorsión relativa del precio— y conviene decirlo, porque $t_k/p_k$ del 3.A.16, $t_x$ del 4.B.11 y el margen del 3.A.20 ocupan el mismo lugar en la fórmula.",
+     "temas": [
+      "3.A.16",
       "3.A.20",
+      "3.B.16",
       "4.B.11"
      ]
     },
     {
      "aspecto": "notacion",
-     "descripcion": "La elasticidad es ε en 3.A.20 y η en 4.B.11; el multiplicador λ aparece en ambos, pero en 3.A.20 es el de la restricción de beneficios y en 4.B.11 (GRUBER) el valor del ingreso público. En 4.B.11 hay texto pegado sin formato LaTeX ('MDWLᵢ / MRᵢ = λ', referencias a 'páginas 336–339' y 'Figura 16.2' del manual).",
+     "descripcion": "La letra $R$ designa la recaudación en el 3.A.16 y el NÚMERO DE RAMSEY, $\\lambda/(1+\\lambda)$, en el 3.A.20. Son dos magnitudes sin relación en fórmulas que se parecen mucho, y el riesgo de cruce es alto. Conviene que el 3.A.20 escriba el número de RAMSEY con otra letra o entero.",
      "temas": [
+      "3.A.16",
+      "3.A.20"
+     ]
+    },
+    {
+     "aspecto": "notacion",
+     "descripcion": "La elasticidad se escribe $\\varepsilon_{D,k}$ en el 3.A.16, $\\eta_x$ en el 4.B.11 y $\\varepsilon_{x_i,p_i}$ en el 3.A.20. En el 4.B.11 la letra $\\eta$ choca además con el uso habitual de $\\eta$ para elasticidades de partidas presupuestarias en los temas fiscales (3.A.39).",
+     "temas": [
+      "3.A.16",
       "3.A.20",
       "4.B.11"
      ]
     },
     {
-     "aspecto": "profundidad",
-     "descripcion": "El epígrafe de MIRRLEES (1971) de 4.B.11 no desarrolla RAMSEY sino la imposición óptima de la renta; solo comparte la lógica de igualar pérdida marginal y valor del ingreso (λ). Tiene restos de OCR ('(42)', '(47)' sin ecuación, 'T¡ = r • w¡').",
+     "aspecto": "implicaciones",
+     "descripcion": "El multiplicador $\\lambda$ se lee como COSTE marginal de recaudar un euro en el 3.A.16 y como VALOR de un euro adicional en manos del Estado en el 4.B.11. Es el mismo número, porque la condición de primer orden iguala ambos, pero conviene que los dos temas lo digan así y no dejen dos definiciones sueltas de la misma letra.",
      "temas": [
+      "3.A.16",
       "4.B.11"
      ]
+    },
+    {
+     "aspecto": "profundidad",
+     "descripcion": "Solo el 3.A.16 acota la regla con las tres objeciones que explican por qué ningún sistema fiscal real la aplica: su regresividad, la necesidad de elasticidades cruzadas compensadas con bienes relacionados, y sobre todo CORLETT y HAGUE (1953) —gravar más los complementarios del ocio, que puede invertir la lectura ingenua de la elasticidad inversa— y ATKINSON y STIGLITZ (1976) —con separabilidad y un impuesto sobre la renta bien diseñado, la imposición indirecta diferenciada no añade nada—. Falta en el 4.B.11, que es el tema de la imposición óptima.",
+     "temas": [
+      "3.A.16",
+      "4.B.11"
+     ]
+    },
+    {
+     "aspecto": "enfoque",
+     "descripcion": "El 3.A.16 y el 4.B.11 llegan a la misma condición por caminos distintos: el primero minimiza la suma de triángulos de HARBERGER con un lagrangiano; el segundo compara el trapecio del exceso de gravamen marginal con el rectángulo del ingreso marginal sobre la figura. No es una divergencia a corregir —el camino geométrico es más intuitivo y el analítico más general—, pero conviene que cada tema remita al otro, porque juntos dan la doble lectura que la regla necesita.",
+     "temas": [
+      "3.A.16",
+      "4.B.11"
+     ]
+    },
+    {
+     "aspecto": "ecuaciones",
+     "descripcion": "Posible error: en el 3.A.20 el objetivo del problema es el excedente TOTAL, $\\sum_i\\int_0^{q_i}P_i^{d}(x)\\,dx-\\sum_i c_i q_i$, pero la condición de primer orden que escribe es $-q_i+\\lambda[q_i+(p_i-c_i)q_i']=0$, que es la de maximizar solo el excedente del CONSUMIDOR: el término $-q_i$ es $\\partial CS_i/\\partial p_i$ por la envolvente, mientras que derivar el excedente total da $(p_i-c_i)q_i'$. De la CPO escrita sale un número de RAMSEY $(\\lambda-1)/\\lambda$, no el $\\lambda/(1+\\lambda)$ que el tema obtiene a continuación. El resultado final sí se deduce del objetivo del recuadro —con valor absoluto en la elasticidad—, de modo que lo que hay que rehacer es el paso intermedio.",
+     "temas": [
+      "3.A.20"
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 961,
+     "nota_verificacion": "El objetivo del recuadro (952) es el excedente total, pero la CPO de la 961 es la del excedente del consumidor; de ella saldria (lambda-1)/lambda y no el lambda/(1+lambda) que escribe. Comprobado derivando las dos versiones."
+    },
+    {
+     "aspecto": "implicaciones",
+     "descripcion": "Posible error: el recuadro del ejemplo del 3.A.20 enuncia la condición de RAMSEY como «se deben aumentar los precios a las demandas rígidas y elásticas en la misma proporción» respecto del primer óptimo. La regla iguala la reducción porcentual de las CANTIDADES, no la subida proporcional de los precios; subir todos los precios en igual proporción sobre el coste marginal es la tarificación uniforme, que coincide con RAMSEY solo si las elasticidades son iguales. Es la misma confusión que el 4.B.11 evita expresamente al subrayar que el exceso de gravamen procede de las distorsiones en las cantidades.",
+     "temas": [
+      "3.A.20"
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 975,
+     "nota_verificacion": "El recuadro enuncia RAMSEY como igual subida proporcional de los precios; la regla iguala la reduccion porcentual de las cantidades."
     }
    ],
-   "propuesta": "Tomar 3.A.20 como referencia formal (Lagrangiano y número de RAMSEY), corrigiendo la CPO a (p_i−c_i)dq_i/dp_i + λ[q_i + (p_i−c_i)dq_i/dp_i] = 0 y la frase sobre el reparto de la carga (más margen donde la demanda es menos elástica). En 4.B.11 corregir la regla a t_x/t_y = η_y/η_x y añadir una línea que muestre la equivalencia con la forma de 3.A.20: (p_i−c_i)/p_i = t_i/(1+t_i) = R/ε_i, con R = λ/(1+λ). Unificar el símbolo de la elasticidad (ε, en valor absoluto y compensada) y remitir del uno al otro. Pasar a LaTeX la parte pegada de GRUBER en 4.B.11 o eliminarla.",
-   "referencia": "3.A.20",
+   "propuesta": "Dejar el 4.B.11 como tema de registro de la imposición óptima, pero tomar del 3.A.16 la derivación analítica: el lagrangiano, la condición $\\lvert\\varepsilon_{D,k}\\rvert t_k/p_k=\\lambda$ y la doble lectura —elasticidad inversa como caso particular, igualación de las reducciones proporcionales como enunciado general que sobrevive cuando se relajan los supuestos—. Corregir en el 3.A.20 la frase que invierte su propia fórmula y la del recuadro que iguala subidas de precio en lugar de reducciones de cantidad, rehacer la condición de primer orden para que corresponda al excedente total del enunciado, añadir el valor absoluto a la elasticidad —que falta también en sus líneas 962 y 1097, donde además el subíndice vuelve a cambiar—, sustituir el $\\mu$ huérfano por $\\lambda$ y unificar el subíndice; corregir la errata del denominador en el 4.B.11. Unificar la elasticidad en $\\varepsilon$ con valor absoluto explícito y liberar la letra $R$ en el 3.A.20. Añadir en el 3.A.16 la línea que advierte que la elasticidad es la compensada y que la cuasilinealidad las hace coincidir, y llevar al 4.B.11 las objeciones de CORLETT y HAGUE y de ATKINSON y STIGLITZ. Enunciar en los cuatro temas el principio común con las mismas palabras: en el óptimo, el coste marginal de la última unidad recaudada es el mismo en todos los instrumentos.",
+   "referencia": "3.A.16",
    "temas": {
-    "3.A.20": {
-     "epigrafe": "3.1.1 Precios RAMSEY-BOITEAUX",
-     "papel": "Determina los precios de segundo óptimo que debe fijar un regulador para que un monopolio natural multiproducto cubra su coste fijo.",
-     "contexto": "Regulación del poder de mercado: el precio igual al coste marginal genera pérdidas y no se dispone de transferencias de suma fija.",
+    "3.A.16": {
+     "epigrafe": "III.5.3 La imposición óptima: ¿cómo repartir una recaudación entre varios mercados?",
+     "papel": "Cierra el anexo de bienestar mostrando el aparato competitivo en funcionamiento: la regla de RAMSEY como lo que se deduce del patrón cuando la recaudación es inevitable.",
+     "contexto": "Anexo III del tema de referencia del bloque, inmediatamente después de la fórmula de HARBERGER, de la que se deduce en pocas líneas.",
      "supuestos": [
-      "Regulador plenamente informado",
-      "Precios lineales",
-      "Restricción de presupuesto equilibrado: los márgenes cubren el coste fijo F",
-      "Costes marginales constantes c_i"
+      "$n$ mercados independientes: la demanda de cada bien no depende del precio de los demás",
+      "Oferta perfectamente elástica en todos ellos, el caso de costes constantes del largo plazo",
+      "El consumidor soporta el impuesto íntegro, de modo que el factor de elasticidades se reduce a $\\lvert\\varepsilon_{D,k}\\rvert$",
+      "Cantidades y precios tratados como dados al derivar: aproximación de primer orden coherente con HARBERGER",
+      "Sin ponderaciones distributivas: eficiencia pura"
      ],
      "ecuaciones": [
       {
-       "tex": "\\max W=\\sum_i\\int_0^{q_i(p_i)}P_i^d(x)\\,dx-\\sum_i c_iq_i\\quad\\text{s.a.}\\quad\\sum_i(p_i-c_i)q_i(p_i)\\ge F",
-       "que": "Problema del regulador"
+       "tex": "\\min_{\\{t_k\\}}\\ \\sum_{k=1}^{n}\\frac12\\,\\lvert\\varepsilon_{D,k}\\rvert\\,\\frac{t_k^{2}}{p_k}\\,x_k \\quad \\text{s.a.} \\quad \\sum_{k=1}^{n}t_k\\,x_k = R",
+       "que": "Problema de RAMSEY: minimizar la pérdida total para una recaudación dada"
       },
       {
-       "tex": "\\frac{p_i-c_i}{p_i}=\\frac{\\lambda}{1+\\lambda}\\cdot\\frac{1}{\\varepsilon_i}=\\frac{R}{\\varepsilon_i}",
-       "que": "Regla de RAMSEY-BOITEUX (R: número de RAMSEY)"
+       "tex": "\\lvert\\varepsilon_{D,k}\\rvert\\,\\frac{t_k}{p_k} = \\lambda \\qquad \\forall k",
+       "que": "Condición de primer orden; $\\lambda$ es el coste marginal de recaudar un euro"
+      },
+      {
+       "tex": "\\frac{t_k}{p_k} = \\frac{\\lambda}{\\lvert\\varepsilon_{D,k}\\rvert}",
+       "que": "Regla de la elasticidad inversa: lectura inmediata"
+      },
+      {
+       "tex": "\\lvert\\hat x_1\\rvert = \\lvert\\hat x_2\\rvert = \\dots = \\lvert\\hat x_n\\rvert = \\lambda",
+       "que": "Lectura general: el óptimo no iguala tipos, iguala distorsiones"
       }
      ],
-     "desarrollo": "Plantea el Lagrangiano con la restricción de beneficios, deriva la CPO respecto a cada precio y divide por q_i para obtener el margen de Lerner proporcional a la inversa de la elasticidad. Si F→0, p_i→c_i. Lo ilustra con las tarifas de AC Transit y BART, donde el autobús subvenciona al tren.",
+     "desarrollo": "Parte de la fórmula de HARBERGER con oferta infinitamente elástica, escribe pérdida y recaudación de cada mercado, plantea el lagrangiano y deriva respecto de cada tipo. Obtiene la condición de igualación y la lee dos veces: como elasticidad inversa y, recordando que el miembro izquierdo es la variación relativa de la cantidad, como igualación de las reducciones proporcionales. Subraya que es la segunda la que sobrevive al relajar los supuestos. Cierra con el principio económico —igualar el coste marginal de recaudar entre mercados— y con las tres objeciones que acotan la regla.",
      "implicaciones": [
-      "Solución intermedia entre el monopolio y la competencia perfecta",
-      "Permite subvenciones cruzadas entre servicios con una única restricción conjunta",
-      "La misma lógica vale para un bien, varios o toda la economía"
+      "El óptimo iguala distorsiones, no tipos",
+      "El multiplicador mide el coste marginal de recaudar un euro, que ha de ser común",
+      "La estructura óptima en eficiencia es marcadamente regresiva",
+      "CORLETT y HAGUE: lo que conviene gravar son los complementarios del ocio, lo que puede invertir la elasticidad inversa",
+      "ATKINSON y STIGLITZ: con un buen impuesto sobre la renta, diferenciar la imposición indirecta no añade nada, y de ahí la casi uniformidad de los sistemas reales",
+      "La regla tiene el mismo estatuto que el modelo competitivo: un patrón que mide lo que se pierde, no una prescripción"
      ],
-     "huella": "2vfxkg",
+     "huella": "185k8qv",
      "epigrafes_analizados": [
-      "3.1.1 Precios RAMSEY-BOITEAUX"
+      "3.3.3 Los instrumentos: ¿por qué no cuestan todos lo mismo?",
+      "III.5.3 La imposición óptima: ¿cómo repartir una recaudación entre varios mercados?",
+      "III.5.3.1 El planteamiento.",
+      "III.5.3.2 La solución.",
+      "III.5.3.3 La lógica económica.",
+      "III.5.3.4 Los límites.",
+      "III.5.4 El coste marginal de los fondos públicos: ¿cuánto cuesta el último euro?"
      ]
     },
     "4.B.11": {
-     "epigrafe": "3.1.2.1 La regla de RAMSEY (y 3.1.2.2 Regla de la elasticidad inversa)",
-     "papel": "Deriva la estructura de impuestos sobre los bienes que minimiza el exceso de gravamen para una recaudación dada y la extiende a las tarifas de usuario.",
-     "contexto": "Imposición óptima indirecta: como el ocio no se puede gravar, el impuesto uniforme no equivale a uno de suma fija.",
+     "epigrafe": "3.1.2.1 La regla de RAMSEY",
+     "papel": "Es el tema de registro: desarrolla la imposición óptima sobre bienes como núcleo del compromiso entre eficiencia y equidad.",
+     "contexto": "Deriva la regla sobre la figura, con dos bienes independientes y demanda compensada, y la reinterpreta después como regla de la elasticidad inversa. Sigue la exposición de los manuales de hacienda pública.",
      "supuestos": [
-      "Consumidora con dos bienes y ocio",
-      "Bienes independientes (ni sustitutos ni complementarios)",
-      "Oferta perfectamente elástica",
-      "Demandas compensadas",
-      "Sin impuestos de suma fija"
+      "Dos bienes, $X$ e $Y$, independientes: ni sustitutos ni complementarios",
+      "Oferta perfectamente elástica al precio $P_0$",
+      "Demanda COMPENSADA, advertido expresamente",
+      "Impuesto unitario $u_x$, reinterpretado después como tipo ad valorem $t_x$"
      ],
      "ecuaciones": [
       {
-       "tex": "\\frac{\\Delta X}{X_1-\\Delta X}=\\frac{\\Delta Y}{Y_1-\\Delta Y}\\;\\Longrightarrow\\;\\frac{\\Delta X}{X_1}=\\frac{\\Delta Y}{Y_1}",
-       "que": "Igual exceso de gravamen marginal por euro: reducción proporcional igual de las cantidades"
+       "tex": "\\text{Exceso de gravamen marginal} = \\tfrac12\\,\\Delta x\\,[u_x+(u_x+1)] \\approx \\Delta x\\,u_x",
+       "que": "Trapecio entre los dos triángulos de pérdida"
       },
       {
-       "tex": "\\frac{MDWL_i}{MR_i}=\\lambda",
-       "que": "Regla de RAMSEY en la versión de GRUBER"
+       "tex": "\\text{Ingreso marginal} = X_1 - \\Delta X",
+       "que": "Lo que el Estado gana menos lo que pierde al estrecharse la base"
       },
       {
-       "tex": "t_x\\eta_x=t_y\\eta_y\\;\\Longrightarrow\\;\\frac{t_x}{t_y}=\\frac{\\eta_y}{\\eta_x}",
-       "que": "Regla de la elasticidad inversa (en el tema aparece invertida)"
+       "tex": "\\frac{\\Delta X}{X_1-\\Delta X} = \\frac{\\Delta Y}{Y_1-\\Delta Y} \\ \\Longrightarrow\\ \\frac{\\Delta X}{X_1} = \\frac{\\Delta Y}{Y_1}",
+       "que": "Regla de RAMSEY: igual reducción porcentual de las cantidades"
+      },
+      {
+       "tex": "\\frac{MDWL_i}{MR_i} = \\lambda",
+       "que": "Forma general: pérdida marginal por euro recaudado igual en todos los bienes"
+      },
+      {
+       "tex": "t_x\\,\\eta_x = t_y\\,\\eta_y",
+       "que": "Reinterpretación como regla de la elasticidad inversa con elasticidades compensadas"
       }
      ],
-     "desarrollo": "Con argumentos gráficos (trapecios) aproxima el exceso de gravamen marginal por ΔX y el ingreso marginal por X_1−ΔX, iguala su cociente entre bienes y obtiene la reducción porcentual igual de las cantidades. Con impuestos ad valorem esto da t_iη_i constante, es decir, la regla de la elasticidad inversa. En un recuadro aplica la misma regla a las tarifas de usuario de empresas públicas con costes medios decrecientes.",
+     "desarrollo": "Construye el exceso de gravamen marginal como el trapecio que separa los dos triángulos de pérdida y el ingreso marginal como la diferencia de los dos rectángulos de recaudación, y obtiene la regla igualando el cociente entre ambos para los dos bienes. La enuncia después en la forma $MDWL/MR=\\lambda$ y la reinterpreta en elasticidades compensadas, subrayando que el exceso de gravamen procede de las distorsiones en las CANTIDADES y de ahí que lo que deba igualarse sean las reducciones proporcionales y no las subidas de precio.",
      "implicaciones": [
-      "La imposición uniforme no es en general eficiente",
-      "Gravar más los bienes inelásticos",
-      "Si λ es alto, los tipos deben ser altos para todos",
-      "Ramsey aplicado a varias empresas públicas sin pérdidas conjuntas"
+      "Lo que se iguala son las reducciones porcentuales de cantidad, no los tipos",
+      "$\\lambda$ mide el valor de un euro adicional en manos del Estado: con grandes necesidades presupuestarias convienen impuestos más distorsionantes",
+      "La regla se mantiene con bienes relacionados, sobre las demandas compensadas",
+      "En la práctica $\\lambda$ no se mide, de modo que la regla se usa para comparar reformas de igual recaudación"
      ],
      "huella": "1p3i4j4",
      "epigrafes_analizados": [
@@ -2529,282 +2622,468 @@
       "3.1.2.2 Una reinterpretación de la regla de RAMSEY: Regla de la elasticidad inversa",
       "3.2.1 Impuesto sobre la Renta Personal: Desarrollo analítico (MIRRLESS, 1971)"
      ]
+    },
+    "3.A.20": {
+     "epigrafe": "3.1.1 Precios RAMSEY-BOITEAUX",
+     "papel": "Aplica el mismo principio a la regulación: cómo fijar precios lineales que cubran un coste fijo con la menor pérdida de eficiencia.",
+     "contexto": "Monopolio natural regulado, con regulador plenamente informado y precios lineales. Es el segundo óptimo cuando el precio igual al coste marginal haría perder dinero al operador.",
+     "supuestos": [
+      "Regulador plenamente informado",
+      "Precios lineales",
+      "Restricción de cobertura del coste fijo: los márgenes acumulados han de alcanzar $F$",
+      "Demandas independientes entre los productos"
+     ],
+     "ecuaciones": [
+      {
+       "tex": "\\max_{\\mathbf p}\\ \\sum_i \\int_0^{q_i(p_i)} P_i^{d}(x)\\,dx - \\sum_i c_i q_i \\quad \\text{s.a.} \\quad \\sum_i (p_i-c_i)\\,q_i(p_i) \\ge F",
+       "que": "Maximizar el excedente total sujeto a cubrir el coste fijo"
+      },
+      {
+       "tex": "-q_i + \\lambda\\left[q_i + (p_i-c_i)\\frac{dq_i}{dp_i}\\right] = 0",
+       "que": "Condición de primer orden respecto del precio del producto $i$"
+      },
+      {
+       "tex": "\\frac{p_i-c_i}{p_i} = \\frac{1}{\\varepsilon_i}\\cdot\\frac{\\lambda}{1+\\lambda} = \\frac{R}{\\varepsilon_i}",
+       "que": "Margen inversamente proporcional a la elasticidad; $R=\\lambda/(1+\\lambda)$ es el número de RAMSEY"
+      }
+     ],
+     "desarrollo": "Plantea la maximización del excedente sujeta a la cobertura del coste fijo, deriva la condición de primer orden y la divide por la cantidad para obtener un margen proporcional al inverso de la elasticidad, con el número de RAMSEY como factor de escala. Señala los dos casos límite: con coste fijo grande el multiplicador crece y los márgenes se separan del coste marginal; con coste fijo nulo se recupera el primer óptimo.",
+     "implicaciones": [
+      "Los precios RAMSEY-BOITEUX son un puente entre el monopolio y la competencia perfecta",
+      "El número de RAMSEY mide cuánto hay que apartarse del coste marginal",
+      "La lógica se aplica a un bien, a dos o a toda la economía, que es el puente con la imposición óptima"
+     ],
+     "huella": "2vfxkg",
+     "epigrafes_analizados": [
+      "3.1.1 Precios RAMSEY-BOITEAUX"
+     ]
+    },
+    "3.B.16": {
+     "epigrafe": "I.3.5 Señoreaje: ¿pierden más quienes más dependían del impuesto inflacionista?",
+     "papel": "Aplica el principio al reparto entre impuestos ordinarios e impuesto inflacionista, para medir el coste de ceder la política monetaria.",
+     "contexto": "Anexo del tema de integración monetaria. PHELPS (1973) para el reparto óptimo y CANZONERI y ROGERS (1990) para su consecuencia en una unión monetaria.",
+     "supuestos": [
+      "Gasto $g$ a financiar, en proporción de la renta",
+      "Dos instrumentos: tipo $\\tau$ y señoreaje $\\pi m$, con demanda de dinero estable",
+      "Costes de distorsión cuadráticos en cada instrumento"
+     ],
+     "ecuaciones": [
+      {
+       "tex": "\\min_{\\tau,\\pi}\\ \\tfrac{a}{2}\\tau^{2}+\\tfrac{b}{2}\\pi^{2} \\quad \\text{s.a.} \\quad \\tau+\\pi m = g",
+       "que": "Reparto óptimo entre los dos instrumentos"
+      },
+      {
+       "tex": "\\frac{\\pi^{\\text{opt}}}{\\tau^{\\text{opt}}} = \\frac{a}{b}\\,m",
+       "que": "Inflación óptima mayor cuanto más costoso es recaudar y mayor la base monetaria"
+      }
+     ],
+     "desarrollo": "Plantea la minimización de los costes de distorsión de los dos instrumentos sujeta a financiar el gasto y obtiene el cociente óptimo entre inflación y tipo ordinario. Concluye que un país obligado a una inflación común por debajo de su óptimo tiene que sustituir el impuesto inflacionista por impuestos ordinarios más distorsionadores, y que la pérdida crece con la distancia entre su inflación óptima y la común.",
+     "implicaciones": [
+      "El impuesto inflacionista tiene un papel positivo si todos los impuestos distorsionan",
+      "Pierden más al entrar en la unión los países con sistemas tributarios menos eficaces",
+      "El argumento perdió fuerza: lo que se pierde es la diferencia con el señoreaje recibido, su peso cayó con la liberalización financiera, y el modelo ignora el coste de credibilidad"
+     ],
+     "huella": "18gniqu",
+     "epigrafes_analizados": [
+      "I.3.5 Señoreaje: ¿pierden más quienes más dependían del impuesto inflacionista?"
+     ]
     }
-   }
+   },
+   "fecha": "2026-12-06"
   },
   "Incidencia impositiva en equilibrio parcial": {
    "familia": "Incidencia impositiva en equilibrio parcial",
    "prioridad": "alta",
-   "motivo_prioridad": "La derivación analítica de 3.A.16 es incorrecta: llega a ∂(p*+t)/∂t = 1 y recuadra p* = x/(x−q) en lugar de dp*/dt. Además llama 'ad valorem' a un impuesto unitario, mientras que 4.B.8 lo trata correctamente como específico. 4.B.8 define 'precio bruto' de dos formas incompatibles. Es materia básica que el tribunal da por sabida.",
-   "enfoque_comun": "Ambos temas analizan un impuesto unitario en un mercado competitivo aislado y concluyen que el impuesto abre una cuña entre el precio que pagan los consumidores y el que reciben los productores, que ninguno de los dos varía en toda la cuantía del impuesto y que la carga se reparte según las elasticidades, con independencia de la incidencia legal (ley de DALTON). La parte más inelástica soporta más carga.",
+   "motivo_prioridad": "El 4.B.8 afirma expresamente que todas las enseñanzas de la incidencia se aplican por igual al impuesto específico y al ad valorem, y su propio título abarca los mercados monopolistas, donde el 3.A.17 demuestra que no son equivalentes. Es una contradicción entre temas que puede costar cara en el examen.",
+   "enfoque_comun": "Los tres parten de que un impuesto abre una cuña entre el precio que paga el comprador y el que recibe el vendedor, y de que la incidencia legal no decide la económica. Los tres concluyen que la carga recae sobre el lado menos capaz de responder al precio. La diferencia está en la estructura de mercado supuesta y en el grado de formalización.",
    "divergencias": [
     {
      "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.16 la estática comparativa escribe ∂x(p*+t)/∂t = x(·)·∂(p*+t)/∂t, con la función en lugar de su derivada, concluye ∂(p*+t)/∂t = 1 (lo que implicaría traslación total) y recuadra p_x* = x/(x−q). Diferenciando x(p*+t) = Q(p*) se obtiene dp*/dt = x'/(Q'−x') ∈ (−1, 0) y d(p*+t)/dt = Q'/(Q'−x'), que en elasticidades da los porcentajes ε_S/(ε_S+|ε_D|) y |ε_D|/(ε_S+|ε_D|) que el propio tema escribe después.",
+     "descripcion": "Posible error: el 4.B.8 afirma en una nota al pie (línea 779) que todas las enseñanzas extraídas se aplican por igual al impuesto específico y al ad valorem, y que la principal diferencia es que el ad valorem desplaza las curvas proporcionalmente. La primera mitad es defendible si se lee referida a las reglas cualitativas del apartado (la incidencia legal no decide la económica, solo las personas soportan impuestos, mandan las elasticidades); lo insostenible es la segunda, que reduce la diferencia a la forma del desplazamiento. Bajo poder de mercado el ad valorem grava también el margen y el 3.A.17 obtiene el resultado exacto $\\tau p=\\mu t$ (SUITS y MUSGRAVE, 1953), de modo que al mismo precio el ad valorem recauda $\\mu>1$ veces más. El título del 4.B.8 (línea 580) abarca expresamente los mercados monopolistas, su apartado de monopolio analiza solo un impuesto unitario y en todo el tema no hay rastro de la no equivalencia, de modo que nada acota la afirmación.",
      "temas": [
-      "3.A.16"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 1166,
-     "nota_verificacion": "3.A.16 l.1124 escribe ∂x(p*+t)/∂t = x(·)·∂(p*+t)/∂t (la función en vez de su derivada) y concluye ∂(p*+t)/∂t=1 (traslación total), contradiciendo el texto posterior; l.1127 recuadra p_x*=x/(x−q), que no es una derivada. Lo correcto es dp*/dt=x'/(Q'−x')."
-    },
-    {
-     "aspecto": "supuestos",
-     "descripcion": "Posible error: 3.A.16 etiqueta x(p_x+t) = Q(p_x) como 'Impuesto ad-valorem, no proporcional', pero se trata de un impuesto unitario (específico), que es como lo llama el resto del tema y 4.B.8 ('unit tax'). En 4.B.8 se aclara que las conclusiones valen para ambos tipos.",
-     "temas": [
-      "3.A.16",
       "4.B.8"
      ],
      "error": true,
      "verificacion": "confirmado",
-     "linea": 1108,
-     "nota_verificacion": "3.A.16 l.1108 y l.1118 rotulan x(p_x+t)=Q(p_x) como 'Impuesto ad-valorem, no proporcional', cuando el propio texto (l.1100) lo define como impuesto unitario t por unidad, es decir, específico."
+     "linea": 779,
+     "nota_verificacion": "El texto dice literalmente que todas las enseñanzas extraídas se aplican por igual a ambos tipos de impuestos y que la principal diferencia es la forma del desplazamiento. El título del tema (línea 580) abarca expresamente los mercados competitivos y monopolistas y nada acota la afirmación: ad valorem solo aparece en las líneas 779 y 1066, el apartado Competencia imperfecta: Monopolio (líneas 942-962) analiza únicamente un impuesto unitario, y no hay rastro de SUITS y MUSGRAVE (1953) ni de la no equivalencia. Dos matices: el texto dice la principal diferencia, no la única, y la primera mitad de la frase es defendible si se lee referida a las reglas cualitativas del apartado; lo insostenible es la segunda mitad."
     },
     {
      "aspecto": "notacion",
-     "descripcion": "El impuesto unitario es t en 3.A.16 y u en 4.B.8 (que reserva t para tipos ad valorem). Los precios son p_x* y p_x*+t en 3.A.16 y P_n (neto) y P_g (bruto) en 4.B.8. Las elasticidades aparecen como ε_{S,p} y |ε_{D,p}| solo en 3.A.16.",
+     "descripcion": "El 3.A.16 escribe la cantidad $x$, el precio $p_x$, los dos precios efectivos $p^{d}$ y $p^{s}$, la cuantía unitaria $t$, el tipo ad valorem $\\tau$ y las elasticidades $\\varepsilon_D$ y $\\varepsilon_S$. El 3.A.17 escribe $Q$, $p$ y $\\varepsilon_{D,p}$, aunque conserva $t$ y $\\tau$ con el mismo sentido. El 4.B.8 no usa notación formal en este epígrafe: habla de precio bruto y precio después de impuestos y razona con un ejemplo numérico en dólares.",
      "temas": [
       "3.A.16",
+      "3.A.17",
       "4.B.8"
      ]
     },
     {
-     "aspecto": "notacion",
-     "descripcion": "Posible error: 4.B.8 define primero el 'precio bruto' como el de la parte que no paga el impuesto (el precio de mercado), pero en el ejemplo del vino con el impuesto sobre los consumidores llama precio bruto a lo que pagan los consumidores (10,3 $), y en el análisis gráfico P_g es siempre lo que pagan los consumidores. Son dos convenciones distintas dentro del mismo tema.",
-     "temas": [
-      "4.B.8"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 723,
-     "nota_verificacion": "4.B.8 l.683 define el precio bruto como el de la parte que no paga el impuesto (precio de mercado), pero en l.685, con el impuesto sobre los consumidores, llama precio bruto a los 10,3 $ que pagan estos (que según la definición sería el precio tras impuestos). En el análisis gráfico (l.784-814) P_g es siempre lo que pagan los consumidores."
-    },
-    {
      "aspecto": "enfoque",
-     "descripcion": "3.A.16 usa un enfoque analítico (vaciado del mercado, estática comparativa y fórmula de reparto con elasticidades) más el análisis de bienestar (pérdida irrecuperable y principio de compensación). 4.B.8 usa el enfoque gráfico de ROSEN (desplazar D o S en u), demuestra la equivalencia entre gravar a consumidores o a productores (Q'_1 = Q_1, P'_g = P_g) y lo extiende a monopolio, oligopolio, capitalización y equilibrio general (HARBERGER), pero no da la fórmula de reparto.",
+     "descripcion": "El 3.A.16 deriva la incidencia diferenciando la condición de equilibrio competitivo y la pasa a elasticidades; el 3.A.17 no puede hacerlo así porque bajo monopolio no existe curva de oferta, y deriva la condición de primer orden, de donde la traslación depende de la curvatura de la demanda y no del cociente de elasticidades; el 4.B.8 expone las reglas en prosa, sin derivar ninguna.",
      "temas": [
       "3.A.16",
+      "3.A.17",
       "4.B.8"
      ]
     },
     {
      "aspecto": "implicaciones",
-     "descripcion": "3.A.16 clasifica como 'normativos' los efectos sobre precios (que son positivos) y no menciona la equivalencia entre incidencia legal en consumidores o productores. 4.B.8 añade que, con oferta de largo plazo horizontal, los consumidores soportan todo el impuesto, cosa que 3.A.16 no dice aunque es su tema de equilibrio a largo plazo.",
+     "descripcion": "El 3.A.16 obtiene que la traslación está acotada entre cero y uno, de modo que ningún lado soporta la cuantía íntegra salvo en los extremos. El 3.A.17 obtiene que bajo monopolio puede superar la unidad si la demanda es suficientemente convexa, $QP''/P'<-1$. Es el mismo fenómeno con resultados de signo distinto según la estructura, y conviene que cada tema diga de qué estructura habla.",
      "temas": [
       "3.A.16",
+      "3.A.17"
+     ]
+    },
+    {
+     "aspecto": "profundidad",
+     "descripcion": "El 4.B.8, que es el tema de la teoría impositiva y el destinatario natural de las remisiones del 3.A.16 y del 3.A.17, es el menos desarrollado de los tres en este punto: un solo epígrafe, sin fórmula de incidencia ni distinción formal entre estructuras de mercado, pese a que su título la anuncia.",
+     "temas": [
       "4.B.8"
+     ]
+    },
+    {
+     "aspecto": "supuestos",
+     "descripcion": "El 4.B.8 advierte que el análisis ignora los cambios de cantidad y vale estrictamente para variaciones pequeñas del impuesto. El 3.A.16 y el 3.A.17 sí computan el cambio de cantidad, que es precisamente de donde sale la pérdida irrecuperable. No es una contradicción, pero conviene que el 4.B.8 diga que esa simplificación le impide medir el exceso de gravamen y remita a los otros dos para eso.",
+     "temas": [
+      "3.A.16",
+      "3.A.17",
+      "4.B.8"
+     ]
+    },
+    {
+     "aspecto": "enfoque",
+     "descripcion": "El 3.A.16 atribuye la fórmula del exceso de gravamen a HARBERGER (1964) y el 3.A.17 la fórmula de la pérdida por monopolio a HARBERGER (1954). Son trabajos distintos del mismo autor y ambas atribuciones son correctas; se anota para que la discrepancia de años no se tome por un error.",
+     "temas": [
+      "3.A.16",
+      "3.A.17"
      ]
     }
    ],
-   "propuesta": "Tomar 4.B.8 como referencia conceptual (ROSEN: cuña fiscal, equivalencia entre la incidencia legal sobre consumidores o productores y el papel de las elasticidades), añadiéndole la fórmula de reparto que hoy solo está en 3.A.16: dP_g/du = ε_S/(ε_S+|ε_D|) y dP_n/du = −|ε_D|/(ε_S+|ε_D|). En 3.A.16 rehacer la estática comparativa diferenciando x(p*+t) = Q(p*), quitar 'ad valorem', recuadrar dp*/dt = x'/(Q'−x') y mover a 'positivo' los efectos sobre precios, manteniendo su análisis de bienestar. Unificar la notación del impuesto unitario (u en ambos, o t en ambos) y en 4.B.8 dejar una sola definición de precio bruto/neto (P_g lo que pagan los consumidores y P_n lo que reciben los productores).",
-   "referencia": "4.B.8",
+   "propuesta": "Dejar al 3.A.16 como referencia de la incidencia en competencia y al 3.A.17 como referencia de la incidencia bajo poder de mercado, que es el reparto que sus títulos ya establecen. Acotar la afirmación del 4.B.8 sobre la equivalencia entre el específico y el ad valorem al caso competitivo y remitir a [Ver Tema 3.A.17] para la no equivalencia bajo monopolio, que es contenido propio de su título. Retirar del 3.A.16 la etiqueta naranja [Probable] de la nota que anticipa esa no equivalencia, porque el 3.A.17 la demuestra, y sustituirla por la remisión. Unificar las elasticidades como $\\varepsilon_D$ y $\\varepsilon_S$ en el 3.A.16 y el 3.A.17, y que cada uno diga expresamente para qué estructura de mercado vale su cota de la traslación.",
+   "referencia": "3.A.16",
    "temas": {
     "3.A.16": {
-     "epigrafe": "3.3.1.2 Impuesto sobre el consumo",
-     "papel": "Usa el impuesto unitario como ejercicio de estática comparativa y de bienestar del equilibrio parcial competitivo.",
-     "contexto": "Tema de competencia perfecta: la incidencia ilustra cómo una distorsión separa la valoración marginal social del coste marginal social.",
+     "epigrafe": "II.6.4 Los impuestos: ¿sobre quién recaen realmente?; III.5 La pérdida irrecuperable",
+     "papel": "Deriva la incidencia en competencia perfecta y la fórmula del exceso de gravamen, que es el patrón con el que se compara todo lo demás.",
+     "contexto": "Primer tema del bloque de análisis de mercados: el impuesto es la perturbación con que el tema pone a prueba el aparato de excedentes que acaba de construir.",
      "supuestos": [
-      "Mercado competitivo aislado",
-      "Impuesto unitario t pagado legalmente por los consumidores",
-      "Utilidad cuasilineal (justifica el excedente total como medida de bienestar)",
-      "Demanda y oferta diferenciables"
+      "Competencia perfecta: ambos lados son precio-aceptantes",
+      "Equilibrio parcial con numerario",
+      "Impuesto específico de cuantía $t$ por unidad, distinguido del ad valorem de tipo $\\tau$",
+      "Curvas aproximadamente lineales para la fórmula del exceso de gravamen"
      ],
      "ecuaciones": [
       {
-       "tex": "x(p_x+t)=Q(p_x)",
-       "que": "Equilibrio con impuesto"
+       "tex": "\\frac{dp^{d}}{dt}=\\frac{\\varepsilon_S}{\\varepsilon_S+|\\varepsilon_D|},\\qquad \\frac{dp^{s}}{dt}=-\\frac{|\\varepsilon_D|}{\\varepsilon_S+|\\varepsilon_D|}",
+       "que": "Reparto de la cuña: las dos fracciones en valor absoluto suman uno (ley de DALTON)"
       },
       {
-       "tex": "\\frac{\\partial (p_x^*+t)}{\\partial t}=\\frac{\\varepsilon_{S,p_x}}{\\varepsilon_{S,p_x}+|\\varepsilon_{D,p_x}|}",
-       "que": "Parte soportada por los consumidores"
+       "tex": "PIE\\simeq\\frac12\\cdot\\frac{\\varepsilon_S\\,|\\varepsilon_D|}{\\varepsilon_S+|\\varepsilon_D|}\\cdot\\frac{t^{2}}{p_x}\\cdot x",
+       "que": "Fórmula de HARBERGER (1964): la pérdida es cuadrática en el tipo y está acotada por la menor de las dos elasticidades"
       },
       {
-       "tex": "\\left|\\frac{\\partial p_x^*}{\\partial t}\\right|=\\frac{|\\varepsilon_{D,p_x}|}{\\varepsilon_{S,p_x}+|\\varepsilon_{D,p_x}|}",
-       "que": "Parte soportada por los productores"
+       "tex": "x\\big(p^{s}+t\\big)=Q\\big(p^{s}\\big)",
+       "que": "Condición de equilibrio con impuesto, idéntica recaiga la obligación legal sobre quien recaiga"
       }
      ],
-     "desarrollo": "Plantea el vaciado del mercado con el precio al consumidor p_x + t, diferencia respecto a t (con errores en la derivación) y obtiene el reparto según elasticidades. Después muestra que excedente del consumidor y del productor caen y aparece una pérdida irrecuperable de eficiencia.",
+     "desarrollo": "Distingue el impuesto específico del ad valorem, demuestra que la incidencia legal es irrelevante igualando los dos sistemas de equilibrio, deriva implícitamente $p^{s}(t)$ y obtiene las dos traslaciones, que pasa a elasticidades. De ahí la ley de DALTON y, en el anexo de bienestar, la descomposición en recaudación y pérdida irrecuperable y la fórmula de HARBERGER con sus tres lecturas.",
      "implicaciones": [
-      "El precio al consumidor sube y el del productor baja, ambos menos que t",
-      "Ley de DALTON: soporta más carga la parte más inelástica",
-      "El impuesto genera pérdida irrecuperable de eficiencia"
+      "La carga recae sobre el lado más rígido, con independencia de la obligación legal",
+      "Ningún lado soporta la cuantía íntegra salvo en los extremos",
+      "La pérdida es cuadrática en el tipo: muchos impuestos pequeños cuestan menos que uno grande",
+      "Lo que la eficiencia aconseja gravar es lo que la equidad aconseja no gravar"
      ],
-     "huella": "uowewb",
+     "huella": "241y90",
      "epigrafes_analizados": [
-      "3.3.1.2 Impuesto sobre el consumo"
+      "3.3.2 El impuesto: ¿quién lo paga y cuánto se destruye?",
+      "II.6.4 Los impuestos: ¿sobre quién recaen realmente?",
+      "II.6.4.1 La incidencia legal es irrelevante.",
+      "II.6.4.2 El traslado del impuesto.",
+      "II.6.4.3 La fórmula de la incidencia.",
+      "II.6.4.4 Las subvenciones.",
+      "II.6.5 Los controles de precios: ¿qué ocurre cuando el precio no puede moverse?",
+      "II.6.6 Las cuotas: ¿en qué se diferencian de un impuesto?",
+      "III.5.1 La descomposición: ¿qué se pierde y qué solo cambia de manos?",
+      "III.5.2 La fórmula de HARBERGER: ¿de qué depende la pérdida?"
+     ]
+    },
+    "3.A.17": {
+     "epigrafe": "II.5 La estática comparativa: ¿cómo responde el equilibrio a los cambios?; cuerpo en 3.1.3 La respuesta",
+     "papel": "Traslada el análisis al caso en que el vendedor tiene poder de mercado, donde el procedimiento del 3.A.16 no sirve porque no hay curva de oferta.",
+     "contexto": "Anexo del modelo de monopolio: la imposición es el último caso de estática comparativa y el que muestra que la cuña no es un detalle.",
+     "supuestos": [
+      "Monopolista que maximiza beneficio con precio único",
+      "Coste marginal constante para la comparación entre impuestos",
+      "Elasticidad constante $\\eta=|\\varepsilon_{D,p}|>1$ para el resultado exacto",
+      "No existe curva de oferta: el efecto se obtiene derivando la condición de óptimo"
+     ],
+     "ecuaciones": [
+      {
+       "tex": "\\frac{dp^{*}}{dc}=\\frac{P'(Q^{*})}{2P'(Q^{*})+P''(Q^{*})Q^{*}}=\\frac{1}{2+Q^{*}P''(Q^{*})/P'(Q^{*})}",
+       "que": "Traslación bajo monopolio (BULOW y PFLEIDERER, 1983): depende de la curvatura de la demanda, no del cociente de elasticidades"
+      },
+      {
+       "tex": "(1-\\tau)\\,IMg(Q)=CMg(Q)",
+       "que": "Condición de primer orden con impuesto ad valorem: reduce el ingreso marginal en lugar de elevar el coste"
+      },
+      {
+       "tex": "\\tau p=\\mu\\,t,\\qquad \\mu=\\frac{\\eta}{\\eta-1}>1",
+       "que": "No equivalencia (SUITS y MUSGRAVE, 1953): al mismo precio para el comprador, el ad valorem recauda $\\mu$ veces lo que el específico; en competencia $\\mu=1$ y se igualan"
+      }
+     ],
+     "desarrollo": "Escribe la condición de primer orden como $\\Phi(Q,\\theta)=IMg-CMg=0$ y la deriva respecto del parámetro perturbado, de modo que el signo de todo queda fijado por la condición de segundo orden. Con coste marginal constante obtiene la traslación y comprueba que el impuesto específico solo eleva el coste efectivo, mientras que el ad valorem recorta el ingreso marginal. Igualando los dos al mismo precio para el comprador llega al resultado exacto $\\tau p=\\mu t$.",
+     "implicaciones": [
+      "Con demanda lineal la traslación es la mitad: el poder de mercado amortigua los encarecimientos",
+      "Con demanda suficientemente convexa hay sobretraslación y el precio sube más que el coste",
+      "El ad valorem domina al específico en los dos criterios a la vez: menor precio y mayor cantidad a igual recaudación",
+      "La no equivalencia entre ambos impuestos es la cuña, medida"
+     ],
+     "huella": "rj0rp3",
+     "epigrafes_analizados": [
+      "3.1.3 La respuesta: ¿cuánto de un encarecimiento llega al comprador?",
+      "II.5 La estática comparativa: ¿cómo responde el equilibrio a los cambios?"
      ]
     },
     "4.B.8": {
-     "epigrafe": "3.1.1 Competencia perfecta: Impuestos específicos sobre bienes (y 2.2.2 La determinación del precio)",
-     "papel": "Es el tema central de incidencia: usa el modelo para separar incidencia legal y económica y para derivar las reglas de traslación.",
-     "contexto": "Teoría impositiva: el equilibrio parcial es el primer escalón antes del monopolio, la capitalización y el equilibrio general de HARBERGER.",
+     "epigrafe": "2.2.2 ¿Cómo depende la traslación del precio? La determinación del precio",
+     "papel": "Expone las reglas de la incidencia como parte de la teoría impositiva, que es el destino de las remisiones del 3.A.16 y del 3.A.17.",
+     "contexto": "Tema de teoría impositiva cuyo título abarca la traslación e incidencia en mercados competitivos y monopolistas, en equilibrio parcial y general.",
      "supuestos": [
-      "Mercado pequeño y aislado con efectos cruzados despreciables",
-      "Impuesto pequeño (cambios marginales)",
-      "Sin efectos renta importantes",
-      "Uso neutral de la recaudación",
-      "Impuesto específico u por unidad"
+      "El análisis se centra solo en los cambios de precio e ignora los de cantidad",
+      "Válido estrictamente para variaciones pequeñas del impuesto",
+      "Se razona sobre el impuesto específico, suponiendo que el ad valorem se comporta igual"
      ],
      "ecuaciones": [
       {
-       "tex": "P_g-P_n=u",
-       "que": "Cuña fiscal entre precio bruto y neto"
-      },
-      {
-       "tex": "(P_g-P_0)+(P_0-P_n)=u",
-       "que": "Reparto de la carga entre consumidores y productores"
-      },
-      {
-       "tex": "Q'_1=Q_1,\\quad P'_g=P_g,\\quad P'_n=P_n",
-       "que": "Equivalencia entre gravar a consumidores o a productores"
+       "tex": "p^{\\text{bruto}}-p^{\\text{neto}}=t",
+       "que": "Los dos precios que coexisten cuando hay impuesto; el tema los llama precio bruto y precio después de impuestos"
       }
      ],
-     "desarrollo": "Gráficamente desplaza la demanda percibida por los productores hacia abajo en u (o la oferta percibida por los consumidores hacia arriba en u) y obtiene Q_1, P_g y P_n. Comprueba que el resultado no depende de quién paga legalmente el impuesto y que el reparto depende de las pendientes relativas. Extiende el análisis al monopolio (el monopolista también soporta parte del impuesto) y al oligopolio.",
+     "desarrollo": "Enuncia que el análisis de la incidencia consiste en determinar cómo los impuestos modifican los precios, distingue el precio bruto del precio después de impuestos y lo ilustra con un ejemplo numérico. Anticipa que la traslación dependerá de las preferencias, la estructura del mercado y la duración del impuesto, y los trata uno por uno a continuación.",
      "implicaciones": [
-      "La incidencia legal no dice nada sobre la incidencia económica",
-      "Cuanto más elástico un lado del mercado, menos carga soporta",
-      "Con oferta de largo plazo horizontal, los consumidores soportan todo el impuesto",
-      "Incluso un monopolista soporta parte del impuesto"
+      "La incidencia es una cuestión de precios, no de quién ingresa el impuesto",
+      "La estructura de mercado es uno de los determinantes de la traslación, que es justo lo que exige acotar la equivalencia entre específico y ad valorem"
      ],
      "huella": "k0g4m9",
      "epigrafes_analizados": [
       "2.2.2 ¿Cómo depende la traslación del precio? La determinación del precio"
      ]
     }
-   }
+   },
+   "fecha": "2026-12-06"
   },
   "Inconsistencia temporal de la política": {
    "familia": "Inconsistencia temporal de la política",
-   "prioridad": "media",
-   "motivo_prioridad": "Los dos temas usan modelos distintos y justificados por su objeto (KYDLAND-PRESCOTT para la política monetaria en 3.A.6; ALESINA-TABELLINI para el sesgo deficitario en 3.A.23), pero con definición y profundidad desiguales; lo urgente no es armonizar sino corregir errores internos (signo de la curva de PHILLIPS y α con doble uso en 3.A.6; u'<0 en 3.A.23).",
-   "enfoque_comun": "Ambos temas parten de la definición de inconsistencia dinámica (un plan óptimo ex ante deja de serlo ex post sin nueva información) y la usan para explicar un sesgo de la política discrecional: inflacionario en 3.A.6 y deficitario en 3.A.23. Ambos apuntan a reglas e instituciones (reglas, delegación, constitución fiscal) como solución.",
+   "prioridad": "alta",
+   "motivo_prioridad": "Tres temas (3.A.6, 3.B.16 y 3.B.36) desarrollan el mismo modelo de BARRO y GORDON con tres notaciones distintas para los mismos tres parámetros, y la letra $k$ designa la brecha de producción en dos de ellos y el objetivo de producción en el tercero: es una incompatibilidad que puede confundir en el examen. El cuarto tema, 3.A.23, trae un modelo distinto bajo el mismo rótulo y conserva un error de concavidad ya señalado.",
+   "enfoque_comun": "Los cuatro temas parten de la misma idea: un plan óptimo ex ante deja de serlo ex post sin que llegue información nueva, de modo que el decisor con discrecionalidad produce un resultado peor que el que podría comprometerse. Tres de ellos (3.A.6, 3.B.16 y 3.B.36) la aplican al sesgo inflacionista de la política monetaria con el modelo de KYDLAND y PRESCOTT (1977) y BARRO y GORDON (1983); 3.A.23 la aplica al sesgo deficitario de la política fiscal. Todos concluyen que la salida es institucional: reglas, delegación o constitución fiscal.",
    "divergencias": [
     {
-     "aspecto": "enfoque",
-     "descripcion": "3.A.6 presenta el modelo canónico de KYDLAND y PRESCOTT (1977): autoridad monetaria benevolente que, una vez fijadas las expectativas, tiene incentivo a generar inflación sorpresa, con equilibrio de NASH sobre la PHILLIPS vertical. 3.A.23 presenta bajo el mismo rótulo el modelo de ALESINA-TABELLINI (1990), que es de economía política: el sobreendeudamiento surge porque el gobierno puede ser sustituido por otro con preferencias distintas, no por la revisión de un plan propio. 3.A.23 no menciona a KYDLAND-PRESCOTT ni remite a 3.A.6.",
+     "aspecto": "notacion",
+     "descripcion": "Los tres temas monetarios escriben el mismo modelo con símbolos distintos. 3.A.6 y 3.B.16 usan $\\alpha$ para la pendiente de la curva de PHILLIPS, $\\beta$ para el peso de la producción (o del empleo) en la pérdida y $k$ para la brecha entre el objetivo y el nivel natural, de modo que el sesgo es $\\pi^d=\\alpha\\beta k$. 3.B.36 usa $a$ para la pendiente, $\\lambda$ para el peso y $k$ para el objetivo de producción, con la brecha en $\\kappa\\equiv k-\\bar y$, de modo que el sesgo es $\\pi^D=\\lambda a\\kappa$. La colisión importante es la de $k$: la misma letra es la brecha en dos temas y el objetivo en el tercero.",
      "temas": [
       "3.A.6",
-      "3.A.23"
+      "3.B.16",
+      "3.B.36"
+     ]
+    },
+    {
+     "aspecto": "enfoque",
+     "descripcion": "3.A.23 presenta bajo el mismo rótulo el modelo de ALESINA y TABELLINI (1990), que es de economía política y no de inconsistencia de un plan propio: el sobreendeudamiento surge porque el gobierno actual no controla las decisiones del siguiente, no porque revise su propio plan una vez formadas las expectativas. No menciona a KYDLAND y PRESCOTT ni remite a 3.A.6, de modo que el lector no ve que son dos mecanismos distintos agrupados por su conclusión.",
+     "temas": [
+      "3.A.23",
+      "3.A.6"
      ]
     },
     {
      "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.6 la curva de PHILLIPS se escribe U=U_n+(1/α)(π−π^e), con signo positivo; la inflación sorpresa debería reducir el desempleo: U=U_n−(1/α)(π−π^e). Además α es a la vez el peso de la inflación en la pérdida y la inversa de la pendiente de la PHILLIPS, y la pérdida se escribe primero lineal, (U*−U_t)+α(π*−π_t), y luego cuadrática fuera de la caja.",
-     "temas": [
-      "3.A.6"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 1039,
-     "nota_verificacion": "3.A.6 l.999: PHILLIPS U=U_n+(1/α)(π−π^e), con signo positivo: la inflación sorpresa subiría el desempleo. Además α se usa también como peso de la inflación en la pérdida, que en l.998 es lineal: (U*−U_t)+α(π*−π_t)."
-    },
-    {
-     "aspecto": "implicaciones",
-     "descripcion": "Posible error de interpretación en 3.A.6: se dice que las autoridades prefieren el punto B 'situado en una curva de indiferencia interior (peor)'; si lo prefieren, B está en una curva de pérdida menor (mejor) que A. El resto del razonamiento (A no creíble, ajuste hasta E con más inflación y mismo desempleo) es correcto.",
-     "temas": [
-      "3.A.6"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 1063,
-     "nota_verificacion": "3.A.6 l.1023 dice que las autoridades prefieren el punto B 'situado en una curva de indiferencia interior (peor)'; si lo prefieren, B está en una curva de menor pérdida, es decir, mejor. Es una contradicción interna."
-    },
-    {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.23 la nota bajo la CPO dice 'recordar que u'(·)<0', cuando lo que se usa es la concavidad u''(·)<0 (u'>0). Las condiciones de la utilidad se escriben sobre U_i en lugar de sobre u(·).",
+     "descripcion": "Posible error: en 3.A.23, la nota bajo la condición de primer orden dice recordar que $u'(\\cdot)<0$, cuando lo que el argumento utiliza es la concavidad, $u''(\\cdot)<0$ con $u'(\\cdot)>0$. Las condiciones de la utilidad se escriben además sobre $U_i$ en lugar de sobre $u(\\cdot)$.",
      "temas": [
       "3.A.23"
      ],
      "error": true,
      "verificacion": "confirmado",
-     "linea": 1573,
-     "nota_verificacion": "3.A.23 l.1469: 'recordar que u'(·)<0: ↓(W−D) ⇒ u'(·)↑'; lo que se usa es la concavidad u''<0 (con u'>0). Las condiciones de l.1449-1450 se escriben sobre U_i y no sobre u(·)."
+     "linea": 1669,
+     "nota_verificacion": "La nota bajo la CPO (línea 1669) dice «recordar que u'(·)<0», pero el argumento (al bajar W-D sube u') usa u''<0 con u'>0; además las condiciones de signo se escriben sobre U'_i y U''_i (líneas 1649-1650) y no sobre u(·), que es la función usada en la CPO."
+    },
+    {
+     "aspecto": "ecuaciones",
+     "descripcion": "3.A.6 escribe el sesgo como una desviación del objetivo de inflación, $\\pi^d=\\pi^{*}+\\alpha\\beta k$, mientras que 3.B.16 y 3.B.36 lo escriben con el objetivo normalizado a cero, $\\pi^d=\\alpha\\beta k$. No es un error, pero conviene que los tres expliciten dónde está $\\pi^{*}$. Las funciones de pérdida también difieren en los factores $1/2$, que se cancelan y no alteran el resultado.",
+     "temas": [
+      "3.A.6",
+      "3.B.16",
+      "3.B.36"
+     ]
     },
     {
      "aspecto": "profundidad",
-     "descripcion": "3.A.6 desarrolla gráficamente el equilibrio y cuatro soluciones (reglas, delegación conservadora, reputación BARRO-GORDON, contratos WALSH), pero no deriva analíticamente el sesgo inflacionario. 3.A.23 deriva analíticamente la CPO de la deuda en función de la probabilidad de reelección p, pero solo menciona la constitución fiscal como solución.",
+     "descripcion": "Solo 3.B.36 deriva el sesgo paso a paso en el cuerpo del anexo y añade la delegación de ROGOFF (1985) con su coste, el grado óptimo de conservadurismo interior. 3.A.6 expone el juego y el equilibrio gráficamente y deja la derivación en su propio anexo; 3.B.16 enuncia el resultado y lo aplica a dos países. 3.A.23 deriva su condición de primer orden pero no ofrece más salida institucional que la constitución fiscal.",
      "temas": [
       "3.A.6",
-      "3.A.23"
+      "3.A.23",
+      "3.B.16",
+      "3.B.36"
+     ]
+    },
+    {
+     "aspecto": "implicaciones",
+     "descripcion": "Cada tema extrae una consecuencia distinta y compatible: 3.A.6, que la discreción produce más inflación y el mismo paro; 3.B.16, que un país sin reputación puede importarla renunciando a su moneda, y que fijar el tipo de cambio no basta; 3.B.36, que la delegación funciona precisamente porque el agente no comparte las preferencias del principal, lo que fundamenta cada garantía del art. 130 TFUE; 3.A.23, que las dinámicas electorales con preferencias polarizadas generan deuda ineficiente.",
+     "temas": [
+      "3.A.6",
+      "3.A.23",
+      "3.B.16",
+      "3.B.36"
      ]
     }
    ],
-   "propuesta": "Tomar 3.A.6 como referencia para la definición y la lógica general, corrigiendo el signo de la PHILLIPS (U=U_n−(1/α)(π−π^e)), usando un parámetro distinto para la pendiente (p. ej. b) y dejando una sola pérdida cuadrática L=(U_t−U^*)^2+α(π_t−π^*)^2; si se quiere, añadir el resultado analítico del sesgo (π discrecional > π^*). En 3.A.23 mantener ALESINA-TABELLINI, pero precisar en una frase que es un sesgo deficitario de economía política relacionado con la inconsistencia temporal (el gobierno actual no controla las decisiones del siguiente), remitir a 3.A.6 para KYDLAND-PRESCOTT y corregir u''<0. Las soluciones fiscales (reglas, autoridades fiscales independientes) ya aparecen en notas de 3.A.6 y pueden citarse en 3.A.23 para cerrar el paralelismo.",
+   "propuesta": "Tomar 3.A.6 como referencia, porque es el tema propio del modelo y su notación coincide con la de 3.B.16. En 3.B.36 conviene alinear dos símbolos sin tocar el tercero: escribir la pendiente de la curva de PHILLIPS como $\\alpha$ y definir el objetivo como $y^{*}=\\bar y+k$, de modo que $k$ sea la brecha en los tres temas; el peso debe seguir siendo $\\lambda$ y no $\\beta$, porque en ese mismo anexo $\\beta$ es ya el parámetro de efectos externos y $\\beta_i$ el índice de Penrose-Banzhaf, y bastará advertir en una frase que $\\lambda$ hace el papel del $\\beta$ de 3.A.6. En los tres temas monetarios conviene explicitar dónde queda el objetivo de inflación $\\pi^{*}$. En 3.A.23, corregir $u''(\\cdot)<0$ y añadir una frase que sitúe ALESINA y TABELLINI como un sesgo de economía política distinto del de KYDLAND y PRESCOTT, con remisión a 3.A.6. No procede unificar los modelos: cada uno sirve al objeto de su tema.",
    "referencia": "3.A.6",
    "temas": {
-    "3.A.23": {
-     "epigrafe": "Anexo A5 Modelo de Déficit Público: Problemas de Inconsistencia Dinámica",
-     "papel": "Ilustra un fallo del sector público: el sesgo deficitario que surge de la alternancia política con preferencias polarizadas.",
-     "contexto": "Anexo sobre fallos del sector público, con la definición de BLANCHARD y FISCHER (1993) y el modelo de TABELLINI y ALESINA (1990) siguiendo a ROMER.",
+    "3.A.6": {
+     "epigrafe": "4.1.2.1 Discreción frente a compromiso: más inflación y el mismo paro",
+     "papel": "Expone el modelo canónico de inconsistencia temporal como pieza central de la nueva macroeconomía clásica.",
+     "contexto": "Tras las expectativas racionales y la crítica de LUCAS, el tema muestra por qué una autoridad que puede reoptimizar cada periodo produce un resultado peor que una sometida a una regla.",
      "supuestos": [
-      "Gobierno elegido democráticamente cada periodo que decide el gasto en X e Y",
-      "Dotación W_t por periodo (W_1=W_2) y acceso a deuda D en el primer periodo",
-      "Votantes con preferencias polares (α_i=1 o 0)",
-      "Probabilidad p de reelección"
+      "Curva de PHILLIPS de corto plazo: solo la inflación no esperada mueve el paro",
+      "La autoridad persigue un paro inferior al natural",
+      "Expectativas racionales: el público anticipa la política que la autoridad acabará eligiendo",
+      "La autoridad no puede comprometerse"
      ],
      "ecuaciones": [
       {
-       "tex": "U_i=\\sum_{t=1}^{2}\\alpha_i u(X_t)+(1-\\alpha_i)u(Y_t)",
-       "que": "Utilidad de los votantes"
+       "tex": "\\pi^{d}=\\pi^{*}+\\alpha\\beta k",
+       "que": "Inflación de equilibrio con discreción: el sesgo sobre el objetivo crece con la pendiente de la PHILLIPS, con el peso dado al empleo y con la ambición del objetivo de paro."
+      }
+     ],
+     "desarrollo": "Si el público cree el anuncio y espera $\\pi^{*}$, la economía se sitúa en $A$; sobre la curva de corto plazo correspondiente, la autoridad alcanza una isopérdida menor en $B$, con algo de inflación y menos paro, de modo que el anuncio no es creíble. El público lo anticipa, la curva se desplaza y el juego termina en $E$, con la inflación $\\pi^{d}$ y el paro de nuevo en la tasa natural. $E$ está sobre una isopérdida peor que $A$: todos terminan donde nadie quería sin que nadie se haya comportado irracionalmente.",
+     "implicaciones": [
+      "La discreción produce más inflación y exactamente el mismo paro",
+      "El sesgo no compra empleo: es inflación sin contrapartida",
+      "La salida es institucional: reglas, delegación conservadora, reputación o contratos"
+     ],
+     "huella": "otunyo",
+     "epigrafes_analizados": [
+      "4.1.2.1 Discreción frente a compromiso: más inflación y el mismo paro"
+     ]
+    },
+    "3.B.16": {
+     "epigrafe": "3.3 Credibilidad: ¿puede un país comprar la reputación de otro?",
+     "papel": "Usa el sesgo inflacionista para medir el beneficio que una unión monetaria aporta a un país sin reputación antiinflacionista.",
+     "contexto": "Dentro de los beneficios de la integración monetaria, el tema sostiene que para un país de inflación alta la moneda propia no es solo un instrumento, sino una fuente de inflación.",
+     "supuestos": [
+      "Curva de PHILLIPS aumentada con expectativas",
+      "Pérdida cuadrática con objetivo de producción superior al natural",
+      "Dos países: un ancla con peso bajo en la producción y un cliente con peso alto",
+      "Paridad del poder adquisitivo entre los dos"
+     ],
+     "ecuaciones": [
+      {
+       "tex": "y=y_n+\\alpha\\,(\\pi-\\pi^{e})",
+       "que": "Curva de PHILLIPS: la producción se aparta del nivel natural solo si la inflación sorprende."
+      },
+      {
+       "tex": "L=\\pi^{2}+\\beta\\,(y-y^{*})^{2},\\qquad y^{*}=y_n+k",
+       "que": "Pérdida de la autoridad, que penaliza la inflación y la distancia a un objetivo superior al natural."
+      },
+      {
+       "tex": "\\pi^{d}=\\alpha\\,\\beta\\,k",
+       "que": "Sesgo inflacionista con discreción."
+      },
+      {
+       "tex": "\\Delta s=\\pi^{d}-\\pi_a",
+       "que": "Depreciación anual de la moneda del cliente frente al ancla con tipos flexibles."
+      }
+     ],
+     "desarrollo": "Con discreción, cada país tiene su propio sesgo y la moneda del cliente se deprecia en la diferencia. Fijar el tipo de cambio no resuelve nada, porque la regla cambiaria tiene el mismo problema de credibilidad que la regla de inflación: los agentes anticipan la devaluación por sorpresa. Renunciar a la moneda sí lo resuelve, porque desaparece la autoridad de preferencias blandas y no queda moneda que devaluar.",
+     "implicaciones": [
+      "La credibilidad se importa solo si la unión es plena y el banco común tiene la reputación del ancla",
+      "Es la razón económica del diseño institucional del BCE",
+      "La credibilidad importada es solo monetaria: el país pasa a endeudarse en una moneda que no controla"
+     ],
+     "huella": "ask6iw",
+     "epigrafes_analizados": [
+      "3.3 Credibilidad: ¿puede un país comprar la reputación de otro?",
+      "3.3.1 Condiciones: ¿cuándo se importa de verdad la credibilidad?",
+      "I.3.4 Credibilidad: ¿puede tomarse prestada?"
+     ]
+    },
+    "3.B.36": {
+     "epigrafe": "III.2.1 El problema: la inconsistencia temporal y III.2.2 La solución institucional: delegar en un agente con otras preferencias",
+     "papel": "Da el fundamento analítico de por qué la Unión delega en agentes a los que nadie puede dar instrucciones, y en particular de la independencia del Banco Central Europeo.",
+     "contexto": "El anexo de economía política pasa de qué centralizar a en quién delegar, y necesita el sesgo inflacionista para explicar por qué un principal racional elige un agente que no piensa como él.",
+     "supuestos": [
+      "Curva de PHILLIPS de corto plazo, variante estática y sin perturbaciones",
+      "Pérdida cuadrática con objetivo de producción superior al natural",
+      "Expectativas racionales y ausencia de compromiso",
+      "El principal puede elegir las preferencias del agente, pero no instruirlo después"
+     ],
+     "ecuaciones": [
+      {
+       "tex": "y=\\bar y+a\\,(\\pi-\\pi^{e}),\\qquad a>0",
+       "que": "Curva de PHILLIPS: solo la inflación no anticipada mueve la producción."
+      },
+      {
+       "tex": "L=\\tfrac{1}{2}\\,\\pi^{2}+\\tfrac{\\lambda}{2}\\,(y-k)^{2},\\qquad \\kappa\\equiv k-\\bar y>0",
+       "que": "Pérdida de la autoridad; $\\lambda$ mide cuánto le importa la producción y $\\kappa$ la ambición del objetivo."
+      },
+      {
+       "tex": "\\pi^{D}=\\lambda\\,a\\,\\kappa",
+       "que": "Inflación de equilibrio con discreción: el sesgo que el compromiso evitaría."
+      },
+      {
+       "tex": "\\pi^{D}(\\lambda')=\\lambda'\\,a\\,\\kappa,\\qquad \\lambda'<\\lambda",
+       "que": "Sesgo con un agente conservador de ROGOFF (1985): se reduce en la misma proporción que el peso."
+      }
+     ],
+     "desarrollo": "La autoridad minimiza la pérdida tomando las expectativas como dadas; imponiendo después $\\pi=\\pi^{e}$ se obtiene el sesgo, que no compra producción. Como la promesa de no inflacionar no es creíble, la salida es delegar en un agente con un peso menor sobre la producción, lo que reduce el sesgo en proporción. El coste es que ese agente estabiliza menos ante perturbaciones reales, de modo que el grado óptimo de conservadurismo es interior.",
+     "implicaciones": [
+      "La delegación funciona porque el agente no comparte las preferencias de quien delega: un agente instruible reproduciría el sesgo",
+      "Cada garantía del art. 130 TFUE responde a un eslabón del razonamiento: mandato estrecho, independencia, mandatos largos y no renovables, y rendición de cuentas por explicación y no por revocación",
+      "Lo que hace creíble a la institución es lo que la aleja del votante, que es el hilo del debate sobre la legitimidad"
+     ],
+     "huella": "1ecwv4s",
+     "epigrafes_analizados": [
+      "III.2.1 El problema: la inconsistencia temporal",
+      "III.2.2 La solución institucional: delegar en un agente con otras preferencias"
+     ]
+    },
+    "3.A.23": {
+     "epigrafe": "V Modelo de Déficit Público: Problemas de Inconsistencia Dinámica",
+     "papel": "Aplica la inconsistencia dinámica al sesgo deficitario de la política fiscal, como fallo del sector público.",
+     "contexto": "Cierra el estudio de los fallos del sector público mostrando que los políticos no son planificadores benevolentes, sino agentes que maximizan su propia función objetivo.",
+     "supuestos": [
+      "Gobierno elegido democráticamente en cada periodo, que decide el reparto del gasto entre dos bienes",
+      "Dotación en cada periodo y acceso a la deuda en el primero, con condición de transversalidad",
+      "Agentes con preferencias polares sobre los dos bienes",
+      "Probabilidad exógena de reelección"
+     ],
+     "ecuaciones": [
+      {
+       "tex": "U_i=\\sum_{t=1}^{2}\\alpha_i\\,u(X_t)+(1-\\alpha_i)\\,u(Y_t)",
+       "que": "Utilidad del agente, con $\\alpha_i$ su preferencia relativa por el bien $X$."
       },
       {
        "tex": "X_1+Y_1=W_1+D,\\qquad X_2+Y_2=W_2-D",
-       "que": "Restricciones presupuestarias de cada periodo"
+       "que": "Restricciones de los dos periodos: la deuda adelanta gasto del segundo al primero."
       },
       {
-       "tex": "U_X=u(W+D)+p\\,u(W-D)+(1-p)\\,u(0)",
-       "que": "Objetivo del gobierno que representa a los votantes de X"
-      },
-      {
-       "tex": "\\frac{u'(W+D)}{u'(W-D)}=p",
-       "que": "CPO de la deuda"
+       "tex": "\\frac{u'_{t_1}(W+D)}{u'_{t_2}(W-D)}=p",
+       "que": "Condición de primer orden: la relación de utilidades marginales se iguala a la probabilidad de reelección."
       }
      ],
-     "desarrollo": "El gobierno solo gasta en X; si pierde, el siguiente gastará todo en Y y sus votantes obtendrán u(0). Maximizando respecto a D, la deuda iguala la ratio de utilidades marginales a p: con p→1 la deuda es la eficiente (D→0) y al caer p aumenta el endeudamiento.",
+     "desarrollo": "El gobierno que representa a los votantes de un bien solo gasta en ese bien y sabe que, si pierde, sus votantes no obtendrán nada en el segundo periodo. Maximizando con respecto a la deuda resulta que, con reelección segura, elige la senda eficiente, y que el endeudamiento crece a medida que cae la probabilidad de seguir en el poder.",
      "implicaciones": [
-      "La incertidumbre electoral y la polarización generan deuda ineficiente",
-      "Con reelección segura se elegiría la senda eficiente",
-      "Reglas fiscales (constitución fiscal) flexibles, claras y realistas como remedio"
+      "Las dinámicas electorales con preferencias polarizadas producen deuda ineficiente",
+      "La salida es una constitución fiscal: reglas flexibles, claras y realistas",
+      "Es un sesgo de economía política, distinto del de la revisión de un plan propio"
      ],
      "huella": "1miq6p",
      "epigrafes_analizados": [
-      "A5 Modelo de Déficit Público: Problemas de Inconsistencia Dinámica"
-     ]
-    },
-    "3.A.6": {
-     "epigrafe": "3.3.2 Políticas de anclaje: consistencia dinámica (3.3.2.2 Función de Pérdida Social)",
-     "papel": "Presenta la inconsistencia dinámica de KYDLAND y PRESCOTT (1977) como aportación clave de la NMC y fundamento de las reglas frente a la discrecionalidad monetaria.",
-     "contexto": "Tras las expectativas racionales y la crítica de LUCAS; combina PHILLIPS aumentada con expectativas y función de pérdida social en un juego entre autoridad y agentes.",
-     "supuestos": [
-      "Autoridad monetaria racional y forward-looking que reoptimiza",
-      "Agentes con expectativas racionales",
-      "PHILLIPS de corto plazo con expectativas y vertical a largo plazo",
-      "La autoridad desea desempleo por debajo del natural"
-     ],
-     "ecuaciones": [
-      {
-       "tex": "L=(U_t-U^*)^2+\\alpha(\\pi_t-\\pi^*)^2",
-       "que": "Función de pérdida social (versión cuadrática)"
-      },
-      {
-       "tex": "U=U_n+\\frac{1}{\\alpha}(\\pi-\\pi^e)",
-       "que": "Curva de PHILLIPS tal como figura en el tema (signo a revisar)"
-      }
-     ],
-     "desarrollo": "Partiendo de A (inflación cero anunciada), la autoridad prefiere B (más inflación, menos paro con π^e dada); los agentes lo anticipan, la PHILLIPS se desplaza y el proceso converge a E, equilibrio de NASH sobre la PHILLIPS de largo plazo con más inflación y el mismo desempleo.",
-     "implicaciones": [
-      "El anuncio de inflación baja no es creíble bajo discrecionalidad: sesgo inflacionario",
-      "El equilibrio E es subóptimo frente a A",
-      "Soluciones: reglas (BARRO), delegación en banco central conservador, reputación (BARRO-GORDON), contratos (WALSH, PERSSON-TABELLINI)",
-      "Preferencia racional por autoridades hard-nosed (α alto)"
-     ],
-     "huella": "1t3dli3",
-     "epigrafes_analizados": [
-      "3.3.2.2 Función de Pérdida Social"
+      "V Modelo de Déficit Público: Problemas de Inconsistencia Dinámica"
      ]
     }
-   }
+   },
+   "fecha": "2026-12-07"
   },
   "IS-LM": {
    "familia": "IS-LM",
@@ -3650,13 +3929,13 @@
   },
   "Monopolio": {
    "familia": "Monopolio",
-   "prioridad": "media",
-   "motivo_prioridad": "Las dos presentaciones son compatibles en lo esencial (IMg = CMg e índice de LERNER), pero difieren mucho en profundidad y notación de la elasticidad. Además hay varios errores internos (CSO de 3.A.17 y la solución de TIROLE-LAFFONT en 3.A.20) que conviene corregir aunque no sean contradicciones entre temas.",
-   "enfoque_comun": "Ambos temas caracterizan el poder de mercado del monopolista por la capacidad de fijar un precio por encima del coste marginal y lo miden con el índice de LERNER, inversamente proporcional a la elasticidad-precio de la demanda. El monopolio se trata en equilibrio parcial, con la demanda de mercado como restricción.",
+   "prioridad": "alta",
+   "motivo_prioridad": "Las dos presentaciones usan notaciones incompatibles para el mismo objeto (el 3.A.20 escribe los subíndices de la elasticidad al revés y de dos formas distintas dentro del propio tema) y el 3.A.20 presenta como aproximación de la definición de LERNER lo que es un resultado de equilibrio de Cournot, que es justo la confusión que el 3.A.17 se ocupa de deshacer.",
+   "enfoque_comun": "Ambos parten de que el poder de mercado es la capacidad de sostener un precio por encima del coste marginal y lo cuantifican con el índice de LERNER. Los dos ligan ese margen a la elasticidad de la demanda residual y los dos acaban en el problema de qué hacer con la cuña. La diferencia de fondo es que el 3.A.17 construye el modelo entero y el 3.A.20 lo toma ya construido como punto de partida de la regulación.",
    "divergencias": [
     {
-     "aspecto": "profundidad",
-     "descripcion": "3.A.17 deriva el problema completo del monopolista (CPO, CSO, LERNER, demanda de factores, discriminación de primer grado, multiproducto con LERNER matricial, monopsonio); 3.A.20 parte directamente de la definición L_i = (P − CMg_i)/P y añade la versión con cuotas s_i/|ε|, sin derivarla.",
+     "aspecto": "notacion",
+     "descripcion": "El 3.A.17 escribe la cantidad $Q$, el precio $p$, la demanda inversa $P(Q)$, los marginales $IMg$ y $CMg$ y la elasticidad $\\varepsilon_{D,p}$. El 3.A.20 escribe el precio $P_x$, el coste marginal $CMg_i$ y la elasticidad $\\varepsilon_{p,x}$. No hay ningún símbolo común salvo $CMg$.",
      "temas": [
       "3.A.17",
       "3.A.20"
@@ -3664,136 +3943,160 @@
     },
     {
      "aspecto": "notacion",
-     "descripcion": "La elasticidad de demanda es ε_{D,p_x} en 3.A.17 y ε_{p,x} en 3.A.20; el índice se presenta en 3.A.17 como el término 1/|ε| dentro de P(1 − 1/|ε|) y en 3.A.20 como L_i = (P − CMg_i)/P. En 3.A.20 el índice de RAMSEY usa ε_{x,p}.",
+     "descripcion": "Posible error: el 3.A.20 escribe la elasticidad de la demanda con los subíndices invertidos, $\\varepsilon_{p,x}$, en el índice de LERNER (línea 840) y en la regla de RAMSEY (línea 962), y en el orden correcto, $\\varepsilon_{x,p}$, en las líneas 961 y 1097. La única definición del símbolo que da el tema está en la línea 961, $\\varepsilon_{x_i,p_i}=(dq_i/dp_i)(p_i/q_i)$, que es el orden cantidad-precio, y convive en ese mismo renglón con la forma invertida: el tema se contradice en una sola línea. El 3.A.20 no tiene además entrada en el glosario. (El valor absoluto que falta en la regla de RAMSEY está ya registrado bajo el modelo Imposición / tarificación óptima de RAMSEY.)",
+     "temas": [
+      "3.A.20"
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 840,
+     "nota_verificacion": "Las dos formas existen y designan el mismo objeto: orden invertido $\\varepsilon_{p,x}$ en las líneas 840, 961 y 962, y orden correcto $\\varepsilon_{x,p}$ en 961 y 1097. La única definición del símbolo en todo el tema, en la línea 961, es $\\varepsilon_{x_i,p_i}=(\\mathrm dq_i/\\mathrm dp_i)(p_i/q_i)$, el orden cantidad-precio, y está en el mismo renglón que la fórmula escrita al revés: el tema se contradice en una sola línea. No hay bloque de notación en el tema ni entrada del 3.A.20 en temario/glosario.tex."
+    },
+    {
+     "aspecto": "ecuaciones",
+     "descripcion": "Posible error: el 3.A.20 presenta $L_i=s_i/|\\varepsilon_{p,x}|$ (línea 840) como aproximación del índice de LERNER por cuotas de mercado, justificada solo por la dificultad de estimar el coste marginal. No es una aproximación de la definición: es la condición de primer orden del equilibrio de COURNOT con variación conjetural nula, y solo vale bajo ese supuesto de conducta. En las 1.644 líneas del tema no aparece ni una vez COURNOT, ni oligopolio, ni variaciones conjeturales, y $s_i$ no se define en ningún sitio. En monopolio puro $s_i=1$ y la expresión colapsa en $L=1/|\\varepsilon|$, que es el resultado que el 3.A.17 deriva de la condición de primer orden.",
+     "temas": [
+      "3.A.20"
+     ],
+     "error": true,
+     "verificacion": "confirmado",
+     "linea": 840,
+     "nota_verificacion": "El pie del eqblock la rotula Aproximación Índice de LERNER por cuotas de mercado y la línea 836 la justifica solo por la dificultad de estimar el coste marginal. En las 1.644 líneas del fichero, cuerpo y los dos anexos, hay cero apariciones de COURNOT, cero de oligopolio y cero de variaciones conjeturales, y $s_i$ no se define: solo aparece en la línea 840. La igualdad es la condición de primer orden del equilibrio de COURNOT con variación conjetural nula y el tema no enuncia ningún supuesto de conducta."
+    },
+    {
+     "aspecto": "enfoque",
+     "descripcion": "El 3.A.17 separa expresamente la definición del índice de LERNER, $L\\equiv(p-CMg)/p$, que es una identidad contable y no supone nada, del resultado de equilibrio $L=1/|\\varepsilon_{D,p}|$, que exige maximización de beneficio. El 3.A.20 enuncia los dos seguidos sin marcar que el segundo incorpora supuestos de conducta que el primero no tiene.",
      "temas": [
       "3.A.17",
       "3.A.20"
      ]
     },
     {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.17 la CSO se escribe ∂Π_M/∂Q < 0 (debe ser la segunda derivada ∂²Π_M/∂Q² < 0) y en la CPO aparece P_x^s(Q) en lugar de la demanda inversa P_x^d(Q).",
+     "aspecto": "profundidad",
+     "descripcion": "El 3.A.17 desarrolla el modelo completo: problema, condiciones de primer y segundo orden, margen y tramo elástico, inexistencia de la curva de oferta, estática comparativa, multiproducto, horizontes, monopsonio, monopolio bilateral y monopolio natural. El 3.A.20 dedica al modelo dos epígrafes y lo emplea solo para medir la cuña antes de pasar a la regulación con información asimétrica.",
      "temas": [
-      "3.A.17"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 739,
-     "nota_verificacion": "La CSO se escribe ∂Π_M/∂Q<0 (es la primera derivada, que la CPO iguala a 0) en lugar de ∂²Π_M/∂Q²<0. En la CPO de la línea 709 aparece P_x^s(Q) cuando el problema se plantea con la demanda inversa P_x^d(Q)."
-    },
-    {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.17 (4.2.2) para complementarios brutos se dice que el LERNER es menor que en el caso uniproducto '(i.e. mayor que la inversa de la elasticidad-precio propio)'; debería ser 'menor'. En 2.2.2.2 se habla de 'sobreremuneración' del factor cuando el factor recibe k = IMg·PMg < P·PMg, es decir, menos que el valor de su productividad marginal.",
-     "temas": [
-      "3.A.17"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 1202,
-     "nota_verificacion": "En el caso de complementarios brutos dice que el LERNER es 'menor al caso monoproducto (i.e. mayor que la inversa de la elasticidad)', lo que es contradictorio: debe decir 'menor'. En la línea 826 llama 'sobreremuneración' a un pago k=IMg·PMg < P·PMg, es decir, a una remuneración inferior al valor del producto marginal."
-    },
-    {
-     "aspecto": "ecuaciones",
-     "descripcion": "Posible error: en 3.A.20 (TIROLE-LAFFONT) el peso del tipo ineficiente es (1+ν) en vez de (1−ν) y falta W en el segundo término; el texto atribuye la renta informacional a Ū (ineficiente) cuando la recibe el tipo eficiente U̲, y la nota dice que la cantidad y el esfuerzo sin distorsión son los de la empresa 'ineficiente' cuando son los de la eficiente.",
-     "temas": [
+      "3.A.17",
       "3.A.20"
-     ],
-     "error": true,
-     "verificacion": "confirmado",
-     "linea": 925,
-     "nota_verificacion": "La función objetivo pondera al tipo ineficiente con (1+ν) y le falta la W en el segundo término  en la ecuación desarrollada (línea 910) sí aparece (1−ν). La nota de las CPO atribuye la ausencia de distorsión a la empresa 'ineficiente', y la línea 936 pone Ū≫0, cuando la renta la recibe el tipo eficiente U̲ y la empresa sin distorsión es la eficiente."
+     ]
     },
     {
-     "aspecto": "enfoque",
-     "descripcion": "3.A.17 usa el monopolio para el análisis positivo y de bienestar (ineficiencia asignativa, discriminación); 3.A.20 lo usa como punto de partida para medir el poder de mercado y diseñar la regulación (precios RAMSEY con información asimétrica).",
+     "aspecto": "implicaciones",
+     "descripcion": "El 3.A.17 concluye que lo que distorsiona no es el poder de mercado sino el instrumento con que se ejerce, y que la discriminación puede mejorar la eficiencia. El 3.A.20 trabaja con el supuesto implícito de precio único, que es el caso de pérdida máxima, y no recoge esa matización al justificar la intervención.",
      "temas": [
       "3.A.17",
       "3.A.20"
      ]
     }
    ],
-   "propuesta": "Tomar 3.A.17 como referencia para la derivación y unificar la notación: ε_{D,p} para la elasticidad de demanda y L = (P − CMg)/P = 1/|ε_{D,p}| como definición del índice en ambos temas. En 3.A.17 escribir explícitamente la regla de LERNER como igualdad (P − CMg)/P = 1/|ε| tras la desigualdad, corregir la CSO y la P^s, y revisar las dos frases señaladas. En 3.A.20 basta remitir a 3.A.17 para la derivación, indicar que s_i/|ε| procede del equilibrio de COURNOT y corregir los pesos y la atribución de rentas en TIROLE-LAFFONT.",
+   "propuesta": "Tomar el 3.A.17 como referencia para el modelo y su notación, y dejar al 3.A.20 el uso aplicado. En el 3.A.20: unificar la elasticidad como $|\\varepsilon_{x,p}|$ en los tres sitios donde aparece, poner el valor absoluto en la regla de RAMSEY, y reetiquetar $L_i=s_i/|\\varepsilon|$ como resultado de equilibrio de COURNOT y no como aproximación de la definición, remitiendo a [Ver Tema 3.A.17] para la derivación y a [Ver Tema 3.A.19] para la conducta oligopolista que lo sostiene. En el 3.A.17 no hace falta ajustar nada hacia el 3.A.20, salvo decidir si el precio se escribe $p$ o $p_x$, que es una cuestión de bloque y no de este par de temas. Conviene además que el 3.A.20 recoja, al justificar la intervención, que el precio único es el caso de pérdida máxima y que otros esquemas de precios la reducen.",
    "referencia": "3.A.17",
    "temas": {
     "3.A.17": {
-     "epigrafe": "2.1.1 Desarrollo formal",
-     "papel": "Desarrolla la teoría del monopolio uniproducto y sus extensiones (discriminación, multiproducto, monopsonio).",
-     "contexto": "Tema central sobre el monopolio; analiza también la ineficiencia asignativa en el mercado de factores y el bienestar.",
+     "epigrafe": "II. El modelo de monopolio, de principio a fin (anexo completo), con el cuerpo en 3.1 El precio único",
+     "papel": "Construye el modelo de monopolio de principio a fin: es el tema que lo desarrolla.",
+     "contexto": "Segundo tema del bloque de análisis de mercados: toma el patrón competitivo del 3.A.16 y relaja el supuesto de que ningún agente es imprescindible, de modo que el modelo es el mismo marco con la condición de apropiación invertida.",
      "supuestos": [
-      "Demanda de mercado conocida, derivada de utilidad cuasilineal sin efectos cruzados",
-      "Función de costes con eficiencia técnica y económica",
-      "Restricción de participación Π_M(Q) ≥ Π_M(0)",
-      "Precio-aceptante en el mercado de factores (salvo monopsonio)"
+      "Un único vendedor que enfrenta la demanda de mercado y la conoce",
+      "Imposibilidad de entrada mientras dure la barrera",
+      "Beneficio como objetivo y precio único por unidad en el caso base",
+      "Demanda inversa $P(Q)$ decreciente y función de coste $C(Q)$ convexa en el entorno del óptimo",
+      "Equilibrio parcial: el resto de la economía se mantiene dado"
      ],
      "ecuaciones": [
       {
-       "tex": "\\max_Q \\Pi_M(Q)=P_x^d(Q)\\,Q-C(Q)",
-       "que": "Problema del monopolista"
+       "tex": "\\Pi'(Q)=P(Q)+P'(Q)\\,Q-CMg(Q)=0 \\;\\Longrightarrow\\; IMg(Q^{*})=CMg(Q^{*})",
+       "que": "Condición de primer orden: el ingreso marginal incorpora la pérdida inframarginal $P'(Q)Q$, que es lo que separa al monopolista del precio-aceptante"
       },
       {
-       "tex": "IMg_x(Q)=CMg_x(Q)",
-       "que": "CPO"
+       "tex": "\\Pi''(Q^{*})=2P'(Q^{*})+P''(Q^{*})\\,Q^{*}-C''(Q^{*})<0",
+       "que": "Condición de segundo orden, de la que depende el signo de toda la estática comparativa"
       },
       {
-       "tex": "IMg=P_x^d(Q)\\left(1-\\frac{1}{|\\varepsilon_{D,p_x}|}\\right)<P_x^d(Q)",
-       "que": "Ingreso marginal e índice de LERNER"
+       "tex": "L\\equiv\\frac{p^{*}-CMg(Q^{*})}{p^{*}}=\\frac{1}{|\\varepsilon_{D,p}|}",
+       "que": "Índice de LERNER: la definición (identidad) a la izquierda y el resultado de equilibrio (que exige maximización) a la derecha"
       },
       {
-       "tex": "\\mathbf{m}=-\\left(\\mathbf{E}^\\top\\right)^{-1}\\mathbf{s}",
-       "que": "LERNER generalizado multiproducto"
+       "tex": "\\frac{dp^{*}}{dc}=\\frac{1}{2+Q^{*}P''(Q^{*})/P'(Q^{*})}",
+       "que": "Traslación de un encarecimiento (BULOW y PFLEIDERER, 1983): con demanda lineal es $1/2$, y supera la unidad si la demanda es suficientemente convexa"
       },
       {
-       "tex": "\\frac{CMg_z-P_z^s}{P_z^s}=\\frac{1}{\\varepsilon_{S,p_z}}",
-       "que": "Margen del monopsonista"
+       "tex": "\\frac{IPMg_z-w}{w}=\\frac{1}{\\varepsilon_{S,w}}",
+       "que": "El mismo resultado reflejado en el lado de la compra: el monopsonista paga por debajo del valor del producto marginal y el margen lo gobierna la elasticidad de la oferta"
       }
      ],
-     "desarrollo": "El monopolista elige la cantidad internalizando la demanda; iguala IMg y CMg y fija el precio en la demanda. Al reescribir el IMg con la elasticidad, el margen relativo sobre el coste marginal es la inversa de la elasticidad. Las mismas ideas se extienden a factores, multiproducto y monopsonio.",
+     "desarrollo": "Plantea el problema del monopolista sobre la demanda de mercado y descompone el ingreso marginal en el efecto precio y la pérdida inframarginal, de donde sale $IMg=CMg$ y, con la condición de segundo orden, el margen de LERNER y la producción en el tramo elástico. Demuestra que no existe curva de oferta, lo que obliga a hacer la estática comparativa derivando la condición de óptimo en lugar de desplazar curvas, y de ahí obtiene la traslación, el efecto de un desplazamiento y el de una rotación de la demanda. Extiende el aparato a varios productos, a los dos horizontes, al comprador único, al encuentro de ambos lados y al caso en que la subaditividad de costes hace que un solo productor sea lo eficiente.",
      "implicaciones": [
-      "No existe curva de oferta del monopolista",
-      "Produce siempre en el tramo elástico de la demanda",
-      "Demanda menos factores que en competencia",
-      "La discriminación de primer grado reproduce la cantidad eficiente con todo el excedente para el monopolista",
-      "Con sustitutivos el margen aumenta; con complementarios puede ser negativo"
+      "El monopolista nunca produce en el tramo inelástico si el coste marginal es positivo",
+      "No hay curva de oferta: dos perturbaciones indistinguibles para una industria competitiva producen respuestas distintas, y esa diferencia es lo que permite identificar la conducta",
+      "Un mercado con poder de mercado amortigua los encarecimientos en lugar de amplificarlos",
+      "El impuesto específico y el ad valorem dejan de ser equivalentes: al mismo precio para el comprador, el ad valorem recauda $\\mu$ veces más",
+      "Lo que distorsiona no es el poder de mercado sino el instrumento con que se ejerce: la discriminación perfecta produce la cantidad eficiente"
      ],
-     "huella": "nyxb27",
+     "huella": "w9yeu4",
      "epigrafes_analizados": [
-      "2.1.1 Desarrollo formal",
-      "2.1.1.1 Condiciones necesarias: CPO",
-      "2.1.1.3 Índice de Lerner",
-      "2.2.2.2 Mercado de factores: Ineficiecia asignativa",
-      "3.1 Discriminación de primer grado: Información perfecta",
-      "4.2.2 Demandas dependientes y costes separables",
-      "4.3 Monopsonio"
+      "2.2.3 La tecnología: ¿y si conviene que haya un solo productor?",
+      "3.1.1 La regla: ¿dónde se detiene el vendedor?",
+      "3.1.2 El margen: ¿de qué depende la cuña?",
+      "3.2.2 La escalera: ¿qué puede hacer el vendedor con lo que sabe?",
+      "3.2.3 Lo que se observa desde fuera: tercer y cuarto grado",
+      "3.4.1 El comprador único: ¿por qué es el monopolio reflejado?",
+      "3.4.2 Los dos lados: ¿qué queda cuando ninguno puede prescindir del otro?",
+      "4.1 La medida: ¿qué se pierde y qué solo cambia de manos?",
+      "4.1.1 Transferencia y pérdida: ¿por qué no es lo mismo pagar más que perder?",
+      "4.3.3 La evidencia: ¿cuánto cuesta realmente?",
+      "I.3 El monopolio natural: ¿cuándo impone la tecnología un solo productor?",
+      "II.1 El problema: ¿qué elige el monopolista y con qué restricciones?",
+      "II.2 Las condiciones: ¿cuándo la igualdad de marginales identifica un máximo?",
+      "II.3 El margen y la elasticidad: ¿por qué produce el monopolista en el tramo elástico?",
+      "II.4 La curva de oferta: ¿por qué no existe?",
+      "II.5 La estática comparativa: ¿cómo responde el equilibrio a los cambios?",
+      "II.6 Varios productos: ¿qué cambia cuando el monopolista vende más de un bien?",
+      "II.7 Corto y largo plazo: ¿qué cambia con el horizonte?",
+      "II.8 El otro lado: ¿cómo se comporta el comprador único?",
+      "II.9 El encuentro de los dos: ¿qué ocurre cuando ambos lados son imprescindibles?",
+      "II.10 El monopolio natural: la formalización",
+      "III.1 El concepto y las condiciones: ¿cuándo es posible discriminar?",
+      "III.2 Primer grado: ¿qué ocurre cuando el vendedor lo sabe todo?",
+      "III.3 Segundo grado: ¿cómo se consigue que cada comprador elija lo suyo?",
+      "III.4 El empaquetamiento: ¿por qué vender junto lo que podría venderse por separado?",
+      "III.5 Tercer grado: ¿qué cambia cuando los compradores se distinguen por fuera?",
+      "III.6 Cuarto grado: ¿puede el monopolista discriminar en el tiempo?",
+      "IV.1 La medida: ¿qué se pierde y qué solo cambia de manos?",
+      "IV.3 Rectángulos y triángulos: ¿por qué pesa más lo que el triángulo no recoge?",
+      "IV.5 La evidencia: ¿cuánto cuesta realmente?"
      ]
     },
     "3.A.20": {
-     "epigrafe": "2.2 Poder de mercado (y 3.2.1 Desarrollo formal: Empresa pública)",
-     "papel": "Mide el poder de mercado con el índice de LERNER y analiza la regulación del monopolio con información asimétrica.",
-     "contexto": "Tema de regulación: el índice de LERNER justifica la intervención y el modelo de TIROLE-LAFFONT diseña el contrato óptimo con selección adversa.",
+     "epigrafe": "2.2 Poder de mercado; 3.2.1 Desarrollo formal: Empresa pública",
+     "papel": "Usa el índice de LERNER como medida de la cuña que justifica la intervención, y el modelo de monopolio como punto de partida del problema del regulador.",
+     "contexto": "Tema de regulación y control del poder de mercado: no construye el modelo, lo recibe, y su desarrollo propio es el contrato óptimo con información asimétrica (LAFFONT-TIROLE) y la tarificación de RAMSEY-BOITEUX.",
      "supuestos": [
-      "Dos tipos de eficiencia β con probabilidad ν",
-      "Coste medio observable c = β − e",
-      "Fondos públicos con coste λ (impuestos distorsionantes)"
+      "Poder de mercado definido como capacidad de fijar el precio por encima del coste marginal",
+      "Para la aproximación por cuotas, conducta de COURNOT con variaciones conjeturales nulas (no explicitado en el tema)",
+      "En el problema del regulador: dos tipos de eficiencia, costes observables y transferencias financiadas con impuestos distorsionantes"
      ],
      "ecuaciones": [
       {
+       "tex": "L_i=\\frac{P_x-CMg_i}{P_x}",
+       "que": "Definición del índice de LERNER para la empresa $i$"
+      },
+      {
        "tex": "L_i=\\frac{P_x-CMg_i}{P_x}=\\frac{s_i}{|\\varepsilon_{p,x}|}",
-       "que": "Índice de LERNER y aproximación por cuotas"
+       "que": "Expresión por cuotas de mercado, presentada como aproximación práctica (en rigor, resultado de equilibrio de COURNOT)"
       },
       {
        "tex": "\\frac{p-c}{p}=\\frac{R}{\\varepsilon_{x,p}}",
-       "que": "Precios RAMSEY"
+       "que": "Regla de RAMSEY como solución de precios del regulador (falta el valor absoluto en la elasticidad)"
       },
       {
-       "tex": "\\psi'(\\overline{e})=\\overline{q}-\\frac{\\lambda}{1+\\lambda}\\frac{\\nu}{1-\\nu}\\Phi'(\\overline{e})",
-       "que": "Esfuerzo distorsionado del tipo ineficiente"
+       "tex": "\\psi'(\\overline{e})=\\overline{q}-\\frac{\\lambda}{1+\\lambda}\\cdot\\frac{\\nu}{1-\\nu}\\cdot\\Phi'(\\overline{e})",
+       "que": "Distorsión del esfuerzo del tipo ineficiente por las rentas informacionales (LAFFONT-TIROLE)"
       }
      ],
-     "desarrollo": "Como el coste marginal es difícil de estimar, el poder de mercado se aproxima con cuotas y elasticidad. En regulación, el regulador maximiza el excedente sujeto a participación e incompatibilidad de incentivos; el tipo eficiente no se distorsiona y el ineficiente reduce esfuerzo para limitar rentas informacionales.",
+     "desarrollo": "Define el poder de mercado y lo mide con el índice de LERNER, señala la dificultad de estimar el coste marginal y propone la vía indirecta de las cuotas. A partir de ahí el tema abandona el modelo de monopolio y pasa al problema del regulador con información asimétrica, cuya solución mantiene el precio en la regla de RAMSEY y traslada toda la distorsión al esquema de compensación del tipo ineficiente.",
      "implicaciones": [
-      "La aplicación práctica del LERNER exige definir el mercado y usar cuotas",
-      "Los precios siguen la regla de RAMSEY sin distorsión por la asimetría",
-      "Existen rentas informacionales y menor esfuerzo del tipo ineficiente"
+      "La medida directa del poder de mercado es impracticable y obliga a medidas indirectas, con los supuestos de conducta que eso arrastra",
+      "Con dos tipos y transferencias, el precio condicionado al coste marginal no se ve afectado por la asimetría informativa: la distorsión va al esfuerzo y a la renta informacional"
      ],
      "huella": "1lo0532",
      "epigrafes_analizados": [
@@ -3801,7 +4104,8 @@
       "3.2.1 Desarrollo formal: Empresa pública"
      ]
     }
-   }
+   },
+   "fecha": "2026-12-06"
   },
   "Mundell-Fleming": {
    "familia": "Mundell-Fleming",

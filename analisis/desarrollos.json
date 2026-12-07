@@ -1,5 +1,5 @@
 {
- "generado": "2026-10-02",
+ "generado": "2026-12-07",
  "descripcion": "Modelos desarrollados matemáticamente en cada tema (ver analisis/Desarrollos_modelos_TCEE.xlsx)",
  "por_tema": {
   "3.A.29": [
@@ -255,24 +255,32 @@
     "familia": "Competencia perfecta (equilibrio parcial)",
     "area": "Microeconomía",
     "forma": "Versión original",
-    "epigrafes": "La Demanda: el Consumidor | Funcion de Demanda Individual | Funcion de Demanda Agregada | La Oferta: la Curva de Oferta del Productor | Funcion de Oferta Individual | Rendimientos Decrecientes a Escala | Rendimietos Mixtos a Escala: Decrecientes para Niveles Iniciales de Produccion | Rendimientos Constantes a Escala",
-    "bloques": 10,
+    "epigrafes": "El precio único: ¿qué afirma el modelo antes de suponer nada? | Los supuestos: ¿cuáles son condiciones y cuáles abstracciones del analista? | El número: ¿basta con que haya muchos agentes? | La escala y la apropiación: ¿qué condición opera en realidad? | El numerario: ¿por qué el equilibrio parcial obliga a esta forma de utilidad? | El problema del consumidor: ¿cómo se resuelve paso a paso? | La demanda individual: ¿qué función se obtiene y qué propiedades tiene? | La suma horizontal: ¿qué operación es y por qué es legítima? | El consumidor representativo: ¿puede tratarse el mercado como un solo agente? | El problema de la empresa: ¿qué queda por decidir cuando los costes están dados? | La condición de cierre: ¿cuándo conviene no producir? | La oferta como coste marginal: ¿qué mide la curva? | La suma horizontal: ¿qué se agrega y qué se mantiene fijo? | El coste marginal de la industria: ¿qué mide la curva agregada? | La definición: ¿qué es exactamente un equilibrio competitivo? | La existencia: ¿hay siempre un precio que vacía el mercado? | La unicidad: ¿puede haber más de un equilibrio? | El equilibrio en forma explícita: ¿qué determina el precio y la cantidad? | Las propiedades del equilibrio: ¿qué queda establecido? | El método: ¿cómo se obtiene el efecto de un parámetro? | El reparto entre precio y cantidad: ¿de qué depende? | La condición de entrada libre: ¿qué número de empresas es compatible con el equilibrio? | El beneficio nulo: ¿de qué beneficio se habla? | Síntesis: ¿qué dice la pendiente de la oferta de largo plazo? | La elasticidad: ¿qué determina la pendiente en cada caso? | Los dos márgenes: ¿por qué la oferta de largo plazo es más elástica?",
+    "bloques": 26,
     "grado": "Completo"
    },
    {
     "familia": "Equilibrio general walrasiano / Arrow-Debreu",
     "area": "Microeconomía",
-    "forma": "Versión original",
-    "epigrafes": "Tationnement: Subastador walrasiano",
-    "bloques": 2,
+    "forma": "Tanteo en un solo mercado",
+    "epigrafes": "Dos aparatos para un mismo concepto: WALRAS y MARSHALL | La formalización: de HICKS a ARROW y DEBREU | El tâtonnement: ¿quién canta los precios? | La estabilidad local: ¿converge el precio si parte cerca? | La estabilidad global: ¿y si parte lejos? | El principio de correspondencia: ¿por qué reaparece la misma desigualdad?",
+    "bloques": 6,
     "grado": "Parcial"
    },
    {
     "familia": "Incidencia impositiva en equilibrio parcial",
     "area": "Sector público",
-    "forma": "Versión original",
-    "epigrafes": "Impuesto sobre el consumo",
-    "bloques": 3,
+    "forma": "Impuesto específico",
+    "epigrafes": "El impuesto: ¿quién lo paga y cuánto se destruye? | Los impuestos: ¿sobre quién recaen realmente? | La incidencia legal es irrelevante. | El traslado del impuesto. | La fórmula de la incidencia. | Las subvenciones. | Los controles de precios: ¿qué ocurre cuando el precio no puede moverse? | Las cuotas: ¿en qué se diferencian de un impuesto? | La descomposición: ¿qué se pierde y qué solo cambia de manos? | La fórmula de HARBERGER: ¿de qué depende la pérdida?",
+    "bloques": 10,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Imposición / tarificación óptima de Ramsey",
+    "area": "Sector público",
+    "forma": "Equilibrio parcial con oferta infinitamente elástica",
+    "epigrafes": "La imposición óptima: ¿cómo repartir una recaudación entre varios mercados? | El planteamiento. | La solución. | La lógica económica. | Los límites. | El coste marginal de los fondos públicos: ¿cuánto cuesta el último euro? | Los instrumentos: ¿por qué no cuestan todos lo mismo?",
+    "bloques": 7,
     "grado": "Parcial"
    }
   ],
@@ -1579,24 +1587,56 @@
     "familia": "Monopolio",
     "area": "Microeconomía",
     "forma": "Versión original",
-    "epigrafes": "Desarrollo formal | Condiciones necesarias: CPO | Indice de Lerner | Mercado de factores: Ineficiecia asignativa | Demandas dependientes y costes separables",
-    "bloques": 6,
+    "epigrafes": "La regla: ¿dónde se detiene el vendedor? | El margen: ¿de qué depende la cuña? | El problema: ¿qué elige el monopolista y con qué restricciones? | Las condiciones: ¿cuándo la igualdad de marginales identifica un máximo? | El margen y la elasticidad: ¿por qué produce el monopolista en el tramo elástico? | La curva de oferta: ¿por qué no existe? | La estática comparativa: ¿cómo responde el equilibrio a los cambios? | Varios productos: ¿qué cambia cuando el monopolista vende más de un bien? | Corto y largo plazo: ¿qué cambia con el horizonte?",
+    "bloques": 9,
     "grado": "Completo"
    },
    {
     "familia": "Monopolio",
     "area": "Microeconomía",
     "forma": "Discriminación de precios",
-    "epigrafes": "Discriminacion de primer grado: Informacion perfecta",
-    "bloques": 1,
-    "grado": "Parcial"
+    "epigrafes": "La escalera: ¿qué puede hacer el vendedor con lo que sabe? | Lo que se observa desde fuera: tercer y cuarto grado | El concepto y las condiciones: ¿cuándo es posible discriminar? | Primer grado: ¿qué ocurre cuando el vendedor lo sabe todo? | Segundo grado: ¿cómo se consigue que cada comprador elija lo suyo? | El empaquetamiento: ¿por qué vender junto lo que podría venderse por separado? | Tercer grado: ¿qué cambia cuando los compradores se distinguen por fuera? | Cuarto grado: ¿puede el monopolista discriminar en el tiempo?",
+    "bloques": 8,
+    "grado": "Completo"
    },
    {
     "familia": "Monopolio",
     "area": "Microeconomía",
     "forma": "Monopsonio",
-    "epigrafes": "Monopsonio",
-    "bloques": 1,
+    "epigrafes": "El comprador único: ¿por qué es el monopolio reflejado? | El otro lado: ¿cómo se comporta el comprador único?",
+    "bloques": 2,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Monopolio",
+    "area": "Microeconomía",
+    "forma": "Monopolio bilateral y doble marginalización",
+    "epigrafes": "Los dos lados: ¿qué queda cuando ninguno puede prescindir del otro? | El encuentro de los dos: ¿qué ocurre cuando ambos lados son imprescindibles?",
+    "bloques": 2,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Monopolio",
+    "area": "Microeconomía",
+    "forma": "Monopolio natural: subaditividad y sostenibilidad",
+    "epigrafes": "La tecnología: ¿y si conviene que haya un solo productor? | El monopolio natural: ¿cuándo impone la tecnología un solo productor? | El monopolio natural: la formalización",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Monopolio",
+    "area": "Microeconomía",
+    "forma": "Pérdida irrecuperable y coste social (Harberger)",
+    "epigrafes": "Transferencia y pérdida: ¿por qué no es lo mismo pagar más que perder? | La medida: ¿qué se pierde y qué solo cambia de manos? | Rectángulos y triángulos: ¿por qué pesa más lo que el triángulo no recoge? | La evidencia: ¿cuánto cuesta realmente?",
+    "bloques": 4,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Incidencia impositiva en equilibrio parcial",
+    "area": "Sector público",
+    "forma": "Traslación bajo poder de mercado",
+    "epigrafes": "La respuesta: ¿cuánto de un encarecimiento llega al comprador? | La estática comparativa: ¿cómo responde el equilibrio a los cambios?",
+    "bloques": 2,
     "grado": "Parcial"
    }
   ],
@@ -1959,46 +1999,103 @@
     "bloques": 0,
     "grado": "Gráfico"
    }
+  ],
+  "3.B.36": [
+   {
+    "familia": "Bienes de club y tamaño óptimo",
+    "area": "Sector público",
+    "forma": "Versión original (BUCHANAN, 1965)",
+    "epigrafes": "El tamaño del club: ¿por qué una unión tiene un tamaño óptimo?",
+    "bloques": 2,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Descentralización y efectos externos (teorema de OATES)",
+    "area": "Sector público",
+    "forma": "Provisión descentralizada con efectos externos y preferencias heterogéneas (OATES, 1972)",
+    "epigrafes": "Qué competencia centralizar: efectos externos frente a heterogeneidad",
+    "bloques": 10,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Inconsistencia temporal de la política",
+    "area": "Macroeconomía",
+    "forma": "Delegación en un agente con otras preferencias (BARRO y GORDON, 1983; ROGOFF, 1985)",
+    "epigrafes": "El problema: la inconsistencia temporal | La solución institucional: delegar en un agente con otras preferencias",
+    "bloques": 8,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Índices de poder de votación",
+    "area": "Sector público",
+    "forma": "Índice de Penrose-Banzhaf",
+    "epigrafes": "El índice de Penrose-Banzhaf",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Índices de poder de votación",
+    "area": "Sector público",
+    "forma": "Índice de Shapley-Shubik",
+    "epigrafes": "El índice de Shapley-Shubik y en qué se diferencia",
+    "bloques": 1,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Índices de poder de votación",
+    "area": "Sector público",
+    "forma": "Ley de la raíz cuadrada de PENROSE",
+    "epigrafes": "La regla de la raíz cuadrada: ¿y si lo que debe igualarse es el poder del ciudadano?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Reparto de escaños y proporcionalidad decreciente",
+    "area": "Sector público",
+    "forma": "Fórmula de divisor con suelo y techo (art. 14 TUE)",
+    "epigrafes": "La proporcionalidad decreciente del Parlamento, formalizada",
+    "bloques": 2,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Jugadores con veto",
+    "area": "Sector público",
+    "forma": "Versión original (TSEBELIS, 1995, 2002)",
+    "epigrafes": "Jugadores con veto: por qué el statu quo gana",
+    "bloques": 4,
+    "grado": "Completo"
+   }
   ]
  },
  "por_familia": {
   "Descuento cuasi-hiperbólico": [
    "3.A.29"
   ],
-  "Renta permanente": [
-   "3.A.29",
-   "3.A.33",
-   "3.A.5"
-  ],
-  "Ramsey-Cass-Koopmans": [
-   "3.A.29",
-   "3.A.43"
-  ],
   "Generaciones solapadas": [
    "3.A.29",
    "3.A.35",
    "3.A.38"
   ],
+  "Ramsey-Cass-Koopmans": [
+   "3.A.29",
+   "3.A.43"
+  ],
+  "Renta permanente": [
+   "3.A.29",
+   "3.A.33",
+   "3.A.5"
+  ],
   "Asignación del tiempo": [
-   "3.A.25"
-  ],
-  "Elección ocio-consumo (oferta de trabajo neoclásica)": [
-   "3.A.25",
-   "3.A.6"
-  ],
-  "Demanda de trabajo neoclásica": [
    "3.A.25"
   ],
   "Capital humano y ecuación de ingresos": [
    "3.A.25"
   ],
-  "Inconsistencia temporal de la política": [
-   "3.A.23",
-   "3.A.6",
-   "3.B.16"
+  "Demanda de trabajo neoclásica": [
+   "3.A.25"
   ],
-  "Islas de Lucas (información imperfecta)": [
-   "3.A.42",
+  "Elección ocio-consumo (oferta de trabajo neoclásica)": [
+   "3.A.25",
    "3.A.6"
   ],
   "Curva de Phillips": [
@@ -2009,14 +2106,21 @@
    "3.A.6",
    "3.A.7"
   ],
-  "Competencia monopolística": [
-   "3.A.18",
-   "3.B.6"
+  "Inconsistencia temporal de la política": [
+   "3.A.23",
+   "3.A.6",
+   "3.B.16",
+   "3.B.36"
+  ],
+  "Islas de Lucas (información imperfecta)": [
+   "3.A.42",
+   "3.A.6"
   ],
   "Ciudad lineal (diferenciación espacial)": [
    "3.A.18"
   ],
-  "Nueva teoría del comercio (rendimientos crecientes)": [
+  "Competencia monopolística": [
+   "3.A.18",
    "3.B.6"
   ],
   "Empresas heterogéneas": [
@@ -2024,16 +2128,19 @@
    "3.B.6",
    "3.B.7"
   ],
-  "Duopolio de Cournot": [
-   "3.A.19"
+  "Nueva teoría del comercio (rendimientos crecientes)": [
+   "3.B.6"
   ],
   "Duopolio de Bertrand": [
    "3.A.19"
   ],
-  "Principal-agente": [
-   "3.A.13"
+  "Duopolio de Cournot": [
+   "3.A.19"
   ],
   "Filtrado en mercado de seguros": [
+   "3.A.13"
+  ],
+  "Principal-agente": [
    "3.A.13"
   ],
   "Señalización en el mercado de trabajo": [
@@ -2043,16 +2150,23 @@
   "Irrelevancia de la estructura financiera": [
    "3.B.3"
   ],
+  "Competencia perfecta (equilibrio parcial)": [
+   "3.A.16"
+  ],
   "Equilibrio general walrasiano / Arrow-Debreu": [
    "3.A.16",
    "3.A.21"
   ],
-  "Competencia perfecta (equilibrio parcial)": [
-   "3.A.16"
-  ],
   "Incidencia impositiva en equilibrio parcial": [
    "3.A.16",
+   "3.A.17",
    "4.B.8"
+  ],
+  "Imposición / tarificación óptima de Ramsey": [
+   "3.A.16",
+   "3.A.20",
+   "3.B.16",
+   "4.B.11"
   ],
   "Tablas input-output": [
    "3.A.31"
@@ -2063,16 +2177,11 @@
   "Frontera estocástica (SFA)": [
    "3.A.12"
   ],
-  "Regulación con información asimétrica": [
-   "3.A.20"
-  ],
-  "Imposición / tarificación óptima de Ramsey": [
-   "3.A.20",
-   "4.B.11",
-   "3.B.16"
-  ],
   "Monopolio": [
    "3.A.17",
+   "3.A.20"
+  ],
+  "Regulación con información asimétrica": [
    "3.A.20"
   ],
   "Imposición óptima sobre la renta": [
@@ -2085,11 +2194,10 @@
   "Externalidades y corrección pigouviana": [
    "3.A.23"
   ],
-  "Modelo keynesiano simple (renta-gasto / aspa keynesiana)": [
+  "Equivalencia ricardiana": [
    "3.A.38",
-   "3.A.4",
-   "3.A.40",
-   "3.B.14"
+   "3.A.39",
+   "3.A.40"
   ],
   "IS-LM": [
    "3.A.38",
@@ -2097,16 +2205,22 @@
    "3.A.40",
    "3.A.5"
   ],
-  "Suavización impositiva": [
-   "3.A.38"
-  ],
   "Modelo AK": [
    "3.A.38",
    "3.A.44"
   ],
+  "Modelo keynesiano simple (renta-gasto / aspa keynesiana)": [
+   "3.A.38",
+   "3.A.4",
+   "3.A.40",
+   "3.B.14"
+  ],
   "Mundell-Fleming": [
    "3.A.38",
    "3.B.12"
+  ],
+  "Suavización impositiva": [
+   "3.A.38"
   ],
   "Teoría cuantitativa del dinero": [
    "3.A.3",
@@ -2115,47 +2229,18 @@
    "3.A.41",
    "3.A.5"
   ],
-  "Equivalencia ricardiana": [
-   "3.A.38",
-   "3.A.39",
+  "Agentes heterogéneos (HANK)": [
    "3.A.40"
   ],
-  "Modelo monetario del tipo de cambio (precios flexibles)": [
-   "3.B.14"
-  ],
-  "Equilibrio de cartera": [
-   "3.B.12",
-   "3.B.14"
-  ],
-  "Paridad de poder adquisitivo": [
-   "3.B.14",
-   "3.B.16"
-  ],
-  "Paridad de intereses": [
-   "3.B.13",
-   "3.B.14",
-   "3.B.25",
-   "3.B.16"
-  ],
-  "Burbujas racionales": [
-   "3.A.42",
-   "3.B.14"
-  ],
-  "Harrod-Domar": [
-   "3.A.4"
-  ],
-  "Modelo macroeconómico clásico/neoclásico": [
-   "3.A.4"
+  "Ciclo Real (RBC)": [
+   "3.A.40",
+   "3.A.42"
   ],
   "Dinámica y sostenibilidad de la deuda pública": [
    "3.A.39",
    "3.A.40",
    "3.B.16",
    "3.B.29"
-  ],
-  "Ciclo Real (RBC)": [
-   "3.A.40",
-   "3.A.42"
   ],
   "Nuevo keynesiano de tres ecuaciones (NEK-2)": [
    "3.A.28",
@@ -2165,6 +2250,37 @@
    "3.A.42",
    "3.A.7",
    "3.B.16"
+  ],
+  "Teoría fiscal del nivel de precios": [
+   "3.A.40",
+   "3.A.41"
+  ],
+  "Burbujas racionales": [
+   "3.A.42",
+   "3.B.14"
+  ],
+  "Equilibrio de cartera": [
+   "3.B.12",
+   "3.B.14"
+  ],
+  "Modelo monetario del tipo de cambio (precios flexibles)": [
+   "3.B.14"
+  ],
+  "Paridad de intereses": [
+   "3.B.13",
+   "3.B.14",
+   "3.B.16",
+   "3.B.25"
+  ],
+  "Paridad de poder adquisitivo": [
+   "3.B.14",
+   "3.B.16"
+  ],
+  "Harrod-Domar": [
+   "3.A.4"
+  ],
+  "Modelo macroeconómico clásico/neoclásico": [
+   "3.A.4"
   ],
   "Acelerador financiero": [
    "3.A.42"
@@ -2177,11 +2293,11 @@
   "Costes de menú": [
    "3.A.7"
   ],
-  "Salarios de eficiencia": [
-   "3.A.27",
+  "Racionamiento del crédito": [
    "3.A.7"
   ],
-  "Racionamiento del crédito": [
+  "Salarios de eficiencia": [
+   "3.A.27",
    "3.A.7"
   ],
   "Búsqueda y emparejamiento (DMP)": [
@@ -2195,22 +2311,18 @@
   "Hiperinflación": [
    "3.A.41"
   ],
-  "Teoría fiscal del nivel de precios": [
-   "3.A.40",
-   "3.A.41"
-  ],
   "Inflación por conflicto distributivo": [
    "3.A.41"
   ],
   "Ciclo vital": [
    "3.A.33"
   ],
-  "q de Tobin": [
-   "3.A.34"
-  ],
   "Opciones reales de inversión": [
    "3.A.34",
    "3.B.2"
+  ],
+  "q de Tobin": [
+   "3.A.34"
   ],
   "CAPM": [
    "3.B.2",
@@ -2220,13 +2332,13 @@
   "Descuento de dividendos / crecimiento constante": [
    "3.B.2"
   ],
+  "Cash-in-advance (CIA)": [
+   "3.A.35"
+  ],
   "Demanda de dinero por inventario": [
    "3.A.35"
   ],
   "Dinero en la función de utilidad (MIU)": [
-   "3.A.35"
-  ],
-  "Cash-in-advance (CIA)": [
    "3.A.35"
   ],
   "Preferencia por la liquidez": [
@@ -2263,8 +2375,8 @@
    "3.B.5"
   ],
   "Arancel en equilibrio parcial / arancel óptimo": [
-   "3.B.7",
-   "3.B.41"
+   "3.B.41",
+   "3.B.7"
   ],
   "Modelo de gravedad": [
    "3.B.10",
@@ -2273,28 +2385,28 @@
   "Enfoque de elasticidades": [
    "3.B.12"
   ],
-  "Enfoque monetario de la balanza de pagos": [
-   "3.B.12"
-  ],
   "Enfoque intertemporal de la cuenta corriente": [
    "3.B.12",
    "3.B.15",
    "3.B.29"
   ],
+  "Enfoque monetario de la balanza de pagos": [
+   "3.B.12"
+  ],
   "Crisis cambiarias de primera generación": [
    "3.B.17"
   ],
   "Crisis cambiarias de segunda generación": [
-   "3.B.17",
-   "3.B.16"
+   "3.B.16",
+   "3.B.17"
   ],
   "Crisis cambiarias de tercera generación": [
    "3.B.17"
   ],
-  "Selección de carteras media-varianza": [
+  "APT (arbitraje)": [
    "3.B.23"
   ],
-  "APT (arbitraje)": [
+  "Selección de carteras media-varianza": [
    "3.B.23"
   ],
   "Valoración de opciones": [
@@ -2304,6 +2416,26 @@
   "Riesgo de crédito estructural": [
    "3.B.25",
    "3.B.26"
+  ],
+  "Coste de acarreo (precio a plazo)": [
+   "3.B.25"
+  ],
+  "Teorema fundamental de la valoración": [
+   "3.B.25"
+  ],
+  "Reparto del riesgo (condición de BORCH)": [
+   "3.B.16",
+   "3.B.25"
+  ],
+  "Cobertura con griegas": [
+   "3.B.25"
+  ],
+  "Cobertura óptima de la empresa (FROOT, SCHARFSTEIN y STEIN)": [
+   "3.B.25"
+  ],
+  "Riesgo de crédito en forma reducida (intensidad de impago)": [
+   "3.B.24",
+   "3.B.25"
   ],
   "Pánicos bancarios": [
    "3.B.26"
@@ -2319,53 +2451,33 @@
    "3.A.22"
   ],
   "Coordinación internacional (juego de cooperación)": [
-   "3.B.19",
    "3.B.16",
+   "3.B.19",
    "3.B.41"
   ],
-  "Estructura temporal: expectativas y hábitat": [
-   "3.B.24"
-  ],
-  "Cobertura con griegas": [
-   "3.B.25"
-  ],
-  "Cobertura óptima de la empresa (FROOT, SCHARFSTEIN y STEIN)": [
-   "3.B.25"
-  ],
-  "Coste de acarreo (precio a plazo)": [
-   "3.B.25"
-  ],
-  "Reparto del riesgo (condición de BORCH)": [
-   "3.B.25",
-   "3.B.16"
-  ],
-  "Teorema fundamental de la valoración": [
-   "3.B.25"
-  ],
   "Valoración de bonos: valor actual y TIR": [
-   "3.B.24"
-  ],
-  "Inmunización y brecha de duración (REDINGTON)": [
-   "3.B.24"
-  ],
-  "Riesgo de crédito en forma reducida (intensidad de impago)": [
-   "3.B.24",
-   "3.B.25"
-  ],
-  "Ecuación de FISHER e inflación implícita": [
-   "3.B.24",
-   "3.B.16"
-  ],
-  "Curva de NELSON y SIEGEL y factores de la curva": [
-   "3.B.24"
-  ],
-  "Modelos afines de la estructura temporal (VASICEK, CIR)": [
    "3.B.24"
   ],
   "Duración / convexidad": [
    "3.B.24"
   ],
+  "Inmunización y brecha de duración (REDINGTON)": [
+   "3.B.24"
+  ],
+  "Ecuación de FISHER e inflación implícita": [
+   "3.B.16",
+   "3.B.24"
+  ],
   "Estructura temporal / tipos al contado, a plazo y par": [
+   "3.B.24"
+  ],
+  "Curva de NELSON y SIEGEL y factores de la curva": [
+   "3.B.24"
+  ],
+  "Estructura temporal: expectativas y hábitat": [
+   "3.B.24"
+  ],
+  "Modelos afines de la estructura temporal (VASICEK, CIR)": [
    "3.B.24"
   ],
   "Inventario del intermediario (precios de reserva)": [
@@ -2392,8 +2504,20 @@
   "Áreas monetarias óptimas / umbral de apertura": [
    "3.B.16"
   ],
-  "Agentes heterogéneos (HANK)": [
-   "3.A.40"
+  "Bienes de club y tamaño óptimo": [
+   "3.B.36"
+  ],
+  "Descentralización y efectos externos (teorema de OATES)": [
+   "3.B.36"
+  ],
+  "Índices de poder de votación": [
+   "3.B.36"
+  ],
+  "Reparto de escaños y proporcionalidad decreciente": [
+   "3.B.36"
+  ],
+  "Jugadores con veto": [
+   "3.B.36"
   ]
  }
 }

@@ -151,7 +151,9 @@ Reglas:
 
 ## 6. Encargo de la verificación independiente
 
-Cada posible error se identifica como `<slug>#<índice de la divergencia>`. El verificador recibe la lista `[{id, modelo, temas, descripcion}]` y hace esto:
+Cada posible error se identifica como `<slug>#<índice de la divergencia>`. **Ojo: el índice es la posición dentro de `divergencias` completo, contando desde 0, no la posición entre los posibles errores.** Si el informe tiene seis divergencias y los errores son la segunda y la tercera, sus identificadores son `<slug>#1` y `<slug>#2`. Numerarlos como `#0` y `#1` hace que `unir` marque como error una divergencia que no lo es y deje el último sin verificar, sin avisar de nada. Al escribir `verif_<n>.json` conviene contar los índices sobre el `out/<slug>.json` definitivo, después de cualquier retoque del informe.
+
+El verificador recibe la lista `[{id, modelo, temas, descripcion}]` y hace esto:
 - **Leer el tema.** Lee el tema en `temario/…/main.tex`, no el informe.
 - **Comprobar la afirmación.** Con criterio de economista, decide si es cierta.
 - **Escribir el veredicto.** Escribe `verif_<n>.json` como `[{ "id", "veredicto": "confirmado | dudoso | descartado", "linea": <línea del .tex donde está>, "nota": "1-2 frases" }]`.
