@@ -3,6 +3,9 @@
 // voz alta, con sus tiempos) y la sesión tipo Examen (BOE-A-2025-26902) paso a paso, con su informe. Lo mismo que el panel
 // (main/extension/media/idiomasPracticas.js) SIN grabar ni corregir solo: la app no tiene micrófono ni LanguageTool ni el modelo
 // local (siguen en VS Code); la valoración es tuya, con la rúbrica, frente al texto modelo. Todo es DE PRUEBA: en memoria.
+// Desde el 7/12/2026, como vista previa: el grabador del panel (Grabar, Terminar, Corregir, Escucharla, Grabar otra vez) en el oral y
+// en los pasos orales del examen, sin micrófono (reloj y nivel simulados; «Corregir» transcribe de prueba con trabajos.js), y
+// «Corregir» en los escritos, con sus pasos y los controles objetivos de idiomasTextos.js (los de verdad: un resumen fuera de tema es 0).
 // Direcciones: #idiomas?vista=escritura · ?vista=escribir · ?vista=escrito&id=<id> · ?vista=oral · ?vista=examen
 'use strict';
 window.IdiomasExpresion = {
@@ -14,7 +17,7 @@ window.IdiomasExpresion = {
         'La corrección automática (LanguageTool y el modelo local) sigue en VS Code: valóralo tú con la rúbrica y compáralo con el texto modelo.': 'Automatic correction (LanguageTool and the local model) is still in VS Code: assess it yourself with the rubric and compare it with the model text.',
         'Escrito terminado (de prueba): no se guarda.': 'Writing finished (test): it is not saved.',
         'Valoración guardada (de prueba).': 'Assessment saved (test).',
-        'Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.': 'Recording is still in VS Code: here, practise out loud with the clock.',
+        'Grabar de verdad sigue en VS Code: aquí el grabador es una vista previa y no usa el micrófono.': 'Real recording is still in VS Code: here the recorder is a preview and does not use the microphone.',
         'Responde en voz alta': 'Answer out loud',
         'Escuchar cómo suena': 'Hear how it sounds',
         'Exponer': 'Present',
@@ -33,7 +36,7 @@ window.IdiomasExpresion = {
         'La corrección automática (LanguageTool y el modelo local) sigue en VS Code: valóralo tú con la rúbrica y compáralo con el texto modelo.': 'La correction automatique (LanguageTool et le modèle local) reste dans VS Code : évaluez-le vous-même avec la grille et comparez-le au texte modèle.',
         'Escrito terminado (de prueba): no se guarda.': 'Écrit terminé (à l’essai) : il n’est pas enregistré.',
         'Valoración guardada (de prueba).': 'Évaluation enregistrée (à l’essai).',
-        'Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.': 'L’enregistrement reste dans VS Code : ici, entraînez-vous à voix haute avec le chronomètre.',
+        'Grabar de verdad sigue en VS Code: aquí el grabador es una vista previa y no usa el micrófono.': 'Le vrai enregistrement reste dans VS Code : ici, l’enregistreur est un aperçu et n’utilise pas le micro.',
         'Responde en voz alta': 'Répondez à voix haute',
         'Escuchar cómo suena': 'Écouter comment ça sonne',
         'Exponer': 'Exposer',
@@ -90,6 +93,105 @@ window.IdiomasExpresion = {
       });
     }
     const P = { tareas: null, expresiones: null, tribunal: null, lenguaDatos: null, escritos: null, W: null, ver: null };
+    const rapidez = () => Math.max(1, Number(window.TCEE_PRUEBA_RAPIDEZ) || 1);
+
+    // ================================================================ grabar (vista previa): como pintarGrabador del panel, sin micrófono
+    // Grabar → Grabando (reloj y nivel simulado) → Grabado (Corregir, Escucharla, Grabar otra vez) → Transcribiendo (trabajos.js) → hecho.
+    // Cada grabación terminada va a «Mis grabaciones», de prueba: sin audio ni transcripción.
+    const GR = { actual: null, tic: null, prueba: [] };   // actual: {fase, clase, inicio, segundos, id}
+    function grabadorHtml() {
+      const a = GR.actual;
+      if (a && a.fase === 'grabando') {
+        const sg = (Date.now() - a.inicio) / 1000;
+        return `<h3>🔴 ${esc(ui('Grabando'))} <span class="idi-gr-reloj">${reloj(sg)}</span></h3><div class="idi-grab-nivel"><i style="width:${A.nivelSimulado(sg)}%"></i></div>
+          <p class="idi-aviso suave">${esc(ui('Vista previa: no se graba nada (la app todavía no usa el micrófono).'))}</p>
+          <p class="idi-acciones"><button type="button" class="primario" data-x="grabParar">⏹ ${esc(ui('Terminar'))}</button><button type="button" class="idi-boton" data-x="grabDescartar">${esc(ui('Descartar'))}</button></p>`;
+      }
+      if (a && a.fase === 'grabado') {
+        return `<h3>✓ ${esc(ui('Grabado'))} <span class="tenue idi-mini">${reloj(a.segundos)}</span></h3>
+          <p class="idi-ayuda">${esc(ui('Al pulsar «Corregir» se transcribe en el Mac (whisper trabaja a tope un rato) y se valora.'))}</p>
+          <p class="idi-acciones"><button type="button" class="primario" data-x="grabCorregir">${esc(ui('Corregir'))}</button><button type="button" class="idi-boton" disabled title="${esc(ui('Grabación de prueba: no hay sonido (la app todavía no graba).'))}">▶ ${esc(ui('Escucharla'))}</button><button type="button" class="idi-boton" data-x="grabOtra">${esc(ui('Grabar otra vez'))}</button></p>`;
+      }
+      if (a && a.fase === 'transcribiendo') {
+        const T = A.trabajos(), tr = T && T.de(a.id);
+        if (tr) {
+          return `<h3>⏳ ${esc(ui('Transcribiendo…'))} <span data-trabajo-pct="${esc(a.id)}">${tr.pct} %</span></h3><div class="idi-carga"><span data-trabajo-barra="${esc(a.id)}" style="width:${tr.pct}%"></span></div>
+            <p class="tenue idi-mini">${esc(ui(tr.estado === 'en cola' ? 'En cola para transcribir…' : 'whisper trabaja en el Mac; suele tardar menos que la grabación.'))}</p>`;
+        }
+        a.fase = 'hecho';
+      }
+      if (a && a.fase === 'hecho') {
+        return `<h3>✓ ${esc(ui('Corregida (de prueba)'))}</h3><p class="tenue">${esc(ui('La transcripción y la valoración de prueba no tienen contenido: la app todavía no graba. Las de verdad, en VS Code.'))}</p>
+          <p class="idi-acciones"><button type="button" class="idi-boton" data-x="grabOtra">${esc(ui('Grabar otra vez'))}</button></p>`;
+      }
+      return `<h3>🎙 ${esc(ui('Grabar'))}</h3><p class="idi-acciones"><button type="button" class="primario" data-x="grabEmpezar">● ${esc(ui('Empezar a grabar'))}</button></p>
+        <p class="tenue idi-mini">${esc(ui('Vista previa: la app todavía no usa el micrófono; practica en voz alta con el reloj.'))}</p>`;
+    }
+    const faseGrab = () => (GR.actual && GR.actual.fase) || 'inicio';
+    const grabadorCaja = () => { const h = grabadorHtml(); return `<section class="idi-caja idi-grabador" data-fase="${faseGrab()}">${h}</section>`; };
+    function repintarGrabador() { const z = principal() && principal().querySelector('.idi-grabador'); if (z) { z.innerHTML = grabadorHtml(); z.dataset.fase = faseGrab(); } }
+    function grabEmpezar(clase) {
+      A.pararVoz();
+      GR.actual = { fase: 'grabando', clase, inicio: Date.now(), segundos: 0, id: null };
+      clearInterval(GR.tic);
+      GR.tic = setInterval(() => {
+        const a = GR.actual, pr = principal();
+        if (!a || a.fase !== 'grabando') { clearInterval(GR.tic); GR.tic = null; return; }
+        const sg = (Date.now() - a.inicio) / 1000;
+        const r = pr && pr.querySelector('.idi-gr-reloj'); if (r) r.textContent = reloj(sg);
+        const n = pr && pr.querySelector('.idi-grabador .idi-grab-nivel i'); if (n) n.style.width = `${A.nivelSimulado(sg)}%`;
+      }, 250);
+      repintarGrabador();
+    }
+    /** Terminar (o pasar a otra cosa mientras se graba): la grabación va a «Mis grabaciones», sin corregir; en el examen, también a su informe */
+    function grabParar(descartar) {
+      const a = GR.actual; if (!a || a.fase !== 'grabando') return;
+      clearInterval(GR.tic); GR.tic = null;
+      if (descartar) { GR.actual = null; repintarGrabador(); return; }
+      a.segundos = Math.max(1, Math.round((Date.now() - a.inicio) / 1000));
+      a.fase = 'grabado';
+      a.id = `oral:${sello()}`;
+      const g = { id: a.id, fecha: new Date(a.inicio).toISOString(), lengua: l(), clase: a.clase, segundos: a.segundos, estado: 'sin corregir', prueba: true };
+      GR.prueba.push(g);
+      if (E && A.vista() === 'examen') { (E.grabs = E.grabs || []).push(a.id); E.grabsPasos = { ...(E.grabsPasos || {}), [PASOS_EX[E.paso][0]]: true }; }
+      repintarGrabador();
+    }
+    /** Al pasar a otra pregunta, paso o ejercicio: lo que se grababa se termina y el grabador vuelve a empezar */
+    function grabSoltar() { if (GR.actual && GR.actual.fase === 'grabando') grabParar(false); GR.actual = null; }
+    /** Corregir una o varias grabaciones de prueba: transcribirlas (trabajos.js, en la cola de whisper con el cante y las clases) */
+    function transcribirGrab(g, desdeExamen) {
+      const T = A.trabajos(); if (!T || !g) return;
+      T.transcribir({ id: g.id, codigo: desdeExamen ? 'Examen' : 'Oral', que: `grabación ${desdeExamen ? 'del examen ' : ''}«${NOMBRE_ORAL[g.clase] || g.clase}»`, ir: A.dir({ vista: desdeExamen ? 'examen' : 'oral' }), duracion: g.segundos });
+      g.estado = 'transcribiendo';
+    }
+    function grabCorregir() {
+      const a = GR.actual; if (!a || a.fase !== 'grabado') return;
+      transcribirGrab(GR.prueba.find((g) => g.id === a.id), false);
+      a.fase = 'transcribiendo';
+      repintarGrabador();
+    }
+    // trabajos.js avisa de su avance; al terminar (o al cancelarse) cambia el estado de las grabaciones de prueba
+    if (A.trabajos()) A.trabajos().escuchar((ev) => {
+      const T = A.trabajos(), fin = ev.terminados || [];
+      let cambio = false;
+      for (const g of GR.prueba) {
+        if (g.estado !== 'transcribiendo' || T.de(g.id)) continue;
+        g.estado = fin.includes(g.id) ? 'corregida' : 'sin corregir';   // si no terminó, se canceló
+        cambio = true;
+      }
+      if (GR.actual && GR.actual.fase === 'transcribiendo' && !T.de(GR.actual.id)) GR.actual.fase = fin.includes(GR.actual.id) ? 'hecho' : 'grabado';
+      const pr = principal();
+      if (!pr || !pr.querySelector('.idi') || !location.hash.startsWith('#idiomas')) return;
+      if (ev.tipo === 'avance') {
+        for (const el of pr.querySelectorAll('.idi-grabador [data-trabajo-pct], .idi-ex-grabs [data-trabajo-pct], .idi-grab-ver [data-trabajo-pct]')) { const tr = T.de(el.dataset.trabajoPct); if (tr) el.textContent = `${tr.pct} %`; }
+        for (const el of pr.querySelectorAll('.idi-grabador [data-trabajo-barra]')) { const tr = T.de(el.dataset.trabajoBarra); if (tr) el.style.width = `${tr.pct}%`; }
+        return;
+      }
+      if (pr.querySelector('.idi-grabador')) repintarGrabador();
+      if (pr.querySelector('.idi-ex-grabs-caja') && E) pr.querySelector('.idi-ex-grabs-caja').innerHTML = grabsExamenHtml();
+      if (cambio && A.vista() === 'oral' && !O.modo) pOral();
+      if (A.vista() === 'oral' && O.modo === 'grabacion' && O.ver && O.ver.prueba) pintarGrabacion(O.ver);
+    });
 
     /** Tareas, expresiones y preguntas del tribunal del paquete, en la lengua del panel (se leen una vez por lengua y modo) */
     async function datos() {
@@ -155,8 +257,8 @@ window.IdiomasExpresion = {
           <p class="tenue idi-mini">${esc(TIPOS_TAREA[t.tipo] ? ui(TIPOS_TAREA[t.tipo]) : t.tipo)} · ${esc(ui('registro {0}', ui(t.registro)))} · ${esc(ui('{0}–{1} palabras', t.palabras[0], t.palabras[1]))}</p>
           <textarea class="idi-resumen idi-w" rows="18" lang="${l()}" spellcheck="false">${esc(W.texto)}</textarea>
           <div class="idi-contador"><span class="idi-cuenta"></span></div>
-          <p class="tenue idi-mini">${esc(ui('La corrección automática (LanguageTool y el modelo local) sigue en VS Code: valóralo tú con la rúbrica y compáralo con el texto modelo.'))}</p>
-          <p class="idi-acciones"><button type="button" class="primario" data-x="terminarEscrito">${esc(ui('Terminar y valorarlo'))}</button></p></section>
+          <p class="tenue idi-mini">${esc(ui('Vista previa: «Corregir» enseña sus pasos, pero LanguageTool y el modelo local siguen en VS Code; luego lo valoras tú con la rúbrica y el texto modelo.'))}</p>
+          <p class="idi-acciones"><button type="button" class="primario" data-x="corregirEscrito" ${W.corr ? 'disabled' : ''}>${esc(ui('Corregir'))}</button></p><div class="idi-w-corr">${corrHtml(W.corr)}</div></section>
         <div><section class="idi-caja"><h3>${esc(ui('Estructura'))}</h3><ol class="idi-estructura">${(t.estructura || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>
           <section class="idi-caja"><h3>${esc(ui('Expresiones útiles'))}</h3><div class="idi-glos" lang="${l()}">${(t.expresiones || []).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
             <p class="idi-mini tenue">${esc(ui('Más en el banco de expresiones (abajo).'))}</p></section>
@@ -178,6 +280,25 @@ window.IdiomasExpresion = {
       return `<section class="idi-caja"><h3>${esc(ui('Banco de expresiones'))}</h3>${P.expresiones.map((f) => `<details class="idi-banco"><summary>${esc((enL() ? f.titulo || f.titulo_es : f.titulo_es) || '')}</summary>
         <ul class="idi-expr" lang="${l()}">${f.expresiones.map((x) => `<li><b>${esc(x.texto)}</b> <span class="tenue idi-mini">${esc(x.registro ? ui(x.registro) : '')}${x.nota_es ? ` · ${esc(x.nota_es)}` : ''}</span></li>`).join('')}</ul></details>`).join('')}</section>`;
     }
+    /** Los pasos de la corrección (de prueba), como el panel mientras corrige: LanguageTool y luego el modelo local */
+    const corrHtml = (c) => (!c ? '' : `<p class="idi-progreso">⏳ ${esc(ui(c.paso === 'lt' ? 'Revisando la gramática y la ortografía con LanguageTool…' : 'Valorando con el modelo local (puede tardar uno o dos minutos)…'))} <span class="tenue idi-mini">${esc(ui('(de prueba)'))}</span></p>`);
+    /** «Corregir» una tarea: los dos pasos (de prueba, unos segundos) y luego el escrito, para valorarlo con la rúbrica */
+    function corregirEscrito() {
+      const W = P.W; if (!W || W.corr) return;
+      if (A.palabras(String(W.texto || '').trim()) < 20) { A.avisar(ui('Escribe al menos unas frases (20 palabras) para poder corregirlo.')); return; }
+      W.corr = { paso: 'lt' };
+      const pintar = () => {
+        const pr = principal(); if (!pr || P.W !== W) return;
+        const b = pr.querySelector('[data-x="corregirEscrito"]'); if (b) b.disabled = true;
+        const z = pr.querySelector('.idi-w-corr'); if (z) z.innerHTML = corrHtml(W.corr);
+      };
+      pintar();
+      setTimeout(() => {
+        if (P.W !== W) return;
+        W.corr.paso = 'modelo'; pintar();
+        setTimeout(() => { if (P.W === W) terminarEscrito(); }, 1400 / rapidez());
+      }, 900 / rapidez());
+    }
     /** Fin de una tarea: el escrito queda (de prueba) para valorarlo con la rúbrica, como «Corregir» del panel sin las herramientas */
     function terminarEscrito() {
       const W = P.W; if (!W) return;
@@ -186,7 +307,7 @@ window.IdiomasExpresion = {
       const t = W.tarea, seg = (Date.now() - W.t0) / 1000;
       const e = { id: `${sello()}_tarea`, fecha: new Date().toISOString(), lengua: l(), clase: 'tarea', texto, palabras: A.palabras(texto), segundos: Math.round(seg),
         tareaId: t.id, titulo: t.titulo_es, extension: t.palabras, modelo: t.modelo || '', errores: null,
-        avisos: [ui('La corrección automática (LanguageTool y el modelo local) sigue en VS Code: valóralo tú con la rúbrica y compáralo con el texto modelo.')], prueba: true };
+        avisos: [ui('LanguageTool sigue en VS Code: sin corrección gramatical automática en la app.'), ui('El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.')], prueba: true };
       A.PR.escritos.set(e.id, e);
       A.PR.sesiones.push({ id: e.id, fecha: new Date(Date.now() - seg * 1000).toISOString(), lengua: l(), tipo: 'escrito', minutos: Math.round(seg / 6) / 10, materias: [], texto: t.id, ejercicios: 1, aciertos: 0, prueba: true });
       P.W = null;
@@ -285,16 +406,18 @@ window.IdiomasExpresion = {
       if (O.modo === 'elegir') { await pintarElegir(); return; }
       if (O.modo === 'grabacion' && O.ver) { pintarGrabacion(O.ver); return; }
       O.modo = null;
-      const gs = await grabaciones();
+      const gs0 = await grabaciones();
       if (A.vista() !== 'oral') return;
+      const gs = [...GR.prueba.filter((g) => g.lengua === l()), ...gs0].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+      const estadoPrueba = (g) => ui(g.estado === 'transcribiendo' ? 'transcribiendo' : g.estado === 'corregida' ? 'corregida (de prueba)' : 'sin corregir');
       pr.querySelector('.idi-oral').innerHTML = `<div class="idi-cuerpo"><div class="idi-izq">
           <section class="idi-caja"><h3>${esc(ui('Practicar'))}</h3><div class="idi-oral-modos">
             <button type="button" class="idi-sesion-btn" data-om="tribunal"><span class="idi-ico">👩‍⚖️</span><b>${esc(ui('Preguntas del tribunal'))}</b><small>${esc(ui('Te las lee la voz del Mac; respondes en voz alta'))}</small></button>
             <button type="button" class="idi-sesion-btn" data-om="exposicion"><span class="idi-ico">🎤</span><b>${esc(ui('Exponer un texto'))}</b><small>${esc(ui('10 min de preparación y exposición, como en el examen'))}</small></button>
             <button type="button" class="idi-sesion-btn" data-om="lectura"><span class="idi-ico">📢</span><b>${esc(ui('Leer en voz alta'))}</b><small>${esc(ui('Lee el texto en voz alta: luego puedes oír cómo suena con la voz del Mac.'))}</small></button></div>
-            <p class="idi-mini tenue">${esc(ui('Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.'))}</p></section></div>
-        <section class="idi-der"><section class="idi-caja"><h3>${esc(ui('Mis grabaciones'))}</h3>${gs.length ? `<ul class="idi-hist">${gs.map((g) => `<li class="idi-li-btn"><button type="button" class="idi-fila-btn" data-grab="${esc(g.id)}"><span>${esc(A.fechaCorta(g.fecha))}</span><span>${esc(NOMBRE_ORAL[g.clase] ? ui(NOMBRE_ORAL[g.clase]) : g.clase)}</span>
-          <span>${g.metricas ? esc(ui('{0} pal/min', g.metricas.ppm)) : g.estado === 'error' ? esc(ui('error')) : esc(ui('sin corregir'))}</span><span class="tenue">${esc(ui('{0} min', Math.round((g.segundos || 0) / 6) / 10))}</span></button></li>`).join('')}</ul>`
+            <p class="idi-mini tenue">${esc(ui('Grabar de verdad sigue en VS Code: aquí el grabador es una vista previa y no usa el micrófono.'))}</p></section></div>
+        <section class="idi-der"><section class="idi-caja"><h3>${esc(ui('Mis grabaciones'))}</h3>${gs.length ? `<ul class="idi-hist">${gs.map((g) => `<li class="idi-li-btn${g.prueba ? ' prueba' : ''}" data-estado="${esc(g.estado || '')}"><button type="button" class="idi-fila-btn" data-grab="${esc(g.id)}"><span>${esc(A.fechaCorta(g.fecha))}</span><span>${esc(NOMBRE_ORAL[g.clase] ? ui(NOMBRE_ORAL[g.clase]) : g.clase)}</span>
+          <span>${g.prueba ? esc(estadoPrueba(g)) : g.metricas ? esc(ui('{0} pal/min', g.metricas.ppm)) : g.estado === 'error' ? esc(ui('error')) : esc(ui('sin corregir'))}</span><span class="tenue">${esc(ui('{0} min', Math.round((g.segundos || 0) / 6) / 10))}</span></button></li>`).join('')}</ul>`
           : `<p class="tenue">${esc(ui('Aún no hay grabaciones.'))}</p>`}</section></section></div>`;
     }
     /** Preguntas del tribunal: como preguntasTribunal de idiomasPracticas.js (las de tu nivel o una más, barajadas; con texto, la mitad sobre él) */
@@ -306,6 +429,7 @@ window.IdiomasExpresion = {
       return [...deTexto.slice(0, Math.min(deTexto.length, Math.ceil(n / 2))), ...generales].slice(0, n);
     }
     function empezarTribunal() {
+      grabSoltar();
       O.modo = 'tribunal'; O.trib = { preguntas: preguntasTribunal(5), i: 0, t0: Date.now() };
       pintarTribunal(); hablarPregunta();
     }
@@ -323,13 +447,14 @@ window.IdiomasExpresion = {
           <p class="idi-acciones"><button type="button" class="idi-boton" data-x="repetir">🔊 ${esc(ui('Repetir la pregunta'))}</button><button type="button" class="idi-boton" data-x="verPregunta">${esc(ui('Ver la pregunta escrita'))}</button></p>
           <p class="idi-preg-escrita${t.ver ? '' : ' oculta'}" lang="${l()}">${esc(q.pregunta)}</p>
           ${q.pista_es ? `<details class="idi-pista-trib"><summary>${esc(ui('Pista'))}</summary><p>${esc(q.pista_es)}</p>${(q.ideas || []).length ? `<ul lang="${l()}">${q.ideas.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</details>` : ''}</section>
-        <section class="idi-caja"><h3>🗣️ ${esc(ui('Responde en voz alta'))}</h3><p class="idi-reloj-grande"><span class="idi-o-reloj">0:00</span></p>
-          <p class="idi-mini tenue">${esc(ui('Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.'))}</p>
-          <p class="idi-acciones"><button type="button" class="primario" data-x="siguientePregunta">${esc(ui('Siguiente pregunta'))} →</button><button type="button" class="idi-boton" data-x="saltarPregunta">${esc(ui('Saltar'))}</button></p></section></div>`;
+        <div><section class="idi-caja"><h3>🗣️ ${esc(ui('Responde en voz alta'))}</h3><p class="idi-reloj-grande"><span class="idi-o-reloj">0:00</span></p>
+          <p class="idi-acciones"><button type="button" class="primario" data-x="siguientePregunta">${esc(ui('Siguiente pregunta'))} →</button><button type="button" class="idi-boton" data-x="saltarPregunta">${esc(ui('Saltar'))}</button></p></section>
+          ${grabadorCaja()}</div></div>`;
       conReloj(() => { const r = principal().querySelector('.idi-o-reloj'); if (r && O.trib) r.textContent = reloj((Date.now() - O.trib.tPreg) / 1000); });
     }
     function siguientePregunta() {
       const t = O.trib; if (!t) return;
+      grabSoltar();
       t.hechas = (t.hechas || 0) + 1;
       t.i += 1; t.ver = false; t.tPreg = Date.now(); A.pararVoz();
       pintarTribunal();
@@ -347,6 +472,7 @@ window.IdiomasExpresion = {
         <div class="idi-textos">${xs.map((t) => A.cartaTexto(t).replace('data-texto=', 'data-oral-texto=')).join('') || `<p class="vacio">${esc(ui('La biblioteca de este idioma aún no está en el paquete: ejecuta «Sincronizar».'))}</p>`}</div></section>`;
     }
     async function prepararOral(id) {
+      grabSoltar();
       const clase = O.elegir;
       const x = await A.textoParaPracticar(l(), id, clase === 'lectura' ? 'corto' : 'estandar');
       if (!x) { A.avisar(ui('Texto no encontrado. Ejecuta «Sincronizar» para actualizar el paquete de idiomas.')); return; }
@@ -362,12 +488,11 @@ window.IdiomasExpresion = {
             <p class="idi-mini tenue">${esc(ui('En el examen tienes 10 minutos para preparar el texto y unos 10 para exponerlo. Empieza a grabar cuando quieras.').replace(/\s*Empieza a grabar cuando quieras\.|\s*Start recording whenever you like\.|\s*Commencez à enregistrer quand vous voulez\./, ''))}</p>
             <p class="idi-acciones"><button type="button" class="primario" data-x="exponer">🎤 ${esc(ui('Exponer'))}</button></p></section>`
         : prep ? `<section class="idi-caja"><h3>🎤 ${esc(ui('Exposición'))} <span class="idi-o-reloj">0:00</span></h3><div class="idi-notas-ro">${esc(p.notas).replace(/\n/g, '<br>') || `<span class="tenue">${esc(ui('Sin guion.'))}</span>`}</div>
-            <p class="idi-mini tenue">${esc(ui('Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.'))}</p>
-            <p class="idi-acciones"><button type="button" class="primario" data-x="terminarOral">${esc(ui('He terminado'))}</button></p></section>`
+            <p class="idi-acciones"><button type="button" class="primario" data-x="terminarOral">${esc(ui('He terminado'))}</button></p></section>${grabadorCaja()}`
           : `<section class="idi-caja"><h3>📢 ${esc(ui('Leer en voz alta'))} <span class="idi-o-reloj">0:00</span></h3>
             <p class="idi-ayuda">${esc(ui('Lee el texto en voz alta: luego puedes oír cómo suena con la voz del Mac.'))}</p>
             ${voz ? `<p class="idi-acciones"><button type="button" class="idi-boton" data-voz-play data-x="oirTexto">▶ ${esc(ui('Escuchar cómo suena'))}</button>${A.selectorVelocidad()}</p><div class="idi-escucha-barra"><i style="width:0%"></i></div><p class="tenue idi-mini idi-escucha-pos"></p>` : ''}
-            <p class="idi-acciones"><button type="button" class="primario" data-x="terminarOral">${esc(ui('He terminado'))}</button></p></section>`;
+            <p class="idi-acciones"><button type="button" class="primario" data-x="terminarOral">${esc(ui('He terminado'))}</button></p></section>${grabadorCaja()}`;
       z.innerHTML = `<div class="idi-p-dos"><section class="idi-caja"><h3 lang="${l()}">${esc(x.titulo)}</h3><div class="idi-lectura compacta" lang="${l()}">${A.parrafosHtml(x)}</div></section><div>${derecha}</div></div>`;
       const t0 = prep && p.fase === 'prep' ? p.t0 : (p.tFase || p.t0);
       conReloj(() => {
@@ -385,6 +510,7 @@ window.IdiomasExpresion = {
     function terminarOral() {
       const p = O.pre; if (!p) return;
       A.pararVoz();
+      grabSoltar();
       anotarOral(p.clase, (Date.now() - p.t0) / 1000, 1);
       O.pre = null; O.modo = null;
       pOral();
@@ -393,6 +519,16 @@ window.IdiomasExpresion = {
     /** Una grabación hecha en VS Code: sus cifras, su audio y su transcripción (solo verla) */
     function pintarGrabacion(g) {
       const z = principal().querySelector('.idi-oral'); if (!z) return;
+      if (g.prueba) {
+        const T = A.trabajos(), tr = T && T.de(g.id);
+        z.innerHTML = `<section class="idi-caja idi-grab-ver"><h3>📊 ${esc(NOMBRE_ORAL[g.clase] ? ui(NOMBRE_ORAL[g.clase]) : ui('Grabación'))} · ${esc(A.fechaCorta(g.fecha))} <span class="idi-chip-prueba">${esc(ui('prueba'))}</span></h3>
+          <p class="idi-acciones"><button type="button" class="idi-boton" data-x="oralInicio">← ${esc(ui('Volver'))}</button></p>
+          <p class="tenue">${esc(ui('Grabación de prueba de {0}: no hay audio ni transcripción (la app todavía no graba).', reloj(g.segundos)))}</p>
+          ${tr ? `<p class="idi-progreso">⏳ ${esc(ui('Transcribiendo…'))} <span data-trabajo-pct="${esc(g.id)}">${tr.pct} %</span></p>`
+    : g.estado === 'corregida' ? `<p class="tenue">${esc(ui('La transcripción y la valoración de prueba no tienen contenido: la app todavía no graba. Las de verdad, en VS Code.'))}</p>`
+      : `<p class="idi-acciones"><button type="button" class="primario" data-x="grabCorregirVer">${esc(ui('Corregir'))}</button></p>`}</section>`;
+        return;
+      }
       const v = g.valoracionOral || {}, m = v.metricas || g.metricas || {}, val = v.valoracion || {};
       const audio = g.audio ? `/datos/${window.Datos.ruta(`${A.B().dir}/audio/${g.audio}`)}` : null;
       z.innerHTML = `<section class="idi-caja"><h3>📊 ${esc(NOMBRE_ORAL[g.clase] ? ui(NOMBRE_ORAL[g.clase]) : ui('Grabación'))} · ${esc(A.fechaCorta(g.fecha))}</h3>
@@ -436,6 +572,7 @@ window.IdiomasExpresion = {
       principal().scrollTop = 0;
     }
     function exSiguiente() {
+      grabSoltar();
       const [k] = PASOS_EX[E.paso];
       E.tiempos[k] = (E.tiempos[k] || 0) + (Date.now() - E.tPaso) / 1000;
       E.paso += 1; E.tPaso = Date.now(); A.pararVoz();
@@ -461,7 +598,7 @@ window.IdiomasExpresion = {
         <div class="idi-form"><label class="idi-fila">${esc(ui('Texto del escrito'))} <select data-t1>${largos.slice(0, 30).map((t) => `<option value="${esc(t.id)}" ${t === t1 ? 'selected' : ''}>${esc(t.titulo)} · ${t.nivel} · ${esc(ui('{0} pal.', t.palabras))}</option>`).join('')}</select></label>
           <label class="idi-fila">${esc(ui('Texto del oral'))} <select data-t2>${medios.slice(0, 30).map((t) => `<option value="${esc(t.id)}" ${t === t2 ? 'selected' : ''}>${esc(t.titulo)} · ${t.nivel} · ${esc(ui('{0} pal.', t.palabras))}</option>`).join('')}</select></label>
           <label class="idi-chk"><input type="checkbox" data-cortos> ${esc(ui('Versión corta (30 min de resumen, 5 de preparación y 5 de exposición)'))}</label></div>
-        <p class="idi-mini tenue">${esc(ui('Los tiempos son orientativos: el reloj avisa al pasarse, pero nunca corta. Al final verás un informe con todo; la corrección y las transcripciones se hacen en el Mac.').replace(/;[^;]*$/, '.'))} ${esc(ui('Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.'))}</p>
+        <p class="idi-mini tenue">${esc(ui('Los tiempos son orientativos: el reloj avisa al pasarse, pero nunca corta. Al final verás un informe con todo; la corrección y las transcripciones se hacen en el Mac.').replace(/;[^;]*$/, '.'))} ${esc(ui('Grabar de verdad sigue en VS Code: aquí el grabador es una vista previa y no usa el micrófono.'))}</p>
         <p class="idi-acciones"><button type="button" class="primario" data-x="empezarExamen">${esc(ui('Empezar el examen'))}</button></p></section>`;
     }
     async function empezarExamen() {
@@ -503,11 +640,12 @@ window.IdiomasExpresion = {
           <p class="idi-acciones"><button type="button" class="primario" data-x="siguientePaso">${esc(ui('Estoy listo → Lectura en voz alta'))}</button></p></section></div>`;
     }
     /** Lectura, exposición y lectura de tu resumen: lo que tienes delante y el reloj (grabar sigue en VS Code) */
+    const CLASE_PASO = { lectura: 'lectura', exposicion: 'exposicion', tuResumen: 'resumen', tribunal: 'tribunal' };
     function exOral(z, k) {
       const contenido = k === 'tuResumen' ? `<div class="idi-lectura compacta" lang="${l()}"><p>${esc(E.resumen).replace(/\n/g, '<br>')}</p></div>`
         : k === 'lectura' ? `<div class="idi-lectura compacta" lang="${l()}">${A.parrafosHtml(E.t2)}</div>` : `<div class="idi-notas-ro">${esc(E.notas2).replace(/\n/g, '<br>') || `<span class="tenue">${esc(ui('Sin guion.'))}</span>`}</div>`;
       z.innerHTML = `<div class="idi-p-dos"><section class="idi-caja"><h3>${esc({ lectura: `📢 ${ui('Lee el texto en voz alta')}`, exposicion: `🎤 ${ui('Exposición: tus notas')}`, tuResumen: `📄 ${ui('Lee tu resumen')}` }[k])}</h3>${contenido}</section>
-        <div><section class="idi-caja"><h3>🗣️ ${esc(ui('Responde en voz alta'))}</h3><p class="tenue idi-mini">${esc(ui('Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.'))}</p></section>
+        <div>${grabadorCaja()}
           <p class="idi-acciones"><button type="button" class="primario" data-x="pasoOral">${esc(ui('Siguiente'))} →</button><button type="button" class="idi-boton" data-x="siguientePaso">${esc(ui('Saltar este paso'))}</button></p></div></div>`;
     }
     function exTribunal(z) {
@@ -518,7 +656,7 @@ window.IdiomasExpresion = {
       z.innerHTML = `<div class="idi-p-dos"><section class="idi-caja idi-trib-caja"><h3>👩‍⚖️ ${esc(ui('Pregunta {0} de {1}', t.i + 1, t.preguntas.length))}</h3>
           <p class="idi-acciones"><button type="button" class="idi-boton" data-x="repetirEx">🔊 ${esc(ui('Repetir'))}</button><button type="button" class="idi-boton" data-x="verPreguntaEx">${esc(ui('Ver escrita'))}</button></p>
           <p class="idi-preg-escrita oculta" lang="${l()}">${esc(q.pregunta)}</p></section>
-        <div><section class="idi-caja"><h3>🗣️ ${esc(ui('Responde en voz alta'))}</h3><p class="tenue idi-mini">${esc(ui('Grabar sigue en VS Code: aquí, practica en voz alta con el reloj.'))}</p></section>
+        <div>${grabadorCaja()}
           <p class="idi-acciones"><button type="button" class="primario" data-x="preguntaEx">${esc(ui('Siguiente pregunta'))} →</button><button type="button" class="idi-boton" data-x="saltarEx">${esc(ui('Saltar'))}</button></p></div></div>`;
       A.decir(q.pregunta, l(), 0.95);
     }
@@ -529,7 +667,8 @@ window.IdiomasExpresion = {
         const x = E.t1, M = A.M();
         E.escrito = { id: `${sello()}_examen`, fecha: new Date().toISOString(), lengua: l(), clase: 'resumen', modo: 'examen', texto: E.resumen.trim(), palabras: A.palabras(E.resumen),
           textoId: x.id, titulo: x.titulo, k: x.k, extension: x.extension, ideas: x.ideas || [], resumenModelo: x.resumenModelo || '',
-          copiado: M.X.copiado(x.parrafos.join('\n'), E.resumen), errores: null, avisos: [ui('La corrección automática (LanguageTool y el modelo local) sigue en VS Code: valóralo tú con la rúbrica y compáralo con el texto modelo.')] };
+          copiado: M.X.copiado(x.parrafos.join('\n'), E.resumen), errores: null, avisos: [ui('LanguageTool sigue en VS Code: sin corrección gramatical automática en la app.')] };
+        aplicarControles(E.escrito, x);
       }
       const seg = (Date.now() - E.t0) / 1000;
       const tr = E.trib ? E.trib.preguntas.slice(0, E.trib.i) : [];
@@ -537,13 +676,49 @@ window.IdiomasExpresion = {
           ${E.escrito.nota != null ? `<div><b>${E.escrito.nota}/10</b><small>${esc(ui('Resumen'))}</small></div>` : ''}
           <div><b>${E.escrito.palabras}</b><small>${esc(ui('{0}–{1} palabras', E.t1.extension[0], E.t1.extension[1]))}</small></div>
           <div><b>${reloj(seg)}</b><small>${esc(ui('Duración'))}</small></div></div>
-          <p class="idi-mini tenue">${esc(ui('Las grabaciones, su transcripción y la corrección automática siguen en VS Code.'))}</p>
-          <h4>${esc(ui('Tiempo de cada paso'))}</h4><ul class="idi-ex-tiempos">${PASOS_EX.slice(0, -1).map(([k, ic, n]) => `<li><span>${ic} ${esc(ui(n))}</span><span>${E.tiempos[k] != null ? reloj(E.tiempos[k]) : '—'}${E.hechos[k] ? ` · <span class="tenue">${esc(ui('Paso hecho sin grabar.'))}</span>` : ''}</span></li>`).join('')}</ul></section>
+          <div class="idi-ex-grabs-caja">${grabsExamenHtml()}</div>
+          <h4>${esc(ui('Tiempo de cada paso'))}</h4><ul class="idi-ex-tiempos">${PASOS_EX.slice(0, -1).map(([k, ic, n]) => `<li><span>${ic} ${esc(ui(n))}</span><span>${E.tiempos[k] != null ? reloj(E.tiempos[k]) : '—'}${E.hechos[k] ? ` · <span class="tenue">${esc(ui((E.grabsPasos || {})[k] ? 'grabado (de prueba)' : 'Paso hecho sin grabar.'))}</span>` : ''}</span></li>`).join('')}</ul></section>
         <h3 class="idi-ex-sub">✍️ ${esc(ui('Valora tu resumen'))}</h3>
         <div class="idi-esc-res">${escritoHtml(E.escrito, { examen: true })}</div>
         ${tr.length ? `<section class="idi-caja"><h3>👩‍⚖️ ${esc(ui('Preguntas que te hizo el tribunal'))}</h3><ul class="idi-trib">${tr.map((q) => `<li lang="${l()}">${esc(q.pregunta)}${q.pista_es ? ` <span class="tenue idi-mini">${esc(q.pista_es)}</span>` : ''}</li>`).join('')}</ul></section>` : ''}
         <p class="idi-acciones centro"><button type="button" class="primario" data-x="terminarExamen">${esc(ui('Terminar'))}</button></p>`;
     }
+    /** Las grabaciones del examen (de prueba) y «Corregir», que las transcribe una tras otra, como el informe del panel */
+    function grabsExamenHtml() {
+      const gs = (E.grabs || []).map((id) => GR.prueba.find((g) => g.id === id)).filter(Boolean);
+      if (!gs.length) return `<p class="tenue idi-mini">${esc(ui('Sin grabaciones: en cada paso oral se puede grabar (vista previa: la app todavía no usa el micrófono).'))}</p>`;
+      const T = A.trabajos();
+      const sinCorregir = gs.filter((g) => g.estado === 'sin corregir');
+      return `<p class="idi-ayuda">${esc(gs.length === 1 ? ui('Tienes 1 grabación. Al pulsar «Corregir» se transcribe en el Mac (whisper trabaja a tope unos minutos) y se valora junto con tu resumen.')
+        : ui('Tienes {0} grabaciones. Al pulsar «Corregir» se transcriben en el Mac, una tras otra (whisper trabaja a tope unos minutos), y se valoran junto con tu resumen.', gs.length))}</p>
+        <ul class="idi-ex-grabs">${gs.map((g) => {
+          const tr = T && T.de(g.id);
+          return `<li data-estado="${esc(g.estado)}"><span>${esc(ui(NOMBRE_ORAL[g.clase] || g.clase))}</span><span class="tenue">${reloj(g.segundos)}</span><span>${tr ? `${esc(ui(tr.estado === 'en cola' ? 'en cola' : 'transcribiendo'))} <span data-trabajo-pct="${esc(g.id)}">${tr.pct} %</span>`
+            : esc(ui(g.estado === 'corregida' ? 'corregida (de prueba)' : 'sin corregir'))}</span></li>`;
+        }).join('')}</ul>
+        ${sinCorregir.length ? `<p class="idi-acciones"><button type="button" class="primario" data-x="corregirExamen">${esc(ui('Corregir'))}</button></p>` : ''}
+        ${gs.every((g) => g.estado === 'corregida') ? `<p class="tenue">${esc(ui('La transcripción y la valoración de prueba no tienen contenido: la app todavía no graba. Las de verdad, en VS Code.'))}</p>` : ''}`;
+    }
+    function corregirExamen() {
+      if (!E) return;
+      for (const id of E.grabs || []) { const g = GR.prueba.find((x) => x.id === id); if (g && g.estado === 'sin corregir') transcribirGrab(g, true); }
+      const z = principal().querySelector('.idi-ex-grabs-caja'); if (z) z.innerHTML = grabsExamenHtml();
+    }
+    /**
+     * Los controles objetivos de un resumen (idiomasTextos.js, como corregirEscrito del panel, sin LanguageTool ni el modelo, que siguen
+     * en VS Code): si no trata del texto, nota 0 con sus avisos; si sí, lo valoras tú con la rúbrica
+     */
+    function aplicarControles(e, x) {
+      const X = A.M().X;
+      if (!X || !X.controlResumen) { e.avisos.push(ui('El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.')); return; }
+      const control = X.controlResumen({ lengua: e.lengua, texto: x.parrafos.join('\n\n'), ideas: e.ideas || [], resumen: e.texto, extension: e.extension });
+      e.control = control;
+      if (control.fueraDeTema) {
+        const r = X.ajustarResumen(null, control, e.ideas || [], A.idiomaUI());
+        e.valoracion = r.valoracion; e.nota = r.nota; e.ideasEstado = r.ideasEstado; e.avisos.push(...r.avisos);
+      } else e.avisos.push(ui('El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.'));
+    }
+
     /** Fin del examen (de prueba): la nota del resumen con tu rúbrica y la línea de sesión, como guardarExamen de idiomasPracticas.js */
     function terminarExamen() {
       if (!E) return;
@@ -583,6 +758,7 @@ window.IdiomasExpresion = {
       deshacer() { P.ver = null; P.escritos = null; O.grabs = null; },
       salir(v) {
         if (!['escritura', 'escribir', 'escrito', 'oral', 'examen'].includes(v)) parar();
+        if (v !== 'oral' && v !== 'examen') grabSoltar();
         if (v !== 'oral') { O.modo = null; O.pre = null; O.trib = null; O.ver = null; }   // el oral vuelve a empezar desde su inicio
       },
       // en una tarea, en el oral o en el examen, Esc no pierde lo hecho por accidente
@@ -603,23 +779,31 @@ window.IdiomasExpresion = {
         const ot = t.closest('[data-oral-texto]');
         if (ot) { prepararOral(ot.dataset.oralTexto); return true; }
         const gb = t.closest('[data-grab]');
-        if (gb && O.grabs) { const g = O.grabs.find((x) => x.id === gb.dataset.grab); if (g) { O.modo = 'grabacion'; O.ver = g; pintarGrabacion(g); } return true; }
+        if (gb) { const g = GR.prueba.find((x) => x.id === gb.dataset.grab) || (O.grabs || []).find((x) => x.id === gb.dataset.grab); if (g) { O.modo = 'grabacion'; O.ver = g; pintarGrabacion(g); } return true; }
         const b = t.closest('[data-x]');
         if (!b) return false;
         const a = b.dataset.x;
         ev.preventDefault();
         if (a === 'terminarEscrito') terminarEscrito();
+        else if (a === 'corregirEscrito') corregirEscrito();
+        else if (a === 'grabEmpezar') grabEmpezar(v === 'examen' && E ? CLASE_PASO[PASOS_EX[E.paso][0]] || 'exposicion' : O.modo === 'tribunal' ? 'tribunal' : (O.pre && O.pre.clase) || 'exposicion');
+        else if (a === 'grabParar') grabParar(false);
+        else if (a === 'grabDescartar') grabParar(true);
+        else if (a === 'grabCorregir') grabCorregir();
+        else if (a === 'grabOtra') { GR.actual = null; repintarGrabador(); }
+        else if (a === 'grabCorregirVer' && O.ver && O.ver.prueba) { transcribirGrab(O.ver, false); pintarGrabacion(O.ver); }
+        else if (a === 'corregirExamen') corregirExamen();
         else if (a === 'guardarValoracion') guardarValoracion();
         else if (a === 'repetir') hablarPregunta();
         else if (a === 'verPregunta') { if (O.trib) O.trib.ver = true; const p = principal().querySelector('.idi-preg-escrita'); if (p) p.classList.remove('oculta'); }
         else if (a === 'siguientePregunta' || a === 'saltarPregunta') siguientePregunta();
         else if (a === 'otraTanda') empezarTribunal();
-        else if (a === 'oralInicio') { A.pararVoz(); O.modo = null; O.pre = null; O.trib = null; O.ver = null; pOral(); }
+        else if (a === 'oralInicio') { A.pararVoz(); grabSoltar(); O.modo = null; O.pre = null; O.trib = null; O.ver = null; pOral(); }
         else if (a === 'exponer') { if (O.pre) { O.pre.fase = 'expo'; O.pre.tFase = Date.now(); pintarPreparado(); } }
         else if (a === 'terminarOral') terminarOral();
         else if (a === 'oirTexto' && O.pre) { if (A.LECTOR.de !== O.pre.texto) A.LECTOR.cargar(O.pre.texto); if (A.LECTOR.activo) A.LECTOR.pausa(); else A.LECTOR.play(); }
         else if (a === 'empezarExamen') empezarExamen();
-        else if (a === 'abandonar') confirmar(ui('¿Abandonar el examen? No se guardará.')).then((si) => { if (si) { parar(); E = null; A.ir({}); } });
+        else if (a === 'abandonar') confirmar(ui('¿Abandonar el examen? No se guardará.')).then((si) => { if (si) { parar(); grabSoltar(); E = null; A.ir({}); } });
         else if (a === 'leerExamen' && E) {
           const L = A.LECTOR;
           if (L.de !== E.t1) L.cargar(E.t1);
@@ -631,7 +815,7 @@ window.IdiomasExpresion = {
         else if (a === 'pasoOral' && E) { E.hechos[PASOS_EX[E.paso][0]] = true; exSiguiente(); }
         else if (a === 'repetirEx' && E && E.trib) A.decir(E.trib.preguntas[E.trib.i].pregunta, l(), 0.95);
         else if (a === 'verPreguntaEx') { const p = principal().querySelector('.idi-preg-escrita'); if (p) p.classList.remove('oculta'); }
-        else if ((a === 'preguntaEx' || a === 'saltarEx') && E && E.trib) { if (a === 'preguntaEx') E.hechos.tribunal = true; E.trib.i += 1; A.pararVoz(); const z = principal().querySelector('.idi-ex'); if (E.trib.i >= E.trib.preguntas.length) exSiguiente(); else exTribunal(z); }
+        else if ((a === 'preguntaEx' || a === 'saltarEx') && E && E.trib) { grabSoltar(); if (a === 'preguntaEx') E.hechos.tribunal = true; E.trib.i += 1; A.pararVoz(); const z = principal().querySelector('.idi-ex'); if (E.trib.i >= E.trib.preguntas.length) exSiguiente(); else exTribunal(z); }
         else if (a === 'terminarExamen') terminarExamen();
         else return false;
         return true;

@@ -14,6 +14,7 @@ window.Ajustes = (() => {
   let actual = null;
   let focoPrevio = null;
   let fuera = [];             // lo que queda detrás, inerte mientras la ventana está abierta
+  let seccionAlAbrir = '';    // la sección a la vista al abrir: si cambia, la ventana se va
 
   const boton = document.createElement('button');
   boton.type = 'button';
@@ -49,6 +50,7 @@ window.Ajustes = (() => {
 
   function construir() {
     focoPrevio = document.activeElement;
+    seccionAlAbrir = seccion();
     capa = document.createElement('div');
     capa.className = 'aj-fondo';
     capa.innerHTML = `<div class="aj-ventana" role="dialog" aria-modal="true" aria-labelledby="aj-titulo">
@@ -65,6 +67,7 @@ window.Ajustes = (() => {
     boton.setAttribute('aria-expanded', 'true');
     capa.addEventListener('mousedown', (ev) => { if (ev.target === capa) { ev.preventDefault(); cerrar(); } });
     capa.querySelector('.aj-cerrar').addEventListener('click', cerrar);
+    capa.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('a[href^="#"]')) setTimeout(cerrar, 0); });
     const barra = capa.querySelector('.aj-barra');
     barra.addEventListener('click', (ev) => {
       const b = ev.target.closest && ev.target.closest('[data-aj-pestana]');
@@ -159,7 +162,9 @@ window.Ajustes = (() => {
       cerrar();
     }
   }, true);
-  window.addEventListener('hashchange', () => cerrar());   // otra sección (⌃Tab, un enlace): la ventana se va
+  // Otra sección (⌃Tab, un enlace): la ventana se va. Un cambio de dirección dentro de la misma sección no la cierra: lo hace la propia
+  // pantalla al repintarse (Idiomas al crear o cambiar de perfil desde estos ajustes, 7/12/2026); un enlace pulsado aquí dentro, sí.
+  window.addEventListener('hashchange', () => { if (capa && seccion() !== seccionAlAbrir) cerrar(); });
 
   // ---------------------------------------------------------------- piezas para las pestañas
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

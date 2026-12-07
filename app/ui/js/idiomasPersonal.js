@@ -545,6 +545,94 @@ window.IdiomasPersonal = {
     const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     let AJ = null;      // borrador del perfil mientras se edita
     let AJaviso = '';   // «Ajustes guardados», tras guardar
+    // Crear y eliminar perfiles (7/12/2026, de prueba: idiomas.js los tiene en memoria; la carpeta no se toca)
+    let NP = null;          // nuevo perfil a medio rellenar: {nombre, segundo, niveles, compromisos, error}
+    let PB = false;         // a la vista, la pregunta de eliminar el perfil
+    let AJdeshacer = null;  // lo último hecho con los perfiles: {texto, boton, f}
+    const npVacio = () => ({ nombre: '', segundo: 'fr', niveles: { en: 'B1', fr: 'B1' }, compromisos: [] });
+    const avisoHtml = () => `${AJaviso ? `<p class="idi-aj-hecho" role="status">${esc(AJaviso)}</p>` : ''}${AJdeshacer
+      ? `<p class="idi-aj-hecho" role="status">${esc(AJdeshacer.texto)} <button type="button" class="idi-enlace" data-aj-perfil="deshacer">${esc(AJdeshacer.boton)}</button></p>` : ''}`;
+    /** Bajo el perfil: crear uno o eliminar este (con su pregunta) */
+    function perfilAccionesHtml(B) {
+      if (NP) return nuevoPerfilHtml(false);
+      const nombre = (A.perfil() || {}).nombre || B.dir;
+      if (PB) {
+        const texto = B.prueba ? es('¿Quitar el perfil de prueba «{0}»? Se creó aquí y no está en tu carpeta.', nombre)
+          : es('¿Eliminar el perfil «{0}»? En VS Code se movería a la Papelera la carpeta {1} con todo su progreso, errores y anotaciones. Aquí es de prueba: tu carpeta no se toca.', nombre, B.dir);
+        return `<div class="idi-aj-borrar" role="alertdialog" aria-label="${esc(texto)}"><p>${esc(texto)}</p>
+          <p class="idi-acciones"><button type="button" class="peligro" data-aj-perfil="eliminarSi">${esc(es('Eliminar'))}</button><button type="button" class="idi-boton" data-aj-perfil="cancelar">${esc(es('Cancelar'))}</button></p></div>`;
+      }
+      return `<p class="idi-acciones"><button type="button" class="idi-boton" data-aj-perfil="nuevo">${esc(es('＋ Nuevo perfil'))}</button>
+          <button type="button" class="idi-boton peligro" data-aj-perfil="eliminar">${esc(es('Eliminar este perfil'))}</button></p>
+        <p class="tenue idi-mini">${esc(es('De prueba: crear o eliminar un perfil aquí no toca tu carpeta (en VS Code, sí).'))}</p>`;
+    }
+    /** El formulario del perfil nuevo, como el del panel (media/idiomas.js, pNuevo): nombre, segundo idioma, niveles y compromisos */
+    function nuevoPerfilHtml(sinPerfil) {
+      const P = NP;
+      const sel = (l) => `<select data-np-nivel="${l}">${A.NIVELES.map((n) => `<option ${n === (P.niveles[l] || 'B1') ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+      return `<div class="idi-aj-nuevo">${sinPerfil ? '' : `<h4>${esc(es('Nuevo perfil'))}</h4>`}
+        <p class="idi-ayuda">${esc(es('Tu perfil y todo tu progreso se guardarían solo en este Mac, en la carpeta TCEE/idiomas-<nombre>. El nivel que indiques es orientativo: se irá ajustando con tus resultados.'))}</p>
+        <div class="idi-form">
+          <label class="idi-fila">${esc(es('Nombre'))} <input type="text" data-np="nombre" value="${esc(P.nombre)}" placeholder="${esc(es('Tu nombre'))}" autocomplete="off"></label>
+          <label class="idi-fila">${esc(es('Segundo idioma'))} <select data-np="segundo"><option value="fr">${esc(nomEs('fr'))}</option></select> <span class="tenue idi-mini">${esc(es('El inglés es obligatorio.'))}</span></label>
+          <label class="idi-fila">${esc(es('Nivel aproximado de inglés'))} ${sel('en')}</label>
+          <label class="idi-fila">${esc(es('Nivel aproximado de francés'))} ${sel('fr')}</label></div>
+        <h4>${esc(es('Compromiso (opcional)'))}</h4>
+        <p class="idi-ayuda">${esc(es('Puedes no poner ninguno: siempre podrás empezar una sesión cuando quieras. También se cambia luego aquí.'))}</p>
+        <div class="idi-aj-np-reglas">${reglasHtml(P.compromisos)}</div>
+        ${P.error ? `<p class="aj-aviso" role="alert">${esc(P.error)}</p>` : ''}
+        <p class="idi-acciones"><button type="button" class="primario" data-aj-perfil="crear">${esc(es('Crear perfil'))}</button>${sinPerfil ? '' : `<button type="button" class="idi-boton" data-aj-perfil="cancelar">${esc(es('Cancelar'))}</button>`}</p>
+        <p class="tenue idi-mini">${esc(es('De prueba: el perfil vive en la memoria de la app y se pierde al cerrarla.'))}</p></div>`;
+    }
+    function leerNP(cont) {
+      if (!NP) return;
+      const n = cont.querySelector('[data-np="nombre"]'); if (n) NP.nombre = n.value;
+      const sg = cont.querySelector('[data-np="segundo"]'); if (sg) NP.segundo = sg.value;
+      cont.querySelectorAll('[data-np-nivel]').forEach((x) => { NP.niveles[x.dataset.npNivel] = x.value; });
+    }
+    const repintarAjustes = () => window.Ajustes.repintar('idiomas');
+    const leyendo = (cont) => { cont.innerHTML = `<p class="aj-nota">${esc(es('Leyendo tus idiomas…'))}</p>`; };
+    /** Nuevo, Cancelar, Crear, Eliminar (con su pregunta), Deshacer: todo de prueba */
+    async function accionPerfil(a, cont) {
+      if (a === 'nuevo') { NP = npVacio(); PB = false; AJdeshacer = null; repintarAjustes(); return; }
+      if (a === 'cancelar') { NP = null; PB = false; repintarAjustes(); return; }
+      if (a === 'eliminar') { PB = true; NP = null; AJdeshacer = null; repintarAjustes(); return; }
+      if (a === 'crear' && NP) {
+        leerNP(cont);
+        const r = await A.crearPerfilPrueba(NP);
+        if (!r.ok) { NP.error = es(r.error); repintarAjustes(); return; }
+        NP = null; AJ = null; AJaviso = '';
+        AJdeshacer = { texto: es('Perfil «{0}» creado (de prueba): no se guarda.', r.nombre), boton: es('Quitarlo'), f: () => A.eliminarPerfilPrueba(r.dir) };
+        repintarAjustes();
+        return;
+      }
+      if (a === 'eliminarSi') {
+        const B = A.B(); if (!B) return;
+        const nombre = (A.perfil() || {}).nombre || B.dir, eraPrueba = !!B.prueba;
+        PB = false; AJ = null; AJaviso = '';
+        leyendo(cont);
+        const d = await A.eliminarPerfilPrueba(B.dir);
+        AJdeshacer = { texto: es(eraPrueba ? 'Perfil de prueba «{0}» quitado.' : 'Perfil «{0}» eliminado (de prueba): tu carpeta no se toca.', nombre), boton: es('Deshacer'), f: () => A.restaurarPerfil(d) };
+        repintarAjustes();
+        return;
+      }
+      if (a === 'deshacer' && AJdeshacer) {
+        const f = AJdeshacer.f;
+        AJdeshacer = null; AJ = null; NP = null; PB = false;
+        leyendo(cont);
+        await f();
+        repintarAjustes();
+      }
+    }
+    /** Sin ningún perfil: el formulario para crear uno de prueba */
+    function pintarSinPerfilEn(cont) {
+      if (!NP) NP = npVacio();
+      cont.innerHTML = `<div class="idi idi-en-ajustes">${avisoHtml()}
+        <section class="idi-caja"><h3>${esc(es('Aún no tienes perfil de idiomas'))}</h3>
+          <p class="idi-ayuda">${esc(es('Créalo en VS Code (Panel Oposición › Idiomas) para que se guarde en tu carpeta, o crea aquí uno de prueba para ver cómo es.'))}</p>
+          ${nuevoPerfilHtml(true)}</section></div>`;
+      conectarAjustes(cont);
+    }
     /** En la ventana de Ajustes (ajustes.js): el recuadro es suyo, con sus manejadores */
     function pintarAjustesEn(cont) {
       const B = A.B();
@@ -555,11 +643,11 @@ window.IdiomasPersonal = {
       const P = AJ, segundo = P.segundo || 'fr';
       const sel = (id, v) => `<select data-aj-nivel="${id}">${A.NIVELES.map((n) => `<option ${n === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
       cont.innerHTML = `<div class="idi idi-en-ajustes">
-        ${AJaviso ? `<p class="idi-aj-hecho" role="status">${esc(AJaviso)}</p>` : ''}
+        ${avisoHtml()}
         <section class="idi-caja"><h3>${esc(es('Perfil'))}</h3>
-          <p><b>${esc(P.nombre || '')}</b> <span class="tenue">· ${esc(es('carpeta'))} <code>${esc(B.dir)}</code></span></p>
-          ${B.perfiles.length > 1 ? `<label class="idi-fila">${esc(es('Cambiar a'))} <select data-perfil>${B.perfiles.map((p) => `<option value="${esc(p.dir)}" ${p.dir === B.dir ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>` : ''}
-          <p class="tenue idi-mini">${esc(es('Crear y eliminar perfiles sigue en VS Code.'))}</p></section>
+          <p><b>${esc(P.nombre || '')}</b> <span class="tenue">· ${B.prueba ? esc(es('de prueba (creado aquí)')) : `${esc(es('carpeta'))} <code>${esc(B.dir)}</code>`}</span></p>
+          ${B.perfiles.length > 1 ? `<label class="idi-fila">${esc(es('Cambiar a'))} <select data-perfil>${B.perfiles.map((p) => `<option value="${esc(p.dir)}" ${p.dir === B.dir ? 'selected' : ''}>${esc(p.nombre)}${p.prueba ? ` ${esc(es('(de prueba)'))}` : ''}</option>`).join('')}</select></label>` : ''}
+          ${perfilAccionesHtml(B)}</section>
         <section class="idi-caja"><h3>${esc(es('Nivel orientativo'))}</h3>
           <div class="idi-form">${['en', segundo].map((l) => `<label class="idi-fila">${esc(nomEs(l))} ${sel(l, (P.idiomas[l] || {}).nivel || 'B1')}</label>`).join('')}</div></section>
         <section class="idi-caja"><h3>${esc(es('Idioma del panel'))}</h3>
@@ -581,35 +669,51 @@ window.IdiomasPersonal = {
         <p class="tenue idi-mini">${esc(es('Cambios de prueba: no se guardan (esta versión de la app solo lee).'))}</p>
       </div>`;
       AJaviso = '';
-      const repintarReglas = () => { const z = cont.querySelector('.idi-aj-reglas'); if (z && AJ) z.innerHTML = reglasHtml(AJ.compromisos); };
+      conectarAjustes(cont);
+    }
+    /** Los manejadores del recuadro (es nuevo cada vez: ajustes.js lo rehace al repintar) */
+    function conectarAjustes(cont) {
+      // los compromisos del perfil nuevo o los del perfil a la vista
+      const reglasDe = (t) => (t.closest('.idi-aj-np-reglas') ? (NP && NP.compromisos) : (AJ && AJ.compromisos));
+      const repintarReglas = (t) => {
+        const z = t.closest('.idi-aj-np-reglas, .idi-aj-reglas'), xs = reglasDe(t);
+        if (z && xs) z.innerHTML = reglasHtml(xs);
+      };
       cont.addEventListener('click', (ev) => {
         const t = ev.target;
-        if (!t.closest || !AJ) return;
+        if (!t.closest) return;
+        const ap = t.closest('[data-aj-perfil]');
+        if (ap) { if (NP) leerNP(cont); accionPerfil(ap.dataset.ajPerfil, cont); return; }
+        const xs = reglasDe(t);
+        if (t.closest('[data-nueva-regla]') && xs) { xs.push({ lengua: (NP && t.closest('.idi-aj-np-reglas') ? NP.segundo : (AJ && AJ.segundo)) || 'fr', cada: 'semana', dias: [], minutos: 30, desde: hoyIso() }); repintarReglas(t); return; }
+        const qr0 = t.closest('[data-quitar-regla]');
+        if (qr0 && xs) { xs.splice(Number(qr0.dataset.quitarRegla), 1); repintarReglas(t); return; }
+        if (!AJ) return;
         const fi = t.closest('[data-aj-fichas]');
         if (fi) { AJ.ajustes.idiomaFichas = fi.dataset.ajFichas; cont.querySelectorAll('[data-aj-fichas]').forEach((x) => { x.setAttribute('aria-pressed', String(x === fi)); x.setAttribute('aria-checked', String(x === fi)); }); return; }
         const aj = t.closest('[data-aj]');
-        if (aj && aj.dataset.aj === 'guardar') { guardarAjustes(cont); return; }
+        if (aj && aj.dataset.aj === 'guardar') { AJdeshacer = null; guardarAjustes(cont); return; }
         if (aj && aj.dataset.aj === 'descartar') { AJ = null; window.Ajustes.repintar('idiomas'); return; }
-        if (t.closest('[data-nueva-regla]')) { AJ.compromisos.push({ lengua: AJ.segundo || 'fr', cada: 'semana', dias: [], minutos: 30, desde: hoyIso() }); repintarReglas(); return; }
-        const qr = t.closest('[data-quitar-regla]');
-        if (qr) { AJ.compromisos.splice(Number(qr.dataset.quitarRegla), 1); repintarReglas(); }
       });
       cont.addEventListener('change', (ev) => {
         const t = ev.target;
-        if (!AJ) return;
+        if (t.matches('[data-np], [data-np-nivel]')) { leerNP(cont); return; }
+        const enNuevo = !!t.closest('.idi-aj-np-reglas');
+        if (!AJ && !enNuevo) return;
         if (t.matches('[data-perfil]')) {
-          AJ = null;
+          AJ = null; NP = null; PB = false; AJdeshacer = null;
           cont.innerHTML = `<p class="aj-nota">${esc(es('Leyendo tus idiomas…'))}</p>`;
           A.cambiarPerfil(t.value).then(() => window.Ajustes.repintar('idiomas'));
           return;
         }
         const f = t.closest('.idi-regla-ed');
         if (!f) return;
-        const r = AJ.compromisos[Number(f.dataset.i)]; if (!r) return;
+        const lista = enNuevo ? NP && NP.compromisos : AJ.compromisos;
+        const r = lista && lista[Number(f.dataset.i)]; if (!r) return;
         if (t.matches('[data-dia]')) { const d = Number(t.dataset.dia); r.dias = (r.dias || []).filter((x) => x !== d); if (t.checked) r.dias.push(d); r.dias.sort(); return; }
         if (t.matches('[data-r]')) {
           const k = t.dataset.r; r[k] = t.type === 'number' ? (t.value === '' ? null : Number(t.value)) : t.value;
-          if (k === 'cada') { r.desde = hoyIso(); if (r.cada === 'dia') r.dias = []; repintarReglas(); }
+          if (k === 'cada') { r.desde = hoyIso(); if (r.cada === 'dia') r.dias = []; repintarReglas(t); }
         }
       });
     }
@@ -647,7 +751,7 @@ window.IdiomasPersonal = {
     // ================================================================ lo que llama idiomas.js
     return {
       nombre: 'personal',
-      habilitarMarcas, abrirAlta, buscarEnCajon, pintarAjustesEn,
+      habilitarMarcas, abrirAlta, buscarEnCajon, pintarAjustesEn, pintarSinPerfilEn,
       vistas: {
         diccionario: () => { pintarDicc(); pintarCajon(); },
         libreta: () => { pintarCajon(); return pintarLibreta(); },
@@ -656,7 +760,7 @@ window.IdiomasPersonal = {
       /** Al cambiar de vista (antes de pintarla): fuera la barra; el cajón, tras pintar */
       salir() { quitarBarra(); setTimeout(pintarCajon, 0); },
       cambioModo() { if (CJ) CJ.dataset.firma = ''; },
-      deshacer() { AJ = null; },
+      deshacer() { AJ = null; },   // (crear o quitar un perfil no se deshace aquí: tiene su «Deshacer» en Ajustes)
       atras: () => ({}),
       clic(ev, t) {
         const v = A.vista();

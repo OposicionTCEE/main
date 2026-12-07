@@ -6,6 +6,9 @@
 // Reglas del panel (extension/cante.js): una transcripción cada vez y las demás en cola; una identificación de voces cada vez;
 // mientras se identifican voces, la transcripción espera; mientras se transcribe, no se identifican voces; Cancelar para la
 // transcripción en curso y vacía la cola (los cantes quedan pendientes).
+// Sirve para cualquier sección: cada trabajo lleva su rótulo corto (codigo: «3.B.19», el título de una clase…), lo que es (que:
+// «cante de 3.B.19», «clase «…»», «grabación «…»») y su dirección (ir: adonde llevan la tarjeta del menú y «Ver»); sin ellos, los
+// de un cante. Un whisper y una identificación cada vez para todo (cante, oral y clases), como en el panel.
 // Las pruebas aceleran el avance con window.TCEE_PRUEBA_RAPIDEZ (p. ej. 20: veinte veces más deprisa).
 'use strict';
 window.Trabajos = (() => {
@@ -16,9 +19,18 @@ window.Trabajos = (() => {
   const DURA = { transcribir: (seg) => entre((Number(seg) || 0) / 90, 12, 40), voces: (seg) => entre((Number(seg) || 0) / 150, 8, 25) };
   const rapidez = () => Math.max(1, Number(window.TCEE_PRUEBA_RAPIDEZ) || 1);
 
-  let transcribiendo = null;   // {tipo, id, codigo, que, pct, inicio, dura}
-  let identificando = null;    // {tipo, id, codigo, que, pct, inicio, dura, n}
-  const cola = [];             // transcripciones que esperan: [{tipo, id, codigo, que, dura}]
+  let transcribiendo = null;   // {tipo, id, codigo, que, ir, pct, inicio, dura}
+  let identificando = null;    // {tipo, id, codigo, que, ir, pct, inicio, dura, n}
+  const cola = [];             // transcripciones que esperan: [{tipo, id, codigo, que, ir, dura}]
+  /** Lo común de un trabajo: rótulo, descripción y dirección (por defecto, los de un cante) */
+  const datosDe = ({ id, codigo, que, ir }) => ({ id, codigo: codigo || id, que: que || `cante de ${codigo || id}`, ir: ir || `#cante?id=${encodeURIComponent(id)}` });
+  /** ¿Están a la vista? La misma sección y el mismo id o clase en la dirección */
+  const mismoSitio = (a, b) => {
+    const [sa, qa = ''] = String(a || '').split('?'), [sb, qb = ''] = String(b || '').split('?');
+    if (sa !== sb) return false;
+    const pa = new URLSearchParams(qa), pb = new URLSearchParams(qb);
+    return ['id', 'clase'].every((k) => (pa.get(k) || '') === (pb.get(k) || ''));
+  };
   const oyentes = new Set();
   let reloj = null;
   let chip = null;             // en el menú lateral
@@ -27,20 +39,20 @@ window.Trabajos = (() => {
 
   // ---------------------------------------------------------------- lo que piden las pantallas
   /** Transcribir un cante: si hay otra en marcha (o se identifican voces), a la cola */
-  function transcribir({ id, codigo, duracion }) {
-    if (!id) return { ok: false, error: 'Sin cante.' };
+  function transcribir({ id, codigo, que, ir, duracion }) {
+    if (!id) return { ok: false, error: 'Sin nada que transcribir.' };
     if ((transcribiendo && transcribiendo.id === id) || cola.some((x) => x.id === id)) return { ok: true, ya: true };
-    cola.push({ tipo: 'transcribir', id, codigo, que: `cante de ${codigo}`, dura: (DURA.transcribir(duracion) * 1000) / rapidez() });
+    cola.push({ tipo: 'transcribir', ...datosDe({ id, codigo, que, ir }), dura: (DURA.transcribir(duracion) * 1000) / rapidez() });
     siguiente();
     cambio('estado');
     return { ok: true, enCola: !transcribiendo || transcribiendo.id !== id };
   }
 
   /** Identificar las voces de un cante: no mientras se transcribe ni si ya hay otra identificación */
-  function identificar({ id, codigo, duracion, n }) {
+  function identificar({ id, codigo, que, ir, duracion, n }) {
     if (transcribiendo) return { ok: false, error: 'Espera a que termine la transcripción en marcha.' };
     if (identificando) return { ok: false, error: 'Hay otra identificación de voces en marcha.' };
-    identificando = { tipo: 'voces', id, codigo, que: `cante de ${codigo}`, n: Number(n) || 0, pct: 0, inicio: Date.now(), dura: (DURA.voces(duracion) * 1000) / rapidez() };
+    identificando = { tipo: 'voces', ...datosDe({ id, codigo, que, ir }), n: Number(n) || 0, pct: 0, inicio: Date.now(), dura: (DURA.voces(duracion) * 1000) / rapidez() };
     arrancar();
     cambio('estado');
     return { ok: true };
@@ -51,7 +63,7 @@ window.Trabajos = (() => {
     const t = transcribiendo;
     cola.length = 0;
     transcribiendo = null;
-    if (t) avisar(`Transcripción del cante de ${t.codigo} cancelada. Queda pendiente.`);
+    if (t) avisar(`Transcripción ${t.que.startsWith('cante') ? 'del' : 'de la'} ${t.que} cancelada. Queda pendiente.`);
     siguiente();
     cambio('estado');
   }
@@ -82,11 +94,14 @@ window.Trabajos = (() => {
 
   /** Lo que hay en marcha (copia): {transcribiendo, identificando, cola: [id, …]} */
   function estado() {
-    const copia = (x) => (x ? { id: x.id, codigo: x.codigo, que: x.que, pct: x.pct } : null);
+    const copia = (x) => (x ? { id: x.id, codigo: x.codigo, que: x.que, ir: x.ir, pct: x.pct } : null);
     return { transcribiendo: copia(transcribiendo), identificando: copia(identificando), cola: cola.map((x) => x.id) };
   }
 
-  /** Avisa de cada cambio: {tipo: 'estado'} (empieza, termina, a la cola…) o {tipo: 'avance'} (solo el porcentaje) */
+  /**
+   * Avisa de cada cambio: {tipo: 'estado'} (empieza, termina, a la cola…) o {tipo: 'avance'} (solo el porcentaje). Al terminar, además,
+   * terminados: los ids acabados (un trabajo que deja de estar en marcha sin terminar se ha cancelado o quitado)
+   */
   function escuchar(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
 
   // ---------------------------------------------------------------- la simulación
@@ -98,28 +113,28 @@ window.Trabajos = (() => {
   function arrancar() { if (!reloj) reloj = setInterval(tic, 250); }
   function tic() {
     const ahora = Date.now();
-    let termino = false;
+    const terminados = [];
     for (const t of [transcribiendo, identificando]) {
       if (!t) continue;
       t.pct = Math.min(100, Math.floor(((ahora - t.inicio) / t.dura) * 100));
-      if (t.pct >= 100) { terminar(t); termino = true; }
+      if (t.pct >= 100) { terminar(t); terminados.push(t.id); }
     }
     if (!transcribiendo && !identificando) { clearInterval(reloj); reloj = null; }
-    cambio(termino ? 'estado' : 'avance');
+    cambio(terminados.length ? 'estado' : 'avance', terminados.length ? { terminados } : null);
   }
   function terminar(t) {
     if (t === transcribiendo) {
       transcribiendo = null;
-      avisar(`Transcripción terminada (de prueba): cante de ${t.codigo}. El texto no cambia; transcribir de verdad sigue en VS Code.`, t.id);
+      avisar(`Transcripción terminada (de prueba): ${t.que}. El texto no cambia; transcribir de verdad sigue en VS Code.`, t.ir);
     } else {
       identificando = null;
-      avisar(`Voces identificadas (de prueba): cante de ${t.codigo}. No cambian; identificarlas de verdad sigue en VS Code.`, t.id);
+      avisar(`Voces identificadas (de prueba): ${t.que}. No cambian; identificarlas de verdad sigue en VS Code.`, t.ir);
     }
     siguiente();
   }
-  function cambio(tipo) {
+  function cambio(tipo, datos) {
     pintar();
-    for (const fn of oyentes) { try { fn({ tipo }); } catch (e) { console.error(e); } }
+    for (const fn of oyentes) { try { fn({ tipo, ...(datos || {}) }); } catch (e) { console.error(e); } }
   }
 
   // ---------------------------------------------------------------- a la vista: el menú lateral, su botón y los avisos
@@ -131,7 +146,7 @@ window.Trabajos = (() => {
     if (chip) {
       chip.addEventListener('click', () => {
         const t = transcribiendo || identificando;
-        if (t) location.hash = `#cante?id=${encodeURIComponent(t.id)}`;
+        if (t) location.hash = t.ir;
       });
     }
     if (boton) {
@@ -172,8 +187,8 @@ window.Trabajos = (() => {
     }
   }
 
-  /** Aviso abajo a la derecha (se va solo a los 10 s); con «Ver» para ir al cante si no está a la vista */
-  function avisar(texto, id) {
+  /** Aviso abajo a la derecha (se va solo a los 10 s); con «Ver» para ir adonde está (ir) si no está a la vista */
+  function avisar(texto, ir) {
     if (!avisos) {
       avisos = document.createElement('div');
       avisos.className = 'tr-avisos';
@@ -184,18 +199,18 @@ window.Trabajos = (() => {
         const b = ev.target.closest('button');
         if (!b) return;
         const p = b.closest('.tr-aviso');
-        if (b.dataset.ver) location.hash = `#cante?id=${encodeURIComponent(b.dataset.ver)}`;
+        if (b.dataset.ver) location.hash = b.dataset.ver;
         if (p) p.remove();
       });
     }
-    const aLaVista = id && location.hash.startsWith('#cante') && new URLSearchParams(location.hash.split('?')[1] || '').get('id') === id;
+    const aLaVista = ir && mismoSitio(location.hash, ir);
     const p = document.createElement('p');
     p.className = 'tr-aviso';
-    p.innerHTML = `<span>${esc(texto)}</span>${id && !aLaVista ? `<button type="button" class="tr-aviso-ver" data-ver="${esc(id)}">Ver</button>` : ''}<button type="button" class="tr-aviso-cerrar" aria-label="Cerrar el aviso" title="Cerrar">✕</button>`;
+    p.innerHTML = `<span>${esc(texto)}</span>${ir && !aLaVista ? `<button type="button" class="tr-aviso-ver" data-ver="${esc(ir)}">Ver</button>` : ''}<button type="button" class="tr-aviso-cerrar" aria-label="Cerrar el aviso" title="Cerrar">✕</button>`;
     avisos.appendChild(p);
     while (avisos.children.length > 3) avisos.firstChild.remove();
     setTimeout(() => p.remove(), 10000);
   }
 
-  return { transcribir, identificar, cancelar, quitar, de, estado, escuchar, montar, AYUDA };
+  return { transcribir, identificar, cancelar, quitar, de, estado, escuchar, montar, avisar, AYUDA };
 })();

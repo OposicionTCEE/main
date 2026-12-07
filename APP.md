@@ -54,7 +54,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/ajustes.js`, `app/ui/css/ajustes.css` | La ventana de Ajustes (⚙ arriba a la derecha, ⌘,): pestañas General, Editor, Calendario, Cante e Idiomas; cada parte pinta la suya (§16). |
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
-| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -352,7 +352,20 @@ fija del diccionario y la entrada nueva en Mi diccionario; seleccionar una palab
 castellano con un compromiso (abiertos con la dirección antigua `#idiomas?vista=ajustes`, que lleva a la ventana) y «Deshacer»; una ronda de verbos («prendre», presente: dos bien, el teclado de acentos, la
 corrección, el final de prueba y «prendre» entre los flojos); una tarea escrita (contador, valoración con la rúbrica: 12 de 20 →
 6/10, en «Mis escritos»); el tribunal (pregunta escrita, cinco preguntas) y exponer un texto (guion, *Exponer*, *He terminado*);
-y un examen corto entero hasta el informe (tiempos de los siete pasos, rúbrica) y su línea en las últimas sesiones.
+y un examen corto entero hasta el informe (tiempos de los siete pasos, rúbrica) y su línea en las últimas sesiones. Desde el 7/12/2026,
+la tarea escrita se termina con *Corregir* y sus pasos (más deprisa: `TCEE_PRUEBA_RAPIDEZ`).
+`node main/app/pruebas/ver_idiomas_prueba.js <carpeta TCEE> <carpeta de capturas>` (7/12/2026): la vista previa de Idiomas (§14, «Lo
+que se ve de prueba desde el 7/12/2026»), más deprisa (`TCEE_PRUEBA_RAPIDEZ`). Clases: *Nueva clase* (abierta, en la dirección y con
+la banda de prueba), grabar con el Mac (reloj y nivel), el audio de prueba, *Transcribir* con su avance en la clase y en el menú y el
+aviso al terminar (sin *Ver*: la clase está a la vista), subir un audio (el WAV de los cantes de prueba, con su duración, que se
+escucha), quitar el de prueba, añadir un fichero (se ve) y eliminar la clase nueva; en una clase de la carpeta con su audio, *Editar*,
+identificar voces (2) y eliminarla con su pregunta y *Deshacer*. Oral: el grabador del tribunal (grabar, *Terminar*, *Escucharla*
+desactivado, *Corregir*, corregida) y la grabación en *Mis grabaciones*. Examen corto: grabar la lectura y pasar de paso grabando, el
+informe con la grabación y el resumen fuera de tema con nota 0, y *Corregir*. Escritura: *Corregir* con sus pasos y lo que dice al
+terminar; biblioteca: *Corregir mi resumen* (0/10 y el enlace para valorarlo). Perfiles (Ajustes › Idiomas): crear uno (la ventana
+sigue abierta), no repetir el nombre, la banda de Idiomas, quitarlo, eliminar el de la carpeta (sin perfiles, el formulario e
+Idiomas con *Crear un perfil de prueba*) y *Deshacer*. Las comprobaciones de estado miran `data-estado`/`data-fase`, no el texto (la
+interfaz de Idiomas va en la lengua del perfil).
 `node main/app/pruebas/ver_escritura.js <carpeta TCEE> <carpeta de capturas> [tema]` (7/12/2026): las reglas de las ayudas de
 escritura sobre el texto, con el `escritura.js` del panel y la paleta de verdad (⌘B dentro, fuera, vacío y sobre una parte; una
 selección que corta llaves; los cuatro casos del `$`; ⌘⌥U; Intro en una lista, en un `\item` vacío y dentro de una nota; las
@@ -369,7 +382,7 @@ de git va a `POST /git` del servidor de prueba, que lo hace con git (*Sincroniza
 Comprueba: el punto en ámbar; Ajustes › General solo con *Cuentas vinculadas* y *Acerca de*, y vincular la cuenta (el código, que
 se espera, y queda vinculada; desvincular), también sin la app registrada (0.5: la cuenta se imita en `servidor.js`, sin red);
 *Sincronizar* desde el menú (sube temario, baja progreso, el aviso y pasa a verde); Esc, ⌘, (en Temas, General; en el Calendario, su
-pestaña), cambiar de sección cierra la ventana; las pestañas Editor, Calendario, Cante e Idiomas (lo que recuerdan); la app antigua
+pestaña), cambiar de sección cierra la ventana (un cambio de dirección dentro de la misma sección, no: `ver_idiomas_prueba.js`); las pestañas Editor, Calendario, Cante e Idiomas (lo que recuerdan); la app antigua
 (gris, «Reinstala la app» y General pide reinstalar); y el historial: la lista (días, sesiones, quién, el aviso de autoría, «Solo
 figuras»), la sesión de los dos (palabras cambiadas, también en las notas al pie, de quién es cada trozo, lo plegado y el preámbulo),
 *LaTeX* de un trozo, *Entero* (y solo *Cambios* y *Entero*), el modo LaTeX del editor (el historial en LaTeX, sin cerrarse, y de
@@ -387,10 +400,11 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   AVFoundation), juntar audios, transcribir e identificar voces de verdad en la app es lo último (necesita ffmpeg, whisper.cpp y
   sherpa-onnx desde Swift; los trabajos en marcha ya tienen su sitio y sus reglas: `trabajos.js`, §12). La forma de onda ya la
   calcula la envoltura (0.6, AVFoundation).
-- Idiomas: lo que diga el usuario al verla. Desde la v0.2 está todo lo del panel, de prueba, salvo lo que necesita la envoltura o
-  las herramientas del Mac: grabar (el oral, el examen y las clases, con el micrófono, como en el Cante), transcribir (whisper),
-  corregir solo (LanguageTool y el modelo local), la voz neuronal (Piper) y crear o eliminar perfiles y clases. Cuando la app guarde:
-  las sesiones, los textos, las clases, las anotaciones, Mi diccionario, los verbos, los escritos y los Ajustes.
+- Idiomas: lo que diga el usuario al verla. Desde el 7/12/2026 está todo lo del panel, de prueba; grabar, transcribir, identificar
+  voces, corregir solo y crear o eliminar perfiles y clases, como vista previa (§14). De verdad faltan lo que necesita la envoltura o
+  las herramientas del Mac: el micrófono (como en el Cante), whisper, sherpa-onnx, LanguageTool, el modelo local y la voz neuronal
+  (Piper), y corregir la transcripción de una clase. Cuando la app guarde: las sesiones, los textos, las clases, las anotaciones, Mi
+  diccionario, los verbos, los escritos, los perfiles y los Ajustes.
 - GitHub (cerrado el 7/12/2026): app «TCEE» registrada en GitHub, *Client ID* en `main/config/github.json` y la 0.5 instalada
   (compiló a la primera). Lo único que queda es del usuario: *Vincular cuenta* en Ajustes › General (GitHub pide autorizarlo en su
   navegador). Cuando la app guarde: recuperar una versión (o un trozo) desde el historial, y la sincronización y los conflictos
@@ -414,7 +428,8 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
     7/12/2026, de prueba: §11, «Cambios de prueba»).
   - ~~Cante: la forma de onda y los trabajos en marcha (transcribir, identificar voces) con su progreso, en la cabecera~~ (hechos
     el 7/12/2026: la onda, de verdad, con la envoltura 0.6; los trabajos, de prueba, en el menú lateral: §12).
-  - Idiomas: grabar (oral, examen, clases), transcribir y corregir solo, como vista previa; crear y eliminar perfiles y clases.
+  - ~~Idiomas: grabar (oral, examen, clases), transcribir y corregir solo, como vista previa; crear y eliminar perfiles y clases~~
+    (hechos el 7/12/2026, de prueba: §14, «Lo que se ve de prueba desde el 7/12/2026»).
   - Ajustes del panel que aún no tienen sitio: dónde se abre Claude, autoría automática, fusión al guardar, preámbulo plegado al
     abrir y qué acciones se ven (tienen sentido cuando la app guarde).
   - [Suposición] Buscar texto en todos los temas (hoy, la búsqueda de VS Code) y actualizar la propia app sin la tarea de VS Code.
@@ -606,7 +621,7 @@ Lado de la página (`calendario.js`):
 - [Probable] Los eventos de iCloud guardan la dirección `tcee://…` (Calendario la enseña como URL del evento); si algún servidor la
   quitara, la frase de las notas sigue identificándolos.
 
-## 14. Idiomas (v0.1 y v0.2, 7/12/2026: la academia del panel, de prueba)
+## 14. Idiomas (v0.1 y v0.2, 7/12/2026: la academia del panel, de prueba; después, grabar, transcribir y corregir como vista previa)
 
 A petición del usuario («vamos a implementar también la pestaña de idiomas»). Es la pestaña Idiomas del Panel Oposición
 (`IDIOMAS.md`) con el aire de la app, leyendo lo mismo y con la misma lógica:
@@ -649,7 +664,8 @@ A petición del usuario («vamos a implementar también la pestaña de idiomas»
   por trozos desde `/datos`, §3; mismos mandos y línea del tiempo que el Cante, con las voces), la transcripción palabra a palabra
   (párrafos por voz y minuto, marca de tiempo para oír desde ahí, pulsar una palabra la hace sonar, la que suena se resalta y la vista
   la sigue), las notas (de prueba), los ficheros (texto, imagen o PDF, a la vista) y *Guardar*/*Editar*/*Recuperar audio* (de
-  prueba). Grabar, subir audio, transcribir, identificar voces y corregir siguen en VS Code.
+  prueba). Grabar, subir audio, transcribir e identificar voces, y crear y eliminar clases: vista previa desde el 7/12/2026 (abajo);
+  corregir la transcripción (doble clic en una palabra) sigue en VS Code.
 - **Biblioteca** (`#idiomas?vista=biblioteca&modo=lectura|escucha`): *Te propongo* (la misma regla que el panel), filtros de nivel,
   tema, tipo y hechos, y las tarjetas de los textos con lo hecho. Un texto: longitud y actividades; **Comprensión lectora**: lectura
   (con 🔊 *Escucharlo*), notas, resumen con el contador frente a la extensión recomendada y *Comparar con el resumen modelo* (el
@@ -657,7 +673,8 @@ A petición del usuario («vamos a implementar también la pestaña de idiomas»
   al pulsar; vocabulario, con las reglas de las fichas; la respuesta breve, autoevaluada frente a la modelo) y el resultado (resumen,
   texto, vocabulario, preguntas del tribunal). **Comprensión auditiva**: la voz del sistema (`speechSynthesis`, la mejor voz en-GB o
   fr-FR del Mac) lee el texto frase a frase sin verlo, con pausa, frase anterior y velocidad. La corrección del resumen (LanguageTool
-  y el modelo local) y la voz neuronal de Piper siguen en VS Code. Lo hecho queda en memoria, de prueba.
+  y el modelo local) y la voz neuronal de Piper siguen en VS Code (*Corregir mi resumen* enseña sus pasos desde el 7/12/2026:
+  abajo). Lo hecho queda en memoria, de prueba.
 - **Subrayados y notas** (v0.2): en la ficha y en la de la práctica, como en el panel: seleccionar un texto saca la barra (cuatro
   colores, *Nota*, 📖 añadir a Mi diccionario, 🔎 buscar); pulsar un subrayado, cambiar el color, ver la nota o quitarlo; «＋ nota»
   al final de cada sección y la nota general. Van a `PR.anotaciones` (de prueba) y se ven en las tarjetas (📝) y en la Libreta.
@@ -672,8 +689,8 @@ A petición del usuario («vamos a implementar también la pestaña de idiomas»
 - **Libreta** (`#idiomas?vista=libreta`, v0.2): por ficha, cada subrayado con su contexto (en una tabla, la fila con sus columnas;
   en una lista, el punto; en un texto, la frase) y cada nota; también las de las fichas de conjugación.
 - **Ajustes** (v0.2; desde la 0.4, en la ventana de Ajustes, pestaña Idiomas, §16: la dirección antigua `#idiomas?vista=ajustes` lleva
-  al inicio con la ventana abierta; sin ⚙ en el inicio): perfil (cambiar de perfil si hay varios; crear y eliminar siguen
-  en VS Code), nivel orientativo, idioma del panel (la lengua estudiada o castellano: toda la pantalla cambia), ejercicios por
+  al inicio con la ventana abierta; sin ⚙ en el inicio): perfil (cambiar de perfil si hay varios; crear y eliminar, de prueba
+  desde el 7/12/2026: abajo), nivel orientativo, idioma del panel (la lengua estudiada o castellano: toda la pantalla cambia), ejercicios por
   sesión, compromisos (añadir, quitar, cada día, cada semana o cada varias, días concretos, minutos) y medios. *Guardar ajustes*
   cambia el perfil en memoria (de prueba, con «Deshacer» en la pantalla) y, si Idiomas está a la vista, la repinta; *Descartar
   cambios* vuelve a lo guardado. Las herramientas locales son del panel.
@@ -684,22 +701,55 @@ A petición del usuario («vamos a implementar también la pestaña de idiomas»
   ficha que sigue al verbo, y el resultado. Lo practicado cuenta ya (en memoria) para los verbos flojos.
 - **Expresión escrita** (`#idiomas?vista=escritura`, v0.2): tareas del paquete (filtros de nivel y tipo), tus escritos (los del
   perfil y los de prueba) y los resúmenes, que se hacen en la biblioteca. Una tarea: enunciado, contador frente a la extensión,
-  estructura, expresiones útiles y el banco de expresiones; *Terminar y valorarlo* la deja de prueba y abre su valoración. Un
+  estructura, expresiones útiles y el banco de expresiones; *Corregir* (desde el 7/12/2026, con sus pasos: abajo) la deja de prueba
+  y abre su valoración. Un
   escrito: tu texto (lo copiado del texto, en morado; los errores de LanguageTool si vienen de VS Code), la rúbrica de cinco
   criterios que valoras tú (*Guardar mi valoración*: la nota sobre 10, como `notaRubrica`), las ideas del texto y el texto o el
   resumen modelo. La corrección automática sigue en VS Code.
 - **Expresión oral** (`#idiomas?vista=oral`, v0.2): preguntas del tribunal (las de tu nivel o una más, barajadas; te las lee la voz
   del Mac, *Repetir*, *Ver la pregunta escrita*, *Pista*, un reloj por pregunta), exponer un texto (10 minutos de preparación con
-  guion y cuenta atrás, después *Exponer* con su reloj) y leer en voz alta (con *Escuchar cómo suena*). Sin grabar: el oral cuenta
-  como una sesión de prueba. *Mis grabaciones* enseña las hechas en VS Code (cifras, audio y transcripción).
+  guion y cuenta atrás, después *Exponer* con su reloj) y leer en voz alta (con *Escuchar cómo suena*), cada uno con el grabador de
+  prueba desde el 7/12/2026 (abajo); el oral cuenta como una sesión de prueba. *Mis grabaciones* enseña las hechas en VS Code
+  (cifras, audio y transcripción) y las de prueba.
 - **Examen** (`#idiomas?vista=examen`, v0.2): elegir los dos textos (o los propuestos) y la versión corta; los ocho pasos con el reloj
   de cada uno (avisa al pasarse, nunca corta): la escucha una sola vez con la voz del Mac y notas, el resumen con contador, la
-  preparación, lectura, exposición y tu escrito (sin grabar), el tribunal (cuatro preguntas, la mitad sobre el texto) y el informe:
+  preparación, lectura, exposición y tu escrito (con el grabador de prueba desde el 7/12/2026), el tribunal (cuatro preguntas, la mitad sobre el texto) y el informe:
   extensión, tiempo de cada paso, tu resumen con lo copiado, la rúbrica y las ideas que valoras tú, el resumen modelo y las
   preguntas. *Terminar* lo deja como sesión de prueba con su nota. *Salir* pregunta antes (en la página: la envoltura no enseña los
   `confirm()`).
-- **Siguen en VS Code**: grabar y transcribir (oral, examen y clases), la corrección automática, la voz de Piper, *Nueva clase*,
-  *Eliminar* una clase y crear o eliminar perfiles.
+- **Siguen en VS Code**: todo lo que de verdad graba, transcribe, corrige o crea: grabar con el micrófono, transcribir (whisper) e
+  identificar voces (sherpa-onnx), la corrección automática (LanguageTool y el modelo local), la voz de Piper, corregir la
+  transcripción de una clase y crear o eliminar perfiles y clases en la carpeta. En la app, desde el 7/12/2026, todo eso salvo
+  Piper y corregir la transcripción se ve como vista previa (lo que sigue).
+- **Lo que se ve de prueba desde el 7/12/2026** (a petición del usuario: «la vista previa de grabar, transcribir y corregir solo, y
+  crear y eliminar perfiles y clases»). Todo en memoria: nada se graba, nada se transcribe, nada se guarda. **De verdad** solo hay
+  tres cosas: los controles objetivos del resumen y del escrito (lo copiado del texto y el resumen fuera de tema → nota 0, con
+  `controlResumen` y `ajustarResumen` de `idiomasTextos.js`, cargado tal cual), escuchar un audio subido (desde la memoria) y ver un
+  fichero añadido.
+  - **Perfiles** (Ajustes › Idiomas, en castellano): *＋ Nuevo perfil* con el formulario del panel (nombre, segundo idioma, niveles,
+    compromisos; no repite el nombre de otro) crea uno de prueba, que pasa a ser el elegido («(de prueba)» en el selector; Idiomas lo
+    dice en su banda, con *Ajustes*). *Eliminar este perfil* pregunta antes: el de prueba se quita; el de la carpeta sale de la lista
+    (la carpeta no se toca) y *Deshacer* lo devuelve. Sin ningún perfil, Ajustes enseña el formulario e Idiomas ofrece *Crear un
+    perfil de prueba*, en castellano. El perfil nuevo se lee antes de soltar el anterior (lo que se esté pintando termina con este) y
+    la ventana de Ajustes ya no se cierra cuando Idiomas se repinta (§16).
+  - **Clases**: *Nueva clase* (tema, profesor y fecha; el nombre de la carpeta, como el del panel: `AAAA-MM-DD_HHMM_<l>-<tema>`) se
+    abre para editarla; *Eliminar* pregunta antes (la de la carpeta sale de la lista, con *Deshacer*; la nueva desaparece). En la
+    columna derecha, al editar: *Grabar con el Mac* (reloj y nivel simulados; queda un audio de prueba sin sonido), *Subir audio*
+    (con su duración; se escucha), quitar un audio, *Transcribir* (con su idioma) e *Identificar voces* (con el n.º de voces), con
+    su avance en la clase y en el menú (`trabajos.js`, §12; mismas reglas: una transcripción a la vez, con cola), *Cancelar* y
+    *Añadir ficheros* (se ven). La transcripción y las voces no cambian.
+  - **Oral**: el grabador al lado del tribunal, la exposición y la lectura: *Empezar a grabar* (reloj y nivel simulados), *Terminar*
+    o *Descartar*, *Corregir* (transcribiendo, con su avance, como un trabajo más) → *Corregida (de prueba)*, sin contenido;
+    *Escucharla*, desactivado (no hay sonido); *Grabar otra vez*. Pasar de pregunta o salir con la grabación en marcha la termina
+    (no se pierde). Las grabaciones de prueba salen en *Mis grabaciones* con su estado y, sin corregir, con *Corregir*.
+  - **Examen**: se graba en cada paso oral (lectura, exposición, tu resumen, tribunal; el tiempo de cada paso dice «grabado (de
+    prueba)»); en el informe, las grabaciones y *Corregir*, que las transcribe una tras otra, y el resumen con los controles
+    objetivos de verdad.
+  - **Escritura y biblioteca**: *Corregir* (en un escrito) y *Corregir mi resumen* (en un texto de la biblioteca) enseñan sus pasos
+    (LanguageTool, el modelo local; no se llaman) y pasan los controles objetivos de verdad; al terminar, lo dicen (LanguageTool y el
+    modelo siguen en VS Code: valóralo tú con la rúbrica) y el resumen deja un escrito de prueba con el enlace para valorarlo.
+  - Cada fila y el grabador llevan su estado en la página (`data-estado`, `data-fase`) para las pruebas, que así no dependen de la
+    lengua de la interfaz (prueba: `ver_idiomas_prueba.js`, §9).
 - Teclas: Esc vuelve atrás (ficha, clases, biblioteca, resultado, Mi diccionario, Libreta, verbos, escritura, oral → inicio;
   clase → clases; un escrito → la escritura) salvo si se perdería algo (una ronda de verbos, un texto a medio escribir, el examen);
   con la barra de subrayar a la vista, Esc la quita. En una clase, espacio y ← → (5 s; con ⇧, 10 s). Al salir de la sección se para
@@ -784,7 +834,9 @@ no ve la contraseña ni guarda un secreto (una app de escritorio no puede guarda
 
 A petición del usuario: un ⚙ arriba a la derecha que abre una ventanita con pestañas y reúne los ajustes que estaban sueltos.
 `ajustes.js`: el botón (fijo, como el de tres rayas a la izquierda; en el editor, en su hueco de la tira de pestañas), ⌘, (en la app,
-también *TCEE › Ajustes…*: los dos caminos abren, no alternan), Esc o pulsar fuera cierran, cambiar de sección también. Se abre en la
+también *TCEE › Ajustes…*: los dos caminos abren, no alternan), Esc o pulsar fuera cierran, cambiar de sección también (y pulsar un
+enlace dentro de la ventana; un cambio de dirección dentro de la misma sección, como el de Idiomas al crear o cambiar de perfil, no
+la cierra: 7/12/2026). Se abre en la
 pestaña de la sección a la vista (Temas y las que no tienen pestaña: General). Lo de detrás queda inerte (`inert`) y sus teclas no le
 llegan (`app.js`). Cada parte registra su pestaña (`Ajustes.registrar(id, {titulo, orden, icono?, pintar(cont)})`) y la pinta en un
 recuadro nuevo cada vez, con sus manejadores; `Ajustes.repintar(id)` la vuelve a pintar si está a la vista y devuelve el foco al mismo

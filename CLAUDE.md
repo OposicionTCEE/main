@@ -103,7 +103,7 @@ en `app/ui/js/app.js`. Pantallas hechas: Temas, el Calendario (con `main/extensi
 `app/ui/js/modulos.js`, y el enlace con iCloud, con la elección de los calendarios que se ven; crear un calendario, librar días,
 mover el cante y traer o mover temas, de prueba, con `afinidad.js` también tal cual: §11), Cante (ver y escuchar; el audio lo sirve la envoltura en `tcee://tcee/audio/…`
 y la forma de onda, desde la 0.6, la op «onda» del puente con AVFoundation; el resto del gadget del panel, de prueba: en memoria, sin guardar;
-transcribir e identificar voces, de prueba, en `app/ui/js/trabajos.js`, con su avance en el menú lateral), Idiomas (v0.2: todo lo del panel salvo grabar, transcribir y corregir solo, con `main/extension/idiomas.js`,
+transcribir e identificar voces, de prueba, en `app/ui/js/trabajos.js`, con su avance en el menú lateral), Idiomas (v0.2: todo lo del panel; desde el 7/12/2026, también grabar, transcribir, corregir solo y crear o eliminar perfiles y clases, como vista previa; con `main/extension/idiomas.js`,
 `idiomasTextos.js`, `media/i18n-idiomas.js` e `idiomasPanel.js` —este, con un `fs` de solo lectura en memoria— cargados tal cual; partes en `app/ui/js/idiomasPersonal.js`, `idiomasVerbos.js` e `idiomasExpresion.js`; de prueba; `main/APP.md` §14), Test
 (`app/ui/js/test.js`, con las reglas de `TEST.md`; de prueba: no guarda lo respondido; §18) y el editor
 (pestañas con varios temas; `app/ui/js/editor.js`, `latexhtml.js`, que parte el tema en bloques exactos del fichero, y `latexcm.js`, el modo

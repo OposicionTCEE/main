@@ -110,6 +110,56 @@ window.PantallaIdiomas = (() => {
       'Lo hecho con los textos': 'What you have done with the texts',
       'Ver el texto': 'Show the text',
       'Ocultar el texto': 'Hide the text',
+      // 7/12/2026: perfiles, clases, grabador y «Corregir», de prueba
+      '(de prueba)': '(test)',
+      '(en Mis escritos)': '(in My writing)',
+      'Aquí es de prueba: tu carpeta no se toca.': 'Here it is a test: your folder is not touched.',
+      'En VS Code, su carpeta (audio, ficheros y transcripción) iría a la Papelera del Mac.': 'In VS Code, its folder (audio, files and transcript) would go to the Mac’s Bin.',
+      'Audio añadido (de prueba): se escucha desde la memoria y no se guarda.': 'Audio added (test): it plays from memory and is not saved.',
+      'Audio quitado (de prueba): tu carpeta no se toca.': 'Audio removed (test): your folder is not touched.',
+      'Clase creada (de prueba): no se guarda.': 'Class created (test): it is not saved.',
+      'Clase de prueba quitada.': 'Test class removed.',
+      'Clase eliminada (de prueba): tu carpeta no se toca.': 'Class deleted (test): your folder is not touched.',
+      'Corregida (de prueba)': 'Corrected (test)',
+      'Corregir la transcripción (doble clic en una palabra) sigue en VS Code.': 'Correcting the transcription (double-click a word) is still in VS Code.',
+      'Crear un perfil de prueba': 'Create a test profile',
+      'De prueba: grabar no graba nada; un audio subido se escucha desde la memoria; transcribir e identificar voces enseñan su avance, pero no cambian nada.': 'Test: recording records nothing; an uploaded audio plays from memory; transcribing and identifying voices show their progress but change nothing.',
+      'De prueba: la clase vive en la memoria de la app y no se guarda.': 'Test: the class lives in the app’s memory and is not saved.',
+      'El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.': 'The local model is still in VS Code: assess the ideas and the rubric yourself.',
+      'En VS Code, Word, RTF, Pages o HTML se pasan a texto al añadirlos; aquí, de prueba, no se pueden ver.': 'In VS Code, Word, RTF, Pages or HTML files are turned into text when added; here, in this test, they cannot be shown.',
+      'Ficheros añadidos (de prueba): no se guardan.': 'Files added (test): they are not saved.',
+      'Fuera de la cola: queda pendiente.': 'Out of the queue: it stays pending.',
+      'Grabación de prueba': 'Test recording',
+      'Grabación de prueba de {0}: no hay audio ni transcripción (la app todavía no graba).': 'Test recording of {0}: there is no audio or transcription (the app does not record yet).',
+      'Grabación de prueba: no hay sonido (la app todavía no graba).': 'Test recording: there is no sound (the app does not record yet).',
+      'Grabación descartada.': 'Recording discarded.',
+      'Grabación terminada (de prueba): no hay sonido; la app todavía no graba.': 'Recording finished (test): there is no sound; the app does not record yet.',
+      'Hay otra identificación de voces en marcha.': 'Another voice identification is running.',
+      'Identificando voces…': 'Identifying voices…',
+      'La transcripción y la valoración de prueba no tienen contenido: la app todavía no graba. Las de verdad, en VS Code.': 'The test transcription and assessment have no content: the app does not record yet. The real ones are in VS Code.',
+      'LanguageTool sigue en VS Code: sin corrección gramatical automática en la app.': 'LanguageTool is still in VS Code: no automatic grammar check in the app.',
+      'Perfil de prueba «{0}»: creado aquí, no se guarda.': 'Test profile «{0}»: created here, not saved.',
+      'Quitar de la cola': 'Remove from the queue',
+      'Se creó aquí y no está en tu carpeta.': 'It was created here and is not in your folder.',
+      'Se está grabando otra clase: «{0}».': 'Another class is being recorded: «{0}».',
+      'Sin grabaciones: en cada paso oral se puede grabar (vista previa: la app todavía no usa el micrófono).': 'No recordings: each oral step can be recorded (preview: the app does not use the microphone yet).',
+      'Valorarlo con la rúbrica': 'Assess it with the rubric',
+      'Vista previa: la app todavía no usa el micrófono; practica en voz alta con el reloj.': 'Preview: the app does not use the microphone yet; practise out loud with the clock.',
+      'Vista previa: no se graba nada (la app todavía no usa el micrófono).': 'Preview: nothing is recorded (the app does not use the microphone yet).',
+      'Vista previa: «Corregir mi resumen» enseña sus pasos y comprueba que trata del texto; LanguageTool y el modelo local siguen en VS Code.': 'Preview: «Correct my summary» shows its steps and checks that it is about the text; LanguageTool and the local model are still in VS Code.',
+      'Vista previa: «Corregir» enseña sus pasos, pero LanguageTool y el modelo local siguen en VS Code; luego lo valoras tú con la rúbrica y el texto modelo.': 'Preview: «Correct» shows its steps, but LanguageTool and the local model are still in VS Code; then you assess it with the rubric and the model text.',
+      'corregida (de prueba)': 'corrected (test)',
+      'de prueba': 'test',
+      'en cola': 'queued',
+      'prueba': 'test',
+      'transcribiendo': 'transcribing',
+      '«{0}»: la app no puede leer su sonido; no se añade.': '«{0}»: the app cannot read its sound; it is not added.',
+      '¿Quitar la clase de prueba «{0}»?': 'Remove the test class «{0}»?',
+      '2 voces': '2 voices',
+      '3 voces': '3 voices',
+      '4 voces': '4 voices',
+      'grabado (de prueba)': 'recorded (test)',
+      'documento': 'document',
     },
     fr: {
       'Cambios de prueba: no se guardan (esta versión de la app solo lee).': 'Modifications d’essai : elles ne sont pas enregistrées (cette version de l’app ne fait que lire).',
@@ -152,6 +202,56 @@ window.PantallaIdiomas = (() => {
       'Lo hecho con los textos': 'Ce que vous avez fait avec les textes',
       'Ver el texto': 'Voir le texte',
       'Ocultar el texto': 'Masquer le texte',
+      // 7/12/2026: perfiles, clases, grabador y «Corregir», de prueba
+      '(de prueba)': '(essai)',
+      '(en Mis escritos)': '(dans Mes écrits)',
+      'Aquí es de prueba: tu carpeta no se toca.': 'Ici, c’est un essai : votre dossier n’est pas modifié.',
+      'En VS Code, su carpeta (audio, ficheros y transcripción) iría a la Papelera del Mac.': 'Dans VS Code, son dossier (audio, fichiers et transcription) irait dans la Corbeille du Mac.',
+      'Audio añadido (de prueba): se escucha desde la memoria y no se guarda.': 'Audio ajouté (essai) : il s’écoute depuis la mémoire et n’est pas enregistré.',
+      'Audio quitado (de prueba): tu carpeta no se toca.': 'Audio retiré (essai) : votre dossier n’est pas modifié.',
+      'Clase creada (de prueba): no se guarda.': 'Cours créé (essai) : il n’est pas enregistré.',
+      'Clase de prueba quitada.': 'Cours d’essai retiré.',
+      'Clase eliminada (de prueba): tu carpeta no se toca.': 'Cours supprimé (essai) : votre dossier n’est pas modifié.',
+      'Corregida (de prueba)': 'Corrigé (essai)',
+      'Corregir la transcripción (doble clic en una palabra) sigue en VS Code.': 'Corriger la transcription (double clic sur un mot) reste dans VS Code.',
+      'Crear un perfil de prueba': 'Créer un profil d’essai',
+      'De prueba: grabar no graba nada; un audio subido se escucha desde la memoria; transcribir e identificar voces enseñan su avance, pero no cambian nada.': 'Essai : enregistrer n’enregistre rien ; un audio importé s’écoute depuis la mémoire ; transcrire et identifier les voix montrent leur avancement, mais ne changent rien.',
+      'De prueba: la clase vive en la memoria de la app y no se guarda.': 'Essai : le cours vit dans la mémoire de l’app et n’est pas enregistré.',
+      'El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.': 'Le modèle local reste dans VS Code : évaluez vous-même les idées et la grille.',
+      'En VS Code, Word, RTF, Pages o HTML se pasan a texto al añadirlos; aquí, de prueba, no se pueden ver.': 'Dans VS Code, les fichiers Word, RTF, Pages ou HTML sont convertis en texte à l’ajout ; ici, en essai, ils ne peuvent pas être affichés.',
+      'Ficheros añadidos (de prueba): no se guardan.': 'Fichiers ajoutés (essai) : ils ne sont pas enregistrés.',
+      'Fuera de la cola: queda pendiente.': 'Retiré de la file : il reste en attente.',
+      'Grabación de prueba': 'Enregistrement d’essai',
+      'Grabación de prueba de {0}: no hay audio ni transcripción (la app todavía no graba).': 'Enregistrement d’essai de {0} : il n’y a ni audio ni transcription (l’app n’enregistre pas encore).',
+      'Grabación de prueba: no hay sonido (la app todavía no graba).': 'Enregistrement d’essai : il n’y a pas de son (l’app n’enregistre pas encore).',
+      'Grabación descartada.': 'Enregistrement abandonné.',
+      'Grabación terminada (de prueba): no hay sonido; la app todavía no graba.': 'Enregistrement terminé (essai) : il n’y a pas de son ; l’app n’enregistre pas encore.',
+      'Hay otra identificación de voces en marcha.': 'Une autre identification des voix est en cours.',
+      'Identificando voces…': 'Identification des voix…',
+      'La transcripción y la valoración de prueba no tienen contenido: la app todavía no graba. Las de verdad, en VS Code.': 'La transcription et l’évaluation d’essai n’ont pas de contenu : l’app n’enregistre pas encore. Les vraies sont dans VS Code.',
+      'LanguageTool sigue en VS Code: sin corrección gramatical automática en la app.': 'LanguageTool reste dans VS Code : pas de correction grammaticale automatique dans l’app.',
+      'Perfil de prueba «{0}»: creado aquí, no se guarda.': 'Profil d’essai « {0} » : créé ici, non enregistré.',
+      'Quitar de la cola': 'Retirer de la file',
+      'Se creó aquí y no está en tu carpeta.': 'Il a été créé ici et n’est pas dans votre dossier.',
+      'Se está grabando otra clase: «{0}».': 'Un autre cours est en cours d’enregistrement : « {0} ».',
+      'Sin grabaciones: en cada paso oral se puede grabar (vista previa: la app todavía no usa el micrófono).': 'Aucun enregistrement : chaque étape orale peut être enregistrée (aperçu : l’app n’utilise pas encore le micro).',
+      'Valorarlo con la rúbrica': 'L’évaluer avec la grille',
+      'Vista previa: la app todavía no usa el micrófono; practica en voz alta con el reloj.': 'Aperçu : l’app n’utilise pas encore le micro ; entraînez-vous à voix haute avec le chronomètre.',
+      'Vista previa: no se graba nada (la app todavía no usa el micrófono).': 'Aperçu : rien n’est enregistré (l’app n’utilise pas encore le micro).',
+      'Vista previa: «Corregir mi resumen» enseña sus pasos y comprueba que trata del texto; LanguageTool y el modelo local siguen en VS Code.': 'Aperçu : « Corriger mon résumé » montre ses étapes et vérifie qu’il porte sur le texte ; LanguageTool et le modèle local restent dans VS Code.',
+      'Vista previa: «Corregir» enseña sus pasos, pero LanguageTool y el modelo local siguen en VS Code; luego lo valoras tú con la rúbrica y el texto modelo.': 'Aperçu : « Corriger » montre ses étapes, mais LanguageTool et le modèle local restent dans VS Code ; ensuite, vous l’évaluez avec la grille et le texte modèle.',
+      'corregida (de prueba)': 'corrigé (essai)',
+      'de prueba': 'essai',
+      'en cola': 'en file',
+      'prueba': 'essai',
+      'transcribiendo': 'transcription',
+      '«{0}»: la app no puede leer su sonido; no se añade.': '« {0} » : l’app ne peut pas lire son son ; il n’est pas ajouté.',
+      '¿Quitar la clase de prueba «{0}»?': 'Retirer le cours d’essai « {0} » ?',
+      '2 voces': '2 voix',
+      '3 voces': '3 voix',
+      '4 voces': '4 voix',
+      'grabado (de prueba)': 'enregistré (essai)',
+      'documento': 'document',
     },
   };
 
@@ -174,9 +274,13 @@ window.PantallaIdiomas = (() => {
   let K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 };   // clases
   let BIB = null;              // biblioteca leída: {l, modo, textos, recomendado, nivel}
   let TX = null;               // texto en curso (lectura o escucha)
+  // Perfiles de prueba (Ajustes › Idiomas, 7/12/2026): los creados aquí y los de la carpeta que se han quitado, en memoria (la carpeta no
+  // se toca); activo: el de prueba elegido en esta sesión (no se recuerda al cerrar la app, a diferencia de los de verdad)
+  const PERFILES = { prueba: [], fuera: new Set(), activo: null };
+  const esPerfilPrueba = (d) => PERFILES.prueba.some((p) => p.dir === d);
   // de prueba: nada de esto se guarda (anotaciones y miDicc: la copia entera cuando cambian; verbos: lo practicado; escritos: id → escrito)
-  const PR = { perfil: null, regs: {}, errores: null, sesiones: [], textos: {}, clases: new Map(), anotaciones: null, miDicc: null, verbos: {}, escritos: new Map() };
-  const hayPrueba = () => !!(PR.perfil || Object.keys(PR.regs).length || PR.errores || PR.sesiones.length || Object.keys(PR.textos).length || PR.clases.size
+  const PR = { perfil: null, regs: {}, errores: null, sesiones: [], textos: {}, clases: new Map(), clasesFuera: new Set(), anotaciones: null, miDicc: null, verbos: {}, escritos: new Map() };
+  const hayPrueba = () => !!(PR.perfil || Object.keys(PR.regs).length || PR.errores || PR.sesiones.length || Object.keys(PR.textos).length || PR.clases.size || PR.clasesFuera.size
     || PR.anotaciones || PR.miDicc || Object.keys(PR.verbos).length || PR.escritos.size);
   // las partes de idiomasPersonal.js, idiomasVerbos.js e idiomasExpresion.js (se crean al abrir la pantalla por primera vez)
   let EXT = null;
@@ -192,7 +296,8 @@ window.PantallaIdiomas = (() => {
   const lengua = () => (lenguas().includes(st.lengua) ? st.lengua : 'en');
   const idiomaUI = () => {
     const p = perfil();
-    return p && p.ajustes && p.ajustes.idiomaFichas === 'es' ? 'es' : lengua();
+    if (!p) return 'es';   // sin perfil (ninguno en la carpeta, o eliminado de prueba): en castellano, como Ajustes
+    return p.ajustes && p.ajustes.idiomaFichas === 'es' ? 'es' : lengua();
   };
   const enL = () => idiomaUI() !== 'es';
   const L = () => T[idiomaUI()] || T.es;
@@ -239,14 +344,15 @@ window.PantallaIdiomas = (() => {
     M = { I, X: X || textosLocal(I), tr: i18n.tr };
     const raiz = await window.Datos.lista('');
     const perfiles = [];
-    await Promise.all(raiz.filter((e) => e.carpeta && e.nombre.startsWith('idiomas-')).map(async (e) => {
+    await Promise.all(raiz.filter((e) => e.carpeta && e.nombre.startsWith('idiomas-') && !PERFILES.fuera.has(e.nombre)).map(async (e) => {
       const p = await window.Datos.json(`${e.nombre}/perfil.json`);
       if (p) perfiles.push({ dir: e.nombre, nombre: p.nombre || e.nombre.slice(8), perfil: p });
     }));
+    for (const p of PERFILES.prueba) perfiles.push({ dir: p.dir, nombre: p.nombre, perfil: p.perfil, prueba: true });
     perfiles.sort((a, b) => a.dir.localeCompare(b.dir));
     const hayPaquete = raiz.some((e) => e.carpeta && e.nombre === 'idiomas');
     if (!perfiles.length) return { error: 'perfil', hayPaquete };
-    const elegido = perfiles.find((p) => p.dir === guardado().leer('idiomasPerfil', null)) || perfiles[0];
+    const elegido = perfiles.find((p) => p.dir === PERFILES.activo) || perfiles.find((p) => p.dir === guardado().leer('idiomasPerfil', null)) || perfiles[0];
     return { ...(await leerPerfil(elegido.dir)), perfiles, hayPaquete };
   }
   /** Copia de recortar, extensionResumen y copiado de idiomasTextos.js, por si este no se puede cargar (WebKit antiguo) */
@@ -287,6 +393,8 @@ window.PantallaIdiomas = (() => {
     try { return JSON.parse(t); } catch { return null; }
   }
   async function leerPerfil(dir) {
+    const pp = PERFILES.prueba.find((p) => p.dir === dir);
+    if (pp) return { dir, perfil: pp.perfil, regs: {}, errores: [], sesiones: [], anotaciones: {}, revision: [], miDicc: [], textos: {}, verbos: {}, prueba: true };
     const [perfilJ, regs, errores, ses, anot, rev, dicc, textos, verbos] = await Promise.all([
       window.Datos.json(`${dir}/perfil.json`),
       jsonOpcional(`${dir}/materias.json`),
@@ -312,13 +420,14 @@ window.PantallaIdiomas = (() => {
     return B;
   }
 
-  const regs = () => ({ ...B.regs, ...PR.regs });
-  const errores = () => PR.errores || B.errores;
-  const sesiones = () => [...B.sesiones, ...PR.sesiones];
-  const textosHechos = () => ({ ...B.textos, ...PR.textos });
-  const anotaciones = () => PR.anotaciones || B.anotaciones;
-  const miDicc = () => PR.miDicc || B.miDicc;
-  const statsVerbos = () => ({ ...B.verbos, ...PR.verbos });
+  // Sin perfil (B a null: se acaba de eliminar el único, de prueba), vacíos: lo que se estuviera pintando a medias no falla
+  const regs = () => ({ ...(B && B.regs), ...PR.regs });
+  const errores = () => PR.errores || (B ? B.errores : []);
+  const sesiones = () => [...(B ? B.sesiones : []), ...PR.sesiones];
+  const textosHechos = () => ({ ...(B && B.textos), ...PR.textos });
+  const anotaciones = () => PR.anotaciones || (B ? B.anotaciones : {});
+  const miDicc = () => PR.miDicc || (B ? B.miDicc : []);
+  const statsVerbos = () => ({ ...(B && B.verbos), ...PR.verbos });
 
   // ---------------------------------------------------------------- motor: buscar, definir y los verbos de idiomasPanel.js, tal cual
   // idiomasPanel.js lee con el fs de Node, síncrono: aquí lee de FSV, un fs de solo lectura en memoria con los ficheros que necesita
@@ -448,7 +557,10 @@ window.PantallaIdiomas = (() => {
       if (r.error) {
         const msg = r.error === 'perfil' ? (r.hayPaquete ? 'Aún no tienes perfil de idiomas: créalo en VS Code (Panel Oposición › Idiomas). La app lo leerá de tu carpeta TCEE.'
           : 'Falta el paquete de idiomas (TCEE/idiomas). Se descarga con «Sincronizar» en VS Code.') : null;
-        principal.innerHTML = `<section class="idi"><header class="cabecera"><h1>Idiomas</h1></header><p class="aviso">${esc(msg ? ui(msg) : `No he podido leer tus idiomas: ${r.mensaje}`)}</p></section>`;
+        // sin perfil (y con el paquete): también se puede crear uno de prueba, en Ajustes › Idiomas
+        const crear = r.error === 'perfil' && r.hayPaquete
+          ? `<p class="idi-acciones"><button type="button" class="primario" data-a="perfilNuevo">${esc(ui('Crear un perfil de prueba'))}</button></p>` : '';
+        principal.innerHTML = `<section class="idi"><header class="cabecera"><h1>Idiomas</h1></header><p class="aviso">${esc(msg ? ui(msg) : `No he podido leer tus idiomas: ${r.mensaje}`)}</p>${crear}</section>`;
         return;
       }
       if (!B.hayPaquete) {
@@ -484,7 +596,9 @@ window.PantallaIdiomas = (() => {
   const ir = (q) => { const h = dir(q); if (location.hash === h) mostrar(principal, new URLSearchParams(h.split('?')[1] || '')); else location.hash = h; };
 
   function bandaPrueba() {
-    return hayPrueba() ? `<p class="idi-prueba">${esc(ui('Cambios de prueba: no se guardan (esta versión de la app solo lee).'))} <button type="button" class="idi-enlace" data-a="deshacerPrueba">${esc(ui('Deshacer'))}</button></p>` : '';
+    // un perfil creado aquí: lo dice siempre (y se quita en Ajustes › Idiomas)
+    const perfilPrueba = B && B.prueba ? `<p class="idi-prueba">${esc(ui('Perfil de prueba «{0}»: creado aquí, no se guarda.', (B.perfil || {}).nombre || ''))} <button type="button" class="idi-enlace" data-a="perfilAjustes">${esc(ui('Ajustes'))}</button></p>` : '';
+    return perfilPrueba + (hayPrueba() ? `<p class="idi-prueba">${esc(ui('Cambios de prueba: no se guardan (esta versión de la app solo lee).'))} <button type="button" class="idi-enlace" data-a="deshacerPrueba">${esc(ui('Deshacer'))}</button></p>` : '');
   }
   function avisar(texto) {
     let z = principal && principal.querySelector('.idi-avisos');
@@ -514,6 +628,7 @@ window.PantallaIdiomas = (() => {
       esc, ui, enL, idiomaUI, lengua, lenguas, perfil, nomL, nivelDecl, NIVELES, L, loc, PR, hayPrueba, guardado, st, recordar,
       B: () => B, M: () => M, principal: () => principal, vista: () => vista, sesion: () => S, fichaAbierta: () => fichaAbierta,
       marco, bandaPrueba, ponerBandaPrueba, avisar, enVSCode, dir, ir, conservarScroll, refrescar, cambiarPerfil, aLaVista, cambiarModoUI,
+      crearPerfilPrueba, eliminarPerfilPrueba, restaurarPerfil, esPerfilPrueba, nivelSimulado, trabajos: () => window.Trabajos || null,
       fechaCorta, fechaLarga, reloj, palabras, nPal, normal, btnEs, ocultaEs, sigEs,
       vozDisponible, decir, pararVoz, LECTOR, selectorVelocidad, parrafosHtml,
       cuerpoFicha, ficha, materiasDe, leerPaquete, jsonOpcional, enParalelo, regs, sesiones, textosHechos, anotaciones, miDicc, statsVerbos,
@@ -536,7 +651,7 @@ window.PantallaIdiomas = (() => {
   async function pintarInicio() {
     const l = lengua(), P = perfil();
     const ms = await materiasDe(l);
-    if (vista !== 'inicio' || !principal) return;
+    if (vista !== 'inicio' || !principal || !B) return;
     if (!ms) { principal.innerHTML = marco('', `<p class="aviso">${esc(ui('Falta el paquete de idiomas (TCEE/idiomas). Se descarga con «Sincronizar» en VS Code.'))}</p>`); return; }
     const r = regs();
     const nivel = { gramatica: M.I.estimarNivel(ms, r, 'gramatica'), lexico: M.I.estimarNivel(ms, r, 'lexico') };
@@ -992,6 +1107,13 @@ window.PantallaIdiomas = (() => {
 
   // ---------------------------------------------------------------- clases con profesores (lista y cada clase; leer y escuchar)
   const claseDe = (c) => PR.clases.get(c.id) || c;
+  /** Las clases que se ven: las de la carpeta (sin las eliminadas de prueba, con sus cambios de prueba) y las creadas aquí */
+  function clasesVisibles() {
+    const deCarpeta = (K.lista || []).filter((c) => !PR.clasesFuera.has(c.id)).map(claseDe);
+    const ids = new Set(deCarpeta.map((c) => c.id));
+    const nuevas = [...PR.clases.values()].filter((c) => c.nueva && !ids.has(c.id));
+    return [...deCarpeta, ...nuevas].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  }
   async function leerClases() {
     const ds = (await window.Datos.lista(`${B.dir}/clases`)).filter((e) => e.carpeta);
     const xs = [];
@@ -1000,17 +1122,17 @@ window.PantallaIdiomas = (() => {
   }
   async function pintarClases() {
     principal.innerHTML = marco('idi-v-clases', `<div class="idi-barra"><a href="${dir()}" class="idi-volver">← ${esc(ui('Inicio'))}</a><h2>👩‍🏫 ${esc(ui('Clases'))} · ${esc(nomL(lengua()))}</h2>
-      <button type="button" class="idi-boton" data-vs="Nueva clase">+ ${esc(ui('Nueva clase'))} <span class="idi-vs">VS Code</span></button></div>
+      <button type="button" class="idi-boton primario" data-a="claseNueva">+ ${esc(ui('Nueva clase'))}</button></div>
       ${bandaPrueba()}<p class="idi-ayuda">${esc(ui('Para tus clases con profesores (Meet, Teams…): apuntes, ficheros, el audio de la clase y su transcripción. Todo se guarda solo en este Mac, en tu carpeta de idiomas, con el audio comprimido (unos 14 MB por hora).'))}</p>
       <div class="idi-k-lista"><p class="cargando">${esc(ui('Cargando…'))}</p></div>`);
     K.lista = K.lista || await leerClases();
     if (vista !== 'clases') return;
-    const xs = K.lista.map(claseDe).filter((c) => c.lengua === lengua());
+    const xs = clasesVisibles().filter((c) => c.lengua === lengua());
     const z = principal.querySelector('.idi-k-lista');
     z.innerHTML = xs.length ? `<div class="idi-textos">${xs.map((c) => {
       const min = Math.round((c.audios || []).reduce((a, x) => a + (x.segundos || 0), 0) / 60);
       return `<a class="idi-ctexto" href="${dir({ clase: c.id })}">
-        <span class="idi-carta-fila"><span class="idi-chip-bloque">${esc(fechaCorta(c.fecha))}</span>${c.profesor ? `<span class="tenue">${esc(c.profesor)}</span>` : ''}${c.guardada ? '<span title="🔒">🔒</span>' : ''}
+        <span class="idi-carta-fila"><span class="idi-chip-bloque">${esc(fechaCorta(c.fecha))}</span>${c.profesor ? `<span class="tenue">${esc(c.profesor)}</span>` : ''}${c.guardada ? '<span title="🔒">🔒</span>' : ''}${c.nueva ? `<span class="idi-chip-prueba">${esc(ui('prueba'))}</span>` : ''}
           <span class="tenue idi-der-auto">${min ? `🎙 ${esc(ui('{0} min', min))}` : ''}${(c.transcripciones || []).length ? ' · 📝' : ''}${(c.adjuntos || []).length ? ` · 📎 ${c.adjuntos.length}` : ''}</span></span>
         <h4>${esc(c.titulo)}</h4>${c.notas ? `<span class="idi-carta-desc">${esc(String(c.notas).slice(0, 160))}</span>` : ''}</a>`;
     }).join('')}</div>` : `<p class="vacio">${esc(ui('Aún no hay clases de este idioma.'))}</p>`;
@@ -1018,7 +1140,7 @@ window.PantallaIdiomas = (() => {
 
   async function abrirClase(id) {
     principal.innerHTML = marco('idi-v-clase', `<p class="cargando">${esc(ui('Cargando…'))}</p>`);
-    const c0 = PR.clases.get(id) || await window.Datos.json(`${B.dir}/clases/${id}/clase.json`);
+    const c0 = PR.clases.get(id) || (PR.clasesFuera.has(id) ? null : await window.Datos.json(`${B.dir}/clases/${id}/clase.json`));
     if (vista !== 'clase') return;
     if (!c0) { principal.innerHTML = marco('idi-v-clase', `<p class="aviso">${esc(ui('Clase no encontrada.'))}</p>`); return; }
     if (c0.lengua && lenguas().includes(c0.lengua)) st.lengua = c0.lengua;
@@ -1032,6 +1154,12 @@ window.PantallaIdiomas = (() => {
     const a = (c.audios || [])[0];
     K.audio = a ? { fichero: a.fichero, segundos: a.segundos || 0, estado: 'cargando' } : null;
     if (!a) return;
+    if (a.prueba) {   // de prueba: el subido se escucha desde la memoria; el «grabado» no tiene sonido
+      K.audio.estado = a._url ? 'listo' : 'nuevo';
+      if (a._url) { AUDK.src = a._url; AUDK.playbackRate = guardado().leer('idiomasVelocidad', 1) || 1; }
+      repintarAudio();
+      return;
+    }
     const url = `/datos/${window.Datos.ruta(`${B.dir}/clases/${c.id}/${a.fichero}`)}`;
     let estado = 'falta';
     try {
@@ -1055,7 +1183,7 @@ window.PantallaIdiomas = (() => {
         <span class="idi-der-auto idi-k-acciones">${bloq ? `<span class="idi-candado">🔒 ${esc(ui('Guardada'))}</span><button type="button" class="idi-boton" data-a="claseEditar">${esc(ui('Editar'))}</button>
           ${(c.audios || []).length ? `<button type="button" class="idi-boton" data-a="claseAudio">${esc(K.verAudio ? ui('Ocultar audio') : `🎧 ${ui('Recuperar audio')}`)}</button>` : ''}`
           : `<button type="button" class="idi-boton primario" data-a="claseGuardar">💾 ${esc(ui('Guardar'))}</button>`}
-          <button type="button" class="idi-boton peligro" data-vs="Eliminar">${esc(ui('Eliminar'))}</button></span></div>
+          <button type="button" class="idi-boton peligro" data-a="claseEliminar">${esc(ui('Eliminar'))}</button></span></div>
       ${bandaPrueba()}
       <div class="idi-k-dos">
         <div class="idi-k-izq">
@@ -1063,14 +1191,16 @@ window.PantallaIdiomas = (() => {
           <section class="idi-caja idi-k-tx"><h3>📝 ${esc(ui('Transcripción'))}</h3>${transcripcionHtml(c)}</section>
         </div>
         <div class="idi-k-der">
+          ${bloq ? '' : `<section class="idi-caja idi-k-gestion">${gestionAudioHtml(c)}</section>`}
           <section class="idi-caja"><h3>🗒 ${esc(ui(prueba || !bloq ? 'Notas (de prueba: no se guardan)' : 'Notas'))}</h3>
             <textarea class="idi-k-notas" rows="10" ${bloq ? 'readonly' : ''} placeholder="${esc(ui('Correcciones del profesor, vocabulario, deberes…'))}">${esc(c.notas || '')}</textarea></section>
           <section class="idi-caja"><h3>📎 ${esc(ui('Ficheros'))}</h3>
-            ${(c.adjuntos || []).length ? `<ul class="idi-k-adj">${c.adjuntos.map((a) => `<li><button type="button" class="idi-enlace" data-adj="${esc(a.fichero)}">${esc(a.original || a.fichero)}</button>
+            ${(c.adjuntos || []).length ? `<ul class="idi-k-adj">${c.adjuntos.map((a) => `<li><button type="button" class="idi-enlace" data-adj="${esc(a.fichero)}">${esc(a.original || a.fichero)}</button>${a.prueba ? ` <span class="idi-chip-prueba">${esc(ui('prueba'))}</span>` : ''}
               <span class="tenue idi-mini">${esc(ui(a.tipo || 'texto'))} · ${a.bytes > 1e6 ? `${(a.bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round((a.bytes || 0) / 1e3))} KB`}</span></li>`).join('')}</ul>`
               : `<p class="tenue idi-mini">${esc(ui('Textos, PDF, documentos de Word (se guardan como texto) o imágenes.'))}</p>`}
+            ${bloq ? '' : `<p class="idi-acciones"><button type="button" class="idi-boton" data-a="claseAdjuntar">＋ ${esc(ui('Añadir ficheros'))}</button></p><input type="file" multiple hidden data-k-adjuntar>`}
             <div class="idi-k-ver"></div></section>
-          <p class="tenue idi-mini">${esc(ui('Grabar, subir audio, transcribir, identificar voces y corregir la transcripción siguen en VS Code.'))}</p>
+          <p class="tenue idi-mini">${esc(ui('Corregir la transcripción (doble clic en una palabra) sigue en VS Code.'))}</p>
         </div>
       </div>`);
     K.wActual = -1;
@@ -1081,6 +1211,7 @@ window.PantallaIdiomas = (() => {
     const a = K.audio;
     if (!a) return `<p class="tenue idi-mini">${esc(ui('Cuando tengas el audio, pulsa «Transcribir». Se hace en el Mac y tarda más o menos un cuarto de lo que dure la clase.'))}</p>`;
     if (a.estado === 'falta') return `<p class="tenue">${esc(ui('El audio de esta clase no está en este Mac.'))}</p>`;
+    if (a.estado === 'nuevo') return `<p class="tenue">${esc(ui('Grabación de prueba: no hay sonido (la app todavía no graba).'))}</p>`;
     const dur = a.segundos || AUDK.duration || 0;
     const pct = (t) => `${(Math.max(0, Math.min(dur, t)) / (dur || 1)) * 100}%`;
     const v = (K.clase.voces || {})[a.fichero];
@@ -1181,6 +1312,16 @@ window.PantallaIdiomas = (() => {
   async function verAdjunto(fichero) {
     const c = K.clase, z = principal.querySelector('.idi-k-ver');
     if (!z) return;
+    const de = (c.adjuntos || []).find((x) => x.fichero === fichero);
+    if (de && de._url) {   // de prueba: desde la memoria
+      if (de.tipo === 'texto') {
+        const t = await fetch(de._url).then((r) => r.text()).catch(() => null);
+        z.innerHTML = t != null ? `<p class="tenue idi-mini">${esc(ui('Vista previa del fichero'))}: ${esc(de.original)}</p><pre class="idi-k-pre">${esc(t)}</pre>` : `<p class="aviso">${esc(ui('Este fichero no se puede ver aquí.'))}</p>`;
+      } else if (de.tipo === 'imagen') z.innerHTML = `<img class="idi-k-img" alt="${esc(de.original)}" src="${esc(de._url)}">`;
+      else if (de.tipo === 'pdf') z.innerHTML = `<iframe class="idi-k-pdf" title="${esc(de.original)}" src="${esc(de._url)}"></iframe>`;
+      else z.innerHTML = `<p class="tenue">${esc(ui('En VS Code, Word, RTF, Pages o HTML se pasan a texto al añadirlos; aquí, de prueba, no se pueden ver.'))}</p>`;
+      return;
+    }
     if (/\.(txt|md|vtt|srt|csv)$/i.test(fichero)) {
       const t = await window.Datos.texto(`${B.dir}/clases/${c.id}/adjuntos/${fichero}`);
       z.innerHTML = t != null ? `<p class="tenue idi-mini">${esc(ui('Vista previa del fichero'))}: ${esc(fichero)}</p><pre class="idi-k-pre">${esc(t)}</pre>` : `<p class="aviso">${esc(ui('Este fichero no se puede ver aquí.'))}</p>`;
@@ -1192,10 +1333,250 @@ window.PantallaIdiomas = (() => {
   }
   /** Notas, Guardar y Editar de una clase: de prueba */
   function cambiarClase(cambios) {
-    const c = { ...K.clase, ...cambios };
+    K.clase = cambiarClaseDe(K.clase, cambios);
+  }
+  /** Cambio de prueba en cualquier clase (la de la grabación puede no ser la que está a la vista) */
+  function cambiarClaseDe(c0, cambios) {
+    const c = { ...c0, ...cambios };
     for (const k of Object.keys(cambios)) if (cambios[k] === undefined) delete c[k];
-    K.clase = c;
     PR.clases.set(c.id, c);
+    return c;
+  }
+
+  // ---- clases de prueba (7/12/2026): nueva, eliminar, grabar, subir audio, transcribir, identificar voces y ficheros, como el panel
+  // (media/idiomasPracticas.js); todo en memoria. Transcribir e identificar voces van por trabajos.js (avance simulado; no cambian nada).
+  const idTx = (c, a) => `kt:${c.id}:${a.fichero}`;   // trabajo de transcribir un audio de una clase
+  const idVz = (c, a) => `kv:${c.id}:${a.fichero}`;   // y el de identificar sus voces
+  const tam = (b) => (!b ? '' : b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+  const selloAhora = () => { const d = new Date(); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}_${dos(d.getHours())}${dos(d.getMinutes())}${dos(d.getSeconds())}`; };
+  /** Nivel del micrófono simulado (la app no usa el micrófono): una voz que sube y baja */
+  const nivelSimulado = (seg) => Math.max(6, Math.min(96, Math.round(35 + 25 * Math.sin(seg * 2.1) + 18 * Math.sin(seg * 5.3 + 1) + 8 * Math.sin(seg * 13))));
+  const selectorVocesK = (f) => `<select data-k-nvoces="${esc(f)}" title="${esc(ui('Cuántas voces hay en la grabación'))}">${[[0, 'Nº de voces: automático'], [2, '2 voces'], [3, '3 voces'], [4, '4 voces']]
+    .map(([v, t]) => `<option value="${v}"${(Number(guardado().leer('canteNVoces', 0)) || 0) === v ? ' selected' : ''}>${esc(ui(t))}</option>`).join('')}</select>`;
+  /** El audio de la clase, como pintarAudioClase del panel: cada audio con Transcribir (o su avance) e Identificar voces; Grabar y Subir */
+  function gestionAudioHtml(c) {
+    const T = window.Trabajos;
+    if (K.grab && K.grab.clase === c.id) {
+      const sg = (Date.now() - K.grab.inicio) / 1000;
+      return `<h3>🔴 ${esc(ui('Grabando la clase'))} <span class="idi-k-grab-reloj">${reloj(sg)}</span></h3>
+        <div class="idi-grab-nivel"><i style="width:${nivelSimulado(sg)}%"></i></div>
+        <p class="tenue idi-mini">${esc(K.grab.micro || ui('Micrófono por defecto'))} · ${esc(ui('puedes seguir con Meet o Teams con normalidad'))}</p>
+        <p class="idi-aviso suave">${esc(ui('Vista previa: no se graba nada (la app todavía no usa el micrófono).'))}</p>
+        <p class="idi-acciones"><button type="button" class="primario" data-a="claseParar">⏹ ${esc(ui('Terminar'))}</button><button type="button" class="idi-boton" data-a="claseDescartarGrab">${esc(ui('Descartar'))}</button></p>`;
+    }
+    const auds = c.audios || [];
+    const tsx = new Set((c.transcripciones || []).map((t) => t.audio));
+    const est = T ? T.estado() : null;
+    const ocupado = !est ? '' : est.identificando ? ui('Hay otra identificación de voces en marcha.') : est.transcribiendo ? ui('Espera a que termine la transcripción en marcha.') : '';
+    const otra = K.grab && K.grab.clase !== c.id ? (clasesVisibles().find((x) => x.id === K.grab.clase) || {}).titulo || '' : null;
+    return `<h3>🎙 ${esc(ui('Audio de la clase'))}</h3>
+      ${auds.map((a) => {
+        const it = idTx(c, a), iv = idVz(c, a);
+        const jt = T && T.de(it), jv = T && T.de(iv);
+        const tx = jt ? (jt.estado === 'en cola'
+          ? `<p class="idi-progreso">${esc(ui('En cola para transcribir…'))}</p><p class="idi-acciones"><button type="button" class="idi-boton" data-k-cola="${esc(a.fichero)}">${esc(ui('Quitar de la cola'))}</button></p>`
+          : `<p class="idi-progreso">${esc(ui('Transcribiendo…'))} <span data-trabajo-pct="${esc(it)}">${jt.pct} %</span></p><div class="idi-carga"><span data-trabajo-barra="${esc(it)}" style="width:${jt.pct}%"></span></div>
+            <p class="idi-acciones"><button type="button" class="idi-boton" data-a="claseCancelar">${esc(ui('Cancelar'))}</button></p>`)
+          + `<p class="tenue idi-mini">${esc(ui('Puedes volver atrás y seguir con otra cosa: sigue en el Mac y te aviso al terminar.'))}</p>`
+          : `<p class="idi-acciones"><select data-k-idioma="${esc(a.fichero)}" title="${esc(ui('Idioma que más se habla en la clase'))}">${[[c.lengua, c.lengua === 'fr' ? 'Francés' : 'Inglés'], ['es', 'Castellano'], ['auto', 'Automático']].map(([k, n]) => `<option value="${k}">${esc(ui(n))}</option>`).join('')}</select>
+            <button type="button" class="${tsx.has(a.fichero) ? 'idi-boton' : 'primario'}" data-k-transcribir="${esc(a.fichero)}">${esc(ui(tsx.has(a.fichero) ? 'Volver a transcribir' : 'Transcribir'))}</button></p>`;
+        const voces = !tsx.has(a.fichero) || jt ? ''
+          : jv ? `<p class="idi-progreso">👥 ${esc(ui('Identificando voces…'))} <span data-trabajo-pct="${esc(iv)}">${jv.pct} %</span></p><div class="idi-carga"><span data-trabajo-barra="${esc(iv)}" style="width:${jv.pct}%"></span></div>`
+            : `<p class="idi-acciones"><button type="button" class="idi-boton" data-k-voces="${esc(a.fichero)}"${ocupado ? ` disabled title="${esc(ocupado)}"` : ''}>👥 ${esc(ui('Identificar voces'))}</button>${selectorVocesK(a.fichero)}</p>`;
+        return `<div class="idi-k-aud"><div class="idi-k-aud-cab"><b>${esc(a.nombre || a.fichero)}</b><span class="tenue idi-mini">${esc(ui(a.origen === 'grabado' ? 'grabado en el Mac' : 'subido'))} · ${reloj(a.segundos || 0)}${a.bytes ? ` · ${tam(a.bytes)}` : ''}${a.prueba ? ` · ${esc(ui('de prueba'))}` : ''}</span>
+          <button type="button" class="idi-x" data-k-quitar-aud="${esc(a.fichero)}" title="${esc(ui('Borrar este audio'))}" aria-label="${esc(ui('Borrar este audio'))}">✕</button></div>${tx}${voces}</div>`;
+      }).join('')}
+      <div class="idi-k-nuevo">${otra != null ? `<p class="tenue">${esc(ui('Se está grabando otra clase: «{0}».', otra))}</p>`
+        : `<p class="idi-acciones"><button type="button" class="${auds.length ? 'idi-boton' : 'primario'}" data-a="claseGrabar">● ${esc(ui('Grabar con el Mac'))}</button>
+        <select data-k-micro title="${esc(ui('Micrófono'))}"><option value="">${esc(ui('Micrófono por defecto'))}</option></select>
+        <button type="button" class="idi-boton" data-a="claseSubir">⬆ ${esc(ui('Subir audio (iPhone…)'))}</button></p>`}
+        <input type="file" accept="audio/*,video/*" multiple hidden data-k-subir>
+        <p class="tenue idi-mini">${esc(ui('De prueba: grabar no graba nada; un audio subido se escucha desde la memoria; transcribir e identificar voces enseñan su avance, pero no cambian nada.'))}</p></div>`;
+  }
+  function repintarGestion() {
+    const z = principal && principal.querySelector('.idi-k-gestion');
+    if (!z || vista !== 'clase' || !K.clase) return;
+    z.innerHTML = gestionAudioHtml(K.clase);
+  }
+  /** Grabar con el Mac (vista previa): el reloj y un nivel simulado; sigue aunque se cambie de vista, como en el panel */
+  function empezarGrabClase() {
+    const c = K.clase; if (!c || c.guardada || K.grab) return;
+    const m = principal.querySelector('[data-k-micro]');
+    AUDK.pause();
+    K.grab = { clase: c.id, inicio: Date.now(), micro: m && m.value ? m.value : '' };
+    repintarGestion();
+    clearInterval(K.grabTic);
+    K.grabTic = setInterval(() => {
+      if (!K.grab || vista !== 'clase' || !principal) return;
+      const sg = (Date.now() - K.grab.inicio) / 1000;
+      const r = principal.querySelector('.idi-k-grab-reloj'); if (r) r.textContent = reloj(sg);
+      const n = principal.querySelector('.idi-k-gestion .idi-grab-nivel i'); if (n) n.style.width = `${nivelSimulado(sg)}%`;
+    }, 250);
+  }
+  function pararGrabClase(descartar) {
+    const g = K.grab;
+    clearInterval(K.grabTic); K.grabTic = null; K.grab = null;
+    if (!g) return;
+    if (descartar) { repintarGestion(); avisar(ui('Grabación descartada.')); return; }
+    const c0 = (K.clase && K.clase.id === g.clase) ? K.clase : clasesVisibles().find((x) => x.id === g.clase);
+    if (!c0) return;
+    const c = cambiarClaseDe(c0, { audios: [...(c0.audios || []), { fichero: `grabacion-${selloAhora()}.mp3`, nombre: ui('Grabación de prueba'), origen: 'grabado', segundos: Math.round((Date.now() - g.inicio) / 1000), bytes: 0, prueba: true }] });
+    if (K.clase && K.clase.id === c.id) { K.clase = c; if (c.audios.length === 1) prepararAudioClase(c); pintarClase(); }
+    avisar(ui('Grabación terminada (de prueba): no hay sonido; la app todavía no graba.'));
+  }
+  /** Duración de un audio elegido (la lee el reproductor de la página); 0 si no se puede leer */
+  function duracionDe(url) {
+    return new Promise((ok) => {
+      const a = new Audio(); let hecho = false;
+      const fin = (d) => { if (hecho) return; hecho = true; a.removeAttribute('src'); ok(d); };
+      a.preload = 'metadata';
+      a.onloadedmetadata = () => fin(Number.isFinite(a.duration) ? a.duration : 0);
+      a.onerror = () => fin(0);
+      setTimeout(() => fin(0), 8000);
+      a.src = url;
+    });
+  }
+  /** Subir audio (de prueba): se escucha desde la memoria; no se copia nada */
+  async function subirAudios(input) {
+    const c = K.clase; if (!c || c.guardada) return;
+    const fs = [...(input.files || [])];
+    if (!fs.length) return;
+    const usados = new Set((c.audios || []).map((a) => a.fichero));
+    const nuevos = [];
+    for (const f of fs) {
+      const url = URL.createObjectURL(f);
+      const seg = await duracionDe(url);
+      if (!seg) { URL.revokeObjectURL(url); avisar(ui('«{0}»: la app no puede leer su sonido; no se añade.', f.name)); continue; }
+      let fichero = f.name;
+      for (let n = 2; usados.has(fichero); n++) fichero = f.name.replace(/(\.[^.]+)?$/, (x) => `-${n}${x}`);
+      usados.add(fichero);
+      nuevos.push({ fichero, nombre: f.name, origen: 'subido', segundos: Math.round(seg), bytes: f.size, prueba: true, _url: url });
+    }
+    if (!nuevos.length || !K.clase || K.clase.id !== c.id) return;
+    const eraVacio = !(K.clase.audios || []).length;
+    cambiarClase({ audios: [...(K.clase.audios || []), ...nuevos] });
+    if (eraVacio) prepararAudioClase(K.clase);
+    pintarClase();
+    avisar(ui('Audio añadido (de prueba): se escucha desde la memoria y no se guarda.'));
+  }
+  function quitarAudioClase(fichero) {
+    const c = K.clase; if (!c || c.guardada) return;
+    const a = (c.audios || []).find((x) => x.fichero === fichero); if (!a) return;
+    if (window.Trabajos) { window.Trabajos.quitar(idTx(c, a)); window.Trabajos.quitar(idVz(c, a)); }
+    const cambios = { audios: c.audios.filter((x) => x !== a), transcripciones: (c.transcripciones || []).filter((t) => t.audio !== fichero) };
+    if (c.voces && c.voces[fichero]) { const v = { ...c.voces }; delete v[fichero]; cambios.voces = v; }
+    const eraPrimero = c.audios[0] === a;
+    cambiarClase(cambios);
+    if (eraPrimero) prepararAudioClase(K.clase);
+    pintarClase();
+    avisar(ui('Audio quitado (de prueba): tu carpeta no se toca.'));
+  }
+  /** Transcribir un audio de la clase (de prueba: trabajos.js, con la cola del cante y el oral) */
+  function transcribirClase(fichero) {
+    const c = K.clase, T = window.Trabajos; if (!c || !T) return;
+    const a = (c.audios || []).find((x) => x.fichero === fichero); if (!a) return;
+    T.transcribir({ id: idTx(c, a), codigo: c.titulo, que: `clase «${c.titulo}»`, ir: dir({ clase: c.id }), duracion: a.segundos });
+  }
+  function vocesClase(fichero) {
+    const c = K.clase, T = window.Trabajos; if (!c || !T) return;
+    const a = (c.audios || []).find((x) => x.fichero === fichero); if (!a) return;
+    const sel = principal.querySelector(`[data-k-nvoces="${CSS.escape(fichero)}"]`);
+    const r = T.identificar({ id: idVz(c, a), codigo: c.titulo, que: `clase «${c.titulo}»`, ir: dir({ clase: c.id }), duracion: a.segundos, n: sel ? Number(sel.value) || 0 : 0 });
+    if (!r.ok) avisar(ui(r.error));
+  }
+  /** Añadir ficheros (de prueba): se ven desde la memoria (texto, imagen o PDF) */
+  function adjuntarFicheros(input) {
+    const c = K.clase; if (!c || c.guardada) return;
+    const fs = [...(input.files || [])]; if (!fs.length) return;
+    const tipoDe = (n) => (/\.(png|jpe?g|gif|webp|heic)$/i.test(n) ? 'imagen' : /\.pdf$/i.test(n) ? 'pdf' : /\.(txt|md|vtt|srt|csv)$/i.test(n) ? 'texto' : 'documento');
+    const nuevos = fs.map((f) => ({ fichero: `${selloAhora()}-${f.name}`, original: f.name, tipo: tipoDe(f.name), bytes: f.size, prueba: true, _url: URL.createObjectURL(f) }));
+    cambiarClase({ adjuntos: [...(c.adjuntos || []), ...nuevos] });
+    pintarClase();
+    avisar(ui('Ficheros añadidos (de prueba): no se guardan.'));
+  }
+  /** + Nueva clase: tema, profesor y fecha, como el panel; la clase es de prueba */
+  function nuevaClase() {
+    const hoy = new Date();
+    const iso = `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
+    const profe = (st.mas.ultimoProfe || {})[lengua()] || '';
+    dialogo(`<h3>👩‍🏫 ${esc(ui('Nueva clase'))} · ${esc(nomL(lengua()))}</h3>
+      <div class="idi-form idi-dlg-form">
+        <label>${esc(ui('Tema o título'))} <input type="text" data-k="titulo" placeholder="${esc(ui('Por ejemplo: resumen oral sobre la inflación'))}"></label>
+        <label>${esc(ui('Profesor o profesora'))} <input type="text" data-k="profesor" value="${esc(profe)}"></label>
+        <label>${esc(ui('Fecha'))} <input type="date" data-k="fecha" value="${iso}"></label></div>
+      <p class="tenue idi-mini">${esc(ui('De prueba: la clase vive en la memoria de la app y no se guarda.'))}</p>
+      <p class="idi-acciones"><button type="button" class="primario" data-dlg="crear">${esc(ui('Crear'))}</button><button type="button" class="idi-boton" data-dlg="no">${esc(ui('Cancelar'))}</button></p>`,
+    (fondo, b) => {
+      if (b !== 'crear') return true;
+      const v = {};
+      fondo.querySelectorAll('[data-k]').forEach((i) => { v[i.dataset.k] = i.value; });
+      crearClase(v);
+      return true;
+    });
+  }
+  function crearClase(v) {
+    const f = v.fecha ? new Date(`${v.fecha}T12:00:00`) : new Date();
+    const ahora = new Date();
+    const slug = M && M.I && M.I.slug ? M.I.slug(v.titulo || v.profesor) : 'clase';
+    let id = `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}_${dos(ahora.getHours())}${dos(ahora.getMinutes())}_${lengua()}-${slug}`;
+    const base = id;
+    for (let n = 2; clasesVisibles().some((c) => c.id === id) || PR.clases.has(id); n++) id = `${base}-${n}`;
+    const c = { id, lengua: lengua(), titulo: String(v.titulo || '').trim() || ui('Clase'), profesor: String(v.profesor || '').trim(), fecha: f.toISOString(),
+      notas: '', adjuntos: [], audios: [], transcripciones: [], creada: ahora.toISOString(), nueva: true };
+    PR.clases.set(id, c);
+    st.mas.ultimoProfe = { ...(st.mas.ultimoProfe || {}), [lengua()]: c.profesor };
+    recordar();
+    K.clase = null;
+    ir({ clase: id });
+    setTimeout(() => avisar(ui('Clase creada (de prueba): no se guarda.')), 60);
+  }
+  /** Eliminar (con su pregunta): la de la carpeta se quita de la lista (la carpeta no se toca); la creada aquí desaparece */
+  async function eliminarClase() {
+    const c = K.clase; if (!c) return;
+    const si = c.nueva ? await preguntar(ui('¿Quitar la clase de prueba «{0}»?', c.titulo), ui('Se creó aquí y no está en tu carpeta.'), ui('Eliminar'))
+      : await preguntar(ui('¿Eliminar la clase «{0}»?', c.titulo), `${ui('En VS Code, su carpeta (audio, ficheros y transcripción) iría a la Papelera del Mac.')} ${ui('Aquí es de prueba: tu carpeta no se toca.')}`, ui('Eliminar'));
+    if (!si) return;
+    const T = window.Trabajos;
+    if (T) for (const a of c.audios || []) { T.quitar(idTx(c, a)); T.quitar(idVz(c, a)); }
+    if (K.grab && K.grab.clase === c.id) { clearInterval(K.grabTic); K.grabTic = null; K.grab = null; }
+    AUDK.pause();
+    if (c.nueva) PR.clases.delete(c.id); else PR.clasesFuera.add(c.id);
+    K.clase = null;
+    ir({ vista: 'clases' });
+    setTimeout(() => avisar(ui(c.nueva ? 'Clase de prueba quitada.' : 'Clase eliminada (de prueba): tu carpeta no se toca.')), 60);
+  }
+
+  // ---------------------------------------------------------------- ventanitas (la envoltura de la app no enseña los confirm() del navegador)
+  /** Una ventanita encima de la pantalla; alPulsar(fondo, valor del botón data-dlg) devuelve false para dejarla abierta */
+  function dialogo(html, alPulsar) {
+    document.querySelectorAll('.idi-dlg-fondo').forEach((x) => x.remove());
+    const fondo = document.createElement('div');
+    fondo.className = 'idi-dlg-fondo';
+    fondo.innerHTML = `<div class="idi-dlg" role="dialog">${html}</div>`;
+    document.body.appendChild(fondo);
+    const cerrar = () => { fondo.remove(); if (fondo.alCerrar) fondo.alCerrar(); };
+    fondo.addEventListener('click', (e) => {
+      if (e.target === fondo) { cerrar(); return; }
+      const b = e.target.closest('[data-dlg]');
+      if (b && alPulsar(fondo, b.dataset.dlg) !== false) cerrar();
+    });
+    fondo.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); cerrar(); return; }
+      if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); const p = fondo.querySelector('[data-dlg].primario'); if (p) p.click(); }
+    });
+    const foco = fondo.querySelector('input') || fondo.querySelector('[data-dlg="no"]') || fondo.querySelector('[data-dlg]');
+    if (foco) foco.focus();
+    return fondo;
+  }
+  /** Pregunta de sí o no → promesa de true o false (cerrarla sin contestar es no) */
+  function preguntar(texto, detalle, boton) {
+    return new Promise((resolver) => {
+      let dicho = false;
+      const fondo = dialogo(`<p><b>${esc(texto)}</b></p>${detalle ? `<p class="tenue">${esc(detalle)}</p>` : ''}
+        <p class="idi-acciones"><button type="button" class="primario" data-dlg="si">${esc(boton)}</button><button type="button" class="idi-boton" data-dlg="no">${esc(ui('Cancelar'))}</button></p>`,
+      (f, v) => { dicho = true; resolver(v === 'si'); return true; });
+      fondo.alCerrar = () => { if (!dicho) { dicho = true; resolver(false); } };
+    });
   }
 
   // ---------------------------------------------------------------- biblioteca de textos (como biblioteca() de idiomasPracticas.js)
@@ -1368,8 +1749,11 @@ window.PantallaIdiomas = (() => {
         <p class="idi-ayuda">${esc(ui('Con tus palabras, sin opiniones propias, en registro formal. Puedes usar el diccionario (📚, a la derecha), como en el examen.').replace(/\s*\([^)]*\)/, ''))}</p>
         <textarea class="idi-resumen" rows="14" lang="${l}" spellcheck="false" placeholder="${l === 'fr' ? 'Ce texte traite de…' : 'The text deals with…'}">${esc(TX.resumen)}</textarea>
         <div class="idi-contador"><span class="idi-cuenta"></span></div>
-        <p class="idi-mini tenue">${esc(ui('La corrección del resumen (LanguageTool y el modelo local) sigue en VS Code. Aquí, compáralo con el modelo y mira lo copiado del texto.'))}</p>
-        <p class="idi-acciones"><button type="button" class="idi-boton" data-a="compararResumen">${esc(ui('Comparar con el resumen modelo'))}</button><button type="button" class="primario" data-a="siguienteEtapa">${esc(ui('Seguir'))} →</button></p>
+        <p class="idi-mini tenue">${esc(ui('Vista previa: «Corregir mi resumen» enseña sus pasos y comprueba que trata del texto; LanguageTool y el modelo local siguen en VS Code.'))}</p>
+        <p class="idi-acciones"><button type="button" class="${TX.corr && TX.corr.hecho ? 'idi-boton' : 'primario'}" data-a="corregirResumen" ${TX.corr ? 'disabled' : ''}>${esc(ui('Corregir mi resumen'))}</button>
+          <button type="button" class="idi-boton" data-a="compararResumen">${esc(ui('Comparar con el resumen modelo'))}</button>
+          <button type="button" class="${TX.corr && TX.corr.hecho ? 'primario' : 'idi-boton'}" data-a="siguienteEtapa" ${TX.corr && !TX.corr.hecho ? 'disabled' : ''}>${esc(ui(TX.corr && TX.corr.hecho ? 'Seguir' : 'Seguir sin corregir'))} →</button></p>
+        <div class="idi-tx-corr">${corrResumenHtml()}</div>
         ${TX.comparar ? `<div class="idi-ver-bloque"><h5>${esc(ui('Resumen modelo'))}</h5>${x.resumenModelo ? `<p lang="${l}">${esc(x.resumenModelo)}</p>` : `<p class="tenue">${esc(ui('El resumen modelo solo está con el texto completo.'))}</p>`}</div>
           <div class="idi-ver-bloque"><h5>${esc(ui('Copiado del texto (5 palabras seguidas o más):'))}</h5>${cp.fragmentos.length ? `<ul>${cp.fragmentos.map((fr) => `<li class="idi-copiado" lang="${l}">${esc(fr)}</li>`).join('')}</ul>` : `<p>${esc(ui('Nada copiado del texto: bien.'))}</p>`}</div>` : ''}
       </section>
@@ -1378,6 +1762,49 @@ window.PantallaIdiomas = (() => {
         ${notasHtml('')}</div></div>`;
     contarResumen();
     const ta = z.querySelector('.idi-resumen'); if (ta && !TX.comparar) ta.focus();
+  }
+  /**
+   * «Corregir mi resumen» (de prueba): los pasos de la corrección del panel (LanguageTool, el modelo local) en unos segundos y, de verdad,
+   * los controles objetivos de idiomasTextos.js (controlResumen; fuera de tema → 0). Queda en «Mis escritos» para valorarlo con la rúbrica.
+   */
+  function corregirResumen() {
+    if (!TX || TX.corr) return;
+    const ta = principal.querySelector('.idi-resumen'); if (ta) TX.resumen = ta.value;
+    const texto = String(TX.resumen || '').trim();
+    if (palabras(texto) < 20) { avisar(ui('Escribe al menos unas frases (20 palabras) para poder corregirlo.')); return; }
+    const tx = TX, vel = Math.max(1, Number(window.TCEE_PRUEBA_RAPIDEZ) || 1);
+    const repintar = () => { if (TX === tx && etapa() === 'resumen' && vista === 'texto') conservarScroll(() => eResumen(principal.querySelector('.idi-etapa'))); };
+    tx.corr = { paso: 'lt' };
+    repintar();
+    setTimeout(() => {
+      if (TX !== tx) return;
+      tx.corr.paso = 'modelo'; repintar();
+      setTimeout(() => { if (TX === tx) { terminarCorrResumen(tx, texto); repintar(); } }, 1400 / vel);
+    }, 900 / vel);
+  }
+  function terminarCorrResumen(tx, texto) {
+    const x = tx.texto, X = M.X;
+    const e = { id: `${selloAhora()}_resumen`, fecha: new Date().toISOString(), lengua: x.lengua, clase: 'resumen', modo: tx.modo, texto, palabras: palabras(texto),
+      textoId: x.id, titulo: x.titulo, k: x.k, extension: x.extension, ideas: x.ideas || [], resumenModelo: x.resumenModelo || '',
+      copiado: X.copiado(x.parrafos.join('\n'), texto), errores: null, avisos: [ui('LanguageTool sigue en VS Code: sin corrección gramatical automática en la app.')], prueba: true };
+    if (X.controlResumen) {
+      const control = X.controlResumen({ lengua: x.lengua, texto: x.parrafos.join('\n\n'), ideas: e.ideas, resumen: texto, extension: x.extension });
+      e.control = control;
+      if (control.fueraDeTema) {
+        const r = X.ajustarResumen(null, control, e.ideas, idiomaUI());
+        e.valoracion = r.valoracion; e.nota = r.nota; e.ideasEstado = r.ideasEstado; e.avisos.push(...r.avisos);
+      } else e.avisos.push(ui('El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.'));
+    } else e.avisos.push(ui('El modelo local sigue en VS Code: valora tú las ideas y la rúbrica.'));
+    PR.escritos.set(e.id, e);
+    tx.corr = { hecho: true, id: e.id, nota: e.nota, avisos: e.avisos };
+    ponerBandaPrueba();
+  }
+  function corrResumenHtml() {
+    const c = TX && TX.corr; if (!c) return '';
+    if (!c.hecho) return `<p class="idi-progreso">⏳ ${esc(ui(c.paso === 'lt' ? 'Revisando la gramática y la ortografía con LanguageTool…' : 'Valorando con el modelo local (puede tardar uno o dos minutos)…'))} <span class="tenue idi-mini">${esc(ui('(de prueba)'))}</span></p>`;
+    return `<div class="idi-ver-bloque"><h5>✍️ ${esc(ui('Corrección'))}${c.nota != null ? ` <span class="idi-nota-grande">${c.nota}<small>/10</small></span>` : ''}</h5>
+      ${c.avisos.map((a) => `<p class="idi-aviso suave">${esc(a)}</p>`).join('')}
+      <p class="idi-acciones"><a class="idi-boton" href="${dir({ vista: 'escrito', id: c.id })}">${esc(ui('Valorarlo con la rúbrica'))} →</a> <span class="tenue idi-mini">${esc(ui('(en Mis escritos)'))}</span></p></div>`;
   }
   function contarResumen() {
     const ta = principal.querySelector('.idi-resumen'), c = principal.querySelector('.idi-cuenta');
@@ -1542,7 +1969,7 @@ window.PantallaIdiomas = (() => {
   // ---------------------------------------------------------------- acciones
   function deshacerPrueba() {
     const cambiaUI = !!(PR.perfil && ((PR.perfil.ajustes || {}).idiomaFichas === 'es') !== (((B.perfil || {}).ajustes || {}).idiomaFichas === 'es'));
-    PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear();
+    PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear(); PR.clasesFuera.clear();
     PR.anotaciones = null; PR.miDicc = null; PR.verbos = {}; PR.escritos.clear();
     for (const x of EXT || []) if (x.deshacer) x.deshacer();
     if (K.clase) { const id = K.clase.id; K.clase = null; if (vista === 'clase') { abrirClase(id); return; } }
@@ -1552,13 +1979,55 @@ window.PantallaIdiomas = (() => {
   }
   /** Otro perfil (Ajustes › Idiomas): se lee de nuevo y los cambios de prueba del anterior se olvidan. Si Idiomas está a la vista, al inicio */
   async function cambiarPerfil(dirPerfil) {
-    guardado().poner('idiomasPerfil', dirPerfil);
-    PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear();
+    if (esPerfilPrueba(dirPerfil)) PERFILES.activo = dirPerfil;
+    else { PERFILES.activo = null; guardado().poner('idiomasPerfil', dirPerfil); }
+    await recargarPerfil();
+  }
+  /**
+   * Nuevo perfil, de prueba (como crearPerfil de idiomasPanel.js, en memoria): {nombre, segundo, niveles, compromisos}. Pasa a ser el
+   * elegido. → {ok, dir, nombre} o {ok: false, error}
+   */
+  async function crearPerfilPrueba(p) {
+    const nombre = String(p.nombre || '').trim();
+    if (!nombre) return { ok: false, error: 'Escribe un nombre para el perfil.' };
+    const I = M && M.I;
+    const slug = I && I.slug ? I.slug(nombre) : nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'usuario';
+    const dirNuevo = `idiomas-${slug}`;
+    if ((B ? B.perfiles : []).some((x) => x.dir === dirNuevo) || PERFILES.fuera.has(dirNuevo) || esPerfilPrueba(dirNuevo)) return { ok: false, error: `Ya existe un perfil «${nombre}».` };
+    const segundo = p.segundo || 'fr';
+    const niveles = p.niveles || {};
+    const perfilNuevo = { nombre, creado: new Date().toISOString(), segundo, idiomas: { en: { nivel: niveles.en || 'B1' }, [segundo]: { nivel: niveles[segundo] || 'B1' } },
+      compromisos: p.compromisos || [], medios: [], ajustes: { ejercicios: 10 }, avisos: {} };
+    PERFILES.prueba.push({ dir: dirNuevo, nombre, perfil: perfilNuevo });
+    await cambiarPerfil(dirNuevo);
+    return { ok: true, dir: dirNuevo, nombre };
+  }
+  /** Eliminar un perfil, de prueba: el creado aquí desaparece; el de la carpeta se quita de la lista (la carpeta no se toca). → lo que hace falta para deshacerlo */
+  async function eliminarPerfilPrueba(dirPerfil) {
+    const i = PERFILES.prueba.findIndex((p) => p.dir === dirPerfil);
+    const quitado = i >= 0 ? PERFILES.prueba.splice(i, 1)[0] : null;
+    if (!quitado) PERFILES.fuera.add(dirPerfil);
+    if (PERFILES.activo === dirPerfil) PERFILES.activo = null;
+    await recargarPerfil();
+    return { dir: dirPerfil, quitado };
+  }
+  async function restaurarPerfil({ dir: d, quitado }) {
+    if (quitado) PERFILES.prueba.push(quitado); else PERFILES.fuera.delete(d);
+    await cambiarPerfil(d);
+  }
+  /** Vuelve a leer el perfil elegido (tras cambiar, crear o eliminar uno): los cambios de prueba del anterior se olvidan */
+  async function recargarPerfil() {
+    if (K.grab) { clearInterval(K.grabTic); K.grab = null; }
+    PR.perfil = null; PR.regs = {}; PR.errores = null; PR.sesiones = []; PR.textos = {}; PR.clases.clear(); PR.clasesFuera.clear();
     PR.anotaciones = null; PR.miDicc = null; PR.verbos = {}; PR.escritos.clear();
     for (const x of EXT || []) if (x.deshacer) x.deshacer();
-    B = null; cargando = null; paquetes.clear(); fichas.clear(); K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 }; BIB = null;
+    // El perfil nuevo se lee antes de soltar el anterior: lo que se esté pintando a medias termina con este, sin pasar por B a null
+    const r = await cargarBase().catch((e) => ({ error: 'fallo', mensaje: e.message || String(e) }));
+    paquetes.clear(); fichas.clear(); K = { lista: null, clase: null, tx: [], audio: null, wActual: -1, desplazadoA: 0 }; BIB = null;
     olvidarMotor();
-    await asegurarBase();
+    cargando = null;
+    B = r.error ? null : r;
+    if (B && !lenguas().includes(st.lengua)) st.lengua = 'en';
     if (aLaVista()) ir({});
   }
   /** ¿Está Idiomas en pantalla? (sus ajustes se pueden cambiar desde otra sección) */
@@ -1569,8 +2038,9 @@ window.PantallaIdiomas = (() => {
     cont.innerHTML = '<p class="aj-nota">Leyendo tus idiomas…</p>';
     const r = await asegurarBase();
     if (!cont.isConnected) return;
+    if (r.error === 'perfil' && r.hayPaquete) { partes(); parte('personal').pintarSinPerfilEn(cont); return; }   // crear uno de prueba
     if (r.error) {
-      cont.innerHTML = `<p class="aj-aviso">${esc(r.error === 'perfil' ? 'Aún no tienes perfil de idiomas: créalo en VS Code (Panel Oposición › Idiomas).' : `No he podido leer tus idiomas: ${r.mensaje}`)}</p>`;
+      cont.innerHTML = `<p class="aj-aviso">${esc(r.error === 'perfil' ? 'Falta el paquete de idiomas (TCEE/idiomas). Se descarga con «Sincronizar» en VS Code.' : `No he podido leer tus idiomas: ${r.mensaje}`)}</p>`;
       return;
     }
     partes();
@@ -1684,13 +2154,24 @@ window.PantallaIdiomas = (() => {
       const w = t.closest('.idi-k-texto .w');
       if (w && K.tx[0]) { const x = K.tx[0].W[Number(w.dataset.k)]; if (x) irAudio(x.t, true); return; }
       const adj = t.closest('[data-adj]');
-      if (adj) { verAdjunto(adj.dataset.adj); }
+      if (adj) { verAdjunto(adj.dataset.adj); return; }
+      const ktr = t.closest('[data-k-transcribir]');
+      if (ktr) { transcribirClase(ktr.dataset.kTranscribir); return; }
+      const kvz = t.closest('[data-k-voces]');
+      if (kvz && !kvz.disabled) { vocesClase(kvz.dataset.kVoces); return; }
+      const kqa = t.closest('[data-k-quitar-aud]');
+      if (kqa) { quitarAudioClase(kqa.dataset.kQuitarAud); return; }
+      const kco = t.closest('[data-k-cola]');
+      if (kco && K.clase && window.Trabajos) { window.Trabajos.quitar(idTx(K.clase, { fichero: kco.dataset.kCola })); avisar(ui('Fuera de la cola: queda pendiente.')); }
     });
     principal.addEventListener('change', (ev) => {
       if (!principal.querySelector('.idi')) return;
       const t = ev.target;
       for (const x of EXT || []) if (x.cambio && x.cambio(ev, t)) return;
       if (t.matches('[data-f]')) { st.bib = { ...st.bib, [t.dataset.f]: t.value }; recordar(); pintarListaBib(); return; }
+      if (t.matches('[data-k-subir]')) { subirAudios(t); return; }
+      if (t.matches('[data-k-adjuntar]')) { adjuntarFicheros(t); return; }
+      if (t.matches('[data-k-nvoces]')) { guardado().poner('canteNVoces', Number(t.value) || 0); return; }
       if (t.matches('[data-vel]')) { LECTOR.velocidad = Number(t.value) || 1; guardado().poner('idiomasVelocidadVoz', LECTOR.velocidad); if (LECTOR.activo) { LECTOR.pausa(); LECTOR.play(); } }
     });
     principal.addEventListener('input', (ev) => {
@@ -1738,18 +2219,37 @@ window.PantallaIdiomas = (() => {
 
   function accion(a) {
     if (a === 'deshacerPrueba') { deshacerPrueba(); return; }
+    if (a === 'perfilNuevo' || a === 'perfilAjustes') { if (window.Ajustes) window.Ajustes.abrir('idiomas'); return; }   // crear o quitar perfiles: Ajustes › Idiomas
     if (a === 'plegar') { st.plegada = !st.plegada; recordar(); if (S) { S.fichaPintada = null; pintarSesion(); } return; }
     if (a === 'comprobar') { comprobar(false); return; }
     if (a === 'nose') { comprobar(true); return; }
     if (a === 'siguiente') { siguiente(); return; }
     if (a === 'terminar') { terminar(); return; }
     if (a === 'siguienteEtapa') { if (TX) siguienteEtapa(); return; }
+    if (a === 'corregirResumen') { corregirResumen(); return; }
     if (a === 'compararResumen') { if (TX) { const ta = principal.querySelector('.idi-resumen'); if (ta) TX.resumen = ta.value; TX.comparar = true; conservarScroll(() => eResumen(principal.querySelector('.idi-etapa'))); } return; }
     if (a === 'salirTexto') { pararVoz(); TX = null; ir({ vista: 'biblioteca' }); return; }
     if (a === 'claseGuardar') { cambiarClase({ guardada: new Date().toISOString() }); AUDK.pause(); K.verAudio = false; avisar(ui('Clase guardada (de prueba).')); pintarClase(); return; }
     if (a === 'claseEditar') { cambiarClase({ guardada: undefined }); pintarClase(); return; }
-    if (a === 'claseAudio') { K.verAudio = !K.verAudio; if (!K.verAudio) AUDK.pause(); pintarClase(); }
+    if (a === 'claseAudio') { K.verAudio = !K.verAudio; if (!K.verAudio) AUDK.pause(); pintarClase(); return; }
+    // clases de prueba
+    if (a === 'claseNueva') { nuevaClase(); return; }
+    if (a === 'claseEliminar') { eliminarClase(); return; }
+    if (a === 'claseGrabar') { empezarGrabClase(); return; }
+    if (a === 'claseParar') { pararGrabClase(false); return; }
+    if (a === 'claseDescartarGrab') { pararGrabClase(true); return; }
+    if (a === 'claseCancelar') { if (window.Trabajos) window.Trabajos.cancelar(); return; }
+    if (a === 'claseSubir' || a === 'claseAdjuntar') { const i = principal.querySelector(a === 'claseSubir' ? '[data-k-subir]' : '[data-k-adjuntar]'); if (i) { i.value = ''; i.click(); } }
   }
+
+  /** Avisos de trabajos.js (transcribir e identificar voces, de prueba): la clase a la vista sigue su avance */
+  if (window.Trabajos) window.Trabajos.escuchar((ev) => {
+    if (!principal || vista !== 'clase' || !K.clase || !principal.querySelector('.idi-k-gestion')) return;
+    if (ev.tipo === 'estado') { repintarGestion(); return; }
+    const T = window.Trabajos;
+    for (const el of principal.querySelectorAll('.idi-k-gestion [data-trabajo-pct]')) { const tr = T.de(el.dataset.trabajoPct); if (tr) el.textContent = `${tr.pct} %`; }
+    for (const el of principal.querySelectorAll('.idi-k-gestion [data-trabajo-barra]')) { const tr = T.de(el.dataset.trabajoBarra); if (tr) el.style.width = `${tr.pct}%`; }
+  });
 
   /** Teclas (las llama app.js): Esc vuelve atrás; en Inicio, ← → cambian de nivel; en una clase, espacio y ← → para el audio */
   function tecla(ev) {

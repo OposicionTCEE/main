@@ -7,9 +7,10 @@ Mantener este documento y el código a la vez.
 
 En la **app TCEE** (7/12/2026) hay ya una pantalla Idiomas que lee este mismo paquete y el perfil con la misma lógica
 (`idiomas.js`, `idiomasTextos.js` y `media/i18n-idiomas.js`, cargados tal cual; desde su v0.2, también `idiomasPanel.js` para el
-diccionario y los verbos, con un `fs` de solo lectura en memoria): `main/APP.md` §14. Tiene todo lo de esta pestaña salvo grabar,
-transcribir, la corrección automática, la voz de Piper y crear o eliminar perfiles y clases; lo que se hace allí es de prueba (no se
-guarda). Al cambiar sus reglas o sus textos, la app los toma solos; lo que la app copia de `idiomasPanel.js` y de `media/idiomas*.js`
+diccionario y los verbos, con un `fs` de solo lectura en memoria): `main/APP.md` §14. Tiene todo lo de esta pestaña, de prueba (no
+se guarda); desde el 7/12/2026, grabar, transcribir, identificar voces, la corrección automática y crear o eliminar perfiles y clases
+se ven como vista previa (sin micrófono, whisper, sherpa-onnx, LanguageTool ni el modelo local; de verdad, solo los controles
+objetivos de `idiomasTextos.js`), y faltan la voz de Piper y corregir la transcripción de una clase. Al cambiar sus reglas o sus textos, la app los toma solos; lo que la app copia de `idiomasPanel.js` y de `media/idiomas*.js`
 (las pantallas) está dicho allí: al cambiar esas pantallas del panel, mirar si la app debe cambiar igual.
 
 ## Decisiones (octubre de 2026, con el usuario)

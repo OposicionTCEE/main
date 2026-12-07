@@ -1,7 +1,8 @@
 // Pruebas de la v0.2 de Idiomas (main/APP.md §14): subrayados y notas en una ficha (y en la Libreta), el diccionario bilingüe del
 // cajón con su alta en Mi diccionario, la barra al seleccionar un texto, Ajustes (idioma del panel, de prueba, con «Deshacer»),
 // Practica los verbos (una ronda entera, el teclado de acentos y «Lo que más fallo»), Expresión escrita (una tarea y su valoración
-// con la rúbrica), Expresión oral (tribunal y exponer un texto) y el Examen de principio a fin. Capturas en claro y oscuro.
+// con la rúbrica, tras «Corregir»), Expresión oral (tribunal y exponer un texto) y el Examen de principio a fin. Capturas en claro y oscuro.
+// (Lo de prueba del 7/12/2026 —perfiles, clases, grabador, «Corregir»— lo recorre ver_idiomas_prueba.js.)
 // Uso: node main/app/pruebas/ver_idiomas_mas.js <carpeta TCEE> <carpeta de salida>
 'use strict';
 const path = require('path');
@@ -22,7 +23,8 @@ const { crear } = require('./servidor');
 
   for (const esquema of ['light', 'dark']) {
     const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: esquema, deviceScaleFactor: 2, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('tcee.menuOculto', 'false'); } catch { /* */ } });
+    // lo de prueba que tarda (los pasos de «Corregir», los trabajos de trabajos.js), más deprisa
+    await ctx.addInitScript(() => { window.TCEE_PRUEBA_RAPIDEZ = 20; try { localStorage.setItem('tcee.menuOculto', 'false'); } catch { /* */ } });
     const p = await ctx.newPage();
     p.on('console', (m) => { if (m.type() === 'error') errores.push(`${esquema}: ${m.text()}`); });
     p.on('pageerror', (e) => errores.push(`${esquema}: ${e.message}`));
@@ -185,7 +187,7 @@ const { crear } = require('./servidor');
       const cuenta = await p.evaluate(() => document.querySelector('.idi-cuenta').textContent);
       comprobar(/30/.test(cuenta), `el contador de palabras: ${cuenta}`);
       await foto('idiomas-escribir');
-      await p.click('[data-x="terminarEscrito"]');
+      await p.click('[data-x="corregirEscrito"]');
       await p.waitForSelector('.idi-escrito [data-crit]');
       for (const [k, v] of [['tarea', '3'], ['coherencia', '3'], ['registro', '2'], ['correccion', '2'], ['vocabulario', '2']]) await p.selectOption(`[data-crit="${k}"]`, v);
       await p.click('[data-x="guardarValoracion"]');
