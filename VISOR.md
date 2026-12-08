@@ -204,7 +204,8 @@ giradas 90° y 270°, dos columnas, la palabra partida con guion y el texto reco
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
 - **Recuadros sin querer.** El Resaltador hace recuadro cuando `hayTexto` (PDFKit) no encuentra letra. Pulsaciones del
-  Resaltador con letra / sin letra: `kof-tablas` 44/13; `libro-degrauwe` con capa de texto (pp. 1–214) 50/5; sin texto
+  Resaltador con letra / sin letra: `kof-tablas` 44/13 (sin letra: 6 en huecos de tablas, pp. 3, 6 y 27; 7 sobre la
+  figura 4, p. 20, recuadros queridos [Probable]); `libro-degrauwe` con capa de texto (pp. 1–214) 50/5; sin texto
   (pp. 215–257) 7/26. En el vídeo «Primero» (tras reabrir la app, 23:21), los resaltados de la conclusión del libro
   (p. 257) salieron todos en recuadro y cortaban palabras. Lo arreglan «recuadro solo con ⌥» (D10, anexo) y, en las
   páginas sin texto, el OCR (§1).
