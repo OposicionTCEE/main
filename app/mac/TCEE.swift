@@ -39,6 +39,7 @@
 // 0.12: la selección de texto la hace la Mesa (PDFKit ya no ve los clics: sin los detectores de datos del Mac, que abrían Teléfono o
 // Mail); solo se siguen los enlaces a páginas, webs y ficheros; miniaturas de una en una sobre blanco; tachar en rojo; doble clic en
 // una marca, su comentario; y los fallos de la app, en ~/.tcee/fallos.log.
+// 0.12.1: arreglado el cierre de la 0.11 (los avisos de PDFKit que quedaban en hilos de GCD; git ya no hace girar su bucle).
 import Cocoa
 import Security
 import WebKit
@@ -930,6 +931,10 @@ final class GitMac {
             try? manejadorError?.close()
             try? FileManager.default.removeItem(at: ficheroError)
         }
+        // se espera a que acabe con un semáforo y no con «waitUntilExit», que hace girar el bucle de este hilo (uno cualquiera de
+        // GCD) y dispara lo que otro trabajo hubiera dejado apuntado en él: así se cerró la app el 8/12/2026 (ver anularAvisosPendientes)
+        let fin = DispatchSemaphore(value: 0)
+        proceso.terminationHandler = { _ in fin.signal() }
         do {
             try proceso.run()
         } catch let fallo {
@@ -938,7 +943,7 @@ final class GitMac {
         let reloj = DispatchWorkItem { if proceso.isRunning { proceso.terminate() } }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + espera, execute: reloj)
         let datos = tubo.fileHandleForReading.readDataToEndOfFile()
-        proceso.waitUntilExit()
+        fin.wait()
         reloj.cancel()
         let textoError = (try? String(contentsOf: ficheroError, encoding: .utf8)) ?? ""
         return Resultado(codigo: proceso.terminationStatus, salida: String(decoding: datos, as: UTF8.self), error: textoError)
@@ -2313,6 +2318,7 @@ final class MesaMac: NSObject {
             let documento = PDFDocument(url: fichero)
             let leidas = documento.map { MesaMac.marcasLeidas($0) }
             let conTexto = documento.map { MesaMac.tieneTexto($0) } ?? false
+            if let d = documento { MesaMac.anularAvisosPendientes(d) }
             DispatchQueue.main.async {
                 guard let documento = documento else {
                     listo(["ok": false, "codigo": "pdf",
@@ -2339,6 +2345,17 @@ final class MesaMac: NSObject {
                        "paginas": documento.pageCount, "indice": MesaMac.indice(documento), "marcas": marcas])
             }
         }
+    }
+
+    /// PDFKit, al leer las anotaciones de una página, deja apuntado en el hilo que las lee un aviso de «anotaciones cambiadas» para
+    /// un momento después. Leídas fuera del hilo principal, ese aviso se quedaba esperando en un hilo de GCD y saltaba la próxima vez
+    /// que algo hiciera girar su bucle (git, al esperar a que acabara): las miniaturas se ponían al día fuera del hilo principal y la
+    /// app se cerraba (8/12/2026, 17:06: informe del Mac, AppKit «_AssertAutoLayoutOnAllowedThreadsOnly»). Se anulan en el mismo hilo
+    static func anularAvisosPendientes(_ d: PDFDocument) {
+        for i in 0..<d.pageCount {
+            if let p = d.page(at: i) { NSObject.cancelPreviousPerformRequests(withTarget: p) }
+        }
+        NSObject.cancelPreviousPerformRequests(withTarget: d)
     }
 
     /// ¿Tiene texto el PDF? Mira sus primeras páginas: uno escaneado (fotos de las páginas, sin el texto reconocido) no tiene, y en

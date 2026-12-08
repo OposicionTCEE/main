@@ -1207,9 +1207,14 @@ después.
   del marco quedan en `~/.tcee/mesa.log` (`RegistroMesa`; se recorta solo pasados 400 KB). Solo en el Mac; Claude lo lee por el
   puente cuando el usuario lo pide (para el «solo funciona en el primer documento», que el 8/12 ya no se repitió). **Fallos**
   (0.12): si la app se cae, lo que dice Swift al caerse (stderr, «Fatal error: …») y la pila de llamadas quedan en
-  `~/.tcee/fallos.log` (`Fallos.vigilar`, al abrir la app; se recorta pasados 200 KB). El 8/12/2026 la 0.11 se cerró sola una vez,
-  mientras el usuario escribía una nota; su informe del Mac está en `~/Library/Logs/DiagnosticReports`, que Claude solo lee si el
-  usuario le da acceso a esa carpeta.
+  `~/.tcee/fallos.log` (`Fallos.vigilar`, al abrir la app; se recorta pasados 200 KB). **El cierre del 8/12/2026** (0.11, 17:06,
+  mientras el usuario escribía una nota con las miniaturas abiertas; informe del Mac leído con su permiso en
+  `~/Library/Logs/DiagnosticReports`): AppKit paró la app porque las miniaturas se pusieron al día fuera del hilo principal
+  (`_AssertAutoLayoutOnAllowedThreadsOnly`). Cadena: al abrir un PDF, sus anotaciones se leen fuera del hilo principal y PDFKit
+  deja apuntado en ese hilo de GCD un aviso de «anotaciones cambiadas» para un momento después; minutos más tarde, el mismo hilo
+  ejecutó el estado de git (`GitMac.estado`), cuyo `waitUntilExit` hace girar el bucle del hilo, el aviso saltó allí y
+  `PDFThumbnailView` recargó sus celdas fuera del hilo principal. Arreglo (0.12.1): esos avisos se anulan en el mismo hilo nada más
+  leer (`MesaMac.anularAvisosPendientes`) y git espera con un semáforo (`terminationHandler`), sin girar el bucle de nadie.
 - **Sin el corrector del Mac** al escribir en la Mesa (0.12): las ventanitas y el texto que se escribe en la página llevan
   `spellcheck="false"` y `autocorrect="off"` (cambiaba palabras: «continuo scroll» por «continued scrolled»).
 - **El teclado se queda en la página** (los atajos de toda la app siguen valiendo): `PDFMesa` no acepta el foco y, tras un clic en el
@@ -1242,7 +1247,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.12.0): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.12.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):

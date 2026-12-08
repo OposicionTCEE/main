@@ -305,8 +305,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   quiero que se reconozca eso»); solo se siguen los enlaces a páginas, webs y ficheros; las herramientas de un solo uso vuelven a
   Seleccionar (salvo el Resaltador); tachar, siempre en rojo; doble clic en una marca, su comentario; con Texto, pulsar un cuadro
   de texto es escribir en él; miniaturas de una en una sobre blanco; sin el corrector del Mac al escribir; fallos de la app en
-  `~/.tcee/fallos.log`. **Pendiente**: la 0.11 se cerró sola una vez (8/12/2026, 17:06, escribiendo una nota con las miniaturas
-  abiertas); su informe está en `~/Library/Logs/DiagnosticReports`, que Claude solo puede leer si el usuario le da acceso. Propuesto
+  `~/.tcee/fallos.log`. **0.12.1**: arreglado el cierre de la 0.11 (8/12/2026, 17:06; el usuario dio permiso para leer el informe
+  del Mac): un aviso de PDFKit que quedaba esperando en un hilo de GCD saltaba cuando git hacía girar ese hilo y las miniaturas
+  se ponían al día fuera del hilo principal (`APP.md` §21, Fallos). Propuesto
   al usuario, sin hacer: un clic abre una nota o un cuadro de texto y arrastrar los mueve (en vez de clic = elegir). Que el usuario
   instale la 0.12 y compruebe lo de «Por comprobar (0.12)» de §21. Siguiente fase: cuadernos y pantalla partida.
 
