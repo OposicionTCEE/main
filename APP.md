@@ -1294,3 +1294,10 @@ después.
   `~/.tcee/mesa.log`, que Claude lee por el puente. Lo demás de la 0.12 (miniaturas, tachar en rojo, doble clic en un resaltado,
   herramientas que vuelven a Seleccionar, Texto sobre un cuadro de texto, sin corrector) no cambia; si la app se cae,
   `~/.tcee/fallos.log`.
+  0.13 (8/12/2026, 19:21, probada por el usuario): ya no se abre Teléfono, pero el interruptor no basta (el registro dice que
+  los detectores quedan apagados y los clics siguen trayendo enlaces `tel:` que no están en el PDF) y, donde PDFKit no reconoce
+  texto, sale el recuadro de la regla propia del Resaltador (pulsar sin letra debajo, recuadro).
+- **Visor propio (decisión 11 del Plan, 8/12/2026).** El visor de Apple se cambiará por uno propio sobre PDFium, por fases y
+  detrás de un interruptor en Ajustes, sin tocar la página web (el contrato del puente está en `VISOR.md` §6). Cómo está hecho,
+  sus pruebas y el corpus de PDF: `VISOR.md`; aquí se anota, versión a versión, lo que cambia para el usuario. Fase F0 en
+  marcha: la app aún no cambia.

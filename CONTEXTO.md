@@ -231,6 +231,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   fichero, «como hace Acrobat»; Libreta y cuaderno «deberían ser lo mismo», en páginas A4 que se reorganizan «como si fuese un Canva o
   whiteboard»; nada de barras fijas: paletas pequeñas, móviles y plegables; la pantalla partida, con el lápiz en los dos paneles, sirve
   también para idiomas; ⌘P busca en el contenido de la pestaña abierta, en toda la interfaz; «reducir es ganar en sencillez y orden».
+- **Visor de la Mesa** (8/12/2026, decisiones 9 a 11 del Plan): la selección de texto ha de ser como en Acrobat o Vista Previa y
+  sin los detectores de datos de Apple, que su interruptor no apaga (probado en la 0.13); el motor que elige las letras es PDFium
+  (decisión 10: en sus PDF selecciona como MuPDF y mejor en los márgenes, sin «�» y con licencia libre); el visor lo montamos
+  nosotros sobre PDFium (decisión 11, «Vamos con ello»), por fases con puertas, un cambio por versión, el mismo contrato del puente
+  y un interruptor Apple/PDFium en Ajustes hasta el final; si en la puerta 2 no iguala la fluidez de Apple, lo hecho se monta sobre
+  el visor de Apple (vía intermedia). pdf.js, descartado («lo descartamos ya»); bibliotecas de pago, fuera. Cómo está hecho:
+  `VISOR.md`; lo reutilizado de otros: `TERCEROS.md`.
 
 ## Pendiente
 
@@ -322,6 +329,16 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   si no, elegir entre pdf.js y la selección propia con pruebas en PDF reales. Propuesto al usuario, sin hacer: un clic abre una
   nota o un cuadro de texto y arrastrar los mueve (en vez de clic = elegir). Que el usuario instale la 0.13 y compruebe lo de «Por
   comprobar (0.13)» de §21. Después: guardar las marcas en el PDF (con su visto bueno) y la fase 3, cuadernos y pantalla partida.
+  El usuario probó la 0.13 (8/12/2026, 19:21): ya no se abre Teléfono, pero el interruptor no basta (los clics siguen trayendo
+  enlaces `tel:` que no están en el PDF) y, donde PDFKit no reconoce texto, sale el recuadro de la regla propia del Resaltador.
+  Tras comparar MuPDF y PDFium con sus PDF y dos informes, **decisión 11 (21:40, «Vamos con ello»): visor propio sobre PDFium**,
+  con su plan en la pestaña «Visor propio» del Plan y en `VISOR.md`. **F0 en marcha**: hechos `VISOR.md`, `TERCEROS.md`, el corpus
+  (14 PDF del usuario copiados en `~/.tcee/corpus`, fuera de git, con `corpus.json` y los casos privados `seleccion.json`) y
+  `scripts/visor/seleccion.py` (23 de 23 con PDFium 159.0.8149.0). Siguen, una por versión: la 0.14 (el instalador compila varios
+  ficheros de Swift y corre pruebas antes de instalar; si fallan, se queda la versión anterior), una que mida el visor de Apple
+  (`VISOR.md` §9) y PDFium enlazado y dibujando una página (puerta 0), con el visto bueno del usuario para descargarlo
+  (`pdfium-mac-arm64.tgz`, `chromium/8193`, 3,6 MB, de `bblanchon/pdfium-binaries`). Sin decidir: el nivel de accesibilidad (antes
+  de F2) y cómo se alinea la versión de PDFium de las pruebas de la nube con la de la app (`VISOR.md` §10).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
