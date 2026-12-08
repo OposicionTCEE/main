@@ -221,6 +221,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Cabecera y preámbulo plegado** (19/10/2026): en las páginas numeradas (de la Introducción a la Conclusión), el título completo del
   `\title` sin «Tema X.Y.N --», en letra pequeña y una talla menos si no cabe en dos líneas (el usuario prefirió el título entero a la
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
+- **Mesa, cuadernos y Biblioteca** (8/12/2026, comentarios del usuario en el documento del plan; detalle en Pendiente): la Biblioteca
+  es versátil, no de la oposición («si lo queremos vincular, lo haremos de forma paralela, no nativa»), salvo los temas de CECO y del
+  Repositorio, que se enlazan por su ruta; «solo lo más nativo, la interfaz, vive en git»: los datos del usuario (marcas, cuadernos,
+  catálogo), en iCloud; OCR «el mejor y más versátil, para poder trabajar en otras plataformas» (fuera Apple Vision) y en el mismo
+  fichero, «como hace Acrobat»; Libreta y cuaderno «deberían ser lo mismo», en páginas A4 que se reorganizan «como si fuese un Canva o
+  whiteboard»; nada de barras fijas: paletas pequeñas, móviles y plegables; la pantalla partida, con el lápiz en los dos paneles, sirve
+  también para idiomas; ⌘P busca en el contenido de la pestaña abierta, en toda la interfaz; «reducir es ganar en sencillez y orden».
 
 ## Pendiente
 
@@ -233,17 +240,29 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Antes de retirar Introducción y Conclusión de los temas** (el usuario las quita; varios temas: enseñar antes): adaptar
   `scripts/compilar.sh`, que mide el cuerpo hasta la Conclusión y sin ella no mide (la bibliografía no lleva número de página); por
   ejemplo, con el SyncTeX, hasta el `\pagenumbering{gobble}`. El panel y la app enseñan esa medida.
-- **Biblioteca, visor y esquemas de la app** (plan del 7/12/2026; nada construido): documento «Plan: Biblioteca, visor y esquemas —
-  app TCEE» (https://claude.ai/artifact/JnjxXWGhSf5CB74XGDs8uJ). Se empieza cuando el usuario marque en él sus siete decisiones y
-  corrija el estilo y los esbozos. Resumen: un visor de documentos propio, sin pestaña (pdf.js, como *Revisar*), con marcas y notas
-  de tres tipos (rojo para él, magenta para el agente del tema, naranja por verificar) guardadas en `progreso/biblioteca/marcas/`;
-  la pestaña Biblioteca, que lee `OPO - TCEE` donde está, sin mover nada (Bibliografía TCEE, la carpeta Temas con CECO y el
-  Repositorio, Primer Ejercicio), con su catálogo en `progreso/biblioteca/`; cuadernos en `progreso/cuadernos/`; OCR con el motor de
-  Apple tras una prueba con 10 PDF (alternativa: OCRmyPDF y Tesseract); y esquemas a mano: pestaña en el Mac y app propia del iPad
-  (Swift, PaperKit y PDFKit; 99 USD al año) sobre ficheros de iCloud, con recortes del PDF del tema que caen en el esquema con su
-  página. Medido el 7/12/2026, solo en lo descargado: sin texto, 5 de 229 PDF de la Bibliografía (3.765 páginas) y 168 de 741 de
-  CECO y el Repositorio (15.861 páginas); 35 esquemas de GoodNotes en `OPO - TCEE/Esquemas - GoodNotes`. Orden: visor, Biblioteca,
-  OCR, marcas, cuadernos, esquemas en el Mac y app del iPad, cada fase primero de prueba (los esquemas pueden adelantarse).
+- **Mesa, cuadernos y Biblioteca de la app** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; nada
+  construido): documento «Plan: Biblioteca, visor y esquemas — app TCEE» (https://claude.ai/artifact/JnjxXWGhSf5CB74XGDs8uJ). El
+  usuario aceptó las decisiones 1–5 y 7; faltan la 6 (todo en iCloud, que ya pidió en sus respuestas) y la 8 (una sola pestaña).
+  Dos pestañas nuevas, iguales en el Mac y en el iPad:
+  - **Mesa**: un documento (PDF, epub, imágenes; páginas web pegadas, guardadas como PDF; Word convertidos) y un cuaderno, solos o
+    lado a lado; cada panel se pliega; lápiz en los dos en el iPad. Paleta móvil del documento a la derecha (tachar, pincel amarillo,
+    verde o azul, encargo al agente en magenta, texto) y el mismo menú al seleccionar, más Comentario, Al cuaderno, Copiar con la cita
+    y Recortar; comentario y subrayado van unidos. Sin notas rojas ni naranjas (comprobar un dato = encargo; pendiente de que lo
+    confirme). Nativa y compartida Mac/iPad (PDFKit con PencilKit; PaperKit para los cuadernos): cada cambio obliga a reinstalar.
+  - **Cuadernos** (un solo tipo; ya no hay Libreta aparte): páginas A4 en blanco o con líneas, a mano o tecleado, recortes y citas
+    con enlace a su página, todo movible; el usuario reparte cada marca al cuaderno que quiera. Un esquema es un cuaderno junto al PDF
+    de su tema; una clase de idiomas, junto al PDF del profesor. Los 35 esquemas de GoodNotes, más adelante, como fondo de página.
+  - **Biblioteca**: lee en iCloud Bibliografía TCEE, la carpeta Temas (CECO, Repositorio) y Primer Ejercicio, y las ordena en el
+    propio disco. El **Archivero**, un agente de la app, rellena fichas, renombra a *Título -- AUTORES (año)* (por confirmar), junta
+    repetidos y coloca lo que se suelta, con visto bueno para lo que ya hay. Desde un tema, las obras de su bibliografía (solo
+    literatura e investigación) son una consulta del tema, no un dato de la Biblioteca. Índice de texto local en cada Mac.
+  - **OCR**: OCRmyPDF con PaddleOCR (complemento `ocrmypdf-paddleocr`) o Tesseract, según una prueba con 10 PDF; en el mismo
+    fichero, con el original a la Papelera; por lotes desde la Biblioteca.
+  - **iPad**: el del usuario es un iPad Pro de 2024 (falta saber si tiene el Apple Pencil Pro, que abre la paleta junto a la punta).
+  ⌘P: hoy abre el buscador de temas del editor y ⌘F busca en Temas y en el LaTeX; el usuario quiere ⌘P para buscar en la pestaña
+  abierta en toda la interfaz: igualarlo. Medido el 7/12/2026, solo en lo descargado: sin texto, 5 de 229 PDF de la Bibliografía
+  (3.765 páginas) y 168 de 741 de CECO y el Repositorio (15.861 páginas). Orden: Mesa en el Mac, marcas, cuadernos y pantalla
+  partida, app del iPad, Biblioteca, Archivero (necesita el Agent SDK) y OCR por lotes (puede adelantarse), cada fase de prueba.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

@@ -448,10 +448,12 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   - [Suposición] Buscar texto en todos los temas (hoy, la búsqueda de VS Code) y actualizar la propia app sin la tarea de VS Code.
   Lo que ata a VS Code y no es gráfico: guardar (con autoría y fusión: `AUTORIA.md`, `EDICION_SIMULTANEA.md`), compilar de verdad y
   dónde se trabaja con Claude Code (hoy, dentro de VS Code: decisión pendiente del usuario).
-- **Biblioteca, visor y esquemas** (plan del 7/12/2026, sin empezar): documento «Plan: Biblioteca, visor y esquemas — app TCEE»
-  (claude.ai; enlace y resumen en `CONTEXTO.md`, Pendiente). Siete fases, cada una primero de prueba: el visor (sin pestaña, con
-  pdf.js como *Revisar*), la pestaña Biblioteca, el OCR, las marcas y notas, los cuadernos, la pestaña Esquemas en el Mac y la app
-  del iPad (Swift, PaperKit y PDFKit). El estilo, la paleta de marcas y los esbozos de cada pantalla están en el documento.
+- **Mesa, cuadernos y Biblioteca** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; sin empezar):
+  documento «Plan: Biblioteca, visor y esquemas — app TCEE» (claude.ai; enlace y resumen en `CONTEXTO.md`, Pendiente). Dos pestañas
+  nuevas, iguales en el Mac y en el iPad: la Mesa (documento y cuaderno lado a lado, nativa, compartida con la app del iPad: PDFKit,
+  PencilKit y PaperKit) y la Biblioteca (con el Archivero). Siete fases, cada una primero de prueba: la Mesa en el Mac, las marcas,
+  los cuadernos y la pantalla partida, la app del iPad, la Biblioteca, el Archivero y el OCR por lotes (OCRmyPDF). Los datos del
+  usuario, en iCloud; en git, solo la app. El estilo, la paleta y los esbozos de cada pantalla están en el documento.
 - Más adelante: consultas automáticas y aprendizaje sobre el historial.
 
 ## 11. Calendario (v0.2: verlo y su enlace con iCloud)
