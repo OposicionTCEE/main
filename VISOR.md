@@ -22,6 +22,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     recuadro o nada. PDFium no reconoce texto: sin OCR propio, el visor nuevo no seleccionaría nada ahí.
   - Tablas: en las del KOF, el contenido va por filas y la regla v0 hace lo mismo que PDFKit (tabla 1: bajar por la mitad
     izquierda coge también la derecha). Cambiar de motor no arregla las tablas: hace falta una regla geométrica en F3.
+  - Las «selecciones corridas en espacios largos» del usuario son los espacios que PDFium genera en los huecos: el
+    resaltado tapa el hueco entre dos celdas. Pasa igual con PDFKit y con la regla v0; pdfrx (MIT) lo arregló en su 2.4.5 (§7).
   - Los «tirones» de la 0.15 mezclan las pausas del usuario con los atascos y no sirven para la puerta 2. Faltan dos medidas,
     iguales para los dos motores: atascos del hilo principal y tiempo en blanco (§9).
 - **Siguiente:** 0.16, PDFium enlazado y dibujando una página en el registro (puerta 0). Antes, el visto bueno del usuario
@@ -41,7 +43,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | --- | --- | --- |
 | 8/12/2026 | D9 (Plan): volver a la selección de PDFKit con `enableDataDetectors = false` (0.13) | La selección propia sobre PDFKit (0.12, 0.12.2) falló en tablas. Resultado: insuficiente (§11) |
 | 8/12/2026 | D10: PDFium elige las letras | Frente a MuPDF, con `factura-obramat` y `bde-smi`: misma selección en 7 arrastres normales. Al pulsar en el margen, PDFium toma la letra más cercana y MuPDF salta al pie. Sin «�». BSD frente a AGPL |
-| 8/12/2026 | D10 (anexo): el Resaltador solo hace recuadro con ⌥, como Seleccionar | Hoy, pulsar donde PDFKit no ve letra da recuadro (`hayTexto`). Se aplica en F3 |
+| 8/12/2026 | D10 (anexo): el Resaltador solo hace recuadro con ⌥, como Seleccionar | Hoy, pulsar donde PDFKit no ve letra da recuadro (`hayTexto`). Se aplica en F3. El 9/12 el usuario pidió no depender de ⌥ («No me acordaré al utilizarlo»): propuesta en §7, por confirmar con los casos de F3 |
 | 8/12/2026 | D11 («Vamos con ello»): visor propio sobre PDFium | Control total de selección, enlaces y dibujo, y la misma base para iPad y lápiz. Si la puerta 2 falla, vía intermedia (PDFKit dibuja, PDFium elige las letras) con lo hecho en F1 y F3 |
 | 8/12/2026 | Proceso del visor | Un cambio por versión. Contrato del puente invariable. Interruptor Apple/PDFium en Ajustes hasta F5. Corpus fuera de git. Este documento es memoria para agentes (usuario: «Debe servir de documento para ti, no una guía para mí») |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
@@ -194,7 +196,9 @@ giradas 90° y 270°, dos columnas, la palabra partida con guion y el texto reco
 **Por fijar en F3**, con casos nuevos antes de tocar el código:
 - Doble clic, triple clic y ⇧ + clic.
 - Desplazar al arrastrar fuera del borde.
-- ⌥ + arrastrar = recuadro (Seleccionar y Resaltador).
+- Recuadro (propuesta del 9/12, sin depender de ⌥): automático solo si no hay ninguna letra real (ni reconocida) a menos de
+  un renglón del punto, como en una figura; en el texto, en sus huecos y en las tablas, siempre selección de texto. ⌥ lo
+  fuerza en cualquier sitio, pero no hace falta acordarse.
 - Pulsar en el hueco entre renglones o entre columnas.
 - Empezar en una nota al pie: el orden de PDFium pone las notas detrás de las dos columnas (`dos-columnas-jie`).
 - Números de página y cabeceras dentro de una selección entre páginas: hoy entran.
@@ -207,7 +211,7 @@ las complicaciones derivadas de recuadros, tablas y selecciones corridas en espa
   Resaltador con letra / sin letra: `kof-tablas` 44/13 (sin letra: 6 en huecos de tablas, pp. 3, 6 y 27; 7 sobre la
   figura 4, p. 20, recuadros queridos [Probable]); `libro-degrauwe` con capa de texto (pp. 1–214) 50/5; sin texto
   (pp. 215–257) 7/26. En el vídeo «Primero» (tras reabrir la app, 23:21), los resaltados de la conclusión del libro
-  (p. 257) salieron todos en recuadro y cortaban palabras. Lo arreglan «recuadro solo con ⌥» (D10, anexo) y, en las
+  (p. 257) salieron todos en recuadro y cortaban palabras. Lo arreglan la regla de recuadro de F3 (arriba) y, en las
   páginas sin texto, el OCR (§1).
 - **Tablas** (`kof-tablas`, regla v0, PDFium 159.0.8149.0, imágenes con `--ver`):
   - Tabla 1 (p. 3; dos mitades, de facto y de jure): de «Financial» a «Migration» por la mitad izquierda, v0 coge también la
@@ -216,13 +220,20 @@ las complicaciones derivadas de recuadros, tablas y selecciones corridas en espa
     las filas de en medio (medida, países, descripción y características): el contenido va celda a celda dentro de cada
     fila. PDFKit, en recuadro, había dado un rectángulo que cortaba palabras.
   - Tabla 6 (p. 27): de la etiqueta de la primera fila al último número de la quinta, filas enteras; bien con v0.
-  - Dibujo: los rectángulos de `FPDFText_GetRect` siguen los trozos de texto. No rellenan el hueco entre celdas, salvo dentro
-    de un mismo objeto de texto (etiqueta y peso de la tabla 1). PDFKit pinta una banda seguida de punta a punta de la fila.
-  - Por decidir con el usuario en F3: si arrastrar dentro de una columna coge solo esa columna (regla geométrica con las
-    cajas de las letras) o filas enteras. Hasta entonces, estos arrastres no entran en `seleccion.json`.
+  - Dibujo: PDFium mete en cada hueco un espacio «generado» (`FPDFText_IsGenerated` = 1, caja de ancho 0) y
+    `FPDFText_GetRect` junta en un solo rectángulo las letras del renglón, hueco incluido. Tabla 1: «Foreign direct
+    investment … 26.7», un rectángulo de 138 pt con unos 80 vacíos; tabla 6: los cinco números de una fila, 192 pt. PDFKit
+    pinta lo mismo (banda seguida de punta a punta de la fila).
+  - Por decidir con el usuario en F3 (propuesta del 9/12, sin ⌥): arrastrar en vertical dentro de una columna coge solo esa
+    columna (regla geométrica con las cajas de las letras); si el arrastre cruza columnas, filas enteras. Acrobat tiene un
+    modo columna que se pone solo en algunos textos y se fuerza con Alt; Vista Previa lo deja en ⌥ («útil para copiar una
+    columna de una tabla»). Hasta decidirlo, estos arrastres no entran en `seleccion.json`.
 - **Páginas sin texto** (§1). Cuando haya OCR, casos con los resaltados de la conclusión de `libro-degrauwe` (p. 257).
-- **«Selecciones corridas en espacios largos».** Sin aislar en los vídeos: pedir al usuario un ejemplo (documento, página,
-  de dónde a dónde) al empezar F3.
+- **«Selecciones corridas en espacios largos».** Son el dibujo que tapa los huecos (arriba): en el vídeo «Tercero», las
+  bandas seguidas de las tablas de las pp. 24 y 27 del KOF. El usuario lo ligó a otros visores: pdfrx (MIT) lo arregló en
+  su 2.4.5 (pdfrx_engine 0.4.4), «Text selection no longer treats generated spaces between distant text runs as huge
+  selectable gaps». En F3: rectángulos propios desde las cajas de las letras, partiendo el renglón donde el hueco entre dos
+  letras reales sea grande; antes, leer ese cambio de pdfrx y anotarlo en `TERCEROS.md`.
 - **Páginas en blanco al desplazar deprisa.** En 9 de 61 fotogramas (uno cada 3 s) de «Primero» y «Segundo» hay una
   página en blanco o a medio dibujar. Es dibujo, no selección: se mide con el tiempo en blanco (§9).
 
