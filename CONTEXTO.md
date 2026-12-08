@@ -307,7 +307,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   de texto es escribir en él; miniaturas de una en una sobre blanco; sin el corrector del Mac al escribir; fallos de la app en
   `~/.tcee/fallos.log`. **0.12.1**: arreglado el cierre de la 0.11 (8/12/2026, 17:06; el usuario dio permiso para leer el informe
   del Mac): un aviso de PDFKit que quedaba esperando en un hilo de GCD saltaba cuando git hacía girar ese hilo y las miniaturas
-  se ponían al día fuera del hilo principal (`APP.md` §21, Fallos). Propuesto
+  se ponían al día fuera del hilo principal (`APP.md` §21, Fallos). El usuario probó la 0.12: «Todo parece funcionar
+  perfectamente», salvo seleccionar dentro de las tablas, arreglado en la **0.12.2** (de carácter a carácter). Propuesto
   al usuario, sin hacer: un clic abre una nota o un cuadro de texto y arrastrar los mueve (en vez de clic = elegir). Que el usuario
   instale la 0.12 y compruebe lo de «Por comprobar (0.12)» de §21. Siguiente fase: cuadernos y pantalla partida.
 

@@ -40,6 +40,7 @@
 // Mail); solo se siguen los enlaces a páginas, webs y ficheros; miniaturas de una en una sobre blanco; tachar en rojo; doble clic en
 // una marca, su comentario; y los fallos de la app, en ~/.tcee/fallos.log.
 // 0.12.1: arreglado el cierre de la 0.11 (los avisos de PDFKit que quedaban en hilos de GCD; git ya no hace girar su bucle).
+// 0.12.2: seleccionar de carácter a carácter (dentro de las tablas no se podía).
 import Cocoa
 import Security
 import WebKit
@@ -2886,16 +2887,18 @@ final class MesaMac: NSObject {
     private func textoEn(_ p: NSPoint, _ pagina: PDFPage) -> Bool {
         let i = pagina.characterIndex(at: p)
         guard i >= 0, i != NSNotFound else { return false }
-        let clave = ObjectIdentifier(pagina)
-        let texto: NSString
-        if let t = textoDePagina[clave] {
-            texto = t
-        } else {
-            texto = (pagina.string ?? "") as NSString
-            textoDePagina[clave] = texto
-        }
+        let texto = textoDe(pagina)
         guard i < texto.length, let u = Unicode.Scalar(texto.character(at: i)) else { return false }
         return !CharacterSet.whitespacesAndNewlines.contains(u)
+    }
+
+    /// El texto de una página, leído una vez (para el cursor y para seleccionar)
+    private func textoDe(_ pagina: PDFPage) -> NSString {
+        let clave = ObjectIdentifier(pagina)
+        if let t = textoDePagina[clave] { return t }
+        let t = (pagina.string ?? "") as NSString
+        textoDePagina[clave] = t
+        return t
     }
 
     /// El cuadro de texto elegido, si el punto está sobre el asa de su ancho (que sobresale un poco de él)
@@ -3004,8 +3007,21 @@ final class MesaMac: NSObject {
     /// direcciones en el texto (los detectores de datos), los enmarca, no deja seleccionar parte de ellos y, al pulsarlos, abre la app
     /// Teléfono o Mail (vídeos del usuario del 8/12/2026). Un clic empieza (y quita lo de antes), arrastrar alarga (y desplaza el
     /// documento si se sale), el doble clic elige la palabra y el triple, la línea; ⇧ y clic alarga lo seleccionado
-    private var anclaSeleccion: (pagina: PDFPage, punto: NSPoint)?
+    private var anclaSeleccion: (pagina: PDFPage, punto: NSPoint, caracter: Int?)?
+    private var finSeleccion: (pagina: PDFPage, caracter: Int)?   // el último carácter bajo el ratón (entre celdas, se queda el de antes)
     private var modoSeleccion = 1
+
+    /// El carácter que hay en el punto o muy cerca (a 3 o 6 puntos): en una tabla, el ratón cae a menudo entre letras o en el borde
+    /// de la celda, y PDFKit no encontraba por dónde empezar (0.12.1: «no puedo seleccionar dentro de la tabla», vídeo del usuario)
+    private func caracterCerca(_ pagina: PDFPage, _ p: NSPoint) -> Int? {
+        let n = textoDe(pagina).length
+        for d in [NSPoint(x: 0, y: 0), NSPoint(x: -3, y: 0), NSPoint(x: 3, y: 0), NSPoint(x: 0, y: -3), NSPoint(x: 0, y: 3),
+                  NSPoint(x: -6, y: 0), NSPoint(x: 6, y: 0)] {
+            let i = pagina.characterIndex(at: NSPoint(x: p.x + d.x, y: p.y + d.y))
+            if i >= 0, i != NSNotFound, i < n { return i }
+        }
+        return nil
+    }
 
     private func empezarSeleccion(_ pagina: PDFPage, _ p: NSPoint, _ evento: NSEvent) {
         modoSeleccion = min(3, max(1, evento.clickCount))
@@ -3013,7 +3029,8 @@ final class MesaMac: NSObject {
             seleccionarHasta(evento)
             return
         }
-        anclaSeleccion = (pagina, p)
+        anclaSeleccion = (pagina, p, caracterCerca(pagina, p))
+        finSeleccion = nil
         switch modoSeleccion {
         case 2: ponerSeleccion(pagina.selectionForWord(at: p))
         case 3: ponerSeleccion(pagina.selectionForLine(at: p))
@@ -3027,7 +3044,19 @@ final class MesaMac: NSObject {
         let enPDF = vista.pdf.convert(evento.locationInWindow, from: nil)
         guard let pagina = vista.pdf.page(for: enPDF, nearest: true) else { return }
         let p = vista.pdf.convert(enPDF, to: pagina)
-        guard let s = documento.selection(from: ancla.pagina, at: ancla.punto, to: pagina, at: p) else { return }
+        // de carácter a carácter (en el orden del texto, empiece por donde empiece); si no se sabe dónde empezó, por los puntos
+        var hallada: PDFSelection?
+        if let i0 = ancla.caracter {
+            if let i1 = caracterCerca(pagina, p) { finSeleccion = (pagina, i1) }
+            if let fin = finSeleccion {
+                let k0 = documento.index(for: ancla.pagina), k1 = documento.index(for: fin.pagina)
+                hallada = k1 < k0 || (k1 == k0 && fin.caracter < i0)
+                    ? documento.selection(from: fin.pagina, atCharacterIndex: fin.caracter, to: ancla.pagina, atCharacterIndex: i0)
+                    : documento.selection(from: ancla.pagina, atCharacterIndex: i0, to: fin.pagina, atCharacterIndex: fin.caracter)
+            }
+        }
+        if hallada == nil { hallada = documento.selection(from: ancla.pagina, at: ancla.punto, to: pagina, at: p) }
+        guard let s = hallada else { return }
         switch modoSeleccion {
         case 2:   // de palabra en palabra
             if let w = ancla.pagina.selectionForWord(at: ancla.punto) { s.add(w) }

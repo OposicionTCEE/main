@@ -1187,7 +1187,10 @@ después.
   en una celda de una factura), no deja seleccionar parte de ellos y, al pulsarlos, abre la app Teléfono o Mail (el usuario: «No
   quiero que se reconozca eso, como tampoco mail, ni nada de eso»). Ahora un clic empieza la selección, arrastrar la alarga (y
   desplaza el documento si se sale), el doble clic elige la palabra, el triple la línea y ⇧ y clic alarga
-  (`MesaMac.empezarSeleccion` y `seleccionarHasta`, con `PDFDocument.selection(from:at:to:at:)`). Los enlaces solo se siguen si
+  (`MesaMac.empezarSeleccion` y `seleccionarHasta`). Va de carácter a carácter, en el orden del texto y empiece por donde empiece
+  (`PDFDocument.selection(from:atCharacterIndex:to:atCharacterIndex:)`): el carácter del punto o el que haya a 3 o 6 puntos
+  (`caracterCerca`), y entre celdas se queda el último (0.12.2: en la 0.12, por los puntos, no se podía seleccionar dentro de las
+  tablas, vídeo del usuario). Los enlaces solo se siguen si
   llevan a otra página, a una web o a un fichero: los de teléfono, correo o mensajes, que el Mac además crea solo al reconocer el
   texto, no (`hayEnlace`, `enlaceSeSigue` y, por si acaso, el delegado de PDFKit, `pdfViewWillClick`). Si el Mac aún tiene la
   propiedad `enableDataDetectors` de PDFKit (en desuso desde macOS 15), se apaga. PDFKit tampoco recibe el movimiento del ratón
@@ -1247,7 +1250,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.12.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.12.2): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
@@ -1274,7 +1277,8 @@ después.
   documento en diez minutos; antes, seis en tres). Pidió lo de la 0.12 y la app se cerró sola una vez (ver **Fallos**). El PDF de
   Amazon que «no detecta el texto» es una imagen (lo hizo jsPDF, sin texto): la Mesa ya lo decía; para seleccionar en esos PDF haría
   falta reconocer el texto (OCR con Vision, como Vista Previa), más adelante.
-  **Por comprobar (0.12)**: que compila; seleccionar texto (arrastrar, doble y triple clic, ⇧ y clic, y que se vea en azul) ahora que
+  0.12 (8/12/2026, vídeo): «Todo parece funcionar perfectamente», salvo seleccionar dentro de una tabla (arreglado en la 0.12.2).
+  **Por comprobar (0.12.2)**: seleccionar dentro de las tablas; y lo de la 0.12: que compila; seleccionar texto (arrastrar, doble y triple clic, ⇧ y clic, y que se vea en azul) ahora que
   lo hace la Mesa; que ya no salen los recuadros de teléfonos ni se abre Teléfono o Mail; las miniaturas, una por fila y sobre
   blanco; tachar en rojo; el doble clic en un resaltado; las herramientas que vuelven a Seleccionar; Texto sobre un cuadro de texto
   (escribe, no lo mueve); sin el corrector; y, si la app se vuelve a caer, `~/.tcee/fallos.log`.
