@@ -36,6 +36,9 @@
 // 0.11: el cursor sobre el documento como en Acrobat (la I sobre el texto…); notas y cuadros de texto que se eligen, se arrastran
 // y se ensanchan, como en una pizarra (el doble clic los abre); las miniaturas en el panel lateral fijo; el Resaltador, pulsado otra
 // vez, despliega su menú; botones que se iluminan, tarjetas que aparecen y se van con suavidad y los colores de la app (EstiloMesa).
+// 0.12: la selección de texto la hace la Mesa (PDFKit ya no ve los clics: sin los detectores de datos del Mac, que abrían Teléfono o
+// Mail); solo se siguen los enlaces a páginas, webs y ficheros; miniaturas de una en una sobre blanco; tachar en rojo; doble clic en
+// una marca, su comentario; y los fallos de la app, en ~/.tcee/fallos.log.
 import Cocoa
 import Security
 import WebKit
@@ -561,7 +564,7 @@ final class CalendarioMac {
 
     private func hex(_ color: CGColor?) -> String {
         guard let c = color, let n = NSColor(cgColor: c)?.usingColorSpace(.sRGB) else { return "" }
-        let canal = { (x: CGFloat) -> Int in max(0, min(255, Int((x * 255).rounded()))) }
+        let canal = { (x: CGFloat) -> Int in x.isFinite ? max(0, min(255, Int((x * 255).rounded()))) : 0 }
         return String(format: "#%02X%02X%02X", canal(n.redComponent), canal(n.greenComponent), canal(n.blueComponent))
     }
 }
@@ -1121,7 +1124,7 @@ enum ColoresMesa {
 
     static func hex(_ c: NSColor?) -> String {
         guard let c = c?.usingColorSpace(.sRGB) else { return "" }
-        func canal(_ x: CGFloat) -> Int { max(0, min(255, Int((x * 255).rounded()))) }
+        func canal(_ x: CGFloat) -> Int { x.isFinite ? max(0, min(255, Int((x * 255).rounded()))) : 0 }
         return String(format: "#%02X%02X%02X", canal(c.redComponent), canal(c.greenComponent), canal(c.blueComponent))
     }
 }
@@ -1643,7 +1646,7 @@ final class PaletaMesa: TarjetaMesa {
         for (id, b) in botones { b.elegido = id == herramienta }
         if let r = botones["resaltador"] {
             r.ponerIcono(modo)
-            r.barra = ColoresMesa.color(BotonesMesa.colores[color]?.hex)
+            r.barra = ColoresMesa.color(modo == "tachar" ? ColoresMesa.rojo : BotonesMesa.colores[color]?.hex)
         }
     }
 
@@ -1749,7 +1752,7 @@ final class MenuMesa: TarjetaMesa {
             boton.isEnabled = !((b["apagado"] as? Bool) ?? false)
             boton.elegido = (b["marcado"] as? Bool) ?? false
             if esResaltador {
-                boton.barra = ColoresMesa.color(BotonesMesa.colores[color]?.hex)
+                boton.barra = ColoresMesa.color(modo == "tachar" ? ColoresMesa.rojo : BotonesMesa.colores[color]?.hex)
                 boton.conMenu { [weak self, weak boton] in
                     guard let self = self, let boton = boton else { return }
                     let menu = BotonesMesa.menuResaltador(modo: self.modo, color: self.color) { [weak self] mm, cc in self?.alResaltador?(mm, cc) }
@@ -1914,6 +1917,55 @@ enum RegistroMesa {
     static func p(_ x: NSPoint) -> String { String(format: "(%.1f,%.1f)", Double(x.x), Double(x.y)) }
 }
 
+/// Si la app se cae (0.12): lo que dice Swift al caerse («Fatal error: …», que va a stderr) y la pila de llamadas quedan en
+/// ~/.tcee/fallos.log, que Claude lee por el puente. El informe completo del Mac sigue en ~/Library/Logs/DiagnosticReports
+enum Fallos {
+    private static var fd: Int32 = -1
+    private static let pila = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 128)   // reservada antes: al caerse no
+                                                                                                          // se puede pedir memoria
+    static func vigilar() {
+        let carpeta = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee", isDirectory: true)
+        try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        let ruta = carpeta.appendingPathComponent("fallos.log").path
+        if let a = try? FileManager.default.attributesOfItem(atPath: ruta), let t = a[.size] as? NSNumber, t.intValue > 200_000,
+           let d = FileManager.default.contents(atPath: ruta) {
+            try? Data(d.suffix(100_000)).write(to: URL(fileURLWithPath: ruta))
+        }
+        guard freopen(ruta, "a", stderr) != nil else { return }
+        setvbuf(stderr, nil, _IONBF, 0)
+        fd = fileno(stderr)
+        _ = pila
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        fputs("\n--- TCEE \(version), abierta el \(Date()) ---\n", stderr)
+        NSSetUncaughtExceptionHandler { e in
+            fputs("*** Excepción sin atrapar: \(e.name.rawValue): \(e.reason ?? "")\n\(e.callStackSymbols.joined(separator: "\n"))\n", stderr)
+        }
+        // al caerse: solo lo que se puede hacer en ese momento (escribir en el fichero ya abierto y la pila), y luego, lo de siempre
+        for senal in [SIGABRT, SIGILL, SIGSEGV, SIGBUS, SIGTRAP, SIGFPE] {
+            signal(senal) { s in
+                let aviso: StaticString = "\n*** TCEE se ha caído. Pila de llamadas:\n"
+                _ = write(Fallos.fd, aviso.utf8Start, aviso.utf8CodeUnitCount)
+                let n = backtrace(Fallos.pila, 128)
+                backtrace_symbols_fd(Fallos.pila, n, Fallos.fd)
+                signal(s, SIG_DFL)
+                raise(s)
+            }
+        }
+    }
+}
+
+/// Los enlaces del PDF que se pulsan (con Seleccionar): las webs y los ficheros se abren; los de teléfono, correo, mensajes… no
+/// (0.12: abrían la app Teléfono o Mail)
+extension MesaMac: PDFViewDelegate {
+    func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
+        guard MesaMac.esquemaPermitido(url) else {
+            RegistroMesa.anotar("enlace no seguido: \(url.scheme ?? "?"):")
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+}
+
 /// El PDF: no se queda con el teclado (lo tiene la página, que reparte los atajos de toda la app) y lo que se suelta encima va a la
 /// Mesa, que lo abre en otra pestaña (0.8.1: PDFKit registra sus vistas de dentro para lo que se arrastra y se lo quedaba)
 final class PDFMesa: PDFView {
@@ -1980,11 +2032,16 @@ final class VistaMesa: NSView {
         pdf.autoScales = true
         pdf.backgroundColor = fondo
         miniaturas.pdfView = pdf
-        miniaturas.thumbnailSize = NSSize(width: 104, height: 136)
-        miniaturas.maximumNumberOfColumns = 2
-        miniaturas.backgroundColor = fondo
+        // una por fila, de arriba abajo, sobre el blanco del panel, como sus otras vistas (0.12, el usuario: «solo una por fila,
+        // como un continuo scroll»; «debería tener fondo blanco, como las otras»)
+        miniaturas.thumbnailSize = NSSize(width: 150, height: 196)
+        miniaturas.maximumNumberOfColumns = 1
+        miniaturas.backgroundColor = EstiloMesa.papel
         miniaturas.allowsDragging = false
         pdf.acceptsDraggedFiles = false
+        // sin los detectores de datos del Mac (teléfonos, correos…): la propiedad está en desuso desde macOS 15, así que solo se toca si
+        // existe (si no, la Mesa ya no deja que PDFKit vea los clics sobre el texto: MesaMac.empezarSeleccion)
+        if pdf.responds(to: NSSelectorFromString("setEnableDataDetectors:")) { pdf.setValue(false, forKey: "enableDataDetectors") }
         menuMarca.isHidden = true
         tarjeta.isHidden = true
         addSubview(miniaturas)
@@ -2153,6 +2210,7 @@ final class MesaMac: NSObject {
             self?.avisar(["tipo": "menu", "accion": "resaltador", "modo": modo, "color": color])
         }
         vista.tarjeta.alCerrar = { [weak self] in self?.olvidarRecorte() }
+        vista.pdf.delegate = self   // los enlaces: solo webs y ficheros (pdfViewWillClick)
         vista.alColocar = { [weak self] in
             self?.colocarMenu()
             self?.pintarZonas()
@@ -2568,6 +2626,22 @@ final class MesaMac: NSObject {
             RegistroMesa.anotar("clic doc=\(n) herramienta=\(herramientaActiva) pág=\(documento.index(for: pagina) + 1) "
                 + "punto=\(RegistroMesa.p(p)) texto=\(conTexto ? "sí" : "no")\(conOpcion ? " ⌥" : "")\(bajo.map { " marca=\($0.id)" } ?? "")")
             if bajo?.id != elegida { elegir(nil) }
+            // con la herramienta Texto, pulsar un cuadro de texto es escribir en él, como en Acrobat (0.12: el usuario lo pulsaba para
+            // escribir y se movía: «se ha trasladado porque sí»)
+            if let b = bajo, herramientaActiva == "texto", b.anotacion.type == "FreeText" {
+                ocultarMenu()
+                vista.pdf.clearSelection()
+                vista.recuadro.sobre = nil
+                contarMarca(b.id, en: enVista, doble: true)
+                return nil
+            }
+            // doble clic en un resaltado, un subrayado, un tachado o un mensaje: su comentario (0.12, el usuario)
+            if let b = bajo, evento.clickCount == 2, b.anotacion.type != "FreeText", b.anotacion.type != "Text" {
+                ocultarMenu()
+                vista.pdf.clearSelection()
+                contarMarca(b.id, en: enVista, doble: true)
+                return nil
+            }
             // un cuadro de texto o una nota, como en una pizarra (0.11): se arrastran (por su borde derecho, un cuadro de texto se
             // ensancha); un clic sin arrastrar los elige (su contorno y su menú) y el doble clic escribe en el cuadro o abre la nota
             if let b = bajo, b.anotacion.type == "FreeText" || b.anotacion.type == "Text" {
@@ -2599,7 +2673,8 @@ final class MesaMac: NSObject {
                 }
                 if conTexto {
                     gesto = .texto
-                    return evento
+                    empezarSeleccion(pagina, p, evento)
+                    return nil
                 }
                 vista.pdf.clearSelection()
                 gesto = .nota(enVista)
@@ -2613,7 +2688,8 @@ final class MesaMac: NSObject {
                     return nil
                 }
                 gesto = .texto
-                return evento
+                empezarSeleccion(pagina, p, evento)
+                return nil
             }
         case .leftMouseDragged:
             switch gesto {
@@ -2622,6 +2698,9 @@ final class MesaMac: NSObject {
                 return nil
             case .mover:
                 arrastrar(enVista)
+                return nil
+            case .texto:
+                seleccionarHasta(evento)
                 return nil
             case .escribir, .nota:
                 return nil
@@ -2652,8 +2731,8 @@ final class MesaMac: NSObject {
                 soltarArrastre()
                 return nil
             case .texto:
-                DispatchQueue.main.async { self.trasSeleccionar(en: enVista) }
-                return evento
+                trasSeleccionar(en: enVista)
+                return nil
             case .ninguno:
                 return evento
             }
@@ -2707,6 +2786,7 @@ final class MesaMac: NSObject {
     private func cursorEn(_ pagina: PDFPage, _ p: NSPoint, _ enVista: NSPoint, _ movible: (id: String, anotacion: PDFAnnotation)?) -> NSCursor {
         if asaElegida(enVista) != nil { return .resizeLeftRight }
         if let b = movible {
+            if herramientaActiva == "texto" && b.anotacion.type == "FreeText" { return .iBeam }   // con Texto, se escribe en él (0.12)
             return b.anotacion.type == "FreeText" && sobreAsa(b.anotacion, enVista) ? .resizeLeftRight : .openHand
         }
         switch herramientaActiva {
@@ -2726,8 +2806,9 @@ final class MesaMac: NSObject {
     }
 
     /// Sobre el documento (y sobre el asa de la paleta) el movimiento del ratón no sigue su camino: si le llegara a la página, ella
-    /// pondría su cursor, la flecha. Pero el primero que entra sí, para que la página se entere de que el ratón ya no está sobre sus
-    /// botones (si no, alguno se quedaría marcado); su flecha llega un momento después, así que el bueno se vuelve a poner
+    /// pondría su cursor, la flecha, y a PDFKit, los recuadros de los detectores de datos del Mac (teléfonos, correos…). Pero el
+    /// primero que entra se le da a la página, y solo a ella, para que se entere de que el ratón ya no está sobre sus botones (si no,
+    /// alguno se quedaría marcado); su flecha llega un momento después, así que el bueno se vuelve a poner
     private var retenido = false
     private var ultimoCursor: NSCursor?
 
@@ -2739,13 +2820,14 @@ final class MesaMac: NSObject {
             return nil
         }
         retenido = true
+        web?.mouseMoved(with: evento)
         for espera in [0.06, 0.25] {
             DispatchQueue.main.asyncAfter(deadline: .now() + espera) { [weak self] in
                 guard let self = self, self.retenido, let c = self.ultimoCursor else { return }
                 c.set()
             }
         }
-        return evento
+        return nil
     }
 
     private func dejarPasar(_ evento: NSEvent) -> NSEvent? {
@@ -2885,7 +2967,68 @@ final class MesaMac: NSObject {
     }
 
     private func hayEnlace(_ pagina: PDFPage, _ p: NSPoint) -> Bool {
-        pagina.annotations.contains { a in (a.type == "Link" || a.type == "Widget") && a.bounds.contains(p) }
+        pagina.annotations.contains { a in
+            guard a.bounds.contains(p) else { return false }
+            if a.type == "Widget" { return true }
+            return a.type == "Link" && MesaMac.enlaceSeSigue(a)
+        }
+    }
+
+    /// Un enlace del PDF se sigue si lleva a otra página del documento, a una web o a un fichero; los de teléfono, correo, mensajes…
+    /// (que además el Mac crea solo al «reconocer» el texto), no (0.12: «No quiero que se reconozca eso, como tampoco mail»)
+    static func enlaceSeSigue(_ a: PDFAnnotation) -> Bool {
+        guard let u = a.url ?? (a.action as? PDFActionURL)?.url else { return true }
+        return MesaMac.esquemaPermitido(u)
+    }
+
+    static func esquemaPermitido(_ u: URL) -> Bool { ["http", "https", "file"].contains((u.scheme ?? "").lowercased()) }
+
+    /// La selección de texto la hace la Mesa (0.12), no PDFKit: si PDFKit recibe el clic, el Mac «reconoce» teléfonos, correos y
+    /// direcciones en el texto (los detectores de datos), los enmarca, no deja seleccionar parte de ellos y, al pulsarlos, abre la app
+    /// Teléfono o Mail (vídeos del usuario del 8/12/2026). Un clic empieza (y quita lo de antes), arrastrar alarga (y desplaza el
+    /// documento si se sale), el doble clic elige la palabra y el triple, la línea; ⇧ y clic alarga lo seleccionado
+    private var anclaSeleccion: (pagina: PDFPage, punto: NSPoint)?
+    private var modoSeleccion = 1
+
+    private func empezarSeleccion(_ pagina: PDFPage, _ p: NSPoint, _ evento: NSEvent) {
+        modoSeleccion = min(3, max(1, evento.clickCount))
+        if modoSeleccion == 1, evento.modifierFlags.contains(.shift), anclaSeleccion != nil, vista.pdf.currentSelection != nil {
+            seleccionarHasta(evento)
+            return
+        }
+        anclaSeleccion = (pagina, p)
+        switch modoSeleccion {
+        case 2: ponerSeleccion(pagina.selectionForWord(at: p))
+        case 3: ponerSeleccion(pagina.selectionForLine(at: p))
+        default: vista.pdf.clearSelection()
+        }
+    }
+
+    private func seleccionarHasta(_ evento: NSEvent) {
+        guard let ancla = anclaSeleccion, let documento = vista.pdf.document else { return }
+        _ = vista.pdf.documentView?.autoscroll(with: evento)
+        let enPDF = vista.pdf.convert(evento.locationInWindow, from: nil)
+        guard let pagina = vista.pdf.page(for: enPDF, nearest: true) else { return }
+        let p = vista.pdf.convert(enPDF, to: pagina)
+        guard let s = documento.selection(from: ancla.pagina, at: ancla.punto, to: pagina, at: p) else { return }
+        switch modoSeleccion {
+        case 2:   // de palabra en palabra
+            if let w = ancla.pagina.selectionForWord(at: ancla.punto) { s.add(w) }
+            if let w = pagina.selectionForWord(at: p) { s.add(w) }
+        case 3:   // de línea en línea
+            s.extendForLineBoundaries()
+        default: break
+        }
+        ponerSeleccion(s)
+    }
+
+    private func ponerSeleccion(_ s: PDFSelection?) {
+        guard let s = s, !(s.string ?? "").isEmpty else {
+            vista.pdf.clearSelection()
+            return
+        }
+        s.color = NSColor.selectedTextBackgroundColor
+        vista.pdf.setCurrentSelection(s, animate: false)
     }
 
     /// ¿Hay texto donde se hace clic? Primero, el carácter que haya en el punto o a 4 puntos (vale con cualquier tamaño de letra);
@@ -2995,7 +3138,7 @@ final class MesaMac: NSObject {
         let texto = pagina.selection(for: r)?.string ?? ""
         zonaElegida = (k, r)
         pintarZonas()
-        RegistroMesa.anotar("recuadro doc=\(n) pág=\(k) \(Int(r.width))×\(Int(r.height))")
+        RegistroMesa.anotar("recuadro doc=\(n) pág=\(k) " + String(format: "%.0f×%.0f", Double(r.width), Double(r.height)))
         avisar(["tipo": "seleccion", "doc": n, "texto": String(texto.prefix(20000)), "lineas": [MesaMac.caja(r, pagina: k)],
                 "zona": true, "ancla": MesaMac.caja(r, pagina: k), "pantalla": pantalla(k, r) ?? [:]])
     }
@@ -3438,6 +3581,7 @@ final class MesaMac: NSObject {
     static func imagen(de pagina: PDFPage, _ zona: NSRect) -> (datos: Data, ancho: Int, alto: Int)? {
         let escala: CGFloat = 3
         let z = zona.applying(pagina.transform(for: .cropBox))   // como la dibuja draw(with:to:): girada y desde el origen de la caja
+        guard z.width.isFinite, z.height.isFinite, z.width < 100_000, z.height < 100_000 else { return nil }
         let ancho = Int((z.width * escala).rounded()), alto = Int((z.height * escala).rounded())
         guard ancho > 0, alto > 0, ancho * alto <= 40_000_000, let espacio = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: ancho, height: alto, bitsPerComponent: 8, bytesPerRow: 0, space: espacio,
@@ -3708,6 +3852,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     var puente: Puente!
 
     func applicationDidFinishLaunching(_ aviso: Notification) {
+        Fallos.vigilar()
         let configuracion = WKWebViewConfiguration()
         esquema = Esquema(raiz: Delegado.carpetaTCEE())
         configuracion.setURLSchemeHandler(esquema, forURLScheme: "tcee")

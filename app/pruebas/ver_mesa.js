@@ -322,6 +322,14 @@ const errores = [], fallos = [];
     mk = await ultimo(p, 'mesaMarcar');
     comprobar(mk.marca.id === 'acrobat-1' && mk.marca.tipo === 'resaltado' && mk.marca.color === '#56CCF2' && mk.marca.comentario === 'Muy importante',
       'cambiar el color de una marca de Acrobat conserva su comentario');
+    await pulsar('acrobat-1', { doble: true });
+    await p.waitForSelector('.mesa-dlg[data-modo="comentario"]');
+    comprobar((await p.inputValue('.mesa-dlg textarea')) === 'Muy importante', 'doble clic en un resaltado: su comentario (0.12)');
+    comprobar(await p.evaluate(() => { const t = document.querySelector('.mesa-dlg textarea'); return t.spellcheck === false && t.getAttribute('autocorrect') === 'off'; }),
+      'sin el corrector del Mac en la ventanita (cambiaba palabras)');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.mesa-dlg', { state: 'detached' });
+    await espera(p);
     await pulsar('tinta-1');
     await menu('borrar');
     await espera(p);
@@ -356,6 +364,7 @@ const errores = [], fallos = [];
     comprobar(mk.marca.tipo === 'texto' && mk.marca.texto === 'Ojo: fecha' && mk.marca.tamano === 14 && l0.pagina === 4 && l0.x === 400 && l0.y === 700,
       `al terminar, el texto va al PDF donde se hizo clic, con su tamaño: ${JSON.stringify(mk.marca)}`);
     comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'y el documento vuelve encima');
+    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'y la herramienta Texto vuelve a Seleccionar, como en Acrobat (0.12)');
     const idTexto = mk.marca.id;
     const marcadosAntes = (await ops(p, 'mesaMarcar')).length;
     // como en una pizarra (0.11): un clic lo elige (su menú, con Editar); el doble clic o ↩ escriben en él
@@ -381,6 +390,7 @@ const errores = [], fallos = [];
     await p.keyboard.press('Escape');
     await p.waitForSelector('.mesa-escribir', { state: 'detached' });
     await espera(p);
+    await paleta('texto');
     await paleta('texto');   // pulsar otra vez la herramienta la suelta
     await espera(p);
     comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'la herramienta elegida, pulsada otra vez, vuelve a Seleccionar');
@@ -396,6 +406,7 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     mk = await ultimo(p, 'mesaMarcar');
     comprobar(mk.marca.tipo === 'nota' && mk.marca.comentario === 'Ver la tabla 3', 'la nota, con su texto');
+    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'y Comentario vuelve a Seleccionar (0.12)');
     // arrastrar la nota y ensanchar el texto en el documento (como en una pizarra): la envoltura cuenta su sitio nuevo
     const idNota = mk.marca.id;
     await espera(p);   // que la nota ya esté dibujada (su respuesta trae su sitio)
@@ -435,8 +446,12 @@ const errores = [], fallos = [];
     await espera(p);
     const rc = await ultimo(p, 'mesaRecortar');
     comprobar(rc && rc.pagina === 5 && rc.x === 100 && rc.ancho === 200 && /Recorte copiado como imagen/.test(await p.textContent('.mesa-estado')), 'Recortar copia la zona como imagen');
+    await paleta('recortar');
+    await espera(p);
     await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'recortado', doc: 1, ok: true }));
-    comprobar(/Recorte copiado/.test(await p.textContent('.mesa-estado')), 'con la herramienta Recortar, lo cuenta la envoltura');
+    await espera(p);
+    comprobar(/Recorte copiado/.test(await p.textContent('.mesa-estado')) && (await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar',
+      'con la herramienta Recortar, lo cuenta la envoltura y la herramienta vuelve a Seleccionar (0.12)');
 
     // la paleta: el resaltador con su submenú (modo y color)
     const menusAntes = (await ops(p, 'mesaMenu')).filter((x) => x.mostrar).length;
@@ -444,12 +459,12 @@ const errores = [], fallos = [];
     await espera(p);
     hh = await ultimo(p, 'mesaHerramienta');
     comprobar(hh.herramienta === 'resaltador' && hh.modo === 'tachar' && hh.color === 'azul', 'en la paleta, el submenú del resaltador elige Tachar en azul');
-    comprobar(/se tacha en azul/.test(await p.textContent('.mesa-estado')), 'y lo dice');
+    comprobar(/se tacha en rojo/.test(await p.textContent('.mesa-estado')), 'y lo dice: tachar es siempre rojo (0.12)');
     await sel('Con el resaltador');
     await espera(p);
     mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk.marca.tipo === 'tachado' && mk.marca.color === '#1971C2' && (await ops(p, 'mesaMenu')).filter((x) => x.mostrar).length === menusAntes,
-      'con el resaltador puesto, lo seleccionado se tacha sin menú');
+    comprobar(mk.marca.tipo === 'tachado' && mk.marca.color === '#E03131' && (await ops(p, 'mesaMenu')).filter((x) => x.mostrar).length === menusAntes,
+      `con el resaltador puesto, lo seleccionado se tacha (en rojo) sin menú: ${mk.marca.color}`);
     await libre();
     await p.keyboard.press('Escape');
     await espera(p);
@@ -463,6 +478,7 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     await espera(p);
     comprobar((await p.evaluate(() => window.Bandeja.lista().length)) === 1, 'Cancelar un mensaje nuevo no deja nada en la bandeja');
+    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'y Agente vuelve a Seleccionar (0.12)');
     await paleta('seleccionar');
     if (esquema === 'light') await p.screenshot({ path: path.join(salida, `marcas-${esquema}.png`) });
 

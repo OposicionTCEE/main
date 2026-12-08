@@ -360,7 +360,9 @@ window.PantallaMesa = (() => {
   const AYUDAS = {
     seleccionar: () => '',
     comentario: () => 'Comentario: selecciona texto para comentarlo o haz clic donde quieras dejar una nota (Esc la suelta).',
-    resaltador: () => `Resaltador: lo que selecciones se ${VERBO[modo]} en ${colorPincel} (1, 2 y 3 cambian el color; Esc lo suelta).`,
+    resaltador: () => (modo === 'tachar'
+      ? 'Resaltador: lo que selecciones se tacha en rojo (Esc lo suelta).'
+      : `Resaltador: lo que selecciones se ${VERBO[modo]} en ${colorPincel} (1, 2 y 3 cambian el color; Esc lo suelta).`),
     texto: () => 'Texto: haz clic donde quieras escribir en la página (Esc lo suelta).',
     recortar: () => 'Recortar: arrastra un recuadro y se copia como imagen, para pegarla donde quieras (Esc lo suelta).',
     agente: () => 'Agente: selecciona algo y escribe lo que quieras que sepa o haga un agente; queda en la bandeja (Esc lo suelta).',
@@ -381,6 +383,7 @@ window.PantallaMesa = (() => {
   function hexDe(m) {
     if (m.tipo === 'texto') return esHex(m.color) ? m.color : TINTA;
     if (m.tipo === 'mensaje') return COLORES.magenta;
+    if (m.tipo === 'tachado') return RAYAS.rojo;   // tachar es siempre rojo; el color elegido, para resaltar y subrayar (0.12, el usuario)
     const tabla = m.tipo === 'subrayado' || m.tipo === 'tachado' ? RAYAS : COLORES;
     return tabla[m.color] || (esHex(m.color) ? m.color : tabla.amarillo);
   }
@@ -595,6 +598,7 @@ window.PantallaMesa = (() => {
       if (vistaActual() === 'marcas') pintar();
       return;
     }
+    if (e.doble) { abrirMarca(d, m); return; }   // doble clic en un resaltado, un subrayado, un tachado o un mensaje: su comentario (0.12)
     if (herramienta === 'comentario' && m.tipo !== 'mensaje') { cerrarMenu(); abrirDialogo('comentario', d, m); return; }
     if (m.tipo === 'mensaje' && herramienta === 'agente') { cerrarMenu(); abrirDialogo('mensaje', d, m); return; }
     if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : 'Comentario'}: ${corta(m.comentario, 160)}`);
@@ -654,6 +658,14 @@ window.PantallaMesa = (() => {
       if (PINCEL.includes(e.color)) colorPincel = e.color;
       herramienta = 'resaltador';
     } else herramienta = herramienta === b && b !== 'seleccionar' ? 'seleccionar' : b;
+    ponerHerramienta();
+  }
+  /** Las herramientas de un solo uso (Comentario, Texto, Recortar y Agente) vuelven a Seleccionar en cuanto se usan, como en
+   *  Acrobat; el Resaltador se queda puesto (0.12, el usuario: «Cuando realizo el recorte, debería cambiar de nuevo al cursor…
+   *  Al igual que con el resto, salvo con subrayador») */
+  function trasUsar(h) {
+    if (herramienta !== h || h === 'resaltador' || h === 'seleccionar') return;
+    herramienta = 'seleccionar';
     ponerHerramienta();
   }
   function ponerHerramienta() {
@@ -723,7 +735,7 @@ window.PantallaMesa = (() => {
         <span class="mesa-escribir-tam" aria-live="polite"></span>
         <button type="button" data-esc="borrar" title="Borrar el texto" aria-label="Borrar el texto">${PAPELERA}</button>
       </div>
-      <textarea class="mesa-escribir-texto" rows="1" placeholder="Introduce el texto aquí" aria-label="Texto en la página" spellcheck="true"></textarea>`;
+      <textarea class="mesa-escribir-texto" rows="1" placeholder="Introduce el texto aquí" aria-label="Texto en la página" spellcheck="false" autocorrect="off"></textarea>`;
     document.body.appendChild(el);
     const g = { d, m, lugar: { ...lugar }, escala, tamano: (m && m.tamano) || guardado().leer('mesaTamTexto', 12), ancho: (m && m.ancho) || 0,
       el, inicio: { ...pantalla }, movido: false };
@@ -819,6 +831,7 @@ window.PantallaMesa = (() => {
   async function terminarTexto() {
     const g = cerrarEditorTexto();
     if (!g) return;
+    trasUsar('texto');
     const texto = g.el.querySelector('textarea').value.replace(/\s+$/, '');
     const { d } = g;
     let m = g.m;
@@ -842,6 +855,7 @@ window.PantallaMesa = (() => {
   async function borrarTexto() {
     const g = cerrarEditorTexto();
     if (!g) return;
+    trasUsar('texto');
     if (g.m) await borrar(g.d, g.m);
   }
 
@@ -862,11 +876,11 @@ window.PantallaMesa = (() => {
     const quitar = nueva ? '' : modoDlg === 'mensaje' ? 'Borrar el mensaje' : esNota ? 'Borrar la nota' : m.comentario ? 'Quitar el comentario' : '';
     el.innerHTML = `<section class="mesa-dlg" role="dialog" aria-modal="true" aria-labelledby="mesa-dlg-titulo" data-modo="${modoDlg}">
       <h2 id="mesa-dlg-titulo">${titulo}</h2>${cita}
-      <textarea rows="4" placeholder="${esc(PISTAS[modoDlg])}" aria-label="${esc(PISTAS[modoDlg])}">${esc(m.comentario || '')}</textarea>
+      <textarea rows="4" placeholder="${esc(PISTAS[modoDlg])}" aria-label="${esc(PISTAS[modoDlg])}" spellcheck="false" autocorrect="off">${esc(m.comentario || '')}</textarea>
       ${modoDlg === 'mensaje' ? `<div class="mesa-dlg-tema">
         <p class="mesa-dlg-rotulo" id="mesa-dlg-rotulo">Vincúlalo a temas o a otros documentos (si quieres)</p>
         <div class="mesa-dlg-chips" role="group" aria-labelledby="mesa-dlg-rotulo"></div>
-        <input type="search" class="mesa-dlg-buscar" placeholder="Otro tema: número o palabras del título" aria-label="Buscar otro tema">
+        <input type="search" class="mesa-dlg-buscar" placeholder="Otro tema: número o palabras del título" aria-label="Buscar otro tema" spellcheck="false" autocorrect="off">
         <ul class="mesa-dlg-lista" role="listbox" aria-label="Temas" hidden></ul>
       </div>
       <p class="mesa-dlg-nota">No se ejecuta nada: queda en la bandeja hasta que se lo des a un agente, desde su panel.</p>` : ''}
@@ -893,6 +907,8 @@ window.PantallaMesa = (() => {
     if (!dialogo) return;
     dialogo.el.remove();
     dialogo = null;
+    trasUsar('comentario');   // la nota o el comentario ya están: la herramienta vuelve a Seleccionar
+    trasUsar('agente');
     if (document.activeElement && document.activeElement !== document.body && !document.activeElement.isConnected) document.body.focus();
   }
 
@@ -1435,6 +1451,7 @@ window.PantallaMesa = (() => {
       if (m.tipo === 'texto' && (m.enPDF || e.ancho)) dibujar(d, m).then(pintar); else pintar();
       decir(m.tipo === 'nota' ? 'Nota movida.' : e.ancho ? 'Cuadro de texto ensanchado.' : 'Cuadro de texto movido.');
     } else if (e.tipo === 'recortado') {
+      trasUsar('recortar');
       seleccion = null;
       decir(e.ok ? 'Recorte copiado como imagen: pégalo en GoodNotes o donde quieras.' : 'No he podido recortar esa zona.');
     }

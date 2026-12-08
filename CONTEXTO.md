@@ -298,8 +298,17 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   `mesa_guardar.py` mueve también las notas que ya traía el PDF); **el cursor como en Acrobat** (la I sobre el texto…); menos
   estático (botones que se iluminan, el menú y la tarjeta que aparecen y se van, el panel que se desliza, los colores de la app);
   sin el parpadeo del documento al abrir una ventanita («¿por qué se recarga el PDF?»: durante un fotograma la página, aún opaca,
-  lo tapaba) y con la tarjeta del recorte que ya no tapa la paleta. Pendiente: que el usuario instale la 0.11 y compruebe lo de
-  «Por comprobar (0.11)» de §21. Siguiente fase: cuadernos y pantalla partida.
+  lo tapaba) y con la tarjeta del recorte que ya no tapa la paleta. El usuario la probó (8/12/2026, dos vídeos): compila y funciona
+  lo pedido; ya no parpadea. Pidió lo de la 0.12.
+  **0.12 (8/12/2026, de prueba, `APP.md` §21)**: la selección de texto la hace la Mesa (PDFKit ya no ve los clics: el Mac
+  reconocía teléfonos y correos en las facturas, los enmarcaba, no dejaba subrayarlos y abría Teléfono o Mail; el usuario: «No
+  quiero que se reconozca eso»); solo se siguen los enlaces a páginas, webs y ficheros; las herramientas de un solo uso vuelven a
+  Seleccionar (salvo el Resaltador); tachar, siempre en rojo; doble clic en una marca, su comentario; con Texto, pulsar un cuadro
+  de texto es escribir en él; miniaturas de una en una sobre blanco; sin el corrector del Mac al escribir; fallos de la app en
+  `~/.tcee/fallos.log`. **Pendiente**: la 0.11 se cerró sola una vez (8/12/2026, 17:06, escribiendo una nota con las miniaturas
+  abiertas); su informe está en `~/Library/Logs/DiagnosticReports`, que Claude solo puede leer si el usuario le da acceso. Propuesto
+  al usuario, sin hacer: un clic abre una nota o un cuadro de texto y arrastrar los mueve (en vez de clic = elegir). Que el usuario
+  instale la 0.12 y compruebe lo de «Por comprobar (0.12)» de §21. Siguiente fase: cuadernos y pantalla partida.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

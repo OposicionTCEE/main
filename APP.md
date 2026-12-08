@@ -1051,11 +1051,11 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.11, 8/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.12, 8/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
-0.10 y en la 0.11 con los comentarios del usuario): las marcas. Los cuadernos y la pantalla partida (fase 3) y la app del iPad (fase 4) vienen
+0.10, la 0.11 y la 0.12 con los comentarios del usuario): las marcas. Los cuadernos y la pantalla partida (fase 3) y la app del iPad (fase 4) vienen
 después.
 
 - **Qué hace.** *Abrir…* (⌘O) usa el panel de abrir del Mac (solo PDF, varios a la vez); un PDF soltado desde el Finder sobre el
@@ -1066,7 +1066,8 @@ después.
   una pestaña y soltarlo en el borde izquierdo o derecho dividirá la Mesa, en nativo, marcando la zona donde caerá (respuesta al
   usuario del 8/12/2026). Sin documento delante (ninguna pestaña o una vacía) no sale la barra. **Las tres rayas**, a la izquierda
   de las pestañas, abren y cierran el **panel de la izquierda** (0.11): fijo junto al documento, que se estrecha, y deslizándose.
-  En lo alto, sus pestañas, siempre las mismas: Índice (los marcadores del PDF; solo si los tiene), Miniaturas (nativas), Marcas y
+  En lo alto, sus pestañas, siempre las mismas: Índice (los marcadores del PDF; solo si los tiene), Miniaturas (nativas; desde la 0.12, una por fila y sobre el blanco del panel, como las otras vistas: el usuario, «solo una por
+  fila, como un continuo scroll»), Marcas y
   Mensajes (para agentes), con su número. Cada documento recuerda si lo tenía abierto y en qué pestaña. El usuario (8/12/2026):
   «quiero que las vistas disponibles queden fijas» y «tiene poco sentido ofrecer la vista del Índice si no hay índice»; en la 0.10
   era un menú que se desplegaba encima del documento. «pág. N de M» para ir a una página; ⌘P lleva al buscador (↩
@@ -1078,12 +1079,16 @@ después.
     sombra, con su **asa** arriba para moverla (también se arrastra por el fondo; recuerda dónde se dejó). **Seleccionar** (la de
     siempre), **Comentario**, **Resaltador**, **Texto**, **Recortar** y **Agente**. La elegida va con el fondo del color de acento
     del Mac; pulsarla otra vez o Esc vuelven a Seleccionar, salvo el Resaltador, que pulsado otra vez despliega su menú (0.11, como
-    en Acrobat). Los botones se iluminan al pasar el ratón y se hunden al pulsarlos; mientras se arrastra, la paleta se levanta (más
+    en Acrobat). **Las de un solo uso vuelven a Seleccionar en cuanto se usan** (0.12, como en Acrobat; el usuario: «Cuando realizo
+    el recorte, debería cambiar de nuevo al cursor… Al igual que con el resto, salvo con subrayador»): Comentario (al cerrar la
+    ventanita de la nota o del comentario), Texto (al terminar el cuadro), Recortar (al copiar) y Agente (al cerrar el mensaje); el
+    Resaltador se queda puesto. Los botones se iluminan al pasar el ratón y se hunden al pulsarlos; mientras se arrastra, la paleta se levanta (más
     sombra) y no sale del documento (0.11). El Resaltador lleva debajo una rayita de su color y, en la esquina, un
     triángulo (o el botón derecho) que despliega su menú: arriba, los tres colores (amarillo `#F2C94C`, verde `#6FCF97`, azul
     `#56CCF2`); debajo, **Resaltar, Subrayar o Tachar** (el usuario: «Para seleccionar los colores, se hace al desplegar el menú del
-    icono subrayador. Más sencillo»). Subrayar y tachar dibujan una raya del mismo color, más oscura para que se vea (`#D4A106`,
-    `#2B8A3E`, `#1971C2`). 1, 2 y 3 eligen el color. Con una herramienta puesta, lo que se seleccione se marca sin menú; con algo ya
+    icono subrayador. Más sencillo»). Subrayar dibuja una raya del mismo color, más oscura para que se vea (`#D4A106`, `#2B8A3E`,
+    `#1971C2`); **tachar es siempre rojo** (`#E03131`; 0.12, el usuario: «Debería tacharse en rojo (el color afecta únicamente al
+    subrayado)»), y la rayita del Resaltador se pone roja con Tachar. 1, 2 y 3 eligen el color. Con una herramienta puesta, lo que se seleccione se marca sin menú; con algo ya
     seleccionado, elegir el Resaltador, Comentario o Agente se le aplica (como en Acrobat);
   - el **menú** que sale junto a lo seleccionado, con el mismo aspecto que la paleta (0.10): el Resaltador (resalta con su modo y su
     color; su triángulo, el mismo submenú), Comentario y Agente; Copiar (con la cita: «texto» (AUTORES, año, p. N), del nombre
@@ -1170,11 +1175,24 @@ después.
   al irse (`TarjetaMesa.aparecer` y `desaparecer`, 0,12–0,16 s); el panel de la izquierda se desliza (180 ms) y las ventanitas de
   la página aparecen con un leve movimiento. Con *Reducir movimiento* del Mac (Accesibilidad), nada se mueve.
 - **El ratón sobre el documento** (`MesaMac.raton`, un monitor de eventos de la ventana, antes de que lleguen a PDFKit), según la
-  herramienta: Seleccionar, sobre el texto selecciona PDFKit (al soltar se cuenta lo seleccionado o, si fue un clic, la marca de
-  debajo); con ⌥, un recuadro. Resaltador y Agente: igual, y fuera del texto, un recuadro. Comentario: sobre el texto, selecciona;
-  fuera, un clic pone una nota. Texto: un clic pide escribir ahí. Recortar: siempre un recuadro. Un cuadro de texto o una nota se
-  pulsan y se arrastran con cualquier herramienta. La paleta, el menú, la tarjeta, las barras de desplazamiento y los enlaces (con
-  Seleccionar) siguen su camino. El menú y los recuadros siguen a su sitio al desplazarse y al cambiar el zoom.
+  herramienta: Seleccionar, sobre el texto selecciona (al soltar se cuenta lo seleccionado o, si fue un clic, la marca de debajo);
+  con ⌥, un recuadro. Resaltador y Agente: igual, y fuera del texto, un recuadro. Comentario: sobre el texto, selecciona; fuera, un
+  clic pone una nota. Texto: un clic pide escribir ahí y, sobre un cuadro de texto, escribe en él (0.12, como en Acrobat: el usuario
+  lo pulsaba para escribir y se movía, «se ha trasladado porque sí»). Recortar: siempre un recuadro. Un cuadro de texto o una nota
+  se pulsan y se arrastran con cualquier otra herramienta. **Doble clic** en un resaltado, un subrayado, un tachado o un mensaje: su
+  comentario (0.12, el usuario). La paleta, el menú, la tarjeta, las barras de desplazamiento y los enlaces (con Seleccionar) siguen
+  su camino. El menú y los recuadros siguen a su sitio al desplazarse y al cambiar el zoom.
+- **La selección de texto la hace la Mesa, no PDFKit** (0.12): si PDFKit recibe el clic, el Mac «reconoce» teléfonos, correos,
+  direcciones y números que parecen teléfonos (sus *detectores de datos*), los enmarca (el «recuadro invisible» que vio el usuario
+  en una celda de una factura), no deja seleccionar parte de ellos y, al pulsarlos, abre la app Teléfono o Mail (el usuario: «No
+  quiero que se reconozca eso, como tampoco mail, ni nada de eso»). Ahora un clic empieza la selección, arrastrar la alarga (y
+  desplaza el documento si se sale), el doble clic elige la palabra, el triple la línea y ⇧ y clic alarga
+  (`MesaMac.empezarSeleccion` y `seleccionarHasta`, con `PDFDocument.selection(from:at:to:at:)`). Los enlaces solo se siguen si
+  llevan a otra página, a una web o a un fichero: los de teléfono, correo o mensajes, que el Mac además crea solo al reconocer el
+  texto, no (`hayEnlace`, `enlaceSeSigue` y, por si acaso, el delegado de PDFKit, `pdfViewWillClick`). Si el Mac aún tiene la
+  propiedad `enableDataDetectors` de PDFKit (en desuso desde macOS 15), se apaga. PDFKit tampoco recibe el movimiento del ratón
+  sobre el documento: el primero que entra se le da solo a la página (`web.mouseMoved`). Lo que queda: el clic derecho y el clic
+  fuerte del trackpad siguen siendo de PDFKit.
 - **El cursor** (0.11; el usuario: «debería cambiar el estilo cuando se pasa por encima del texto… Como Adobe»): la I sobre el
   texto, la mano sobre los enlaces (con Seleccionar), la mano abierta sobre una nota o un cuadro de texto y la doble flecha en el asa
   de su ancho, la cruz con Recortar y, fuera del texto, con el Resaltador y el Agente, la I con Texto, un bocadillo con Comentario
@@ -1187,7 +1205,13 @@ después.
 - **Registro** (0.10): cada documento que se abre (con sus páginas, si tiene texto y sus marcas), cada clic sobre el documento (la
   herramienta, la página, el punto, si había texto, la marca de debajo), lo seleccionado, los recuadros, los recortes y los cambios
   del marco quedan en `~/.tcee/mesa.log` (`RegistroMesa`; se recorta solo pasados 400 KB). Solo en el Mac; Claude lo lee por el
-  puente cuando el usuario lo pide (para el «solo funciona en el primer documento», que el 8/12 ya no se repitió).
+  puente cuando el usuario lo pide (para el «solo funciona en el primer documento», que el 8/12 ya no se repitió). **Fallos**
+  (0.12): si la app se cae, lo que dice Swift al caerse (stderr, «Fatal error: …») y la pila de llamadas quedan en
+  `~/.tcee/fallos.log` (`Fallos.vigilar`, al abrir la app; se recorta pasados 200 KB). El 8/12/2026 la 0.11 se cerró sola una vez,
+  mientras el usuario escribía una nota; su informe del Mac está en `~/Library/Logs/DiagnosticReports`, que Claude solo lee si el
+  usuario le da acceso a esa carpeta.
+- **Sin el corrector del Mac** al escribir en la Mesa (0.12): las ventanitas y el texto que se escribe en la página llevan
+  `spellcheck="false"` y `autocorrect="off"` (cambiaba palabras: «continuo scroll» por «continued scrolled»).
 - **El teclado se queda en la página** (los atajos de toda la app siguen valiendo): `PDFMesa` no acepta el foco y, tras un clic en el
   PDF, la envoltura se lo devuelve a la página; la página manda a la envoltura las flechas, ⌘C y el zoom, y atiende 1, 2, 3, Esc y ⌫.
   Las herramientas y los paneles también son órdenes (Ajustes › General › Atajos de teclado), sin tecla de fábrica.
@@ -1218,7 +1242,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.11.0): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.12.0): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
@@ -1230,7 +1254,9 @@ después.
   (sitio, letra según el zoom, A+, terminar con un clic fuera, reabrirlo), la nota de Comentario, copiar con la cita, recortar un
   recuadro, mover una nota y ensanchar un cuadro de texto (`marcaMovida`; ⌘S lleva la nota a su sitio nuevo), que un clic en un
   cuadro de texto o una nota los elige (su menú) y el doble clic o ↩ los abren, que la página ya es transparente cuando el documento
-  pasa por debajo (y sigue siéndolo hasta que vuelve encima), la paleta, Esc, ⌘S de prueba y con el guardado activado (`TCEE_PRUEBA_GUARDA`), y cerrar con cambios; claro y oscuro.
+  pasa por debajo (y sigue siéndolo hasta que vuelve encima), el doble clic en un resaltado (su comentario), sin corrector en las
+  ventanitas, las herramientas de un solo uso que vuelven a Seleccionar (Texto, Comentario, Recortar y Agente), tachar en rojo, la
+  paleta, Esc, ⌘S de prueba y con el guardado activado (`TCEE_PRUEBA_GUARDA`), y cerrar con cambios; claro y oscuro.
 - **Comprobado por el usuario**: 0.8, la vista cae justo en el hueco; 0.8.1, «todo parece funcionar correctamente»; 0.9 (8/12/2026):
   compila, el menú sale junto a lo seleccionado, el recuadro sobre una figura funciona, los colores de los subrayados se ven bien,
   Recortar se pega bien en GoodNotes y un PDF con anotaciones de Acrobat se lee bien. Marcar en un segundo documento falló una vez y
@@ -1238,9 +1264,12 @@ después.
   0.10 (8/12/2026): «se mueve la paleta, escribo texto, el recorte funciona y el mensaje se deja»; pidió lo de la 0.11 (el Resaltador
   pulsado otra vez, el panel fijo, mover notas y textos, el cursor y menos estático) y, en su vídeo, preguntó por qué «se recarga»
   el PDF (el fotograma sin documento) y enseñó la tarjeta del recorte tapando la paleta.
-  **Por comprobar (0.11)**: que compila; el cursor (la I sobre el texto y los demás); arrastrar notas y cuadros de texto y ensanchar
-  estos, y que ⌘S de prueba los lleva a su sitio; el Resaltador pulsado otra vez; el panel de la izquierda (se desliza, pestañas
-  fijas, sin Índice si el PDF no lo trae, miniaturas en su sitio); los botones que se iluminan y el menú y la tarjeta que aparecen y
-  se van con suavidad; que ningún botón se queda iluminado al pasar de la paleta al documento; que el documento ya no parpadea al
-  abrir una ventanita; un clic que elige y el doble clic que abre (notas y cuadros de texto) y su contorno al pasar por encima; la
-  tarjeta del recorte junto a la paleta, sin taparla.
+  0.11 (8/12/2026, dos vídeos): compila; la I sobre el texto; arrastrar notas y cuadros de texto, ensancharlos y escribir con doble
+  clic; el panel que se desliza; ningún botón se queda iluminado; el documento ya no parpadea (en sus vídeos, ningún fotograma sin
+  documento en diez minutos; antes, seis en tres). Pidió lo de la 0.12 y la app se cerró sola una vez (ver **Fallos**). El PDF de
+  Amazon que «no detecta el texto» es una imagen (lo hizo jsPDF, sin texto): la Mesa ya lo decía; para seleccionar en esos PDF haría
+  falta reconocer el texto (OCR con Vision, como Vista Previa), más adelante.
+  **Por comprobar (0.12)**: que compila; seleccionar texto (arrastrar, doble y triple clic, ⇧ y clic, y que se vea en azul) ahora que
+  lo hace la Mesa; que ya no salen los recuadros de teléfonos ni se abre Teléfono o Mail; las miniaturas, una por fila y sobre
+  blanco; tachar en rojo; el doble clic en un resaltado; las herramientas que vuelven a Seleccionar; Texto sobre un cuadro de texto
+  (escribe, no lo mueve); sin el corrector; y, si la app se vuelve a caer, `~/.tcee/fallos.log`.
