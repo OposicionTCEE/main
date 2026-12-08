@@ -15,11 +15,13 @@ window.PantallaMesa = (() => {
   const nativo = () => !!(window.Nativo && window.Nativo.disponible());
   const LUPA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ASPA = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const MAS = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const FLECHA = (d) => `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   let raiz = null;          // <main> mientras la Mesa está a la vista
-  let docs = [];            // abiertos: {id, ruta, titulo, paginas, pagina, indice: [{titulo, pagina, nivel}]}
-  let activo = null;        // id del documento a la vista
+  let docs = [];            // pestañas: documentos {id, ruta, titulo, paginas, pagina, indice: [{titulo, pagina, nivel}]} o vacías {id, vacia}
+  let activo = null;        // id de la pestaña a la vista
+  let vacias = 0;           // las pestañas vacías llevan ids negativos (los documentos, el número que les da la envoltura)
   let panel = null;         // 'indice' | 'miniaturas' | null: lo que va a la izquierda del documento
   let leidos = false;       // preferencias y documentos de la última vez, ya leídos
   let abriendo = 0;         // documentos que se están abriendo (los de iCloud pueden tardar en bajar)
@@ -29,7 +31,9 @@ window.PantallaMesa = (() => {
   let pendiente = 0;        // requestAnimationFrame del marco
   let observadores = [];
 
-  const doc = () => docs.find((d) => d.id === activo) || null;
+  const pestana = () => docs.find((d) => d.id === activo) || null;
+  /** El documento a la vista (null si la pestaña está vacía o no hay ninguna) */
+  const doc = () => { const t = pestana(); return t && !t.vacia ? t : null; };
   /** El código del tema si el documento es su PDF compilado (temario/…/3.B.15/.build/main.pdf): la pestaña dice «Tema 3.B.15» */
   const temaDe = (datos) => { const m = /(?:^|\/)([34]\.[AB]\.\d+)\/\.build\/main\.pdf$/.exec(datos || ''); return m ? m[1] : null; };
 
@@ -39,9 +43,9 @@ window.PantallaMesa = (() => {
     try { return await window.Nativo.pedir(op, datos, espera); } catch (e) { decir(e.message || String(e)); return null; }
   }
 
-  /** ¿Hay algo encima de la Mesa? (la vista nativa iría por encima de ello: se oculta mientras tanto) */
+  /** ¿Hay algo de la página encima de la Mesa (Ajustes, la hoja de atajos, un diálogo, el carrusel de ⌃Tab)? Entonces la vista
+   *  nativa pasa por debajo de la página, que deja el hueco transparente: el documento se sigue viendo detrás (0.8.1) */
   function tapada() {
-    if (!raiz || !raiz.isConnected) return true;
     if (window.App && window.App.carruselAbierto && window.App.carruselAbierto()) return true;
     return !!(window.Comandos && window.Comandos.capaEncima && window.Comandos.capaEncima());
   }
@@ -51,10 +55,12 @@ window.PantallaMesa = (() => {
     pendiente = 0;
     const h = raiz && raiz.querySelector('.mesa-hueco');
     const r = h ? h.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
-    const activa = !!raiz && raiz.isConnected && !tapada();
+    const activa = !!raiz && raiz.isConnected;
+    const debajo = activa && tapada();
+    document.body.classList.toggle('mesa-debajo', debajo);
     const datos = {
       x: Math.round(r.left), y: Math.round(r.top), ancho: Math.round(r.width), alto: Math.round(r.height),
-      visible: activa && !!doc() && r.width > 0 && r.height > 0, activa, miniaturas: panel === 'miniaturas',
+      visible: activa && !!doc() && r.width > 0 && r.height > 0, activa, debajo, miniaturas: panel === 'miniaturas',
     };
     const clave = JSON.stringify(datos);
     if (clave === ultimoMarco) return;
@@ -98,7 +104,9 @@ window.PantallaMesa = (() => {
     if (!r) { pintar(); return null; }
     const t = temaDe(donde.datos);
     const d = { id: r.doc, ruta: r.ruta, datos: donde.datos || null, titulo: t ? `Tema ${t}` : r.titulo, paginas: r.paginas, pagina: 1, indice: r.indice || [] };
-    docs.push(d);
+    // con una pestaña vacía a la vista, el documento va en ella; si no, en otra nueva
+    const k = docs.findIndex((x) => x.id === activo && x.vacia);
+    if (k >= 0) docs.splice(k, 1, d); else docs.push(d);
     activo = d.id;   // la envoltura lo pone a la vista al abrirlo
     decir('');
     recordarAbiertos();
@@ -108,11 +116,13 @@ window.PantallaMesa = (() => {
 
   async function mostrarDoc(id) {
     if (id === activo) return;
-    const r = await pedir('mesaMostrar', { doc: id });
-    if (!r) return;
+    const t = docs.find((x) => x.id === id);
+    if (!t) return;
+    const r = await pedir('mesaMostrar', { doc: t.vacia ? 0 : id });   // 0: nada (pestaña vacía)
+    if (!r && !t.vacia) return;
     activo = id;
     const d = doc();
-    if (d && r.pagina) d.pagina = r.pagina;
+    if (d && r && r.pagina) d.pagina = r.pagina;
     limpiarBusqueda(false);
     recordarAbiertos();
     pintar();
@@ -121,7 +131,7 @@ window.PantallaMesa = (() => {
   async function cerrar(id) {
     const k = docs.findIndex((d) => d.id === id);
     if (k < 0) return;
-    await pedir('mesaCerrar', { doc: id });
+    if (!docs[k].vacia) await pedir('mesaCerrar', { doc: id });
     docs.splice(k, 1);
     if (activo === id) {
       activo = null;
@@ -133,6 +143,17 @@ window.PantallaMesa = (() => {
     pintar();
   }
   async function mostrarDocForzado(id) { activo = null; await mostrarDoc(id); }
+
+  /** + (⌘T): una pestaña vacía, donde abrir o soltar otro documento (si ya hay una vacía, va a ella) */
+  async function nueva() {
+    const hay = docs.find((d) => d.vacia);
+    if (hay) { if (hay.id !== activo) await mostrarDoc(hay.id); else pintar(); return; }
+    const t = { id: -(++vacias), vacia: true, titulo: 'Nueva pestaña' };
+    docs.push(t);
+    await mostrarDoc(t.id);
+    limpiarBusqueda(false);
+    pintar();
+  }
 
   async function elegir() {
     const r = await pedir('mesaElegir', {}, 600000);
@@ -204,8 +225,7 @@ window.PantallaMesa = (() => {
 
   function decir(t) {
     aviso = t || '';
-    const e = raiz && raiz.querySelector('.mesa-estado');
-    if (e) e.textContent = aviso;
+    if (raiz) for (const e of raiz.querySelectorAll('.mesa-estado, .mesa-aviso')) e.textContent = aviso;
   }
 
   // ---------------------------------------------------------------- pintar
@@ -215,32 +235,33 @@ window.PantallaMesa = (() => {
     const conDoc = !!d;
     const a = document.activeElement;
     const enBuscador = !!(a && a.matches && a.matches('.mesa-buscar input'));
-    raiz.innerHTML = `<section class="mesa${panel === 'indice' && conDoc ? ' con-indice' : ''}">
+    raiz.innerHTML = `<section class="mesa${panel === 'indice' && conDoc ? ' con-indice' : ''}${conDoc ? '' : ' sin-barra'}">
       <header class="mesa-pestanas">
         <div class="mesa-lista" role="tablist" aria-label="Documentos abiertos">${docs.map((x) => `
-          <div class="mesa-pestana${x.id === activo ? ' activa' : ''}" role="tab" tabindex="0" aria-selected="${x.id === activo}" data-doc="${x.id}" title="${esc(x.ruta)}">
+          <div class="mesa-pestana${x.id === activo ? ' activa' : ''}${x.vacia ? ' vacia' : ''}" role="tab" tabindex="0" aria-selected="${x.id === activo}" data-doc="${x.id}"${x.vacia ? '' : ` title="${esc(x.ruta)}"`}>
             <span class="mesa-p-titulo">${esc(x.titulo)}</span>
             <button type="button" class="mesa-p-cerrar" data-cerrar="${x.id}" aria-label="Cerrar ${esc(x.titulo)}" title="Cerrar (⌘W)">${ASPA}</button>
-          </div>`).join('')}</div>
+          </div>`).join('')}
+          <button type="button" class="mesa-mas" data-mesa="nueva" aria-label="Nueva pestaña" title="Nueva pestaña (⌘T)">${MAS}</button></div>
         <div class="mesa-herramientas">
           <button type="button" class="mesa-boton" data-mesa="abrir" title="Abrir un PDF (⌘O)">Abrir…</button>
         </div>
       </header>
-      <div class="mesa-barra">
+      ${conDoc ? `<div class="mesa-barra">
         <div class="mesa-paneles">
-          <button type="button" class="mesa-boton" data-panel="indice" aria-pressed="${panel === 'indice'}"${conDoc ? '' : ' disabled'}>Índice</button>
-          <button type="button" class="mesa-boton" data-panel="miniaturas" aria-pressed="${panel === 'miniaturas'}"${conDoc ? '' : ' disabled'}>Miniaturas</button>
+          <button type="button" class="mesa-boton" data-panel="indice" aria-pressed="${panel === 'indice'}">Índice</button>
+          <button type="button" class="mesa-boton" data-panel="miniaturas" aria-pressed="${panel === 'miniaturas'}">Miniaturas</button>
         </div>
         <p class="mesa-estado" aria-live="polite">${esc(aviso)}</p>
-        ${conDoc ? `<label class="mesa-pagina">pág. <input type="text" inputmode="numeric" value="${d.pagina}" aria-label="Ir a la página"> de <span>${d.paginas}</span></label>` : ''}
-        <div class="mesa-buscar${conDoc ? '' : ' apagada'}">
+        <label class="mesa-pagina">pág. <input type="text" inputmode="numeric" value="${d.pagina}" aria-label="Ir a la página"> de <span>${d.paginas}</span></label>
+        <div class="mesa-buscar">
           <span class="mesa-lupa">${LUPA}</span>
-          <input type="search" placeholder="Buscar en el documento" aria-label="Buscar en el documento (⌘P)" value="${esc(busca.texto)}"${conDoc ? '' : ' disabled'}>
+          <input type="search" placeholder="Buscar en el documento" aria-label="Buscar en el documento (⌘P)" value="${esc(busca.texto)}">
           <span class="mesa-cuenta"></span>
           <button type="button" class="mesa-flecha" data-buscar="-1" aria-label="Anterior (⇧↩)" title="Anterior (⇧↩)">${FLECHA('M4 10l4-4 4 4')}</button>
           <button type="button" class="mesa-flecha" data-buscar="1" aria-label="Siguiente (↩)" title="Siguiente (↩)">${FLECHA('M4 6l4 4 4-4')}</button>
         </div>
-      </div>
+      </div>` : ''}
       <div class="mesa-cuerpo">
         ${panel === 'indice' && conDoc ? `<aside class="mesa-indice" aria-label="Índice del documento">${pintarIndice(d)}</aside>` : ''}
         <div class="mesa-hueco">${conDoc ? '' : pintarVacia()}</div>
@@ -266,6 +287,7 @@ window.PantallaMesa = (() => {
     }
     return `<div class="mesa-vacia"><h1>Mesa</h1>
       <p>${abriendo ? 'Abriendo el documento…' : 'Arrastra aquí un PDF desde el Finder o pulsa <b>Abrir…</b> (⌘O). Desde un tema, el botón <b>Mesa</b> del editor abre su PDF.'}</p>
+      <p class="mesa-aviso" aria-live="polite">${esc(aviso)}</p>
       <p class="mesa-prueba">De prueba: los documentos se abren donde están y no se guarda nada.</p></div>`;
   }
 
@@ -298,6 +320,7 @@ window.PantallaMesa = (() => {
     const p = t.closest('[data-doc]');
     if (p) { mostrarDoc(Number(p.dataset.doc)); return; }
     if (t.closest('[data-mesa="abrir"]')) { elegir(); return; }
+    if (t.closest('[data-mesa="nueva"]')) { nueva(); return; }
     const pan = t.closest('[data-panel]');
     if (pan && !pan.disabled) { cambiarPanel(pan.dataset.panel); return; }
     const b = t.closest('[data-buscar]');
@@ -397,6 +420,7 @@ window.PantallaMesa = (() => {
     if (raiz) { raiz.onclick = null; raiz.oninput = null; raiz.onkeydown = null; }
     raiz = null;
     ultimoMarco = '';
+    document.body.classList.remove('mesa-debajo');
     marco();
   }
 
@@ -404,7 +428,8 @@ window.PantallaMesa = (() => {
   const ORDENES = [
     ['mesa.buscar', 'Buscar en el documento', 'El buscador de la Mesa: ↩ va al siguiente, ⇧↩ al anterior y Esc lo borra.', '⌘P', () => !!(raiz && doc()), enfocarBusqueda],
     ['mesa.abrir', 'Abrir un documento en la Mesa', 'El panel de abrir del Mac, para elegir uno o varios PDF.', '⌘O', () => !!raiz, elegir],
-    ['mesa.cerrar', 'Cerrar el documento', 'Cierra la pestaña del documento a la vista.', '⌘W', () => !!(raiz && doc()), () => cerrar(activo)],
+    ['mesa.nueva', 'Nueva pestaña en la Mesa', 'Una pestaña vacía, donde abrir o soltar otro documento.', '⌘T', () => !!raiz, nueva],
+    ['mesa.cerrar', 'Cerrar la pestaña', 'Cierra la pestaña a la vista de la Mesa.', '⌘W', () => !!(raiz && pestana()), () => cerrar(activo)],
     ['mesa.indice', 'Índice del documento', 'Enseña u oculta el índice a la izquierda.', null, () => !!(raiz && doc()), () => cambiarPanel('indice')],
     ['mesa.miniaturas', 'Miniaturas del documento', 'Enseña u oculta las miniaturas de las páginas a la izquierda.', null, () => !!(raiz && doc()), () => cambiarPanel('miniaturas')],
   ];

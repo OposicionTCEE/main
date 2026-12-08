@@ -265,8 +265,12 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   partida, app del iPad, Biblioteca, Archivero (necesita el Agent SDK) y OCR por lotes (puede adelantarse), cada fase de prueba.
   **Fase 1 hecha el 8/12/2026, de prueba (app 0.8.0, `APP.md` §21)**: la Mesa en el Mac con PDFKit; el usuario aprobó el plan en el
   chat («Vamos con ello. Me gusta la idea»: decisiones 6 y 8 marcadas). El Swift se escribió sin compilador: pendiente de que el
-  usuario instale la 0.8 y compruebe lo de «Por comprobar en el Mac» de §21. Faltan sus respuestas a: notas rojas y naranjas (¿basta
-  comentario y encargo?), formato de nombre del Archivero y si tiene el Apple Pencil Pro.
+  usuario instale la 0.8 y compruebe lo de «Por comprobar en el Mac» de §21. La 0.8 compiló y el usuario la probó (8/12/2026): el
+  PDF cae en su hueco; pidió soltar con un documento abierto (otra pestaña o dividir la Mesa), un + para pestañas vacías, ninguna
+  barra sin documento delante y que Ajustes no tape el documento («es una pequeña ventana emergente, no debería interferir con el
+  contenido que hubiera detrás»): hecho en la 0.8.1, por comprobar. Respuestas del usuario: basta con comentarios (subrayado
+  amarillo) y encargos (subrayado y comentario en magenta), sin notas rojas ni naranjas; vale el formato *Título -- AUTORES (año)*;
+  tiene el Apple Pencil Pro.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

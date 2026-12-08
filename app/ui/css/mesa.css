@@ -1,6 +1,11 @@
 /* Mesa (main/APP.md §21): pestañas de documentos, barra, índice y el hueco donde la envoltura pone el PDF (vista nativa) */
 body.en-mesa > main { padding: 0; overflow: hidden; }
 .mesa { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; min-width: 0; }
+.mesa.sin-barra { grid-template-rows: auto minmax(0, 1fr); }   /* pestaña vacía o ninguna: sin índice, miniaturas ni buscador */
+/* con algo de la página encima (Ajustes, ⌃Tab), la vista nativa del documento pasa por debajo: el hueco se vuelve transparente
+   para que el documento se siga viendo detrás (mesa.js, 0.8.1) */
+body.mesa-debajo { background: transparent; }
+body.mesa-debajo .mesa-hueco { background: transparent; }
 
 /* pestañas de documentos, como las del editor */
 .mesa-pestanas {
@@ -52,6 +57,20 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 }
 .mesa-pestana:hover .mesa-p-cerrar, .mesa-pestana.activa .mesa-p-cerrar { visibility: visible; }
 .mesa-p-cerrar:hover { background: var(--linea); color: var(--tinta); }
+.mesa-pestana.vacia .mesa-p-titulo { color: var(--gris); font: 12.5px/1.2 var(--sans); }
+.mesa-mas {   /* +: pestaña nueva, a la derecha de la última */
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gris);
+  cursor: pointer;
+}
+.mesa-mas:hover { background: var(--papel); color: var(--tinta); }
+.mesa-mas:focus-visible { outline-offset: -2px; }
 .mesa-herramientas { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding: 0 10px; border-left: 1px solid var(--linea); }
 
 /* barra: paneles, estado, página y buscador */
@@ -106,7 +125,6 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 }
 .mesa-buscar:focus-within { width: 340px; border-color: var(--acento); }
 @media (prefers-reduced-motion: reduce) { .mesa-buscar { transition: none; } }
-.mesa-buscar.apagada { opacity: 0.55; }
 .mesa-lupa { display: grid; flex: none; color: var(--gris); }
 .mesa-buscar input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--tinta); font: inherit; outline: none; }
 .mesa-buscar input::-webkit-search-cancel-button { display: none; }
@@ -144,3 +162,5 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-vacia p { margin: 12px 0 0; color: var(--gris); font: 16px/1.55 var(--serif); }
 .mesa-vacia p b { color: var(--tinta); font-weight: 600; }
 .mesa-vacia .mesa-prueba { margin-top: 18px; color: var(--gris-claro); font: 12px/1.45 var(--sans); }
+.mesa-vacia .mesa-aviso { color: var(--tinta); font: 13px/1.45 var(--sans); }
+.mesa-vacia .mesa-aviso:empty { display: none; }

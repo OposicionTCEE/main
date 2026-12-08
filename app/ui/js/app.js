@@ -235,6 +235,10 @@
     mostrar();
   });
   window.addEventListener('pagehide', () => recordar(location.hash));
+  // un fichero soltado fuera de donde se espera no se abre en la ventana (la app dejaría de verse); la Mesa lo recibe por la
+  // envoltura (mesa.js), y quien acepte ficheros soltados los trata antes que esto
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
   mostrar();
   // el plan en iCloud, al día aunque no se abra el Calendario (calendario.js; solo si está enlazado y hace rato que no se publica)
   setTimeout(() => { if (window.PantallaCalendario && window.PantallaCalendario.alArrancar) window.PantallaCalendario.alArrancar(); }, 8000);

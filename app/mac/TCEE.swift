@@ -27,6 +27,7 @@
 // «onda»). Solo lee el audio.
 // Desde la 0.8 (clase MesaMac, main/APP.md §21): la Mesa. El documento lo dibuja PDFKit en una vista nativa puesta encima del hueco
 // que deja la página; la página le dice dónde está y si se ve (op «mesaMarco») y se queda con el teclado. Solo lee los PDF.
+// 0.8.1: soltar un PDF con otro abierto; con algo de la página encima (Ajustes, ⌃Tab), la vista pasa por debajo y se sigue viendo.
 import Cocoa
 import Security
 import WebKit
@@ -1090,9 +1091,37 @@ final class GitMac {
 // y si se ve («mesaMarco»); el teclado se queda en la página, que manda aquí las flechas, ⌘C y el zoom. Lo que pasa aquí (la página
 // a la vista, los ficheros soltados encima) se le cuenta con PantallaMesa.evento({tipo, …}). Solo lee: nunca escribe en un PDF.
 
-/// El PDF: no se queda con el teclado (lo tiene la página, que reparte los atajos de toda la app)
+/// El PDF: no se queda con el teclado (lo tiene la página, que reparte los atajos de toda la app) y lo que se suelta encima va a la
+/// Mesa, que lo abre en otra pestaña (0.8.1: PDFKit registra sus vistas de dentro para lo que se arrastra y se lo quedaba)
 final class PDFMesa: PDFView {
+    var alSoltar: (([URL]) -> Void)?
+    private var ultimaLimpieza = Date.distantPast
+
     override var acceptsFirstResponder: Bool { false }
+
+    /// Quita lo que PDFKit registra en sus vistas de dentro (las páginas se crean al desplazarse: se repite, como mucho cada 0,3 s)
+    func soloLaMesaRecibe(forzar: Bool = false) {
+        guard forzar || Date().timeIntervalSince(ultimaLimpieza) > 0.3 else { return }
+        ultimaLimpieza = Date()
+        func quitar(_ v: NSView) { for s in v.subviews { s.unregisterDraggedTypes(); quitar(s) } }
+        quitar(self)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        VistaMesa.ficheros(sender).isEmpty ? [] : .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        VistaMesa.ficheros(sender).isEmpty ? [] : .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let u = VistaMesa.ficheros(sender)
+        guard !u.isEmpty else { return false }
+        alSoltar?(u)
+        return true
+    }
 }
 
 /// La vista de la Mesa: las miniaturas (si se piden) a la izquierda y el PDF. Sin documento es transparente (se ve la página de
@@ -1102,7 +1131,7 @@ final class VistaMesa: NSView {
     let miniaturas = PDFThumbnailView()
     var conMiniaturas = false { didSet { needsLayout = true } }
     var hayDocumento = false { didSet { needsLayout = true } }
-    var alSoltar: (([URL]) -> Void)?
+    var alSoltar: (([URL]) -> Void)? { didSet { pdf.alSoltar = alSoltar } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -1122,9 +1151,18 @@ final class VistaMesa: NSView {
         miniaturas.thumbnailSize = NSSize(width: 92, height: 120)
         miniaturas.maximumNumberOfColumns = 1
         miniaturas.backgroundColor = fondo
+        miniaturas.allowsDragging = false
+        pdf.acceptsDraggedFiles = false
         addSubview(miniaturas)
         addSubview(pdf)
         registerForDraggedTypes([.fileURL])
+    }
+
+    /// Lo que se suelta encima del PDF o de las miniaturas llega a la Mesa (ver PDFMesa.soloLaMesaRecibe)
+    func limpiarArrastres(forzar: Bool = false) {
+        pdf.soloLaMesaRecibe(forzar: forzar)
+        func quitar(_ v: NSView) { v.unregisterDraggedTypes(); for s in v.subviews { quitar(s) } }
+        quitar(miniaturas)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
@@ -1138,6 +1176,7 @@ final class VistaMesa: NSView {
         pdf.isHidden = !hayDocumento
         miniaturas.frame = NSRect(x: 0, y: 0, width: ancho, height: bounds.height)
         pdf.frame = NSRect(x: ancho, y: 0, width: max(0, bounds.width - ancho), height: bounds.height)
+        limpiarArrastres()
     }
 
     /// Los ficheros que trae lo que se arrastra (solo ficheros del Mac)
@@ -1169,6 +1208,8 @@ final class MesaMac: NSObject {
     private var hallados: [PDFSelection] = []
     private var hallado = -1
     private var monitor: Any?
+    private var debajo = false                      // con algo de la página encima (Ajustes, ⌃Tab): la vista va por debajo
+    private weak var clipVigilado: NSClipView?
 
     override init() {
         super.init()
@@ -1211,8 +1252,9 @@ final class MesaMac: NSObject {
         ["ok": false, "codigo": "sin-documento", "error": "No hay ningún documento a la vista."]
     }
 
-    /// {x, y, ancho, alto} del hueco en la página (de arriba a la izquierda), visible (hay documento y nada encima),
-    /// activa (la Mesa a la vista y sin nada encima: recibe lo que se suelta) y miniaturas
+    /// {x, y, ancho, alto} del hueco en la página (de arriba a la izquierda), visible (hay documento), activa (la Mesa a la vista),
+    /// debajo (algo de la página encima, como Ajustes o ⌃Tab: la vista pasa por debajo de la página, que deja el hueco transparente,
+    /// y el documento se sigue viendo detrás; 0.8.1) y miniaturas
     func marco(_ c: [String: Any]) -> [String: Any] {
         func num(_ k: String) -> CGFloat { CGFloat((c[k] as? NSNumber)?.doubleValue ?? 0) }
         let activa = (c["activa"] as? Bool) ?? false
@@ -1221,6 +1263,11 @@ final class MesaMac: NSObject {
         }
         vista.conMiniaturas = (c["miniaturas"] as? Bool) ?? false
         vista.hayDocumento = ((c["visible"] as? Bool) ?? false) && vista.pdf.document != nil
+        let abajo = (c["debajo"] as? Bool) ?? false
+        if abajo != debajo, let contenedor = contenedor, let web = web {
+            debajo = abajo
+            contenedor.addSubview(vista, positioned: abajo ? .below : .above, relativeTo: web)
+        }
         vista.isHidden = !activa
         return ["ok": true]
     }
@@ -1276,20 +1323,43 @@ final class MesaMac: NSObject {
         return lista
     }
 
-    /// Pone a la vista un documento abierto (al cambiar de pestaña), en la página en la que se dejó
+    /// Pone a la vista un documento abierto (al cambiar de pestaña), en la página en la que se dejó. 0: una pestaña vacía (nada)
     func mostrar(_ n: Int) -> [String: Any] {
+        if let a = activo, let d = docs[a], let p = vista.pdf.currentPage { paginaDe[a] = d.index(for: p) }
+        if n == 0 {
+            limpiarBusqueda()
+            activo = nil
+            vista.pdf.document = nil
+            vista.hayDocumento = false
+            return ["ok": true, "pagina": 0, "paginas": 0]
+        }
         guard let documento = docs[n] else {
             return ["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."]
         }
-        if let a = activo, let d = docs[a], let p = vista.pdf.currentPage { paginaDe[a] = d.index(for: p) }
         limpiarBusqueda()
         activo = n
         vista.pdf.document = documento
         if let k = paginaDe[n], let p = documento.page(at: k) { vista.pdf.go(to: p) }
         vista.hayDocumento = !vista.isHidden
+        vigilarDesplazamiento()
+        vista.limpiarArrastres(forzar: true)
         let pagina = vista.pdf.currentPage.map { documento.index(for: $0) + 1 } ?? 1
         return ["ok": true, "pagina": pagina, "paginas": documento.pageCount]
     }
+
+    /// Al desplazarse, PDFKit crea las vistas de las páginas: que tampoco se queden con lo que se suelta encima
+    private func vigilarDesplazamiento() {
+        guard let clip = vista.pdf.documentView?.enclosingScrollView?.contentView, clip !== clipVigilado else { return }
+        if let viejo = clipVigilado {
+            NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: viejo)
+        }
+        clipVigilado = clip
+        clip.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(desplazado(_:)),
+                                               name: NSView.boundsDidChangeNotification, object: clip)
+    }
+
+    @objc private func desplazado(_ aviso: Notification) { vista.limpiarArrastres() }
 
     func cerrar(_ n: Int) -> [String: Any] {
         docs[n] = nil
@@ -1704,6 +1774,11 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if let url = accion.request.url, let protocolo = url.scheme, protocolo == "http" || protocolo == "https" {
             NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
+        // un fichero soltado sobre la página no se abre en la ventana (la app dejaría de verse): eso lo hace la Mesa (0.8.1)
+        if let url = accion.request.url, url.isFileURL {
             decisionHandler(.cancel)
             return
         }

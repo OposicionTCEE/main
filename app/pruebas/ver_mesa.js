@@ -73,6 +73,8 @@ const errores = [], fallos = [];
     comprobar(await p.isVisible('.lateral a[data-seccion="mesa"]'), 'la Mesa está en el menú');
     comprobar((await ops(p, 'mesaReiniciar')).length === 1, 'al cargar, la envoltura olvida los documentos de antes');
     comprobar(/Arrastra aquí un PDF/.test(await p.textContent('.mesa-vacia')), 'vacía: dice cómo abrir un documento');
+    comprobar(!(await p.$('.mesa-barra')) && !(await p.$('[data-panel]')) && !(await p.$('.mesa-buscar')), 'vacía: sin índice, miniaturas ni buscador');
+    comprobar(await p.isVisible('.mesa-mas'), 'vacía: el + para una pestaña nueva');
     await espera(p);
     let m = await ultimo(p, 'mesaMarco');
     comprobar(m && m.activa === true && m.visible === false, `vacía: la vista nativa recibe lo que se suelta pero no enseña PDF: ${JSON.stringify(m)}`);
@@ -145,21 +147,44 @@ const errores = [], fallos = [];
     comprobar((await ops(p, 'mesaCopiar')).length === 1 && /42 caracteres/.test(await p.textContent('.mesa-estado')), '⌘C copia lo seleccionado en el PDF');
     comprobar((await ultimo(p, 'mesaZoom')).como === 'mas', '⌘+ acerca');
 
-    // algo encima (Ajustes): la vista nativa se aparta; al cerrarlo, vuelve
+    // algo encima (Ajustes): la vista nativa pasa por debajo de la página y el hueco se vuelve transparente (se sigue viendo)
     await p.keyboard.press('Meta+,');
     await p.waitForSelector('.aj-ventana');
     await espera(p, 200);
     m = await ultimo(p, 'mesaMarco');
-    comprobar(m.visible === false && m.activa === false, `con Ajustes encima, la vista nativa se oculta: ${JSON.stringify(m)}`);
+    const transparente = await p.evaluate(() => getComputedStyle(document.querySelector('.mesa-hueco')).backgroundColor);
+    comprobar(m.visible === true && m.activa === true && m.debajo === true && /rgba\(0, 0, 0, 0\)|transparent/.test(transparente),
+      `con Ajustes encima, el documento sigue detrás: ${JSON.stringify(m)} ${transparente}`);
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `ajustes-encima-${esquema}.png`) });
     await p.keyboard.press('Escape');
     await espera(p, 200);
     m = await ultimo(p, 'mesaMarco');
-    comprobar(m.visible === true && m.activa === true, 'al cerrar Ajustes, vuelve');
+    comprobar(m.visible === true && m.activa === true && m.debajo === false && !(await p.evaluate(() => document.body.classList.contains('mesa-debajo'))),
+      'al cerrar Ajustes, la vista vuelve encima');
 
-    // ficheros soltados encima (evento de la envoltura)
+    // ficheros soltados encima de un documento abierto (evento de la envoltura): otra pestaña
     await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'soltar', rutas: ['/Users/prueba/Descargas/Informe BCE.pdf', '/Users/prueba/foto.png'] }));
     await p.waitForFunction(() => document.querySelectorAll('.mesa-pestana').length === 2);
-    comprobar(/Informe BCE/.test(await p.textContent('.mesa-pestana.activa')), 'un PDF soltado encima se abre en otra pestaña (lo que no es PDF, no)');
+    comprobar(/Informe BCE/.test(await p.textContent('.mesa-pestana.activa')), 'un PDF soltado con otro abierto se abre en otra pestaña (lo que no es PDF, no)');
+
+    // + : una pestaña vacía, sin barra; lo que se suelta en ella la llena (no abre otra); ⌘T va a la vacía que ya hay
+    await p.click('.mesa-mas');
+    await p.waitForSelector('.mesa-pestana.activa.vacia');
+    comprobar((await p.$$('.mesa-pestana')).length === 3 && !(await p.$('.mesa-barra')) && await p.isVisible('.mesa-vacia'),
+      '+ abre una pestaña vacía, sin índice, miniaturas ni buscador');
+    comprobar((await ultimo(p, 'mesaMostrar')).doc === 0, 'en la pestaña vacía la envoltura no enseña nada');
+    await espera(p);
+    comprobar((await ultimo(p, 'mesaMarco')).visible === false, 'pestaña vacía: el marco no enseña PDF');
+    await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+    await p.keyboard.press('Meta+t');
+    await espera(p);
+    comprobar((await p.$$('.mesa-pestana')).length === 3, '⌘T no abre otra vacía si ya hay una');
+    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'soltar', rutas: ['/Users/prueba/Descargas/Acta BCE.pdf'] }));
+    await p.waitForFunction(() => /Acta BCE/.test((document.querySelector('.mesa-pestana.activa') || {}).textContent || ''));
+    comprobar((await p.$$('.mesa-pestana')).length === 3 && !(await p.$('.mesa-pestana.vacia')) && await p.isVisible('.mesa-barra'),
+      'soltar en la pestaña vacía la llena con el documento (y vuelve la barra)');
+    await p.click('.mesa-pestana >> nth=2 >> .mesa-p-cerrar');
+    await p.waitForFunction(() => document.querySelectorAll('.mesa-pestana').length === 2);
 
     // cambiar de pestaña y cerrar con ⌘W
     await p.click('.mesa-pestana:not(.activa)');

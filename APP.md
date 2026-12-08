@@ -1038,7 +1038,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8, 8/12/2026, fase 1 de prueba)
+## 21. Mesa (0.8 y 0.8.1, 8/12/2026, fase 1 de prueba)
 
 La pestaña donde se leen los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en `CONTEXTO.md`).
 Fase 1: abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Las marcas (fase 2), los cuadernos y la pantalla
@@ -1046,7 +1046,9 @@ partida (fase 3) y la app del iPad (fase 4) vienen después.
 
 - **Qué hace.** *Abrir…* (⌘O) usa el panel de abrir del Mac (solo PDF, varios a la vez); un PDF soltado desde el Finder sobre el
   hueco del documento se abre en otra pestaña; en el editor, el botón **Mesa** abre el PDF compilado del tema (`#mesa?datos=…`,
-  pestaña «Tema X.Y.N»). Cada documento, en su pestaña (⌘W la cierra); a la izquierda, el índice del PDF (sus marcadores, en la
+  pestaña «Tema X.Y.N»). Cada documento, en su pestaña (⌘W la cierra); el + tras la última (⌘T) abre una vacía: lo que se abre o se
+  suelta en ella la llena; con otro documento a la vista, va a una pestaña nueva (soltarlo a un lado para dividir, con la pantalla
+  partida de la fase 3). Sin documento delante (ninguna pestaña o una vacía) no sale la barra. A la izquierda, el índice del PDF (sus marcadores, en la
   página) o las miniaturas (nativas); «pág. N de M» para ir a una página; ⌘P lleva al buscador (↩ siguiente, ⇧↩ anterior, Esc lo
   borra); flechas, Av/Re Pág, espacio, Inicio y Fin mueven el documento; ⌘+, ⌘− y ⌘0 lo acercan, alejan y ajustan; ⌘C copia lo
   seleccionado en el PDF.
@@ -1054,27 +1056,32 @@ partida (fase 3) y la app del iPad (fase 4) vienen después.
   (`.mesa-hueco`). El PDF lo dibuja la envoltura con PDFKit (`MesaMac`, `VistaMesa` y `PDFMesa` en `app/mac/TCEE.swift`) en una
   vista nativa encima de ese hueco: la ventana ya no tiene la página como vista, sino un contenedor con la página y, encima, esa
   vista. La página le manda dónde está el hueco y si se ve (op `mesaMarco`, con `ResizeObserver` y un `MutationObserver`): se
-  oculta al salir de la Mesa (`app.js` llama a `ocultar()` de la pantalla que se deja) y mientras haya algo encima
-  (`Comandos.capaEncima()`: Ajustes, la hoja de atajos, diálogos; o el carrusel de ⌃Tab), porque la vista nativa siempre queda por
-  encima de la página. Sin documento, la vista es transparente pero recibe lo que se suelta.
+  oculta al salir de la Mesa (`app.js` llama a `ocultar()` de la pantalla que se deja). Con algo de la página encima
+  (`Comandos.capaEncima()`: Ajustes, la hoja de atajos, diálogos; o el carrusel de ⌃Tab), la vista nativa pasa por **debajo** de la
+  página (`debajo` en `mesaMarco`) y la página se vuelve transparente (`body.mesa-debajo`): el documento se sigue viendo detrás,
+  atenuado como el resto (0.8.1; en la 0.8 se ocultaba, y el usuario no lo quiere: Ajustes es una ventanita y no debe tapar nada).
+  Sin documento, la vista es transparente pero recibe lo que se suelta. Soltar sobre un documento abierto: PDFKit registra sus vistas
+  de dentro para lo que se arrastra y se lo quedaba (en la 0.8 solo funcionaba sin nada abierto); `PDFMesa` se lo quita a sus vistas
+  (también a las páginas que crea al desplazarse) y lo recibe ella. Un fichero soltado sobre la página (fuera del hueco) no se abre en
+  la ventana: `app.js` lo impide y la envoltura no navega a ficheros del Mac.
 - **El teclado se queda en la página** (los atajos de toda la app siguen valiendo): `PDFMesa` no acepta el foco y, tras un clic en el
   PDF, la envoltura se lo devuelve a la página; la página manda a la envoltura las flechas, ⌘C y el zoom.
 - **Órdenes del puente** (`{op, …}`; «id» es del puente, así que cada documento va como «doc»): `mesaAbrir {ruta | datos}` →
   `{doc, ruta, titulo, paginas, indice: [{titulo, nivel, pagina}]}` (`datos`, dentro de la carpeta TCEE; lo lee fuera del hilo
   principal: si está solo en iCloud, el Mac lo baja antes); `mesaMostrar {doc}` → `{pagina, paginas}`; `mesaCerrar {doc}`;
-  `mesaMarco {x, y, ancho, alto, visible, activa, miniaturas}`; `mesaIr {pagina}`; `mesaBuscar {texto}` → `{n, i}` (sin mayúsculas ni
+  `mesaMarco {x, y, ancho, alto, visible, activa, debajo, miniaturas}`; `mesaMostrar {doc: 0}` deja la vista sin documento (pestaña
+  vacía); `mesaIr {pagina}`; `mesaBuscar {texto}` → `{n, i}` (sin mayúsculas ni
   tildes; resalta todo y va al primero desde la página a la vista); `mesaSiguiente {paso}` → `{n, i}`; `mesaDesplazar {como}`;
   `mesaZoom {como}`; `mesaCopiar` → `{n}`; `mesaElegir` → `{rutas}`; `mesaReiniciar` (al cargar la página, también con ⌘R: olvida
   los documentos de antes). La envoltura cuenta a la página `PantallaMesa.evento({tipo: 'pagina', doc, pagina, paginas})` y
   `{tipo: 'soltar', rutas}`.
 - **De prueba.** No guarda nada del usuario: solo recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos y
   el panel de la izquierda. Solo lee los PDF. Abre únicamente PDF (epub, Word y páginas web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.8.0): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.8.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`. Info.plist
   lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
   abrir, el marco igual al hueco, índice y página, miniaturas, ⌘P, teclas, ocultarse con Ajustes encima y al salir, soltar, ⌘W, el
   botón Mesa del editor y sin envoltura; claro y oscuro.
-- **Por comprobar en el Mac**: que la vista nativa cae justo en el hueco (también al plegar el menú con ⌥S y al cambiar el tamaño de
-  la ventana), que se oculta con Ajustes y con ⌃Tab, que seleccionar texto en el PDF y ⌘C funcionan con el foco en la página, y que
-  soltar un PDF desde el Finder lo abre.
+- **Comprobado por el usuario (0.8)**: la vista cae justo en el hueco. **Por comprobar (0.8.1)**: soltar un PDF con otro abierto,
+  el documento detrás de Ajustes y de ⌃Tab, seleccionar texto en el PDF y ⌘C con el foco en la página, y el + y la pestaña vacía.
