@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.13, 8/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.14, 8/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,8 +1259,10 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.13): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.14): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
+  Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
+  fallan, no instala y se queda la versión anterior (`VISOR.md` §8).
   Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
   abrir, el marco igual al hueco, índice y página, el panel de la izquierda (cerrado al empezar; las tres rayas lo abren con sus
@@ -1301,3 +1303,6 @@ después.
   detrás de un interruptor en Ajustes, sin tocar la página web (el contrato del puente está en `VISOR.md` §6). Cómo está hecho,
   sus pruebas y el corpus de PDF: `VISOR.md`; aquí se anota, versión a versión, lo que cambia para el usuario. Fase F0 en
   marcha: la app aún no cambia.
+  **0.14 (8/12/2026, de prueba)**: la app no cambia; el instalador compila `TCEE.swift` con `app/mac/Visor/` y pasa antes las
+  pruebas del visor. **Por comprobar (0.14)**: que la tarea muestra «Pruebas del visor: 842 de 842 aciertan» antes de
+  «✅ TCEE 0.14 está en…», y que la app se abre y la Mesa va como en la 0.13.

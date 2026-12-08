@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pruebas de selección del visor de la Mesa sobre PDFium (main/VISOR.md, apartado 8.2).
+"""Pruebas de selección del visor de la Mesa sobre PDFium (main/VISOR.md §8).
 
 Cada caso es un arrastre del ratón: de un punto a otro de una página (o de dos páginas) de un PDF del corpus, y el texto
 que tiene que quedar seleccionado. El script hace la selección con PDFium (a través de pypdfium2, el mismo motor que usará
@@ -16,7 +16,7 @@ Formato de un caso (seleccion.json: {"casos": [...]}):
      "desde": {"palabra": "1", "cerca": [40, 395]}, "hasta": {"palabra": "21,00", "borde": "fin", "cerca": [560, 395]},
      "espera": "1 LISTÓN DE PINO ...", "nota": "una fila de la tabla, de punta a punta", "estado": "conocido"}
   - desde / hasta: un punto [x, y] en el espacio PDF de la página (puntos, origen abajo a la izquierda, sin girar:
-    VISOR.md, apartado 4) o una palabra: {"palabra", "n" (la enésima, desde 1) o "cerca" [x, y], "borde": "inicio" |
+    VISOR.md §5) o una palabra: {"palabra", "n" (la enésima, desde 1) o "cerca" [x, y], "borde": "inicio" |
     "fin" | "centro"}; el punto de una palabra es el centro de su primera letra (inicio), de la última (fin) o de toda
     ella (centro). Cualquiera de los dos puede llevar su propia "pagina" para los arrastres entre páginas.
   - espera: el texto que debe quedar seleccionado; se compara con los blancos (espacios, saltos de línea) juntados en
@@ -38,7 +38,7 @@ import pypdfium2.raw as pdfium_c
 
 # Regla de selección vigente. v0 = lo que hace PDFium por sí solo: la letra que hay bajo el punto con una tolerancia
 # creciente y, si no hay ninguna (un margen, un hueco), la letra más cercana; del primer punto al segundo en el orden
-# de lectura de PDFium. La regla definitiva se fija en la fase F3 con estos casos (VISOR.md, apartado 7).
+# de lectura de PDFium. La regla definitiva se fija en la fase F3 con estos casos (VISOR.md §7).
 REGLA = 'v0'
 TOLERANCIAS = (5.0, 10.0, 20.0)   # puntos
 
@@ -156,7 +156,7 @@ def seleccionar(doc, k0, p0, k1, p1):
 
 def junta(s):
     """Para comparar: blancos juntados en un espacio y fuera la marca U+FFFE con la que PDFium señala el guion de una palabra
-    partida a final de renglón (la palabra queda junta al copiar, como en Chrome: VISOR.md, apartado 7)."""
+    partida a final de renglón (la palabra queda junta al copiar, como en Chrome: VISOR.md §7)."""
     s = s.replace('￾\r\n', '').replace('￾', '').replace('\x00', '')
     return ' '.join(s.split())
 
@@ -229,7 +229,7 @@ def palabras(corpus, documentos, que, filtro):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Pruebas de selección del visor de la Mesa (VISOR.md, apartado 8.2)')
+    ap = argparse.ArgumentParser(description='Pruebas de selección del visor de la Mesa (VISOR.md §8)')
     ap.add_argument('--corpus', required=True, help='carpeta con los PDF del corpus y corpus.json')
     ap.add_argument('--casos', help='fichero de casos (por defecto, seleccion.json en la carpeta del corpus)')
     ap.add_argument('--solo', help='solo los casos cuyo id empieza por esto')

@@ -43,6 +43,8 @@
 // 0.12.2: seleccionar de carácter a carácter (dentro de las tablas no se podía).
 // 0.13: la selección de texto vuelve a ser la de PDFKit, como en Vista Previa (la propia de la 0.12 y la 0.12.2 fallaba en tablas y
 // facturas); se quedan el interruptor de los detectores de datos y el filtro de enlaces, y el registro dice si los detectores siguen.
+// 0.14: sin cambios en la app. Empieza el visor propio (main/VISOR.md): app/mac/Visor/ (Coordenadas.swift) se compila junto a
+// este fichero, y el instalador compila y pasa antes las pruebas de app/mac/Pruebas; si fallan, no instala.
 import Cocoa
 import Security
 import WebKit

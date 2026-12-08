@@ -1,319 +1,300 @@
-# Visor propio de la Mesa (PDFium)
+# VISOR.md: memoria técnica del visor propio de la Mesa (PDFium)
 
-Cómo está hecho el visor de PDF de la Mesa que sustituye al de Apple, por qué está hecho así, cómo se prueba y cómo se
-actualiza PDFium. Se escribe a la vez que el código, como el resto del proyecto. El plan por fases, con sus puertas y su
-estado, está en el documento del Plan (pestaña «Visor propio»); la Mesa tal como la ve el usuario, en `APP.md` §21; lo
-reutilizado de otros, en `TERCEROS.md`.
+Para agentes. Recoge qué hay, dónde está, por qué, qué no se puede romper, cómo se prueba y qué se ha aprendido. No es una
+guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por comprobar») y en el documento del Plan (pestaña
+«Visor propio», con fases, puertas y estado). Se actualiza en el mismo commit que el código que describe.
 
-**Estado (8/12/2026): fase F0, preparar.** La Mesa sigue usando el visor de Apple (PDFKit, app 0.13). Hecho en F0: este
-documento, `TERCEROS.md`, el corpus de PDF y las pruebas de selección (§8). Falta en F0: medir el visor de Apple (§9), el
-código partido en ficheros con pruebas al instalar (§8.3) y PDFium enlazado, dibujando una página en el registro (puerta 0).
+## 1. Estado (8/12/2026)
 
-## 1. Por qué un visor propio
+- **Fase F0 (preparar).** App 0.14. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
+  `TCEE.swift`, 0.13). Del visor nuevo solo existe `app/mac/Visor/Coordenadas.swift`, que se compila con la app pero nada usa.
+- **Hecho:**
+  - Corpus en el Mac y `scripts/visor/seleccion.py` (23/23 con la regla v0).
+  - `Coordenadas.swift`, con casos sacados de PDFium.
+  - El instalador compila varios ficheros y pasa las pruebas antes de instalar (simulado en la nube: 4/4).
+- **Sin comprobar en el Mac:** la 0.14. Se mira la línea `Pruebas del visor: 842 de 842 aciertan (…)` en
+  `app/.instalacion.log`, que se lee por el puente.
+- **Siguiente, una cosa por versión:**
+  - 0.15: medir PDFKit (§9).
+  - 0.16: PDFium enlazado y dibujando una página en el registro (puerta 0). Antes hay que tener el visto bueno del usuario
+    para la descarga (§10).
+- **Abierto:**
+  - Alinear la versión de PDFium entre la nube y la app (§10), antes de la 0.16.
+  - Nivel de accesibilidad con VoiceOver (ninguno, texto por página o como PDFKit), antes de F2.
+  - Forma del protocolo común de los dos motores, en F2.
 
-- **El visor de Apple no deja controlar la selección ni los enlaces.** macOS reconoce teléfonos y correos en el texto
-  (detectores de datos) y los convierte en enlaces que no están en el PDF: en las facturas los enmarcaba, no dejaba
-  subrayarlos y abría Teléfono o Mail. En la 0.13 se probó el interruptor de Apple (`enableDataDetectors = false`): en
-  macOS 26.5.2 dice que los detectores quedan apagados, pero los clics siguen trayendo enlaces `tel:` que el fichero no
-  tiene (registro `~/.tcee/mesa.log`, 8/12/2026). El filtro de enlaces de la Mesa impide que se abra Teléfono, no que esos
-  enlaces existan. Además, PDFKit 26 analiza con Vision las páginas que dibuja, con fugas de memoria conocidas en iPadOS 26.
-- **La selección propia sobre PDFKit no tiene final.** La de la 0.12 y la 0.12.2 rehacía lo que PDFKit hace por dentro y
-  falló en las tablas de las facturas (marcaba trozos que no eran, o nada).
-- **Decisión 10 del Plan: el motor que elige las letras es PDFium.** Comparado con MuPDF en PDF del usuario (la factura de
-  Obramat y un documento del BdE): seleccionan igual en los arrastres normales; al pulsar en un margen PDFium toma la letra
-  más cercana y MuPDF salta al pie de página; PDFium no pone «�» en los caracteres raros; su licencia (BSD) es libre, y la
-  de MuPDF (AGPL) obligaría a publicar la app con esa licencia si algún día se distribuyera.
-- **Decisión 11 (8/12/2026, «Vamos con ello»): el visor entero es nuestro, sobre PDFium**, en lugar de la vía intermedia
-  (Apple dibuja y PDFium elige las letras). Da el control de la selección, los enlaces y el dibujo, y la misma base para
-  el iPad con el lápiz. El riesgo es no igualar la fluidez de Apple: lo vigila la puerta 2. Si no se pasa, lo hecho en F1
-  y F3 (motor y selección) se monta sobre el visor de Apple, que es la vía intermedia.
+## 2. Decisiones
 
-## 2. Principios
-
-1. **Lo más arriesgado, primero.** Antes de construir nada visible, una prueba demuestra que PDFium dibuja tan fluido y
-   nítido como Apple con los documentos del usuario (puerta 2). Si no, se para.
-2. **Un cambio por versión.** En la 0.12 se cambiaron dos cosas a la vez y no se supo cuál funcionaba.
-3. **La página web no cambia.** El visor nuevo cumple el contrato del puente (§6): `mesa.js` y sus pruebas siguen valiendo.
-4. **Interruptor hasta el final.** En Ajustes, «Motor del visor: Apple / PDFium (de prueba)», para volver atrás con un
-   clic mientras dure el cambio.
-5. **Medir con documentos reales.** El corpus (§8.1) y pruebas automáticas que se repiten en cada versión.
-6. **Código y documento a la vez.**
-7. **Los PDF del usuario no se tocan.** Nada se guarda sin su visto bueno, y las pruebas de guardado se hacen sobre copias.
-
-## 3. Capas y módulos
-
-Cinco capas apiladas; solo el motor habla con PDFium, y la página web sigue hablando con el mismo puente.
-
-```
-página web (mesa.js) ⇄ Puente (MesaMac, en TCEE.swift): mismas órdenes y avisos (§6); elige Apple o PDFium
-                          │
-   Interacción · Marcas · Panel lateral        Guardado: scripts/mesa_guardar.py (PyMuPDF), al lado, sin cambios
-                          │
-   Vista       desplazamiento continuo, zoom, mosaicos, ir a
-                          │
-   Modelo      páginas, tamaños, giros, cachés de texto e imágenes
-                          │
-   Motor       la única puerta a PDFium, en una sola cola (§5)          Coordenadas (§4): las usan todas las capas
-                          │
-   PDFium      libpdfium.dylib, versión fija (§10)
-```
-
-| Módulo | Fichero previsto | Qué hace | Regla | Se prueba en |
-| --- | --- | --- | --- | --- |
-| Motor | `app/mac/Visor/Motor.swift` | Abrir; dibujar un trozo de página; texto con sus cajas; enlaces; índice; búsqueda; anotaciones que trae el PDF | El único que llama a funciones `FPDF…`, todas en su cola | La nube (pypdfium2) y el Mac |
-| Coordenadas | `Coordenadas.swift` | Pasar de un sistema a otro (§4), con giros y recortes | Sin estado: solo cuentas | El Mac, con casos fijos |
-| Modelo | `Modelo.swift` | Páginas, tamaños, giros; cachés con límite | No dibuja ni sabe del ratón | El Mac |
-| Vista | `Vista.swift` | Desplazamiento continuo, zoom, mosaicos, página actual, ir a | No llama a PDFium: pide al Modelo | El Mac, con medidas de fluidez (§9) |
-| Interacción | `Interaccion.swift` | Ratón y cursor, selección y su dibujo, copiar, enlaces filtrados | Las reglas de §7, las mismas que `scripts/visor/seleccion.py` | La nube (§8.2) y el Mac |
-| Marcas | `Marcas.swift` | Dibujar, elegir, mover y editar marcas; leer las que trae el PDF | Las marcas se guardan en el espacio PDF | El Mac, con la lista de paridad con la 0.13 |
-| Panel lateral | `PanelLateral.swift` | Miniaturas, índice y resultados de búsqueda | | El Mac |
-| Puente | `TCEE.swift` (`MesaMac`) | El contrato de §6 | No sabe qué motor dibuja | La nube (`app/pruebas/ver_mesa.js`) |
-| Guardado | `scripts/mesa_guardar.py` | Escribe las marcas al final del PDF, como Acrobat | Sin cambios | La nube (`prueba_mesa_guardar.py`) |
-
-[Probable] Los nombres de los ficheros se fijan al crearlos, a partir de la 0.14, cuando el instalador compile varios
-ficheros. `MesaMac` hablará con el visor a través de una interfaz común (un protocolo de Swift) que cumplen el visor de
-Apple y el nuevo; así el interruptor solo elige cuál se crea. Se decide en F2.
-
-## 4. Coordenadas
-
-| Sistema | Unidades y origen | Quién lo usa |
+| Fecha | Qué | Por qué / evidencia |
 | --- | --- | --- |
-| Espacio PDF de la página | Puntos (1/72 de pulgada), origen abajo a la izquierda, y hacia arriba, sin girar; el de MediaBox y CropBox | Las «cajas» del puente (§6), las anotaciones del fichero, PDFium (`FPDFText_GetCharBox`, `FPDFLink_GetLinkAtPoint`), PDFKit y los casos de `seleccion.py` |
-| Página vista | Puntos, origen arriba a la izquierda de la página tal como se ve: recortada a su CropBox y girada por `/Rotate` | Dibujo de una página; `FPDF_PageToDevice` y `FPDF_DeviceToPage` |
-| Documento | Puntos × escala; las páginas vistas apiladas en vertical, con su hueco | Desplazamiento y zoom (Vista) |
-| Vista nativa | Puntos de pantalla, origen arriba a la izquierda (`isFlipped`); por `backingScaleFactor`, píxeles | Ratón y cursor; la «pantalla» del puente |
-| Página web | Píxeles de CSS de la ventana; el hueco de la Mesa (`mesaMarco`) | `mesa.js` |
+| 8/12/2026 | D9 (Plan): volver a la selección de PDFKit con `enableDataDetectors = false` (0.13) | La selección propia sobre PDFKit (0.12, 0.12.2) falló en tablas. Resultado: insuficiente (§11) |
+| 8/12/2026 | D10: PDFium elige las letras | Frente a MuPDF, con `factura-obramat` y `bde-smi`: misma selección en 7 arrastres normales. Al pulsar en el margen, PDFium toma la letra más cercana y MuPDF salta al pie. Sin «�». BSD frente a AGPL |
+| 8/12/2026 | D10 (anexo): el Resaltador solo hace recuadro con ⌥, como Seleccionar | Hoy, pulsar donde PDFKit no ve letra da recuadro (`hayTexto`). Se aplica en F3 |
+| 8/12/2026 | D11 («Vamos con ello»): visor propio sobre PDFium | Control total de selección, enlaces y dibujo, y la misma base para iPad y lápiz. Si la puerta 2 falla, vía intermedia (PDFKit dibuja, PDFium elige las letras) con lo hecho en F1 y F3 |
+| 8/12/2026 | Proceso del visor | Un cambio por versión. Contrato del puente invariable. Interruptor Apple/PDFium en Ajustes hasta F5. Corpus fuera de git. Este documento es memoria para agentes (usuario: «Debe servir de documento para ti, no una guía para mí») |
+| 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
 
-De un punto (x, y) del espacio PDF a la página vista (u, v), con CropBox (x0, y0, x1, y1), ancho w = x1 − x0 y alto
-h = y1 − y0:
+## 3. Mapa de ficheros
 
-| `/Rotate` | u | v | Tamaño visto |
+| Ruta | Qué | Desde |
+| --- | --- | --- |
+| `app/mac/Visor/Coordenadas.swift` | `GeometriaPagina`: espacio PDF ↔ página vista ↔ dispositivo (§5) | 0.14 |
+| `app/mac/Pruebas/Pruebas.swift` | Ejecutable de pruebas (`@main PruebasVisor`, `ResultadoPruebas`); contrato de salida en §8 | 0.14 |
+| `app/mac/Pruebas/PruebasCoordenadas.swift` | Pruebas de `GeometriaPagina` contra PDFium y de ida y vuelta | 0.14 |
+| `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
+| `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
+| `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
+| `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
+| `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2b, pruebas antes de tocar `/Applications` | 0.14 |
+| `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado (4 casos) | 0.14 |
+| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual | 0.8 |
+| `app/ui/js/mesa.js` | La página de la Mesa: el otro lado del contrato | 0.8 |
+| `~/.tcee/corpus/` (Mac, fuera de git) | 14 PDF, `corpus.json` (id, origen, sha256, páginas…) y `seleccion.json` (casos) | F0 |
+| `~/.tcee/pdfium/<versión>/` (Mac, fuera de git) | Biblioteca, cabeceras y licencias de PDFium | Previsto 0.16 |
+| `TERCEROS.md` | Origen y licencia de lo usado o reutilizado | F0 |
+
+## 4. Arquitectura e invariantes
+
+Capas, de arriba abajo:
+1. `mesa.js`, que habla por el puente con `MesaMac`.
+2. Interacción, Marcas y Panel lateral.
+3. Vista.
+4. Modelo.
+5. Motor, que es lo único que habla con PDFium.
+
+Coordenadas sirve a todas las capas. El guardado (`scripts/mesa_guardar.py`, PyMuPDF) va aparte y no cambia. Ficheros
+previstos, uno por módulo en `app/mac/Visor/`: `Motor`, `Modelo`, `Vista`, `Interaccion`, `Marcas`, `PanelLateral`.
+
+Invariantes que no se pueden romper:
+
+- **I1.** Solo `Motor` llama a `FPDF_*`, y todas las llamadas van por una `DispatchQueue` serie propia: PDFium no es seguro
+  entre hilos. Nunca se hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo. Los
+  mosaicos que se quedan fuera de pantalla se cancelan con un contador de generación.
+- **I2.** `app/mac/Visor/*` no depende de `TCEE.swift`, porque las pruebas lo compilan sin él. Lo que necesite de la app
+  (registro, ajustes) entra por parámetros o protocolos. Los nombres deben ser únicos en el módulo: comprobar con grep en
+  `TCEE.swift` antes de crear un tipo.
+- **I3.** Selecciones y marcas se guardan en espacio PDF y solo se convierten con `GeometriaPagina`.
+- **I4.** El contrato del puente (§6) no cambia: `mesa.js` y `app/pruebas/ver_mesa.js` deben seguir valiendo sin tocarlos.
+- **I5.** `MesaMac` hablará con un protocolo común a los dos motores; el interruptor de Ajustes solo elige cuál se crea (F2).
+- **I6.** No se escribe en los PDF del usuario salvo con `mesa_guardar.py` y su visto bueno (`GUARDA_EN_PDF` sigue en false).
+  Las pruebas de guardado se hacen sobre copias.
+- **I7.** Cada versión deja al día §1 y §12 de este fichero, `APP.md` §21, `CONTEXTO.md` y el Plan (registro y estado de las
+  fases).
+
+## 5. Coordenadas (implementado en 0.14)
+
+| Sistema | Definición |
+| --- | --- |
+| Espacio PDF | Puntos; origen abajo a la izquierda; y hacia arriba; sin girar. Es el de las cajas del puente, las anotaciones y `FPDFText_GetCharBox` |
+| Página vista | Puntos; origen arriba a la izquierda; caja efectiva recortada y girada por `/Rotate` |
+| Dispositivo | Página vista × escala + origen (`FPDF_PageToDevice` con `rotate = 0`) |
+| Vista nativa / web | `VistaMesa.isFlipped = true` (origen arriba a la izquierda, en puntos); CSS px del hueco (`mesaMarco`), 1:1 con la vista nativa |
+
+Caja efectiva (x0, y0, x1, y1) = `FPDF_GetPageBoundingBox` = CropBox ∩ MediaBox (la MediaBox si no hay CropBox). Paso al
+espacio de la página vista (u, v):
+
+| Giro | u | v | Tamaño visto |
 | --- | --- | --- | --- |
 | 0 | x − x0 | y1 − y | w × h |
 | 90 | y − y0 | x − x0 | h × w |
 | 180 | x1 − x | y − y0 | w × h |
 | 270 | y1 − y | x1 − x | h × w |
 
-PDFium ya aplica el `/Rotate` de la página al dibujar y en `FPDF_PageToDevice`; su parámetro `rotate` es un giro añadido,
-que en la Mesa es siempre 0. Así se dibujan las imágenes de `seleccion.py --ver`, que salen bien en las páginas giradas 90°
-y 270° del corpus (8/12/2026). Regla: todo se convierte en el módulo Coordenadas, y una selección o una marca se guarda en
-el espacio PDF y se pasa a la pantalla en el último momento.
+Hechos comprobados con PDFium 159.0.8149.0 (`casos_coordenadas.py`, 8/12/2026):
+- Las fórmulas coinciden en 224 casos directos (4 cajas, entre ellas una con origen negativo y una CropBox dentro de una
+  MediaBox desplazada; 4 giros; 2 dispositivos; 7 puntos, uno fuera de la caja), 96 inversos y 32 recuadros.
+- `FPDF_GetPageWidthF/HeightF` dan el tamaño visto, con ancho y alto cruzados en 90° y 270°.
+- `FPDF_PageToDevice` ya aplica el `/Rotate` de la página (su parámetro `rotate` es un giro añadido; aquí siempre 0) y
+  redondea a entero hacia arriba en el medio (102,5 → 103).
+- `FPDF_DeviceToPage` devuelve dobles calculados en float32 (error del orden de 1e-4).
+- `/Rotate` se normaliza como `(v / 90) % 4` con división hacia cero y +4 si sale negativo: −90 → 270, 45 → 0, −45 → 0,
+  450 → 90, −270 → 90, 271 → 270. Comprobado con un PDF escrito a mano.
 
-## 5. PDFium: motor, cola y memoria
-
-- **Qué es.** El motor de PDF de Chrome, con licencia BSD. La app usa una biblioteca ya compilada (`bblanchon/pdfium-binaries`)
-  de una versión fija y comprobada con su suma (§10).
-- **Una sola cola.** PDFium no admite llamadas desde varios hilos a la vez. Toda llamada `FPDF…` pasa por la cola en serie
-  del Motor (`DispatchQueue(label: "tcee.pdfium")`); el resto de la app le pide cosas y recibe el resultado en el hilo
-  principal. Nunca se llama a PDFium desde el hilo principal ni se espera a la cola desde dentro de ella (se bloquearía).
-  Los mosaicos que salen de la pantalla antes de dibujarse se cancelan (contador de generación).
-- **Ciclo de vida.** `FPDF_InitLibraryWithConfig` una vez, al abrir la app; un `FPDF_DOCUMENT` por documento abierto; las
-  páginas (`FPDF_PAGE`) y su texto (`FPDF_TEXTPAGE`) se cargan al pedirlos y se guardan en cachés con límite; se cierran en
-  orden inverso: texto, página, documento.
-- **Lo que no hace.** PDFium no reconoce teléfonos ni correos. `FPDFLink_LoadWebLinks` sí busca direcciones web escritas
-  en el texto; no se usa salvo decisión expresa, porque sería otro detector.
-- **Fuentes.** Para las fuentes que el PDF no lleva dentro, PDFium busca las del sistema a su manera y puede dibujarlas
-  distinto que Apple (riesgo del Plan): se mira en las capturas del corpus.
-- **Errores.** `FPDF_GetLastError` va al registro de la Mesa.
-
-Funciones previstas (se fijan en F1):
-
-| Para qué | Funciones |
-| --- | --- |
-| Abrir y páginas | `FPDF_LoadDocument`, `FPDF_GetPageCount`, `FPDF_GetPageSizeByIndexF`, `FPDFPage_GetRotation`, `FPDFPage_GetCropBox` |
-| Dibujar un mosaico | `FPDFBitmap_CreateEx` (BGRA), `FPDF_RenderPageBitmapWithMatrix` (matriz y recorte), con las anotaciones del fichero |
-| Texto | `FPDFText_LoadPage`, `FPDFText_CountChars`, `FPDFText_GetUnicode`, `FPDFText_GetCharBox`, `FPDFText_GetCharIndexAtPos`, `FPDFText_GetText`, `FPDFText_CountRects`, `FPDFText_GetRect` |
-| Enlaces | `FPDFLink_GetLinkAtPoint`, `FPDFLink_GetDest`, `FPDFLink_GetAction`, `FPDFAction_GetType`, `FPDFAction_GetURIPath` |
-| Índice | `FPDFBookmark_GetFirstChild`, `FPDFBookmark_GetNextSibling`, `FPDFBookmark_GetTitle`, `FPDFBookmark_GetDest` |
-| Búsqueda | `FPDFText_FindStart`, `FPDFText_FindNext`, `FPDFText_GetSchResultIndex`, `FPDFText_GetSchCount` |
-| Marcas que trae el PDF | `FPDFPage_GetAnnotCount`, `FPDFPage_GetAnnot`, `FPDFAnnot_GetSubtype`, `FPDFAnnot_GetRect`, `FPDFAnnot_CountAttachmentPoints` |
+Si cambia una fórmula, se cambia en `Coordenadas.swift` y en `casos_coordenadas.py` (funciones `a_vista`, `a_pdf`,
+`normalizar`), y se regeneran los casos.
 
 ## 6. Contrato del puente
 
-Lo que el visor nuevo tiene que hacer igual que el de Apple, sacado del código de la 0.13 (`TCEE.swift`: `Puente` y
-`MesaMac`; `app/ui/js/mesa.js`). La página web pide con `window.Nativo.pedir(orden, datos)` y recibe `{ok: true, …}` o
-`{ok: false, codigo, error}`; los avisos de la app llegan a `evento(e)` de `mesa.js`, con `e.tipo`.
+Sacado del código de la 0.13 y comprobado con un script contra el código el 8/12/2026: 21 órdenes (`case "mesa…"` en
+`Puente`) y 10 avisos (`"tipo":` en `MesaMac`), sin sobrantes ni faltantes. La página llama a
+`window.Nativo.pedir(orden, datos)` y recibe `{ok: true, …}` o `{ok: false, codigo, error}`. Los avisos llegan por
+`MesaMac.avisar` a `evento(e)` de `mesa.js`.
 
-Dos clases de posición:
-- **caja**: `{pagina, x, y, ancho, alto}`, con la página desde 1 y el resto en el espacio PDF de la página (§4), redondeado
-  a centésimas.
-- **pantalla**: `{x, y, ancho, alto}` en puntos de la vista nativa, con el origen arriba a la izquierda.
+Las posiciones van de dos formas:
+- **caja**: `{pagina (desde 1), x, y, ancho, alto}` en espacio PDF, redondeadas a 0,01.
+- **pantalla**: `{x, y, ancho, alto}` en puntos de la vista nativa, con origen arriba a la izquierda.
 
-Órdenes de la página web:
-
-| Orden | Datos | Respuesta | Qué hace |
-| --- | --- | --- | --- |
-| `mesaAbrir` | `{ruta}` (absoluta) o `{datos}` (dentro de la carpeta TCEE) | `{doc, ruta, titulo, conTexto, paginas, indice, marcas}` | Abre un PDF (si solo está en iCloud, el Mac lo baja antes) |
-| `mesaMostrar` | `{doc}` (0: ninguno) | `{pagina, paginas}` | Pone a la vista un documento abierto |
-| `mesaCerrar` | `{doc}` | | Lo cierra |
-| `mesaMarco` | `{x, y, ancho, alto, visible, activa, debajo, lado}` | | Dónde está el hueco de la página web y si se ve |
-| `mesaIr` | `{pagina}` o `{pagina, x, y, ancho, alto}` | `{escala, pantalla}` si lleva zona | Va a una página o a una zona |
-| `mesaBuscar` | `{texto}` (vacío: limpia) | `{n, i}` | Busca en el documento |
-| `mesaSiguiente` | `{paso}` (+1 o −1) | `{n, i}` | Hallazgo siguiente o anterior |
-| `mesaDesplazar` | `{como}`: `abajo`, `arriba`, `bajarPantalla`, `subirPantalla`, `inicio`, `fin`, `paginaSiguiente`, `paginaAnterior` | | Teclado |
-| `mesaZoom` | `{como}`: `mas`, `menos`, `ajustar` | | Zoom |
-| `mesaCopiar` | | `{n}` (letras copiadas) | Copia la selección |
-| `mesaReiniciar` | | | La página web se ha recargado: olvidar los documentos |
-| `mesaElegir` | | `{rutas}` | Panel de abrir de macOS |
-| `mesaMarcar` | `{doc, marca: {id, tipo, color, lineas: [caja], comentario, texto, tamano}}` | `{lineas}` | Dibuja o rehace una marca |
-| `mesaQuitarMarca` | `{doc, marca}` | | Quita una marca |
-| `mesaOcultarMarca` | `{doc, marca, ocultar}` | | La esconde mientras se edita encima |
-| `mesaMenu` | `{mostrar, botones, ancla, modo, color}` | | Menú nativo de una marca o de la selección |
-| `mesaHerramienta` | `{herramienta, modo, color}` | | Herramienta activa de la paleta |
-| `mesaSeleccion` | | | Quita la selección |
-| `mesaRecortar` | `{doc, pagina, x, y, ancho, alto}` | | Copia esa zona como imagen al portapapeles |
-| `mesaPortapapeles` | `{texto}` | | Pone un texto en el portapapeles (la cita) |
-| `mesaGuardar` | `{doc, poner: [marca], quitar: [id]}` | Lo que dice `mesa_guardar.py` | Escribe las marcas en el PDF |
-
-Avisos de la app:
-
-| Aviso | Datos | Cuándo |
+| Orden | Datos | Respuesta |
 | --- | --- | --- |
-| `pagina` | `{doc, pagina, paginas}` | Cambia la página actual |
-| `soltar` | `{rutas}` | Se sueltan ficheros sobre la Mesa |
-| `seleccion` | `{doc, texto, lineas: [caja], zona, ancla: caja, pantalla}` o `{doc, vacia: true}` | Hay selección (`zona`: es un recuadro) o deja de haberla; el texto, hasta 20 000 letras |
-| `menu` | `{accion, …}` | Se pulsa un botón del menú nativo |
-| `herramienta` | `{boton, modo, color}` | Se pulsa un botón de la paleta nativa |
-| `marcaPulsada` | `{doc, marca, escala, pantalla, caja, pantallaMarca, doble}` | Clic (o doble clic) en una marca |
-| `clicTexto` | `{doc, pagina, x, y, escala, pantalla}` | Clic con la herramienta Texto (x e y en el espacio PDF) |
-| `clicNota` | `{doc, pagina, x, y, pantalla}` | Clic con Comentario fuera del texto |
-| `marcaMovida` | `{doc, marca, caja, ancho}` | Una nota o un cuadro de texto arrastrados, o un cuadro ensanchado |
-| `recortado` | `{doc, ok}` | Se ha copiado un recorte |
+| `mesaAbrir` | `{ruta}` o `{datos}` | `{doc, ruta, titulo, conTexto, paginas, indice, marcas}` |
+| `mesaMostrar` | `{doc}` (0: ninguno) | `{pagina, paginas}` |
+| `mesaCerrar` | `{doc}` | — |
+| `mesaMarco` | `{x, y, ancho, alto, visible, activa, debajo, lado}` | — |
+| `mesaIr` | `{pagina[, x, y, ancho, alto]}` | `{escala, pantalla}` si lleva zona |
+| `mesaBuscar` | `{texto}` (vacío: limpia) | `{n, i}` |
+| `mesaSiguiente` | `{paso}` (±1) | `{n, i}` |
+| `mesaDesplazar` | `{como}`: abajo, arriba, bajarPantalla, subirPantalla, inicio, fin, paginaSiguiente, paginaAnterior | — |
+| `mesaZoom` | `{como}`: mas, menos, ajustar | — |
+| `mesaCopiar` | — | `{n}` |
+| `mesaReiniciar` | — (la página se recargó) | — |
+| `mesaElegir` | — (panel de abrir) | `{rutas}` |
+| `mesaMarcar` | `{doc, marca: {id, tipo, color, lineas: [caja], comentario, texto, tamano}}` | `{lineas}` |
+| `mesaQuitarMarca` | `{doc, marca}` | — |
+| `mesaOcultarMarca` | `{doc, marca, ocultar}` | — |
+| `mesaMenu` | `{mostrar, botones, ancla, modo, color}` | — |
+| `mesaHerramienta` | `{herramienta, modo, color}` | — |
+| `mesaSeleccion` | — (quita la selección) | — |
+| `mesaRecortar` | `{doc, pagina, x, y, ancho, alto}` (imagen al portapapeles) | — |
+| `mesaPortapapeles` | `{texto}` | — |
+| `mesaGuardar` | `{doc, poner: [marca], quitar: [id]}` | Lo que devuelve `mesa_guardar.py` |
 
-Lo comprueba `app/pruebas/ver_mesa.js`, con un puente simulado, en cada versión.
+| Aviso | Datos |
+| --- | --- |
+| `pagina` | `{doc, pagina, paginas}` |
+| `soltar` | `{rutas}` |
+| `seleccion` | `{doc, texto (≤ 20 000), lineas: [caja], zona, ancla: caja, pantalla}` o `{doc, vacia: true}` |
+| `menu` | `{accion, …}` |
+| `herramienta` | `{boton, modo, color}` |
+| `marcaPulsada` | `{doc, marca, escala, pantalla, caja, pantallaMarca, doble}` |
+| `clicTexto` | `{doc, pagina, x, y, escala, pantalla}` (x e y en espacio PDF) |
+| `clicNota` | `{doc, pagina, x, y, pantalla}` |
+| `marcaMovida` | `{doc, marca, caja, ancho}` |
+| `recortado` | `{doc, ok}` |
 
-## 7. Selección, copia y enlaces
+## 7. Selección
 
-**Regla v0, la de hoy** (`scripts/visor/seleccion.py`, que es su descripción ejecutable):
-- La letra que toca un punto: la que hay debajo, con una tolerancia de 5, 10 y 20 puntos; si no hay ninguna (un margen,
-  un hueco), la letra más cercana.
-- La selección va de la letra del primer punto a la del segundo en el orden de lectura de PDFium (el índice de cada
-  letra), en cualquier dirección y entre páginas; se dibuja con los rectángulos que da PDFium (`FPDFText_GetRect`).
-- Con el corpus del 8/12/2026, la regla v0 acierta los 23 casos: filas, celdas, cabeceras de varios renglones y columnas
-  de las tablas de las facturas (también al revés), teléfonos que se seleccionan como texto, párrafos y notas al pie del
-  BdE, una fórmula de un tema, entre páginas, páginas giradas 90° y 270°, dos columnas y un escaneado con texto reconocido.
+**Regla v0** (la de `seleccion.py`):
+- El punto se resuelve con `FPDFText_GetCharIndexAtPos` y tolerancias de 5, 10 y 20 pt; si no hay letra, la más cercana
+  que no sea blanco (distancia al recuadro).
+- La selección es el intervalo de índices entre los dos puntos, en cualquier sentido y entre páginas (fin de una página +
+  páginas enteras + principio de la otra, unidas con `\n`).
+- Se dibuja con `FPDFText_CountRects` y `FPDFText_GetRect`.
+- Al comparar se juntan los blancos y se quita la marca de guion.
 
-**Por fijar en F3**, cada regla con sus casos antes de tocar el código:
-- Doble clic, palabra; triple clic, renglón [Probable: como Vista Previa]; ⇧ y clic, extender; arrastrar fuera del borde
-  desplaza la página.
-- ⌥ y arrastrar, recuadro, tanto con Seleccionar como con el Resaltador: el Resaltador solo dibuja un recuadro con ⌥
-  (decisión 10 del Plan).
-- Pulsar en un hueco entre renglones o entre columnas, y empezar en una nota al pie: hoy cuenta el orden de PDFium, que
-  pone las notas al pie detrás de las dos columnas.
-- Números de página y cabeceras dentro de una selección entre páginas: hoy entran, como en Acrobat con un PDF sin etiquetas.
+Aciertos de la regla v0 con el corpus (8/12/2026, 23/23): filas, celdas y cabeceras de varios renglones de las facturas
+(también hacia atrás), teléfonos como texto, notas al pie del BdE, una letra griega de un tema, entre páginas, páginas
+giradas 90° y 270°, dos columnas, la palabra partida con guion y el texto reconocido de un escaneado.
 
-**Copiar.** El texto de PDFium (`FPDFText_GetText`) de la selección, sin «�». Una palabra partida con guion a final de
-renglón se junta: PDFium marca ese guion (letra 0x02; U+FFFE en el texto) [Probable: como Chrome; se confirma en F3]. Qué
-se hace con los saltos de renglón se decide en F3.
+**Por fijar en F3**, con casos nuevos antes de tocar el código:
+- Doble clic, triple clic y ⇧ + clic.
+- Desplazar al arrastrar fuera del borde.
+- ⌥ + arrastrar = recuadro (Seleccionar y Resaltador).
+- Pulsar en el hueco entre renglones o entre columnas.
+- Empezar en una nota al pie: el orden de PDFium pone las notas detrás de las dos columnas (`dos-columnas-jie`).
+- Números de página y cabeceras dentro de una selección entre páginas: hoy entran.
+- Saltos de renglón al copiar.
+- Copiar: el guion de una palabra partida se quita, como en Chrome (sin confirmar).
 
-**Enlaces.** Se siguen los internos (a una página) y los `http`, `https` y `file` que trae el fichero; `tel:`, `mailto:` y
-los demás, no. No hay detectores: solo cuentan los enlaces que están en el PDF.
-
-**Cursor.** La I sobre el texto, la flecha fuera y la mano sobre un enlace que se sigue, como en Acrobat y en la 0.11.
+**Enlaces:** se siguen los internos y los `http`, `https` y `file` que trae el fichero. No se usa `FPDFLink_LoadWebLinks`,
+que sería otro detector.
 
 ## 8. Pruebas
 
-### 8.1 Corpus
-
-Copias de PDF del usuario en su Mac, en `~/.tcee/corpus/`, fuera de git porque algunos llevan datos personales. Los
-originales no se tocan. Allí están también `corpus.json` (de cada documento: id, fichero, origen, bytes, suma sha256,
-páginas, productor, por qué está y si lleva datos personales) y `seleccion.json` (los casos de §8.2, también privados:
-el texto esperado sale de esos documentos).
-
-| Id | Páginas | MB | Por qué |
+| Capa | Dónde | Cómo | Último resultado |
 | --- | --- | --- | --- |
-| `factura-obramat` | 5 | 0,3 | Tablas; la de la comparación de motores |
-| `factura-leroy` | 1 | 0,2 | Tablas (fallaron en la 0.12.2) y números que el Mac toma por teléfonos |
-| `bde-smi` | 47 | 1,0 | BdE: párrafos, notas al pie, pie de página |
-| `bde-swaps` | 32 | 0,8 | BdE con gráficos y tablas |
-| `bce-triple-t` | 21 | 0,3 | BCE (comparación de motores) |
-| `tema-3A43` | 33 | 4,9 | Tema propio en LaTeX: fórmulas, figuras, índice, enlaces internos |
-| `tema-3B35` | 108 | 2,1 | Tema propio largo, con anexos |
-| `ceco-31-ocr-anotado` | 58 | 5,2 | Escaneado con texto reconocido (Acrobat), con resaltados y tinta de Acrobat |
-| `preview-anotado` | 71 | 6,7 | Anotado con Vista Previa: resaltados, tachados, subrayados |
-| `tinta-T26` | 39 | 23,3 | Muchas anotaciones de tinta de otra app |
-| `girado-w2594` | 59 | 1,7 | Páginas giradas 90° y 270° |
-| `libro-degrauwe` | 257 | 68,6 | El libro más grande: fluidez y memoria |
-| `dos-columnas-jie` | 13 | 0,4 | Artículo a dos columnas |
-| `diapositivas` | 5 | 0,3 | Diapositivas de PowerPoint |
+| Selección | Nube | Copiar el corpus del Mac (`device_stage_files` de `~/.tcee/corpus/*`) a una carpeta y `python3 -I scripts/visor/seleccion.py --corpus DIR [--ver DIR2]`; con `--palabras DOC:PAG [texto]` para escribir casos | 23/23 (8/12/2026) |
+| Casos de coordenadas | Nube | `python3 -I scripts/visor/casos_coordenadas.py`: sale con 1 y no escribe si las fórmulas no coinciden con PDFium | 224 + 96 + 32 + 10 coinciden |
+| Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
+| Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac; detecta un instalador que ignore pruebas fallidas: probado con una mutación) | 4/4 |
+| Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
+| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | Pendiente (0.14) |
+| Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Desde la 0.15 |
 
-Si la copia de un documento cambia, `seleccion.py` lo avisa (la suma no coincide) y sus casos no valen hasta rehacerlos.
-Los PDF de iCloud que no están descargados en el Mac no se pueden leer desde el puente («Resource deadlock avoided»): el
-corpus se hace con los que están en el disco.
+Contrato del ejecutable de pruebas:
+- Primera línea: `Pruebas del visor: A de T aciertan (casos de …)`.
+- Después, como mucho 30 fallos, uno por línea con `✘`.
+- Sale con 0 o 1.
+- En la 0.14, T = 842: 224 × 3 (tamaño, dispositivo, ida y vuelta) + 96 + 32 × 2 + 10.
+- Se compila con `-Onone -parse-as-library`, el mismo SDK que la app (`SDK_USADO`) y sin `TCEE.swift`.
+- Grupos nuevos: un fichero `Pruebas/PruebasX.swift` con `func probarX(_ r: inout ResultadoPruebas)`, que se llama desde
+  `PruebasVisor.main()`.
 
-### 8.2 Pruebas de selección
+Datos privados: los PDF y los textos esperados del corpus no entran en git ni en el repositorio. En la nube solo se usan en
+copias de trabajo.
 
-`scripts/visor/seleccion.py` (en git) hace cada arrastre de `seleccion.json` con PDFium, a través de pypdfium2, y lo
-compara con el texto esperado. El formato de los casos y las opciones están al principio del script. En la nube:
+## 9. Presupuestos de rendimiento (por medir en la 0.15)
 
-```
-python3 -I scripts/visor/seleccion.py --corpus <carpeta con una copia del corpus> [--ver <carpeta de imágenes>]
-```
+Se miden con PDFKit en el Mac del usuario y con el corpus, añadiendo líneas al registro; las cifras salen de esa medida:
 
-- Se corre con cada cambio que toque la selección y con cada versión nueva de PDFium; necesita pypdfium2 (y Pillow para
-  `--ver`).
-- Para escribir un caso: `--palabras DOC:PÁGINA [texto]` da las palabras con su posición; antes de dar por bueno el texto
-  esperado se mira la imagen de `--ver` (verde, el punto de salida; rojo, el de llegada; azul, lo seleccionado). Un fallo
-  sabido que arreglará una fase posterior lleva `"estado": "conocido"`.
-- Resultado del 8/12/2026: 23 de 23 con PDFium 159.0.8149.0 (pypdfium2 5.15.2) y la regla v0.
+| Medida | Método |
+| --- | --- |
+| Abrir | Tiempo hasta la primera página de `libro-degrauwe` (257 páginas, 68,6 MB) |
+| Desplazar | Huecos en blanco (número y duración) al recorrer el libro entero |
+| Dibujar | Tiempo por mosaico |
+| Memoria | Tras 20 aperturas y cierres seguidos |
+| Seleccionar | Del evento del ratón al dibujo |
 
-### 8.3 Pruebas al instalar (a partir de la 0.14)
+## 10. PDFium: versión y actualización
 
-El instalador (`scripts/instalar_app.sh`) compilará, además de la app, un pequeño programa de pruebas con los módulos del
-visor, y lo correrá antes de copiar la app a Aplicaciones: si algo falla, se para y se queda la versión anterior; el
-resultado queda en `app/.instalacion.log`. [Probable] Sin XCTest, que no siempre viene con las herramientas de línea de
-órdenes de Apple. Probará las coordenadas con casos fijos, el motor con un PDF de prueba y, desde F3, la selección con los
-casos de `~/.tcee/corpus/seleccion.json`, que en el Mac están a mano.
+- **Origen:** `github.com/bblanchon/pdfium-binaries`, paquete `pdfium-mac-arm64.tgz` (biblioteca, cabeceras y licencias).
+  El 8/12/2026 la última es `chromium/8193` (30/11/2026), de 3 642 213 bytes. El MD5 que da el servidor de GitHub es
+  `7xwCHCw7wB2yfqMzcjaVsQ==` (base64); el sha256 se calcula al descargar.
+- **Licencias:** PDFium, BSD-3-Clause; los guiones de bblanchon, MIT; las dependencias, en `TERCEROS.md`.
+- **Nube:** pypdfium2 5.15.2 trae PDFium 159.0.8149.0 (compilado por pypdfium2). bblanchon no publicó la 8149 (404).
+  Opciones para alinear:
+  - Cargar en la nube el `pdfium-linux-x64.tgz` de bblanchon de la misma versión que la app, sustituyendo el `libpdfium.so`
+    de pypdfium2 o con su modo de binario propio [Probable].
+  - Elegir una versión que tengan las dos.
+- **Descarga:** solo con el visto bueno del usuario (nombre, origen y tamaño). Se guarda en `~/.tcee/pdfium/<versión>/`, se
+  comprueba el sha256 y la versión y la suma se fijan en un fichero del repositorio que lee el instalador. Se enlaza con
+  rpath a `TCEE.app/Contents/Frameworks` [Probable: se decide en la 0.16].
+- **Actualizar:**
+  1. Elegir la versión.
+  2. Visto bueno del usuario.
+  3. Descargar y comprobar la suma.
+  4. `seleccion.py` con esa versión.
+  5. Instalar, con las pruebas al instalar en verde.
+  6. Anotarla aquí (§12) y en `TERCEROS.md`.
 
-### 8.4 Contrato del puente, fluidez y «Por comprobar»
+## 11. Entorno y trampas
 
-- `app/pruebas/ver_mesa.js`: la página web y un puente simulado hablan como en §6. Cada versión.
-- Fluidez y memoria (desde F2): líneas del registro de la Mesa (`~/.tcee/mesa.log`), comparadas con §9.
-- Lista «Por comprobar»: corta, para el usuario, en `APP.md` §21 con cada versión.
+- **Nube:** no hay swiftc ni macOS.
+  - La sintaxis se comprueba con `sintaxis_swift.py`, que necesita `pip install tree-sitter tree-sitter-swift`.
+  - Los tipos solo se comprueban al instalar en el Mac, así que el Swift se escribe conservador:
+    - Expresiones cortas: el comprobador de tipos se atasca con cadenas de `&&` y aritmética; sacar a `let` o a funciones.
+    - Una sola firma por constructor en los datos generados (`rc`, `pt`, `tm` en `CasosCoordenadas.swift`), en vez de las
+      tres de `CGRect`, `CGPoint` y `CGSize`.
+    - Comprobar con grep que no hay nombres repetidos en el módulo.
+- **VM del puente (`device_bash`):**
+  - Es Linux: no compila Swift ni tiene PDFKit. Tiene python3 con pypdf 7.1.1 y no tiene pypdfium2.
+  - Cada llamada dura como mucho 180 s; leer los 2339 PDF locales con pypdf costó 141 s.
+  - Leer un fichero de iCloud no descargado da `Resource deadlock avoided` (EDEADLK) y no lo baja. Se delatan con `du` = 0
+    o porque `find -printf %b` da menos bloques que tamaño. Por eso `bce-triple-t` salió de otra copia local.
+  - En las carpetas conectadas no se puede borrar:
+    - git deja `*.lock`; tras cada orden de git, moverlos a `.git/stale-claude-<ts>-<nombre>-<n>`, nunca bajo `.git/refs`;
+    - un fichero vacío a medio copiar se sobrescribe, no se borra.
+- **Despliegue al Mac (nunca push):**
+  1. Commit en la nube y `git bundle create <f> <viejo>..main`.
+  2. `device_commit_files` del bundle, el parche y las sumas a `~/.tcee/traslado/`.
+  3. En `~/mnt/TCEE/main`:
+     - `sha256sum -c` del traslado;
+     - comprobar que HEAD es `<viejo>`;
+     - `git fetch -q <bundle> main` y comprobar `FETCH_HEAD`;
+     - `git update-ref refs/heads/main <nuevo> <viejo>`;
+     - `git reset -q` (mixto: el árbol de trabajo no se toca).
+  4. `device_commit_files` de los ficheros del commit, con `expectedMtimeMs` si ya existían (sacado de
+     `device_stage_files`).
+  5. Si `CONTEXTO.md` tiene cambios sin guardar de otra sesión, un parche por anclas, idempotente, en vez de copiarlo.
+  6. `git status` solo debe mostrar los cambios de la otra sesión.
+- **PDFium:**
+  - En `FPDFText_GetUnicode`, la letra 0x02 es el guion de una palabra partida; `FPDFText_GetText` la da como U+FFFE y
+    junta los renglones.
+  - `get_index` da None o −1 si no hay letra dentro de la tolerancia.
+  - El orden de lectura es el del contenido: en `bde-smi` el pie «BANCO DE ESPAÑA 8…» sale el primero, y en dos columnas
+    las notas al pie salen después de ambas.
+- **PDFKit 26 (macOS 26.5.2):**
+  - `enableDataDetectors = false` se lee como `false`, pero los clics siguen trayendo enlaces `tel:` que no están en el
+    fichero (`~/.tcee/mesa.log`, 0.13).
+  - Analiza cada página con Vision, con fugas en iPadOS 26.
+- **Corpus:**
+  - `factura-obramat` es «Factura pedido 3036247691.pdf» y `factura-leroy`, «factura_067-0011-183588.pdf»: las dos son del
+    mismo sistema de facturas («ddgb»).
+  - `ceco-31-ocr-anotado` es un escaneado de Acrobat Paper Capture con resaltados y tinta de Acrobat.
+  - `girado-w2594` alterna 90° y 270°.
 
-## 9. Presupuestos de rendimiento
+## 12. Registro
 
-Las cifras se fijan midiendo el visor de Apple en el Mac del usuario con el corpus, en una versión de F0 que solo añade
-esas medidas al registro; no antes.
-
-| Medida | Cómo | Apple | Visor propio |
+| Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| Abrir | Tiempo hasta ver la primera página de `libro-degrauwe` | Por medir | Igual o menos |
-| Desplazar | Huecos en blanco al recorrer el libro entero: cuántos y cuánto duran | Por medir | Por fijar |
-| Dibujar | Tiempo de un mosaico | Por medir | Por fijar |
-| Memoria | Después de 20 aperturas y cierres seguidos | Por medir | No crece |
-| Seleccionar | Del movimiento del ratón al dibujo de la selección | Por medir | Por fijar |
-
-## 10. PDFium: versión, descarga y actualización
-
-- **De dónde.** `bblanchon/pdfium-binaries` (GitHub), paquete `pdfium-mac-arm64.tgz`: la biblioteca, sus cabeceras y sus
-  licencias. El 8/12/2026 la última es `chromium/8193` (30/11/2026), de 3,6 MB (3 642 213 bytes).
-- **Descarga.** Solo con el visto bueno del usuario, diciéndole el nombre, el origen y el tamaño. Se comprueba su suma
-  sha256 y se guarda fuera de git, en `~/.tcee/pdfium/<versión>/`; la instalación la copia dentro de la app
-  (`TCEE.app/Contents/Frameworks`). [Probable] La versión fija y su suma irán en un fichero del repositorio que lee el
-  instalador.
-- **La misma versión en la nube.** pypdfium2 5.15.2 trae PDFium 159.0.8149.0, y bblanchon no publicó la 8149. Antes de
-  enlazar PDFium se elige una de dos: cargar en la nube la biblioteca de Linux de bblanchon de la misma versión que la
-  app, o usar en la app una versión que tengan los dos. `seleccion.py` dice con qué versión corre.
-- **Actualizar:** elegir la versión; pedir el visto bueno; descargar y comprobar la suma; correr `seleccion.py` con ella;
-  instalar (las pruebas al instalar pasan) y probar el corpus en el Mac; anotar versión y suma en el fichero, en
-  `TERCEROS.md` y en §12. [Suposición] Cada tres meses, como mínimo, por los arreglos de seguridad.
-
-## 11. Accesibilidad
-
-Decisión abierta de F0: qué lee VoiceOver en el visor nuevo. Niveles posibles: nada; el texto de cada página, solo para
-leer; o lo mismo que PDFKit (renglones y selección). Se decide con el usuario antes de F2.
-
-## 12. Registro del visor
-
-| Fecha | Versión | Qué | Resultado |
-| --- | --- | --- | --- |
-| 8/12/2026 | — | Decisión 11; `VISOR.md` y `TERCEROS.md`; corpus de 14 PDF en el Mac; `scripts/visor/seleccion.py` con 23 casos | 23 de 23 con PDFium 159.0.8149.0 y la regla v0 |
-
-## Fuentes
-
-- [PDFium no admite llamadas desde varios hilos](https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/5792%5E%21)
-- [PDFium ya compilado para Mac e iPad (bblanchon/pdfium-binaries)](https://github.com/bblanchon/pdfium-binaries)
-- [Motor de PDF de Chrome, licencia BSD](https://chromium.googlesource.com/chromium/src/+/ff0d241ac8df72ad2cb4d3105cf90d802b62cbfd/pdf/pdfium/pdfium_engine.h)
-- [pdfrx, visor sobre PDFium, licencia MIT](https://github.com/espresso3389/pdfrx)
-- [Ejemplo ZoomingPDFViewer de Apple](https://developer.apple.com/library/archive/samplecode/ZoomingPDFViewer/Listings/ReadMe_md.html)
+| 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: pendiente |
+| 8/12/2026 | — (F0) | `VISOR.md`, `TERCEROS.md`, corpus de 14 PDF y `seleccion.py` | 23/23, regla v0, PDFium 159.0.8149.0 |

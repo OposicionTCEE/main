@@ -4,6 +4,8 @@
 # codesign. Las pantallas no van dentro: la app las lee de main/app/ui cada vez que se abre, así que para ver un cambio en
 # ellas basta con volver a abrirla (o pulsar ⌘R). Esta tarea solo hace falta la primera vez y cuando cambie main/app/mac.
 # Deja todo lo que escribe en main/app/.instalacion.log (para que Claude pueda leerlo si algo falla).
+# Desde la 0.14 (main/VISOR.md §8): compila TCEE.swift junto con app/mac/Visor/*.swift y, antes de
+# tocar la app instalada, compila y corre las pruebas de app/mac/Pruebas; si no compilan o fallan, no instala nada.
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_app.sh
 
 MAIN="$(cd "$(dirname "$0")/.." && pwd)"
@@ -41,21 +43,28 @@ trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/TCEE.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+# Fuentes de la app: TCEE.swift y los módulos del visor propio (app/mac/Visor, desde la 0.14). swiftc los compila juntos, en
+# un solo módulo; el orden no importa. Los módulos del visor no dependen de TCEE.swift (VISOR.md §4, I2).
+FUENTES=("$FUENTE/TCEE.swift")
+for f in "$FUENTE"/Visor/*.swift; do [ -f "$f" ] && FUENTES+=("$f"); done
+SDK_USADO=""
+
 # compilar [SDK]: fabrica el programa (para macOS 12 o posterior, como dice Info.plist) con el SDK indicado o, si no se
 # indica, con el actual. El SDK se pasa siempre: el compilador llamado directamente (no a través de xcrun) ya no lo busca
 # solo y falla con «unable to load standard library» (6/12/2026, Swift 6.3). Los mensajes del compilador salen en
-# pantalla y quedan también en $TMP/errores.txt
+# pantalla y quedan también en $TMP/errores.txt. Si compila, SDK_USADO dice con qué SDK (lo usan las pruebas del paso 2b).
 compilar() {
   local sdk="${1:-$SDK}"
   SDKROOT="$sdk" "$SWIFTC" -O -parse-as-library -target "$(uname -m)-apple-macos12.0" -sdk "$sdk" \
-    "$FUENTE/TCEE.swift" -o "$APP/Contents/MacOS/TCEE" > "$TMP/errores.txt" 2>&1
+    "${FUENTES[@]}" -o "$APP/Contents/MacOS/TCEE" > "$TMP/errores.txt" 2>&1
   local r=$?
   cat "$TMP/errores.txt"
+  [ $r -eq 0 ] && SDK_USADO="$sdk"
   return $r
 }
 
 echo ""
-echo "Fabricando la app…"
+echo "Fabricando la app (${#FUENTES[@]} ficheros de Swift)…"
 LISTO=""
 compilar "" && LISTO=1
 
@@ -130,6 +139,22 @@ if [ -z "$LISTO" ]; then
    Díselo a Claude (el registro está en main/app/.instalacion.log)."
   fi
   fallo "No se pudo fabricar la app (el error está justo encima)."
+fi
+
+# 2b) Pruebas al instalar del visor propio (main/VISOR.md §8; desde la 0.14): un programa aparte con app/mac/Visor y
+#     app/mac/Pruebas (sin TCEE.swift), con el mismo compilador y SDK que la app. Si no compila o alguna prueba falla, se para
+#     aquí, antes de tocar la app instalada: sigue la versión anterior.
+PRUEBAS=()
+for f in "$FUENTE"/Visor/*.swift "$FUENTE"/Pruebas/*.swift; do [ -f "$f" ] && PRUEBAS+=("$f"); done
+if ls "$FUENTE"/Pruebas/*.swift >/dev/null 2>&1; then
+  echo ""
+  echo "Pruebas del visor…"
+  SDKROOT="$SDK_USADO" "$SWIFTC" -Onone -parse-as-library -target "$(uname -m)-apple-macos12.0" -sdk "$SDK_USADO" \
+    "${PRUEBAS[@]}" -o "$TMP/pruebas-visor" > "$TMP/errores-pruebas.txt" 2>&1
+  R=$?
+  cat "$TMP/errores-pruebas.txt"
+  [ $R -eq 0 ] || fallo "Las pruebas del visor no compilan (el error está justo encima). No se ha instalado nada: sigue la versión anterior."
+  "$TMP/pruebas-visor" || fallo "Fallan pruebas del visor (justo encima). No se ha instalado nada: sigue la versión anterior."
 fi
 
 VERSION="$(tr -d '[:space:]' < "$FUENTE/VERSION" 2>/dev/null)"; [ -n "$VERSION" ] || VERSION="0.1.0"

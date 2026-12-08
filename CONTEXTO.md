@@ -238,6 +238,8 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   y un interruptor Apple/PDFium en Ajustes hasta el final; si en la puerta 2 no iguala la fluidez de Apple, lo hecho se monta sobre
   el visor de Apple (vía intermedia). pdf.js, descartado («lo descartamos ya»); bibliotecas de pago, fuera. Cómo está hecho:
   `VISOR.md`; lo reutilizado de otros: `TERCEROS.md`.
+  `VISOR.md` es memoria técnica para agentes, no una guía para el usuario («Debe servir de documento para ti, no una guía
+  para mí», 8/12/2026): lo que él prueba o aprueba va al Plan y a `APP.md` §21.
 
 ## Pendiente
 
@@ -339,6 +341,11 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   (`VISOR.md` §9) y PDFium enlazado y dibujando una página (puerta 0), con el visto bueno del usuario para descargarlo
   (`pdfium-mac-arm64.tgz`, `chromium/8193`, 3,6 MB, de `bblanchon/pdfium-binaries`). Sin decidir: el nivel de accesibilidad (antes
   de F2) y cómo se alinea la versión de PDFium de las pruebas de la nube con la de la app (`VISOR.md` §10).
+  **0.14 (8/12/2026, de prueba)**: la app no cambia; `app/mac/Visor/Coordenadas.swift` (espacio PDF ↔ página vista ↔
+  dispositivo, comprobado contra PDFium con `scripts/visor/casos_coordenadas.py`) se compila con `TCEE.swift`, y el
+  instalador compila y corre antes `app/mac/Pruebas/` (842 comprobaciones): si fallan, no instala (simulado en la nube con
+  `app/pruebas/instalador.sh`). `VISOR.md`, rehecho como memoria técnica para agentes. Que el usuario instale la 0.14 y
+  compruebe «Por comprobar (0.14)» de `APP.md` §21. Siguen la 0.15 (medir PDFKit) y la 0.16 (PDFium, puerta 0).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

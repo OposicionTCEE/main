@@ -1,7 +1,7 @@
 # Terceros: lo que la app TCEE usa o reutiliza de otros
 
 De dónde viene cada pieza de otros que usa la app TCEE (`app/`) o que se reutilizará en el visor de la Mesa, con qué
-licencia y qué se cambió. Se pone al día cada vez que se reutiliza algo (`VISOR.md`, apartado 2). El panel de VS Code
+licencia y qué se cambió. Se pone al día en el mismo commit en que se reutiliza algo. El panel de VS Code
 (`extension/`) guarda las licencias de sus bibliotecas junto a ellas (`extension/lib/`, `extension/media/`).
 
 ## En uso
@@ -19,7 +19,7 @@ Nada de esto está todavía en la app (8/12/2026, fase F0).
 
 | Componente | Licencia | Para qué | Cómo se usará |
 | --- | --- | --- | --- |
-| [PDFium](https://pdfium.googlesource.com/pdfium/), compilado por [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | PDFium: BSD-3-Clause. Sus dependencias (FreeType, HarfBuzz, ICU, libjpeg-turbo, OpenJPEG, libpng, libtiff, lcms2, zlib, Abseil, AGG 2.3, fast_float, Highway, simdutf, dragonbox), cada una con la suya, que viene en el paquete. Los guiones de bblanchon: MIT | El motor del visor | Biblioteca enlazada, sin cambios; versión fija con su suma (`VISOR.md`, apartado 10). Al descargarla, sus licencias se copian junto a ella y dentro de la app |
+| [PDFium](https://pdfium.googlesource.com/pdfium/), compilado por [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | PDFium: BSD-3-Clause. Sus dependencias (FreeType, HarfBuzz, ICU, libjpeg-turbo, OpenJPEG, libpng, libtiff, lcms2, zlib, Abseil, AGG 2.3, fast_float, Highway, simdutf, dragonbox), cada una con la suya, que viene en el paquete. Los guiones de bblanchon: MIT | El motor del visor | Biblioteca enlazada, sin cambios; versión fija con su suma (`VISOR.md` §10). Al descargarla, sus licencias se copian junto a ella y dentro de la app |
 | [Visor de PDF de Chrome](https://chromium.googlesource.com/chromium/src/+/ff0d241ac8df72ad2cb4d3105cf90d802b62cbfd/pdf/pdfium/pdfium_engine.h) (`pdf/pdfium/`) | BSD-3-Clause | La lógica de selección y de texto sobre PDFium | Leer y traducir la lógica a Swift, no copiar su código: depende de la maquinaria de Chrome |
 | [pdfrx](https://github.com/espresso3389/pdfrx) | MIT | Cachés, carga por partes, selección y sus arreglos | Estudiar y traducir de Dart a Swift |
 | [UXReader para Mac](https://www.github.com/vfr/UXReader-macOS) | MIT | Estructura de un visor de Mac sobre PDFium | Solo de referencia, por su edad (2017) |
