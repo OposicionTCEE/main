@@ -1051,11 +1051,11 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.12, 8/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.13, 8/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
-0.10, la 0.11 y la 0.12 con los comentarios del usuario): las marcas. Los cuadernos y la pantalla partida (fase 3) y la app del iPad (fase 4) vienen
+0.10, la 0.11, la 0.12 y la 0.13 con los comentarios del usuario): las marcas. Los cuadernos y la pantalla partida (fase 3) y la app del iPad (fase 4) vienen
 después.
 
 - **Qué hace.** *Abrir…* (⌘O) usa el panel de abrir del Mac (solo PDF, varios a la vez); un PDF soltado desde el Finder sobre el
@@ -1182,20 +1182,29 @@ después.
   se pulsan y se arrastran con cualquier otra herramienta. **Doble clic** en un resaltado, un subrayado, un tachado o un mensaje: su
   comentario (0.12, el usuario). La paleta, el menú, la tarjeta, las barras de desplazamiento y los enlaces (con Seleccionar) siguen
   su camino. El menú y los recuadros siguen a su sitio al desplazarse y al cambiar el zoom.
-- **La selección de texto la hace la Mesa, no PDFKit** (0.12): si PDFKit recibe el clic, el Mac «reconoce» teléfonos, correos,
-  direcciones y números que parecen teléfonos (sus *detectores de datos*), los enmarca (el «recuadro invisible» que vio el usuario
-  en una celda de una factura), no deja seleccionar parte de ellos y, al pulsarlos, abre la app Teléfono o Mail (el usuario: «No
-  quiero que se reconozca eso, como tampoco mail, ni nada de eso»). Ahora un clic empieza la selección, arrastrar la alarga (y
-  desplaza el documento si se sale), el doble clic elige la palabra, el triple la línea y ⇧ y clic alarga
-  (`MesaMac.empezarSeleccion` y `seleccionarHasta`). Va de carácter a carácter, en el orden del texto y empiece por donde empiece
-  (`PDFDocument.selection(from:atCharacterIndex:to:atCharacterIndex:)`): el carácter del punto o el que haya a 3 o 6 puntos
-  (`caracterCerca`), y entre celdas se queda el último (0.12.2: en la 0.12, por los puntos, no se podía seleccionar dentro de las
-  tablas, vídeo del usuario). Los enlaces solo se siguen si
-  llevan a otra página, a una web o a un fichero: los de teléfono, correo o mensajes, que el Mac además crea solo al reconocer el
-  texto, no (`hayEnlace`, `enlaceSeSigue` y, por si acaso, el delegado de PDFKit, `pdfViewWillClick`). Si el Mac aún tiene la
-  propiedad `enableDataDetectors` de PDFKit (en desuso desde macOS 15), se apaga. PDFKit tampoco recibe el movimiento del ratón
-  sobre el documento: el primero que entra se le da solo a la página (`web.mouseMoved`). Lo que queda: el clic derecho y el clic
-  fuerte del trackpad siguen siendo de PDFKit.
+- **La selección de texto es la de PDFKit** (0.13), la misma de Vista Previa: el clic y el arrastre sobre el texto siguen su
+  camino hasta PDFKit y, al soltar, se cuenta lo seleccionado (`trasSeleccionar`). **Historia.** Si PDFKit recibe el clic, el Mac
+  puede «reconocer» teléfonos, correos, direcciones y números que parecen teléfonos (sus *detectores de datos*): los enmarca (el
+  «recuadro invisible» que vio el usuario en una celda de una factura), no deja seleccionar parte de ellos y, al pulsarlos, abre la
+  app Teléfono o Mail (el usuario: «No quiero que se reconozca eso, como tampoco mail, ni nada de eso»). Para evitarlo, la 0.12
+  cambió dos cosas a la vez: apagó el interruptor de PDFKit (`enableDataDetectors`, en desuso desde macOS 15) y quitó a PDFKit la
+  selección para hacerla la Mesa con piezas sueltas de PDFKit, primero de punto a punto (no entraba en las tablas) y en la 0.12.2 de
+  carácter a carácter (en una factura de Leroy Merlin marcaba trozos de la línea de encima y en la tabla a veces nada; vídeo del
+  8/12/2026, 18:01). El usuario pidió dejar los parches y evaluar límites, salidas y alternativas (decisión 9 del documento del
+  Plan): rehacer la selección de PDFKit no tiene final (adivinar el orden de lectura de las letras, que PDFKit resuelve por dentro);
+  pdf.js tiene sus propios fallos de selección, obliga a rehacer la Mesa y reabre el plan del lápiz del iPad; MuPDF o PDFium son
+  un visor entero; Nutrient o Apryse, de pago. La factura no tenía nada raro: guarda la tabla fila a fila, en el orden en que se
+  lee. **La 0.13 prueba una sola cosa: si basta el interruptor.** El registro lo dice: al abrir la app, «detectores de datos:
+  interruptor puesto, quedan apagados (macOS …)» (o que ese macOS no lo tiene); un momento después de ponerse a la vista una
+  página y la siguiente, una línea por página, «detectores: doc=N pág=K enlaces añadidos=M (tel×…)», con los enlaces de teléfono,
+  correo o mensajes que el PDF no traía (`revisarDetectores`, frente a los que se leen al abrirlo, `enlacesNoSeguidos`); y al
+  pulsar uno, «enlace no seguido: tel: (no estaba en el PDF: detectores de datos)» o «(lo trae el PDF)». Si los detectores siguen
+  y son enlaces, se quitarían al mostrarse cada página, sin tocar la selección; si no, habría que elegir entre pdf.js y la
+  selección propia, con pruebas en PDF reales (facturas, temas y libros) antes de rehacer nada. El código de la selección propia
+  sigue en el historial de git (2c62fc6). Los enlaces solo se siguen si llevan a otra página, a una web o a un fichero: los de
+  teléfono, correo o mensajes, no (`hayEnlace`, `enlaceSeSigue` y el delegado de PDFKit, `pdfViewWillClick`). PDFKit sigue sin
+  recibir el movimiento del ratón sobre el documento: el primero que entra se le da solo a la página (`web.mouseMoved`). El clic
+  derecho y el clic fuerte del trackpad son de PDFKit.
 - **El cursor** (0.11; el usuario: «debería cambiar el estilo cuando se pasa por encima del texto… Como Adobe»): la I sobre el
   texto, la mano sobre los enlaces (con Seleccionar), la mano abierta sobre una nota o un cuadro de texto y la doble flecha en el asa
   de su ancho, la cruz con Recortar y, fuera del texto, con el Resaltador y el Agente, la I con Texto, un bocadillo con Comentario
@@ -1250,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.12.2): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.13): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
@@ -1277,8 +1286,11 @@ después.
   documento en diez minutos; antes, seis en tres). Pidió lo de la 0.12 y la app se cerró sola una vez (ver **Fallos**). El PDF de
   Amazon que «no detecta el texto» es una imagen (lo hizo jsPDF, sin texto): la Mesa ya lo decía; para seleccionar en esos PDF haría
   falta reconocer el texto (OCR con Vision, como Vista Previa), más adelante.
-  0.12 (8/12/2026, vídeo): «Todo parece funcionar perfectamente», salvo seleccionar dentro de una tabla (arreglado en la 0.12.2).
-  **Por comprobar (0.12.2)**: seleccionar dentro de las tablas; y lo de la 0.12: que compila; seleccionar texto (arrastrar, doble y triple clic, ⇧ y clic, y que se vea en azul) ahora que
-  lo hace la Mesa; que ya no salen los recuadros de teléfonos ni se abre Teléfono o Mail; las miniaturas, una por fila y sobre
-  blanco; tachar en rojo; el doble clic en un resaltado; las herramientas que vuelven a Seleccionar; Texto sobre un cuadro de texto
-  (escribe, no lo mueve); sin el corrector; y, si la app se vuelve a caer, `~/.tcee/fallos.log`.
+  0.12 (8/12/2026, vídeo): «Todo parece funcionar perfectamente», salvo seleccionar dentro de una tabla, que la 0.12.2 empeoró
+  (vídeo de las 18:01: trozos que no eran en una factura de Leroy Merlin y, en su tabla, a veces ni selección ni menú).
+  **Por comprobar (0.13)**, con la factura de Leroy Merlin: que compila; pasar el ratón por el teléfono de la cabecera y por un
+  código de la tabla (sin recuadros) y pulsarlos (no se abre Teléfono); seleccionar dentro de la tabla y en «Condiciones de venta»
+  (como en Vista Previa), con doble y triple clic y ⇧ y clic; que el menú sale al soltar; y las líneas «detectores» de
+  `~/.tcee/mesa.log`, que Claude lee por el puente. Lo demás de la 0.12 (miniaturas, tachar en rojo, doble clic en un resaltado,
+  herramientas que vuelven a Seleccionar, Texto sobre un cuadro de texto, sin corrector) no cambia; si la app se cae,
+  `~/.tcee/fallos.log`.

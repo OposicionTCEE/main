@@ -41,6 +41,8 @@
 // una marca, su comentario; y los fallos de la app, en ~/.tcee/fallos.log.
 // 0.12.1: arreglado el cierre de la 0.11 (los avisos de PDFKit que quedaban en hilos de GCD; git ya no hace girar su bucle).
 // 0.12.2: seleccionar de carácter a carácter (dentro de las tablas no se podía).
+// 0.13: la selección de texto vuelve a ser la de PDFKit, como en Vista Previa (la propia de la 0.12 y la 0.12.2 fallaba en tablas y
+// facturas); se quedan el interruptor de los detectores de datos y el filtro de enlaces, y el registro dice si los detectores siguen.
 import Cocoa
 import Security
 import WebKit
@@ -1961,11 +1963,11 @@ enum Fallos {
 }
 
 /// Los enlaces del PDF que se pulsan (con Seleccionar): las webs y los ficheros se abren; los de teléfono, correo, mensajes… no
-/// (0.12: abrían la app Teléfono o Mail)
+/// (0.12: abrían la app Teléfono o Mail). El registro dice si el enlace lo traía el PDF o lo puso el Mac (0.13)
 extension MesaMac: PDFViewDelegate {
     func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
         guard MesaMac.esquemaPermitido(url) else {
-            RegistroMesa.anotar("enlace no seguido: \(url.scheme ?? "?"):")
+            RegistroMesa.anotar("enlace no seguido: \(url.scheme ?? "?"): " + (enlaceDelFichero(url) ? "(lo trae el PDF)" : "(no estaba en el PDF: detectores de datos)"))
             return
         }
         NSWorkspace.shared.open(url)
@@ -2046,8 +2048,17 @@ final class VistaMesa: NSView {
         miniaturas.allowsDragging = false
         pdf.acceptsDraggedFiles = false
         // sin los detectores de datos del Mac (teléfonos, correos…): la propiedad está en desuso desde macOS 15, así que solo se toca si
-        // existe (si no, la Mesa ya no deja que PDFKit vea los clics sobre el texto: MesaMac.empezarSeleccion)
-        if pdf.responds(to: NSSelectorFromString("setEnableDataDetectors:")) { pdf.setValue(false, forKey: "enableDataDetectors") }
+        // existe. Desde la 0.13 la selección vuelve a ser de PDFKit y este interruptor es lo que los aparta: el registro dice si lo hay,
+        // qué vale después y en qué macOS (el experimento de la 0.13: ¿basta el interruptor?)
+        let versionMac = ProcessInfo.processInfo.operatingSystemVersionString
+        if pdf.responds(to: NSSelectorFromString("setEnableDataDetectors:")) {
+            pdf.setValue(false, forKey: "enableDataDetectors")
+            let valor = pdf.responds(to: NSSelectorFromString("enableDataDetectors"))
+                ? ((pdf.value(forKey: "enableDataDetectors") as? NSNumber)?.boolValue == true ? "encendidos" : "apagados") : "sin lectura"
+            RegistroMesa.anotar("detectores de datos: interruptor puesto, quedan \(valor) (macOS \(versionMac))")
+        } else {
+            RegistroMesa.anotar("detectores de datos: este macOS no tiene el interruptor (macOS \(versionMac))")
+        }
         menuMarca.isHidden = true
         tarjeta.isHidden = true
         addSubview(miniaturas)
@@ -2254,6 +2265,9 @@ final class MesaMac: NSObject {
         elegida = nil
         arrastre = nil
         textoDePagina = [:]
+        enlacesDelFichero = [:]
+        paginasRevisadas = []
+        revision?.cancel()
         olvidarRecorte()
         vista.recuadro.arrastre = nil
         vista.paleta.marcar(herramienta: "seleccionar", modo: "resaltar", color: "amarillo")
@@ -2319,6 +2333,7 @@ final class MesaMac: NSObject {
             let documento = PDFDocument(url: fichero)
             let leidas = documento.map { MesaMac.marcasLeidas($0) }
             let conTexto = documento.map { MesaMac.tieneTexto($0) } ?? false
+            let enlaces = documento.map { MesaMac.enlacesNoSeguidos($0) } ?? []
             if let d = documento { MesaMac.anularAvisosPendientes(d) }
             DispatchQueue.main.async {
                 guard let documento = documento else {
@@ -2329,6 +2344,7 @@ final class MesaMac: NSObject {
                 self.contador += 1
                 let n = self.contador
                 self.docs[n] = documento
+                self.enlacesDelFichero[n] = enlaces
                 var marcas: [[String: Any]] = []
                 if let l = leidas {
                     marcas = l.lista
@@ -2415,6 +2431,7 @@ final class MesaMac: NSObject {
         vista.limpiarArrastres(forzar: true)
         let pagina = vista.pdf.currentPage.map { documento.index(for: $0) + 1 } ?? 1
         RegistroMesa.anotar("mostrar doc=\(n) oculta=\(vista.isHidden) debajo=\(debajo)")
+        revisarDetectores()
         return ["ok": true, "pagina": pagina, "paginas": documento.pageCount]
     }
 
@@ -2444,6 +2461,7 @@ final class MesaMac: NSObject {
         senales[n] = nil
         docs[n] = nil
         paginaDe[n] = nil
+        enlacesDelFichero[n] = nil
         if recorte?.doc == n { recorte = nil }   // la tarjeta sigue mientras la imagen siga en el portapapeles
         RegistroMesa.anotar("cerrar doc=\(n)")
         if activo == n {
@@ -2581,6 +2599,7 @@ final class MesaMac: NSObject {
     @objc private func paginaCambiada(_ aviso: Notification) {
         guard let n = activo, let documento = vista.pdf.document, let p = vista.pdf.currentPage else { return }
         avisar(["tipo": "pagina", "doc": n, "pagina": documento.index(for: p) + 1, "paginas": documento.pageCount])
+        revisarDetectores()
     }
 
     func avisar(_ datos: [String: Any]) {
@@ -2691,8 +2710,7 @@ final class MesaMac: NSObject {
                 }
                 if conTexto {
                     gesto = .texto
-                    empezarSeleccion(pagina, p, evento)
-                    return nil
+                    return evento
                 }
                 vista.pdf.clearSelection()
                 gesto = .nota(enVista)
@@ -2705,9 +2723,8 @@ final class MesaMac: NSObject {
                     gesto = .recuadro(enVista)
                     return nil
                 }
-                gesto = .texto
-                empezarSeleccion(pagina, p, evento)
-                return nil
+                gesto = .texto   // selecciona PDFKit, como en Vista Previa (0.13; en la 0.12 y la 0.12.2 lo hacía la Mesa)
+                return evento
             }
         case .leftMouseDragged:
             switch gesto {
@@ -2716,9 +2733,6 @@ final class MesaMac: NSObject {
                 return nil
             case .mover:
                 arrastrar(enVista)
-                return nil
-            case .texto:
-                seleccionarHasta(evento)
                 return nil
             case .escribir, .nota:
                 return nil
@@ -2749,8 +2763,9 @@ final class MesaMac: NSObject {
                 soltarArrastre()
                 return nil
             case .texto:
-                trasSeleccionar(en: enVista)
-                return nil
+                // PDFKit termina la selección con este mismo evento: se cuenta justo después
+                DispatchQueue.main.async { self.trasSeleccionar(en: enVista) }
+                return evento
             case .ninguno:
                 return evento
             }
@@ -3003,78 +3018,60 @@ final class MesaMac: NSObject {
 
     static func esquemaPermitido(_ u: URL) -> Bool { ["http", "https", "file"].contains((u.scheme ?? "").lowercased()) }
 
-    /// La selección de texto la hace la Mesa (0.12), no PDFKit: si PDFKit recibe el clic, el Mac «reconoce» teléfonos, correos y
-    /// direcciones en el texto (los detectores de datos), los enmarca, no deja seleccionar parte de ellos y, al pulsarlos, abre la app
-    /// Teléfono o Mail (vídeos del usuario del 8/12/2026). Un clic empieza (y quita lo de antes), arrastrar alarga (y desplaza el
-    /// documento si se sale), el doble clic elige la palabra y el triple, la línea; ⇧ y clic alarga lo seleccionado
-    private var anclaSeleccion: (pagina: PDFPage, punto: NSPoint, caracter: Int?)?
-    private var finSeleccion: (pagina: PDFPage, caracter: Int)?   // el último carácter bajo el ratón (entre celdas, se queda el de antes)
-    private var modoSeleccion = 1
+    /// La selección de texto es la de PDFKit, la misma de Vista Previa (0.13). En la 0.12 y la 0.12.2 la hizo la Mesa con piezas
+    /// sueltas de PDFKit (de punto a punto y, luego, de carácter a carácter) para que el Mac no «reconociera» teléfonos y correos, y
+    /// falló en tablas y en facturas (vídeos del usuario del 8/12/2026); ese código sigue en el historial de git (2c62fc6). Lo que
+    /// aparta ahora los detectores es el interruptor de VistaMesa, y el registro dice si siguen ahí (revisarDetectores)
 
-    /// El carácter que hay en el punto o muy cerca (a 3 o 6 puntos): en una tabla, el ratón cae a menudo entre letras o en el borde
-    /// de la celda, y PDFKit no encontraba por dónde empezar (0.12.1: «no puedo seleccionar dentro de la tabla», vídeo del usuario)
-    private func caracterCerca(_ pagina: PDFPage, _ p: NSPoint) -> Int? {
-        let n = textoDe(pagina).length
-        for d in [NSPoint(x: 0, y: 0), NSPoint(x: -3, y: 0), NSPoint(x: 3, y: 0), NSPoint(x: 0, y: -3), NSPoint(x: 0, y: 3),
-                  NSPoint(x: -6, y: 0), NSPoint(x: 6, y: 0)] {
-            let i = pagina.characterIndex(at: NSPoint(x: p.x + d.x, y: p.y + d.y))
-            if i >= 0, i != NSNotFound, i < n { return i }
-        }
-        return nil
-    }
+    /// Los enlaces de teléfono, correo, mensajes… que trae el propio PDF, por documento (se leen al abrirlo): los que aparezcan
+    /// después en una página los ha puesto el Mac al «reconocer» el texto (sus detectores de datos)
+    private var enlacesDelFichero: [Int: Set<String>] = [:]
+    private var paginasRevisadas: Set<String> = []      // «doc-página» ya anotadas en el registro
+    private var revision: DispatchWorkItem?
 
-    private func empezarSeleccion(_ pagina: PDFPage, _ p: NSPoint, _ evento: NSEvent) {
-        modoSeleccion = min(3, max(1, evento.clickCount))
-        if modoSeleccion == 1, evento.modifierFlags.contains(.shift), anclaSeleccion != nil, vista.pdf.currentSelection != nil {
-            seleccionarHasta(evento)
-            return
-        }
-        anclaSeleccion = (pagina, p, caracterCerca(pagina, p))
-        finSeleccion = nil
-        switch modoSeleccion {
-        case 2: ponerSeleccion(pagina.selectionForWord(at: p))
-        case 3: ponerSeleccion(pagina.selectionForLine(at: p))
-        default: vista.pdf.clearSelection()
-        }
-    }
-
-    private func seleccionarHasta(_ evento: NSEvent) {
-        guard let ancla = anclaSeleccion, let documento = vista.pdf.document else { return }
-        _ = vista.pdf.documentView?.autoscroll(with: evento)
-        let enPDF = vista.pdf.convert(evento.locationInWindow, from: nil)
-        guard let pagina = vista.pdf.page(for: enPDF, nearest: true) else { return }
-        let p = vista.pdf.convert(enPDF, to: pagina)
-        // de carácter a carácter (en el orden del texto, empiece por donde empiece); si no se sabe dónde empezó, por los puntos
-        var hallada: PDFSelection?
-        if let i0 = ancla.caracter {
-            if let i1 = caracterCerca(pagina, p) { finSeleccion = (pagina, i1) }
-            if let fin = finSeleccion {
-                let k0 = documento.index(for: ancla.pagina), k1 = documento.index(for: fin.pagina)
-                hallada = k1 < k0 || (k1 == k0 && fin.caracter < i0)
-                    ? documento.selection(from: fin.pagina, atCharacterIndex: fin.caracter, to: ancla.pagina, atCharacterIndex: i0)
-                    : documento.selection(from: ancla.pagina, atCharacterIndex: i0, to: fin.pagina, atCharacterIndex: fin.caracter)
+    /// Los enlaces que la Mesa no sigue (teléfono, correo…) de cada página de un documento: «página|dirección» (al abrirlo, fuera
+    /// del hilo principal, junto a las marcas)
+    static func enlacesNoSeguidos(_ d: PDFDocument) -> Set<String> {
+        var hallados: Set<String> = []
+        for i in 0..<d.pageCount {
+            guard let pagina = d.page(at: i) else { continue }
+            for a in pagina.annotations where a.type == "Link" {
+                if let u = a.url ?? (a.action as? PDFActionURL)?.url, !MesaMac.esquemaPermitido(u) { hallados.insert("\(i)|\(u.absoluteString)") }
             }
         }
-        if hallada == nil { hallada = documento.selection(from: ancla.pagina, at: ancla.punto, to: pagina, at: p) }
-        guard let s = hallada else { return }
-        switch modoSeleccion {
-        case 2:   // de palabra en palabra
-            if let w = ancla.pagina.selectionForWord(at: ancla.punto) { s.add(w) }
-            if let w = pagina.selectionForWord(at: p) { s.add(w) }
-        case 3:   // de línea en línea
-            s.extendForLineBoundaries()
-        default: break
-        }
-        ponerSeleccion(s)
+        return hallados
     }
 
-    private func ponerSeleccion(_ s: PDFSelection?) {
-        guard let s = s, !(s.string ?? "").isEmpty else {
-            vista.pdf.clearSelection()
-            return
+    /// Un momento después de ponerse a la vista una página (y la siguiente), ¿tiene enlaces de teléfono o correo que el PDF no traía?
+    /// Una línea en el registro por página y documento: «detectores: doc=1 pág=1 enlaces añadidos=0» (0.13: ¿basta el interruptor?)
+    private func revisarDetectores() {
+        revision?.cancel()
+        let trabajo = DispatchWorkItem { [weak self] in
+            guard let self = self, let n = self.activo, let documento = self.vista.pdf.document, let actual = self.vista.pdf.currentPage else { return }
+            let k = documento.index(for: actual)
+            for i in [k, k + 1] where i < documento.pageCount && !self.paginasRevisadas.contains("\(n)-\(i)") {
+                guard let pagina = documento.page(at: i) else { continue }
+                var nuevos: [String: Int] = [:]
+                for a in pagina.annotations where a.type == "Link" {
+                    guard let u = a.url ?? (a.action as? PDFActionURL)?.url, !MesaMac.esquemaPermitido(u),
+                          !(self.enlacesDelFichero[n] ?? []).contains("\(i)|\(u.absoluteString)") else { continue }
+                    nuevos[(u.scheme ?? "?").lowercased(), default: 0] += 1
+                }
+                self.paginasRevisadas.insert("\(n)-\(i)")
+                let detalle = nuevos.sorted { $0.key < $1.key }.map { "\($0.key)×\($0.value)" }.joined(separator: " ")
+                RegistroMesa.anotar("detectores: doc=\(n) pág=\(i + 1) enlaces añadidos=\(nuevos.values.reduce(0, +))"
+                    + (detalle.isEmpty ? "" : " (\(detalle))"))
+            }
         }
-        s.color = NSColor.selectedTextBackgroundColor
-        vista.pdf.setCurrentSelection(s, animate: false)
+        revision = trabajo
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: trabajo)
+    }
+
+    /// ¿Trae el documento a la vista este enlace, en alguna de sus páginas? (si no, lo puso el Mac: pdfViewWillClick)
+    private func enlaceDelFichero(_ url: URL) -> Bool {
+        guard let n = activo else { return false }
+        let fin = "|" + url.absoluteString
+        return (enlacesDelFichero[n] ?? []).contains { $0.hasSuffix(fin) }
     }
 
     /// ¿Hay texto donde se hace clic? Primero, el carácter que haya en el punto o a 4 puntos (vale con cualquier tamaño de letra);

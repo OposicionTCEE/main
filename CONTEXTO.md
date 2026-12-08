@@ -311,9 +311,17 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   `~/.tcee/fallos.log`. **0.12.1**: arreglado el cierre de la 0.11 (8/12/2026, 17:06; el usuario dio permiso para leer el informe
   del Mac): un aviso de PDFKit que quedaba esperando en un hilo de GCD saltaba cuando git hacía girar ese hilo y las miniaturas
   se ponían al día fuera del hilo principal (`APP.md` §21, Fallos). El usuario probó la 0.12: «Todo parece funcionar
-  perfectamente», salvo seleccionar dentro de las tablas, arreglado en la **0.12.2** (de carácter a carácter). Propuesto
-  al usuario, sin hacer: un clic abre una nota o un cuadro de texto y arrastrar los mueve (en vez de clic = elegir). Que el usuario
-  instale la 0.12 y compruebe lo de «Por comprobar (0.12)» de §21. Siguiente fase: cuadernos y pantalla partida.
+  perfectamente», salvo seleccionar dentro de las tablas, que la **0.12.2** intentó arreglar (de carácter a carácter) y empeoró:
+  en una factura de Leroy Merlin marcaba trozos que no eran y en la tabla a veces nada (vídeo del 8/12/2026, 18:01). El usuario
+  pidió dejar los parches y evaluar límites, salidas y alternativas: la selección propia rehace lo que PDFKit hace por dentro y no
+  tiene final; pdf.js tiene sus propios fallos de selección, obliga a rehacer la Mesa y reabre el plan del lápiz del iPad; MuPDF o
+  PDFium, un visor entero; Nutrient o Apryse, de pago. En la 0.12 se cambiaron dos cosas a la vez (el interruptor de los detectores
+  y la selección propia) y nunca se probó el interruptor solo. **0.13 (8/12/2026, de prueba; decisión 9 del Plan; el usuario: «Sí,
+  vamos a intentarlo»)**: la selección vuelve a ser la de PDFKit, con el interruptor (`enableDataDetectors`) y el filtro de enlaces;
+  el registro de la Mesa dice si los detectores siguen (`APP.md` §21). Si siguen y son enlaces, quitarlos al mostrarse cada página;
+  si no, elegir entre pdf.js y la selección propia con pruebas en PDF reales. Propuesto al usuario, sin hacer: un clic abre una
+  nota o un cuadro de texto y arrastrar los mueve (en vez de clic = elegir). Que el usuario instale la 0.13 y compruebe lo de «Por
+  comprobar (0.13)» de §21. Después: guardar las marcas en el PDF (con su visto bueno) y la fase 3, cuadernos y pantalla partida.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
