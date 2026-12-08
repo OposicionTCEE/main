@@ -126,6 +126,7 @@ const { crear } = require('./servidor');
       await foto('cante-complementario');
     }
     // salir de la sección para el audio
+    await p.evaluate(() => { if (document.body.classList.contains('menu-oculto')) window.App.alternarMenu(); });   // 0.10: fuera de Temas, el menú se enseña con ⌥S
     await p.click('a[data-seccion="temas"]');
     await p.waitForSelector('.lomo', { timeout: 30000 });
     await ctx.close();

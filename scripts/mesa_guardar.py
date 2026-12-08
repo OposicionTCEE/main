@@ -12,12 +12,16 @@ Uso: python mesa_guardar.py <encargo.json>
    "poner": [marca, …],     las nuevas y las cambiadas
    "quitar": [id, …]}       las borradas que ya estaban en el PDF
 
-  marca: {"id", "tipo": subrayado | tachado | encargo | texto | nota | otra, "color": "#RRGGBB",
-          "lineas": [{"pagina", "x", "y", "ancho", "alto"}], "comentario", "texto"}
+  marca: {"id", "tipo": resaltado | subrayado | tachado | mensaje | texto | nota | otra, "color": "#RRGGBB",
+          "lineas": [{"pagina", "x", "y", "ancho", "alto"}], "comentario", "texto", "tamano"}
     · coordenadas de PDFKit: puntos, con el origen abajo a la izquierda de la página sin girar (el espacio del propio PDF);
-    · subrayado y encargo: resaltado; tachado: tachado; texto: un cuadro de texto («texto» es lo que dice; su primera línea
-      da el sitio y el tamaño); el comentario va en el propio resaltado (/Contents), como en Acrobat;
-    · nota y otra (anotaciones de otros programas): solo cambia su comentario.
+    · resaltado y mensaje (para un agente, en magenta): resaltado translúcido; subrayado y tachado: una raya del color que llegue;
+      el comentario va en la propia marca (/Contents), como en Acrobat;
+    · texto: un cuadro de texto sin fondo ni borde, en Helvetica de «tamano» puntos («texto» es lo que dice; su primera línea da
+      el sitio y el ancho; si el texto no cabe, el cuadro crece hacia abajo);
+    · nota: una nota nueva (el icono de comentario, con su esquina de arriba a la izquierda donde diga su primera línea); si ya
+      estaba en el PDF, como «otra»;
+    · otra (anotaciones de otros programas): solo cambia su comentario. («encargo», de la 0.9, vale como mensaje.)
   Una marca que ya estaba en el PDF se reconoce por su /NM o, si no lo tiene, por el id que le da la Mesa al leerla:
   «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>» (su /Rect, con un decimal; se admite 1 punto de diferencia).
 
@@ -25,6 +29,7 @@ Contesta con una sola línea JSON por la salida estándar:
   {"ok": true, "incremental": true|false, "puestas": n, "quitadas": n}  o  {"ok": false, "codigo": "…", "error": "…"}
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -48,12 +53,12 @@ except ImportError:
                "error": "Falta PyMuPDF, lo que guarda en el PDF: ejecuta la tarea «Instalar o actualizar la app TCEE»."})
 
 RESPALDO = re.compile(r"^p(\d+)-([A-Za-z]+)-(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$")
-OPACIDAD = 0.45                      # la de los subrayados de la Mesa (TCEE.swift, MesaMac.alfaSubrayado)
-TINTA = (0.11, 0.11, 0.12)           # el texto de los cuadros de texto
-FONDO_TEXTO = (1.0, 0.98, 0.86)      # su fondo, amarillo muy claro
+OPACIDAD = 0.45                      # la de los resaltados de la Mesa (TCEE.swift, MesaMac.alfaSubrayado)
+TINTA = (0.11, 0.11, 0.12)           # el texto de los cuadros de texto (#1C1C1F)
 AMARILLO = (0.949, 0.788, 0.298)     # #F2C94C
-ROJO = (0.878, 0.192, 0.192)         # #E03131, el del tachado
-PROPIOS = ("subrayado", "tachado", "encargo", "texto")
+MAGENTA = (0.839, 0.2, 0.424)        # #D6336C, el de los mensajes para un agente
+ROJO = (0.878, 0.192, 0.192)         # #E03131
+PROPIOS = ("resaltado", "subrayado", "tachado", "mensaje", "texto", "nota")
 
 
 def color(hexa, defecto=AMARILLO):
@@ -157,18 +162,21 @@ class Pdf:
 
     def poner(self, marca):
         ident = str(marca.get("id") or "").strip()
-        tipo = marca.get("tipo") or "subrayado"
+        tipo = marca.get("tipo") or "resaltado"
+        if tipo == "encargo":
+            tipo = "mensaje"
         comentario = str(marca.get("comentario") or "")
         if not ident:
             return 0
-        if tipo not in PROPIOS:
-            # de otro programa: solo su comentario
+        if tipo not in PROPIOS or (tipo == "nota" and self.buscar(ident)):
+            # de otro programa (o una nota que ya estaba): solo su comentario
             hechas = 0
             for pno, xref in self.buscar(ident):
                 pagina = self.doc[pno]   # una anotación de PyMuPDF solo vale mientras viva su página
                 a = pagina.load_annot(xref)
                 if a is not None:
                     a.set_info(content=comentario)
+                    a.update()
                     hechas += 1
             return hechas
         antes = self.quitar(ident)
@@ -180,36 +188,65 @@ class Pdf:
         hechas = 0
         for k in sorted(por_pagina):
             pagina = self.doc[k]
-            zonas = [z for z in (self.zona(pagina, l) for l in por_pagina[k]) if z is not None]
-            if not zonas:
-                continue
-            if tipo == "texto":
-                a = self.cuadro(pagina, zonas[0], str(marca.get("texto") or ""))
-            elif tipo == "tachado":
-                a = pagina.add_strikeout_annot(quads=[z.quad for z in zonas])
-                a.set_colors(stroke=color(marca.get("color"), ROJO))
+            if tipo == "nota":
+                a = self.nota(pagina, por_pagina[k][0], color(marca.get("color")))
             else:
-                a = pagina.add_highlight_annot(quads=[z.quad for z in zonas])
-                a.set_colors(stroke=color(marca.get("color")))
-                a.set_opacity(OPACIDAD)
+                zonas = [z for z in (self.zona(pagina, l) for l in por_pagina[k]) if z is not None]
+                if not zonas:
+                    continue
+                if tipo == "texto":
+                    a = self.cuadro(pagina, zonas[0], str(marca.get("texto") or ""), numero(marca.get("tamano")) or 12,
+                                    color(marca.get("color"), TINTA))
+                elif tipo == "tachado":
+                    a = pagina.add_strikeout_annot(quads=[z.quad for z in zonas])
+                    a.set_colors(stroke=color(marca.get("color"), ROJO))
+                elif tipo == "subrayado":
+                    a = pagina.add_underline_annot(quads=[z.quad for z in zonas])
+                    a.set_colors(stroke=color(marca.get("color")))
+                else:   # resaltado y mensaje
+                    a = pagina.add_highlight_annot(quads=[z.quad for z in zonas])
+                    a.set_colors(stroke=MAGENTA if tipo == "mensaje" else color(marca.get("color")))
+                    a.set_opacity(OPACIDAD)
             if a is None:
                 continue
-            info = {"content": comentario if tipo != "texto" else str(marca.get("texto") or "")}
+            info = {"content": str(marca.get("texto") or "") if tipo == "texto" else comentario}
             info.update(antes)
             a.set_info(**info)
             a.update()
             self.doc.xref_set_key(a.xref, "NM", pymupdf.get_pdf_str(ident))
             hechas += 1
+            if tipo in ("texto", "nota"):
+                break   # un cuadro de texto o una nota van en una sola página
         return hechas
 
     @staticmethod
-    def cuadro(pagina, zona, texto):
+    def cuadro(pagina, zona, texto, tamano, tinta):
+        """Un cuadro de texto sin fondo ni borde. MuPDF no dibuja las líneas que no caben: si hace falta, crece hacia abajo"""
+        tam = tamano if 4 <= tamano <= 96 else 12
+        ancho = max(zona.width - 4, 10)
+        lineas = 0
+        for parrafo in (texto or " ").split("\n"):
+            largo = pymupdf.get_text_length(parrafo, fontname="helv", fontsize=tam) if parrafo else 0
+            lineas += max(1, math.ceil(largo / (ancho * 0.92)))
+        alto = lineas * tam * 1.25 + 6
+        if zona.height < alto:
+            zona = pymupdf.Rect(zona.x0, zona.y0, zona.x1, zona.y0 + alto)
         try:
-            return pagina.add_freetext_annot(zona, texto, fontsize=11, fontname="helv", text_color=TINTA,
-                                             fill_color=FONDO_TEXTO, border_width=0)
+            return pagina.add_freetext_annot(zona, texto, fontsize=tam, fontname="helv", text_color=tinta,
+                                             fill_color=None, border_width=0)
         except TypeError:  # versiones sin border_width
-            return pagina.add_freetext_annot(zona, texto, fontsize=11, fontname="helv", text_color=TINTA,
-                                             fill_color=FONDO_TEXTO)
+            return pagina.add_freetext_annot(zona, texto, fontsize=tam, fontname="helv", text_color=tinta, fill_color=None)
+
+    @staticmethod
+    def nota(pagina, linea, tinta):
+        """Una nota (el icono de comentario de 20 × 20 puntos), con su esquina de arriba a la izquierda en (x, y + alto)"""
+        x, y, alto = (numero(linea.get(k)) for k in ("x", "y", "alto"))
+        if None in (x, y):
+            return None
+        p = pymupdf.Point(x, y + (alto or 0)) * pagina.transformation_matrix
+        a = pagina.add_text_annot(p, "", icon="Comment")
+        a.set_colors(stroke=tinta)
+        return a
 
 
 def guardar(doc, ruta, paginas):

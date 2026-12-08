@@ -14,11 +14,50 @@ body.mesa-debajo .mesa-hueco { background: transparent; }
   height: 36px;
   background: var(--realce);
   box-shadow: inset 0 -1px 0 var(--linea);
-  transition: padding-left 200ms cubic-bezier(.2, .7, .2, 1);
 }
-body.menu-oculto .mesa-pestanas { padding-left: 44px; }   /* hueco para el botón del menú */
 body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón de Ajustes (⚙, arriba a la derecha) */
-@media (prefers-reduced-motion: reduce) { .mesa-pestanas { transition: none; } }
+/* las tres rayas (0.10): índice, miniaturas, marcas y mensajes, a la izquierda del documento */
+.mesa-tres {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--linea);
+  background: none;
+  color: var(--gris);
+  cursor: pointer;
+}
+.mesa-tres:hover, .mesa-tres[aria-expanded="true"] { background: var(--papel); color: var(--tinta); }
+.mesa-tres:focus-visible { outline-offset: -2px; }
+.mesa-paneles-menu {
+  position: fixed;
+  z-index: 55;
+  display: grid;
+  min-width: 220px;
+  padding: 5px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.mesa-paneles-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tinta);
+  font: 13px/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.mesa-paneles-menu button:hover, .mesa-paneles-menu button:focus-visible { background: var(--realce); outline: none; }
+.mesa-paneles-marca { width: 14px; color: var(--acento); font-weight: 600; text-align: center; }
+.mesa-paneles-menu .mesa-num { margin-left: auto; padding-left: 12px; }
 .mesa-lista { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .mesa-lista::-webkit-scrollbar { display: none; }
 .mesa-pestana {
@@ -73,7 +112,7 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-mas:focus-visible { outline-offset: -2px; }
 .mesa-herramientas { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding: 0 10px; border-left: 1px solid var(--linea); }
 
-/* barra: paneles, estado, página y buscador */
+/* barra: estado, página y buscador */
 .mesa-barra {
   display: flex;
   align-items: center;
@@ -82,7 +121,6 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
   padding: 7px 16px;
   border-bottom: 1px solid var(--linea);
 }
-.mesa-paneles { display: flex; gap: 6px; }
 .mesa-boton {
   padding: 3px 11px;
   border: 1px solid var(--linea);
@@ -165,8 +203,9 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-vacia .mesa-aviso { color: var(--tinta); font: 13px/1.45 var(--sans); }
 .mesa-vacia .mesa-aviso:empty { display: none; }
 
-/* marcas (0.9): la lista de la izquierda, el punto de «sin guardar» de la pestaña y la ventanita de comentario, encargo o texto.
-   Los colores de cada marca llegan en --marca (amarillo #F2C94C, verde #6FCF97, azul #56CCF2, encargo #D6336C, tachado #E03131) */
+/* marcas (0.9–0.10): la lista de la izquierda, el punto de «sin guardar» de la pestaña, la ventanita de comentario o de mensaje y
+   el texto que se escribe en la página. Los colores de cada marca llegan en --marca (amarillo #F2C94C, verde #6FCF97, azul #56CCF2;
+   sus rayas, más oscuras; mensaje para un agente #D6336C) */
 .mesa-num { margin-left: 3px; color: var(--gris); font-weight: 400; font-variant-numeric: tabular-nums; }
 .mesa-p-cambios { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gris); }
 .mesa-marcas-cab { padding: 2px 16px 10px; border-bottom: 1px solid var(--linea); }
@@ -198,8 +237,15 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-marca.elegida { background: var(--realce); box-shadow: inset 0 0 0 1px var(--linea); }
 .mesa-marca:focus-visible { outline-offset: -2px; }
 .mesa-marca-tipo { color: var(--gris); font-size: 11.5px; }
-.mesa-marca.encargo .mesa-marca-tipo { color: #B02A5B; font-weight: 600; }
-@media (prefers-color-scheme: dark) { .mesa-marca.encargo .mesa-marca-tipo { color: #F0789E; } }
+.mesa-marca.mensaje .mesa-marca-tipo { color: #B02A5B; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .mesa-marca.mensaje .mesa-marca-tipo { color: #F0789E; } }
+.mesa-marca.entregado { opacity: 0.6; }
+.mesa-marca.entregado .mesa-marca-tipo { color: var(--gris); font-weight: 400; }
+.mesa-mensaje-ref { color: var(--gris); font: 12px var(--sans); }
+.mesa-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.mesa-chip { padding: 0 7px; border: 1px solid var(--linea); border-radius: 999px; color: var(--gris); font-size: 11px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.mesa-chip.doc { font-style: italic; }
+.mesa-chip.sin { border-style: dashed; }
 .mesa-marca-nueva { margin-left: 4px; color: var(--gris-claro); font-weight: 400; }
 .mesa-marca-texto {
   display: -webkit-box;
@@ -280,6 +326,8 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 }
 .mesa-dlg-chip:hover { background: var(--realce); }
 .mesa-dlg-chip[aria-pressed="true"] { border-color: #D6336C; background: rgba(214, 51, 108, 0.1); color: var(--tinta); font-weight: 600; }
+.mesa-dlg-chip-doc { max-width: 200px; overflow: hidden; font-style: italic; white-space: nowrap; text-overflow: ellipsis; }
+.mesa-dlg-nota { margin: 0; color: var(--gris); font-size: 12px; line-height: 1.4; }
 .mesa-dlg-buscar {
   height: 26px;
   padding: 0 9px;
@@ -313,3 +361,56 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-dlg-quitar { color: var(--error); }
 .mesa-dlg-principal { border-color: var(--acento); background: var(--acento); color: #fff; }
 .mesa-dlg-principal:hover { background: var(--acento); filter: brightness(1.08); }
+
+/* escribir en la página (herramienta Texto, 0.10): como «Escribir texto» de Acrobat. Sin fondo, con un filo de trazos mientras se
+   escribe, en la letra y el tamaño que tendrá en el PDF (Helvetica; el tamaño lo pone mesa.js según el zoom). La barrita, encima */
+.mesa-escribir { position: fixed; z-index: 50; }
+.mesa-escribir-texto {
+  display: block;
+  min-width: 24px;
+  margin: 0;
+  border: 1px dashed var(--acento);
+  border-radius: 2px;
+  background: transparent;
+  color: #1C1C1F;
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.15;
+  white-space: pre-wrap;
+  overflow: hidden;
+  resize: none;
+  outline: none;
+}
+.mesa-escribir-texto::placeholder { color: rgba(28, 28, 31, 0.45); }
+.mesa-escribir-barra {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  background: var(--papel);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+.mesa-escribir-barra button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tinta);
+  font: 600 12px/1 var(--sans);
+  cursor: pointer;
+}
+.mesa-escribir-barra button:hover { background: var(--realce); }
+.mesa-escribir-barra [data-esc="borrar"]:hover { color: var(--error); }
+.mesa-escribir-asa { cursor: grab !important; color: var(--gris) !important; }
+.mesa-escribir-asa:active { cursor: grabbing !important; }
+.mesa-escribir-tam { min-width: 34px; padding: 0 3px; color: var(--gris); font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; }

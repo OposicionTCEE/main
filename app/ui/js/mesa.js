@@ -2,17 +2,21 @@
 // marcan los documentos. DE PRUEBA.
 //   Fase 1 (0.8): abrir PDF (botón, arrastrar desde el Finder o desde un tema con el botón Mesa del editor), pestañas de documentos,
 //   página, índice, miniaturas y buscar con ⌘P.
-//   Fase 2 (0.9): marcas. La paleta de la derecha (tachar, pincel amarillo, verde o azul, encargo para el agente de un tema, texto)
-//   y el menú que sale al seleccionar texto o un recuadro sobre una figura (además: comentario, al cuaderno, copiar con la cita y
-//   recortar como imagen); la lista de marcas del documento. Las marcas son anotaciones normales del PDF, como en Acrobat: al abrir
-//   un PDF salen también las que ya tenía (de Acrobat o de Vista Previa). Se guardan en el mismo PDF con ⌘S, añadiendo al final del
-//   fichero (scripts/mesa_guardar.py); de prueba, ⌘S aún no escribe (GUARDA_EN_PDF).
-// Solo recuerda, en este Mac, qué documentos tenías abiertos, el panel de la izquierda, el color del pincel y los últimos temas de los
-// encargos. Ojo: «id» lo usa el puente para casar pregunta y respuesta (nativo.js); cada documento va como «doc», cada marca como «marca».
+//   Fase 2 (0.9–0.10): marcas. La paleta, como la de Acrobat y movible por su asa: Seleccionar, Comentario, Resaltador (con sus
+//   tres colores y Resaltar, Subrayar o Tachar), Texto (se escribe en la página), Recortar y Agente (un mensaje a la bandeja de los
+//   agentes, bandeja.js: no se ejecuta nada). El menú que sale al seleccionar texto, al arrastrar con ⌥ o al pulsar una marca tiene
+//   el mismo aspecto. Las tres rayas de la cabecera llevan lo de la izquierda del documento: índice, miniaturas, marcas y mensajes.
+//   Las marcas son anotaciones normales del PDF, como en Acrobat: al abrir un PDF salen también las que ya tenía (de Acrobat o de
+//   Vista Previa). Se guardan en el mismo PDF con ⌘S, añadiendo al final del fichero (scripts/mesa_guardar.py); de prueba, ⌘S aún
+//   no escribe (GUARDA_EN_PDF).
+// Solo recuerda, en este Mac, qué documentos tenías abiertos, el panel de la izquierda, el color y el modo del resaltador, el tamaño
+// de la letra del texto y los últimos temas de los mensajes. Ojo: «id» lo usa el puente para casar pregunta y respuesta (nativo.js);
+// cada documento va como «doc», cada marca como «marca».
 // El PDF lo dibuja la envoltura (PDFKit, clase MesaMac de main/app/mac/TCEE.swift) en una vista nativa puesta encima del hueco que
 // deja esta página, con la paleta y el menú. La página pone la cabecera, el índice, la lista de marcas, las ventanitas y las teclas,
 // decide qué marcas hay y le dice a la envoltura dónde está el hueco y si se ve (op «mesaMarco»): con algo de la página encima
-// (Ajustes, la hoja de atajos, ⌃Tab, la ventanita de un comentario) la vista nativa pasa por debajo y se sigue viendo.
+// (Ajustes, la hoja de atajos, ⌃Tab, la ventanita de un comentario, el menú de las tres rayas, el texto que se está escribiendo) la
+// vista nativa pasa por debajo y se sigue viendo.
 // El teclado se queda siempre en la página: las flechas, ⌘C y el zoom se le mandan a la envoltura. Lo que la envoltura cuenta
 // (la página a la vista, los ficheros soltados, lo seleccionado, lo pulsado) llega por evento().
 // Fuera de la app (pruebas, navegador) no hay envoltura: la pantalla lo dice y no abre nada.
@@ -25,6 +29,7 @@ window.PantallaMesa = (() => {
   const LUPA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ASPA = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAS = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const TRES = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.25h11M2.5 8h11M2.5 11.75h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const FLECHA = (d) => `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   let raiz = null;          // <main> mientras la Mesa está a la vista
@@ -55,6 +60,7 @@ window.PantallaMesa = (() => {
   /** ¿Hay algo de la página encima de la Mesa (Ajustes, la hoja de atajos, un diálogo, el carrusel de ⌃Tab)? Entonces la vista
    *  nativa pasa por debajo de la página, que deja el hueco transparente: el documento se sigue viendo detrás (0.8.1) */
   function tapada() {
+    if (editorTexto || menuPaneles) return true;
     if (window.App && window.App.carruselAbierto && window.App.carruselAbierto()) return true;
     return !!(window.Comandos && window.Comandos.capaEncima && window.Comandos.capaEncima());
   }
@@ -120,14 +126,18 @@ window.PantallaMesa = (() => {
     if (k >= 0) docs.splice(k, 1, d); else docs.push(d);
     activo = d.id;   // la envoltura lo pone a la vista al abrirlo
     olvidarSeleccion(false);
-    decir('');
+    d.conTexto = r.conTexto !== false;
+    decir(d.conTexto ? '' : SIN_TEXTO);
     recordarAbiertos();
     pintar();
     return d;
   }
 
+  const SIN_TEXTO = 'Este PDF es una imagen (escaneado): no tiene texto que seleccionar. Puedes recortar, dejar notas, escribir y resaltar recuadros arrastrando con ⌥.';
   async function mostrarDoc(id) {
     if (id === activo) return;
+    if (editorTexto) await terminarTexto();
+    cerrarPaneles();
     const t = docs.find((x) => x.id === id);
     if (!t) return;
     const r = await pedir('mesaMostrar', { doc: t.vacia ? 0 : id });   // 0: nada (pestaña vacía)
@@ -138,6 +148,7 @@ window.PantallaMesa = (() => {
     olvidarSeleccion(false);
     limpiarBusqueda(false);
     recordarAbiertos();
+    decir(d && d.conTexto === false ? SIN_TEXTO : '');
     pintar();
   }
 
@@ -145,6 +156,7 @@ window.PantallaMesa = (() => {
     const k = docs.findIndex((d) => d.id === id);
     if (k < 0) return;
     const d = docs[k];
+    if (editorTexto && editorTexto.d === d) await terminarTexto();
     if (!d.vacia && d.cambios && guarda()) {
       const que = await preguntarAlCerrar(d);
       if (que === 'cancelar') return;
@@ -180,15 +192,18 @@ window.PantallaMesa = (() => {
     for (const ruta of r.rutas) await abrir({ ruta });
   }
 
-  /** La primera vez: el panel de la izquierda, el color del pincel y los documentos que tenías abiertos */
+  /** La primera vez: el panel de la izquierda, el color y el modo del resaltador y los documentos que tenías abiertos */
   async function leer() {
     if (leidos) return;
     leidos = true;
     panel = guardado().leer('mesaPanel', 'indice');
+    if (!PANELES.some(([p]) => p === panel)) panel = null;
     const c = guardado().leer('mesaColor', 'amarillo');
     colorPincel = PINCEL.includes(c) ? c : 'amarillo';
+    const md = guardado().leer('mesaModo', 'resaltar');
+    modo = MODOS.includes(md) ? md : 'resaltar';
     if (!nativo()) return;
-    pedir('mesaHerramienta', { herramienta, color: colorPincel });
+    pedir('mesaHerramienta', { herramienta, modo, color: colorPincel });
     const antes = guardado().leer('mesaDocs', []);
     const elActivo = guardado().leer('mesaActivo', null);
     for (const x of antes) if (x && (x.ruta || x.datos)) await abrir(x.datos ? { datos: x.datos } : { ruta: x.ruta }, { mostrarlo: false });
@@ -250,64 +265,99 @@ window.PantallaMesa = (() => {
     if (raiz) for (const e of raiz.querySelectorAll('.mesa-estado, .mesa-aviso')) e.textContent = aviso;
   }
 
-  // ---------------------------------------------------------------- marcas (0.9)
+  // ---------------------------------------------------------------- marcas (0.9–0.10)
   const COLORES = { amarillo: '#F2C94C', verde: '#6FCF97', azul: '#56CCF2', magenta: '#D6336C', rojo: '#E03131' };
+  /** Las rayas de subrayar y tachar: el mismo color, más oscuro, para que se vean sobre el papel */
+  const RAYAS = { amarillo: '#D4A106', verde: '#2B8A3E', azul: '#1971C2', magenta: '#C2255C', rojo: '#E03131' };
+  const TINTA = '#1C1C1F';
   const PINCEL = ['amarillo', 'verde', 'azul'];
-  const HERRAMIENTAS = ['tachar', 'pincel', 'agente', 'texto'];
+  const MODOS = ['resaltar', 'subrayar', 'tachar'];
+  const HERRAMIENTAS = ['seleccionar', 'comentario', 'resaltador', 'texto', 'recortar', 'agente'];
+  const TIPO = { resaltar: 'resaltado', subrayar: 'subrayado', tachar: 'tachado' };
+  const MODO = { resaltado: 'resaltar', subrayado: 'subrayar', tachado: 'tachar' };
+  const DE_LINEAS = ['resaltado', 'subrayado', 'tachado', 'mensaje'];
+  const TAMANOS = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36];
   /** De prueba: ⌘S aún no escribe en el PDF. Con el visto bueno del usuario, true (basta con ⌘R: la envoltura ya sabe guardar) */
   const GUARDA_EN_PDF = false;
   const guarda = () => GUARDA_EN_PDF || window.TCEE_PRUEBA_GUARDA === true;
-  /** Un encargo es un subrayado magenta cuyo comentario lleva el tema: así se lee también en Acrobat y en Vista Previa */
+  /** Un mensaje para un agente es un resaltado magenta cuyo comentario lo dice (con los temas a los que va, entre corchetes): así se
+   *  lee también en Acrobat y en Vista Previa. ENCARGO: como lo escribía la 0.9 */
+  const MENSAJE = /^Mensaje para (?:un|el) agente(?:\s*\[([^\]]*)\])?:\s*([\s\S]*)$/i;
   const ENCARGO = /^Encargo para el (?:tema )?([34]\.[AB]\.\d+):\s*([\s\S]*)$/i;
-  const OTRAS = { Underline: 'Subrayado bajo', Squiggly: 'Subrayado ondulado', Ink: 'Trazo a mano', Square: 'Recuadro', Circle: 'Círculo',
-    Line: 'Línea', Polygon: 'Polígono', PolyLine: 'Línea quebrada', Stamp: 'Sello', Caret: 'Inserción' };
+  const OTRAS = { Squiggly: 'Subrayado ondulado', Ink: 'Trazo a mano', Square: 'Recuadro', Circle: 'Círculo', Line: 'Línea',
+    Polygon: 'Polígono', PolyLine: 'Línea quebrada', Stamp: 'Sello', Caret: 'Inserción' };
+  const VERBO = { resaltar: 'resalta', subrayar: 'subraya', tachar: 'tacha' };
   const AYUDAS = {
-    pincel: 'Pincel: lo que selecciones se subraya (1, 2 y 3 cambian el color; Esc lo suelta).',
-    tachar: 'Tachar: el texto que selecciones se tacha (Esc lo suelta).',
-    agente: 'Agente: lo que selecciones va en un encargo para el agente de un tema (Esc lo suelta).',
-    texto: 'Texto: haz clic donde quieras escribir en la página (Esc lo suelta).',
+    seleccionar: () => '',
+    comentario: () => 'Comentario: selecciona texto para comentarlo o haz clic donde quieras dejar una nota (Esc la suelta).',
+    resaltador: () => `Resaltador: lo que selecciones se ${VERBO[modo]} en ${colorPincel} (1, 2 y 3 cambian el color; Esc lo suelta).`,
+    texto: () => 'Texto: haz clic donde quieras escribir en la página (Esc lo suelta).',
+    recortar: () => 'Recortar: arrastra un recuadro y se copia como imagen, para pegarla donde quieras (Esc lo suelta).',
+    agente: () => 'Agente: selecciona algo y escribe lo que quieras que sepa o haga un agente; queda en la bandeja (Esc lo suelta).',
   };
-  let herramienta = '';     // '' | 'tachar' | 'pincel' | 'agente' | 'texto': la de la paleta
-  let colorPincel = 'amarillo';
+  let herramienta = 'seleccionar';  // la de la paleta
+  let modo = 'resaltar';            // lo que hace el resaltador
+  let colorPincel = 'amarillo';     // y su color
   let seleccion = null;     // lo último seleccionado en el documento a la vista (evento «seleccion»): {doc, texto, lineas, zona, ancla, pantalla}
   let elegida = null;       // la marca pulsada, con su menú abierto (su id)
   let pantallaUltima = null;// dónde se seleccionó o se pulsó (en el hueco): ahí sale la ventanita
   let cuenta = 0;
-  let dialogo = null;       // la ventanita abierta: {modo, d, m, nueva, lugar, tema, el}
-  let temasTodos = null;    // el temario, para elegir el tema de un encargo
+  let dialogo = null;       // la ventanita abierta: {modo, d, m, nueva, vinculos, el}
+  let temasTodos = null;    // el temario, para vincular un mensaje a sus temas
+  let editorTexto = null;   // el cuadro de texto que se está escribiendo en la página: {d, m, lugar, escala, tamano, ancho, el}
+  let menuPaneles = null;   // el menú de las tres rayas, abierto
 
   const nuevoId = () => `tcee-${Date.now().toString(36)}-${(++cuenta).toString(36)}`;
-  const hexDe = (m) => COLORES[m.color] || (/^#[0-9A-F]{6}$/i.test(m.color || '') ? m.color : (m.tipo === 'tachado' ? COLORES.rojo : COLORES.amarillo));
-  const contenido = (m) => (m.tipo === 'encargo' ? `Encargo para el ${m.tema}: ${m.comentario || ''}`.trim() : (m.comentario || ''));
+  const esHex = (c) => /^#[0-9A-F]{6}$/i.test(c || '');
+  function hexDe(m) {
+    if (m.tipo === 'texto') return esHex(m.color) ? m.color : TINTA;
+    if (m.tipo === 'mensaje') return COLORES.magenta;
+    const tabla = m.tipo === 'subrayado' || m.tipo === 'tachado' ? RAYAS : COLORES;
+    return tabla[m.color] || (esHex(m.color) ? m.color : tabla.amarillo);
+  }
+  const contenido = (m) => (m.tipo === 'mensaje'
+    ? `Mensaje para un agente${(m.temas || []).length ? ` [${m.temas.join(', ')}]` : ''}: ${m.comentario || ''}`.trim()
+    : (m.comentario || ''));
   /** El texto copiado de un PDF, sin los cortes de línea (ni los guiones de partir palabras) */
   const limpio = (t) => String(t || '').replace(/(\p{L})-\s*\n\s*(\p{Ll})/gu, '$1$2').replace(/\s+/g, ' ').trim();
 
   /** El nombre de un color de la Mesa si el de la anotación se le parece; si no, el suyo (#RRGGBB) */
   function nombreColor(hex, tipo) {
     const h = String(hex || '').toUpperCase();
-    if (!/^#[0-9A-F]{6}$/.test(h)) return tipo === 'tachado' ? 'rojo' : 'amarillo';
+    if (!esHex(h)) return tipo === 'tachado' ? 'rojo' : 'amarillo';
     const rgb = (x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16));
     let mejor = null, distancia = Infinity;
-    for (const [n, c] of Object.entries(COLORES)) {
-      const a = rgb(h), b = rgb(c);
-      const dd = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (dd < distancia) { distancia = dd; mejor = n; }
+    for (const tabla of [COLORES, RAYAS]) {
+      for (const [n, c] of Object.entries(tabla)) {
+        const a = rgb(h), b = rgb(c);
+        const dd = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        if (dd < distancia) { distancia = dd; mejor = n; }
+      }
     }
     return distancia < 48 ? mejor : h;
   }
 
   /** Una marca que ya tenía el PDF (TCEE.swift, MesaMac.marcasLeidas) */
   function deLaEnvoltura(x) {
-    const m = { id: x.id, tipo: x.tipo, clase: x.clase || '', color: nombreColor(x.color, x.tipo), lineas: x.lineas || [], texto: x.texto || '',
-      comentario: x.comentario || '', enPDF: true };
-    const e = m.tipo === 'subrayado' && ENCARGO.exec(m.comentario);
-    if (e) { m.tipo = 'encargo'; m.tema = e[1]; m.comentario = e[2].trim(); m.color = 'magenta'; }
+    const m = { id: x.id, tipo: x.tipo, clase: x.clase || '', color: x.tipo === 'texto' ? (esHex(x.color) ? x.color : TINTA) : nombreColor(x.color, x.tipo),
+      lineas: x.lineas || [], texto: x.texto || '', comentario: x.comentario || '', enPDF: true };
+    if (m.tipo === 'texto') { m.tamano = Number(x.tamano) || 12; m.ancho = (m.lineas[0] && m.lineas[0].ancho) || 0; }
+    if (m.tipo === 'resaltado' || m.tipo === 'subrayado') {
+      const a = MENSAJE.exec(m.comentario), e = !a && ENCARGO.exec(m.comentario);
+      if (a || e) {
+        m.tipo = 'mensaje';
+        m.color = 'magenta';
+        m.temas = a ? String(a[1] || '').split(/[,;]/).map((c) => c.trim()).filter((c) => /^[34]\.[AB]\.\d+$/.test(c)) : [e[1]];
+        m.comentario = (a ? a[2] : e[2]).trim();
+      }
+    }
     return m;
   }
 
   /** La envoltura dibuja (o rehace) la marca en el documento abierto; en un cuadro de texto, contesta el sitio que ocupa */
   async function dibujar(d, m) {
-    const r = await pedir('mesaMarcar', { doc: d.id, marca: { id: m.id, tipo: m.tipo, color: hexDe(m), lineas: m.lineas, comentario: contenido(m), texto: m.tipo === 'texto' ? m.texto : '' } });
+    const r = await pedir('mesaMarcar', { doc: d.id, marca: { id: m.id, tipo: m.tipo, color: hexDe(m), lineas: m.lineas, comentario: contenido(m),
+      texto: m.tipo === 'texto' ? m.texto : '', tamano: m.tamano || 0 } });
     if (r && Array.isArray(r.lineas) && r.lineas.length) m.lineas = r.lineas;
     return !!r;
   }
@@ -322,26 +372,27 @@ window.PantallaMesa = (() => {
     return { pagina: ls[0].pagina, x: x0, y: y0, ancho: x1 - x0, alto: y1 - y0 };
   }
 
+  // el menú de lo seleccionado y el de una marca: botones como los de la paleta (los dibuja la envoltura)
   const B = (id, extra = {}) => ({ id, ...extra });
   function botonesDeSeleccion(s) {
-    const xs = PINCEL.map((c) => B(c));
-    if (!s.zona) xs.push(B('tachar'));
-    xs.push(B('agente'), B('texto'), B('|'), B('comentario'), B('cuaderno', { apagado: true }));
+    const xs = [B('resaltador', { modo: s.zona ? 'resaltar' : modo, color: colorPincel }), B('comentario'), B('agente'), B('|')];
     if (limpio(s.texto)) xs.push(B('copiar'));
-    xs.push(B('recortar'));
+    xs.push(B('recortar'), B('cuaderno', { apagado: true }));
     return xs;
   }
   function botonesDeMarca(m) {
     const xs = [];
-    if (m.tipo === 'subrayado') xs.push(...PINCEL.map((c) => B(c, { marcado: m.color === c })), B('|'));
-    if (m.tipo === 'encargo') xs.push(B('agente'));
+    // en una marca, el resaltador solo despliega sus colores y modos: cambian los de la marca
+    if (MODO[m.tipo]) xs.push(B('resaltador', { modo: MODO[m.tipo], color: PINCEL.includes(m.color) ? m.color : colorPincel, menu: true }), B('comentario'));
+    else if (m.tipo === 'mensaje') xs.push(B('agente'));
     else xs.push(B('comentario'));
-    if (limpio(m.texto) && m.tipo !== 'nota' && m.tipo !== 'otra') xs.push(B('copiar'));
-    if (m.tipo !== 'nota' && m.tipo !== 'otra') xs.push(B('recortar'));
+    const mas = [];
+    if (DE_LINEAS.includes(m.tipo)) { if (limpio(m.texto)) mas.push(B('copiar')); mas.push(B('recortar')); }
+    if (mas.length) xs.push(B('|'), ...mas);
     xs.push(B('|'), B('borrar'));
     return xs;
   }
-  function abrirMenu(botones, ancla) { if (ancla) pedir('mesaMenu', { mostrar: true, botones, ancla }); }
+  function abrirMenu(botones, ancla) { if (ancla) pedir('mesaMenu', { mostrar: true, botones, ancla, modo, color: colorPincel }); }
   const cerrarMenu = () => pedir('mesaMenu', { mostrar: false });
 
   /** Fuera lo seleccionado y la marca elegida (también en el documento, salvo conEnvoltura false) */
@@ -355,8 +406,10 @@ window.PantallaMesa = (() => {
   async function crear(tipo, color) {
     const d = doc(), s = seleccion;
     if (!d || !s || s.doc !== d.id || !s.lineas || !s.lineas.length) return null;
-    const m = { id: nuevoId(), tipo, color: tipo === 'encargo' ? 'magenta' : tipo === 'tachado' ? 'rojo' : color || 'amarillo',
+    if (s.zona && (tipo === 'subrayado' || tipo === 'tachado')) tipo = 'resaltado';   // un recuadro (una figura) solo se resalta
+    const m = { id: nuevoId(), tipo, color: tipo === 'mensaje' ? 'magenta' : color || colorPincel,
       lineas: s.lineas, texto: s.texto || '', comentario: '', zona: !!s.zona, enPDF: false };
+    if (tipo === 'mensaje') m.temas = [];
     d.marcas.push(m);
     cambiada(d, m);
     olvidarSeleccion();
@@ -366,54 +419,76 @@ window.PantallaMesa = (() => {
   }
 
   async function borrar(d, m, { callado = false } = {}) {
+    if (editorTexto && editorTexto.m === m) cerrarEditorTexto();
     await pedir('mesaQuitarMarca', { doc: d.id, marca: m.id });
     d.marcas = d.marcas.filter((x) => x !== m);
     d.sucias.delete(m.id);
     if (m.enPDF) d.borradas.add(m.id);
     d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
     if (elegida === m.id) elegida = null;
+    if (m.tipo === 'mensaje' && window.Bandeja) window.Bandeja.quitar(m.id);
     cerrarMenu();
     pintar();
-    if (!callado) decir('Marca borrada.');
+    if (!callado) decir(m.tipo === 'mensaje' ? 'Mensaje borrado (también de la bandeja).' : 'Marca borrada.');
   }
 
-  /** Con algo seleccionado: la herramienta de la paleta, si hay una; si no, el menú */
+  /** Con algo seleccionado: la herramienta de la paleta, si se aplica a lo seleccionado; si no, el menú */
   function alSeleccionar() {
     const s = seleccion;
-    if (herramienta === 'pincel') { crear('subrayado', colorPincel); return; }
-    if (herramienta === 'tachar') {
-      if (s.zona) { decir('Tachar es para texto: selecciona el texto que quieras tachar.'); olvidarSeleccion(); } else crear('tachado');
-      return;
-    }
-    if (herramienta === 'agente') { encargar(); return; }
+    if (herramienta === 'resaltador') { crear(TIPO[modo], colorPincel); return; }
+    if (herramienta === 'comentario') { comentarSeleccion(); return; }
+    if (herramienta === 'agente') { mensajeConSeleccion(); return; }
     abrirMenu(botonesDeSeleccion(s), s.ancla);
   }
+  async function comentarSeleccion() {
+    const m = await crear('resaltado', colorPincel);
+    if (m) abrirDialogo('comentario', doc(), m, { nueva: true });
+  }
+  async function mensajeConSeleccion() {
+    const m = await crear('mensaje');
+    if (m) abrirDialogo('mensaje', doc(), m, { nueva: true });
+  }
 
-  /** Lo que se pulsa en el menú (evento «menu») o con 1, 2 y 3 */
-  async function accion(a) {
+  /** El color y el modo del resaltador, recordados y en la paleta */
+  function recordarResaltador() {
+    guardado().poner('mesaColor', colorPincel);
+    guardado().poner('mesaModo', modo);
+    pedir('mesaHerramienta', { herramienta, modo, color: colorPincel });
+  }
+
+  /** Lo que se pulsa en el menú (evento «menu»; el submenú del resaltador trae su modo y su color) o con 1, 2 y 3 */
+  async function accion(a, extra = {}) {
     const d = doc();
     if (!d) return;
     const m = elegida ? d.marcas.find((x) => x.id === elegida) : null;
     const s = !m && seleccion && seleccion.doc === d.id ? seleccion : null;
     if (!m && !s) { cerrarMenu(); return; }
-    if (PINCEL.includes(a)) {
-      if (!m) { await crear('subrayado', a); return; }
-      if (m.tipo === 'subrayado' && m.color !== a) { m.color = a; cambiada(d, m); await dibujar(d, m); pintar(); }
-      elegida = null;
-      cerrarMenu();
+    if (a === 'resaltador' || PINCEL.includes(a)) {
+      // lo elegido en el submenú (o con 1, 2 y 3) pasa a ser el color o el modo del resaltador, como en Acrobat
+      const c = PINCEL.includes(a) ? a : PINCEL.includes(extra.color) ? extra.color : null;
+      const md = MODOS.includes(extra.modo) ? extra.modo : null;
+      if (c) colorPincel = c;
+      if (md) modo = md;
+      if (c || md) recordarResaltador();
+      if (m) {
+        if (MODO[m.tipo]) {
+          const tipo = md ? TIPO[md] : m.tipo, color = c || m.color;
+          if (tipo !== m.tipo || color !== m.color) { m.tipo = tipo; m.color = color; cambiada(d, m); await dibujar(d, m); pintar(); }
+        }
+        elegida = null;
+        cerrarMenu();
+        return;
+      }
+      await crear(TIPO[modo], colorPincel);
       return;
     }
     switch (a) {
-      case 'tachar': if (s && !s.zona) await crear('tachado'); return;
-      case 'agente':
-        if (m && m.tipo === 'encargo') { cerrarMenu(); abrirDialogo('encargo', d, m); } else if (s) await encargar();
-        return;
-      case 'texto':
-        if (s && s.ancla) { cerrarMenu(); const z = s.ancla; olvidarSeleccion(); abrirDialogo('texto', d, null, { lugar: { pagina: z.pagina, x: z.x + z.ancho + 6, y: z.y + z.alto } }); }
-        return;
       case 'comentario':
         if (m) { cerrarMenu(); abrirDialogo('comentario', d, m); return; }
-        { const n = await crear('subrayado', 'amarillo'); if (n) abrirDialogo('comentario', d, n, { nueva: true }); }
+        await comentarSeleccion();
+        return;
+      case 'agente':
+        if (m && m.tipo === 'mensaje') { cerrarMenu(); abrirDialogo('mensaje', d, m); } else if (s) await mensajeConSeleccion();
         return;
       case 'cuaderno': decir('Al cuaderno llega con los cuadernos (fase 3).'); return;
       case 'copiar': copiarConCita(d, m || s); return;
@@ -423,23 +498,33 @@ window.PantallaMesa = (() => {
     }
   }
 
-  /** Un encargo para el agente de un tema con lo seleccionado: la marca magenta y la ventanita para escribirlo y elegir el tema */
-  async function encargar() {
-    const m = await crear('encargo');
-    if (m) abrirDialogo('encargo', doc(), m, { nueva: true });
-  }
-
-  /** Una marca pulsada: su menú (o, si es un cuadro de texto, su ventanita) y su comentario en la línea de estado */
+  /** Una marca pulsada: un cuadro de texto se escribe encima; una nota abre su comentario; las demás, su menú */
   function pulsada(e) {
     const d = doc();
     const m = d && e.doc === d.id && d.marcas.find((x) => x.id === e.marca);
     if (!m) return;
     seleccion = null;
     elegida = m.id;
-    if (m.tipo === 'texto') { abrirDialogo('texto', d, m); return; }
-    if (m.comentario) decir(`${m.tipo === 'encargo' ? `Encargo para el ${m.tema}` : 'Comentario'}: ${corta(m.comentario, 160)}`);
+    if (m.tipo === 'texto') { cerrarMenu(); escribirEncima(d, m, e); return; }
+    if (m.tipo === 'nota' || (herramienta === 'comentario' && m.tipo !== 'mensaje')) { cerrarMenu(); abrirDialogo('comentario', d, m); return; }
+    if (m.tipo === 'mensaje' && herramienta === 'agente') { cerrarMenu(); abrirDialogo('mensaje', d, m); return; }
+    if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : 'Comentario'}: ${corta(m.comentario, 160)}`);
     abrirMenu(botonesDeMarca(m), anclaDe(m.lineas));
     if (panel === 'marcas') pintar();
+  }
+
+  /** Un clic con la herramienta Comentario fuera del texto: una nota, con su ventanita para escribirla */
+  async function nuevaNota(e) {
+    const d = doc();
+    if (!d || e.doc !== d.id) return;
+    const m = { id: nuevoId(), tipo: 'nota', color: colorPincel, lineas: [{ pagina: e.pagina, x: e.x, y: e.y, ancho: 0, alto: 0 }],
+      texto: '', comentario: '', enPDF: false };
+    d.marcas.push(m);
+    cambiada(d, m);
+    await dibujar(d, m);
+    pantallaUltima = e.pantalla || null;
+    abrirDialogo('comentario', d, m, { nueva: true });
+    pintar();
   }
 
   /** Copiar con la cita: «texto» (AUTORES, año, p. N), con lo que dice el nombre del fichero («Título -- AUTORES (año)») */
@@ -458,28 +543,37 @@ window.PantallaMesa = (() => {
     if (r) decir('Copiado con la cita.');
   }
 
-  /** Recortar: la zona (o lo seleccionado, con un poco de margen) como imagen al portapapeles */
+  /** Recortar: la zona (o lo seleccionado, con un poco de margen) como imagen al portapapeles. La envoltura la deja marcada y
+   *  enseña la tarjeta del recorte mientras la imagen siga en el portapapeles */
   async function recortar(d, x) {
     cerrarMenu();
     const z = anclaDe(x.lineas);
     if (!z) return;
     const margen = x.zona ? 0 : 3;
     const r = await pedir('mesaRecortar', { doc: d.id, pagina: z.pagina, x: z.x - margen, y: z.y - margen, ancho: z.ancho + 2 * margen, alto: z.alto + 2 * margen });
+    seleccion = null;
+    elegida = null;
     if (r) decir('Recorte copiado como imagen: pégalo en GoodNotes o donde quieras.');
   }
 
-  /** Un botón de la paleta (evento «herramienta»): elige o suelta la herramienta (y el color del pincel) */
-  function botonPaleta(b) {
-    if (PINCEL.includes(b)) { colorPincel = b; herramienta = 'pincel'; } else if (HERRAMIENTAS.includes(b)) herramienta = herramienta === b ? '' : b;
-    else return;
+  /** Un botón de la paleta (evento «herramienta»; el submenú del resaltador trae su modo y su color): elige la herramienta; la que
+   *  ya estaba elegida vuelve a Seleccionar */
+  function botonPaleta(b, e = {}) {
+    if (!HERRAMIENTAS.includes(b)) return;
+    if (b === 'resaltador' && (MODOS.includes(e.modo) || PINCEL.includes(e.color))) {
+      if (MODOS.includes(e.modo)) modo = e.modo;
+      if (PINCEL.includes(e.color)) colorPincel = e.color;
+      herramienta = 'resaltador';
+    } else herramienta = herramienta === b && b !== 'seleccionar' ? 'seleccionar' : b;
     ponerHerramienta();
   }
   function ponerHerramienta() {
-    pedir('mesaHerramienta', { herramienta, color: colorPincel });
+    pedir('mesaHerramienta', { herramienta, modo, color: colorPincel });
     guardado().poner('mesaColor', colorPincel);
-    decir(herramienta ? AYUDAS[herramienta] : '');
+    guardado().poner('mesaModo', modo);
+    decir(AYUDAS[herramienta]());
     // con algo ya seleccionado, la herramienta se le aplica (como en Acrobat)
-    if (seleccion && (herramienta === 'pincel' || herramienta === 'tachar' || herramienta === 'agente')) { cerrarMenu(); alSeleccionar(); }
+    if (seleccion && ['resaltador', 'comentario', 'agente'].includes(herramienta)) { cerrarMenu(); alSeleccionar(); }
   }
 
   /** Guarda en el mismo PDF lo cambiado (⌘S): lo añade al final del fichero, como Acrobat (TCEE.swift → scripts/mesa_guardar.py) */
@@ -491,7 +585,7 @@ window.PantallaMesa = (() => {
     }
     if (!d.cambios) { decir('No hay cambios que guardar.'); return true; }
     const poner = d.marcas.filter((m) => d.sucias.has(m.id)).map((m) => ({ id: m.id, tipo: m.tipo, color: hexDe(m), lineas: m.lineas,
-      comentario: contenido(m), texto: m.tipo === 'texto' ? m.texto : '' }));
+      comentario: contenido(m), texto: m.tipo === 'texto' ? m.texto : '', tamano: m.tamano || 0 }));
     decir('Guardando en el PDF…');
     const r = await pedir('mesaGuardar', { doc: d.id, poner, quitar: [...d.borradas] }, 320000);
     if (!r) return false;
@@ -504,40 +598,199 @@ window.PantallaMesa = (() => {
     return true;
   }
 
-  // ---------------------------------------------------------------- la ventanita: comentario, encargo, texto y cerrar sin guardar
+  // ---------------------------------------------------------------- escribir en la página (herramienta Texto, 0.10)
+  // Como «Escribir texto» de Acrobat: un cuadro sin fondo encima del documento, con la misma letra y tamaño que tendrá en el PDF, y
+  // una barrita para moverlo, cambiar el tamaño de la letra y borrarlo. Mientras se escribe, la vista nativa pasa por debajo (el
+  // documento se sigue viendo) y, si el cuadro ya estaba, se esconde en el PDF. Termina con un clic fuera, Esc o ⌘↩.
+  const PAPELERA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ASA = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></g></svg>';
+
+  /** Un clic con la herramienta Texto: un cuadro nuevo, con su esquina de arriba a la izquierda donde se hizo clic */
+  function escribirEn(e) {
+    const d = doc();
+    if (!d || e.doc !== d.id) return;
+    olvidarSeleccion(false);
+    abrirEditorTexto(d, null, { pagina: e.pagina, x: e.x, y: e.y }, Number(e.escala) || 1, e.pantalla || { x: 40, y: 40 });
+  }
+
+  /** Un cuadro de texto que ya estaba: se escribe encima, en su sitio */
+  function escribirEncima(d, m, e) {
+    const c = e.caja || anclaDe(m.lineas);
+    if (!c) return;
+    const p = e.pantallaMarca && e.pantallaMarca.ancho != null ? e.pantallaMarca : null;
+    const escala = Number(e.escala) || 1;
+    pedir('mesaOcultarMarca', { doc: d.id, marca: m.id, ocultar: true });
+    abrirEditorTexto(d, m, { pagina: c.pagina, x: c.x, y: c.y + c.alto }, escala, p || { x: 40, y: 40 });
+  }
+
+  function abrirEditorTexto(d, m, lugar, escala, pantalla) {
+    cerrarEditorTexto();
+    const el = document.createElement('div');
+    el.className = 'mesa-escribir';
+    el.innerHTML = `<div class="mesa-escribir-barra" role="toolbar" aria-label="Cuadro de texto">
+        <button type="button" class="mesa-escribir-asa" data-esc="mover" title="Arrastra para moverlo" aria-label="Mover el cuadro">${ASA}</button>
+        <button type="button" data-esc="menos" title="Letra más pequeña" aria-label="Letra más pequeña">A<span aria-hidden="true">−</span></button>
+        <button type="button" data-esc="mas" title="Letra más grande" aria-label="Letra más grande">A<span aria-hidden="true">+</span></button>
+        <span class="mesa-escribir-tam" aria-live="polite"></span>
+        <button type="button" data-esc="borrar" title="Borrar el texto" aria-label="Borrar el texto">${PAPELERA}</button>
+      </div>
+      <textarea class="mesa-escribir-texto" rows="1" placeholder="Introduce el texto aquí" aria-label="Texto en la página" spellcheck="true"></textarea>`;
+    document.body.appendChild(el);
+    const g = { d, m, lugar: { ...lugar }, escala, tamano: (m && m.tamano) || guardado().leer('mesaTamTexto', 12), ancho: (m && m.ancho) || 0,
+      el, inicio: { ...pantalla }, movido: false };
+    editorTexto = g;
+    const area = el.querySelector('textarea');
+    area.value = m ? m.texto : '';
+    g.fuera = (ev) => { if (editorTexto === g && !el.contains(ev.target)) terminarTexto(); };
+    document.addEventListener('mousedown', g.fuera, true);
+    el.addEventListener('input', () => medirTexto(g));
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey))) { ev.preventDefault(); ev.stopPropagation(); terminarTexto(); }
+    });
+    el.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-esc]');
+      if (!b || b.dataset.esc === 'mover') return;
+      if (b.dataset.esc === 'borrar') { borrarTexto(); return; }
+      const k = TAMANOS.indexOf(g.tamano);
+      const i = k < 0 ? TAMANOS.findIndex((t) => t >= g.tamano) : k;
+      g.tamano = TAMANOS[Math.max(0, Math.min(TAMANOS.length - 1, (i < 0 ? TAMANOS.length - 1 : i) + (b.dataset.esc === 'mas' ? 1 : -1)))];
+      guardado().poner('mesaTamTexto', g.tamano);
+      medirTexto(g);
+      area.focus();
+    });
+    el.querySelector('[data-esc="mover"]').addEventListener('mousedown', (ev) => moverTexto(ev, g));
+    colocarEditorTexto(g);
+    medirTexto(g);
+    programarMarco();   // la vista nativa, por debajo
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+  }
+
+  /** Donde está el cuadro en el hueco (de arriba a la izquierda): la barrita, encima */
+  function colocarEditorTexto(g) {
+    const h = raiz && raiz.querySelector('.mesa-hueco');
+    const hueco = h ? h.getBoundingClientRect() : { left: 0, top: 0 };
+    g.el.style.left = `${Math.round(hueco.left + g.inicio.x)}px`;
+    g.el.style.top = `${Math.round(hueco.top + g.inicio.y)}px`;
+  }
+
+  /** La letra del cuadro (Helvetica, como en el PDF) y su tamaño en pantalla, que crece con lo escrito: hasta 300 puntos de ancho
+   *  (o el ancho que ya tenía) y, a partir de ahí, en varias líneas */
+  function medirTexto(g) {
+    const area = g.el.querySelector('textarea');
+    const px = g.tamano * g.escala;
+    area.style.fontSize = `${px}px`;
+    area.style.padding = `${2 * g.escala}px`;
+    g.el.querySelector('.mesa-escribir-tam').textContent = `${g.tamano} pt`;
+    const maximo = (g.ancho || 300) * g.escala;
+    const lienzo = medirTexto.lienzo || (medirTexto.lienzo = document.createElement('canvas'));
+    const ctx = lienzo.getContext('2d');
+    ctx.font = `${px}px Helvetica, Arial, sans-serif`;
+    const lineas = (area.value || area.placeholder).split('\n');
+    const ancho = Math.max(...lineas.map((l) => ctx.measureText(l || ' ').width));
+    area.style.width = `${Math.ceil(g.ancho ? maximo : Math.min(maximo, ancho + 6 * g.escala) + 2)}px`;
+    area.style.height = 'auto';
+    area.style.height = `${area.scrollHeight}px`;
+  }
+
+  /** Arrastrar por el asa: el cuadro se mueve en la página (lo que se mueve en pantalla, entre el zoom; la página va hacia arriba) */
+  function moverTexto(ev, g) {
+    ev.preventDefault();
+    const x0 = ev.clientX, y0 = ev.clientY, ini = { ...g.inicio };
+    const mover = (e) => {
+      g.inicio = { x: ini.x + e.clientX - x0, y: ini.y + e.clientY - y0 };
+      colocarEditorTexto(g);
+    };
+    const soltar = (e) => {
+      document.removeEventListener('mousemove', mover, true);
+      document.removeEventListener('mouseup', soltar, true);
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (dx || dy) {
+        g.lugar.x += dx / g.escala;
+        g.lugar.y -= dy / g.escala;
+        g.movido = true;
+      }
+      g.el.querySelector('textarea').focus();
+    };
+    document.addEventListener('mousemove', mover, true);
+    document.addEventListener('mouseup', soltar, true);
+  }
+
+  function cerrarEditorTexto() {
+    const g = editorTexto;
+    if (!g) return null;
+    editorTexto = null;
+    document.removeEventListener('mousedown', g.fuera, true);
+    g.el.remove();
+    programarMarco();
+    return g;
+  }
+
+  /** Lo escrito, al PDF: un cuadro nuevo, el de antes cambiado o, si se ha quedado vacío, borrado */
+  async function terminarTexto() {
+    const g = cerrarEditorTexto();
+    if (!g) return;
+    const texto = g.el.querySelector('textarea').value.replace(/\s+$/, '');
+    const { d } = g;
+    let m = g.m;
+    if (m) await pedir('mesaOcultarMarca', { doc: d.id, marca: m.id, ocultar: false });
+    elegida = null;
+    if (!docs.includes(d)) return;
+    if (!texto.trim()) { if (m) await borrar(d, m); return; }
+    if (m && texto === m.texto && g.tamano === m.tamano && !g.movido) return;
+    if (!m) {
+      m = { id: nuevoId(), tipo: 'texto', color: TINTA, texto: '', comentario: '', enPDF: false };
+      d.marcas.push(m);
+    }
+    m.texto = texto;
+    m.tamano = g.tamano;
+    m.lineas = [{ pagina: g.lugar.pagina, x: g.lugar.x, y: g.lugar.y, ancho: g.ancho || 0, alto: 0 }];
+    cambiada(d, m);
+    await dibujar(d, m);
+    pintar();
+  }
+
+  async function borrarTexto() {
+    const g = cerrarEditorTexto();
+    if (!g) return;
+    if (g.m) await borrar(g.d, g.m);
+  }
+
+  // ---------------------------------------------------------------- la ventanita: comentario, mensaje para un agente y cerrar sin guardar
   const PISTAS = {
     comentario: 'Tu comentario',
-    encargo: 'Qué tiene que hacer el agente: comprobar un dato, añadir esto al tema…',
-    texto: 'Lo que quieras escribir en la página',
+    mensaje: 'Pensamientos, órdenes o lo que quieras que sepa o haga un agente',
   };
 
-  /** modo: 'comentario' | 'encargo' | 'texto'. m: la marca (null: un cuadro de texto nuevo, en «lugar»). nueva: la marca se acaba
-   *  de crear para esto, y Cancelar la quita */
-  function abrirDialogo(modo, d, m, { nueva = false, lugar = null } = {}) {
+  /** modo: 'comentario' | 'mensaje'. m: la marca. nueva: la marca se acaba de crear para esto, y Cancelar la quita */
+  function abrirDialogo(modoDlg, d, m, { nueva = false } = {}) {
     cerrarDialogo();
     const el = document.createElement('div');
     el.className = 'mesa-dlg-fondo';
-    const titulo = { comentario: m && m.comentario ? 'Comentario' : 'Nuevo comentario', encargo: 'Encargo para el agente', texto: 'Texto en la página' }[modo];
-    const valor = modo === 'texto' ? (m ? m.texto : '') : (m ? m.comentario || '' : '');
-    const cita = modo !== 'texto' && m && limpio(m.texto) ? `<blockquote class="mesa-dlg-cita" style="--marca:${hexDe(m)}">${esc(corta(limpio(m.texto), 240))}</blockquote>` : '';
-    const quitar = !m || nueva ? '' : modo === 'comentario' ? (m.comentario ? 'Quitar el comentario' : '') : modo === 'encargo' ? 'Borrar el encargo' : 'Borrar el texto';
-    el.innerHTML = `<section class="mesa-dlg" role="dialog" aria-modal="true" aria-labelledby="mesa-dlg-titulo" data-modo="${modo}">
+    const esNota = m.tipo === 'nota';
+    const titulo = modoDlg === 'mensaje' ? 'Mensaje para un agente' : esNota ? (m.comentario ? 'Nota' : 'Nueva nota') : m.comentario ? 'Comentario' : 'Nuevo comentario';
+    const cita = limpio(m.texto) ? `<blockquote class="mesa-dlg-cita" style="--marca:${hexDe(m)}">${esc(corta(limpio(m.texto), 240))}</blockquote>` : '';
+    const quitar = nueva ? '' : modoDlg === 'mensaje' ? 'Borrar el mensaje' : esNota ? 'Borrar la nota' : m.comentario ? 'Quitar el comentario' : '';
+    el.innerHTML = `<section class="mesa-dlg" role="dialog" aria-modal="true" aria-labelledby="mesa-dlg-titulo" data-modo="${modoDlg}">
       <h2 id="mesa-dlg-titulo">${titulo}</h2>${cita}
-      <textarea rows="${modo === 'encargo' ? 3 : 4}" placeholder="${esc(PISTAS[modo])}" aria-label="${esc(PISTAS[modo])}">${esc(valor)}</textarea>
-      ${modo === 'encargo' ? `<div class="mesa-dlg-tema">
-        <p class="mesa-dlg-rotulo" id="mesa-dlg-rotulo">Para el agente del tema</p>
+      <textarea rows="4" placeholder="${esc(PISTAS[modoDlg])}" aria-label="${esc(PISTAS[modoDlg])}">${esc(m.comentario || '')}</textarea>
+      ${modoDlg === 'mensaje' ? `<div class="mesa-dlg-tema">
+        <p class="mesa-dlg-rotulo" id="mesa-dlg-rotulo">Vincúlalo a temas o a otros documentos (si quieres)</p>
         <div class="mesa-dlg-chips" role="group" aria-labelledby="mesa-dlg-rotulo"></div>
         <input type="search" class="mesa-dlg-buscar" placeholder="Otro tema: número o palabras del título" aria-label="Buscar otro tema">
         <ul class="mesa-dlg-lista" role="listbox" aria-label="Temas" hidden></ul>
-      </div>` : ''}
+      </div>
+      <p class="mesa-dlg-nota">No se ejecuta nada: queda en la bandeja hasta que se lo des a un agente, desde su panel.</p>` : ''}
       <p class="mesa-dlg-aviso" aria-live="polite"></p>
       <footer>${quitar ? `<button type="button" class="mesa-boton mesa-dlg-quitar" data-dlg="quitar">${quitar}</button>` : ''}<span class="mesa-dlg-hueco"></span>
         <button type="button" class="mesa-boton" data-dlg="cancelar">Cancelar</button>
-        <button type="button" class="mesa-boton mesa-dlg-principal" data-dlg="guardar" title="⌘↩">${modo === 'encargo' ? 'Encargar' : 'Guardar'}</button></footer>
+        <button type="button" class="mesa-boton mesa-dlg-principal" data-dlg="guardar" title="⌘↩">${modoDlg === 'mensaje' ? 'A la bandeja' : 'Guardar'}</button></footer>
     </section>`;
     document.body.appendChild(el);
-    dialogo = { modo, d, m, nueva, lugar, tema: (m && m.tema) || null, el };
-    if (modo === 'encargo') pintarTemasDialogo();
+    const vinculos = new Set([...(m.temas || []).map((c) => `tema:${c}`), ...(m.docs || []).map((r) => `doc:${r}`)]);
+    if (modoDlg === 'mensaje' && nueva && !vinculos.size) { const t = temasPropuestos(d)[0]; if (t && temaDe(d.datos) === t) vinculos.add(`tema:${t}`); }
+    dialogo = { modo: modoDlg, d, m, nueva, vinculos, el };
+    if (modoDlg === 'mensaje') pintarVinculos();
     el.addEventListener('click', clicDialogo);
     el.addEventListener('input', (ev) => { if (ev.target.matches('.mesa-dlg-buscar')) buscarTemaDialogo(ev.target.value); });
     el.addEventListener('keydown', teclaDialogo);
@@ -565,7 +818,7 @@ window.PantallaMesa = (() => {
     let left, top;
     if (p) {
       left = hueco.left + p.x;
-      top = hueco.top + p.y + p.alto + 10;
+      top = hueco.top + p.y + (p.alto || 0) + 10;
       if (top + alto > window.innerHeight - 12) top = hueco.top + p.y - alto - 10;
     } else {
       left = hueco.left + (hueco.width - w) / 2;
@@ -578,9 +831,9 @@ window.PantallaMesa = (() => {
   function avisoDialogo(t) { const a = dialogo && dialogo.el.querySelector('.mesa-dlg-aviso'); if (a) a.textContent = t; }
 
   function clicDialogo(ev) {
-    const b = ev.target.closest('[data-dlg], [data-tema]');
+    const b = ev.target.closest('[data-dlg], [data-vinculo]');
     if (!b || !dialogo) return;
-    if (b.dataset.tema) { elegirTemaDialogo(b.dataset.tema); return; }
+    if (b.dataset.vinculo) { alternarVinculo(b.dataset.vinculo); return; }
     if (b.dataset.dlg === 'guardar') aceptarDialogo();
     else if (b.dataset.dlg === 'cancelar') cancelarDialogo();
     else if (b.dataset.dlg === 'quitar') quitarDesdeDialogo();
@@ -592,8 +845,8 @@ window.PantallaMesa = (() => {
     if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); ev.stopPropagation(); aceptarDialogo(); return; }
     if (ev.key === 'Enter' && ev.target.matches('.mesa-dlg-buscar')) {
       ev.preventDefault();
-      const primero = dialogo && dialogo.el.querySelector('.mesa-dlg-lista [data-tema]');
-      if (primero) elegirTemaDialogo(primero.dataset.tema);
+      const primero = dialogo && dialogo.el.querySelector('.mesa-dlg-lista [data-vinculo]');
+      if (primero) alternarVinculo(primero.dataset.vinculo, true);
     }
   }
 
@@ -601,49 +854,42 @@ window.PantallaMesa = (() => {
     const g = dialogo;
     if (!g || g.modo === 'cerrar') return;
     const texto = g.el.querySelector('textarea').value.trim();
-    const { d } = g;
-    let m = g.m;
-    if (g.modo === 'encargo') {
-      if (!g.tema) { avisoDialogo('Elige el tema de su agente.'); return; }
-      if (!texto) { avisoDialogo('Escribe qué tiene que hacer el agente.'); return; }
-      m.tema = g.tema;
+    const { d, m } = g;
+    if (g.modo === 'mensaje') {
+      if (!texto) { avisoDialogo('Escribe el mensaje: lo que quieras que sepa o haga el agente.'); return; }
       m.comentario = texto;
+      m.temas = [...g.vinculos].filter((k) => k.startsWith('tema:')).map((k) => k.slice(5));
+      m.docs = [...g.vinculos].filter((k) => k.startsWith('doc:')).map((k) => k.slice(4));
       cerrarDialogo();
       cambiada(d, m);
       await dibujar(d, m);
-      const recientes = [g.tema, ...guardado().leer('mesaTemasRecientes', []).filter((c) => c !== g.tema)].slice(0, 5);
-      guardado().poner('mesaTemasRecientes', recientes);
-      const pagina = (m.lineas[0] && m.lineas[0].pagina) || d.pagina;
-      const tema = temasTodos && temasTodos.find((t) => t.codigo === g.tema);
-      const enviado = window.AgenteTema && window.AgenteTema.encargoDeMesa
-        && window.AgenteTema.encargoDeMesa(g.tema, tema ? tema.titulo : '', `${limpio(m.texto) ? `«${corta(limpio(m.texto), 300)}» ` : ''}${citaDe(d, pagina)}: ${texto}`);
-      decir(enviado ? `Encargo para el ${g.tema} apuntado: lo verás en su agente.` : `Encargo para el ${g.tema} apuntado en el documento.`);
+      if (m.temas.length) guardado().poner('mesaTemasRecientes', [...m.temas, ...guardado().leer('mesaTemasRecientes', []).filter((c) => !m.temas.includes(c))].slice(0, 6));
+      const en = aLaBandeja(d, m);
+      decir(en ? `Mensaje en la bandeja${m.temas.length ? ` (${m.temas.join(', ')})` : ''}: no se ejecuta nada hasta que se lo des a un agente.` : 'Mensaje apuntado en el documento.');
       pintar();
       return;
     }
-    if (g.modo === 'comentario') {
-      cerrarDialogo();
-      if (!texto && g.nueva) { await borrar(d, m, { callado: true }); return; }
-      if (texto === (m.comentario || '')) return;
-      m.comentario = texto;
-      cambiada(d, m);
-      await dibujar(d, m);
-      decir(texto ? 'Comentario puesto.' : 'Comentario quitado.');
-      pintar();
-      return;
-    }
-    // texto
+    // comentario (también el de una nota)
     cerrarDialogo();
-    if (!texto) { if (m) await borrar(d, m); return; }
-    if (!m) {
-      m = { id: nuevoId(), tipo: 'texto', color: '#1C1C1F', lineas: [{ pagina: g.lugar.pagina, x: g.lugar.x, y: g.lugar.y, ancho: 0, alto: 0 }],
-        texto, comentario: '', enPDF: false };
-      d.marcas.push(m);
-    } else if (texto === m.texto) return;
-    m.texto = texto;
+    if (!texto && g.nueva) { await borrar(d, m, { callado: true }); return; }
+    if (texto === (m.comentario || '')) return;
+    m.comentario = texto;
     cambiada(d, m);
     await dibujar(d, m);
+    decir(texto ? (m.tipo === 'nota' ? 'Nota puesta.' : 'Comentario puesto.') : 'Comentario quitado.');
     pintar();
+  }
+
+  /** El mensaje, a la bandeja de los agentes (bandeja.js): su cita, su texto y lo vinculado. Nada se ejecuta */
+  function aLaBandeja(d, m) {
+    if (!window.Bandeja) return false;
+    const pagina = (m.lineas[0] && m.lineas[0].pagina) || d.pagina;
+    const temas = (m.temas || []).map((c) => { const t = temasTodos && temasTodos.find((x) => x.codigo === c); return { tipo: 'tema', codigo: c, titulo: t ? t.titulo : '' }; });
+    const documentos = (m.docs || []).map((ruta) => { const x = docs.find((y) => y.ruta === ruta); return { tipo: 'documento', ruta, titulo: x ? x.titulo : ruta.split('/').pop() }; });
+    window.Bandeja.poner({ id: m.id, texto: m.comentario, origen: 'Mesa',
+      cita: { texto: corta(limpio(m.texto), 600), documento: d.titulo, ruta: d.ruta, pagina, referencia: citaDe(d, pagina) },
+      vinculos: [...temas, ...documentos] });
+    return true;
   }
 
   async function cancelarDialogo() {
@@ -658,7 +904,7 @@ window.PantallaMesa = (() => {
     const g = dialogo;
     if (!g || !g.m) return;
     cerrarDialogo();
-    if (g.modo === 'comentario') {
+    if (g.modo === 'comentario' && g.m.tipo !== 'nota') {
       g.m.comentario = '';
       cambiada(g.d, g.m);
       await dibujar(g.d, g.m);
@@ -667,8 +913,8 @@ window.PantallaMesa = (() => {
     } else await borrar(g.d, g.m);
   }
 
-  // los temas para un encargo: los del documento (el suyo, si es el PDF de un tema; el de su carpeta de CECO o del Repositorio) y
-  // los últimos que has usado; los demás, buscándolos
+  // lo que se puede vincular a un mensaje: los temas del documento (el suyo, si es el PDF de un tema; el de su carpeta de CECO o del
+  // Repositorio), los últimos que has usado y los demás documentos abiertos en la Mesa; los otros temas, buscándolos
   function temasPropuestos(d) {
     const xs = [];
     const t = temaDe(d.datos);
@@ -679,50 +925,45 @@ window.PantallaMesa = (() => {
     return [...new Set(xs)].slice(0, 6);
   }
 
-  async function pintarTemasDialogo() {
+  async function pintarVinculos() {
     const g = dialogo;
-    if (!g) return;
-    const xs = temasPropuestos(g.d);
-    if (g.tema && !xs.includes(g.tema)) xs.unshift(g.tema);
-    if (!g.tema && xs.length) g.tema = xs[0];
+    if (!g || g.modo !== 'mensaje') return;
+    const temas = temasPropuestos(g.d);
+    for (const k of g.vinculos) if (k.startsWith('tema:') && !temas.includes(k.slice(5))) temas.unshift(k.slice(5));
+    const otros = docs.filter((x) => !x.vacia && x !== g.d);
     const chips = g.el.querySelector('.mesa-dlg-chips');
-    chips.innerHTML = xs.length ? xs.map((c) => `<button type="button" class="mesa-dlg-chip" data-tema="${esc(c)}" aria-pressed="${c === g.tema}">${esc(c)}</button>`).join('')
-      : '<span class="mesa-dlg-nada">Busca el tema debajo.</span>';
+    const titulo = (c) => { const t = temasTodos && temasTodos.find((x) => x.codigo === c); return t ? t.titulo : ''; };
+    chips.innerHTML = [
+      ...temas.map((c) => `<button type="button" class="mesa-dlg-chip" data-vinculo="tema:${esc(c)}" aria-pressed="${g.vinculos.has(`tema:${c}`)}" title="${esc(titulo(c))}">${esc(c)}</button>`),
+      ...otros.map((x) => `<button type="button" class="mesa-dlg-chip mesa-dlg-chip-doc" data-vinculo="doc:${esc(x.ruta)}" aria-pressed="${g.vinculos.has(`doc:${x.ruta}`)}" title="${esc(x.ruta)}">${esc(corta(x.titulo, 34))}</button>`),
+    ].join('') || '<span class="mesa-dlg-nada">Busca un tema debajo, o déjalo sin vincular.</span>';
     if (!temasTodos && window.Datos && window.Datos.temario) {
       try { const t = await window.Datos.temario(); temasTodos = (t && t.temas) || []; } catch { temasTodos = []; }
-    }
-    if (dialogo !== g) return;
-    for (const b of chips.querySelectorAll('[data-tema]')) {
-      const t = temasTodos && temasTodos.find((x) => x.codigo === b.dataset.tema);
-      if (t) b.title = t.titulo;
+      if (dialogo === g) pintarVinculos();
+      return;
     }
     const q = g.el.querySelector('.mesa-dlg-buscar');
     if (q && q.value) buscarTemaDialogo(q.value);   // lo escrito antes de tener el temario
-    avisoTema();
+    avisoVinculos();
   }
 
-  function avisoTema() {
+  function avisoVinculos() {
     const g = dialogo;
-    if (!g || g.modo !== 'encargo') return;
-    const t = g.tema && temasTodos && temasTodos.find((x) => x.codigo === g.tema);
-    avisoDialogo(g.tema ? `Irá al agente del ${g.tema}${t ? `: ${corta(t.titulo, 70)}` : ''}.` : '');
+    if (!g || g.modo !== 'mensaje') return;
+    const temas = [...g.vinculos].filter((k) => k.startsWith('tema:')).map((k) => k.slice(5));
+    const n = [...g.vinculos].filter((k) => k.startsWith('doc:')).length;
+    avisoDialogo(!g.vinculos.size ? 'Sin vincular: podrás dárselo al agente de cualquier tema.'
+      : `Vinculado a ${[temas.length ? temas.join(', ') : '', n ? (n === 1 ? '1 documento' : `${n} documentos`) : ''].filter(Boolean).join(' y ')}.`);
   }
 
-  function elegirTemaDialogo(codigo) {
+  function alternarVinculo(clave, forzar = false) {
     const g = dialogo;
     if (!g) return;
-    g.tema = codigo;
-    const chips = g.el.querySelector('.mesa-dlg-chips');
-    if (!chips.querySelector(`[data-tema="${codigo}"]`)) {
-      const vacio = chips.querySelector('.mesa-dlg-nada');
-      if (vacio) vacio.remove();
-      chips.insertAdjacentHTML('afterbegin', `<button type="button" class="mesa-dlg-chip" data-tema="${esc(codigo)}">${esc(codigo)}</button>`);
-    }
-    for (const b of chips.querySelectorAll('[data-tema]')) b.setAttribute('aria-pressed', String(b.dataset.tema === codigo));
+    if (g.vinculos.has(clave) && !forzar) g.vinculos.delete(clave); else g.vinculos.add(clave);
     const lista = g.el.querySelector('.mesa-dlg-lista');
     lista.hidden = true;
     g.el.querySelector('.mesa-dlg-buscar').value = '';
-    avisoTema();
+    pintarVinculos();
   }
 
   function buscarTemaDialogo(q) {
@@ -734,7 +975,7 @@ window.PantallaMesa = (() => {
     if (!t || !temasTodos) { lista.hidden = true; return; }
     const palabras = t.split(/\s+/);
     const xs = temasTodos.filter((x) => sin(x.codigo).startsWith(t) || palabras.every((p) => sin(`${x.codigo} ${x.titulo}`).includes(p))).slice(0, 6);
-    lista.innerHTML = xs.length ? xs.map((x) => `<li role="option"><button type="button" data-tema="${esc(x.codigo)}"><b>${esc(x.codigo)}</b> ${esc(corta(x.titulo, 64))}</button></li>`).join('')
+    lista.innerHTML = xs.length ? xs.map((x) => `<li role="option"><button type="button" data-vinculo="tema:${esc(x.codigo)}"><b>${esc(x.codigo)}</b> ${esc(corta(x.titulo, 64))}</button></li>`).join('')
       : '<li class="mesa-dlg-nada">Ningún tema con eso.</li>';
     lista.hidden = false;
   }
@@ -766,6 +1007,52 @@ window.PantallaMesa = (() => {
     });
   }
 
+  // ---------------------------------------------------------------- el menú de las tres rayas: lo que va a la izquierda del documento
+  const PANELES = [['indice', 'Índice'], ['miniaturas', 'Miniaturas'], ['marcas', 'Marcas'], ['mensajes', 'Mensajes para agentes']];
+  function abrirPaneles() {
+    cerrarPaneles();
+    const b = raiz && raiz.querySelector('[data-mesa="paneles"]');
+    const d = doc();
+    if (!b || !d) return;
+    const el = document.createElement('div');
+    el.className = 'mesa-paneles-menu';
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', 'Lo que va a la izquierda del documento');
+    const n = { marcas: d.marcas.length, mensajes: window.Bandeja ? window.Bandeja.pendientes() : 0 };
+    el.innerHTML = PANELES.map(([p, t]) => `<button type="button" role="menuitemradio" aria-checked="${panel === p}" data-panel="${p}">
+        <span class="mesa-paneles-marca" aria-hidden="true">${panel === p ? '✓' : ''}</span><span>${t}</span>${n[p] ? `<span class="mesa-num">${n[p]}</span>` : ''}</button>`).join('');
+    document.body.appendChild(el);
+    const r = b.getBoundingClientRect();
+    el.style.left = `${Math.round(r.left)}px`;
+    el.style.top = `${Math.round(r.bottom + 4)}px`;
+    menuPaneles = { el, boton: b };
+    b.setAttribute('aria-expanded', 'true');
+    el.addEventListener('click', (ev) => {
+      const x = ev.target.closest('[data-panel]');
+      if (!x) return;
+      cerrarPaneles();
+      cambiarPanel(x.dataset.panel);
+    });
+    el.addEventListener('keydown', (ev) => {
+      const xs = [...el.querySelectorAll('[data-panel]')];
+      const k = xs.indexOf(document.activeElement);
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cerrarPaneles(); b.focus(); }
+      else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); xs[(k + (ev.key === 'ArrowDown' ? 1 : -1) + xs.length) % xs.length].focus(); }
+    });
+    menuPaneles.fuera = (ev) => { if (menuPaneles && !el.contains(ev.target) && !b.contains(ev.target)) cerrarPaneles(); };
+    document.addEventListener('mousedown', menuPaneles.fuera, true);
+    (el.querySelector('[aria-checked="true"]') || el.querySelector('[data-panel]')).focus();
+    programarMarco();   // la vista nativa, por debajo: el menú se ve encima del documento
+  }
+  function cerrarPaneles() {
+    if (!menuPaneles) return;
+    document.removeEventListener('mousedown', menuPaneles.fuera, true);
+    menuPaneles.el.remove();
+    if (menuPaneles.boton.isConnected) menuPaneles.boton.setAttribute('aria-expanded', 'false');
+    menuPaneles = null;
+    programarMarco();
+  }
+
   // ---------------------------------------------------------------- pintar
   function pintar() {
     if (!raiz) return;
@@ -773,27 +1060,23 @@ window.PantallaMesa = (() => {
     const conDoc = !!d;
     const a = document.activeElement;
     const enBuscador = !!(a && a.matches && a.matches('.mesa-buscar input'));
-    const lateral = conDoc && (panel === 'indice' || panel === 'marcas');
+    const lateral = conDoc && (panel === 'indice' || panel === 'marcas' || panel === 'mensajes');
     const listaAntes = raiz.querySelector('.mesa-indice');
     const desplazado = listaAntes ? listaAntes.scrollTop : 0;
     raiz.innerHTML = `<section class="mesa${lateral ? ` con-indice con-${panel}` : ''}${conDoc ? '' : ' sin-barra'}">
       <header class="mesa-pestanas">
+        ${conDoc ? `<button type="button" class="mesa-tres" data-mesa="paneles" aria-haspopup="menu" aria-expanded="${!!menuPaneles}" aria-label="Índice, miniaturas, marcas y mensajes" title="Índice, miniaturas, marcas y mensajes">${TRES}</button>` : ''}
         <div class="mesa-lista" role="tablist" aria-label="Documentos abiertos">${docs.map((x) => `
           <div class="mesa-pestana${x.id === activo ? ' activa' : ''}${x.vacia ? ' vacia' : ''}" role="tab" tabindex="0" aria-selected="${x.id === activo}" data-doc="${x.id}"${x.vacia ? '' : ` title="${esc(x.ruta)}"`}>
             <span class="mesa-p-titulo">${esc(x.titulo)}</span>${!x.vacia && x.cambios ? '<span class="mesa-p-cambios" title="Marcas sin guardar en el PDF" aria-label="marcas sin guardar"></span>' : ''}
             <button type="button" class="mesa-p-cerrar" data-cerrar="${x.id}" aria-label="Cerrar ${esc(x.titulo)}" title="Cerrar (⌘W)">${ASPA}</button>
           </div>`).join('')}
-          <button type="button" class="mesa-mas" data-mesa="nueva" aria-label="Nueva pestaña" title="Nueva pestaña (⌘T)">${MAS}</button></div>
+          ${docs.length ? `<button type="button" class="mesa-mas" data-mesa="nueva" aria-label="Nueva pestaña" title="Nueva pestaña (⌘T)">${MAS}</button>` : ''}</div>
         <div class="mesa-herramientas">
           <button type="button" class="mesa-boton" data-mesa="abrir" title="Abrir un PDF (⌘O)">Abrir…</button>
         </div>
       </header>
       ${conDoc ? `<div class="mesa-barra">
-        <div class="mesa-paneles">
-          <button type="button" class="mesa-boton" data-panel="indice" aria-pressed="${panel === 'indice'}">Índice</button>
-          <button type="button" class="mesa-boton" data-panel="miniaturas" aria-pressed="${panel === 'miniaturas'}">Miniaturas</button>
-          <button type="button" class="mesa-boton" data-panel="marcas" aria-pressed="${panel === 'marcas'}">Marcas${d.marcas.length ? ` <span class="mesa-num">${d.marcas.length}</span>` : ''}</button>
-        </div>
         <p class="mesa-estado" aria-live="polite">${esc(aviso)}</p>
         <label class="mesa-pagina">pág. <input type="text" inputmode="numeric" value="${d.pagina}" aria-label="Ir a la página"> de <span>${d.paginas}</span></label>
         <div class="mesa-buscar">
@@ -805,7 +1088,7 @@ window.PantallaMesa = (() => {
         </div>
       </div>` : ''}
       <div class="mesa-cuerpo">
-        ${lateral ? `<aside class="mesa-indice" aria-label="${panel === 'marcas' ? 'Marcas del documento' : 'Índice del documento'}">${panel === 'marcas' ? pintarMarcas(d) : pintarIndice(d)}</aside>` : ''}
+        ${lateral ? `<aside class="mesa-indice" aria-label="${{ marcas: 'Marcas del documento', mensajes: 'Mensajes para agentes', indice: 'Índice del documento' }[panel]}">${panel === 'marcas' ? pintarMarcas(d) : panel === 'mensajes' ? pintarMensajes() : pintarIndice(d)}</aside>` : ''}
         <div class="mesa-hueco">${conDoc ? '' : pintarVacia()}</div>
       </div>
     </section>`;
@@ -814,6 +1097,8 @@ window.PantallaMesa = (() => {
     if (listaAhora && desplazado) listaAhora.scrollTop = desplazado;
     if (enBuscador) { const i = raiz.querySelector('.mesa-buscar input'); if (i && !i.disabled) i.focus(); }
     if (observadores.length) vigilar();   // el hueco es otro: vuelve a observarlo
+    if (menuPaneles) { const b = raiz.querySelector('[data-mesa="paneles"]'); if (b) { menuPaneles.boton = b; b.setAttribute('aria-expanded', 'true'); } else cerrarPaneles(); }
+    if (editorTexto) colocarEditorTexto(editorTexto);
     ultimoMarco = '';
     programarMarco();
   }
@@ -825,7 +1110,8 @@ window.PantallaMesa = (() => {
       + `<span class="mesa-ind-titulo">${esc(e.titulo)}</span>${e.pagina ? `<span class="mesa-ind-pag">${e.pagina}</span>` : ''}</button></li>`).join('')}</ol>`;
   }
 
-  const nombreTipo = (m) => ({ subrayado: 'Subrayado', tachado: 'Tachado', encargo: m.tema ? `Encargo · ${m.tema}` : 'Encargo', texto: 'Texto', nota: 'Nota' }[m.tipo] || OTRAS[m.clase] || 'Anotación');
+  const nombreTipo = (m) => ({ resaltado: 'Resaltado', subrayado: 'Subrayado', tachado: 'Tachado', texto: 'Texto', nota: 'Nota',
+    mensaje: (m.temas || []).length ? `Mensaje · ${m.temas.join(', ')}` : 'Mensaje para un agente' }[m.tipo] || OTRAS[m.clase] || 'Anotación');
 
   /** La lista de marcas del documento, por páginas y de arriba abajo */
   function pintarMarcas(d) {
@@ -835,7 +1121,7 @@ window.PantallaMesa = (() => {
     const cab = `<div class="mesa-marcas-cab"><p class="mesa-marcas-n"><b>${xs.length}</b> ${xs.length === 1 ? 'marca' : 'marcas'}</p>`
       + `<p class="mesa-marcas-prueba">${guarda() ? (d.cambios ? 'Con cambios sin guardar: ⌘S los guarda en el PDF.' : 'Todo guardado en el PDF.') : 'De prueba: aún no se guardan en el PDF y se pierden al cerrarlo.'}</p></div>`;
     if (!xs.length) {
-      return `${cab}<p class="mesa-indice-vacio">Selecciona texto, o arrastra un recuadro sobre una figura, y sale el menú para subrayar, comentar o hacer un encargo. La paleta de la derecha deja una herramienta puesta.</p>`;
+      return `${cab}<p class="mesa-indice-vacio">Selecciona texto (o arrastra con ⌥ sobre una figura) y sale el menú para resaltar, comentar o dejar un mensaje para un agente. La paleta deja una herramienta puesta.</p>`;
     }
     let pagina = 0;
     return `${cab}<ol class="mesa-marcas-lista">${xs.map((m) => {
@@ -843,13 +1129,50 @@ window.PantallaMesa = (() => {
       const titulo = p !== pagina ? `<li class="mesa-marcas-pag" aria-hidden="true">pág. ${p}</li>` : '';
       pagina = p;
       const texto = limpio(m.texto);
-      return `${titulo}<li><div class="mesa-marca${m.id === elegida ? ' elegida' : ''}${m.tipo === 'encargo' ? ' encargo' : ''}" data-marca="${esc(m.id)}" role="button" tabindex="0" style="--marca:${hexDe(m)}" aria-label="${esc(`${nombreTipo(m)}, página ${p}`)}">
+      return `${titulo}<li><div class="mesa-marca${m.id === elegida ? ' elegida' : ''}${m.tipo === 'mensaje' ? ' mensaje' : ''}" data-marca="${esc(m.id)}" role="button" tabindex="0" style="--marca:${hexDe(m)}" aria-label="${esc(`${nombreTipo(m)}, página ${p}`)}">
           <span class="mesa-marca-tipo">${esc(nombreTipo(m))}${d.sucias.has(m.id) ? ' <span class="mesa-marca-nueva">sin guardar</span>' : ''}</span>
           ${texto ? `<span class="mesa-marca-texto${m.tipo === 'tachado' ? ' tachado' : ''}">${esc(corta(texto, 180))}</span>` : ''}
           ${m.comentario ? `<span class="mesa-marca-comentario">${esc(corta(m.comentario, 200))}</span>` : ''}
           <button type="button" class="mesa-marca-borrar" data-borrar="${esc(m.id)}" aria-label="Borrar la marca" title="Borrar la marca">${ASPA}</button>
         </div></li>`;
     }).join('')}</ol>`;
+  }
+
+  /** La bandeja de los agentes (bandeja.js): los mensajes dejados desde la Mesa, de todos los documentos */
+  function pintarMensajes() {
+    const xs = window.Bandeja ? window.Bandeja.lista() : [];
+    const n = xs.filter((m) => m.estado === 'pendiente').length;
+    const cab = `<div class="mesa-marcas-cab"><p class="mesa-marcas-n"><b>${n}</b> ${n === 1 ? 'mensaje' : 'mensajes'} en la bandeja</p>`
+      + '<p class="mesa-marcas-prueba">No se ejecuta nada: se los das a un agente desde su panel, cuando quieras. De prueba: la bandeja se vacía al cerrar la app.</p></div>';
+    if (!xs.length) {
+      return `${cab}<p class="mesa-indice-vacio">Con la herramienta Agente (o el botón del agente en el menú), selecciona algo y escribe lo que quieras que sepa o haga un agente. Queda aquí, con su cita, hasta que se lo des.</p>`;
+    }
+    return `${cab}<ol class="mesa-marcas-lista">${xs.map((m) => {
+      const vs = (m.vinculos || []).map((v) => `<span class="mesa-chip${v.tipo === 'documento' ? ' doc' : ''}" title="${esc(v.titulo || v.ruta || '')}">${esc(v.tipo === 'tema' ? v.codigo : corta(v.titulo, 28))}</span>`).join('');
+      const cita = m.cita && m.cita.texto ? `<span class="mesa-marca-texto">«${esc(corta(m.cita.texto, 150))}» <span class="mesa-mensaje-ref">${esc(m.cita.referencia || '')}</span></span>` : '';
+      return `<li><div class="mesa-marca mensaje${m.estado === 'entregado' ? ' entregado' : ''}" data-mensaje="${esc(m.id)}" role="button" tabindex="0" style="--marca:${COLORES.magenta}" aria-label="${esc(`Mensaje: ${corta(m.texto, 80)}`)}">
+          <span class="mesa-marca-tipo">${m.estado === 'entregado' ? `Dado al agente del ${esc(m.entregadoA)}` : esc(corta(m.cita && m.cita.documento ? m.cita.documento : 'Mensaje', 40))}</span>
+          <span class="mesa-marca-comentario">${esc(corta(m.texto, 220))}</span>${cita}
+          <span class="mesa-chips">${vs || '<span class="mesa-chip sin">Sin vincular</span>'}</span>
+          <button type="button" class="mesa-marca-borrar" data-quitar-mensaje="${esc(m.id)}" aria-label="Borrar el mensaje" title="Borrar el mensaje">${ASPA}</button>
+        </div></li>`;
+    }).join('')}</ol>`;
+  }
+
+  /** Desde la lista de mensajes: su documento (si está abierto) y su marca */
+  async function irAMensaje(id) {
+    const x = window.Bandeja && window.Bandeja.lista().find((m) => m.id === id);
+    if (!x || !x.cita || !x.cita.ruta) return;
+    const d = docs.find((y) => !y.vacia && y.ruta === x.cita.ruta);
+    if (!d) { decir(`Su documento no está abierto: «${corta(x.cita.documento || x.cita.ruta, 60)}».`); return; }
+    if (d.id !== activo) await mostrarDoc(d.id);
+    if (d.marcas.some((m) => m.id === id)) irAMarca(id); else irA(x.cita.pagina);
+  }
+
+  function quitarMensaje(id) {
+    const d = docs.find((y) => !y.vacia && y.marcas.some((m) => m.id === id));
+    const m = d && d.marcas.find((y) => y.id === id);
+    if (m) borrar(d, m); else if (window.Bandeja) window.Bandeja.quitar(id);
   }
 
   function pintarVacia() {
@@ -892,12 +1215,15 @@ window.PantallaMesa = (() => {
     if (p) { mostrarDoc(Number(p.dataset.doc)); return; }
     if (t.closest('[data-mesa="abrir"]')) { elegir(); return; }
     if (t.closest('[data-mesa="nueva"]')) { nueva(); return; }
-    const pan = t.closest('[data-panel]');
-    if (pan && !pan.disabled) { cambiarPanel(pan.dataset.panel); return; }
+    if (t.closest('[data-mesa="paneles"]')) { if (menuPaneles) cerrarPaneles(); else abrirPaneles(); return; }
     const b = t.closest('[data-buscar]');
     if (b) { siguiente(Number(b.dataset.buscar)); return; }
     const ind = t.closest('.mesa-ind');
     if (ind && ind.dataset.pagina) { irA(ind.dataset.pagina); return; }
+    const quitarM = t.closest('[data-quitar-mensaje]');
+    if (quitarM) { quitarMensaje(quitarM.dataset.quitarMensaje); return; }
+    const mensaje = t.closest('[data-mensaje]');
+    if (mensaje) { irAMensaje(mensaje.dataset.mensaje); return; }
     const borrarB = t.closest('[data-borrar]');
     if (borrarB) { const d = doc(); const m = d && d.marcas.find((x) => x.id === borrarB.dataset.borrar); if (m) borrar(d, m); return; }
     const marca = t.closest('[data-marca]');
@@ -915,7 +1241,7 @@ window.PantallaMesa = (() => {
     elegida = m.id;
     pantallaUltima = null;
     await irA(z.pagina, z);
-    if (m.comentario) decir(`${m.tipo === 'encargo' ? `Encargo para el ${m.tema}` : 'Comentario'}: ${corta(m.comentario, 160)}`);
+    if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : 'Comentario'}: ${corta(m.comentario, 160)}`);
     if (m.tipo !== 'texto') abrirMenu(botonesDeMarca(m), z);
     pintar();
   }
@@ -941,14 +1267,17 @@ window.PantallaMesa = (() => {
       return;
     }
     if (t.matches('.mesa-pestana') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); mostrarDoc(Number(t.dataset.doc)); return; }
-    if (t.matches('.mesa-marca') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); irAMarca(t.dataset.marca); }
+    if (t.matches('.mesa-marca') && (ev.key === 'Enter' || ev.key === ' ')) {
+      ev.preventDefault();
+      if (t.dataset.mensaje) irAMensaje(t.dataset.mensaje); else irAMarca(t.dataset.marca);
+    }
   }
 
   /** Teclas de la pantalla (app.js) cuando el foco no está en un campo: moverse por el documento, copiar, el zoom y las marcas
-   *  (1, 2 y 3: subrayar lo seleccionado en ese color o elegirlo para el pincel; Esc: soltar lo seleccionado o la herramienta;
+   *  (1, 2 y 3: resaltar lo seleccionado en ese color o elegirlo para el resaltador; Esc: soltar lo seleccionado o la herramienta;
    *  ⌫: borrar la marca pulsada) */
   function tecla(ev) {
-    if (!raiz || !doc() || dialogo) return false;
+    if (!raiz || !doc() || dialogo || editorTexto) return false;
     const t = ev.target;
     if (t && (t.matches('input, textarea, select, [contenteditable="true"]'))) return false;
     if (t && t.closest && t.closest('button, [role="tab"], [role="button"]') && (ev.key === ' ' || ev.key === 'Enter')) return false;   // pulsar el botón
@@ -964,12 +1293,12 @@ window.PantallaMesa = (() => {
     if (m || ev.altKey) return false;
     if (/^[123]$/.test(ev.key)) {
       const c = PINCEL[Number(ev.key) - 1];
-      if (seleccion || elegida) accion(c); else { colorPincel = c; herramienta = 'pincel'; ponerHerramienta(); }
+      if (seleccion || elegida) accion(c); else { colorPincel = c; herramienta = 'resaltador'; ponerHerramienta(); }
       return true;
     }
     if (ev.key === 'Escape') {
       if (seleccion || elegida) { olvidarSeleccion(); decir(''); return true; }
-      if (herramienta) { herramienta = ''; ponerHerramienta(); return true; }
+      if (herramienta !== 'seleccionar') { herramienta = 'seleccionar'; ponerHerramienta(); return true; }
       return false;
     }
     if ((ev.key === 'Backspace' || ev.key === 'Delete') && elegida) {
@@ -1014,19 +1343,23 @@ window.PantallaMesa = (() => {
       pantallaUltima = e.pantalla && e.pantalla.ancho != null ? e.pantalla : null;
       alSeleccionar();
     } else if (e.tipo === 'menu') {
-      if (!dialogo) accion(e.accion);
+      if (!dialogo) accion(e.accion, e);
     } else if (e.tipo === 'herramienta') {
-      botonPaleta(e.boton);
+      botonPaleta(e.boton, e);
     } else if (e.tipo === 'marcaPulsada') {
-      if (dialogo) return;
+      if (dialogo || editorTexto) return;
       pantallaUltima = e.pantalla || null;
       pulsada(e);
     } else if (e.tipo === 'clicTexto') {
-      const d = doc();
-      if (!d || e.doc !== d.id || dialogo) return;
-      pantallaUltima = e.pantalla || null;
+      if (dialogo || editorTexto) return;
+      escribirEn(e);
+    } else if (e.tipo === 'clicNota') {
+      if (dialogo || editorTexto) return;
       olvidarSeleccion(false);
-      abrirDialogo('texto', d, null, { lugar: { pagina: e.pagina, x: e.x, y: e.y } });
+      nuevaNota(e);
+    } else if (e.tipo === 'recortado') {
+      seleccion = null;
+      decir(e.ok ? 'Recorte copiado como imagen: pégalo en GoodNotes o donde quieras.' : 'No he podido recortar esa zona.');
     }
   }
 
@@ -1056,6 +1389,8 @@ window.PantallaMesa = (() => {
   function ocultar() {
     dejarDeVigilar();
     cerrarDialogo();
+    cerrarPaneles();
+    if (editorTexto) terminarTexto();
     if (raiz) { raiz.onclick = null; raiz.oninput = null; raiz.onkeydown = null; }
     raiz = null;
     ultimoMarco = '';
@@ -1065,7 +1400,7 @@ window.PantallaMesa = (() => {
 
   // ---------------------------------------------------------------- atajos (comandos.js: se cambian en Ajustes › General)
   const conDoc = () => !!(raiz && doc());
-  const elegirHerramienta = (h) => () => { herramienta = herramienta === h ? '' : h; ponerHerramienta(); };
+  const elegirHerramienta = (h) => () => { herramienta = herramienta === h ? 'seleccionar' : h; ponerHerramienta(); };
   const ORDENES = [
     ['mesa.buscar', 'Buscar en el documento', 'El buscador de la Mesa: ↩ va al siguiente, ⇧↩ al anterior y Esc lo borra.', '⌘P', conDoc, enfocarBusqueda],
     ['mesa.abrir', 'Abrir un documento en la Mesa', 'El panel de abrir del Mac, para elegir uno o varios PDF.', '⌘O', () => !!raiz, elegir],
@@ -1075,16 +1410,22 @@ window.PantallaMesa = (() => {
     ['mesa.indice', 'Índice del documento', 'Enseña u oculta el índice a la izquierda.', null, conDoc, () => cambiarPanel('indice')],
     ['mesa.miniaturas', 'Miniaturas del documento', 'Enseña u oculta las miniaturas de las páginas a la izquierda.', null, conDoc, () => cambiarPanel('miniaturas')],
     ['mesa.marcas', 'Marcas del documento', 'Enseña u oculta la lista de marcas a la izquierda.', null, conDoc, () => cambiarPanel('marcas')],
-    ['mesa.pincel', 'Pincel (subrayar)', 'Lo que selecciones se subraya. Con la Mesa a la vista, 1, 2 y 3 eligen amarillo, verde o azul (o subrayan lo seleccionado) y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('pincel')],
-    ['mesa.tachar', 'Tachar', 'El texto que selecciones se tacha. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('tachar')],
-    ['mesa.agente', 'Encargo para el agente de un tema', 'Lo que selecciones va en un encargo para el agente del tema que elijas. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('agente')],
-    ['mesa.texto', 'Texto en la página', 'Un clic en la página pone un cuadro de texto. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('texto')],
+    ['mesa.mensajes', 'Mensajes para agentes', 'Enseña u oculta, a la izquierda, la bandeja de mensajes que has dejado para los agentes.', null, conDoc, () => cambiarPanel('mensajes')],
+    ['mesa.seleccionar', 'Herramienta Seleccionar', 'Seleccionar texto y marcas (con ⌥, un recuadro).', null, conDoc, () => { herramienta = 'seleccionar'; ponerHerramienta(); }],
+    ['mesa.comentario', 'Herramienta Comentario', 'Lo que selecciones se comenta; un clic fuera del texto deja una nota. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('comentario')],
+    ['mesa.resaltador', 'Herramienta Resaltador', 'Lo que selecciones se resalta, subraya o tacha. Con la Mesa a la vista, 1, 2 y 3 eligen amarillo, verde o azul y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('resaltador')],
+    ['mesa.texto', 'Herramienta Texto', 'Un clic en la página y escribes encima, como en Acrobat. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('texto')],
+    ['mesa.recortar', 'Herramienta Recortar', 'Arrastra un recuadro: se copia como imagen. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('recortar')],
+    ['mesa.agente', 'Herramienta Agente', 'Lo que selecciones va, con un mensaje tuyo, a la bandeja de los agentes. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('agente')],
   ];
   for (const [id, titulo, descripcion, teclas, puede, hacer] of ORDENES) {
     const o = { id, titulo, descripcion, seccion: 'Mesa', donde: 'mesa', puede, hacer };
     if (teclas) o.teclas = teclas;
     window.Comandos.definir(o);
   }
+
+  // la bandeja de los agentes cambia (también desde el panel de un agente): su lista, al día
+  if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && panel === 'mensajes') pintar(); });
 
   // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida
   if (nativo()) window.Nativo.pedir('mesaReiniciar', {}).catch(() => {});

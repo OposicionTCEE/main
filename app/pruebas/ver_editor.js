@@ -317,7 +317,7 @@ const { crear } = require('./servidor');
       await p.keyboard.up('Control');
       await p.waitForSelector(`.ed.activa[data-codigo="${tema}"]`, { state: 'attached' });
       comprobar(await p.evaluate(() => document.querySelectorAll('.ed-pestana').length === 2 && document.querySelector('.carrusel').hidden), '⌃Tab rápido vuelve al editor con los temas abiertos');
-      // el menú (plegado al empezar): ⌥S lo despliega (también con el foco en el editor) y el editor se estrecha; el botón de tres rayas lo vuelve a plegar
+      // el menú (plegado en el editor; 0.10: sin botón): ⌥S lo despliega (también con el foco en el editor) y el editor se estrecha; otra vez ⌥S lo pliega
       const medir = () => p.evaluate(() => ({ ancho: document.getElementById('editor').getBoundingClientRect().width, lateral: document.getElementById('lateral').getBoundingClientRect().width,
         hueco: parseFloat(getComputedStyle(document.querySelector('.ed-pestanas')).paddingLeft) }));
       const plegadoAntes = await medir();
@@ -325,12 +325,12 @@ const { crear } = require('./servidor');
       await p.waitForTimeout(350);
       const abierto = await medir();
       await foto('menu-abierto');
-      comprobar(plegadoAntes.lateral < 2 && plegadoAntes.hueco >= 40 && abierto.lateral > 150 && abierto.ancho < plegadoAntes.ancho - 150 && abierto.hueco < 10,
-        `⌥S despliega el menú y el editor se estrecha: ${JSON.stringify({ plegadoAntes, abierto })}`);
-      await p.click('#hamburguesa');
+      comprobar(plegadoAntes.lateral < 2 && plegadoAntes.hueco < 10 && abierto.lateral > 150 && abierto.ancho < plegadoAntes.ancho - 150 && abierto.hueco < 10,
+        `⌥S despliega el menú y el editor se estrecha (sin hueco para un botón): ${JSON.stringify({ plegadoAntes, abierto })}`);
+      await p.keyboard.press('Alt+KeyS');
       await p.waitForTimeout(350);
       const plegado = await medir();
-      comprobar(plegado.lateral < 2 && plegado.ancho > abierto.ancho + 150 && plegado.hueco >= 40, `el botón de tres rayas lo pliega y el editor se ensancha: ${JSON.stringify(plegado)}`);
+      comprobar(plegado.lateral < 2 && plegado.ancho > abierto.ancho + 150, `otra vez ⌥S lo pliega y el editor se ensancha: ${JSON.stringify(plegado)}`);
 
       // «LaTeX» con el PDF al lado: no cabe el margen y las notas al pie vuelven a su sitio
       await p.keyboard.press('Meta+2');
@@ -379,7 +379,7 @@ const { crear } = require('./servidor');
       await p.keyboard.press('Enter');
       await p.waitForSelector(`.ed.activa[data-codigo="${tema}"]`, { state: 'attached' });
       comprobar(await p.evaluate(() => document.querySelector('.ed-vacio').hidden), 'desde el editor vacío, ⌘P abre un tema');
-      await p.click('#hamburguesa');   // el menú estaba plegado
+      await p.evaluate(() => { if (document.body.classList.contains('menu-oculto')) window.App.alternarMenu(); });   // 0.10: fuera de Temas, el menú se enseña con ⌥S
       await p.click('a[data-seccion="temas"]');
       await p.waitForSelector('.lomo');
       comprobar(await p.evaluate(() => !document.body.classList.contains('en-editor')), 'al volver, sale del editor');

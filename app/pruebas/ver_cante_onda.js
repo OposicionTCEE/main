@@ -199,13 +199,14 @@ const ID = '2026-11-25_1800_3.B.19';
       await p.waitForSelector('.cante-voces [data-c="voces"]');
       const bloqueo = await p.evaluate(() => { const b = document.querySelector('.cante-voces [data-c="voces"]'); return { disabled: b.disabled, title: b.title }; });
       comprobar(bloqueo.disabled && /Espera a que termine la transcripción/.test(bloqueo.title), `no se identifican voces mientras se transcribe: ${JSON.stringify(bloqueo)}`);
-      // en otra sección sigue a la vista; con el menú oculto, la barrita de su botón
+      // en otra sección sigue a la vista; con el menú oculto, la barrita de arriba a la izquierda
+      await p.evaluate(() => { if (document.body.classList.contains('menu-oculto')) window.App.alternarMenu(); });   // 0.10: fuera de Temas, el menú se enseña con ⌥S
       await p.click('a[data-seccion="temas"]');
       await p.waitForSelector('.lomo', { timeout: 30000 });
       const fuera = await p.evaluate(() => document.querySelector('.tr-chip:not([hidden])') ? document.querySelector('.tr-chip').textContent.replace(/\s+/g, ' ').trim() : '');
       await p.evaluate(() => window.App.alternarMenu());
       await p.waitForTimeout(500);
-      const mini = await p.evaluate(() => { const m = document.querySelector('#hamburguesa .tr-mini'); const b = m && m.firstChild; return { visible: !!m && getComputedStyle(m).display !== 'none', ancho: b ? parseFloat(b.style.width) : 0 }; });
+      const mini = await p.evaluate(() => { const m = document.querySelector('#trabajo-mini .tr-mini'); const b = m && m.firstChild; return { visible: !!m && getComputedStyle(m).display !== 'none', ancho: b ? parseFloat(b.style.width) : 0 }; });
       comprobar(/Transcribiendo\s*\S+ · \d+ %/.test(fuera) && mini.visible && mini.ancho > 0, `fuera del Cante, en el menú; con el menú oculto, la barrita: ${JSON.stringify({ fuera, mini })}`);
       await foto('trabajo-menu-oculto');
       await p.evaluate(() => window.App.alternarMenu());

@@ -1,7 +1,9 @@
 // Prueba de la Mesa (main/APP.md §21) con la envoltura imitada: el PDF no se ve (lo dibuja la envoltura de verdad), pero sí todo lo
 // que la página le pide: abrir, el marco del hueco, buscar, moverse, copiar, ocultarse al salir o con algo encima, y las marcas
-// (0.9): el menú al seleccionar, la paleta, comentarios, encargos al agente de un tema, texto, copiar con la cita, recortar,
-// las anotaciones que ya tenía el PDF, la lista de marcas y ⌘S (de prueba no guarda; con TCEE_PRUEBA_GUARDA, sí).
+// (0.9–0.10): el menú al seleccionar (con el resaltador y su submenú), la paleta (Seleccionar, Comentario, Resaltador, Texto,
+// Recortar y Agente), comentarios y notas, mensajes a la bandeja de los agentes (y dárselos al agente de un tema), escribir en la
+// página, copiar con la cita, recortar, las anotaciones que ya tenía el PDF, el menú de las tres rayas, la lista de marcas y la
+// de mensajes y ⌘S (de prueba no guarda; con TCEE_PRUEBA_GUARDA, sí).
 // Uso: node main/app/pruebas/ver_mesa.js <carpeta TCEE> <carpeta de salida> [tema con PDF compilado]
 'use strict';
 const path = require('path');
@@ -30,12 +32,13 @@ const imitarEnvoltura = () => {
         const titulo = ruta.split('/').pop().replace(/\.pdf$/i, '');
         // el de MISHKIN trae anotaciones hechas con Acrobat y Vista Previa (TCEE.swift, MesaMac.marcasLeidas)
         const marcas = /MISHKIN/.test(ruta) ? [
-          { id: 'acrobat-1', tipo: 'subrayado', clase: 'Highlight', color: '#F5CC4A', lineas: [{ pagina: 2, x: 72, y: 500, ancho: 240, alto: 13 }], texto: 'La política monetaria actúa con retardos', comentario: 'Muy importante', autor: 'Marcelo' },
-          { id: 'acrobat-2', tipo: 'subrayado', clase: 'Highlight', color: '#D6336C', lineas: [{ pagina: 6, x: 72, y: 400, ancho: 180, alto: 13 }], texto: 'tipos reales', comentario: 'Encargo para el 3.B.15: añadir este canal', autor: '' },
+          { id: 'acrobat-1', tipo: 'resaltado', clase: 'Highlight', color: '#F5CC4A', lineas: [{ pagina: 2, x: 72, y: 500, ancho: 240, alto: 13 }], texto: 'La política monetaria actúa con retardos', comentario: 'Muy importante', autor: 'Marcelo' },
+          { id: 'acrobat-2', tipo: 'resaltado', clase: 'Highlight', color: '#D6336C', lineas: [{ pagina: 6, x: 72, y: 400, ancho: 180, alto: 13 }], texto: 'tipos reales', comentario: 'Encargo para el 3.B.15: añadir este canal', autor: '' },
+          { id: 'acrobat-3', tipo: 'subrayado', clase: 'Underline', color: '#2B8A3E', lineas: [{ pagina: 6, x: 72, y: 380, ancho: 120, alto: 13 }], texto: 'el canal del crédito', comentario: '', autor: '' },
           { id: 'p7-Text-500.0,700.0,520.0,720.0', tipo: 'nota', clase: 'Text', color: '#FFFF00', lineas: [{ pagina: 7, x: 500, y: 700, ancho: 20, alto: 20 }], texto: '', comentario: 'nota de Vista Previa', autor: '' },
           { id: 'tinta-1', tipo: 'otra', clase: 'Ink', color: '#E03131', lineas: [{ pagina: 8, x: 100, y: 100, ancho: 50, alto: 50 }], texto: '', comentario: '', autor: '' },
         ] : [];
-        contestar({ ok: true, doc: n, ruta, titulo, paginas: 12, indice: INDICE, marcas });
+        contestar({ ok: true, doc: n, ruta, titulo, paginas: 12, indice: INDICE, marcas, conTexto: !/escaneado/i.test(ruta) });
         return;
       }
       case 'mesaMostrar': contestar({ ok: true, pagina: 1, paginas: 12 }); return;
@@ -44,12 +47,13 @@ const imitarEnvoltura = () => {
       case 'mesaElegir': contestar({ ok: true, rutas: ['/Users/prueba/Bibliografía/The Channels of Monetary Transmission -- MISHKIN (1996).pdf'] }); return;
       case 'mesaCopiar': contestar({ ok: true, n: 42 }); return;
       case 'mesaMarco': case 'mesaIr': case 'mesaDesplazar': case 'mesaZoom': case 'mesaCerrar': case 'mesaReiniciar':
-      case 'mesaQuitarMarca': case 'mesaMenu': case 'mesaHerramienta': case 'mesaSeleccion':
+      case 'mesaQuitarMarca': case 'mesaMenu': case 'mesaHerramienta': case 'mesaSeleccion': case 'mesaOcultarMarca':
         contestar({ ok: true }); return;
       case 'mesaMarcar': {   // un cuadro de texto: la envoltura calcula su sitio por el tamaño del texto
         const mk = m.marca || {};
         const l = (mk.lineas || [])[0] || {};
-        contestar({ ok: true, lineas: mk.tipo === 'texto' ? [{ pagina: l.pagina, x: l.x, y: l.y - 22, ancho: 130, alto: 22 }] : mk.lineas || [] });
+        contestar({ ok: true, lineas: mk.tipo === 'texto' ? [{ pagina: l.pagina, x: l.x, y: l.y - 22, ancho: 130, alto: 22 }]
+          : mk.tipo === 'nota' ? [{ pagina: l.pagina, x: l.x, y: l.y - 20, ancho: 20, alto: 20 }] : mk.lineas || [] });
         return;
       }
       case 'mesaRecortar': contestar({ ok: true, ancho: 600, alto: 450 }); return;
@@ -74,6 +78,13 @@ const errores = [], fallos = [];
   const ops = (p, op) => p.evaluate((o) => window.__mesa.filter((m) => !o || m.op === o), op);
   const ultimo = async (p, op) => { const xs = await ops(p, op); return xs[xs.length - 1] || null; };
   const espera = (p, ms = 120) => p.waitForTimeout(ms);
+  /** El menú de las tres rayas: abre el panel de la izquierda que se pida (índice, miniaturas, marcas o mensajes) */
+  const panel = async (p, cual) => {
+    await p.click('.mesa-tres');
+    await p.waitForSelector(`.mesa-paneles-menu [data-panel="${cual}"]`);
+    await p.click(`.mesa-paneles-menu [data-panel="${cual}"]`);
+    await p.waitForSelector('.mesa-paneles-menu', { state: 'detached' });
+  };
 
   for (const esquema of ['light', 'dark']) {
     console.log(`— ${esquema}`);
@@ -89,11 +100,13 @@ const errores = [], fallos = [];
 
     await p.goto(`${base}#mesa`);
     await p.waitForSelector('.mesa-vacia');
-    comprobar(await p.isVisible('.lateral a[data-seccion="mesa"]'), 'la Mesa está en el menú');
+    comprobar(!!(await p.$('.lateral a[data-seccion="mesa"]')), 'la Mesa está en el menú de secciones');
+    comprobar(await p.evaluate(() => document.body.classList.contains('menu-oculto')) && !(await p.$('#hamburguesa')),
+      'en la Mesa, el menú de secciones no se ve (ni su botón): se enseña con ⌥S');
     comprobar((await ops(p, 'mesaReiniciar')).length === 1, 'al cargar, la envoltura olvida los documentos de antes');
     comprobar(/Arrastra aquí un PDF/.test(await p.textContent('.mesa-vacia')), 'vacía: dice cómo abrir un documento');
-    comprobar(!(await p.$('.mesa-barra')) && !(await p.$('[data-panel]')) && !(await p.$('.mesa-buscar')), 'vacía: sin índice, miniaturas ni buscador');
-    comprobar(await p.isVisible('.mesa-mas'), 'vacía: el + para una pestaña nueva');
+    comprobar(!(await p.$('.mesa-barra')) && !(await p.$('.mesa-tres')) && !(await p.$('.mesa-buscar')), 'vacía: sin tres rayas ni buscador');
+    comprobar(!(await p.$('.mesa-mas')), 'vacía: sin el + (sin pestañas no tiene sentido)');
     await espera(p);
     let m = await ultimo(p, 'mesaMarco');
     comprobar(m && m.activa === true && m.visible === false, `vacía: la vista nativa recibe lo que se suelta pero no enseña PDF: ${JSON.stringify(m)}`);
@@ -127,15 +140,29 @@ const errores = [], fallos = [];
     await espera(p);
     comprobar((await ultimo(p, 'mesaIr')).pagina === 9, 'escribir la página y ↩ va a ella');
 
+    // las tres rayas: su menú pasa por encima del documento (la vista nativa, por debajo) y lleva lo de la izquierda
+    comprobar(!(await p.$('.mesa-paneles')) && await p.isVisible('.mesa-tres') && await p.isVisible('.mesa-mas'),
+      'con un documento: Índice, Miniaturas y Marcas ya no están a la vista, sino en las tres rayas; y el + aparece');
+    await p.click('.mesa-tres');
+    await p.waitForSelector('.mesa-paneles-menu');
+    await espera(p, 200);
+    comprobar((await ultimo(p, 'mesaMarco')).debajo === true, 'con el menú de las tres rayas abierto, el documento pasa por debajo');
+    comprobar((await p.$$eval('.mesa-paneles-menu [data-panel]', (xs) => xs.map((x) => x.dataset.panel).join(','))) === 'indice,miniaturas,marcas,mensajes'
+      && (await p.getAttribute('.mesa-paneles-menu [data-panel="indice"]', 'aria-checked')) === 'true', 'las tres rayas: índice (marcado), miniaturas, marcas y mensajes');
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `tres-rayas-${esquema}.png`) });
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.mesa-paneles-menu', { state: 'detached' });
+    await espera(p, 200);
+    comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'Esc lo cierra y el documento vuelve encima');
     // miniaturas: el índice se va y la vista nativa pone sus miniaturas; el hueco crece hacia la izquierda
-    await p.click('[data-panel="miniaturas"]');
+    await panel(p, 'miniaturas');
     await espera(p);
     m = await ultimo(p, 'mesaMarco');
     comprobar(m.miniaturas === true && !(await p.$('.mesa-indice')) && m.x < hueco.x, `Miniaturas: sin índice web y con miniaturas nativas: ${JSON.stringify(m)}`);
-    await p.click('[data-panel="miniaturas"]');
+    await panel(p, 'miniaturas');
     await espera(p);
     comprobar((await ultimo(p, 'mesaMarco')).miniaturas === false, 'otra vez Miniaturas: las quita');
-    await p.click('[data-panel="indice"]');
+    await panel(p, 'indice');
 
     // ⌘P busca; ↩ siguiente; ⇧↩ anterior; Esc borra
     await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
@@ -166,39 +193,52 @@ const errores = [], fallos = [];
     comprobar((await ops(p, 'mesaCopiar')).length === 1 && /42 caracteres/.test(await p.textContent('.mesa-estado')), '⌘C copia lo seleccionado en el PDF');
     comprobar((await ultimo(p, 'mesaZoom')).como === 'mas', '⌘+ acerca');
 
-    // ---- las marcas (0.9). Lo que la envoltura cuenta (seleccionar, pulsar el menú, la paleta, una marca, un clic con Texto), por evento()
+    // ---- las marcas (0.9–0.10). Lo que la envoltura cuenta (seleccionar, pulsar el menú, la paleta, una marca, un clic con Texto o
+    // con Comentario), por evento()
     const sel = (texto, extra = {}) => p.evaluate(([t, x]) => window.PantallaMesa.evento(Object.assign({ tipo: 'seleccion', doc: 1, texto: t, zona: false,
       lineas: [{ pagina: 3, x: 72, y: 600, ancho: 300, alto: 14 }, { pagina: 3, x: 72, y: 585, ancho: 200, alto: 14 }],
       ancla: { pagina: 3, x: 72, y: 585, ancho: 300, alto: 29 }, pantalla: { x: 300, y: 160, ancho: 300, alto: 30 } }, x)), [texto, extra]);
-    const menu = (a) => p.evaluate((x) => window.PantallaMesa.evento({ tipo: 'menu', accion: x }), a);
-    const pulsar = (id) => p.evaluate((x) => window.PantallaMesa.evento({ tipo: 'marcaPulsada', doc: 1, marca: x, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 } }), id);
-    const nMarcas = async () => Number(((await p.textContent('[data-panel="marcas"]')).match(/\d+/) || [0])[0]);
+    const menu = (a, extra = {}) => p.evaluate(([x, e]) => window.PantallaMesa.evento(Object.assign({ tipo: 'menu', accion: x }, e)), [a, extra]);
+    const paleta = (b, extra = {}) => p.evaluate(([x, e]) => window.PantallaMesa.evento(Object.assign({ tipo: 'herramienta', boton: x }, e)), [b, extra]);
+    const pulsar = (id, extra = {}) => p.evaluate(([x, e]) => window.PantallaMesa.evento(Object.assign({ tipo: 'marcaPulsada', doc: 1, marca: x, escala: 1.5,
+      pantalla: { x: 220, y: 300, ancho: 0, alto: 0 } }, e)), [id, extra]);
+    const nMarcas = () => p.evaluate(() => window.PantallaMesa.resumen().marcas);
     const libre = () => p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-    comprobar(await nMarcas() === 4, 'las anotaciones que ya tenía el PDF (Acrobat, Vista Previa) son marcas');
-    await p.click('[data-panel="marcas"]');
-    comprobar(await p.isVisible('.mesa-marca.encargo') && /Encargo · 3\.B\.15/.test(await p.textContent('.mesa-marca.encargo')),
-      'un subrayado con «Encargo para el 3.B.15: …» es un encargo');
-    comprobar(/Trazo a mano/.test(await p.textContent('.mesa-marcas-lista')) && /pág\. 2/.test(await p.textContent('.mesa-marcas-lista')),
-      'la lista dice qué es cada una y va por páginas');
+    const ids = (mm) => mm.botones.map((b) => b.id).join(',');
+    comprobar(await nMarcas() === 5, 'las anotaciones que ya tenía el PDF (Acrobat, Vista Previa) son marcas');
+    await panel(p, 'marcas');
+    comprobar(await p.isVisible('.mesa-marca.mensaje') && /Mensaje · 3\.B\.15/.test(await p.textContent('.mesa-marca.mensaje')),
+      'un resaltado con «Encargo para el 3.B.15: …» (0.9) se lee como un mensaje para un agente');
+    comprobar(/Trazo a mano/.test(await p.textContent('.mesa-marcas-lista')) && /Subrayado/.test(await p.textContent('.mesa-marcas-lista'))
+      && /pág\. 2/.test(await p.textContent('.mesa-marcas-lista')), 'la lista dice qué es cada una (también el subrayado de Acrobat) y va por páginas');
 
     await sel('El canal del tipo de interés afecta a la inversión');
     await espera(p);
     let mm = await ultimo(p, 'mesaMenu');
-    comprobar(mm && mm.mostrar && mm.botones.map((b) => b.id).join(',') === 'amarillo,verde,azul,tachar,agente,texto,|,comentario,cuaderno,copiar,recortar'
-      && mm.botones.find((b) => b.id === 'cuaderno').apagado && mm.ancla.pagina === 3, `al seleccionar sale el menú, junto a lo seleccionado: ${JSON.stringify(mm)}`);
-    await menu('verde');
+    const res = mm && mm.botones.find((b) => b.id === 'resaltador');
+    comprobar(mm && mm.mostrar && ids(mm) === 'resaltador,comentario,agente,|,copiar,recortar,cuaderno' && res.modo === 'resaltar' && res.color === 'amarillo'
+      && mm.botones.find((b) => b.id === 'cuaderno').apagado && mm.ancla.pagina === 3, `al seleccionar sale el menú, como la paleta, junto a lo seleccionado: ${JSON.stringify(mm)}`);
+    await menu('resaltador');
     await espera(p);
     let mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk && mk.doc === 1 && mk.marca.tipo === 'subrayado' && mk.marca.color === '#6FCF97' && mk.marca.lineas.length === 2, 'Verde subraya lo seleccionado');
-    comprobar((await ops(p, 'mesaSeleccion')).length >= 1 && await nMarcas() === 5, 'quita la selección y la marca entra en la lista');
+    comprobar(mk && mk.doc === 1 && mk.marca.tipo === 'resaltado' && mk.marca.color === '#F2C94C' && mk.marca.lineas.length === 2, 'el resaltador del menú resalta lo seleccionado (amarillo)');
+    comprobar((await ops(p, 'mesaSeleccion')).length >= 1 && await nMarcas() === 6, 'quita la selección y la marca entra en la lista');
     comprobar(await p.isVisible('.mesa-pestana.activa .mesa-p-cambios'), 'la pestaña dice que hay marcas sin guardar');
+
+    await sel('Subrayar en verde');
+    await menu('resaltador', { modo: 'subrayar', color: 'verde' });
+    await espera(p);
+    mk = await ultimo(p, 'mesaMarcar');
+    let hh = await ultimo(p, 'mesaHerramienta');
+    comprobar(mk.marca.tipo === 'subrayado' && mk.marca.color === '#2B8A3E', 'del submenú: Subrayar en verde (la raya, en un verde más oscuro)');
+    comprobar(hh.modo === 'subrayar' && hh.color === 'verde', 'y el resaltador se queda en Subrayar, verde (la paleta lo enseña)');
 
     await sel('Otra frase');
     await libre();
     await p.keyboard.press('1');
     await espera(p);
     mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk.marca.color === '#F2C94C' && mk.marca.tipo === 'subrayado' && await nMarcas() === 6, '1 subraya en amarillo lo seleccionado');
+    comprobar(mk.marca.color === '#D4A106' && mk.marca.tipo === 'subrayado' && await nMarcas() === 8, '1 subraya en amarillo lo seleccionado (con el modo del resaltador)');
 
     await sel('Para comentar');
     await menu('comentario');
@@ -211,7 +251,8 @@ const errores = [], fallos = [];
     await p.keyboard.press('Meta+Enter');
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk.marca.comentario === 'Revisar con el 3.A.21' && mk.marca.color === '#F2C94C', 'Comentario: subrayado amarillo con el comentario dentro (⌘↩ guarda)');
+    comprobar(mk.marca.comentario === 'Revisar con el 3.A.21' && mk.marca.tipo === 'resaltado' && mk.marca.color === '#F2C94C',
+      'Comentario: resaltado amarillo con el comentario dentro (⌘↩ guarda)');
     await espera(p, 200);
     comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'al cerrarla, el documento vuelve encima');
 
@@ -221,56 +262,111 @@ const errores = [], fallos = [];
     await p.keyboard.press('Escape');
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     await espera(p);
-    comprobar((await ultimo(p, 'mesaQuitarMarca')) && await nMarcas() === 7, 'Esc en un comentario nuevo quita también su subrayado');
+    comprobar((await ultimo(p, 'mesaQuitarMarca')) && await nMarcas() === 9, 'Esc en un comentario nuevo quita también su resaltado');
 
-    await p.evaluate(() => {
-      window.__encargos = [];
-      const o = window.AgenteTema.encargoDeMesa;
-      window.AgenteTema.encargoDeMesa = (...a) => { window.__encargos.push(a); return o(...a); };
-    });
+    // un mensaje para un agente: a la bandeja, sin ejecutar nada
     await sel('El dato del 2,5 % de 2019');
     await menu('agente');
-    await p.waitForSelector('.mesa-dlg[data-modo="encargo"]');
+    await p.waitForSelector('.mesa-dlg[data-modo="mensaje"]');
     await p.keyboard.type('Comprobar el dato');
     await p.fill('.mesa-dlg-buscar', '3.B.15');
-    await p.waitForSelector('.mesa-dlg-lista [data-tema="3.B.15"]', { timeout: 20000 });
-    await p.click('.mesa-dlg-lista [data-tema="3.B.15"]');
-    comprobar((await p.getAttribute('.mesa-dlg-chip[data-tema="3.B.15"]', 'aria-pressed')) === 'true' && /Irá al agente del 3\.B\.15/.test(await p.textContent('.mesa-dlg-aviso')),
-      'el tema del encargo se busca y se elige');
-    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `encargo-${esquema}.png`) });
+    await p.waitForSelector('.mesa-dlg-lista [data-vinculo="tema:3.B.15"]', { timeout: 20000 });
+    await p.click('.mesa-dlg-lista [data-vinculo="tema:3.B.15"]');
+    await espera(p);
+    comprobar((await p.getAttribute('.mesa-dlg-chip[data-vinculo="tema:3.B.15"]', 'aria-pressed')) === 'true' && /Vinculado a 3\.B\.15/.test(await p.textContent('.mesa-dlg-aviso')),
+      'el tema del mensaje se busca y se vincula');
+    comprobar(/No se ejecuta nada/.test(await p.textContent('.mesa-dlg-nota')) && /A la bandeja/.test(await p.textContent('[data-dlg="guardar"]')),
+      'la ventanita dice que no se ejecuta nada: va a la bandeja');
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `mensaje-${esquema}.png`) });
     await p.click('[data-dlg="guardar"]');
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     await espera(p);
     mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk.marca.color === '#D6336C' && mk.marca.comentario === 'Encargo para el 3.B.15: Comprobar el dato', 'el encargo: subrayado magenta con el tema en el comentario');
-    const enc = await p.evaluate(() => window.__encargos);
-    comprobar(enc.length === 1 && enc[0][0] === '3.B.15' && /^«El dato del 2,5 % de 2019» \(MISHKIN, 1996, p\. 3\): Comprobar el dato$/.test(enc[0][2]),
-      `y llega al agente de ese tema, con la cita: ${JSON.stringify(enc)}`);
-    comprobar(/lo verás en su agente/.test(await p.textContent('.mesa-estado')), 'lo dice en la línea de estado');
+    comprobar(mk.marca.tipo === 'mensaje' && mk.marca.color === '#D6336C' && mk.marca.comentario === 'Mensaje para un agente [3.B.15]: Comprobar el dato',
+      'el mensaje: resaltado magenta con sus temas en el comentario');
+    let bandeja = await p.evaluate(() => window.Bandeja.lista());
+    comprobar(bandeja.length === 1 && bandeja[0].estado === 'pendiente' && bandeja[0].texto === 'Comprobar el dato' && bandeja[0].cita.texto === 'El dato del 2,5 % de 2019'
+      && bandeja[0].cita.referencia === '(MISHKIN, 1996, p. 3)' && bandeja[0].vinculos.some((v) => v.tipo === 'tema' && v.codigo === '3.B.15'),
+      `queda en la bandeja, pendiente, con su cita y su tema: ${JSON.stringify(bandeja)}`);
+    comprobar(/en la bandeja/.test(await p.textContent('.mesa-estado')), 'lo dice en la línea de estado');
+    await panel(p, 'mensajes');
+    comprobar(/Comprobar el dato/.test(await p.textContent('.mesa-indice')) && /1\s*mensaje en la bandeja/.test(await p.textContent('.mesa-marcas-cab')),
+      'las tres rayas › Mensajes: la bandeja, a la izquierda');
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `bandeja-${esquema}.png`) });
+    await panel(p, 'marcas');
 
     await pulsar('acrobat-1');
     await espera(p);
     mm = await ultimo(p, 'mesaMenu');
-    comprobar(mm.mostrar && mm.botones.find((b) => b.id === 'amarillo').marcado && mm.botones.some((b) => b.id === 'borrar') && mm.ancla.pagina === 2,
-      'pulsar una marca: su menú, con su color marcado');
+    const r1 = mm.botones.find((b) => b.id === 'resaltador');
+    comprobar(mm.mostrar && r1 && r1.menu === true && r1.modo === 'resaltar' && r1.color === 'amarillo' && mm.botones.some((b) => b.id === 'borrar') && mm.ancla.pagina === 2,
+      `pulsar una marca: su menú, con su modo y su color en el resaltador: ${JSON.stringify(mm.botones)}`);
     comprobar(/Comentario: Muy importante/.test(await p.textContent('.mesa-estado')), 'y su comentario en la línea de estado');
-    await menu('azul');
+    await menu('resaltador', { color: 'azul' });
     await espera(p);
     mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk.marca.id === 'acrobat-1' && mk.marca.color === '#56CCF2' && mk.marca.comentario === 'Muy importante', 'cambiar el color de una marca de Acrobat conserva su comentario');
+    comprobar(mk.marca.id === 'acrobat-1' && mk.marca.tipo === 'resaltado' && mk.marca.color === '#56CCF2' && mk.marca.comentario === 'Muy importante',
+      'cambiar el color de una marca de Acrobat conserva su comentario');
     await pulsar('tinta-1');
     await menu('borrar');
     await espera(p);
-    comprobar((await ultimo(p, 'mesaQuitarMarca')).marca === 'tinta-1' && await nMarcas() === 7, 'Borrar quita la marca');
+    comprobar((await ultimo(p, 'mesaQuitarMarca')).marca === 'tinta-1' && await nMarcas() === 9, 'Borrar quita la marca');
 
-    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'clicTexto', doc: 1, pagina: 4, x: 400, y: 700, pantalla: { x: 500, y: 200, ancho: 0, alto: 0 } }));
-    await p.waitForSelector('.mesa-dlg[data-modo="texto"]');
+    // Texto: se escribe en la página, como en Acrobat
+    await paleta('texto');
+    await espera(p);
+    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'texto', 'la paleta elige la herramienta Texto');
+    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'clicTexto', doc: 1, pagina: 4, x: 400, y: 700, escala: 1.5, pantalla: { x: 500, y: 200, ancho: 0, alto: 0 } }));
+    await p.waitForSelector('.mesa-escribir textarea');
+    await espera(p, 200);
+    comprobar((await ultimo(p, 'mesaMarco')).debajo === true && await p.evaluate(() => document.activeElement && document.activeElement.matches('.mesa-escribir textarea')),
+      'un clic con Texto: se escribe ahí mismo, encima del documento (que pasa por debajo)');
+    const sitio = await p.evaluate(() => {
+      const e = document.querySelector('.mesa-escribir textarea').getBoundingClientRect(), h = document.querySelector('.mesa-hueco').getBoundingClientRect();
+      return { x: Math.round(e.left - h.left), y: Math.round(e.top - h.top), letra: getComputedStyle(document.querySelector('.mesa-escribir textarea')).fontSize,
+        pista: document.querySelector('.mesa-escribir textarea').placeholder };
+    });
+    comprobar(sitio.x === 500 && sitio.y === 200 && sitio.letra === '18px' && sitio.pista === 'Introduce el texto aquí',
+      `donde se hizo clic y con la letra del PDF según el zoom (12 pt × 1,5): ${JSON.stringify(sitio)}`);
     await p.keyboard.type('Ojo: fecha');
+    await p.click('.mesa-escribir [data-esc="mas"]');
+    comprobar((await p.evaluate(() => getComputedStyle(document.querySelector('.mesa-escribir textarea')).fontSize)) === '21px' && /14 pt/.test(await p.textContent('.mesa-escribir-tam')),
+      'A+ agranda la letra (14 pt)');
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `texto-${esquema}.png`) });
+    await p.mouse.click(900, 700);   // un clic fuera: termina
+    await p.waitForSelector('.mesa-escribir', { state: 'detached' });
+    await espera(p, 200);
+    mk = await ultimo(p, 'mesaMarcar');
+    const l0 = mk.marca.lineas[0];
+    comprobar(mk.marca.tipo === 'texto' && mk.marca.texto === 'Ojo: fecha' && mk.marca.tamano === 14 && l0.pagina === 4 && l0.x === 400 && l0.y === 700,
+      `al terminar, el texto va al PDF donde se hizo clic, con su tamaño: ${JSON.stringify(mk.marca)}`);
+    comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'y el documento vuelve encima');
+    const idTexto = mk.marca.id;
+    const marcadosAntes = (await ops(p, 'mesaMarcar')).length;
+    await pulsar(idTexto, { caja: { pagina: 4, x: 400, y: 678, ancho: 130, alto: 22 }, pantallaMarca: { x: 500, y: 200, ancho: 195, alto: 33 } });
+    await p.waitForSelector('.mesa-escribir textarea');
+    comprobar((await p.inputValue('.mesa-escribir textarea')) === 'Ojo: fecha' && (await ultimo(p, 'mesaOcultarMarca')).ocultar === true,
+      'pulsar un texto: se escribe encima (y el del PDF se esconde mientras)');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.mesa-escribir', { state: 'detached' });
+    await espera(p);
+    comprobar((await ultimo(p, 'mesaOcultarMarca')).ocultar === false && (await ops(p, 'mesaMarcar')).length === marcadosAntes, 'Esc sin cambios: vuelve a verse tal cual');
+    await paleta('texto');   // pulsar otra vez la herramienta la suelta
+    await espera(p);
+    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'la herramienta elegida, pulsada otra vez, vuelve a Seleccionar');
+
+    // Comentario: fuera del texto, una nota
+    await paleta('comentario');
+    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'clicNota', doc: 1, pagina: 5, x: 480, y: 610, pantalla: { x: 600, y: 260, ancho: 0, alto: 0 } }));
+    await p.waitForSelector('.mesa-dlg[data-modo="comentario"]');
+    mk = await ultimo(p, 'mesaMarcar');
+    comprobar(mk.marca.tipo === 'nota' && mk.marca.lineas[0].x === 480 && /Nueva nota/.test(await p.textContent('.mesa-dlg h2')), 'con Comentario, un clic fuera del texto pone una nota');
+    await p.keyboard.type('Ver la tabla 3');
     await p.keyboard.press('Meta+Enter');
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     mk = await ultimo(p, 'mesaMarcar');
-    const l0 = mk.marca.lineas[0];
-    comprobar(mk.marca.tipo === 'texto' && mk.marca.texto === 'Ojo: fecha' && l0.pagina === 4 && l0.x === 400 && l0.y === 700, 'un clic con Texto: un cuadro de texto donde se hizo clic');
+    comprobar(mk.marca.tipo === 'nota' && mk.marca.comentario === 'Ver la tabla 3', 'la nota, con su texto');
+    await paleta('seleccionar');
 
     await sel('La transmisión\nmone-\ntaria es lenta');
     await menu('copiar');
@@ -280,25 +376,40 @@ const errores = [], fallos = [];
     await sel('', { zona: true, lineas: [{ pagina: 5, x: 100, y: 300, ancho: 200, alto: 150 }], ancla: { pagina: 5, x: 100, y: 300, ancho: 200, alto: 150 } });
     await espera(p);
     mm = await ultimo(p, 'mesaMenu');
-    comprobar(!mm.botones.some((b) => b.id === 'tachar' || b.id === 'copiar'), 'un recuadro sobre una figura: sin Tachar ni Copiar');
+    comprobar(!mm.botones.some((b) => b.id === 'copiar') && mm.botones.find((b) => b.id === 'resaltador').modo === 'resaltar', 'un recuadro sobre una figura: sin Copiar, y el resaltador solo resalta');
     await menu('recortar');
     await espera(p);
     const rc = await ultimo(p, 'mesaRecortar');
     comprobar(rc && rc.pagina === 5 && rc.x === 100 && rc.ancho === 200 && /Recorte copiado como imagen/.test(await p.textContent('.mesa-estado')), 'Recortar copia la zona como imagen');
+    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'recortado', doc: 1, ok: true }));
+    comprobar(/Recorte copiado/.test(await p.textContent('.mesa-estado')), 'con la herramienta Recortar, lo cuenta la envoltura');
 
+    // la paleta: el resaltador con su submenú (modo y color)
     const menusAntes = (await ops(p, 'mesaMenu')).filter((x) => x.mostrar).length;
-    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'herramienta', boton: 'verde' }));
+    await paleta('resaltador', { modo: 'tachar', color: 'azul' });
     await espera(p);
-    let hh = await ultimo(p, 'mesaHerramienta');
-    comprobar(hh.herramienta === 'pincel' && hh.color === 'verde', 'en la paleta, un color elige el pincel');
-    await sel('Con el pincel');
+    hh = await ultimo(p, 'mesaHerramienta');
+    comprobar(hh.herramienta === 'resaltador' && hh.modo === 'tachar' && hh.color === 'azul', 'en la paleta, el submenú del resaltador elige Tachar en azul');
+    comprobar(/se tacha en azul/.test(await p.textContent('.mesa-estado')), 'y lo dice');
+    await sel('Con el resaltador');
     await espera(p);
     mk = await ultimo(p, 'mesaMarcar');
-    comprobar(mk.marca.color === '#6FCF97' && (await ops(p, 'mesaMenu')).filter((x) => x.mostrar).length === menusAntes, 'con el pincel puesto, lo seleccionado se subraya sin menú');
+    comprobar(mk.marca.tipo === 'tachado' && mk.marca.color === '#1971C2' && (await ops(p, 'mesaMenu')).filter((x) => x.mostrar).length === menusAntes,
+      'con el resaltador puesto, lo seleccionado se tacha sin menú');
     await libre();
     await p.keyboard.press('Escape');
     await espera(p);
-    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === '', 'Esc suelta la herramienta');
+    comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'Esc vuelve a Seleccionar');
+
+    await paleta('agente');
+    await sel('Con la herramienta Agente');
+    await p.waitForSelector('.mesa-dlg[data-modo="mensaje"]');
+    comprobar(true, 'con la herramienta Agente, lo seleccionado abre el mensaje sin pasar por el menú');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.mesa-dlg', { state: 'detached' });
+    await espera(p);
+    comprobar((await p.evaluate(() => window.Bandeja.lista().length)) === 1, 'Cancelar un mensaje nuevo no deja nada en la bandeja');
+    await paleta('seleccionar');
     if (esquema === 'light') await p.screenshot({ path: path.join(salida, `marcas-${esquema}.png`) });
 
     await libre();
@@ -309,8 +420,10 @@ const errores = [], fallos = [];
     await p.keyboard.press('Meta+s');
     await espera(p, 200);
     const g = await ultimo(p, 'mesaGuardar');
-    comprobar(g && g.doc === 1 && g.quitar.join(',') === 'tinta-1' && g.poner.length === 8 && g.poner.some((x) => x.id === 'acrobat-1' && x.color === '#56CCF2'),
-      `con el guardado activado, ⌘S manda lo cambiado y lo borrado: ${JSON.stringify(g && { quitar: g.quitar, poner: g.poner.map((x) => x.id) })}`);
+    comprobar(g && g.doc === 1 && g.quitar.join(',') === 'tinta-1' && g.poner.some((x) => x.id === 'acrobat-1' && x.color === '#56CCF2')
+      && g.poner.some((x) => x.tipo === 'texto' && x.tamano === 14) && g.poner.some((x) => x.tipo === 'nota' && x.comentario === 'Ver la tabla 3')
+      && g.poner.some((x) => x.tipo === 'mensaje' && x.color === '#D6336C'),
+      `con el guardado activado, ⌘S manda lo cambiado y lo borrado: ${JSON.stringify(g && { quitar: g.quitar, poner: g.poner.map((x) => `${x.id}:${x.tipo}`) })}`);
     comprobar(!(await p.$('.mesa-pestana.activa .mesa-p-cambios')) && /Guardado en el PDF/.test(await p.textContent('.mesa-estado')), 'tras guardar, la pestaña ya no tiene cambios');
     await pulsar('acrobat-2');
     await menu('borrar');
@@ -322,7 +435,7 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     comprobar((await p.$$('.mesa-pestana')).length === 1 && !(await ops(p, 'mesaCerrar')).length, 'cerrar con marcas sin guardar pregunta; Cancelar no cierra');
     await p.evaluate(() => { window.TCEE_PRUEBA_GUARDA = false; });
-    await p.click('[data-panel="indice"]');
+    await panel(p, 'indice');
 
     // algo encima (Ajustes): la vista nativa pasa por debajo de la página y el hueco se vuelve transparente (se sigue viendo)
     await p.keyboard.press('Meta+,');
@@ -371,6 +484,28 @@ const errores = [], fallos = [];
     await p.keyboard.press('Meta+w');
     await p.waitForFunction(() => document.querySelectorAll('.mesa-pestana').length === 1);
     comprobar((await ultimo(p, 'mesaCerrar')).doc === 1 && (await ultimo(p, 'mesaMostrar')).doc === 2, '⌘W cierra el documento y pasa al siguiente');
+
+    // la bandeja, en el panel del agente del tema: lo dejado en la Mesa no se ha ejecutado; se lo das cuando quieres
+    await p.evaluate((t) => { location.hash = `#editor?tema=${t}`; }, tema);
+    const ed = `.ed[data-codigo="${tema}"]`;
+    await p.waitForSelector(`${ed} [data-accion="agente"]`, { timeout: 60000 });
+    comprobar(await p.evaluate(() => document.body.classList.contains('menu-oculto')), 'en el editor, el menú de secciones tampoco se ve');
+    await p.click('.ag-agentes');
+    await p.waitForSelector('.ag-lista:not([hidden])');
+    comprobar(new RegExp(`${tema.replace(/\./g, '\\.')}[\\s\\S]*1 en la bandeja`).test(await p.textContent('.ag-lista')),
+      `la lista de agentes dice que el ${tema} tiene un mensaje en la bandeja: ${await p.textContent('.ag-lista')}`);
+    await p.click('.ag-agentes');
+    await p.click(`${ed} [data-accion="agente"]`);
+    await p.waitForSelector(`${ed} .ag:not([hidden]) .ag-bandeja`);
+    comprobar(/Comprobar el dato/.test(await p.textContent(`${ed} .ag-bandeja`)) && await p.isChecked(`${ed} .ag-bandeja input[type="checkbox"]`)
+      && (await p.evaluate(() => window.Bandeja.lista()[0].estado)) === 'pendiente', 'su panel enseña el mensaje de la bandeja, marcado y aún sin dar');
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `agente-bandeja-${esquema}.png`) });
+    await p.click(`${ed} [data-ag="bandeja"]`);
+    await espera(p, 200);
+    bandeja = await p.evaluate(() => window.Bandeja.lista());
+    comprobar(bandeja[0].estado === 'entregado' && bandeja[0].entregadoA === tema && !(await p.$(`${ed} .ag-bandeja`))
+      && /De la bandeja[\s\S]*Comprobar el dato/.test(await p.textContent(`${ed} .ag-contenido`)), '«Dárselos al agente»: el mensaje, con su cita, pasa a su conversación');
+    await p.click(`${ed} [data-ag="cerrar"]`);
 
     // desde un tema: el botón Mesa del editor
     await p.goto(`${base}#editor?tema=${tema}`);

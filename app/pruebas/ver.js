@@ -48,6 +48,7 @@ const { crear } = require('./servidor');
       await p.waitForSelector('.vacia');
       await p.screenshot({ path: path.join(salida, 'vacia.png') });
       // datos leídos: títulos sin LaTeX y cuántos temas hay
+      await p.evaluate(() => { if (document.body.classList.contains('menu-oculto')) window.App.alternarMenu(); });   // 0.10: fuera de Temas, el menú se enseña con ⌥S
       await p.click('a[data-seccion="temas"]');
       await p.waitForSelector('.lomo');
       const resumen = await p.evaluate(() => ({
@@ -57,13 +58,15 @@ const { crear } = require('./servidor');
       }));
       console.log('3.º ejercicio:', resumen.filas, 'filas ·', resumen.frase);
       if (resumen.conBarra.length) fallos.push(`títulos con restos de LaTeX: ${resumen.conBarra.join(' | ')}`);
-      // ⌥S oculta el menú y deja solo su botón (también con el foco en un campo, sin escribir nada en él) y lo vuelve a mostrar
-      const menu = () => p.evaluate(() => ({ oculto: document.body.classList.contains('menu-oculto'), boton: !!document.querySelector('.hamburguesa') && document.querySelector('.hamburguesa').offsetWidth > 0,
-        titulo: document.querySelector('.hamburguesa').title }));
+      // en Temas, el menú de secciones se ve; ⌥S lo oculta del todo (0.10: sin botón; también con el foco en un campo, sin escribir
+      // nada en él) y lo vuelve a mostrar
+      const menu = () => p.evaluate(() => ({ oculto: document.body.classList.contains('menu-oculto'), boton: !!document.querySelector('#hamburguesa, .hamburguesa') }));
+      let m = await menu();
+      if (m.oculto || m.boton) fallos.push(`en Temas, el menú de secciones se ve y no hay botón: ${JSON.stringify(m)}`);
       await p.keyboard.press('Alt+KeyS');
       await p.waitForTimeout(350);
-      let m = await menu();
-      if (!(m.oculto && m.boton && /⌥S/.test(m.titulo))) fallos.push(`⌥S no oculta el menú: ${JSON.stringify(m)}`);
+      m = await menu();
+      if (!m.oculto || m.boton) fallos.push(`⌥S no oculta el menú: ${JSON.stringify(m)}`);
       await p.screenshot({ path: path.join(salida, 'menu-oculto.png') });
       const campo = await p.$('input[type="search"], input[type="text"]');
       if (campo) {

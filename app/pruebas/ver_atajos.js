@@ -176,9 +176,8 @@ const errores = [], fallos = [];
     const conAltS = await oculto();
     await p.keyboard.press('Control+Alt+KeyM');
     const conNuevo = await oculto();
-    const titulo = await p.evaluate(() => document.getElementById('hamburguesa').title);
     await p.keyboard.press('Control+Alt+KeyM');
-    comprobar(conAltS === antes && conNuevo !== antes && /⌃⌥M/.test(titulo), `⌥S ya no pliega el menú y ⌃⌥M sí: ${JSON.stringify({ antes, conAltS, conNuevo, titulo })}`);
+    comprobar(conAltS === antes && conNuevo !== antes, `⌥S ya no pliega el menú y ⌃⌥M sí: ${JSON.stringify({ antes, conAltS, conNuevo })}`);
     // el carrusel con ⌃⌥J: manteniendo ⌃⌥, cada J pasa a la siguiente; al soltar, va a la elegida (la tercera más usada: test)
     await p.keyboard.down('Control');
     await p.keyboard.down('Alt');

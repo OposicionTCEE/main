@@ -223,3 +223,16 @@
   background: var(--papel); color: var(--tinta); font: 13px/1.4 var(--sans); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 .ag-aviso-cerrar { border: 0; background: none; color: var(--gris); cursor: pointer; }
+
+/* la bandeja (0.10): los mensajes que dejaste desde la Mesa para este agente; no se ejecuta nada hasta que se los das */
+.ag-bandeja { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--linea); border-left: 3px solid #D6336C; border-radius: 9px; }
+.ag-bandeja .ag-sub { margin-top: 0; }
+.ag-bandeja .ag-ayuda { margin: 0 0 8px; font-size: 12px; }
+.ag-bandeja-lista { display: grid; gap: 2px; margin: 0 0 8px; padding: 0; list-style: none; }
+.ag-bandeja-msg { display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; border-radius: 6px; cursor: pointer; }
+.ag-bandeja-msg:hover { background: var(--realce); }
+.ag-bandeja-msg input { flex: none; margin: 3px 0 0; accent-color: #D6336C; }
+.ag-bandeja-textos { display: grid; gap: 2px; min-width: 0; }
+.ag-bandeja-texto { color: var(--tinta); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.ag-bandeja-cita { color: var(--gris); font: 12.5px/1.4 var(--serif); }
+.ag-bandeja-sin { justify-self: start; padding: 0 6px; border: 1px dashed var(--linea); border-radius: 999px; color: var(--gris); font-size: 11px; }

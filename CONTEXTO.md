@@ -280,8 +280,17 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   cita, recortar al portapapeles, la lista de marcas y las anotaciones que ya tenía el PDF). Guardar en el mismo PDF, al final del
   fichero (`scripts/mesa_guardar.py`, PyMuPDF en `~/.tcee/mesa`, instalado por `instalar_app.sh`), hecho y probado aquí pero apagado
   (`GUARDA_EN_PDF = false` en `mesa.js`) hasta que el usuario dé el visto bueno; entonces basta con ponerlo a `true` (sin
-  reinstalar). Pendiente: que el usuario instale la 0.9 y compruebe lo de «Por comprobar (0.9)» de §21. Siguiente fase: cuadernos y
-  pantalla partida.
+  reinstalar). El usuario comprobó la 0.9 (compila; menú junto a lo seleccionado; recuadro sobre una figura; colores; Recortar en
+  GoodNotes; anotaciones de Acrobat) y pidió cambios (8/12/2026).
+  **0.10 (8/12/2026, de prueba, `APP.md` §21 y §6)**: la paleta como la de Acrobat (asa para moverla; Seleccionar, Comentario,
+  Resaltador con los tres colores y Resaltar, Subrayar o Tachar en su menú, Texto, Recortar y Agente), el menú de lo seleccionado con
+  el mismo aspecto, el recorte que se queda marcado (con su tarjeta) mientras siga en el portapapeles, Texto escrito en la página
+  como en Acrobat, notas, el + solo con pestañas, Índice, Miniaturas, Marcas y Mensajes en las tres rayas, y el menú de secciones
+  solo en Temas (sin botón: ⌥S, ⌃Tab y la barra de menús del Mac). Los mensajes para un agente ya no se encargan al momento: van a
+  la **bandeja** (`app/ui/js/bandeja.js`, en memoria) y se dan desde el panel del agente del tema (§20). Lo de «solo se puede marcar
+  en el primer documento» no se repitió (vídeo del usuario); [Probable] era Seleccionar dibujando un recuadro donde no veía texto: ya
+  no lo hace, y queda el registro `~/.tcee/mesa.log` por si vuelve. Pendiente: que el usuario instale la 0.10 y compruebe lo de «Por
+  comprobar (0.10)» de §21. Siguiente fase: cuadernos y pantalla partida.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

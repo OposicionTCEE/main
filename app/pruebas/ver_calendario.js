@@ -128,6 +128,7 @@ const { crear } = require('./servidor');
     comprobar(citas.length === 2 && /Todo el día/.test(citas[0]) && /09:30–10:15/.test(citas[1]), `las citas del día, las de todo el día primero: ${JSON.stringify(citas)}`);
     comprobar(await p.evaluate(() => document.querySelectorAll('.cal-cita').length) >= 5, 'el viaje de tres días sale en sus tres días');
     // otra vez al Calendario: el plan no ha cambiado, no se vuelve a publicar
+    await p.evaluate(() => { if (document.body.classList.contains('menu-oculto')) window.App.alternarMenu(); });   // 0.10: fuera de Temas, el menú se enseña con ⌥S
     await p.click('a[data-seccion="temas"]');
     await p.waitForSelector('.lomo', { timeout: 30000 });
     await p.click('a[data-seccion="calendario"]');

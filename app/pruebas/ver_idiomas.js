@@ -218,6 +218,7 @@ const { crear } = require('./servidor');
       comprobar(await p.evaluate(() => document.querySelector('[data-sesion="gramatica"] b').textContent.startsWith('Gramática')), 'con «Interfaz en castellano», todo en castellano');
       await foto('idiomas-es');
     }
+    await p.evaluate(() => { if (document.body.classList.contains('menu-oculto')) window.App.alternarMenu(); });   // 0.10: fuera de Temas, el menú se enseña con ⌥S
     await p.click('a[data-seccion="temas"]');
     await p.waitForSelector('.lomo', { timeout: 30000 });
     await ctx.close();

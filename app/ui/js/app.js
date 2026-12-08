@@ -1,5 +1,5 @@
-// La app: el menú de secciones (se oculta y queda solo el botón de tres rayas: ese botón o ⌥S), el carrusel de ⌃Tab para cambiar
-// de sección
+// La app: el menú de secciones (0.10: solo se ve en Temas, la portada; en las demás secciones, cada una a pantalla completa, se
+// enseña y se oculta con ⌥S o con Visualización › Mostrar u ocultar el menú lateral), el carrusel de ⌃Tab para cambiar de sección
 // (como ⌘Tab en el Mac: aparece mientras se mantiene ⌃ y cambia al soltarla), la navegación por la dirección (#temas,
 // #editor?tema=…, para que ⌘R vuelva al mismo sitio) y las teclas generales. main/APP.md §6.
 // Abajo del menú, GitHub (github.js); arriba a la derecha, los Ajustes (ajustes.js).
@@ -8,7 +8,7 @@
   const principal = document.getElementById('principal');
   const editor = document.getElementById('editor');
   const lateral = document.getElementById('lateral');
-  const boton = document.getElementById('hamburguesa');
+  const miniTrabajo = document.getElementById('trabajo-mini');   // la barrita de un trabajo en marcha, con el menú oculto
   const SECCIONES = [
     ['temas', 'Temas'],
     ['editor', 'Editor'],
@@ -33,7 +33,7 @@
     relaciones: trazo('<circle cx="6" cy="7" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12.5" cy="18" r="2.4"/><path d="M8.4 6.7l7.2-.4M7.1 9.2l4.1 6.6M17 8.2l-3.4 7.6"/>'),
   };
 
-  /** Lo que la app recuerda entre aperturas (en este Mac): menú plegado, última dirección de cada sección, últimas usadas */
+  /** Lo que la app recuerda entre aperturas (en este Mac): última dirección de cada sección, últimas usadas */
   const guardado = {
     leer(clave, siNo) {
       try { const v = localStorage.getItem(`tcee.${clave}`); return v == null ? siNo : JSON.parse(v); } catch { return siNo; }
@@ -53,37 +53,25 @@
   lateral.innerHTML = `<div class="lateral-dentro"><ul>${SECCIONES.map(([s, n]) => `<li><a href="${ultimo[s] || `#${s}`}" data-seccion="${s}">${ICONOS[s]}<span>${n}</span></a></li>`).join('')}</ul>
     <div class="tr-chip" hidden></div><div class="gh-chip" hidden></div></div>`;
   if (window.GitHub) window.GitHub.montar(lateral.querySelector('.gh-chip'));
-  if (window.Trabajos) window.Trabajos.montar(lateral.querySelector('.tr-chip'), boton);   // trabajos en marcha (trabajos.js)
+  if (window.Trabajos) window.Trabajos.montar(lateral.querySelector('.tr-chip'), miniTrabajo);   // trabajos en marcha (trabajos.js)
   window.App.abrirAjustes = (id) => { if (window.Ajustes) window.Ajustes.abrir(id); };   // TCEE › Ajustes… (⌘,) de la envoltura
 
-  /** El título del botón de tres rayas, con el atajo de ahora (comandos.js) */
-  function tituloBoton() {
-    const si = document.body.classList.contains('menu-oculto');
-    const t = si ? 'Mostrar el menú' : 'Ocultar el menú';
-    const k = window.Comandos.tecla('app.menuLateral');
-    boton.setAttribute('aria-label', t);
-    boton.title = k ? `${t} (${k})` : t;
-  }
+  /** El menú de secciones, a la vista o no. Sin botón (0.10): en Temas se ve; en las demás, se enseña con ⌥S y se vuelve a ocultar
+   *  al cambiar de sección */
   function plegar(si, animar = true) {
     document.body.classList.toggle('sin-animar', !animar);
     document.body.classList.toggle('menu-oculto', si);
-    boton.setAttribute('aria-expanded', String(!si));
-    tituloBoton();
     lateral.inert = si;   // plegado, sus enlaces no reciben el foco con Tab
-    guardado.poner('menuOculto', si);
     if (!animar) requestAnimationFrame(() => document.body.classList.remove('sin-animar'));
   }
-  plegar(!!guardado.leer('menuOculto', false), false);
   const alternarMenu = () => plegar(!document.body.classList.contains('menu-oculto'));
   window.App.alternarMenu = alternarMenu;   // la orden Visualización › Mostrar u ocultar el menú lateral (⌥S) de la envoltura
-  boton.addEventListener('click', alternarMenu);
   // ⌥S oculta o muestra el menú, también con el foco en un campo o en el editor: la letra que escribiría ⌥S (∫ en el teclado
   // español) no se escribe. La orden del menú Visualización de la envoltura dice lo mismo (comandos.js le manda el atajo).
-  window.Comandos.definir({ id: 'app.menuLateral', titulo: 'Mostrar u ocultar el menú lateral', descripcion: 'Deja solo el botón de tres rayas (comprime el menú) o lo vuelve a desplegar.',
+  window.Comandos.definir({ id: 'app.menuLateral', titulo: 'Mostrar u ocultar el menú lateral', descripcion: 'El menú de las secciones: se ve solo en Temas; en las demás, lo enseña o lo oculta esta orden.',
     seccion: 'General', donde: 'app', teclas: '⌥S', menu: 'menuLateral', hacer: alternarMenu });
   window.Comandos.definir({ id: 'app.recargar', titulo: 'Recargar la app', descripcion: 'Vuelve a leer las pantallas de la carpeta; se pierde lo que sea de prueba.',
     seccion: 'General', donde: 'app', teclas: '⌘R', menu: 'recargar', nativo: true, hacer: () => location.reload() });
-  window.Comandos.escuchar(tituloBoton);
 
   // ---------------------------------------------------------------- secciones
   function leer() {
@@ -108,6 +96,8 @@
 
   function mostrar() {
     const { seccion, params } = leer();
+    // el menú de secciones: a la vista en Temas; en las demás, oculto (cada sección, a pantalla completa)
+    if (seccion !== actual) plegar(seccion !== 'temas', actual !== null);
     actual = seccion;
     usar(seccion);
     for (const a of lateral.querySelectorAll('a[data-seccion]')) {

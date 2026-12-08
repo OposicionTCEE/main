@@ -2,8 +2,9 @@
 """Prueba de scripts/mesa_guardar.py (main/APP.md §21): guarda marcas en PDF de prueba y comprueba lo escrito.
 
 Comprueba que se guarda al final del fichero (lo de antes, intacto), que el /Rect y los /QuadPoints quedan en el espacio del
-PDF que usa la Mesa (también con la página girada y con la MediaBox desplazada), el /NM, el comentario, borrar y cambiar
-anotaciones de otro programa (con y sin /NM) y el guardado entero cuando el PDF está dañado.
+PDF que usa la Mesa (también con la página girada y con la MediaBox desplazada), el /NM, el comentario, los tipos de la 0.10
+(resaltado, subrayado, tachado de color, mensaje para un agente, texto sin fondo con su tamaño de letra, que crece si no cabe,
+y nota nueva), borrar y cambiar anotaciones de otro programa (con y sin /NM) y el guardado entero cuando el PDF está dañado.
 Uso: python prueba_mesa_guardar.py [carpeta de salida]   (necesita PyMuPDF: el Python de ~/.tcee/mesa lo tiene)
 """
 import json
@@ -95,37 +96,46 @@ def main():
 
     linea1 = {"pagina": 1, "x": 98, "y": 696, "ancho": 180, "alto": 15}
     linea2 = {"pagina": 1, "x": 98, "y": 676, "ancho": 210, "alto": 15}
+    largo = "Un texto bastante largo que no cabe en una sola línea de este cuadro tan estrecho, y sigue"
     encargo = {"pdf": ruta, "quitar": [respaldo], "poner": [
-        {"id": "tcee-a", "tipo": "subrayado", "color": "#6FCF97", "lineas": [linea1, linea2], "comentario": "Mi comentario"},
-        {"id": "tcee-b", "tipo": "tachado", "color": "#E03131", "lineas": [dict(linea1, pagina=2)], "comentario": ""},
-        {"id": "tcee-c", "tipo": "texto", "texto": "Ojo: fecha y año", "lineas": [{"pagina": 3, "x": 120, "y": 600, "ancho": 110, "alto": 22}]},
-        {"id": "tcee-d", "tipo": "encargo", "color": "#D6336C", "lineas": [dict(linea1, pagina=3, x=118, y=726)],
-         "comentario": "Encargo para el 3.B.15: comprobar el dato"},
-        {"id": "acrobat-123", "tipo": "subrayado", "color": "#56CCF2", "comentario": "de Acrobat, cambiado",
+        {"id": "tcee-a", "tipo": "resaltado", "color": "#6FCF97", "lineas": [linea1, linea2], "comentario": "Mi comentario"},
+        {"id": "tcee-b", "tipo": "tachado", "color": "#1971C2", "lineas": [dict(linea1, pagina=2)], "comentario": ""},
+        {"id": "tcee-c", "tipo": "texto", "texto": "Ojo: fecha y año", "tamano": 14, "color": "#1C1C1F",
+         "lineas": [{"pagina": 3, "x": 120, "y": 600, "ancho": 110, "alto": 22}]},
+        {"id": "tcee-d", "tipo": "mensaje", "color": "#D6336C", "lineas": [dict(linea1, pagina=3, x=118, y=726)],
+         "comentario": "Mensaje para un agente [3.B.15]: comprobar el dato"},
+        {"id": "acrobat-123", "tipo": "resaltado", "color": "#56CCF2", "comentario": "de Acrobat, cambiado",
          "lineas": [{"pagina": 1, "x": 100, "y": 792 - 314, "ancho": 100, "alto": 14}]},
+        {"id": "tcee-e", "tipo": "subrayado", "color": "#D4A106", "lineas": [linea2], "comentario": "subrayado"},
+        {"id": "tcee-f", "tipo": "encargo", "color": "#D6336C", "lineas": [dict(linea2, pagina=2)],
+         "comentario": "Encargo para el 3.B.15: lo de la 0.9"},
+        {"id": "tcee-g", "tipo": "texto", "texto": largo, "tamano": 12, "lineas": [{"pagina": 1, "x": 300, "y": 400, "ancho": 90, "alto": 16}]},
+        {"id": "tcee-n", "tipo": "nota", "color": "#F2C94C", "comentario": "Mi nota",
+         "lineas": [{"pagina": 1, "x": 300, "y": 500, "ancho": 20, "alto": 20}]},
     ]}
     print("— guardar al final del fichero")
     r = lanzar(encargo, carpeta)
     comprobar(r.get("ok") and r.get("incremental") is True, "guarda al final del fichero: %s" % r)
-    comprobar(r.get("puestas") == 5 and r.get("quitadas") == 1, "pone 5 marcas y quita 1: %s" % r)
+    comprobar(r.get("puestas") == 9 and r.get("quitadas") == 1, "pone 9 marcas y quita 1: %s" % r)
     with open(ruta, "rb") as f:
         despues = f.read()
     comprobar(despues[:len(antes)] == antes and len(despues) > len(antes), "lo que había en el PDF queda intacto, al principio")
 
     doc = pymupdf.open(ruta)
     m = por_nm(doc)
-    comprobar(set(["tcee-a", "tcee-b", "tcee-c", "tcee-d", "acrobat-123"]) <= set(m), "cada marca lleva su /NM: %s" % sorted(m))
+    comprobar(set(["tcee-a", "tcee-b", "tcee-c", "tcee-d", "tcee-e", "tcee-f", "tcee-g", "tcee-n", "acrobat-123"]) <= set(m),
+              "cada marca lleva su /NM: %s" % sorted(m))
     comprobar(not any(k == "" for k in m), "la anotación sin /NM que se borró ya no está")
     pno, xref, a = m["tcee-a"]
     q = quads(doc, xref)
-    comprobar(pno == 0 and len(q) == 16, "subrayado de dos líneas: un resaltado con 2 cuadriláteros")
+    comprobar(pno == 0 and len(q) == 16 and a.type[1] == "Highlight", "resaltado de dos líneas: un resaltado con 2 cuadriláteros")
     xs, ys = q[0::2], q[1::2]
     comprobar(abs(min(xs) - 98) < 0.6 and abs(max(xs) - 308) < 0.6 and abs(min(ys) - 676) < 0.6 and abs(max(ys) - 711) < 0.6,
               "sus /QuadPoints, en el espacio del PDF: %s" % q)
     comprobar(a.info.get("content") == "Mi comentario", "el comentario va en el resaltado")
     c = a.colors.get("stroke")
     comprobar(c and abs(c[0] - 0x6F / 255) < 0.01 and abs(c[1] - 0xCF / 255) < 0.01, "color verde: %s" % (c,))
-    comprobar(abs((a.opacity if a.opacity is not None else 1) - 0.45) < 0.01, "opacidad del subrayado: %s" % a.opacity)
+    comprobar(abs((a.opacity if a.opacity is not None else 1) - 0.45) < 0.01, "opacidad del resaltado: %s" % a.opacity)
 
     pno, xref, a = m["tcee-b"]
     q = quads(doc, xref)
@@ -135,18 +145,43 @@ def main():
               "en la página girada, los /QuadPoints siguen en el espacio del PDF: %s" % q)
     r_b = rect(doc, xref)
     comprobar(abs(r_b[0] - 98) < 2 and abs(r_b[1] - 696) < 2, "y su /Rect también: %s" % (r_b,))
+    c = a.colors.get("stroke")
+    comprobar(c and abs(c[2] - 0xC2 / 255) < 0.01, "el tachado lleva el color que llega (azul): %s" % (c,))
 
     pno, xref, a = m["tcee-c"]
     rr = rect(doc, xref)
     comprobar(pno == 2 and a.type[1] == "FreeText" and a.info.get("content") == "Ojo: fecha y año", "cuadro de texto con su texto")
-    comprobar(abs(rr[0] - 120) < 0.6 and abs(rr[1] - 600) < 0.6 and abs(rr[2] - 230) < 0.6 and abs(rr[3] - 622) < 0.6,
-              "con la MediaBox desplazada, el /Rect queda donde se pidió: %s" % (rr,))
+    comprobar(abs(rr[0] - 120) < 0.6 and abs(rr[2] - 230) < 0.6 and abs(rr[3] - 622) < 0.6,
+              "con la MediaBox desplazada, el /Rect queda donde se pidió (arriba, a la izquierda y de ancho): %s" % (rr,))
+    t, da = doc.xref_get_key(xref, "DA")
+    comprobar("14" in da and "Tf" in da, "con su tamaño de letra: %s" % da)
+    comprobar(not a.colors.get("fill") and doc.xref_get_key(xref, "IC")[0] == "null", "sin fondo: %s" % (a.colors,))
+
+    pno, xref, a = m["tcee-g"]
+    rg = rect(doc, xref)
+    comprobar(pno == 0 and rg[3] - rg[1] > 40 and abs(rg[3] - 416) < 0.6,
+              "un texto que no cabe: el cuadro crece hacia abajo, con su esquina de arriba en su sitio: %s" % (rg,))
+
+    pno, xref, a = m["tcee-e"]
+    comprobar(pno == 0 and a.type[1] == "Underline" and a.info.get("content") == "subrayado", "subrayado: una raya debajo (Underline)")
+    comprobar(a.opacity is None or a.opacity < 0 or abs(a.opacity - 1) < 0.01, "la raya, sin transparencia: %s" % a.opacity)
+
+    pno, xref, a = m["tcee-f"]
+    c = a.colors.get("stroke")
+    comprobar(a.type[1] == "Highlight" and c and abs(c[0] - 0xD6 / 255) < 0.01, "un encargo de la 0.9 se guarda como mensaje (magenta)")
+
+    pno, xref, a = m["tcee-n"]
+    rn = rect(doc, xref)
+    comprobar(pno == 0 and a.type[1] == "Text" and a.info.get("content") == "Mi nota", "nota nueva, con su texto")
+    comprobar(abs(rn[0] - 300) < 1.5 and abs(rn[3] - 520) < 1.5, "con su esquina de arriba a la izquierda en su sitio (el icono, a 1 punto): %s" % (rn,))
 
     pno, xref, a = m["tcee-d"]
     q = quads(doc, xref)
     comprobar(pno == 2 and abs(min(q[0::2]) - 118) < 0.6 and abs(min(q[1::2]) - 726) < 0.6,
-              "encargo con la MediaBox desplazada: %s" % q)
-    comprobar(a.info.get("content") == "Encargo para el 3.B.15: comprobar el dato", "el encargo lleva su tema en el comentario")
+              "mensaje con la MediaBox desplazada: %s" % q)
+    comprobar(a.info.get("content") == "Mensaje para un agente [3.B.15]: comprobar el dato", "el mensaje lleva sus temas en el comentario")
+    c = a.colors.get("stroke")
+    comprobar(c and abs(c[0] - 0xD6 / 255) < 0.01 and abs(c[2] - 0x6C / 255) < 0.01, "en magenta: %s" % (c,))
 
     pno, xref, a = m["acrobat-123"]
     comprobar(a.info.get("content") == "de Acrobat, cambiado" and a.info.get("title") == "Marcelo",
@@ -175,7 +210,7 @@ def main():
     corte = datos.rfind(b"startxref")
     with open(danado, "wb") as f:
         f.write(datos[:corte] + b"startxref\n999999\n%%EOF\n")   # tabla de referencias rota: hay que repararlo al abrir
-    r = lanzar({"pdf": danado, "quitar": [], "poner": [{"id": "tcee-z", "tipo": "subrayado", "color": "#F2C94C", "lineas": [linea1]}]}, carpeta)
+    r = lanzar({"pdf": danado, "quitar": [], "poner": [{"id": "tcee-z", "tipo": "resaltado", "color": "#F2C94C", "lineas": [linea1]}]}, carpeta)
     comprobar(r.get("ok") and r.get("incremental") is False, "un PDF dañado se guarda entero: %s" % r)
     doc = pymupdf.open(danado)
     comprobar(doc.page_count == 3 and "tcee-z" in por_nm(doc), "y conserva sus páginas y la marca")

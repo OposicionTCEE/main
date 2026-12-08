@@ -256,7 +256,7 @@ window.AgenteTema = (() => {
     r.propuesta += 1;
     const p = r.prop, n = r.propuesta;
     if (r.pendientes.length) { p.pedidos = p.pedidos.concat(r.pendientes); r.pendientes = []; }
-    if (r.deMesa.length) { p.pedidos = p.pedidos.concat(r.deMesa); r.deMesa = []; }   // los encargos desde la Mesa (0.9)
+    if (r.deMesa.length) { p.pedidos = p.pedidos.concat(r.deMesa); r.deMesa = []; }   // los mensajes que le diste de la bandeja (0.10)
     let intro;
     if (n === 1) {
       const nb = p.cuerpo.length, na = p.anexos.filter((a) => !a.nuevo).length, nn = p.notas.length;
@@ -323,20 +323,42 @@ window.AgenteTema = (() => {
     return true;
   }
 
-  /** Un encargo desde la Mesa (mesa.js, 0.9): lo seleccionado en un documento, con su cita, y lo que tiene que hacer el agente.
-   *  Va a su conversación como algo que le has escrito; si está trabajando o ha terminado, al relevo y a su memoria; si no, con el
-   *  próximo encargo o propuesta. De prueba, como el resto del agente: nada de esto se guarda */
-  function encargoDeMesa(codigo, titulo, texto) {
-    texto = String(texto || '').trim();
-    if (!/^[34]\.[AB]\.\d+$/.test(codigo || '') || !texto) return false;
-    const r = de(codigo) || nuevo(codigo, titulo || '');
-    if (titulo && !r.titulo) r.titulo = titulo;
-    decir(r, { quien: 'tu', texto, origen: 'mesa' });
-    if (r.estado === 'trabajando' || r.estado === 'pausado' || r.estado === 'terminado') r.notasRelevo.push({ texto, cuando: Date.now(), encargo: r.inicio });
-    else r.deMesa.push(texto);
-    pintar(r);
-    pintarMenu();
-    return true;
+  /** Le das los mensajes de la bandeja (bandeja.js, 0.10) que hayas marcado en su panel: van a su conversación como algo que le has
+   *  escrito; si está trabajando o ha terminado, al relevo y a su memoria; si no, con el próximo encargo o la próxima propuesta.
+   *  Solo entonces: dejarlos en la bandeja no ejecuta nada. De prueba, como el resto del agente: nada de esto se guarda */
+  function darBandeja(r, ids) {
+    if (!window.Bandeja || !ids.length) return;
+    const xs = window.Bandeja.lista().filter((m) => ids.includes(m.id) && m.estado === 'pendiente');
+    if (!xs.length) return;
+    for (const m of xs) {
+      const texto = window.Bandeja.textoParaAgente(m);
+      decir(r, { quien: 'tu', texto, origen: 'bandeja' });
+      if (r.estado === 'trabajando' || r.estado === 'pausado' || r.estado === 'terminado') r.notasRelevo.push({ texto, cuando: Date.now(), encargo: r.inicio });
+      else r.deMesa.push(texto);
+    }
+    const n = xs.length === 1 ? 'el mensaje' : `los ${xs.length} mensajes`;
+    decir(r, { quien: 'sistema', texto: r.estado === 'trabajando' || r.estado === 'pausado' || r.estado === 'terminado'
+      ? `Le has dado ${n} de la bandeja: van al relevo y a su memoria.`
+      : r.estado === 'alineando' ? `Le has dado ${n} de la bandeja: los tendrá en cuenta en su próxima propuesta.`
+        : `Le has dado ${n} de la bandeja: irán con el próximo encargo.` });
+    window.Bandeja.entregar(xs.map((m) => m.id), r.codigo);   // avisa a los oyentes: se repintan este panel y el menú
+  }
+
+  /** Los mensajes de la bandeja para este agente: los vinculados a su tema (marcados) y los que no van a ningún tema */
+  function deLaBandeja(r) {
+    if (!window.Bandeja || r.estado === 'leyendo') return '';
+    const xs = window.Bandeja.paraTema(r.codigo);
+    if (!xs.length) return '';
+    return `<section class="ag-bandeja" aria-label="Mensajes de la bandeja">
+        <h3 class="ag-sub">En la bandeja</h3>
+        <p class="ag-ayuda">Mensajes que dejaste desde la Mesa. No se ha ejecutado nada: marca los que quieras darle y pulsa el botón.</p>
+        <ul class="ag-bandeja-lista">${xs.map((m) => `<li><label class="ag-bandeja-msg">
+          <input type="checkbox" data-ag-bandeja="${esc(m.id)}"${m.vinculado ? ' checked' : ''}>
+          <span class="ag-bandeja-textos"><span class="ag-bandeja-texto">${esc(corta(m.texto, 180))}</span>
+            ${m.cita && m.cita.texto ? `<span class="ag-bandeja-cita">«${esc(corta(m.cita.texto, 120))}» ${esc(m.cita.referencia || '')}</span>` : ''}
+            ${m.vinculado ? '' : '<span class="ag-bandeja-sin">Sin tema</span>'}</span></label></li>`).join('')}</ul>
+        <div class="ag-botones"><button type="button" class="ag-boton ag-principal" data-ag="bandeja">Dárselos al agente</button></div>
+      </section>`;
   }
 
   function aprobar(r) {
@@ -587,19 +609,19 @@ window.AgenteTema = (() => {
   const pensando = (r) => (r.pensando ? '<p class="ag-pensando" aria-live="polite">El agente está pensando</p>' : '');
 
   function contenido(r) {
-    if (r.estado === 'libre') return memoria(r) + encargos() + hilo(r, r.segmento, r.mensajes.length) + pensando(r);
+    if (r.estado === 'libre') return memoria(r) + deLaBandeja(r) + encargos() + hilo(r, r.segmento, r.mensajes.length) + pensando(r);
     if (r.estado === 'leyendo') return hilo(r, r.desde, r.mensajes.length) + `<ol class="ag-pasos">${PASOS.map((p, k) => `<li class="${k < r.paso ? 'hecho' : k === r.paso ? 'curso' : ''}">${esc(p)}</li>`).join('')}</ol>`;
-    if (r.estado === 'alineando') return hilo(r, r.desde, r.mensajes.length, { viva: true }) + pensando(r);
+    if (r.estado === 'alineando') return deLaBandeja(r) + hilo(r, r.desde, r.mensajes.length, { viva: true }) + pensando(r);
     const alineacion = r.aprobadoEn > r.desde
       ? `<details class="ag-plegable"><summary>La conversación del plan (${r.mensajes.slice(r.desde, r.aprobadoEn).filter((m) => m.quien !== 'sistema').length} mensajes)</summary>${hilo(r, r.desde, r.aprobadoEn)}</details>` : '';
     const durante = hilo(r, Math.max(r.aprobadoEn, r.desde), r.mensajes.length);
     if (r.estado === 'terminado') {
-      return resumen(r) + `<details class="ag-plegable"><summary>Plan seguido (${r.plan.length} tandas)</summary>${listaPlan(r.plan)}</details>`
+      return resumen(r) + deLaBandeja(r) + `<details class="ag-plegable"><summary>Plan seguido (${r.plan.length} tandas)</summary>${listaPlan(r.plan)}</details>`
         + alineacion + durante + pensando(r);
     }
     const botones = r.estado === 'trabajando' ? '<div class="ag-botones"><button type="button" class="ag-boton" data-ag="pausar">Pausar</button></div>'
       : r.estado === 'pausado' ? '<div class="ag-botones"><button type="button" class="ag-boton ag-principal" data-ag="seguir">Seguir</button></div>' : '';
-    return decision(r) + `<h3 class="ag-sub">Plan</h3>${listaPlan(r.plan)}${botones}` + alineacion + durante + pensando(r);
+    return decision(r) + deLaBandeja(r) + `<h3 class="ag-sub">Plan</h3>${listaPlan(r.plan)}${botones}` + alineacion + durante + pensando(r);
   }
 
   function encargos() {
@@ -639,7 +661,10 @@ window.AgenteTema = (() => {
     ms.forEach((m, k) => { if (m.tipo === 'propuesta') ultimaProp = k; });
     return `<div class="ag-hilo">${ms.map((m, k) => {
       if (m.quien === 'sistema') return `<p class="ag-msg-sistema" data-quien="sistema">${esc(m.texto)}</p>`;
-      if (m.quien === 'tu') return `<div class="ag-msg ag-msg-tu${m.origen === 'mesa' ? ' ag-msg-mesa' : ''}" data-quien="tu">${m.origen === 'mesa' ? '<p class="ag-msg-quien">Desde la Mesa</p>' : ''}<p>${esc(m.texto)}</p></div>`;
+      if (m.quien === 'tu') {
+        const deMesa = m.origen === 'bandeja' || m.origen === 'mesa';
+        return `<div class="ag-msg ag-msg-tu${deMesa ? ' ag-msg-mesa' : ''}" data-quien="tu">${deMesa ? '<p class="ag-msg-quien">De la bandeja</p>' : ''}<p>${esc(m.texto)}</p></div>`;
+      }
       if (m.tipo === 'propuesta') return propuesta(r, m, !!op.viva && k === ultimaProp);
       return `<div class="ag-msg ag-msg-agente" data-quien="agente"><p class="ag-msg-quien">Agente</p><p>${esc(m.texto)}</p></div>`;
     }).join('')}</div>`;
@@ -748,6 +773,10 @@ window.AgenteTema = (() => {
       encargar(r, b.dataset.tipo, texto, v.ctx.doc, Number(v.ctx.cuerpo) || 0);
       return;
     }
+    if (que === 'bandeja') {
+      darBandeja(r, [...v.el.querySelectorAll('[data-ag-bandeja]:checked')].map((x) => x.dataset.agBandeja));
+      return;
+    }
     if (que === 'aprobar') { aprobar(r); return; }
     if (que === 'pausar') { pausar(r); return; }
     if (que === 'seguir') { seguir(r); return; }
@@ -788,8 +817,8 @@ window.AgenteTema = (() => {
   }
 
   function ir(codigo) {
-    const r = de(codigo);
-    if (r) r.abierto = true;
+    const r = de(codigo) || nuevo(codigo, '');   // también un tema que solo tiene mensajes en la bandeja
+    r.abierto = true;
     const destino = `#editor?tema=${encodeURIComponent(codigo)}`;
     if (location.hash === destino) { const v = vistas.get(codigo); if (v) abrir(v.ctx); } else location.hash = destino;
   }
@@ -800,13 +829,20 @@ window.AgenteTema = (() => {
       return `${r.estado === 'pausado' ? 'en pausa · ' : ''}${t ? t.n : ''} de ${r.plan.length}`;
     }
     if (r.estado === 'alineando') return r.pensando ? 'pensando' : 'tu respuesta';
-    if (r.estado === 'libre') return r.deMesa.length ? (r.deMesa.length === 1 ? '1 encargo desde la Mesa' : `${r.deMesa.length} encargos desde la Mesa`) : 'en el inicio';
+    if (r.estado === 'libre') {
+      const n = enBandeja(r.codigo);
+      return n ? `${n} en la bandeja` : r.deMesa.length ? (r.deMesa.length === 1 ? '1 mensaje para el próximo encargo' : `${r.deMesa.length} mensajes para el próximo encargo`) : 'en el inicio';
+    }
     return { leyendo: 'preparando', parado: 'decide tú', terminado: 'tu revisión' }[r.estado] || '';
   }
 
+  const enBandeja = (codigo) => (window.Bandeja ? window.Bandeja.deTema(codigo).length : 0);
+
   function pintarMenu() {
     if (!boton) return;
-    const activos = [...runs.values()].filter((r) => r.estado !== 'libre' || r.retomar || r.deMesa.length);
+    // los temas con mensajes en la bandeja también salen, aunque su agente no haya empezado
+    if (window.Bandeja) for (const c of Object.keys(window.Bandeja.porTema())) if (!de(c)) nuevo(c, '');
+    const activos = [...runs.values()].filter((r) => r.estado !== 'libre' || r.retomar || r.deMesa.length || enBandeja(r.codigo));
     const n = activos.filter(necesita).length;
     burbuja.hidden = !n;
     burbuja.textContent = n > 9 ? '9+' : String(n);
@@ -860,5 +896,8 @@ window.AgenteTema = (() => {
   }
   if (window.Ajustes) window.Ajustes.registrar('agente', { titulo: 'Agente', orden: 1.5, pintar: pintarAjustes });
 
-  return { alternar, abrir, cerrar, alVer, soltar, montar, encargoDeMesa, estado: (codigo) => { const r = de(codigo); return r ? r.estado : 'libre'; } };
+  // la bandeja cambia (un mensaje nuevo en la Mesa, uno dado a un agente): los paneles abiertos y el menú, al día
+  if (window.Bandeja) window.Bandeja.escuchar(() => { for (const r of runs.values()) pintar(r); pintarMenu(); });
+
+  return { alternar, abrir, cerrar, alVer, soltar, montar, estado: (codigo) => { const r = de(codigo); return r ? r.estado : 'libre'; } };
 })();
