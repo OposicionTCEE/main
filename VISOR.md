@@ -222,8 +222,8 @@ las complicaciones derivadas de recuadros, tablas y selecciones corridas en espa
   - Tabla 6 (p. 27): de la etiqueta de la primera fila al último número de la quinta, filas enteras; bien con v0.
   - Dibujo: PDFium mete en cada hueco un espacio «generado» (`FPDFText_IsGenerated` = 1, caja de ancho 0) y
     `FPDFText_GetRect` junta en un solo rectángulo las letras del renglón, hueco incluido. Tabla 1: «Foreign direct
-    investment … 26.7», un rectángulo de 138 pt con unos 80 vacíos; tabla 6: los cinco números de una fila, 192 pt. PDFKit
-    pinta lo mismo (banda seguida de punta a punta de la fila).
+    investment … 26.7», un rectángulo de 138 pt que tapa un hueco de 45 pt; tabla 6: los cinco números de una fila, un
+    rectángulo de 192 pt, 109 de ellos huecos. PDFKit pinta lo mismo (banda seguida de punta a punta de la fila).
   - Por decidir con el usuario en F3 (propuesta del 9/12, sin ⌥): arrastrar en vertical dentro de una columna coge solo esa
     columna (regla geométrica con las cajas de las letras); si el arrastre cruza columnas, filas enteras. Acrobat tiene un
     modo columna que se pone solo en algunos textos y se fuerza con Alt; Vista Previa lo deja en ⌥ («útil para copiar una
