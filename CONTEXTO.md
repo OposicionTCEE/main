@@ -363,6 +363,14 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   automático solo lejos de las letras; en tablas, columna sola al arrastrar en vertical dentro de ella), por confirmar
   con los casos de F3. Sus «selecciones corridas en espacios largos» son los espacios que PDFium genera en los huecos
   (el resaltado tapa el hueco entre celdas), lo que pdfrx (MIT) arregló en su 2.4.5: se estudia en F3.
+  **0.16 (9/12/2026, de prueba)**: con el visto bueno del usuario («Sí», 00:11) se descargó PDFium chromium/8193
+  (160.0.8193.0) de bblanchon, para el Mac y para la nube; versión y sumas en `app/mac/pdfium.conf`. La app lo enlaza
+  (`app/mac/Visor/Motor.swift`, módulo `CPDFium`) y, al abrir un PDF en la Mesa, dibuja su página 1 con él y lo apunta
+  en `mesa.log` (puerta 0); lo que se ve no cambia. El instalador lo comprueba, lo mete en la app con sus licencias y, si
+  algo falla, fabrica la app sin él; la app pide macOS 13. Pruebas al instalar: 907. La nube usa la misma versión
+  (`scripts/visor/pdfium_nube.sh`): selección 23/23 y coordenadas iguales. Encargos del usuario anotados en `VISOR.md`
+  §1 (pintar la selección en F3, la decisión de las tablas, la memoria antes de las cachés). Que el usuario instale la
+  0.16 y compruebe «Por comprobar (0.16)» de `APP.md` §21; si pasa la puerta 0, F1.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

@@ -1,0 +1,217 @@
+// Motor del visor propio de la Mesa: la única puerta a PDFium (main/VISOR.md §4, invariante I1). Desde la 0.16.
+//
+// Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
+// hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
+// (`dibujarEsperando`). En la 0.16 hace únicamente la prueba de la puerta 0: abrir un documento, contar páginas y letras,
+// dibujar una página en un mapa de bits y cerrarlo todo (VISOR.md §10).
+//
+// PDFium llega como el módulo de C `CPDFium`, que el instalador arma con las cabeceras del paquete y enlaza con
+// libpdfium.dylib (scripts/instalar_app.sh, app/mac/pdfium.conf). Si la app se fabrica sin él (Mac sin chip de Apple, o el
+// paquete falta o no coincide con su suma), este fichero compila igual: `MotorPDFium.disponible` es false y la prueba
+// devuelve `.sinPDFium`. No depende de TCEE.swift (I2): lo que necesita de la app entra por parámetros.
+
+import Foundation
+import CoreGraphics
+#if canImport(CPDFium)
+import CPDFium
+#endif
+
+/// Lo que sale de dibujar una página con PDFium. Cajas y tamaños en puntos; el mapa de bits, en píxeles.
+struct PaginaDibujada {
+    let paginas: Int          // del documento
+    let pagina: Int           // la dibujada, desde 1
+    let caja: CGRect          // caja efectiva (CropBox ∩ MediaBox), en espacio PDF (VISOR.md §5)
+    let giro: Int             // /Rotate normalizado, en grados (0, 90, 180 o 270)
+    let tamano: CGSize        // página vista (FPDF_GetPageWidthF y FPDF_GetPageHeightF)
+    let letras: Int           // FPDFText_CountChars
+    let escala: Double        // la usada (menor que la pedida si la página no cabía en ladoMaximo)
+    let ancho: Int            // del mapa de bits
+    let alto: Int
+    let msDibujo: Double      // lo que tarda FPDF_RenderPageBitmap
+    let tinta: Double         // fracción de píxeles que no son blancos (0…1)
+    let cajaTinta: CGRect?    // recuadro de esos píxeles, con el origen arriba a la izquierda; nil si no hay ninguno
+    let imagen: CGImage?      // solo si se pidió
+}
+
+enum FalloMotor: Error, Equatable, CustomStringConvertible {
+    case sinPDFium
+    case abrir(codigo: Int)   // FPDF_GetLastError
+    case pagina(Int)
+    case mapaDeBits(ancho: Int, alto: Int)
+
+    var description: String {
+        switch self {
+        case .sinPDFium: return "la app se fabricó sin PDFium"
+        case .abrir(let codigo): return "no se pudo abrir (\(FalloMotor.textoError(codigo)))"
+        case .pagina(let n): return "no se pudo cargar la página \(n)"
+        case .mapaDeBits(let ancho, let alto): return "no se pudo crear el mapa de bits de \(ancho)×\(alto)"
+        }
+    }
+
+    /// Los códigos de FPDF_GetLastError (fpdfview.h), en palabras.
+    static func textoError(_ codigo: Int) -> String {
+        switch codigo {
+        case 1: return "error 1: desconocido"
+        case 2: return "error 2: no se encuentra o no se puede leer el fichero"
+        case 3: return "error 3: no es un PDF o está dañado"
+        case 4: return "error 4: pide contraseña"
+        case 5: return "error 5: seguridad que PDFium no admite"
+        case 6: return "error 6: página no encontrada"
+        default: return "error \(codigo)"
+        }
+    }
+}
+
+final class MotorPDFium {
+    static let compartido = MotorPDFium()
+
+    /// Lado mayor del mapa de bits: una página enorme se dibuja a menos escala antes que pasar de aquí.
+    static let ladoMaximo = 4096
+
+    #if canImport(CPDFium)
+    static let disponible = true
+    #else
+    static let disponible = false
+    #endif
+
+    private let cola = DispatchQueue(label: "tcee.visor.pdfium")   // serie: una llamada a PDFium detrás de otra
+
+    /// Abre `url`, dibuja `pagina` (desde 1) a `escala` y lo cierra todo, en la cola del motor. `listo` se llama en esa cola.
+    func dibujar(url: URL, pagina: Int = 1, escala: Double = 2, conImagen: Bool = false,
+                 listo: @escaping (Result<PaginaDibujada, FalloMotor>) -> Void) {
+        cola.async {
+            listo(self.dibujarYa(url: url, pagina: pagina, escala: escala, conImagen: conImagen))
+        }
+    }
+
+    /// Lo mismo, esperando el resultado. Solo para las pruebas: nunca desde la cola del motor ni en caminos de dibujo (I1).
+    func dibujarEsperando(url: URL, pagina: Int = 1, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
+        return cola.sync {
+            dibujarYa(url: url, pagina: pagina, escala: escala, conImagen: conImagen)
+        }
+    }
+
+    /// Fracción de píxeles que no son blancos y su recuadro, en un mapa BGRA de 4 bytes por píxel con `fila` bytes por fila.
+    /// Un píxel es tinta si algún canal de color baja de 250. Va aparte del motor para poder probarla sin PDFium.
+    static func tinta(_ datos: [UInt8], ancho: Int, alto: Int, fila: Int) -> (fraccion: Double, caja: CGRect?) {
+        guard ancho > 0, alto > 0, datos.count >= fila * alto else { return (0, nil) }
+        var n = 0
+        var x0 = ancho
+        var y0 = alto
+        var x1 = -1
+        var y1 = -1
+        datos.withUnsafeBufferPointer { p in
+            for y in 0..<alto {
+                let base = y * fila
+                for x in 0..<ancho {
+                    let i = base + x * 4
+                    let azul = p[i]
+                    let verde = p[i + 1]
+                    let rojo = p[i + 2]
+                    if azul < 250 || verde < 250 || rojo < 250 {
+                        n += 1
+                        if x < x0 { x0 = x }
+                        if x > x1 { x1 = x }
+                        if y < y0 { y0 = y }
+                        if y > y1 { y1 = y }
+                    }
+                }
+            }
+        }
+        guard n > 0 else { return (0, nil) }
+        let total = Double(ancho * alto)
+        let caja = CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)
+        return (Double(n) / total, caja)
+    }
+
+    /// Un CGImage de un mapa BGRA de PDFium: BGRA en memoria es ARGB de 32 bits en orden pequeño.
+    static func imagen(_ datos: [UInt8], ancho: Int, alto: Int, fila: Int) -> CGImage? {
+        guard let proveedor = CGDataProvider(data: Data(datos) as CFData) else { return nil }
+        let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
+                       decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    /// Ancho y alto del mapa de bits de una página vista de `tamano` puntos a `escala`, sin pasar de ladoMaximo por lado,
+    /// y la escala que queda. Redondea como .rounded() (la mitad, hacia fuera del cero), igual que casos_pdfium.py.
+    static func medidasMapa(_ tamano: CGSize, escala: Double) -> (ancho: Int, alto: Int, escala: Double) {
+        let anchoPt = Double(tamano.width)
+        let altoPt = Double(tamano.height)
+        let mayor = max(anchoPt, altoPt) * escala
+        let reduce = mayor > Double(ladoMaximo) ? Double(ladoMaximo) / mayor : 1
+        let ancho = max(1, Int((anchoPt * escala * reduce).rounded()))
+        let alto = max(1, Int((altoPt * escala * reduce).rounded()))
+        return (ancho, alto, escala * reduce)
+    }
+
+    #if canImport(CPDFium)
+    private var iniciado = false
+
+    /// FPDF_InitLibraryWithConfig una sola vez, en la cola (versión 2 de la configuración, sin V8 ni XFA).
+    private func iniciar() {
+        guard !iniciado else { return }
+        var config = FPDF_LIBRARY_CONFIG()
+        config.version = 2
+        FPDF_InitLibraryWithConfig(&config)
+        iniciado = true
+    }
+
+    private func dibujarYa(url: URL, pagina: Int, escala: Double, conImagen: Bool) -> Result<PaginaDibujada, FalloMotor> {
+        dispatchPrecondition(condition: .onQueue(cola))
+        iniciar()
+        guard let doc = FPDF_LoadDocument(url.path, nil) else {
+            return .failure(.abrir(codigo: Int(FPDF_GetLastError())))
+        }
+        defer { FPDF_CloseDocument(doc) }
+        let paginas = Int(FPDF_GetPageCount(doc))
+        guard pagina >= 1, pagina <= paginas, let pag = FPDF_LoadPage(doc, Int32(pagina - 1)) else {
+            return .failure(.pagina(pagina))
+        }
+        defer { FPDF_ClosePage(pag) }
+
+        var r = FS_RECTF()
+        var caja = CGRect.zero
+        if FPDF_GetPageBoundingBox(pag, &r) != 0 {
+            let ancho = CGFloat(r.right - r.left)
+            let alto = CGFloat(r.top - r.bottom)
+            caja = CGRect(x: CGFloat(r.left), y: CGFloat(r.bottom), width: ancho, height: alto)
+        }
+        let vueltas = Int(FPDFPage_GetRotation(pag))     // 0…3, o −1 si falla
+        let giro = vueltas < 0 ? 0 : vueltas * 90
+        let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
+        var letras = 0
+        if let tp = FPDFText_LoadPage(pag) {
+            letras = Int(FPDFText_CountChars(tp))
+            FPDFText_ClosePage(tp)
+        }
+
+        let m = MotorPDFium.medidasMapa(tamano, escala: escala)
+        let fila = m.ancho * 4
+        var datos = [UInt8](repeating: 0, count: fila * m.alto)
+        let t0 = Medidas.ahora()
+        let hecho: Bool = datos.withUnsafeMutableBytes { buf -> Bool in
+            guard let base = buf.baseAddress else { return false }
+            guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), base, Int32(fila)) else {
+                return false
+            }
+            defer { FPDFBitmap_Destroy(mapa) }
+            _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
+            FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
+            return true
+        }
+        let ms = Medidas.ahora() - t0
+        guard hecho else { return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto)) }
+
+        let t = MotorPDFium.tinta(datos, ancho: m.ancho, alto: m.alto, fila: fila)
+        let img = conImagen ? MotorPDFium.imagen(datos, ancho: m.ancho, alto: m.alto, fila: fila) : nil
+        return .success(PaginaDibujada(paginas: paginas, pagina: pagina, caja: caja, giro: giro, tamano: tamano, letras: letras,
+                                       escala: m.escala, ancho: m.ancho, alto: m.alto, msDibujo: ms, tinta: t.fraccion,
+                                       cajaTinta: t.caja, imagen: img))
+    }
+    #else
+    private func dibujarYa(url: URL, pagina: Int, escala: Double, conImagen: Bool) -> Result<PaginaDibujada, FalloMotor> {
+        return .failure(.sinPDFium)
+    }
+    #endif
+}

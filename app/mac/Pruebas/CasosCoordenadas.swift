@@ -1,5 +1,5 @@
 // Generado por scripts/visor/casos_coordenadas.py: no editar a mano (se rehace con ese script).
-// Casos sacados de PDFium 159.0.8149.0@sourcebuild-toolchained, pypdfium2 5.15.2, 2026-12-08.
+// Casos sacados de PDFium 160.0.8193.0, pypdfium2 5.15.2, 2026-12-09.
 // Directos: FPDF_PageToDevice (PDFium redondea a enteros); inversos: FPDF_DeviceToPage; recuadros: dos esquinas con
 // FPDF_PageToDevice; giros: lo que hace PDFium con valores raros de /Rotate. Los usa app/mac/Pruebas/PruebasCoordenadas.swift.
 
@@ -10,7 +10,7 @@ private func rc(_ x: CGFloat, _ y: CGFloat, _ ancho: CGFloat, _ alto: CGFloat) -
 private func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 private func tm(_ ancho: CGFloat, _ alto: CGFloat) -> CGSize { CGSize(width: ancho, height: alto) }
 
-let origenCasosCoordenadas = "PDFium 159.0.8149.0@sourcebuild-toolchained, pypdfium2 5.15.2, 2026-12-08"
+let origenCasosCoordenadas = "PDFium 160.0.8193.0, pypdfium2 5.15.2, 2026-12-09"
 
 let casosCoordenadas: [CasoCoordenadas] = [
     CasoCoordenadas(caja: rc(0, 0, 612, 792), giro: 0, visto: tm(612, 792), escala: 1, origen: pt(0, 0), pdf: pt(0, 0), dispositivo: pt(0, 792)),

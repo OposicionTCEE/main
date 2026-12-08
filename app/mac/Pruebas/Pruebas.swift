@@ -4,7 +4,8 @@
 // tocar la app instalada: si no compila o termina con código 1, no se instala nada y se queda la versión anterior.
 // Contrato con el instalador: la primera línea es «Pruebas del visor: A de T aciertan (…)»; después, un fallo por línea
 // (como mucho 30); código de salida 0 si todo acierta y 1 si no. Cada grupo de pruebas vive en su fichero
-// (PruebasCoordenadas.swift, PruebasMedidas.swift…) y se llama desde main().
+// (PruebasCoordenadas.swift, PruebasMedidas.swift, PruebasPDFium.swift…) y se llama desde main(). Desde la 0.16 la primera
+// línea dice también si el motor se probó con PDFium o si el programa se fabricó sin él.
 
 import Foundation
 
@@ -25,7 +26,9 @@ struct PruebasVisor {
         var r = ResultadoPruebas()
         probarCoordenadas(&r)
         probarMedidas(&r)
-        print("Pruebas del visor: \(r.aciertos) de \(r.total) aciertan (casos de \(origenCasosCoordenadas))")
+        probarPDFium(&r)
+        let motor = MotorPDFium.disponible ? "motor probado con PDFium" : "sin PDFium: el motor no se prueba"
+        print("Pruebas del visor: \(r.aciertos) de \(r.total) aciertan (casos de \(origenCasosCoordenadas); \(motor))")
         for f in r.fallos.prefix(30) { print("  ✘ \(f)") }
         if r.fallos.count > 30 { print("  … y \(r.fallos.count - 30) fallos más") }
         exit(r.fallos.isEmpty ? 0 : 1)

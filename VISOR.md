@@ -4,12 +4,20 @@ Para agentes. Recoge qué hay, dónde está, por qué, qué no se puede romper, 
 guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por comprobar») y en el documento del Plan (pestaña
 «Visor propio», con fases, puertas y estado). Se actualiza en el mismo commit que el código que describe.
 
-## 1. Estado (8/12/2026)
+## 1. Estado (9/12/2026)
 
-- **Fase F0 (preparar).** App 0.15, probada en el Mac. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y
-  `VistaMesa` en `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift` (sin uso todavía) y `Visor/Medidas.swift`,
-  con el que la Mesa mide el visor de Apple (§9).
-- **Hecho:**
+- **Fase F0 (preparar), puerta 0.** App 0.16, hecha en la nube y pendiente de instalar en el Mac. La Mesa sigue dibujando y
+  seleccionando con PDFKit (`MesaMac` y `VistaMesa` en `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift`,
+  `Visor/Medidas.swift` (la Mesa mide con él el visor de Apple, §9) y `Visor/Motor.swift`: PDFium enlazado, que al abrir un
+  PDF en la Mesa dibuja su página 1 y lo apunta en el registro (§10).
+- **Hecho en la 0.16** (descargas con el visto bueno del usuario, 9/12/2026, 00:11):
+  - PDFium chromium/8193 (160.0.8193.0) de bblanchon, paquetes del Mac y de Linux, con sus sumas en `app/mac/pdfium.conf`.
+  - Nube alineada: `scripts/visor/pdfium_nube.sh` pone ese PDFium en un entorno con pypdfium2; con él, `seleccion.py` da
+    23/23 y los casos de coordenadas salen iguales.
+  - `Visor/Motor.swift` y sus pruebas (`PruebasPDFium.swift`, casos de `casos_pdfium.py`): T = 907 con PDFium, 867 sin él.
+  - Instalador: PDFium comprobado, enlazado, dentro de la app con sus licencias; si algo falla, la app se fabrica sin él.
+    Prueba simulada: 10/10, y detecta cinco fallos metidos a propósito.
+- **Hecho antes:**
   - Corpus en el Mac (15 PDF; `kof-tablas` desde la sesión de la 0.15) y `scripts/visor/seleccion.py` (23/23 con la regla v0).
   - Coordenadas, comprobadas contra PDFium.
   - Pruebas al instalar: 842/842 con la 0.14 y 860/860 con la 0.15.
@@ -26,10 +34,19 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     resaltado tapa el hueco entre dos celdas. Pasa igual con PDFKit y con la regla v0; pdfrx (MIT) lo arregló en su 2.4.5 (§7).
   - Los «tirones» de la 0.15 mezclan las pausas del usuario con los atascos y no sirven para la puerta 2. Faltan dos medidas,
     iguales para los dos motores: atascos del hilo principal y tiempo en blanco (§9).
-- **Siguiente:** 0.16, PDFium enlazado y dibujando una página en el registro (puerta 0). Antes, el visto bueno del usuario
-  para la descarga (§10).
+- **Siguiente:** que el usuario instale la 0.16 (`APP.md` §21, «Por comprobar (0.16)»). Puerta 0 superada si la tarea dice
+  «Pruebas del visor: 907 de 907 aciertan (…; motor probado con PDFium)» y, al abrir un PDF, `mesa.log` trae la línea
+  «pdfium doc=N: PDFium 160.0.8193.0 (chromium/8193); páginas …» con la imagen en `~/.tcee/pdfium/ultima-pagina-1.png`.
+  Después, F1 (motor y modelo).
+- **Encargos del usuario para su momento** (9/12/2026; sacarlos sin esperar a que pregunte):
+  - F3: pintar la selección nosotros, cortándola en los huecos grandes, como pdfrx 2.4.5 (§7). Usuario: «recuerda esto».
+  - F3, tablas: plantearle la decisión explicando lo que está en juego (qué hacen Acrobat y Vista Previa, las dos
+    opciones, ejemplos con sus tablas del KOF) para que recuerde por qué se decide (§7).
+  - Memoria, antes de construir las cachés (F2; al empezar F1 si el modelo ya guarda páginas): avisarle de que toca y
+    llevarle información para decidir: cómo gestionan la memoria visores parecidos de código abierto (pdfrx, el visor de
+    PDF de Chrome, pdf.js, Sioyek, MuPDF), propuestas y opciones. Ojo con su idea de que se trabaja con un PDF a la vez:
+    en la 0.15 la memoria creció abriendo y cerrando el mismo libro (§9).
 - **Abierto:**
-  - Alinear la versión de PDFium entre la nube y la app (§10), al hacer la 0.16.
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
     vía es que el usuario les pase el OCR de Acrobat, que cambia sus PDF.
@@ -46,6 +63,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 8/12/2026 | D10 (anexo): el Resaltador solo hace recuadro con ⌥, como Seleccionar | Hoy, pulsar donde PDFKit no ve letra da recuadro (`hayTexto`). Se aplica en F3. El 9/12 el usuario pidió no depender de ⌥ («No me acordaré al utilizarlo»): propuesta en §7, por confirmar con los casos de F3 |
 | 8/12/2026 | D11 («Vamos con ello»): visor propio sobre PDFium | Control total de selección, enlaces y dibujo, y la misma base para iPad y lápiz. Si la puerta 2 falla, vía intermedia (PDFKit dibuja, PDFium elige las letras) con lo hecho en F1 y F3 |
 | 8/12/2026 | Proceso del visor | Un cambio por versión. Contrato del puente invariable. Interruptor Apple/PDFium en Ajustes hasta F5. Corpus fuera de git. Este documento es memoria para agentes (usuario: «Debe servir de documento para ti, no una guía para mí») |
+| 9/12/2026 | PDFium chromium/8193 (160.0.8193.0), paquetes de bblanchon para el Mac y para la nube | La última publicada (30/11/2026). pypdfium2 trae la 8149, que bblanchon no publicó: la nube usa el `.so` de Linux de la misma versión que la app (`pdfium_nube.sh`). Descarga aprobada por el usuario («Sí», 00:11) |
+| 9/12/2026 | La app pide macOS 13 (antes, 12) | La biblioteca de PDFium está hecha para macOS 13 (`LC_BUILD_VERSION` minos 13.0); el Mac del usuario tiene 26.5.2 |
+| 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
 
 ## 3. Mapa de ficheros
@@ -58,17 +78,26 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `dibujar`, `dibujarEsperando`, `tinta`, `imagen`, `medidasMapa`), `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
+| `app/mac/Pruebas/PruebasPDFium.swift` | Pruebas del motor: sin PDFium (tinta, imagen, medidas) y con él (el PDF de prueba, errores, 16 dibujos a la vez) | 0.16 |
+| `app/mac/Pruebas/CasosPDFium.swift` | PDF de prueba en base64 y lo que debe dar: generado, no editar a mano | 0.16 |
+| `scripts/visor/casos_pdfium.py` | Genera esos casos haciendo con pypdfium2 lo mismo que `Motor.swift`; se para si el PDFium de la nube no es el de `pdfium.conf` | 0.16 |
+| `scripts/visor/pdfium_nube.sh` | Entorno de la nube con pypdfium2 y el `libpdfium.so` de la versión de la app | 0.16 |
+| `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
 | `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
-| `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2b, pruebas antes de tocar `/Applications` | 0.14 |
-| `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado (4 casos) | 0.14 |
-| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas` | 0.8 |
+| `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan | 0.14 |
+| `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 10 casos, 6 de PDFium con un paquete falso | 0.14 |
+| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0) | 0.8 |
+| `app/mac/Info.plist` | Desde la 0.16, `LSMinimumSystemVersion` 13.0 y `TCEEPDFium` (`__PDFIUM__`: versión, o «no: motivo») | 0.2 |
 | `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida`. Apartado como `medir-visor.apagado` (no se puede borrar); para medir otra vez, se le quita `.apagado` | 0.15 |
 | `app/ui/js/mesa.js` | La página de la Mesa: el otro lado del contrato | 0.8 |
 | `~/.tcee/corpus/` (Mac, fuera de git) | 15 PDF, `corpus.json` (id, origen, sha256, páginas…) y `seleccion.json` (casos) | F0 |
-| `~/.tcee/pdfium/<versión>/` (Mac, fuera de git) | Biblioteca, cabeceras y licencias de PDFium | Previsto 0.16 |
+| `~/.tcee/pdfium/chromium-8193/` (Mac, fuera de git) | Paquete, biblioteca, cabeceras y licencias de PDFium | 0.16 |
+| `~/.tcee/pdfium/ultima-pagina-1.png` (Mac) | Página 1 del último PDF abierto en la Mesa, dibujada por PDFium (se sobrescribe) | 0.16 |
+| `TCEE.app/Contents/Frameworks/libpdfium.dylib` y `Contents/Resources/PDFium/` | La biblioteca dentro de la app y sus licencias (`LICENSE`, `VERSION`, `licenses/`) | 0.16 |
 | `TERCEROS.md` | Origen y licencia de lo usado o reutilizado | F0 |
 
 ## 4. Arquitectura e invariantes
@@ -98,6 +127,9 @@ Invariantes que no se pueden romper:
   Las pruebas de guardado se hacen sobre copias.
 - **I7.** Cada versión deja al día §1 y §12 de este fichero, `APP.md` §21, `CONTEXTO.md` y el Plan (registro y estado de las
   fases).
+- **I8** (0.16). `app/mac/Visor/*` compila con y sin el módulo `CPDFium`: todo lo que use PDFium va dentro de
+  `#if canImport(CPDFium)`, con su otra rama, y lo que se pueda probar sin PDFium va fuera (como `MotorPDFium.tinta`).
+  `MotorPDFium.disponible` dice cuál se fabricó.
 
 ## 5. Coordenadas (implementado en 0.14)
 
@@ -244,20 +276,24 @@ que sería otro detector.
 
 | Capa | Dónde | Cómo | Último resultado |
 | --- | --- | --- | --- |
-| Selección | Nube | Copiar el corpus del Mac (`device_stage_files` de `~/.tcee/corpus/*`) a una carpeta y `python3 -I scripts/visor/seleccion.py --corpus DIR [--ver DIR2]`; con `--palabras DOC:PAG [texto]` para escribir casos | 23/23 (8/12/2026) |
-| Casos de coordenadas | Nube | `python3 -I scripts/visor/casos_coordenadas.py`: sale con 1 y no escribe si las fórmulas no coinciden con PDFium | 224 + 96 + 32 + 10 coinciden |
+| Entorno de PDFium | Nube | `bash scripts/visor/pdfium_nube.sh <pdfium-linux-x64.tgz> [/tmp/venv-pdfium]`: el Python de ese entorno (llamado `PY` abajo) tiene la versión de la app | 160.0.8193.0 (9/12/2026) |
+| Selección | Nube | Copiar el corpus del Mac (`device_stage_files` de `~/.tcee/corpus/*`) a una carpeta y `PY -I scripts/visor/seleccion.py --corpus DIR [--ver DIR2]`; con `--palabras DOC:PAG [texto]` para escribir casos | 23/23 con 160.0.8193.0 (9/12/2026) |
+| Casos de coordenadas | Nube | `PY -I scripts/visor/casos_coordenadas.py`: sale con 1 y no escribe si las fórmulas no coinciden con PDFium | 224 + 96 + 32 + 10 coinciden; con la 8193, los mismos casos que con la 8149 |
+| Casos del motor | Nube | `PY -I scripts/visor/casos_pdfium.py [--ver DIR]`: se para si el PDFium no es el de `pdfium.conf` | 4 casos (2 páginas × 2 escalas) |
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
-| Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac; detecta un instalador que ignore pruebas fallidas: probado con una mutación) | 4/4 |
+| Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium) | 10/10 (9/12/2026) |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
-| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026 |
+| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026; 907 desde la 0.16 |
 | Resumen de medidas | Nube | `python3 -I scripts/visor/medidas_registro.py <mesa.log copiado> [--desde …]` | Con la sesión real de la 0.15 (§9) |
 | Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Línea base de Apple, 8/12/2026 (§9) |
 
 Contrato del ejecutable de pruebas:
-- Primera línea: `Pruebas del visor: A de T aciertan (casos de …)`.
+- Primera línea: `Pruebas del visor: A de T aciertan (casos de …; motor probado con PDFium)` o `(…; sin PDFium: el motor no
+  se prueba)`.
 - Después, como mucho 30 fallos, uno por línea con `✘`.
 - Sale con 0 o 1.
-- T = 860 desde la 0.15: coordenadas 842 (224 × 3: tamaño, dispositivo, ida y vuelta; + 96 + 32 × 2 + 10) y medidas 18.
+- T = 907 desde la 0.16: coordenadas 842 (224 × 3: tamaño, dispositivo, ida y vuelta; + 96 + 32 × 2 + 10), medidas 18 y motor
+  47 (7 sin PDFium; con él, 4 casos × 9, 2 errores, la imagen y 16 dibujos a la vez). Sin PDFium, T = 867.
 - Se compila con `-Onone -parse-as-library`, el mismo SDK que la app (`SDK_USADO`) y sin `TCEE.swift`.
 - Grupos nuevos: un fichero `Pruebas/PruebasX.swift` con `func probarX(_ r: inout ResultadoPruebas)`, que se llama desde
   `PruebasVisor.main()`.
@@ -341,25 +377,51 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
 
 ## 10. PDFium: versión y actualización
 
-- **Origen:** `github.com/bblanchon/pdfium-binaries`, paquete `pdfium-mac-arm64.tgz` (biblioteca, cabeceras y licencias).
-  El 8/12/2026 la última es `chromium/8193` (30/11/2026), de 3 642 213 bytes. El MD5 que da el servidor de GitHub es
-  `7xwCHCw7wB2yfqMzcjaVsQ==` (base64); el sha256 se calcula al descargar.
-- **Licencias:** PDFium, BSD-3-Clause; los guiones de bblanchon, MIT; las dependencias, en `TERCEROS.md`.
-- **Nube:** pypdfium2 5.15.2 trae PDFium 159.0.8149.0 (compilado por pypdfium2). bblanchon no publicó la 8149 (404).
-  Opciones para alinear:
-  - Cargar en la nube el `pdfium-linux-x64.tgz` de bblanchon de la misma versión que la app, sustituyendo el `libpdfium.so`
-    de pypdfium2 o con su modo de binario propio [Probable].
-  - Elegir una versión que tengan las dos.
-- **Descarga:** solo con el visto bueno del usuario (nombre, origen y tamaño). Se guarda en `~/.tcee/pdfium/<versión>/`, se
-  comprueba el sha256 y la versión y la suma se fijan en un fichero del repositorio que lee el instalador. Se enlaza con
-  rpath a `TCEE.app/Contents/Frameworks` [Probable: se decide en la 0.16].
+- **En uso (0.16):** chromium/8193, 160.0.8193.0 (`VERSION` del paquete: MAJOR=160, BUILD=8193), de
+  `github.com/bblanchon/pdfium-binaries` (publicada el 30/11/2026). Todo lo fijo está en `app/mac/pdfium.conf`:
+  | Paquete | Bytes | sha256 del paquete | sha256 de la biblioteca |
+  | --- | --- | --- | --- |
+  | `pdfium-mac-arm64.tgz` | 3 642 213 | `c300f2e2…ab22ca0` | `libpdfium.dylib` `a0d98721…8303657c` |
+  | `pdfium-linux-x64.tgz` | 3 959 400 | `36c4e066…186845d3` | `libpdfium.so` `1142a56b…f0c30120` |
+  El MD5 del paquete del Mac coincide con el que da el servidor de GitHub (`7xwCHCw7wB2yfqMzcjaVsQ==`). Copia local de los dos
+  paquetes en la nube: `/tmp/pdfium-8193/descargas/` (se pierde al acabar la sesión; volver a bajarlos pide el visto bueno).
+- **Qué trae:** `lib/`, `include/` (fpdfview.h, fpdf_text.h, fpdf_edit.h… y `cpp/`; bblanchon parchea `FPDF_EXPORT` en
+  fpdfview.h y deja el original como `fpdfview.h.orig`), `LICENSE` (MIT, de bblanchon), `VERSION`, `args.gn` (sin V8 ni
+  XFA, sin compilación por componentes) y `licenses/` (18 ficheros: PDFium y sus dependencias, en `TERCEROS.md`).
+- **La biblioteca del Mac:** arm64, nombre de instalación `@rpath/libpdfium.dylib`, solo depende de marcos del sistema (AppKit,
+  CoreGraphics, CoreFoundation, Foundation, libSystem), hecha para macOS 13.0 con el SDK 26.0 y firmada por el enlazador
+  (`LC_CODE_SIGNATURE`). Exporta 433 funciones `FPDF*`, entre ellas todas las que usa `Motor.swift`.
+- **Instalador** (`scripts/instalar_app.sh`, paso 2a):
+  1. En un Mac sin chip de Apple, sin PDFium.
+  2. Si `~/.tcee/pdfium/chromium-8193/lib/libpdfium.dylib` no tiene la suma de `pdfium.conf`: saca el paquete de esa carpeta
+     y, si el paquete tampoco tiene su suma, lo descarga una vez con `curl` de la URL de `pdfium.conf` y lo comprueba.
+  3. Quita los atributos extendidos de la carpeta (`xattr -cr`): con la marca de cuarentena, macOS podría no dejar cargarla.
+  4. Copia las cabeceras a `$TMP/CPDFium` con un `module.modulemap` (módulo `CPDFium [system]`: fpdfview.h, fpdf_edit.h y
+     fpdf_text.h; `link "pdfium"`).
+  5. App: `-I $TMP/CPDFium -L …/lib -lpdfium -Xlinker -rpath -Xlinker @executable_path/../Frameworks`. Pruebas: lo mismo con
+     el rpath a `~/.tcee/pdfium/chromium-8193/lib`.
+  6. Si la app no compila con PDFium (arreglo 3), o las pruebas no compilan o fallan con él, se fabrica todo sin él y se
+     repiten; si así va, se instala sin PDFium con un aviso.
+  7. Con PDFium: la biblioteca a `Contents/Frameworks` (firmada con `codesign -s -` antes que la app) y `LICENSE`, `VERSION`
+     y `licenses/` a `Contents/Resources/PDFium`.
+  8. Info.plist, clave `TCEEPDFium`: «160.0.8193.0 (chromium/8193)» o «no: motivo». La Mesa la pone en sus líneas `pdfium`.
+- **Puerta 0** (`MesaMac.probarPDFium`, tras la línea `medida abrir`): el motor abre el mismo fichero, dibuja la página 1 a
+  ×2 y apunta `pdfium doc=N: PDFium <TCEEPDFium>; páginas P (PDFKit P'); página 1: W × H pt, giro G°, letras L (PDFKit …);
+  dibujada a ×2.00 (A×B px) en T ms; tinta X %; imagen en ~/.tcee/pdfium/ultima-pagina-1.png`, o el fallo
+  (`FalloMotor`). Sin PDFium: `pdfium doc=N: la app se fabricó sin PDFium (no: motivo)`.
+- **Nube:** `scripts/visor/pdfium_nube.sh` comprueba el paquete de Linux, lo abre en una carpeta nueva, hace un entorno con
+  pypdfium2 5.15.2, le cambia `pypdfium2_raw/libpdfium.so` por el del paquete y su `version.json` por la versión del paquete
+  (origen «pdfium-binaries», para que `PDFIUM_INFO` diga 160.0.8193.0). Los enlaces de pypdfium2 (de la 8149) cargan con la
+  8193 sin quejarse. pypdfium2 sin tocar trae 159.0.8149.0, que bblanchon no publicó (404).
+- **Licencias:** PDFium, BSD-3-Clause; los guiones de bblanchon, MIT; las dependencias, en `TERCEROS.md`. La app lleva las
+  licencias dentro (BSD-3 pide el aviso con el binario).
 - **Actualizar:**
-  1. Elegir la versión.
-  2. Visto bueno del usuario.
-  3. Descargar y comprobar la suma.
-  4. `seleccion.py` con esa versión.
-  5. Instalar, con las pruebas al instalar en verde.
-  6. Anotarla aquí (§12) y en `TERCEROS.md`.
+  1. Elegir la versión (la última de bblanchon) y pedir el visto bueno del usuario: nombre, origen y tamaño.
+  2. Descargar los dos paquetes, sacar las cuatro sumas y ponerlas en `pdfium.conf` con la versión y la URL.
+  3. `pdfium_nube.sh` con el paquete nuevo; `seleccion.py`, `casos_coordenadas.py` y `casos_pdfium.py` con ese Python.
+  4. Revisar en `args.gn`, `licenses/` y el nombre de instalación que nada cambió; si cambió, el instalador y `TERCEROS.md`.
+  5. Instalar en el Mac: pruebas en verde y la línea `pdfium` en el registro.
+  6. Anotarlo aquí (§10 y §12) y en `TERCEROS.md`.
 
 ## 11. Entorno y trampas
 
@@ -392,6 +454,16 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
      hay que darle `chmod 755` en el Mac, o git lo ve cambiado (pasó en la 0.14).
   5. Si `CONTEXTO.md` tiene cambios sin guardar de otra sesión, un parche por anclas, idempotente, en vez de copiarlo.
   6. `git status` solo debe mostrar los cambios de la otra sesión.
+- **PDFium en Swift y en el instalador** (0.16; escrito sin compilador, comprobar en el primer registro del Mac):
+  - Varias funciones se declaran en C sin prototipo, con `()` (`FPDF_GetLastError()`, `FPDF_InitLibrary()`). Swift las
+    importa como funciones sin argumentos [Probable]; por si acaso, el motor inicia con `FPDF_InitLibraryWithConfig` (versión
+    2 de la configuración, el resto a cero), que sí tiene prototipo.
+  - Las macros enteras (`FPDFBitmap_BGRA`, `FPDF_ANNOT`) llegan como `Int32`; `FPDF_DWORD` es `unsigned long` (`UInt`); los
+    tipos de documento, página, mapa y página de texto, como `OpaquePointer`.
+  - La biblioteca pide macOS 13: con `-target …-macos12.0` el enlazador avisa. Desde la 0.16, app, pruebas e Info.plist
+    piden 13.
+  - El bash del Mac es el 3.2: matrices vacías con `"${a[@]}"` valen (sin `set -u`); `local a=()` también.
+  - `cp …/include/*.h` no copia `fpdfview.h.orig`. El mapa de módulo va en una carpeta temporal, nunca en `~/.tcee/pdfium`.
 - **PDFium:**
   - En `FPDFText_GetUnicode`, la letra 0x02 es el guion de una palabra partida; `FPDFText_GetText` la da como U+FFFE y
     junta los renglones.
@@ -429,6 +501,7 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 9/12/2026 | 0.16 | PDFium chromium/8193 enlazado (puerta 0): `pdfium.conf`, `Visor/Motor.swift`, `MesaMac.probarPDFium`, pruebas del motor (47; T = 907), instalador con PDFium y salida sin él, macOS 13. Nube alineada (`pdfium_nube.sh`) | Nube: sintaxis, instalador simulado 10/10 (y 5 mutaciones detectadas), selección 23/23 y coordenadas iguales con la 8193, casos del motor generados con la 8193. Mac: pendiente |
 | 8/12/2026 | — (F0) | Línea base de Apple (§9) y hallazgos de la sesión de la 0.15 (§1, §7, §11). Corpus: `kof-tablas` (15 PDF). Modo de medida apartado | Regla v0 con las tablas 1, 2 y 6 del KOF (fuera de `seleccion.json` hasta decidir qué se espera); 23/23 sin cambios |
 | 8/12/2026 | 0.15 | Medidas del visor de Apple en `mesa.log` (`Visor/Medidas.swift`, ganchos en `MesaMac`, `PaginaMedida` en modo de medida); `scripts/visor/medidas_registro.py` | Nube: sintaxis, instalador simulado 4/4, resumen con líneas de ejemplo. Mac: 860/860; la sesión de medida salió entera |
 | 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: 842/842; la Mesa, como en la 0.13 |

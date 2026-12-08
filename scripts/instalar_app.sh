@@ -6,6 +6,8 @@
 # Deja todo lo que escribe en main/app/.instalacion.log (para que Claude pueda leerlo si algo falla).
 # Desde la 0.14 (main/VISOR.md §8): compila TCEE.swift junto con app/mac/Visor/*.swift y, antes de
 # tocar la app instalada, compila y corre las pruebas de app/mac/Pruebas; si no compilan o fallan, no instala nada.
+# Desde la 0.16 (main/VISOR.md §10): enlaza PDFium (versión y sumas en app/mac/pdfium.conf; la biblioteca, en
+# ~/.tcee/pdfium/<versión>/, fuera de git) y lo mete en la app con sus licencias. Si no puede, fabrica la app sin PDFium y lo dice.
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_app.sh
 
 MAIN="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,20 +45,79 @@ trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/TCEE.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+# 2a) PDFium, la biblioteca del visor propio (main/VISOR.md §10; desde la 0.16). Versión, paquete y sumas: app/mac/pdfium.conf.
+#     Vive en ~/.tcee/pdfium/<versión>/. Si la biblioteca no está, se saca del paquete que haya en esa carpeta y, si tampoco
+#     está, se descarga una vez de GitHub (bblanchon/pdfium-binaries); se comprueban la suma del paquete y la de la biblioteca.
+#     Las cabeceras se copian a $TMP/CPDFium con un mapa de módulo, y Visor/Motor.swift la importa como el módulo «CPDFium».
+#     Si algo no cuadra (o el Mac no tiene chip de Apple), la app se fabrica sin PDFium: funciona igual (la Mesa aún dibuja con
+#     PDFKit) y la primera línea de las pruebas lo dice.
+PDFIUM_LISTO=""
+PDFIUM_MOTIVO="falta app/mac/pdfium.conf"
+PDFIUM_FLAGS=()
+PDFIUM_TEXTO=""
+suma() { shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1; }
+if [ -f "$FUENTE/pdfium.conf" ]; then
+  # shellcheck source=../app/mac/pdfium.conf
+  . "$FUENTE/pdfium.conf"
+  PDFIUM_DIR="$HOME/.tcee/pdfium/${PDFIUM_VERSION//\//-}"
+  PDFIUM_MOTIVO=""
+  if [ "$(uname -m)" != "arm64" ]; then
+    PDFIUM_MOTIVO="este Mac no tiene chip de Apple ($(uname -m)) y el paquete es para arm64"
+  else
+    mkdir -p "$PDFIUM_DIR"
+    if [ "$(suma "$PDFIUM_DIR/lib/libpdfium.dylib")" != "$PDFIUM_SHA256_DYLIB" ]; then
+      PAQ="$PDFIUM_DIR/$PDFIUM_PAQUETE_MAC"
+      if [ "$(suma "$PAQ")" != "$PDFIUM_SHA256_MAC" ]; then
+        echo ""
+        echo "Descargando PDFium ($PDFIUM_PAQUETE_MAC, versión $PDFIUM_VERSION, $PDFIUM_BYTES_MAC bytes) de github.com/bblanchon/pdfium-binaries…"
+        curl -fsSL --max-time 300 -o "$PAQ.parcial" "$PDFIUM_URL_BASE/$PDFIUM_PAQUETE_MAC" && mv -f "$PAQ.parcial" "$PAQ"
+      fi
+      if [ "$(suma "$PAQ")" = "$PDFIUM_SHA256_MAC" ]; then
+        tar -xzf "$PAQ" -C "$PDFIUM_DIR" 2>&1
+      else
+        PDFIUM_MOTIVO="el paquete no está o no coincide con su suma de app/mac/pdfium.conf"
+      fi
+    fi
+    if [ "$(suma "$PDFIUM_DIR/lib/libpdfium.dylib")" = "$PDFIUM_SHA256_DYLIB" ]; then
+      xattr -cr "$PDFIUM_DIR" 2>/dev/null        # sin la marca de «descargado de internet»: macOS no dejaría cargarla
+      mkdir -p "$TMP/CPDFium"
+      cp "$PDFIUM_DIR"/include/*.h "$TMP/CPDFium/"
+      cat > "$TMP/CPDFium/module.modulemap" <<'MAPA'
+module CPDFium [system] {
+    header "fpdfview.h"
+    header "fpdf_edit.h"
+    header "fpdf_text.h"
+    link "pdfium"
+    export *
+}
+MAPA
+      PDFIUM_FLAGS=(-I "$TMP/CPDFium" -L "$PDFIUM_DIR/lib" -lpdfium)
+      PDFIUM_LISTO=1
+      PDFIUM_TEXTO="$PDFIUM_VERSION_LARGA ($PDFIUM_VERSION)"
+      echo ""
+      echo "PDFium $PDFIUM_TEXTO, en ${PDFIUM_DIR/#$HOME/~}"
+    elif [ -z "$PDFIUM_MOTIVO" ]; then
+      PDFIUM_MOTIVO="la biblioteca no coincide con su suma de app/mac/pdfium.conf"
+    fi
+  fi
+fi
+
 # Fuentes de la app: TCEE.swift y los módulos del visor propio (app/mac/Visor, desde la 0.14). swiftc los compila juntos, en
 # un solo módulo; el orden no importa. Los módulos del visor no dependen de TCEE.swift (VISOR.md §4, I2).
 FUENTES=("$FUENTE/TCEE.swift")
 for f in "$FUENTE"/Visor/*.swift; do [ -f "$f" ] && FUENTES+=("$f"); done
 SDK_USADO=""
 
-# compilar [SDK]: fabrica el programa (para macOS 12 o posterior, como dice Info.plist) con el SDK indicado o, si no se
-# indica, con el actual. El SDK se pasa siempre: el compilador llamado directamente (no a través de xcrun) ya no lo busca
+# compilar [SDK]: fabrica el programa (para macOS 13 o posterior, como dice Info.plist; 12 hasta la 0.15: la biblioteca de PDFium
+# está hecha para 13) con el SDK indicado o, si no se indica, con el actual. El SDK se pasa siempre: el compilador llamado directamente (no a través de xcrun) ya no lo busca
 # solo y falla con «unable to load standard library» (6/12/2026, Swift 6.3). Los mensajes del compilador salen en
 # pantalla y quedan también en $TMP/errores.txt. Si compila, SDK_USADO dice con qué SDK (lo usan las pruebas del paso 2b).
 compilar() {
   local sdk="${1:-$SDK}"
-  SDKROOT="$sdk" "$SWIFTC" -O -parse-as-library -target "$(uname -m)-apple-macos12.0" -sdk "$sdk" \
-    "${FUENTES[@]}" -o "$APP/Contents/MacOS/TCEE" > "$TMP/errores.txt" 2>&1
+  local enlace=()
+  [ -n "$PDFIUM_LISTO" ] && enlace=("${PDFIUM_FLAGS[@]}" -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
+  SDKROOT="$sdk" "$SWIFTC" -O -parse-as-library -target "$(uname -m)-apple-macos13.0" -sdk "$sdk" \
+    "${FUENTES[@]}" "${enlace[@]}" -o "$APP/Contents/MacOS/TCEE" > "$TMP/errores.txt" 2>&1
   local r=$?
   cat "$TMP/errores.txt"
   [ $r -eq 0 ] && SDK_USADO="$sdk"
@@ -124,6 +185,17 @@ if [ -z "$LISTO" ] && [ -z "$CHOQUE" ] && [ -n "$SDK" ]; then
   done
 fi
 
+# Arreglo 3 (desde la 0.16). Si con PDFium no compila, se fabrica sin él (Motor.swift compila igual sin el módulo CPDFium): la
+# app queda como antes y el error de arriba, en el registro para Claude
+if [ -z "$LISTO" ] && [ -z "$CHOQUE" ] && [ -n "$PDFIUM_LISTO" ]; then
+  cp "$TMP/errores.txt" "$TMP/errores-con-pdfium.txt"
+  PDFIUM_LISTO=""
+  PDFIUM_MOTIVO="con PDFium no compilaba (el error está más arriba, en el registro)"
+  echo ""
+  echo "Pruebo sin PDFium…"
+  compilar "" && LISTO=1
+fi
+
 if [ -z "$LISTO" ]; then
   echo ""
   echo "Diagnóstico (para Claude):"
@@ -143,28 +215,67 @@ fi
 
 # 2b) Pruebas al instalar del visor propio (main/VISOR.md §8; desde la 0.14): un programa aparte con app/mac/Visor y
 #     app/mac/Pruebas (sin TCEE.swift), con el mismo compilador y SDK que la app. Si no compila o alguna prueba falla, se para
-#     aquí, antes de tocar la app instalada: sigue la versión anterior.
+#     aquí, antes de tocar la app instalada: sigue la versión anterior. Desde la 0.16, si fallan con PDFium, se vuelve a fabricar
+#     todo sin él y se repiten: si así aciertan, se instala sin PDFium (como la 0.15, que no lo usaba) y el aviso lo dice.
 PRUEBAS=()
 for f in "$FUENTE"/Visor/*.swift "$FUENTE"/Pruebas/*.swift; do [ -f "$f" ] && PRUEBAS+=("$f"); done
+
+# probar_visor: compila y corre las pruebas; 0 si aciertan, 1 si no compilan, 2 si fallan
+probar_visor() {
+  local enlace=()      # con PDFium, la biblioteca se carga de ~/.tcee/pdfium (el programa de pruebas no está dentro de la app)
+  [ -n "$PDFIUM_LISTO" ] && enlace=("${PDFIUM_FLAGS[@]}" -Xlinker -rpath -Xlinker "$PDFIUM_DIR/lib")
+  SDKROOT="$SDK_USADO" "$SWIFTC" -Onone -parse-as-library -target "$(uname -m)-apple-macos13.0" -sdk "$SDK_USADO" \
+    "${PRUEBAS[@]}" "${enlace[@]}" -o "$TMP/pruebas-visor" > "$TMP/errores-pruebas.txt" 2>&1
+  local r=$?
+  cat "$TMP/errores-pruebas.txt"
+  [ $r -eq 0 ] || return 1
+  "$TMP/pruebas-visor" || return 2
+  return 0
+}
+
 if ls "$FUENTE"/Pruebas/*.swift >/dev/null 2>&1; then
   echo ""
   echo "Pruebas del visor…"
-  SDKROOT="$SDK_USADO" "$SWIFTC" -Onone -parse-as-library -target "$(uname -m)-apple-macos12.0" -sdk "$SDK_USADO" \
-    "${PRUEBAS[@]}" -o "$TMP/pruebas-visor" > "$TMP/errores-pruebas.txt" 2>&1
+  probar_visor
   R=$?
-  cat "$TMP/errores-pruebas.txt"
-  [ $R -eq 0 ] || fallo "Las pruebas del visor no compilan (el error está justo encima). No se ha instalado nada: sigue la versión anterior."
-  "$TMP/pruebas-visor" || fallo "Fallan pruebas del visor (justo encima). No se ha instalado nada: sigue la versión anterior."
+  if [ $R -ne 0 ] && [ -n "$PDFIUM_LISTO" ]; then
+    PDFIUM_LISTO=""
+    if [ $R -eq 1 ]; then PDFIUM_MOTIVO="con PDFium no compilaban las pruebas (el error está más arriba, en el registro)"
+    else PDFIUM_MOTIVO="con PDFium fallaban pruebas del visor (están más arriba, en el registro)"; fi
+    echo ""
+    echo "Pruebo sin PDFium: vuelvo a fabricar la app y repito las pruebas…"
+    compilar "$SDK_USADO" || fallo "Sin PDFium tampoco se puede fabricar la app (el error está justo encima). No se ha instalado nada."
+    probar_visor
+    R=$?
+  fi
+  [ $R -ne 1 ] || fallo "Las pruebas del visor no compilan (el error está justo encima). No se ha instalado nada: sigue la versión anterior."
+  [ $R -eq 0 ] || fallo "Fallan pruebas del visor (justo encima). No se ha instalado nada: sigue la versión anterior."
 fi
 
 VERSION="$(tr -d '[:space:]' < "$FUENTE/VERSION" 2>/dev/null)"; [ -n "$VERSION" ] || VERSION="0.1.0"
 RAIZ_XML="$(printf '%s' "$TCEE" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')"
+[ -n "$PDFIUM_LISTO" ] || PDFIUM_TEXTO="no: $PDFIUM_MOTIVO"        # lo lee la Mesa (clave TCEEPDFium) para el registro
 sed -e "s|__VERSION__|$VERSION|g" -e "s|__RAIZ__|$(printf '%s' "$RAIZ_XML" | sed 's/[|&\\]/\\&/g')|g" \
+  -e "s|__PDFIUM__|$(printf '%s' "$PDFIUM_TEXTO" | sed 's/[|&\\]/\\&/g')|g" \
   "$FUENTE/Info.plist" > "$APP/Contents/Info.plist" || fallo "No se pudo preparar Info.plist."
 plutil -lint "$APP/Contents/Info.plist" >/dev/null || fallo "Info.plist no es válido."
 
 if ! iconutil -c icns "$FUENTE/TCEE.iconset" -o "$APP/Contents/Resources/TCEE.icns" 2>/dev/null; then
   echo "Aviso: no se pudo preparar el icono; la app funcionará con el icono genérico."
+fi
+
+# PDFium dentro de la app (desde la 0.16): la biblioteca en Contents/Frameworks (la app la busca ahí: rpath
+# @executable_path/../Frameworks) y sus licencias en Contents/Resources/PDFium (BSD-3 y las de sus dependencias)
+if [ -n "$PDFIUM_LISTO" ]; then
+  mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/Resources/PDFium"
+  cp "$PDFIUM_DIR/lib/libpdfium.dylib" "$APP/Contents/Frameworks/" || fallo "No se pudo meter PDFium en la app."
+  cp -R "$PDFIUM_DIR/LICENSE" "$PDFIUM_DIR/VERSION" "$PDFIUM_DIR/licenses" "$APP/Contents/Resources/PDFium/" 2>/dev/null
+  xattr -cr "$APP/Contents/Frameworks" 2>/dev/null
+  codesign --force --sign - "$APP/Contents/Frameworks/libpdfium.dylib" >/dev/null 2>&1 || fallo "No se pudo firmar PDFium."
+else
+  echo ""
+  echo "Aviso: la app se fabrica sin PDFium ($PDFIUM_MOTIVO). La Mesa funciona igual, porque aún dibuja con el visor de Apple;"
+  echo "díselo a Claude (el registro está en main/app/.instalacion.log)."
 fi
 
 # firma local (sin ella, macOS no deja abrir una app recién fabricada en un Mac con chip de Apple)

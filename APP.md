@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.15, 8/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.16, 8-9/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,10 +1259,12 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.15): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.16): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
-  fallan, no instala y se queda la versión anterior (`VISOR.md` §8).
+  fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
+  encuentra en `~/.tcee/pdfium`, lo descarga una vez de GitHub (3,6 MB, comprobado con su suma), y si con él algo falla,
+  fabrica la app sin él y lo avisa. Desde la 0.16 la app pide macOS 13.
   Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
   abrir, el marco igual al hueco, índice y página, el panel de la izquierda (cerrado al empezar; las tres rayas lo abren con sus
@@ -1322,3 +1324,10 @@ después.
   libro es un escaneado y sus páginas 215 a 257 no tienen texto: Apple lo reconoce por dentro, tarde y no siempre, así que
   ahí la Mesa casi nunca selecciona y el Resaltador hace recuadro (26 de 33 veces); en las tablas, el texto va por filas,
   también para PDFium; la memoria se queda en 1,1 GB después de cerrarlo todo. Claude apartó el modo de medida y añadió el artículo del KOF al corpus de pruebas.
+  **0.16 (9/12/2026, de prueba)**: la Mesa no cambia a la vista. La app lleva PDFium dentro (la biblioteca con la que Chrome
+  dibuja los PDF, versión chromium/8193) y, al abrir un PDF en la Mesa, lo abre también con él, dibuja la página 1 y lo
+  apunta en `~/.tcee/mesa.log` (línea «pdfium»), con la imagen en `~/.tcee/pdfium/ultima-pagina-1.png`. Es la puerta 0 del
+  visor propio. **Por comprobar (0.16)**: que la tarea dice «PDFium 160.0.8193.0 (chromium/8193)…» y «Pruebas del visor:
+  907 de 907 aciertan (…; motor probado con PDFium)», sin «Aviso: la app se fabrica sin PDFium»; después, abrir un PDF
+  cualquiera en la Mesa y avisar a Claude, que lee la línea del registro y mira la imagen. Si la tarea avisa de que va sin
+  PDFium, la app funciona como la 0.15: decírselo a Claude.
