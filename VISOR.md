@@ -12,8 +12,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Corpus en el Mac y `scripts/visor/seleccion.py` (23/23 con la regla v0).
   - `Coordenadas.swift`, con casos sacados de PDFium.
   - El instalador compila varios ficheros y pasa las pruebas antes de instalar (simulado en la nube: 4/4).
-- **Sin comprobar en el Mac:** la 0.14. Se mira la línea `Pruebas del visor: 842 de 842 aciertan (…)` en
-  `app/.instalacion.log`, que se lee por el puente.
+- **0.14 comprobada en el Mac** (8/12/2026, 22:48): `Pruebas del visor: 842 de 842 aciertan` en `app/.instalacion.log`.
+  Compiló con las Command Line Tools (sin Xcode): swiftc 6.3.3, SDK 26.5, macOS 26.5.2, arm64. La app y la Mesa funcionan
+  como en la 0.13 (vídeo del usuario de las 22:50; `fallos.log` sin cierres).
 - **Siguiente, una cosa por versión:**
   - 0.15: medir PDFKit (§9).
   - 0.16: PDFium enlazado y dibujando una página en el registro (puerta 0). Antes hay que tener el visto bueno del usuario
@@ -197,7 +198,7 @@ que sería otro detector.
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac; detecta un instalador que ignore pruebas fallidas: probado con una mutación) | 4/4 |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
-| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | Pendiente (0.14) |
+| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14, 8/12/2026) |
 | Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Desde la 0.15 |
 
 Contrato del ejecutable de pruebas:
@@ -285,7 +286,11 @@ Se miden con PDFKit en el Mac del usuario y con el corpus, añadiendo líneas al
     las notas al pie salen después de ambas.
 - **PDFKit 26 (macOS 26.5.2):**
   - `enableDataDetectors = false` se lee como `false`, pero los clics siguen trayendo enlaces `tel:` que no están en el
-    fichero (`~/.tcee/mesa.log`, 0.13).
+    fichero (`~/.tcee/mesa.log`, 0.13). En la 0.14 lo hizo también el número de la factura de Obramat
+    («036-0012-614586», en el título); el filtro de enlaces lo paró. Esos enlaces no aparecen en `page.annotations`: la
+    revisión de cada página da «enlaces añadidos=0».
+  - Al seleccionar dentro de una celda de tabla aparece un marco azul redondeado alrededor de la celda que la Mesa no
+    dibuja [Probable: lo pone macOS] (vídeo del 8/12/2026, 22:50).
   - Analiza cada página con Vision, con fugas en iPadOS 26.
 - **Corpus:**
   - `factura-obramat` es «Factura pedido 3036247691.pdf» y `factura-leroy`, «factura_067-0011-183588.pdf»: las dos son del
@@ -297,5 +302,5 @@ Se miden con PDFKit en el Mac del usuario y con el corpus, añadiendo líneas al
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: pendiente |
+| 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: 842/842; la Mesa, como en la 0.13 |
 | 8/12/2026 | — (F0) | `VISOR.md`, `TERCEROS.md`, corpus de 14 PDF y `seleccion.py` | 23/23, regla v0, PDFium 159.0.8149.0 |

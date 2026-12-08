@@ -346,6 +346,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   instalador compila y corre antes `app/mac/Pruebas/` (842 comprobaciones): si fallan, no instala (simulado en la nube con
   `app/pruebas/instalador.sh`). `VISOR.md`, rehecho como memoria técnica para agentes. Que el usuario instale la 0.14 y
   compruebe «Por comprobar (0.14)» de `APP.md` §21. Siguen la 0.15 (medir PDFKit) y la 0.16 (PDFium, puerta 0).
+  Probada por el usuario (8/12/2026, 22:48): 842 de 842 pruebas al instalar y la Mesa, como en la 0.13 (vídeo de las
+  22:50). Siguen las dos cosas de Apple (enlace «tel:» en el número de la factura de Obramat, que el filtro para; marco
+  azul redondeado al seleccionar en una celda), que se van con el visor propio.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

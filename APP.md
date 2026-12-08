@@ -1306,3 +1306,6 @@ después.
   **0.14 (8/12/2026, de prueba)**: la app no cambia; el instalador compila `TCEE.swift` con `app/mac/Visor/` y pasa antes las
   pruebas del visor. **Por comprobar (0.14)**: que la tarea muestra «Pruebas del visor: 842 de 842 aciertan» antes de
   «✅ TCEE 0.14 está en…», y que la app se abre y la Mesa va como en la 0.13.
+  Probada por el usuario (8/12/2026, 22:48): «Pruebas del visor: 842 de 842 aciertan» y la Mesa, como en la 0.13 (vídeo de
+  las 22:50: seleccionar y resaltar dentro de la tabla, zoom, varias páginas). Siguen las dos cosas de Apple: el número de la
+  factura de Obramat abre un enlace «tel:» que el filtro para, y al seleccionar en una celda sale un marco azul redondeado.
