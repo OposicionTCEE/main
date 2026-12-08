@@ -246,6 +246,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Mesa, cuadernos y Biblioteca de la app** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; fases 1 y
   2 hechas, de prueba): documento «Plan: Biblioteca, visor y esquemas — app TCEE» (https://claude.ai/artifact/JnjxXWGhSf5CB74XGDs8uJ).
   El usuario aceptó las ocho decisiones; la 2 la cambió el 8/12/2026: las marcas van en el mismo PDF, como en Acrobat (Decisiones).
+  **Con cada versión, actualizar ese documento** (petición del usuario, 8/12/2026: «debes ir actualizando lo que llevamos hecho,
+  para no perder el track»): la columna *Estado* de la tabla de fases y el *Registro de versiones* (fecha, versión, qué cambió; lo
+  último arriba) con lo pendiente de su visto bueno.
   Dos pestañas nuevas, iguales en el Mac y en el iPad:
   - **Mesa**: un documento (PDF, epub, imágenes; páginas web pegadas, guardadas como PDF; Word convertidos) y un cuaderno, solos o
     lado a lado; cada panel se pliega; lápiz en los dos en el iPad. Paleta móvil del documento a la derecha (tachar, pincel amarillo,
