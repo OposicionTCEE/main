@@ -229,6 +229,7 @@ window.PantallaEditor = (() => {
           <p class="ed-estado" aria-live="polite"></p>
           <div class="ed-acciones">
             <button type="button" class="ed-boton" data-accion="pdf" aria-pressed="${e.pdf}" title="${esc(conTecla('PDF al lado', 'editor.pdf'))}">PDF</button>
+            <button type="button" class="ed-boton" data-accion="mesa" title="${esc(conTecla('Abrir el PDF en la Mesa', 'editor.mesa'))}">Mesa</button>
             <button type="button" class="ed-boton" data-accion="compilar" aria-disabled="true">Compilar</button>
             <button type="button" class="ed-boton" data-accion="agente" aria-pressed="false" title="El agente de este tema (de prueba)">Agente</button>
           </div>
@@ -637,8 +638,17 @@ window.PantallaEditor = (() => {
     if (nombre === 'agente') { if (e.doc && window.AgenteTema) window.AgenteTema.alternar(contextoAgente(e)); return; }
     if (!e.doc) return;
     if (nombre === 'pdf') alternarPdf(e);
+    else if (nombre === 'mesa') abrirEnMesa(e);
     else if (nombre === 'compilar') avisar(e, 'Compilar llegará cuando el editor pueda guardar. De momento, compila en VS Code.');
     else if (nombre === 'claude') avisar(e, 'Encargarle las notas a Claude desde aquí llegará más adelante. De momento, en VS Code.');
+  }
+
+  /** El PDF compilado del tema, en la Mesa (mesa.js): la dirección /datos/… pasa a la ruta dentro de TCEE */
+  function abrirEnMesa(e) {
+    const pdf = e.tema && e.tema.pdf;
+    if (!pdf) { avisar(e, 'Este tema aún no tiene PDF compilado: compílalo en VS Code y vuelve a probar.'); return; }
+    const rel = pdf.replace(/^\/datos\//, '').split('/').map(decodeURIComponent).join('/');
+    location.hash = `#mesa?datos=${encodeURIComponent(rel)}`;
   }
 
   /** Lo que el historial necesita del tema abierto */
@@ -895,6 +905,7 @@ window.PantallaEditor = (() => {
     ['editor.limpio', 'Ver el tema en Limpio', 'El tema como se lee, con las notas de color y al pie.', '⌘1', () => !!temaVista(), () => cambiarModo(temaVista(), 'limpio'), '[data-modo="limpio"]'],
     ['editor.latex', 'Ver el tema en LaTeX', 'El LaTeX del tema, con las ayudas de escritura.', '⌘2', () => !!temaVista(), () => cambiarModo(temaVista(), 'latex'), '[data-modo="latex"]'],
     ['editor.pdf', 'PDF al lado', 'Enseña u oculta el PDF del tema a la derecha.', '⌥⌘E', () => !!(temaVista() && temaVista().doc), () => alternarPdf(temaVista()), '[data-accion="pdf"]'],
+    ['editor.mesa', 'Abrir el PDF en la Mesa', 'El PDF compilado del tema, en una pestaña de la Mesa.', null, () => !!(temaVista() && temaVista().doc), () => abrirEnMesa(temaVista()), '[data-accion="mesa"]'],
     ['editor.hojaAtajos', 'Hoja de atajos', 'Los atajos del editor y las ayudas de escritura, a mano.', '⌥⌘K', () => !!(temaVista() && window.Escritura), () => window.Escritura.abrirAtajos()],
     ['editor.temaAnterior', 'Tema anterior', 'La pestaña de la izquierda (de la primera, a la última).', '⌥⌘←', () => !!temaVista(), () => saltar(-1)],
     ['editor.temaSiguiente', 'Tema siguiente', 'La pestaña de la derecha (de la última, a la primera).', '⌥⌘→', () => !!temaVista(), () => saltar(1)],

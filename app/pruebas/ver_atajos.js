@@ -107,7 +107,7 @@ const errores = [], fallos = [];
       combos: [...document.querySelectorAll('.at-fila .at-combo')].map((x) => x.textContent),
       inerte: document.querySelector('.aj-fondo').inert,
     }));
-    comprobar(v0.foco && v0.grupos.join() === 'General,Editor,Al escribir' && ['⌃Tab', '⌥S', '⌘,', '⌘R', '⌘P', '⌃H', '⌃C', '⌥⌘U'].every((k) => v0.combos.includes(k))
+    comprobar(v0.foco && v0.grupos.join() === 'General,Editor,Al escribir,Mesa' && ['⌃Tab', '⌥S', '⌘,', '⌘R', '⌘P', '⌃H', '⌃C', '⌥⌘U'].every((k) => v0.combos.includes(k))
       && !v0.combos.includes('⌘B') && !v0.combos.includes('⌘I') && v0.inerte, `la ventana: el buscador con el foco y solo los atajos establecidos: ${JSON.stringify(v0)}`);
     await foto('atajos-ventana');
     if (esquema === 'dark') { await ctx.close(); continue; }
@@ -153,7 +153,8 @@ const errores = [], fallos = [];
     await p.click('[data-at="porTeclas"]');
     await p.keyboard.press('Meta+KeyP');
     await p.waitForSelector(fila('editor.abrirTema'));
-    comprobar(/⌘P/.test(await texto(p, '.at-grupo')) && (await p.$$('.at-fila')).length === 1, 'buscar pulsando ⌘P: «Abrir un tema»');
+    // ⌘P: «Abrir un tema» en el editor y «Buscar en el documento» en la Mesa (sitios distintos: no se pisan)
+    comprobar(/⌘P/.test(await texto(p, '.at-grupo')) && (await p.$$('.at-fila')).length === 2 && !!(await p.$(fila('mesa.buscar'))), 'buscar pulsando ⌘P: «Abrir un tema» y «Buscar en el documento»');
     // Esc: primero la búsqueda (vuelve la lista, ahora con Idiomas); después, la ventana; Ajustes sigue y cuenta los cambiados
     await p.keyboard.press('Escape');
     await p.waitForSelector(fila('boton:idiomas:[data-a=\\"claseNueva\\"]'));

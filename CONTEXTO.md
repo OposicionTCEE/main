@@ -263,6 +263,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   abierta en toda la interfaz: igualarlo. Medido el 7/12/2026, solo en lo descargado: sin texto, 5 de 229 PDF de la Bibliografía
   (3.765 páginas) y 168 de 741 de CECO y el Repositorio (15.861 páginas). Orden: Mesa en el Mac, marcas, cuadernos y pantalla
   partida, app del iPad, Biblioteca, Archivero (necesita el Agent SDK) y OCR por lotes (puede adelantarse), cada fase de prueba.
+  **Fase 1 hecha el 8/12/2026, de prueba (app 0.8.0, `APP.md` §21)**: la Mesa en el Mac con PDFKit; el usuario aprobó el plan en el
+  chat («Vamos con ello. Me gusta la idea»: decisiones 6 y 8 marcadas). El Swift se escribió sin compilador: pendiente de que el
+  usuario instale la 0.8 y compruebe lo de «Por comprobar en el Mac» de §21. Faltan sus respuestas a: notas rojas y naranjas (¿basta
+  comentario y encargo?), formato de nombre del Archivero y si tiene el Apple Pencil Pro.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

@@ -1,0 +1,146 @@
+/* Mesa (main/APP.md §21): pestañas de documentos, barra, índice y el hueco donde la envoltura pone el PDF (vista nativa) */
+body.en-mesa > main { padding: 0; overflow: hidden; }
+.mesa { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; min-width: 0; }
+
+/* pestañas de documentos, como las del editor */
+.mesa-pestanas {
+  display: flex;
+  min-width: 0;
+  height: 36px;
+  background: var(--realce);
+  box-shadow: inset 0 -1px 0 var(--linea);
+  transition: padding-left 200ms cubic-bezier(.2, .7, .2, 1);
+}
+body.menu-oculto .mesa-pestanas { padding-left: 44px; }   /* hueco para el botón del menú */
+body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón de Ajustes (⚙, arriba a la derecha) */
+@media (prefers-reduced-motion: reduce) { .mesa-pestanas { transition: none; } }
+.mesa-lista { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.mesa-lista::-webkit-scrollbar { display: none; }
+.mesa-pestana {
+  position: relative;
+  display: flex;
+  flex: 0 1 260px;
+  align-items: center;
+  gap: 7px;
+  min-width: 120px;
+  padding: 0 6px 0 12px;
+  border-right: 1px solid var(--linea);
+  color: var(--gris);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mesa-pestana:hover { color: var(--tinta); }
+.mesa-pestana.activa { background: var(--papel); color: var(--tinta); }
+.mesa-pestana.activa::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--acento); }
+.mesa-pestana:focus-visible { outline-offset: -2px; }
+.mesa-p-titulo { min-width: 0; overflow: hidden; font: 13px/1.2 var(--serif); white-space: nowrap; text-overflow: ellipsis; }
+.mesa-p-cerrar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--gris);
+  visibility: hidden;
+  cursor: pointer;
+}
+.mesa-pestana:hover .mesa-p-cerrar, .mesa-pestana.activa .mesa-p-cerrar { visibility: visible; }
+.mesa-p-cerrar:hover { background: var(--linea); color: var(--tinta); }
+.mesa-herramientas { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding: 0 10px; border-left: 1px solid var(--linea); }
+
+/* barra: paneles, estado, página y buscador */
+.mesa-barra {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--linea);
+}
+.mesa-paneles { display: flex; gap: 6px; }
+.mesa-boton {
+  padding: 3px 11px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: none;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.mesa-boton:hover { background: var(--realce); }
+.mesa-boton[aria-pressed="true"] { background: var(--realce); border-color: var(--gris-claro); font-weight: 600; }
+.mesa-boton:disabled { color: var(--gris-claro); cursor: default; }
+.mesa-boton:disabled:hover { background: none; }
+.mesa-estado { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--gris); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.mesa-pagina { display: flex; flex: none; align-items: center; gap: 5px; color: var(--gris); font-variant-numeric: tabular-nums; }
+.mesa-pagina span { color: var(--tinta); }
+.mesa-pagina input {
+  width: 3.4em;
+  height: 23px;
+  padding: 0 6px;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: inherit;
+  text-align: right;
+}
+.mesa-pagina input:focus { border-color: var(--acento); outline: none; }
+.mesa-buscar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  width: 260px;
+  height: 25px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: var(--papel);
+  transition: width 160ms cubic-bezier(.2, .7, .2, 1);
+}
+.mesa-buscar:focus-within { width: 340px; border-color: var(--acento); }
+@media (prefers-reduced-motion: reduce) { .mesa-buscar { transition: none; } }
+.mesa-buscar.apagada { opacity: 0.55; }
+.mesa-lupa { display: grid; flex: none; color: var(--gris); }
+.mesa-buscar input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--tinta); font: inherit; outline: none; }
+.mesa-buscar input::-webkit-search-cancel-button { display: none; }
+.mesa-cuenta { flex: none; color: var(--gris); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.mesa-flecha { display: grid; flex: none; place-items: center; width: 20px; height: 19px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--gris); cursor: pointer; }
+.mesa-flecha:hover:not(:disabled) { background: var(--realce); color: var(--tinta); }
+.mesa-flecha:disabled { opacity: 0.35; cursor: default; }
+
+/* cuerpo: índice (opcional) y el hueco del documento */
+.mesa-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.mesa.con-indice .mesa-cuerpo { grid-template-columns: 264px minmax(0, 1fr); }
+.mesa-indice { min-height: 0; overflow-y: auto; padding: 8px 0 24px; border-right: 1px solid var(--linea); }
+.mesa-ind-lista { margin: 0; padding: 0; list-style: none; }
+.mesa-ind {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 12px 4px calc(14px + var(--nivel, 0) * 13px);
+  border: 0;
+  background: none;
+  color: var(--gris);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.mesa-ind:hover { color: var(--tinta); }
+.mesa-ind[aria-current="true"] { background: var(--realce); color: var(--tinta); font-weight: 600; }
+.mesa-ind-titulo { flex: 1; min-width: 0; }
+.mesa-ind-pag { flex: none; color: var(--gris-claro); font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.mesa-indice-vacio { margin: 8px 16px; color: var(--gris); font: 14px/1.5 var(--serif); }
+.mesa-hueco { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--realce); }
+.mesa-vacia { max-width: 540px; margin: 0 auto; padding: 72px 32px; }
+.mesa-vacia h1 { margin: 0; font: 400 32px/1.2 var(--serif); letter-spacing: -0.01em; }
+.mesa-vacia p { margin: 12px 0 0; color: var(--gris); font: 16px/1.55 var(--serif); }
+.mesa-vacia p b { color: var(--tinta); font-weight: 600; }
+.mesa-vacia .mesa-prueba { margin-top: 18px; color: var(--gris-claro); font: 12px/1.45 var(--sans); }

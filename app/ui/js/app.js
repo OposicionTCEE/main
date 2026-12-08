@@ -12,6 +12,7 @@
   const SECCIONES = [
     ['temas', 'Temas'],
     ['editor', 'Editor'],
+    ['mesa', 'Mesa'],
     ['calendario', 'Calendario'],
     ['cante', 'Cante'],
     ['test', 'Test'],
@@ -24,6 +25,7 @@
   const ICONOS = {
     temas: trazo('<path d="M3.5 20.5h17"/><rect x="5" y="6" width="3.4" height="14.5" rx=".7"/><rect x="9.6" y="3.5" width="3.4" height="17" rx=".7"/><path d="M14.6 7.3l3.1-.9 3.6 13.1-3.1.9z"/>'),
     editor: trazo('<path d="M4.5 19.5l1-4.1L15.7 5.2a1.9 1.9 0 0 1 2.7 0l.4.4a1.9 1.9 0 0 1 0 2.7L8.6 18.5z"/><path d="M13.9 7l3.1 3.1"/><path d="M13 19.5h6.5"/>'),
+    mesa: trazo('<path d="M12 6.6c-2.6-1.5-5.6-1.8-8.5-.9v12.6c2.9-.9 5.9-.6 8.5.9 2.6-1.5 5.6-1.8 8.5-.9V5.7c-2.9-.9-5.9-.6-8.5.9z"/><path d="M12 6.6v12.6"/>'),
     calendario: trazo('<rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 9.6h17M8 3v4M16 3v4"/><path d="M7.6 13.4h1.6M11.2 13.4h1.6M14.8 13.4h1.6M7.6 16.9h1.6M11.2 16.9h1.6"/>'),
     cante: trazo('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>'),
     test: trazo('<path d="M4 6.6l1.6 1.6L8.6 5.2M4 12.6l1.6 1.6 3-3"/><rect x="4.3" y="16.7" width="3.6" height="3.6" rx=".8"/><path d="M11.5 6.8h8.5M11.5 12.8h8.5M11.5 18.5h8.5"/>'),
@@ -113,7 +115,10 @@
     }
     document.title = `${NOMBRE[seccion]} · TCEE`;
     document.body.classList.toggle('en-editor', seccion === 'editor');
-    const pantallas = { editor: window.PantallaEditor, calendario: window.PantallaCalendario, cante: window.PantallaCante, test: window.PantallaTest, idiomas: window.PantallaIdiomas, temas: window.PantallaTemas };
+    document.body.classList.toggle('en-mesa', seccion === 'mesa');
+    const pantallas = { editor: window.PantallaEditor, mesa: window.PantallaMesa, calendario: window.PantallaCalendario, cante: window.PantallaCante, test: window.PantallaTest, idiomas: window.PantallaIdiomas, temas: window.PantallaTemas };
+    // la Mesa pone una vista nativa encima de la página: al dejarla, que se aparte (mesa.js)
+    if (pantalla && pantalla !== pantallas[seccion] && pantalla.ocultar) pantalla.ocultar();
     if (pantallas[seccion]) {
       pantalla = pantallas[seccion];
       pantalla.mostrar(seccion === 'editor' ? editor : principal, params);

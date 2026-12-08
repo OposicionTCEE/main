@@ -25,11 +25,15 @@
 // contraseñas en la app); la sesión va al llavero del Mac, se renueva sola y git la usa en lo que lanza la app.
 // Desde la 0.6 (clase OndaAudio, main/APP.md §12): la forma de onda de un audio del cante, que la página pide por el puente (op
 // «onda»). Solo lee el audio.
+// Desde la 0.8 (clase MesaMac, main/APP.md §21): la Mesa. El documento lo dibuja PDFKit en una vista nativa puesta encima del hueco
+// que deja la página; la página le dice dónde está y si se ve (op «mesaMarco») y se queda con el teclado. Solo lee los PDF.
 import Cocoa
 import Security
 import WebKit
 import EventKit
 import AVFoundation
+import PDFKit
+import UniformTypeIdentifiers
 
 final class Esquema: NSObject, WKURLSchemeHandler {
     let raiz: URL
@@ -1081,6 +1085,350 @@ final class GitMac {
 }
 
 /// Puente con la página: recibe {op, id, …} y contesta con window.Nativo.respuesta({id, ok, …}) (main/APP.md §13)
+// ---------------------------------------------------------------- Mesa (0.8, main/APP.md §21)
+// El PDF de la Mesa: PDFKit en una vista nativa encima del hueco que deja la página (mesa.js). La página manda dónde está el hueco
+// y si se ve («mesaMarco»); el teclado se queda en la página, que manda aquí las flechas, ⌘C y el zoom. Lo que pasa aquí (la página
+// a la vista, los ficheros soltados encima) se le cuenta con PantallaMesa.evento({tipo, …}). Solo lee: nunca escribe en un PDF.
+
+/// El PDF: no se queda con el teclado (lo tiene la página, que reparte los atajos de toda la app)
+final class PDFMesa: PDFView {
+    override var acceptsFirstResponder: Bool { false }
+}
+
+/// La vista de la Mesa: las miniaturas (si se piden) a la izquierda y el PDF. Sin documento es transparente (se ve la página de
+/// debajo) pero sigue recibiendo los ficheros que se sueltan encima.
+final class VistaMesa: NSView {
+    let pdf = PDFMesa()
+    let miniaturas = PDFThumbnailView()
+    var conMiniaturas = false { didSet { needsLayout = true } }
+    var hayDocumento = false { didSet { needsLayout = true } }
+    var alSoltar: (([URL]) -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        // el gris de --realce de la app (claro #F0F0ED, oscuro #242427): la página del PDF sigue blanca
+        let fondo = NSColor(name: nil) { apariencia in
+            apariencia.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(srgbRed: 0.141, green: 0.141, blue: 0.153, alpha: 1)
+                : NSColor(srgbRed: 0.941, green: 0.941, blue: 0.929, alpha: 1)
+        }
+        pdf.displayMode = .singlePageContinuous
+        pdf.displayDirection = .vertical
+        pdf.displaysPageBreaks = true
+        pdf.autoScales = true
+        pdf.backgroundColor = fondo
+        miniaturas.pdfView = pdf
+        miniaturas.thumbnailSize = NSSize(width: 92, height: 120)
+        miniaturas.maximumNumberOfColumns = 1
+        miniaturas.backgroundColor = fondo
+        addSubview(miniaturas)
+        addSubview(pdf)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
+
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        let ancho: CGFloat = (conMiniaturas && hayDocumento) ? 128 : 0
+        miniaturas.isHidden = ancho == 0
+        pdf.isHidden = !hayDocumento
+        miniaturas.frame = NSRect(x: 0, y: 0, width: ancho, height: bounds.height)
+        pdf.frame = NSRect(x: ancho, y: 0, width: max(0, bounds.width - ancho), height: bounds.height)
+    }
+
+    /// Los ficheros que trae lo que se arrastra (solo ficheros del Mac)
+    static func ficheros(_ info: NSDraggingInfo) -> [URL] {
+        let opciones: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        return (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: opciones) as? [URL]) ?? []
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        VistaMesa.ficheros(sender).isEmpty ? [] : .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let u = VistaMesa.ficheros(sender)
+        guard !u.isEmpty else { return false }
+        alSoltar?(u)
+        return true
+    }
+}
+
+final class MesaMac: NSObject {
+    let vista = VistaMesa(frame: .zero)
+    weak var web: WKWebView?
+    weak var contenedor: NSView?
+    private var docs: [Int: PDFDocument] = [:]
+    private var paginaDe: [Int: Int] = [:]          // la página en la que se dejó cada documento (al cambiar de pestaña)
+    private var activo: Int?
+    private var contador = 0
+    private var hallados: [PDFSelection] = []
+    private var hallado = -1
+    private var monitor: Any?
+
+    override init() {
+        super.init()
+        vista.isHidden = true
+        vista.alSoltar = { [weak self] urls in self?.avisar(["tipo": "soltar", "rutas": urls.map { $0.path }]) }
+        NotificationCenter.default.addObserver(self, selector: #selector(paginaCambiada(_:)),
+                                               name: .PDFViewPageChanged, object: vista.pdf)
+    }
+
+    /// Encima de la página, en la misma vista que la contiene; sigue su tamaño mientras la página no mande otro marco
+    func colocar(en contenedor: NSView, web: WKWebView, ventana: NSWindow) {
+        self.contenedor = contenedor
+        self.web = web
+        vista.autoresizingMask = [.width, .height]
+        contenedor.addSubview(vista, positioned: .above, relativeTo: web)
+        // tras un clic en el PDF, el teclado vuelve a la página (sus atajos, ⌘P, ⌃Tab…, siguen funcionando)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] evento in
+            guard let self = self, let web = self.web, evento.window === ventana, !self.vista.isHidden else { return evento }
+            let punto = self.vista.convert(evento.locationInWindow, from: nil)
+            if self.vista.bounds.contains(punto) {
+                DispatchQueue.main.async { _ = ventana.makeFirstResponder(web) }
+            }
+            return evento
+        }
+    }
+
+    /// La página se ha vuelto a cargar (⌘R): fuera los documentos de antes y la vista, oculta hasta que la Mesa diga dónde va
+    func reiniciar() -> [String: Any] {
+        docs = [:]
+        paginaDe = [:]
+        activo = nil
+        limpiarBusqueda()
+        vista.pdf.document = nil
+        vista.hayDocumento = false
+        vista.isHidden = true
+        return ["ok": true]
+    }
+
+    private func sinDocumento() -> [String: Any] {
+        ["ok": false, "codigo": "sin-documento", "error": "No hay ningún documento a la vista."]
+    }
+
+    /// {x, y, ancho, alto} del hueco en la página (de arriba a la izquierda), visible (hay documento y nada encima),
+    /// activa (la Mesa a la vista y sin nada encima: recibe lo que se suelta) y miniaturas
+    func marco(_ c: [String: Any]) -> [String: Any] {
+        func num(_ k: String) -> CGFloat { CGFloat((c[k] as? NSNumber)?.doubleValue ?? 0) }
+        let activa = (c["activa"] as? Bool) ?? false
+        if let alto = contenedor?.bounds.height {
+            vista.frame = NSRect(x: num("x"), y: alto - num("y") - num("alto"), width: num("ancho"), height: num("alto"))
+        }
+        vista.conMiniaturas = (c["miniaturas"] as? Bool) ?? false
+        vista.hayDocumento = ((c["visible"] as? Bool) ?? false) && vista.pdf.document != nil
+        vista.isHidden = !activa
+        return ["ok": true]
+    }
+
+    /// Abre un PDF: {ruta} (absoluta: elegido o soltado) o {datos} (dentro de la carpeta TCEE). Lo lee fuera del hilo principal
+    /// (si está solo en iCloud, el Mac lo baja primero) y lo pone a la vista. Contesta {doc, ruta, titulo, paginas, indice}.
+    func abrir(_ c: [String: Any], raiz: URL, listo: @escaping ([String: Any]) -> Void) {
+        var url: URL?
+        if let rel = c["datos"] as? String, !rel.isEmpty {
+            let base = raiz.standardizedFileURL.resolvingSymlinksInPath()
+            let u = base.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath()
+            if u.path.hasPrefix(base.path + "/") { url = u }
+        } else if let ruta = c["ruta"] as? String, ruta.hasPrefix("/") {
+            url = URL(fileURLWithPath: ruta).standardizedFileURL
+        }
+        guard let fichero = url, fichero.pathExtension.lowercased() == "pdf" else {
+            listo(["ok": false, "codigo": "ruta", "error": "La Mesa abre PDF, y esto no lo es o no está donde debe."])
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let documento = PDFDocument(url: fichero)
+            DispatchQueue.main.async {
+                guard let documento = documento else {
+                    listo(["ok": false, "codigo": "pdf",
+                           "error": "No he podido abrir «\(fichero.lastPathComponent)»: no existe o no es un PDF válido."])
+                    return
+                }
+                self.contador += 1
+                let n = self.contador
+                self.docs[n] = documento
+                _ = self.mostrar(n)
+                listo(["ok": true, "doc": n, "ruta": fichero.path,
+                       "titulo": fichero.deletingPathExtension().lastPathComponent,
+                       "paginas": documento.pageCount, "indice": MesaMac.indice(documento)])
+            }
+        }
+    }
+
+    /// El índice del PDF (sus marcadores): [{titulo, nivel, pagina}], página desde 1
+    static func indice(_ documento: PDFDocument) -> [[String: Any]] {
+        var lista: [[String: Any]] = []
+        func recorrer(_ nodo: PDFOutline, _ nivel: Int) {
+            for k in 0..<nodo.numberOfChildren {
+                guard lista.count < 3000, let hijo = nodo.child(at: k) else { continue }
+                var e: [String: Any] = ["titulo": hijo.label ?? "", "nivel": nivel]
+                let destino = hijo.destination ?? (hijo.action as? PDFActionGoTo)?.destination
+                if let pagina = destino?.page { e["pagina"] = documento.index(for: pagina) + 1 }
+                lista.append(e)
+                recorrer(hijo, nivel + 1)
+            }
+        }
+        if let raizIndice = documento.outlineRoot { recorrer(raizIndice, 0) }
+        return lista
+    }
+
+    /// Pone a la vista un documento abierto (al cambiar de pestaña), en la página en la que se dejó
+    func mostrar(_ n: Int) -> [String: Any] {
+        guard let documento = docs[n] else {
+            return ["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."]
+        }
+        if let a = activo, let d = docs[a], let p = vista.pdf.currentPage { paginaDe[a] = d.index(for: p) }
+        limpiarBusqueda()
+        activo = n
+        vista.pdf.document = documento
+        if let k = paginaDe[n], let p = documento.page(at: k) { vista.pdf.go(to: p) }
+        vista.hayDocumento = !vista.isHidden
+        let pagina = vista.pdf.currentPage.map { documento.index(for: $0) + 1 } ?? 1
+        return ["ok": true, "pagina": pagina, "paginas": documento.pageCount]
+    }
+
+    func cerrar(_ n: Int) -> [String: Any] {
+        docs[n] = nil
+        paginaDe[n] = nil
+        if activo == n {
+            activo = nil
+            limpiarBusqueda()
+            vista.pdf.document = nil
+            vista.hayDocumento = false
+        }
+        return ["ok": true]
+    }
+
+    func ir(_ c: [String: Any]) -> [String: Any] {
+        guard let documento = vista.pdf.document, documento.pageCount > 0 else { return sinDocumento() }
+        let n = (c["pagina"] as? NSNumber)?.intValue ?? 1
+        if let p = documento.page(at: max(0, min(documento.pageCount - 1, n - 1))) { vista.pdf.go(to: p) }
+        return ["ok": true]
+    }
+
+    /// Busca en todo el documento (sin distinguir mayúsculas ni tildes), resalta lo hallado y va al primero desde la página a la vista
+    func buscar(_ c: [String: Any]) -> [String: Any] {
+        limpiarBusqueda()
+        guard let documento = vista.pdf.document else { return sinDocumento() }
+        let texto = (c["texto"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !texto.isEmpty else { return ["ok": true, "n": 0, "i": -1] }
+        hallados = documento.findString(texto, withOptions: [.caseInsensitive, .diacriticInsensitive])
+        guard !hallados.isEmpty else { return ["ok": true, "n": 0, "i": -1] }
+        for s in hallados { s.color = NSColor.systemYellow.withAlphaComponent(0.5) }
+        vista.pdf.highlightedSelections = hallados
+        let actual = vista.pdf.currentPage.map { documento.index(for: $0) } ?? 0
+        hallado = hallados.firstIndex(where: { s in (s.pages.first.map { documento.index(for: $0) } ?? 0) >= actual }) ?? 0
+        enfocarHallado()
+        return ["ok": true, "n": hallados.count, "i": hallado]
+    }
+
+    func siguienteHallado(_ c: [String: Any]) -> [String: Any] {
+        guard !hallados.isEmpty else { return ["ok": true, "n": 0, "i": -1] }
+        let paso = (c["paso"] as? NSNumber)?.intValue ?? 1
+        hallado = ((hallado + paso) % hallados.count + hallados.count) % hallados.count
+        enfocarHallado()
+        return ["ok": true, "n": hallados.count, "i": hallado]
+    }
+
+    private func enfocarHallado() {
+        guard hallado >= 0, hallado < hallados.count else { return }
+        let s = hallados[hallado]
+        vista.pdf.setCurrentSelection(s, animate: false)
+        vista.pdf.go(to: s)
+    }
+
+    private func limpiarBusqueda() {
+        hallados = []
+        hallado = -1
+        vista.pdf.highlightedSelections = nil
+    }
+
+    /// Moverse con el teclado de la página: líneas, pantallas, páginas, inicio y fin
+    func desplazar(_ c: [String: Any]) -> [String: Any] {
+        let pdf = vista.pdf
+        guard pdf.document != nil else { return sinDocumento() }
+        let como = c["como"] as? String ?? ""
+        switch como {
+        case "paginaSiguiente": pdf.goToNextPage(nil)
+        case "paginaAnterior": pdf.goToPreviousPage(nil)
+        case "inicio": pdf.goToFirstPage(nil)
+        case "fin": pdf.goToLastPage(nil)
+        default:
+            guard let scroll = pdf.documentView?.enclosingScrollView else { break }
+            let clip = scroll.contentView
+            let alto = clip.bounds.height
+            var paso: CGFloat = 0
+            switch como {
+            case "abajo": paso = 60
+            case "arriba": paso = -60
+            case "bajarPantalla": paso = alto - 40
+            case "subirPantalla": paso = -(alto - 40)
+            default: break
+            }
+            guard paso != 0, let documentoVista = scroll.documentView else { break }
+            let maximo = max(0, documentoVista.frame.height - alto)
+            var origen = clip.bounds.origin
+            // en una vista sin voltear, bajar es ir hacia y menores
+            origen.y = documentoVista.isFlipped ? origen.y + paso : origen.y - paso
+            origen.y = min(maximo, max(0, origen.y))
+            clip.scroll(to: origen)
+            scroll.reflectScrolledClipView(clip)
+        }
+        return ["ok": true]
+    }
+
+    func zoom(_ c: [String: Any]) -> [String: Any] {
+        guard vista.pdf.document != nil else { return sinDocumento() }
+        switch c["como"] as? String ?? "" {
+        case "mas": vista.pdf.zoomIn(nil)
+        case "menos": vista.pdf.zoomOut(nil)
+        default: vista.pdf.autoScales = true
+        }
+        return ["ok": true]
+    }
+
+    /// ⌘C con la Mesa a la vista: el texto seleccionado en el PDF, al portapapeles
+    func copiar() -> [String: Any] {
+        let texto = vista.pdf.currentSelection?.string ?? ""
+        if !texto.isEmpty {
+            let tablero = NSPasteboard.general
+            tablero.clearContents()
+            tablero.setString(texto, forType: .string)
+        }
+        return ["ok": true, "n": texto.count]
+    }
+
+    /// El panel de abrir de macOS, solo PDF: contesta {rutas} (vacío si se cancela)
+    func elegir(en ventana: NSWindow?, listo: @escaping ([String: Any]) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [UTType.pdf]
+        panel.message = "Elige uno o varios PDF para abrirlos en la Mesa"
+        let fin: (NSApplication.ModalResponse) -> Void = { respuesta in
+            listo(["ok": true, "rutas": respuesta == .OK ? panel.urls.map { $0.path } : []])
+        }
+        if let v = ventana { panel.beginSheetModal(for: v, completionHandler: fin) } else { fin(panel.runModal()) }
+    }
+
+    @objc private func paginaCambiada(_ aviso: Notification) {
+        guard let n = activo, let documento = vista.pdf.document, let p = vista.pdf.currentPage else { return }
+        avisar(["tipo": "pagina", "doc": n, "pagina": documento.index(for: p) + 1, "paginas": documento.pageCount])
+    }
+
+    func avisar(_ datos: [String: Any]) {
+        guard JSONSerialization.isValidJSONObject(datos),
+              let json = try? JSONSerialization.data(withJSONObject: datos),
+              let texto = String(data: json, encoding: .utf8) else { return }
+        web?.evaluateJavaScript("window.PantallaMesa && window.PantallaMesa.evento(\(texto))", completionHandler: nil)
+    }
+}
+
 final class Puente: NSObject, WKScriptMessageHandler {
     weak var web: WKWebView?
     weak var esquema: Esquema?   // para la carpeta de los audios del cante (op «onda»)
@@ -1088,6 +1436,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
     let git: GitMac
     let cuenta: CuentaGitHub
     let onda = OndaAudio()
+    let mesa = MesaMac()
     private var sincronizando = false
 
     init(raiz: URL) {
@@ -1222,6 +1571,31 @@ final class Puente: NSObject, WKScriptMessageHandler {
             }
             if let menu = NSApp.mainMenu { recorrer(menu) }
             contestar(id, ["ok": true, "hechos": hechos])
+        // la Mesa (0.8, main/APP.md §21): el documento de la Mesa lo lleva MesaMac; «doc» es el número de cada documento abierto
+        case "mesaAbrir":
+            mesa.abrir(cuerpo, raiz: git.raiz) { r in self.contestar(id, r) }
+        case "mesaMostrar":
+            contestar(id, mesa.mostrar((cuerpo["doc"] as? NSNumber)?.intValue ?? 0))
+        case "mesaCerrar":
+            contestar(id, mesa.cerrar((cuerpo["doc"] as? NSNumber)?.intValue ?? 0))
+        case "mesaMarco":
+            contestar(id, mesa.marco(cuerpo))
+        case "mesaIr":
+            contestar(id, mesa.ir(cuerpo))
+        case "mesaBuscar":
+            contestar(id, mesa.buscar(cuerpo))
+        case "mesaSiguiente":
+            contestar(id, mesa.siguienteHallado(cuerpo))
+        case "mesaDesplazar":
+            contestar(id, mesa.desplazar(cuerpo))
+        case "mesaZoom":
+            contestar(id, mesa.zoom(cuerpo))
+        case "mesaCopiar":
+            contestar(id, mesa.copiar())
+        case "mesaReiniciar":
+            contestar(id, mesa.reiniciar())
+        case "mesaElegir":
+            mesa.elegir(en: web?.window) { r in self.contestar(id, r) }
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }
@@ -1273,10 +1647,18 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
                 : NSColor(srgbRed: 0.984, green: 0.984, blue: 0.980, alpha: 1)
         }
         ventana.minSize = NSSize(width: 880, height: 560)
-        ventana.contentView = web
+        // la página llena la ventana; la vista de la Mesa va encima de ella, donde la página diga (0.8)
+        let contenedor = NSView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820))
+        web.frame = contenedor.bounds
+        web.autoresizingMask = [.width, .height]
+        contenedor.addSubview(web)
+        ventana.contentView = contenedor
+        puente.mesa.colocar(en: contenedor, web: web, ventana: ventana)
+        ventana.initialFirstResponder = web   // el teclado, para la página (ya no es ella la vista de la ventana, sino su contenedor)
         if !ventana.setFrameUsingName("TCEE.ventana") { ventana.center() }
         _ = ventana.setFrameAutosaveName("TCEE.ventana")
         ventana.makeKeyAndOrderFront(nil)
+        _ = ventana.makeFirstResponder(web)
 
         NSApp.mainMenu = Delegado.menu()
         if let inicio = URL(string: "tcee://tcee/app/index.html") { web.load(URLRequest(url: inicio)) }

@@ -88,7 +88,7 @@ window.Comandos = (() => {
   const coincide = (id, ev) => { const a = atajo(id); return !!a && clave(a) === clave(deEvento(ev)); };
 
   // ---------------------------------------------------------------- dónde se está
-  const SECCIONES = ['temas', 'editor', 'calendario', 'cante', 'test', 'idiomas', 'relaciones'];
+  const SECCIONES = ['temas', 'editor', 'mesa', 'calendario', 'cante', 'test', 'idiomas', 'relaciones'];
   const seccionVista = () => { const s = location.hash.slice(1).split('?')[0]; return SECCIONES.includes(s) ? s : 'temas'; };
   /** Lo que tapa la pantalla (la ventana de Ajustes, la hoja de atajos, un diálogo de Idiomas…): la de más arriba, o null */
   function capaEncima() {
