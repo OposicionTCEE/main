@@ -6,24 +6,32 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (8/12/2026)
 
-- **Fase F0 (preparar).** App 0.15. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
-  `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift` (sin uso todavía) y `Visor/Medidas.swift`, que ya usa la
-  Mesa para medir el visor de Apple (§9).
+- **Fase F0 (preparar).** App 0.15, probada en el Mac. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y
+  `VistaMesa` en `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift` (sin uso todavía) y `Visor/Medidas.swift`,
+  con el que la Mesa mide el visor de Apple (§9).
 - **Hecho:**
-  - Corpus en el Mac y `scripts/visor/seleccion.py` (23/23 con la regla v0).
+  - Corpus en el Mac (15 PDF; `kof-tablas` desde la sesión de la 0.15) y `scripts/visor/seleccion.py` (23/23 con la regla v0).
   - Coordenadas, comprobadas contra PDFium.
-  - Pruebas al instalar: 842/842 en el Mac con la 0.14.
-  - La 0.15 apunta medidas del visor de Apple en `~/.tcee/mesa.log` (líneas «medida …»).
-- **En curso:** sacar el listón de Apple (§9).
-  1. Instalar la 0.15; las pruebas al instalar son ahora 860.
-  2. Poner el modo de medida (`~/.tcee/medir-visor`).
-  3. El usuario sigue el protocolo de §9.
-  4. Resumir con `scripts/visor/medidas_registro.py`.
-  5. Apartar el modo de medida (renombrar el fichero, porque no se puede borrar) y fijar los presupuestos en §9.
+  - Pruebas al instalar: 842/842 con la 0.14 y 860/860 con la 0.15.
+  - Línea base del visor de Apple (§9), con la sesión del usuario del 8/12/2026 (23:10–23:25, tres vídeos). Modo de medida
+    apartado: `~/.tcee/medir-visor.apagado`.
+- **Hallazgos de esa sesión que cambian el plan** (detalle en §7, §9 y §11):
+  - `libro-degrauwe` es un escaneado. Las páginas 1–214 llevan capa de texto reconocido y las 215–257 no tienen texto. En
+    estas, PDFKit reconoce el texto por dentro con Vision (53 líneas en `fallos.log`), pero tarde y no siempre: con
+    Seleccionar, 22 pulsaciones y ninguna selección; el Resaltador encontró texto en 7 de 33 pulsaciones y en las demás hizo
+    recuadro o nada. PDFium no reconoce texto: sin OCR propio, el visor nuevo no seleccionaría nada ahí.
+  - Tablas: en las del KOF, el contenido va por filas y la regla v0 hace lo mismo que PDFKit (tabla 1: bajar por la mitad
+    izquierda coge también la derecha). Cambiar de motor no arregla las tablas: hace falta una regla geométrica en F3.
+  - Los «tirones» de la 0.15 mezclan las pausas del usuario con los atascos y no sirven para la puerta 2. Faltan dos medidas,
+    iguales para los dos motores: atascos del hilo principal y tiempo en blanco (§9).
 - **Siguiente:** 0.16, PDFium enlazado y dibujando una página en el registro (puerta 0). Antes, el visto bueno del usuario
   para la descarga (§10).
 - **Abierto:**
-  - Alinear la versión de PDFium entre la nube y la app (§10), antes de la 0.16.
+  - Alinear la versión de PDFium entre la nube y la app (§10), al hacer la 0.16.
+  - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
+    mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
+    vía es que el usuario les pase el OCR de Acrobat, que cambia sus PDF.
+  - Medidas de fluidez de la puerta 2, en F2, con el protocolo común.
   - Nivel de accesibilidad con VoiceOver (ninguno, texto por página o como PDFKit), antes de F2.
   - Forma del protocolo común de los dos motores, en F2.
 
@@ -55,9 +63,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2b, pruebas antes de tocar `/Applications` | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado (4 casos) | 0.14 |
 | `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas` | 0.8 |
-| `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida` | 0.15 |
+| `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida`. Apartado como `medir-visor.apagado` (no se puede borrar); para medir otra vez, se le quita `.apagado` | 0.15 |
 | `app/ui/js/mesa.js` | La página de la Mesa: el otro lado del contrato | 0.8 |
-| `~/.tcee/corpus/` (Mac, fuera de git) | 14 PDF, `corpus.json` (id, origen, sha256, páginas…) y `seleccion.json` (casos) | F0 |
+| `~/.tcee/corpus/` (Mac, fuera de git) | 15 PDF, `corpus.json` (id, origen, sha256, páginas…) y `seleccion.json` (casos) | F0 |
 | `~/.tcee/pdfium/<versión>/` (Mac, fuera de git) | Biblioteca, cabeceras y licencias de PDFium | Previsto 0.16 |
 | `TERCEROS.md` | Origen y licencia de lo usado o reutilizado | F0 |
 
@@ -193,6 +201,30 @@ giradas 90° y 270°, dos columnas, la palabra partida con guion y el texto reco
 - Saltos de renglón al copiar.
 - Copiar: el guion de una palabra partida se quita, como en Chrome (sin confirmar).
 
+**Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
+las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
+- **Recuadros sin querer.** El Resaltador hace recuadro cuando `hayTexto` (PDFKit) no encuentra letra. Pulsaciones del
+  Resaltador con letra / sin letra: `kof-tablas` 44/13; `libro-degrauwe` con capa de texto (pp. 1–214) 50/5; sin texto
+  (pp. 215–257) 7/26. En el vídeo «Primero» (tras reabrir la app, 23:21), los resaltados de la conclusión del libro
+  (p. 257) salieron todos en recuadro y cortaban palabras. Lo arreglan «recuadro solo con ⌥» (D10, anexo) y, en las
+  páginas sin texto, el OCR (§1).
+- **Tablas** (`kof-tablas`, regla v0, PDFium 159.0.8149.0, imágenes con `--ver`):
+  - Tabla 1 (p. 3; dos mitades, de facto y de jure): de «Financial» a «Migration» por la mitad izquierda, v0 coge también la
+    derecha, fila a fila, como PDFKit en el vídeo. El contenido está escrito por filas.
+  - Tabla 2 (p. 6, página con /Rotate 90): de la descripción de la fila 3 a las características de la 6, v0 coge enteras
+    las filas de en medio (medida, países, descripción y características): el contenido va celda a celda dentro de cada
+    fila. PDFKit, en recuadro, había dado un rectángulo que cortaba palabras.
+  - Tabla 6 (p. 27): de la etiqueta de la primera fila al último número de la quinta, filas enteras; bien con v0.
+  - Dibujo: los rectángulos de `FPDFText_GetRect` siguen los trozos de texto. No rellenan el hueco entre celdas, salvo dentro
+    de un mismo objeto de texto (etiqueta y peso de la tabla 1). PDFKit pinta una banda seguida de punta a punta de la fila.
+  - Por decidir con el usuario en F3: si arrastrar dentro de una columna coge solo esa columna (regla geométrica con las
+    cajas de las letras) o filas enteras. Hasta entonces, estos arrastres no entran en `seleccion.json`.
+- **Páginas sin texto** (§1). Cuando haya OCR, casos con los resaltados de la conclusión de `libro-degrauwe` (p. 257).
+- **«Selecciones corridas en espacios largos».** Sin aislar en los vídeos: pedir al usuario un ejemplo (documento, página,
+  de dónde a dónde) al empezar F3.
+- **Páginas en blanco al desplazar deprisa.** En 9 de 61 fotogramas (uno cada 3 s) de «Primero» y «Segundo» hay una
+  página en blanco o a medio dibujar. Es dibujo, no selección: se mide con el tiempo en blanco (§9).
+
 **Enlaces:** se siguen los internos y los `http`, `https` y `file` que trae el fichero. No se usa `FPDFLink_LoadWebLinks`,
 que sería otro detector.
 
@@ -205,9 +237,9 @@ que sería otro detector.
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac; detecta un instalador que ignore pruebas fallidas: probado con una mutación) | 4/4 |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
-| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14, 8/12/2026); 860 desde la 0.15 |
-| Resumen de medidas | Nube | `python3 -I scripts/visor/medidas_registro.py <mesa.log copiado> [--desde …]` | Probado con líneas de ejemplo |
-| Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Desde la 0.15 |
+| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026 |
+| Resumen de medidas | Nube | `python3 -I scripts/visor/medidas_registro.py <mesa.log copiado> [--desde …]` | Con la sesión real de la 0.15 (§9) |
+| Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Línea base de Apple, 8/12/2026 (§9) |
 
 Contrato del ejecutable de pruebas:
 - Primera línea: `Pruebas del visor: A de T aciertan (casos de …)`.
@@ -244,7 +276,8 @@ Limitaciones del modo de medida:
 - Si `PDFDocument(url:)` crea alguna página al iniciarse, esa página es `PDFPage` y no se mide. Si no sale la línea
   `primer dibujo`, puede ser por esto.
 
-El fichero lo pone y lo aparta Claude por el puente.
+El fichero lo pone y lo aparta Claude por el puente. Puesto el 8/12/2026 a las 23:08 y apartado a las 23:40, hora de Madrid (la VM del puente da
+las horas de los ficheros en UTC).
 
 **Protocolo con el usuario** (unos 5 minutos; texto para él en `APP.md` §21):
 1. Abrir `libro-degrauwe` (el original de Bibliografía) y esperar a ver la página 1.
@@ -253,15 +286,46 @@ El fichero lo pone y lo aparta Claude por el puente.
 4. Seleccionar arrastrando un párrafo y unas filas de una tabla.
 5. Cerrar y volver a abrir el libro, cinco veces.
 
-**Presupuestos** (se fijan con el resumen de `medidas_registro.py` de esa sesión):
+**Línea base de Apple** (0.15; sesión del 8/12/2026, 23:10–23:25; MacBook Air con Apple silicon, macOS 26.5.2;
+`medidas_registro.py --desde "2026-12-08 23:10"`). El usuario siguió el protocolo con `libro-degrauwe` (cinco aperturas,
+una tras reabrir la app a las 23:20) y además usó el artículo del KOF (`kof-tablas`, dos aperturas) y resaltó mucho.
+
+| Medida | Apple (0.15) | Nota |
+| --- | --- | --- |
+| Abrir `libro-degrauwe`: primera vista | 165–354 ms, mediana 316 ms | `preparar` (código de la Mesa, recorre las 257 páginas) se lleva 150–318 ms; `cargar`, 6–17 ms |
+| Abrir `libro-degrauwe`: primer dibujo | 208–593 ms, mediana 541 ms | |
+| Abrir `kof-tablas` | Primera vista 53 y 265 ms; primer dibujo 311 y 578 ms | La segunda vez, `cargar` 135 ms, con 1 GB en uso |
+| Desplazar | 116 rachas, 229,6 s, 12 218 cambios; 342 «tirones», peor hueco 617,7 ms | No vale: ver abajo |
+| Dibujar (PDFKit, por llamada a `draw`) | Mediana de los p50 2,7 ms; peor p95 121,8 ms; peor 214,2 ms (10 819 dibujos) | Mosaicos en segundo plano: uno lento no para el desplazamiento, deja un hueco en blanco |
+| Seleccionar (63 arrastres) | Visor: mediana de los p50 16,8 ms, peor 33,5 ms. Espera del evento: 10,6 ms y 88,8 ms | Solo donde PDFKit ve texto |
+| Memoria 1 s después de cerrar | 112 → 78 → 230 → 691 → 1009 → 621 → 1153 → 1128 MB | Empezó en 29 MB (61 MB tras reabrir); al final, 1128 MB sin nada abierto |
+
+**Lo que no vale de la 0.15.** Un «tirón» es un hueco de más de 50 ms entre dos cambios de la parte visible dentro de una
+racha, y la racha solo se cierra tras 600 ms quietos. Entre dos gestos del trackpad hay huecos así sin que nada se atasque: en
+la racha del peor hueco (617,7 ms), los dibujos de PDFKit tuvieron p95 9,8 ms y peor 14,7 ms. Las líneas «desplazar» sirven
+para contar rachas, páginas y dibujos, no atascos.
+
+**Medidas que faltan para la puerta 2**, iguales para los dos motores (se hacen en F2, con el protocolo común):
+- Atascos del hilo principal: un temporizador cada 8 ms en el bucle principal mientras dura la racha; cuenta los retrasos
+  de más de un fotograma (16,7 ms; la pantalla del Air va a 60 Hz) y el peor.
+- Tiempo en blanco: lo que una parte visible de una página tarda en estar dibujada a la escala de la vista. En el visor
+  propio se apunta al acabar cada mosaico. En el de Apple no hay de dónde sacarlo; la alternativa común es contar
+  fotogramas con página en blanco en un vídeo de pantalla con el mismo protocolo [Probable].
+
+**Presupuestos del visor propio** (puerta 2):
 
 | Medida | Apple (0.15) | Visor propio |
 | --- | --- | --- |
-| Abrir: primera vista y primer dibujo, `libro-degrauwe` | Por medir | Igual o menos |
-| Desplazar: tirones y peor hueco por racha | Por medir | Igual o menos |
-| Dibujar: p50 y p95 por dibujo | Por medir | Por fijar |
-| Memoria: tras 5 cierres | Por medir | No crece |
-| Seleccionar: visor p50 y peor | Por medir | Por fijar |
+| Abrir `libro-degrauwe`: primera vista | Mediana 316 ms | ≤ 316 ms |
+| Abrir `libro-degrauwe`: primer dibujo | Mediana 541 ms | ≤ 541 ms |
+| Desplazar: atascos del hilo principal | Sin medir | Por fijar en F2, con la misma medida en los dos |
+| Desplazar: tiempo en blanco | Sin medir. En los vídeos, página en blanco o a medio dibujar en 9 de 61 fotogramas | Menos que Apple, con la misma medida |
+| Dibujar | Por mosaico: p50 2,7 ms, p95 hasta 121,8 ms | No se compara directamente (otro troceado); cuenta el tiempo en blanco |
+| Memoria 1 s tras cerrar todo | 1128 MB sin nada abierto | Vuelve cerca de la de antes de abrir (margen por fijar en F2) |
+| Seleccionar: visor | Mediana de los p50 16,8 ms; peor 33,5 ms | ≤ 16,8 ms; peor ≤ 33,5 ms |
+
+[Probable] Parte del coste de Apple con `libro-degrauwe` es el análisis con Vision de las páginas 215–257 (§11). Si el visor
+propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo al comparar.
 
 ## 10. PDFium: versión y actualización
 
@@ -328,18 +392,32 @@ El fichero lo pone y lo aparta Claude por el puente.
     («036-0012-614586», en el título); el filtro de enlaces lo paró. Esos enlaces no aparecen en `page.annotations`: la
     revisión de cada página da «enlaces añadidos=0».
   - Al seleccionar dentro de una celda de tabla aparece un marco azul redondeado alrededor de la celda que la Mesa no
-    dibuja [Probable: lo pone macOS] (vídeo del 8/12/2026, 22:50).
-  - Analiza cada página con Vision, con fugas en iPadOS 26.
+    dibuja [Probable: lo pone macOS] (vídeo del 8/12/2026, 22:50). En la tabla 1 del KOF rodeó un bloque de filas.
+  - Analiza con Vision las páginas sin texto: una línea por página en `fallos.log`, «addTextFromVisionDocument:
+    numWordQuads = N, elapsedTime = T secs» (53 en la sesión de la 0.15, al pasar por las pp. 215–257 de
+    `libro-degrauwe`). Ese texto llega tarde y no siempre a `characterIndex(at:)` y `selection(for:)`: `hayTexto` lo
+    encontró en 7 de 33 pulsaciones del Resaltador, todas entre las 23:15:54 y las 23:16:21, justo después de que Vision
+    analizara esas páginas, y en ninguna tras reabrir la app; las otras 26 dieron recuadro (11) o nada (15). Con Seleccionar,
+    22 pulsaciones y ninguna línea «seleccionado». En iPadOS 26, con fugas de memoria.
+  - Tras cerrar documentos, `fallos.log` dice «Drawing a PDFPage when its PDFDocument is nil is unsupported.»: PDFKit aún
+    dibuja mosaicos de un documento ya soltado [Probable]. No se vio ningún efecto.
+  - La memoria no vuelve al cerrar: 1128 MB sin nada abierto al final de la sesión de la 0.15 (empezó en 29 MB). Si es
+    PDFKit, Vision o la Mesa no se puede separar desde el registro; con el visor propio se sabrá.
 - **Corpus:**
   - `factura-obramat` es «Factura pedido 3036247691.pdf» y `factura-leroy`, «factura_067-0011-183588.pdf»: las dos son del
     mismo sistema de facturas («ddgb»).
   - `ceco-31-ocr-anotado` es un escaneado de Acrobat Paper Capture con resaltados y tinta de Acrobat.
   - `girado-w2594` alterna 90° y 270°.
+  - `libro-degrauwe` es un escaneado de CamScanner unido en Acrobat (autor «CamScanner», título «DE GRAWE - PRIMERA
+    PARTE»): cada página es una imagen; las 1–214 llevan además texto reconocido y las 215–257, nada.
+  - `kof-tablas` (artículo de Springer, 32 pp.): la tabla 2 está en una página con /Rotate 90 (p. 6); la tabla 7 (pp. 28–29)
+    tiene el texto girado por su matriz, sin /Rotate.
 
 ## 12. Registro
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 8/12/2026 | 0.15 | Medidas del visor de Apple en `mesa.log` (`Visor/Medidas.swift`, ganchos en `MesaMac`, `PaginaMedida` en modo de medida); `scripts/visor/medidas_registro.py` | Nube: sintaxis, instalador simulado 4/4, resumen con líneas de ejemplo. Mac: pendiente |
+| 8/12/2026 | — (F0) | Línea base de Apple (§9) y hallazgos de la sesión de la 0.15 (§1, §7, §11). Corpus: `kof-tablas` (15 PDF). Modo de medida apartado | Regla v0 con las tablas 1, 2 y 6 del KOF (fuera de `seleccion.json` hasta decidir qué se espera); 23/23 sin cambios |
+| 8/12/2026 | 0.15 | Medidas del visor de Apple en `mesa.log` (`Visor/Medidas.swift`, ganchos en `MesaMac`, `PaginaMedida` en modo de medida); `scripts/visor/medidas_registro.py` | Nube: sintaxis, instalador simulado 4/4, resumen con líneas de ejemplo. Mac: 860/860; la sesión de medida salió entera |
 | 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: 842/842; la Mesa, como en la 0.13 |
 | 8/12/2026 | — (F0) | `VISOR.md`, `TERCEROS.md`, corpus de 14 PDF y `seleccion.py` | 23/23, regla v0, PDFium 159.0.8149.0 |

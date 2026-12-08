@@ -1316,3 +1316,9 @@ después.
   en Bibliografía TCEE › Economía Internacional): abrirlo y esperar a ver la primera página; bajar con el trackpad hasta el
   final y volver arriba; ⌘+ dos veces, bajar unas páginas y ⌘0; seleccionar arrastrando un párrafo y unas filas de una tabla;
   cerrar la pestaña y volver a abrirlo cinco veces. Avisar a Claude al acabar: él lee el registro y aparta el modo de medida.
+  Probada por el usuario (8/12/2026, 23:31): «Pruebas del visor: 860 de 860 aciertan»; siguió el protocolo con el libro de
+  De Grauwe y con el artículo del KOF (tres vídeos) y no notó diferencias, como se esperaba: siguen los recuadros, las
+  tablas y las «selecciones corridas en espacios largos». Lo que dicen el registro y los vídeos (`VISOR.md` §1, §7 y §9): el
+  libro es un escaneado y sus páginas 215 a 257 no tienen texto: Apple lo reconoce por dentro, tarde y no siempre, así que
+  ahí la Mesa casi nunca selecciona y el Resaltador hace recuadro (26 de 33 veces); en las tablas, el texto va por filas,
+  también para PDFium; la memoria se queda en 1,1 GB después de cerrarlo todo. Claude apartó el modo de medida y añadió el artículo del KOF al corpus de pruebas.

@@ -353,6 +353,12 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   «medida»: abrir, desplazar, seleccionar, cerrar; con `~/.tcee/medir-visor`, el tiempo de cada dibujo de PDFKit), que
   resume `scripts/visor/medidas_registro.py` (`VISOR.md` §9). Que el usuario instale la 0.15 (860 pruebas) y siga el
   protocolo de «Por comprobar (0.15)» de `APP.md` §21; con eso se fijan los presupuestos. Después, la 0.16 (PDFium).
+  Probada por el usuario (8/12/2026, 23:31): 860 de 860 y la sesión de medida (línea base de Apple y presupuestos en
+  `VISOR.md` §9). Hallazgos que cambian el plan: el libro de referencia (De Grauwe) es un escaneado y sus páginas
+  215–257 no tienen texto; ahí la Mesa casi nunca selecciona (PDFKit las reconoce con Vision, tarde y no siempre), así
+  que el visor propio tendrá que reconocer ese texto (cómo, sin decidir: Vision u OCR de Acrobat; antes de F3). En las
+  tablas, el texto va por filas también para PDFium: hace falta una regla geométrica en F3. Los «tirones» de la 0.15
+  no miden atascos: faltan dos medidas, en F2. Sigue la 0.16 (PDFium, puerta 0), con el visto bueno de la descarga.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
