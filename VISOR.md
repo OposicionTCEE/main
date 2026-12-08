@@ -273,7 +273,8 @@ Se miden con PDFKit en el Mac del usuario y con el corpus, añadiendo líneas al
      - `git update-ref refs/heads/main <nuevo> <viejo>`;
      - `git reset -q` (mixto: el árbol de trabajo no se toca).
   4. `device_commit_files` de los ficheros del commit, con `expectedMtimeMs` si ya existían (sacado de
-     `device_stage_files`).
+     `device_stage_files`). Escribe sin el bit de ejecución: a un fichero que en git es 100755 (`scripts/instalar_app.sh`)
+     hay que darle `chmod 755` en el Mac, o git lo ve cambiado (pasó en la 0.14).
   5. Si `CONTEXTO.md` tiene cambios sin guardar de otra sesión, un parche por anclas, idempotente, en vez de copiarlo.
   6. `git status` solo debe mostrar los cambios de la otra sesión.
 - **PDFium:**
