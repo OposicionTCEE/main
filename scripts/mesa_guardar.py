@@ -20,7 +20,7 @@ Uso: python mesa_guardar.py <encargo.json>
     · texto: un cuadro de texto sin fondo ni borde, en Helvetica de «tamano» puntos («texto» es lo que dice; su primera línea da
       el sitio y el ancho; si el texto no cabe, el cuadro crece hacia abajo);
     · nota: una nota nueva (el icono de comentario, con su esquina de arriba a la izquierda donde diga su primera línea); si ya
-      estaba en el PDF, como «otra»;
+      estaba en el PDF, cambia su comentario y, si se ha movido (0.11), su sitio (su primera línea es su recuadro);
     · otra (anotaciones de otros programas): solo cambia su comentario. («encargo», de la 0.9, vale como mensaje.)
   Una marca que ya estaba en el PDF se reconoce por su /NM o, si no lo tiene, por el id que le da la Mesa al leerla:
   «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>» (su /Rect, con un decimal; se admite 1 punto de diferencia).
@@ -176,6 +176,12 @@ class Pdf:
                 a = pagina.load_annot(xref)
                 if a is not None:
                     a.set_info(content=comentario)
+                    if tipo == "nota":
+                        # una nota arrastrada en la Mesa (0.11): a su sitio nuevo, en la misma página
+                        lineas = [l for l in (marca.get("lineas") or []) if int(numero(l.get("pagina")) or 0) - 1 == pno]
+                        z = self.zona(pagina, lineas[0]) if lineas else None
+                        if z is not None and z.width > 1 and z.height > 1:
+                            a.set_rect(z)
                     a.update()
                     hechas += 1
             return hechas

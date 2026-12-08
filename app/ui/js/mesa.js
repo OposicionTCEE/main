@@ -5,11 +5,12 @@
 //   Fase 2 (0.9–0.10): marcas. La paleta, como la de Acrobat y movible por su asa: Seleccionar, Comentario, Resaltador (con sus
 //   tres colores y Resaltar, Subrayar o Tachar), Texto (se escribe en la página), Recortar y Agente (un mensaje a la bandeja de los
 //   agentes, bandeja.js: no se ejecuta nada). El menú que sale al seleccionar texto, al arrastrar con ⌥ o al pulsar una marca tiene
-//   el mismo aspecto. Las tres rayas de la cabecera llevan lo de la izquierda del documento: índice, miniaturas, marcas y mensajes.
+//   el mismo aspecto. Las tres rayas abren y cierran el panel lateral de cada documento (0.11), con sus vistas siempre a la vista
+//   arriba: Índice (si el PDF lo trae), Miniaturas, Marcas y Mensajes; las miniaturas las pone la envoltura justo en él.
 //   Las marcas son anotaciones normales del PDF, como en Acrobat: al abrir un PDF salen también las que ya tenía (de Acrobat o de
 //   Vista Previa). Se guardan en el mismo PDF con ⌘S, añadiendo al final del fichero (scripts/mesa_guardar.py); de prueba, ⌘S aún
 //   no escribe (GUARDA_EN_PDF).
-// Solo recuerda, en este Mac, qué documentos tenías abiertos, el panel de la izquierda, el color y el modo del resaltador, el tamaño
+// Solo recuerda, en este Mac, qué documentos tenías abiertos, el panel lateral (abierto o no y su vista), el color y el modo del resaltador, el tamaño
 // de la letra del texto y los últimos temas de los mensajes. Ojo: «id» lo usa el puente para casar pregunta y respuesta (nativo.js);
 // cada documento va como «doc», cada marca como «marca».
 // El PDF lo dibuja la envoltura (PDFKit, clase MesaMac de main/app/mac/TCEE.swift) en una vista nativa puesta encima del hueco que
@@ -36,14 +37,18 @@ window.PantallaMesa = (() => {
   let docs = [];            // pestañas: documentos {id, ruta, titulo, paginas, pagina, indice, marcas, sucias, borradas, cambios} o vacías {id, vacia}
   let activo = null;        // id de la pestaña a la vista
   let vacias = 0;           // las pestañas vacías llevan ids negativos (los documentos, el número que les da la envoltura)
-  let panel = null;         // 'indice' | 'miniaturas' | 'marcas' | null: lo que va a la izquierda del documento
+  // el panel lateral es de cada documento (d.lado = {abierto, vista}): vista 'indice' | 'miniaturas' | 'marcas' | 'mensajes' (0.11)
   let leidos = false;       // preferencias y documentos de la última vez, ya leídos
   let abriendo = 0;         // documentos que se están abriendo (los de iCloud pueden tardar en bajar)
   let aviso = '';           // el texto de la línea de estado
   const busca = { texto: '', n: 0, i: -1, reloj: null };
   let ultimoMarco = '';
   let pendiente = 0;        // requestAnimationFrame del marco
+  let pulsadaUltima = null; // el último clic en una marca (dónde se ve y el zoom: para escribir en un cuadro de texto desde su menú)
+  let debajoPuesto = false; // la página ya está transparente (body.mesa-debajo) para que la vista nativa pase por debajo
+  let pintadaDebajo = null; // promesa: la página ya se ha pintado transparente
   let observadores = [];
+  let vistaPintada = '';    // documento y vista del panel lateral de la última vez que se pintó (para conservar su desplazamiento)
 
   const pestana = () => docs.find((d) => d.id === activo) || null;
   /** El documento a la vista (null si la pestaña está vacía o no hay ninguna) */
@@ -60,7 +65,7 @@ window.PantallaMesa = (() => {
   /** ¿Hay algo de la página encima de la Mesa (Ajustes, la hoja de atajos, un diálogo, el carrusel de ⌃Tab)? Entonces la vista
    *  nativa pasa por debajo de la página, que deja el hueco transparente: el documento se sigue viendo detrás (0.8.1) */
   function tapada() {
-    if (editorTexto || menuPaneles) return true;
+    if (editorTexto) return true;
     if (window.App && window.App.carruselAbierto && window.App.carruselAbierto()) return true;
     return !!(window.Comandos && window.Comandos.capaEncima && window.Comandos.capaEncima());
   }
@@ -72,15 +77,39 @@ window.PantallaMesa = (() => {
     const r = h ? h.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
     const activa = !!raiz && raiz.isConnected;
     const debajo = activa && tapada();
-    document.body.classList.toggle('mesa-debajo', debajo);
+    // las miniaturas, en el panel lateral (si está abierto y las enseña): la envoltura las pone justo ahí (sin su raya derecha)
+    const v = vistaActual();
+    const l = v === 'miniaturas' && raiz ? raiz.querySelector('.mesa-lado') : null;
+    const rl = l ? l.getBoundingClientRect() : null;
     const datos = {
       x: Math.round(r.left), y: Math.round(r.top), ancho: Math.round(r.width), alto: Math.round(r.height),
-      visible: activa && !!doc() && r.width > 0 && r.height > 0, activa, debajo, miniaturas: panel === 'miniaturas',
+      visible: activa && !!doc() && r.width > 0 && r.height > 0, activa, debajo,
+      lado: rl && rl.width > 2 ? { x: Math.round(rl.left), y: Math.round(rl.top), ancho: Math.round(rl.width) - 1, alto: Math.round(rl.height) } : null,
     };
     const clave = JSON.stringify(datos);
     if (clave === ultimoMarco) return;
     ultimoMarco = clave;
-    pedir('mesaMarco', datos);
+    // Al pasar por debajo, primero la página se pinta transparente y solo después la vista nativa baja; al volver, al revés. Si
+    // no, durante un fotograma la página aún opaca tapa el documento: el parpadeo que el usuario veía al abrir cada ventanita
+    // («¿por qué se recarga el PDF?», vídeo del 8/12/2026)
+    if (debajo && !debajoPuesto) {
+      document.body.classList.add('mesa-debajo');
+      debajoPuesto = true;
+      pintadaDebajo = new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+    }
+    if (debajo && pintadaDebajo) {
+      const esta = pintadaDebajo;
+      esta.then(() => {
+        if (pintadaDebajo === esta) pintadaDebajo = null;
+        if (ultimoMarco === clave) pedir('mesaMarco', datos);
+      });
+    } else if (!debajo && debajoPuesto) {
+      debajoPuesto = false;
+      pintadaDebajo = null;
+      pedir('mesaMarco', datos).then(() => { if (!debajoPuesto) document.body.classList.remove('mesa-debajo'); });
+    } else {
+      pedir('mesaMarco', datos);
+    }
     if (dialogo) colocarDialogo();
   }
   const programarMarco = () => { if (!pendiente) pendiente = requestAnimationFrame(marco); };
@@ -88,9 +117,11 @@ window.PantallaMesa = (() => {
   function vigilar() {
     dejarDeVigilar();
     const h = raiz.querySelector('.mesa-hueco');
+    const l = raiz.querySelector('.mesa-lado');
     if (window.ResizeObserver && h) {
       const ro = new ResizeObserver(programarMarco);
       ro.observe(h);
+      if (l) ro.observe(l);   // el panel lateral, mientras se abre o se cierra: las miniaturas lo siguen
       observadores.push(() => ro.disconnect());
     }
     // lo que se abre encima (Ajustes, la hoja de atajos, diálogos): la vista nativa se aparta mientras tanto
@@ -121,6 +152,7 @@ window.PantallaMesa = (() => {
     const t = temaDe(donde.datos);
     const d = { id: r.doc, ruta: r.ruta, datos: donde.datos || null, titulo: t ? `Tema ${t}` : r.titulo, nombre: r.titulo, paginas: r.paginas, pagina: 1,
       indice: r.indice || [], marcas: (r.marcas || []).map(deLaEnvoltura), sucias: new Set(), borradas: new Set(), cambios: false };
+    d.lado = ladoInicial(d);
     // con una pestaña vacía a la vista, el documento va en ella; si no, en otra nueva
     const k = docs.findIndex((x) => x.id === activo && x.vacia);
     if (k >= 0) docs.splice(k, 1, d); else docs.push(d);
@@ -137,7 +169,6 @@ window.PantallaMesa = (() => {
   async function mostrarDoc(id) {
     if (id === activo) return;
     if (editorTexto) await terminarTexto();
-    cerrarPaneles();
     const t = docs.find((x) => x.id === id);
     if (!t) return;
     const r = await pedir('mesaMostrar', { doc: t.vacia ? 0 : id });   // 0: nada (pestaña vacía)
@@ -192,12 +223,10 @@ window.PantallaMesa = (() => {
     for (const ruta of r.rutas) await abrir({ ruta });
   }
 
-  /** La primera vez: el panel de la izquierda, el color y el modo del resaltador y los documentos que tenías abiertos */
+  /** La primera vez: el color y el modo del resaltador y los documentos que tenías abiertos */
   async function leer() {
     if (leidos) return;
     leidos = true;
-    panel = guardado().leer('mesaPanel', 'indice');
-    if (!PANELES.some(([p]) => p === panel)) panel = null;
     const c = guardado().leer('mesaColor', 'amarillo');
     colorPincel = PINCEL.includes(c) ? c : 'amarillo';
     const md = guardado().leer('mesaModo', 'resaltar');
@@ -216,7 +245,7 @@ window.PantallaMesa = (() => {
     const d = doc();
     if (!d) return;
     const p = Math.max(1, Math.min(d.paginas, Math.round(Number(pagina) || 1)));
-    await pedir('mesaIr', zona ? { pagina: p, x: zona.x, y: zona.y, ancho: zona.ancho, alto: zona.alto } : { pagina: p });
+    return pedir('mesaIr', zona ? { pagina: p, x: zona.x, y: zona.y, ancho: zona.ancho, alto: zona.alto } : { pagina: p });
   }
 
   /** La entrada del índice en la que cae la página a la vista (la última que empieza antes o en ella) */
@@ -254,10 +283,51 @@ window.PantallaMesa = (() => {
     if (i) { i.focus(); i.select(); }
   }
 
-  function cambiarPanel(p) {
-    panel = panel === p ? null : p;
-    guardado().poner('mesaPanel', panel);
+  // ---------------------------------------------------------------- el panel lateral (0.11): de cada documento, con sus vistas fijas
+  const VISTAS = { indice: 'Índice', miniaturas: 'Miniaturas', marcas: 'Marcas', mensajes: 'Mensajes' };
+  /** Las vistas que tiene el documento: el Índice, solo si el PDF lo trae */
+  const vistasDe = (d) => Object.keys(VISTAS).filter((v) => v !== 'indice' || (d.indice && d.indice.length));
+  /** Cómo empieza el panel de un documento: como se dejó el último (abierto o no, y en qué vista que tenga) */
+  function ladoInicial(d) {
+    const g = guardado().leer('mesaLado', { abierto: false, vista: 'indice' }) || {};
+    const vs = vistasDe(d);
+    return { abierto: !!g.abierto, vista: vs.includes(g.vista) ? g.vista : vs[0] };
+  }
+  const ladoDe = (d) => { if (!d.lado) d.lado = ladoInicial(d); return d.lado; };
+  /** Lo que enseña ahora el panel lateral del documento a la vista (null si está cerrado o no hay documento) */
+  const vistaActual = () => { const d = doc(); return d && ladoDe(d).abierto ? ladoDe(d).vista : null; };
+
+  /** Las tres rayas: abre o cierra el panel lateral, deslizándose (sin repintar la Mesa, para que se vea la transición) */
+  function alternarLado(abrir) {
+    const d = doc();
+    if (!d) return;
+    const L = ladoDe(d);
+    L.abierto = abrir === undefined ? !L.abierto : !!abrir;
+    guardado().poner('mesaLado', { abierto: L.abierto, vista: L.vista });
+    const sec = raiz && raiz.querySelector('.mesa');
+    if (!sec) { pintar(); return; }
+    sec.classList.toggle('con-lado', L.abierto);
+    const b = raiz.querySelector('[data-mesa="lado"]');
+    if (b) b.setAttribute('aria-pressed', String(L.abierto));
+    const lado = raiz.querySelector('.mesa-lado');
+    if (lado) { lado.inert = !L.abierto; lado.setAttribute('aria-hidden', String(!L.abierto)); }
+    for (const t of raiz.querySelectorAll('.mesa-lado-pestana')) t.tabIndex = L.abierto && t.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    const tabs = raiz.querySelector('.mesa-lado-pestanas');
+    if (tabs) tabs.inert = !L.abierto;
+    programarMarco();
+  }
+
+  /** Una vista del panel: la enseña (abriéndolo si estaba cerrado); la que ya se ve, con el panel abierto, lo cierra (las órdenes) */
+  function elegirVista(v, { cerrarSiYa = false } = {}) {
+    const d = doc();
+    if (!d || !vistasDe(d).includes(v)) return;
+    const L = ladoDe(d);
+    if (cerrarSiYa && L.abierto && L.vista === v) { alternarLado(false); return; }
+    const abrir = !L.abierto;
+    L.vista = v;
+    guardado().poner('mesaLado', { abierto: L.abierto || abrir, vista: v });
     pintar();
+    if (abrir) requestAnimationFrame(() => alternarLado(true));   // se pinta cerrado y se abre deslizándose
   }
 
   function decir(t) {
@@ -305,7 +375,6 @@ window.PantallaMesa = (() => {
   let dialogo = null;       // la ventanita abierta: {modo, d, m, nueva, vinculos, el}
   let temasTodos = null;    // el temario, para vincular un mensaje a sus temas
   let editorTexto = null;   // el cuadro de texto que se está escribiendo en la página: {d, m, lugar, escala, tamano, ancho, el}
-  let menuPaneles = null;   // el menú de las tres rayas, abierto
 
   const nuevoId = () => `tcee-${Date.now().toString(36)}-${(++cuenta).toString(36)}`;
   const esHex = (c) => /^#[0-9A-F]{6}$/i.test(c || '');
@@ -356,9 +425,10 @@ window.PantallaMesa = (() => {
 
   /** La envoltura dibuja (o rehace) la marca en el documento abierto; en un cuadro de texto, contesta el sitio que ocupa */
   async function dibujar(d, m) {
+    const v = (m.version = (m.version || 0) + 1);   // si entretanto se mueve, manda el sitio nuevo, no esta respuesta
     const r = await pedir('mesaMarcar', { doc: d.id, marca: { id: m.id, tipo: m.tipo, color: hexDe(m), lineas: m.lineas, comentario: contenido(m),
       texto: m.tipo === 'texto' ? m.texto : '', tamano: m.tamano || 0 } });
-    if (r && Array.isArray(r.lineas) && r.lineas.length) m.lineas = r.lineas;
+    if (r && Array.isArray(r.lineas) && r.lineas.length && m.version === v) m.lineas = r.lineas;
     return !!r;
   }
   function cambiada(d, m) { d.sucias.add(m.id); d.cambios = true; }
@@ -385,6 +455,7 @@ window.PantallaMesa = (() => {
     // en una marca, el resaltador solo despliega sus colores y modos: cambian los de la marca
     if (MODO[m.tipo]) xs.push(B('resaltador', { modo: MODO[m.tipo], color: PINCEL.includes(m.color) ? m.color : colorPincel, menu: true }), B('comentario'));
     else if (m.tipo === 'mensaje') xs.push(B('agente'));
+    else if (m.tipo === 'texto') xs.push(B('editar'));   // su texto es lo que dice: escribir en él (0.11)
     else xs.push(B('comentario'));
     const mas = [];
     if (DE_LINEAS.includes(m.tipo)) { if (limpio(m.texto)) mas.push(B('copiar')); mas.push(B('recortar')); }
@@ -494,23 +565,41 @@ window.PantallaMesa = (() => {
       case 'copiar': copiarConCita(d, m || s); return;
       case 'recortar': recortar(d, m || s); return;
       case 'borrar': if (m) borrar(d, m); return;
+      case 'editar': if (m) abrirMarca(d, m); return;
       default:
     }
   }
 
-  /** Una marca pulsada: un cuadro de texto se escribe encima; una nota abre su comentario; las demás, su menú */
+  /** Abrir una nota o un cuadro de texto (doble clic, ↩ o Editar en su menú): escribir en el cuadro o la ventanita de la nota */
+  function abrirMarca(d, m) {
+    cerrarMenu();
+    if (m.tipo === 'texto') escribirEncima(d, m, pulsadaUltima && pulsadaUltima.marca === m.id ? pulsadaUltima : {});
+    else abrirDialogo(m.tipo === 'mensaje' ? 'mensaje' : 'comentario', d, m);
+  }
+
+  /** Una marca pulsada: su menú. Un cuadro de texto o una nota, como en una pizarra (0.11): un clic los elige (su contorno y su
+   *  menú; se arrastran) y el doble clic escribe en el cuadro o abre la nota (con la herramienta Comentario, también un clic) */
   function pulsada(e) {
     const d = doc();
     const m = d && e.doc === d.id && d.marcas.find((x) => x.id === e.marca);
     if (!m) return;
     seleccion = null;
     elegida = m.id;
-    if (m.tipo === 'texto') { cerrarMenu(); escribirEncima(d, m, e); return; }
-    if (m.tipo === 'nota' || (herramienta === 'comentario' && m.tipo !== 'mensaje')) { cerrarMenu(); abrirDialogo('comentario', d, m); return; }
+    pulsadaUltima = e;
+    if ((m.tipo === 'texto' || m.tipo === 'nota') && (e.doble || (m.tipo === 'nota' && herramienta === 'comentario'))) { abrirMarca(d, m); return; }
+    if (m.tipo === 'texto' || m.tipo === 'nota') {
+      decir(m.tipo === 'texto'
+        ? 'Cuadro de texto: arrástralo para moverlo, tira de su borde derecho para ensancharlo y haz doble clic (o ↩) para escribir.'
+        : m.comentario ? `Nota: ${corta(m.comentario, 160)}` : 'Nota vacía: doble clic (o ↩) para escribirla; arrástrala para moverla.');
+      abrirMenu(botonesDeMarca(m), anclaDe(m.lineas));
+      if (vistaActual() === 'marcas') pintar();
+      return;
+    }
+    if (herramienta === 'comentario' && m.tipo !== 'mensaje') { cerrarMenu(); abrirDialogo('comentario', d, m); return; }
     if (m.tipo === 'mensaje' && herramienta === 'agente') { cerrarMenu(); abrirDialogo('mensaje', d, m); return; }
     if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : 'Comentario'}: ${corta(m.comentario, 160)}`);
     abrirMenu(botonesDeMarca(m), anclaDe(m.lineas));
-    if (panel === 'marcas') pintar();
+    if (vistaActual() === 'marcas') pintar();
   }
 
   /** Un clic con la herramienta Comentario fuera del texto: una nota, con su ventanita para escribirla */
@@ -1007,52 +1096,6 @@ window.PantallaMesa = (() => {
     });
   }
 
-  // ---------------------------------------------------------------- el menú de las tres rayas: lo que va a la izquierda del documento
-  const PANELES = [['indice', 'Índice'], ['miniaturas', 'Miniaturas'], ['marcas', 'Marcas'], ['mensajes', 'Mensajes para agentes']];
-  function abrirPaneles() {
-    cerrarPaneles();
-    const b = raiz && raiz.querySelector('[data-mesa="paneles"]');
-    const d = doc();
-    if (!b || !d) return;
-    const el = document.createElement('div');
-    el.className = 'mesa-paneles-menu';
-    el.setAttribute('role', 'menu');
-    el.setAttribute('aria-label', 'Lo que va a la izquierda del documento');
-    const n = { marcas: d.marcas.length, mensajes: window.Bandeja ? window.Bandeja.pendientes() : 0 };
-    el.innerHTML = PANELES.map(([p, t]) => `<button type="button" role="menuitemradio" aria-checked="${panel === p}" data-panel="${p}">
-        <span class="mesa-paneles-marca" aria-hidden="true">${panel === p ? '✓' : ''}</span><span>${t}</span>${n[p] ? `<span class="mesa-num">${n[p]}</span>` : ''}</button>`).join('');
-    document.body.appendChild(el);
-    const r = b.getBoundingClientRect();
-    el.style.left = `${Math.round(r.left)}px`;
-    el.style.top = `${Math.round(r.bottom + 4)}px`;
-    menuPaneles = { el, boton: b };
-    b.setAttribute('aria-expanded', 'true');
-    el.addEventListener('click', (ev) => {
-      const x = ev.target.closest('[data-panel]');
-      if (!x) return;
-      cerrarPaneles();
-      cambiarPanel(x.dataset.panel);
-    });
-    el.addEventListener('keydown', (ev) => {
-      const xs = [...el.querySelectorAll('[data-panel]')];
-      const k = xs.indexOf(document.activeElement);
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cerrarPaneles(); b.focus(); }
-      else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); xs[(k + (ev.key === 'ArrowDown' ? 1 : -1) + xs.length) % xs.length].focus(); }
-    });
-    menuPaneles.fuera = (ev) => { if (menuPaneles && !el.contains(ev.target) && !b.contains(ev.target)) cerrarPaneles(); };
-    document.addEventListener('mousedown', menuPaneles.fuera, true);
-    (el.querySelector('[aria-checked="true"]') || el.querySelector('[data-panel]')).focus();
-    programarMarco();   // la vista nativa, por debajo: el menú se ve encima del documento
-  }
-  function cerrarPaneles() {
-    if (!menuPaneles) return;
-    document.removeEventListener('mousedown', menuPaneles.fuera, true);
-    menuPaneles.el.remove();
-    if (menuPaneles.boton.isConnected) menuPaneles.boton.setAttribute('aria-expanded', 'false');
-    menuPaneles = null;
-    programarMarco();
-  }
-
   // ---------------------------------------------------------------- pintar
   function pintar() {
     if (!raiz) return;
@@ -1060,12 +1103,15 @@ window.PantallaMesa = (() => {
     const conDoc = !!d;
     const a = document.activeElement;
     const enBuscador = !!(a && a.matches && a.matches('.mesa-buscar input'));
-    const lateral = conDoc && (panel === 'indice' || panel === 'marcas' || panel === 'mensajes');
-    const listaAntes = raiz.querySelector('.mesa-indice');
+    const L = conDoc ? ladoDe(d) : null;
+    const abierto = !!(L && L.abierto);
+    const listaAntes = raiz.querySelector('.mesa-lado-dentro');
     const desplazado = listaAntes ? listaAntes.scrollTop : 0;
-    raiz.innerHTML = `<section class="mesa${lateral ? ` con-indice con-${panel}` : ''}${conDoc ? '' : ' sin-barra'}">
+    const vistaAntes = vistaPintada;
+    const cuenta = { marcas: conDoc ? d.marcas.length : 0, mensajes: window.Bandeja ? window.Bandeja.pendientes() : 0 };
+    raiz.innerHTML = `<section class="mesa${abierto ? ' con-lado' : ''}${conDoc ? '' : ' sin-barra'}">
       <header class="mesa-pestanas">
-        ${conDoc ? `<button type="button" class="mesa-tres" data-mesa="paneles" aria-haspopup="menu" aria-expanded="${!!menuPaneles}" aria-label="Índice, miniaturas, marcas y mensajes" title="Índice, miniaturas, marcas y mensajes">${TRES}</button>` : ''}
+        ${conDoc ? `<button type="button" class="mesa-tres" data-mesa="lado" aria-pressed="${abierto}" aria-controls="mesa-lado" aria-label="Panel lateral: índice, miniaturas, marcas y mensajes" title="Panel lateral: índice, miniaturas, marcas y mensajes">${TRES}</button>` : ''}
         <div class="mesa-lista" role="tablist" aria-label="Documentos abiertos">${docs.map((x) => `
           <div class="mesa-pestana${x.id === activo ? ' activa' : ''}${x.vacia ? ' vacia' : ''}" role="tab" tabindex="0" aria-selected="${x.id === activo}" data-doc="${x.id}"${x.vacia ? '' : ` title="${esc(x.ruta)}"`}>
             <span class="mesa-p-titulo">${esc(x.titulo)}</span>${!x.vacia && x.cambios ? '<span class="mesa-p-cambios" title="Marcas sin guardar en el PDF" aria-label="marcas sin guardar"></span>' : ''}
@@ -1077,6 +1123,10 @@ window.PantallaMesa = (() => {
         </div>
       </header>
       ${conDoc ? `<div class="mesa-barra">
+        <div class="mesa-lado-pestanas" role="tablist" aria-label="Qué enseña el panel lateral"${abierto ? '' : ' inert'}>${vistasDe(d).map((v) => `
+          <button type="button" role="tab" class="mesa-lado-pestana" data-vista="${v}" aria-selected="${L.vista === v}" aria-controls="mesa-lado" tabindex="${abierto && L.vista === v ? 0 : -1}">${VISTAS[v]}${cuenta[v] ? `<span class="mesa-num">${cuenta[v]}</span>` : ''}</button>`).join('')}
+        </div>
+        <div class="mesa-barra-resto">
         <p class="mesa-estado" aria-live="polite">${esc(aviso)}</p>
         <label class="mesa-pagina">pág. <input type="text" inputmode="numeric" value="${d.pagina}" aria-label="Ir a la página"> de <span>${d.paginas}</span></label>
         <div class="mesa-buscar">
@@ -1086,22 +1136,28 @@ window.PantallaMesa = (() => {
           <button type="button" class="mesa-flecha" data-buscar="-1" aria-label="Anterior (⇧↩)" title="Anterior (⇧↩)">${FLECHA('M4 10l4-4 4 4')}</button>
           <button type="button" class="mesa-flecha" data-buscar="1" aria-label="Siguiente (↩)" title="Siguiente (↩)">${FLECHA('M4 6l4 4 4-4')}</button>
         </div>
+        </div>
       </div>` : ''}
       <div class="mesa-cuerpo">
-        ${lateral ? `<aside class="mesa-indice" aria-label="${{ marcas: 'Marcas del documento', mensajes: 'Mensajes para agentes', indice: 'Índice del documento' }[panel]}">${panel === 'marcas' ? pintarMarcas(d) : panel === 'mensajes' ? pintarMensajes() : pintarIndice(d)}</aside>` : ''}
+        ${conDoc ? `<aside class="mesa-lado" id="mesa-lado" role="tabpanel" aria-label="${{ indice: 'Índice del documento', miniaturas: 'Miniaturas', marcas: 'Marcas del documento', mensajes: 'Mensajes para agentes' }[L.vista]}" aria-hidden="${!abierto}"${abierto ? '' : ' inert'}>
+          <div class="mesa-lado-dentro mesa-lado-${L.vista}">${L.vista === 'marcas' ? pintarMarcas(d) : L.vista === 'mensajes' ? pintarMensajes() : L.vista === 'miniaturas' ? pintarMiniaturas() : pintarIndice(d)}</div>
+        </aside>` : ''}
         <div class="mesa-hueco">${conDoc ? '' : pintarVacia()}</div>
       </div>
     </section>`;
+    vistaPintada = conDoc ? `${d.id}:${L.vista}` : '';
     pintarBusqueda();
-    const listaAhora = raiz.querySelector('.mesa-indice');
-    if (listaAhora && desplazado) listaAhora.scrollTop = desplazado;
+    const listaAhora = raiz.querySelector('.mesa-lado-dentro');
+    if (listaAhora && desplazado && vistaAntes === vistaPintada) listaAhora.scrollTop = desplazado;
     if (enBuscador) { const i = raiz.querySelector('.mesa-buscar input'); if (i && !i.disabled) i.focus(); }
     if (observadores.length) vigilar();   // el hueco es otro: vuelve a observarlo
-    if (menuPaneles) { const b = raiz.querySelector('[data-mesa="paneles"]'); if (b) { menuPaneles.boton = b; b.setAttribute('aria-expanded', 'true'); } else cerrarPaneles(); }
     if (editorTexto) colocarEditorTexto(editorTexto);
     ultimoMarco = '';
     programarMarco();
   }
+
+  /** Las miniaturas las dibuja la envoltura en este sitio (marco › lado); sin ella, lo dice */
+  const pintarMiniaturas = () => (nativo() ? '' : '<p class="mesa-indice-vacio">Las miniaturas las dibuja la app.</p>');
 
   function pintarIndice(d) {
     if (!d.indice.length) return '<p class="mesa-indice-vacio">Este PDF no trae índice. Las miniaturas sirven para moverse por él.</p>';
@@ -1197,8 +1253,8 @@ window.PantallaMesa = (() => {
     if (!raiz || !d) return;
     const i = raiz.querySelector('.mesa-pagina input');
     if (i && document.activeElement !== i) i.value = d.pagina;
-    const ind = raiz.querySelector('.mesa-indice');
-    if (ind && panel === 'indice') {
+    const ind = raiz.querySelector('.mesa-lado-indice');
+    if (ind && vistaActual() === 'indice') {
       const k = entradaActual(d);
       ind.querySelectorAll('.mesa-ind').forEach((b, j) => { if (j === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
       const cur = ind.querySelector('[aria-current="true"]');
@@ -1215,7 +1271,9 @@ window.PantallaMesa = (() => {
     if (p) { mostrarDoc(Number(p.dataset.doc)); return; }
     if (t.closest('[data-mesa="abrir"]')) { elegir(); return; }
     if (t.closest('[data-mesa="nueva"]')) { nueva(); return; }
-    if (t.closest('[data-mesa="paneles"]')) { if (menuPaneles) cerrarPaneles(); else abrirPaneles(); return; }
+    if (t.closest('[data-mesa="lado"]')) { alternarLado(); return; }
+    const vista = t.closest('[data-vista]');
+    if (vista) { elegirVista(vista.dataset.vista); return; }
     const b = t.closest('[data-buscar]');
     if (b) { siguiente(Number(b.dataset.buscar)); return; }
     const ind = t.closest('.mesa-ind');
@@ -1240,9 +1298,11 @@ window.PantallaMesa = (() => {
     seleccion = null;
     elegida = m.id;
     pantallaUltima = null;
-    await irA(z.pagina, z);
-    if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : 'Comentario'}: ${corta(m.comentario, 160)}`);
-    if (m.tipo !== 'texto') abrirMenu(botonesDeMarca(m), z);
+    const r = await irA(z.pagina, z);
+    // dónde ha quedado: Editar (o ↩) escribe en el cuadro de texto ahí mismo
+    pulsadaUltima = r && r.pantalla && r.pantalla.ancho != null ? { doc: d.id, marca: m.id, caja: z, pantallaMarca: r.pantalla, escala: r.escala } : null;
+    if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : m.tipo === 'nota' ? 'Nota' : 'Comentario'}: ${corta(m.comentario, 160)}`);
+    abrirMenu(botonesDeMarca(m), z);
     pintar();
   }
 
@@ -1307,6 +1367,11 @@ window.PantallaMesa = (() => {
       if (x) borrar(d, x);
       return true;
     }
+    if (ev.key === 'Enter' && elegida) {   // ↩: escribir en el cuadro de texto elegido o abrir la nota (0.11)
+      const d = doc();
+      const x = d.marcas.find((y) => y.id === elegida);
+      if (x && (x.tipo === 'texto' || x.tipo === 'nota')) { abrirMarca(d, x); return true; }
+    }
     const COMO = { ArrowDown: 'abajo', ArrowUp: 'arriba', PageDown: 'bajarPantalla', PageUp: 'subirPantalla', ' ': ev.shiftKey ? 'subirPantalla' : 'bajarPantalla', Home: 'inicio', End: 'fin', ArrowRight: 'paginaSiguiente', ArrowLeft: 'paginaAnterior' };
     const como = COMO[ev.key];
     if (!como) return false;
@@ -1335,7 +1400,7 @@ window.PantallaMesa = (() => {
         const habia = elegida;
         seleccion = null;
         elegida = null;
-        if (habia && panel === 'marcas') pintar();
+        if (habia && vistaActual() === 'marcas') pintar();
         return;
       }
       seleccion = e;
@@ -1357,6 +1422,18 @@ window.PantallaMesa = (() => {
       if (dialogo || editorTexto) return;
       olvidarSeleccion(false);
       nuevaNota(e);
+    } else if (e.tipo === 'marcaMovida') {
+      // una nota o un cuadro de texto arrastrados (o un cuadro ensanchado) en el documento (0.11): su sitio nuevo, para guardarlo
+      const d = doc();
+      const m = d && e.doc === d.id && d.marcas.find((x) => x.id === e.marca);
+      if (!m || !e.caja) return;
+      m.version = (m.version || 0) + 1;
+      m.lineas = [e.caja];
+      if (m.tipo === 'texto' && e.ancho) m.ancho = e.caja.ancho;
+      cambiada(d, m);
+      // uno de otro programa (o ensanchado) se rehace como los de la Mesa, sin fondo y con su ancho; los demás ya están en su sitio
+      if (m.tipo === 'texto' && (m.enPDF || e.ancho)) dibujar(d, m).then(pintar); else pintar();
+      decir(m.tipo === 'nota' ? 'Nota movida.' : e.ancho ? 'Cuadro de texto ensanchado.' : 'Cuadro de texto movido.');
     } else if (e.tipo === 'recortado') {
       seleccion = null;
       decir(e.ok ? 'Recorte copiado como imagen: pégalo en GoodNotes o donde quieras.' : 'No he podido recortar esa zona.');
@@ -1389,13 +1466,11 @@ window.PantallaMesa = (() => {
   function ocultar() {
     dejarDeVigilar();
     cerrarDialogo();
-    cerrarPaneles();
     if (editorTexto) terminarTexto();
     if (raiz) { raiz.onclick = null; raiz.oninput = null; raiz.onkeydown = null; }
     raiz = null;
     ultimoMarco = '';
-    document.body.classList.remove('mesa-debajo');
-    marco();
+    marco();   // fuera de la Mesa: la vista nativa, oculta (y encima); luego, la página opaca
   }
 
   // ---------------------------------------------------------------- atajos (comandos.js: se cambian en Ajustes › General)
@@ -1407,10 +1482,11 @@ window.PantallaMesa = (() => {
     ['mesa.nueva', 'Nueva pestaña en la Mesa', 'Una pestaña vacía, donde abrir o soltar otro documento.', '⌘T', () => !!raiz, nueva],
     ['mesa.cerrar', 'Cerrar la pestaña', 'Cierra la pestaña a la vista de la Mesa.', '⌘W', () => !!(raiz && pestana()), () => cerrar(activo)],
     ['mesa.guardar', 'Guardar las marcas en el PDF', 'Guarda las marcas en el mismo PDF, añadiendo los cambios al final del fichero, como Acrobat.', '⌘S', conDoc, () => guardar()],
-    ['mesa.indice', 'Índice del documento', 'Enseña u oculta el índice a la izquierda.', null, conDoc, () => cambiarPanel('indice')],
-    ['mesa.miniaturas', 'Miniaturas del documento', 'Enseña u oculta las miniaturas de las páginas a la izquierda.', null, conDoc, () => cambiarPanel('miniaturas')],
-    ['mesa.marcas', 'Marcas del documento', 'Enseña u oculta la lista de marcas a la izquierda.', null, conDoc, () => cambiarPanel('marcas')],
-    ['mesa.mensajes', 'Mensajes para agentes', 'Enseña u oculta, a la izquierda, la bandeja de mensajes que has dejado para los agentes.', null, conDoc, () => cambiarPanel('mensajes')],
+    ['mesa.lado', 'Panel lateral', 'Abre o cierra el panel lateral del documento (índice, miniaturas, marcas y mensajes), como las tres rayas.', null, conDoc, () => alternarLado()],
+    ['mesa.indice', 'Índice del documento', 'Enseña el índice en el panel lateral (o lo cierra, si ya lo enseña).', null, conDoc, () => elegirVista('indice', { cerrarSiYa: true })],
+    ['mesa.miniaturas', 'Miniaturas del documento', 'Enseña las miniaturas de las páginas en el panel lateral (o lo cierra, si ya las enseña).', null, conDoc, () => elegirVista('miniaturas', { cerrarSiYa: true })],
+    ['mesa.marcas', 'Marcas del documento', 'Enseña la lista de marcas en el panel lateral (o lo cierra, si ya la enseña).', null, conDoc, () => elegirVista('marcas', { cerrarSiYa: true })],
+    ['mesa.mensajes', 'Mensajes para agentes', 'Enseña la bandeja de mensajes para los agentes en el panel lateral (o lo cierra, si ya la enseña).', null, conDoc, () => elegirVista('mensajes', { cerrarSiYa: true })],
     ['mesa.seleccionar', 'Herramienta Seleccionar', 'Seleccionar texto y marcas (con ⌥, un recuadro).', null, conDoc, () => { herramienta = 'seleccionar'; ponerHerramienta(); }],
     ['mesa.comentario', 'Herramienta Comentario', 'Lo que selecciones se comenta; un clic fuera del texto deja una nota. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('comentario')],
     ['mesa.resaltador', 'Herramienta Resaltador', 'Lo que selecciones se resalta, subraya o tacha. Con la Mesa a la vista, 1, 2 y 3 eligen amarillo, verde o azul y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('resaltador')],
@@ -1425,7 +1501,7 @@ window.PantallaMesa = (() => {
   }
 
   // la bandeja de los agentes cambia (también desde el panel de un agente): su lista, al día
-  if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && panel === 'mensajes') pintar(); });
+  if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && doc()) pintar(); });   // también la cuenta de su pestaña
 
   // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida
   if (nativo()) window.Nativo.pedir('mesaReiniciar', {}).catch(() => {});

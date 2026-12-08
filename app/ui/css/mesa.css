@@ -29,35 +29,9 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
   color: var(--gris);
   cursor: pointer;
 }
-.mesa-tres:hover, .mesa-tres[aria-expanded="true"] { background: var(--papel); color: var(--tinta); }
-.mesa-tres:focus-visible { outline-offset: -2px; }
-.mesa-paneles-menu {
-  position: fixed;
-  z-index: 55;
-  display: grid;
-  min-width: 220px;
-  padding: 5px;
-  border: 1px solid var(--linea);
-  border-radius: 10px;
-  background: var(--papel);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-.mesa-paneles-menu button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px 5px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--tinta);
-  font: 13px/1.3 var(--sans);
-  text-align: left;
-  cursor: pointer;
-}
-.mesa-paneles-menu button:hover, .mesa-paneles-menu button:focus-visible { background: var(--realce); outline: none; }
-.mesa-paneles-marca { width: 14px; color: var(--acento); font-weight: 600; text-align: center; }
-.mesa-paneles-menu .mesa-num { margin-left: auto; padding-left: 12px; }
+.mesa-tres:hover { background: var(--papel); color: var(--tinta); }
+.mesa-tres[aria-pressed="true"] { background: var(--papel); color: var(--acento); }
+.mesa-tres { transition: background-color 120ms ease, color 120ms ease; }
 .mesa-lista { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .mesa-lista::-webkit-scrollbar { display: none; }
 .mesa-pestana {
@@ -115,12 +89,47 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 /* barra: estado, página y buscador */
 .mesa-barra {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  align-items: stretch;
   min-width: 0;
-  padding: 7px 16px;
   border-bottom: 1px solid var(--linea);
 }
+.mesa-barra-resto { display: flex; flex: 1; align-items: center; gap: 16px; min-width: 0; padding: 7px 16px; }
+
+/* el panel lateral (0.11): de cada documento; las tres rayas lo abren y lo cierran, deslizándose. Arriba, en la barra y con su mismo
+   ancho, sus vistas, siempre a la vista: Índice (si el PDF lo trae), Miniaturas, Marcas y Mensajes. Las miniaturas las pone la
+   envoltura justo en el panel (mesa.js, marco › lado); las otras vistas son de la página */
+.mesa-lado-pestanas, .mesa-lado {
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  transition: width 180ms cubic-bezier(.2, .7, .2, 1);
+}
+.mesa.con-lado .mesa-lado-pestanas, .mesa.con-lado .mesa-lado { width: 280px; box-shadow: inset -1px 0 0 var(--linea); }
+.mesa-lado-pestanas { display: flex; align-items: center; gap: 2px; padding: 0; white-space: nowrap; }
+.mesa.con-lado .mesa-lado-pestanas { padding: 0 6px; }
+.mesa-lado-pestana {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--gris);
+  font: 12px/1 var(--sans);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.mesa-lado-pestana:hover { background: var(--realce); color: var(--tinta); }
+.mesa-lado-pestana[aria-selected="true"] { background: var(--realce); color: var(--tinta); font-weight: 600; box-shadow: inset 0 0 0 1px var(--linea); }
+.mesa-lado-pestana .mesa-num { margin-left: 0; font-size: 11px; }
+.mesa-lado-dentro { width: 280px; height: 100%; overflow-y: auto; padding: 8px 0 24px; }
+.mesa-lado-dentro.mesa-lado-miniaturas { padding: 0; overflow: hidden; }   /* las miniaturas, de la envoltura */
+@media (prefers-reduced-motion: reduce) { .mesa-lado-pestanas, .mesa-lado, .mesa-tres, .mesa-lado-pestana { transition: none; } }
 .mesa-boton {
   padding: 3px 11px;
   border: 1px solid var(--linea);
@@ -172,9 +181,8 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-flecha:disabled { opacity: 0.35; cursor: default; }
 
 /* cuerpo: índice (opcional) y el hueco del documento */
-.mesa-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
-.mesa.con-indice .mesa-cuerpo { grid-template-columns: 264px minmax(0, 1fr); }
-.mesa-indice { min-height: 0; overflow-y: auto; padding: 8px 0 24px; border-right: 1px solid var(--linea); }
+.mesa-cuerpo { display: flex; min-height: 0; }
+.mesa-cuerpo > .mesa-hueco { flex: 1 1 auto; }
 .mesa-ind-lista { margin: 0; padding: 0; list-style: none; }
 .mesa-ind {
   display: flex;
@@ -290,7 +298,10 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
   background: var(--papel);
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
   color: var(--tinta);
+  animation: mesa-aparece 140ms cubic-bezier(.2, .7, .2, 1) both;   /* como las ventanitas de la app (0.11: «todo aparece de golpe») */
 }
+@keyframes mesa-aparece { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mesa-dlg { animation: none; } }
 .mesa-dlg h2 { margin: 0; font: 600 13px/1.3 var(--sans); }
 .mesa-dlg-cita {
   margin: 0;
@@ -364,7 +375,9 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 
 /* escribir en la página (herramienta Texto, 0.10): como «Escribir texto» de Acrobat. Sin fondo, con un filo de trazos mientras se
    escribe, en la letra y el tamaño que tendrá en el PDF (Helvetica; el tamaño lo pone mesa.js según el zoom). La barrita, encima */
-.mesa-escribir { position: fixed; z-index: 50; }
+.mesa-escribir { position: fixed; z-index: 50; animation: mesa-entra 120ms ease-out both; }
+@keyframes mesa-entra { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mesa-escribir { animation: none; } }
 .mesa-escribir-texto {
   display: block;
   min-width: 24px;

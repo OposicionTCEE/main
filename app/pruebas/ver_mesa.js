@@ -23,7 +23,8 @@ const imitarEnvoltura = () => {
     { titulo: 'Conclusión', nivel: 0, pagina: 11 },
   ];
   window.webkit = { messageHandlers: { tcee: { postMessage(m) {
-    window.__mesa.push(JSON.parse(JSON.stringify(m)));
+    // claseDebajo: si la página ya estaba transparente cuando llegó la orden (para el orden de mesaMarco, 0.11)
+    window.__mesa.push(Object.assign(JSON.parse(JSON.stringify(m)), { claseDebajo: document.body.classList.contains('mesa-debajo') }));
     const contestar = (r) => setTimeout(() => window.Nativo.respuesta({ ...r, id: m.id }), 5);
     switch (m.op) {
       case 'mesaAbrir': {
@@ -38,7 +39,7 @@ const imitarEnvoltura = () => {
           { id: 'p7-Text-500.0,700.0,520.0,720.0', tipo: 'nota', clase: 'Text', color: '#FFFF00', lineas: [{ pagina: 7, x: 500, y: 700, ancho: 20, alto: 20 }], texto: '', comentario: 'nota de Vista Previa', autor: '' },
           { id: 'tinta-1', tipo: 'otra', clase: 'Ink', color: '#E03131', lineas: [{ pagina: 8, x: 100, y: 100, ancho: 50, alto: 50 }], texto: '', comentario: '', autor: '' },
         ] : [];
-        contestar({ ok: true, doc: n, ruta, titulo, paginas: 12, indice: INDICE, marcas, conTexto: !/escaneado/i.test(ruta) });
+        contestar({ ok: true, doc: n, ruta, titulo, paginas: 12, indice: /Informe BCE/.test(ruta) ? [] : INDICE, marcas, conTexto: !/escaneado/i.test(ruta) });
         return;
       }
       case 'mesaMostrar': contestar({ ok: true, pagina: 1, paginas: 12 }); return;
@@ -46,7 +47,8 @@ const imitarEnvoltura = () => {
       case 'mesaSiguiente': hallado = (hallado + (m.paso || 1) + 3) % 3; contestar({ ok: true, n: 3, i: hallado }); return;
       case 'mesaElegir': contestar({ ok: true, rutas: ['/Users/prueba/Bibliografía/The Channels of Monetary Transmission -- MISHKIN (1996).pdf'] }); return;
       case 'mesaCopiar': contestar({ ok: true, n: 42 }); return;
-      case 'mesaMarco': case 'mesaIr': case 'mesaDesplazar': case 'mesaZoom': case 'mesaCerrar': case 'mesaReiniciar':
+      case 'mesaIr': contestar(m.ancho != null ? { ok: true, escala: 1.5, pantalla: { x: 410, y: 230, ancho: 195, alto: 33 } } : { ok: true }); return;
+      case 'mesaMarco': case 'mesaDesplazar': case 'mesaZoom': case 'mesaCerrar': case 'mesaReiniciar':
       case 'mesaQuitarMarca': case 'mesaMenu': case 'mesaHerramienta': case 'mesaSeleccion': case 'mesaOcultarMarca':
         contestar({ ok: true }); return;
       case 'mesaMarcar': {   // un cuadro de texto: la envoltura calcula su sitio por el tamaño del texto
@@ -78,12 +80,16 @@ const errores = [], fallos = [];
   const ops = (p, op) => p.evaluate((o) => window.__mesa.filter((m) => !o || m.op === o), op);
   const ultimo = async (p, op) => { const xs = await ops(p, op); return xs[xs.length - 1] || null; };
   const espera = (p, ms = 120) => p.waitForTimeout(ms);
-  /** El menú de las tres rayas: abre el panel de la izquierda que se pida (índice, miniaturas, marcas o mensajes) */
+  /** El panel lateral (0.11): lo abre con las tres rayas si estaba cerrado y elige la vista que se pida (índice, miniaturas, marcas o
+   *  mensajes) en sus pestañas */
   const panel = async (p, cual) => {
-    await p.click('.mesa-tres');
-    await p.waitForSelector(`.mesa-paneles-menu [data-panel="${cual}"]`);
-    await p.click(`.mesa-paneles-menu [data-panel="${cual}"]`);
-    await p.waitForSelector('.mesa-paneles-menu', { state: 'detached' });
+    if (!(await p.evaluate(() => !!document.querySelector('.mesa.con-lado')))) {
+      await p.click('.mesa-tres');
+      await p.waitForSelector('.mesa.con-lado');
+    }
+    await p.click(`.mesa-lado-pestana[data-vista="${cual}"]`);
+    await p.waitForSelector(`.mesa-lado-pestana[data-vista="${cual}"][aria-selected="true"]`);
+    await p.waitForTimeout(240);   // lo que tarda en deslizarse
   };
 
   for (const esquema of ['light', 'dark']) {
@@ -120,7 +126,15 @@ const errores = [], fallos = [];
     comprobar(abierto && /MISHKIN/.test(abierto.ruta || ''), 'abre la ruta elegida');
     comprobar(/MISHKIN/.test(await p.textContent('.mesa-pestana.activa .mesa-p-titulo')), 'la pestaña lleva el nombre del fichero');
     comprobar((await p.inputValue('.mesa-pagina input')) === '1' && /12/.test(await p.textContent('.mesa-pagina')), 'página 1 de 12');
-    comprobar((await p.$$('.mesa-ind')).length === 5, 'el índice del PDF, a la izquierda');
+    comprobar(!(await p.$('.mesa.con-lado')) && (await p.getAttribute('.mesa-tres', 'aria-pressed')) === 'false',
+      'el panel lateral empieza cerrado (y las tres rayas, sin pulsar)');
+    await p.click('.mesa-tres');
+    await p.waitForSelector('.mesa.con-lado');
+    await espera(p, 260);
+    comprobar((await p.$$eval('.mesa-lado-pestana', (xs) => xs.map((x) => x.dataset.vista).join(','))) === 'indice,miniaturas,marcas,mensajes'
+      && (await p.getAttribute('.mesa-lado-pestana[data-vista="indice"]', 'aria-selected')) === 'true' && (await p.getAttribute('.mesa-tres', 'aria-pressed')) === 'true',
+      'las tres rayas abren el panel lateral, con sus vistas fijas arriba: Índice, Miniaturas, Marcas y Mensajes');
+    comprobar((await p.$$('.mesa-ind')).length === 5, 'el índice del PDF, en el panel');
     await espera(p);
     m = await ultimo(p, 'mesaMarco');
     const hueco = await p.evaluate(() => { const r = document.querySelector('.mesa-hueco').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), ancho: Math.round(r.width), alto: Math.round(r.height) }; });
@@ -140,28 +154,22 @@ const errores = [], fallos = [];
     await espera(p);
     comprobar((await ultimo(p, 'mesaIr')).pagina === 9, 'escribir la página y ↩ va a ella');
 
-    // las tres rayas: su menú pasa por encima del documento (la vista nativa, por debajo) y lleva lo de la izquierda
-    comprobar(!(await p.$('.mesa-paneles')) && await p.isVisible('.mesa-tres') && await p.isVisible('.mesa-mas'),
-      'con un documento: Índice, Miniaturas y Marcas ya no están a la vista, sino en las tres rayas; y el + aparece');
-    await p.click('.mesa-tres');
-    await p.waitForSelector('.mesa-paneles-menu');
-    await espera(p, 200);
-    comprobar((await ultimo(p, 'mesaMarco')).debajo === true, 'con el menú de las tres rayas abierto, el documento pasa por debajo');
-    comprobar((await p.$$eval('.mesa-paneles-menu [data-panel]', (xs) => xs.map((x) => x.dataset.panel).join(','))) === 'indice,miniaturas,marcas,mensajes'
-      && (await p.getAttribute('.mesa-paneles-menu [data-panel="indice"]', 'aria-checked')) === 'true', 'las tres rayas: índice (marcado), miniaturas, marcas y mensajes');
-    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `tres-rayas-${esquema}.png`) });
-    await p.keyboard.press('Escape');
-    await p.waitForSelector('.mesa-paneles-menu', { state: 'detached' });
-    await espera(p, 200);
-    comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'Esc lo cierra y el documento vuelve encima');
-    // miniaturas: el índice se va y la vista nativa pone sus miniaturas; el hueco crece hacia la izquierda
+    // el panel lateral: el + ya sale con pestañas; las miniaturas caen justo en el panel, con el mismo ancho que las demás vistas
+    comprobar(await p.isVisible('.mesa-mas') && !(await p.$('.mesa-paneles-menu')), 'con un documento, el + aparece; las vistas no van en un menú desplegable');
+    const anchoLado = await p.evaluate(() => Math.round(document.querySelector('.mesa-lado').getBoundingClientRect().width));
     await panel(p, 'miniaturas');
-    await espera(p);
     m = await ultimo(p, 'mesaMarco');
-    comprobar(m.miniaturas === true && !(await p.$('.mesa-indice')) && m.x < hueco.x, `Miniaturas: sin índice web y con miniaturas nativas: ${JSON.stringify(m)}`);
-    await panel(p, 'miniaturas');
-    await espera(p);
-    comprobar((await ultimo(p, 'mesaMarco')).miniaturas === false, 'otra vez Miniaturas: las quita');
+    const huecoMin = await p.evaluate(() => Math.round(document.querySelector('.mesa-hueco').getBoundingClientRect().left));
+    comprobar(m.lado && m.lado.ancho === anchoLado - 1 && m.lado.x + m.lado.ancho + 1 === m.x && m.x === huecoMin && m.x === hueco.x
+      && (await p.$('.mesa-lado-miniaturas')),
+      `Miniaturas: la envoltura las pone en el panel, con el mismo ancho que el índice, y el documento no se mueve: ${JSON.stringify(m)}`);
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `panel-miniaturas-${esquema}.png`) });
+    await p.click('.mesa-tres');
+    await p.waitForSelector('.mesa:not(.con-lado)');
+    await espera(p, 260);
+    m = await ultimo(p, 'mesaMarco');
+    comprobar(!m.lado && (await p.getAttribute('.mesa-tres', 'aria-pressed')) === 'false' && m.x < huecoMin,
+      `pulsar otra vez las tres rayas cierra el panel (y las miniaturas): ${JSON.stringify(m)}`);
     await panel(p, 'indice');
 
     // ⌘P busca; ↩ siguiente; ⇧↩ anterior; Esc borra
@@ -245,6 +253,8 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg[data-modo="comentario"]');
     await espera(p, 200);
     comprobar((await ultimo(p, 'mesaMarco')).debajo === true, 'con la ventanita abierta, el documento pasa por debajo (y se sigue viendo)');
+    comprobar((await ultimo(p, 'mesaMarco')).claseDebajo === true,
+      'y solo cuando la página ya es transparente (si no, un fotograma sin documento: el «se recarga el PDF» del vídeo del 8/12/2026)');
     comprobar(await p.evaluate(() => document.activeElement && document.activeElement.matches('.mesa-dlg textarea')), 'se escribe en ella sin más');
     await p.keyboard.type('Revisar con el 3.A.21');
     if (esquema === 'light') await p.screenshot({ path: path.join(salida, `comentario-${esquema}.png`) });
@@ -255,6 +265,11 @@ const errores = [], fallos = [];
       'Comentario: resaltado amarillo con el comentario dentro (⌘↩ guarda)');
     await espera(p, 200);
     comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'al cerrarla, el documento vuelve encima');
+    const marcos = await ops(p, 'mesaMarco');
+    const k = marcos.map((x) => x.debajo).lastIndexOf(true);
+    comprobar(k >= 0 && marcos[k + 1] && marcos[k + 1].debajo === false && marcos[k + 1].claseDebajo === true
+      && !(await p.evaluate(() => document.body.classList.contains('mesa-debajo'))),
+      `primero el documento vuelve encima y luego la página deja de ser transparente: ${JSON.stringify(marcos.slice(k, k + 3).map((x) => [x.debajo, x.claseDebajo]))}`);
 
     await sel('Cancelado');
     await menu('comentario');
@@ -290,7 +305,7 @@ const errores = [], fallos = [];
       `queda en la bandeja, pendiente, con su cita y su tema: ${JSON.stringify(bandeja)}`);
     comprobar(/en la bandeja/.test(await p.textContent('.mesa-estado')), 'lo dice en la línea de estado');
     await panel(p, 'mensajes');
-    comprobar(/Comprobar el dato/.test(await p.textContent('.mesa-indice')) && /1\s*mensaje en la bandeja/.test(await p.textContent('.mesa-marcas-cab')),
+    comprobar(/Comprobar el dato/.test(await p.textContent('.mesa-lado')) && /1\s*mensaje en la bandeja/.test(await p.textContent('.mesa-marcas-cab')),
       'las tres rayas › Mensajes: la bandeja, a la izquierda');
     if (esquema === 'light') await p.screenshot({ path: path.join(salida, `bandeja-${esquema}.png`) });
     await panel(p, 'marcas');
@@ -343,14 +358,29 @@ const errores = [], fallos = [];
     comprobar((await ultimo(p, 'mesaMarco')).debajo === false, 'y el documento vuelve encima');
     const idTexto = mk.marca.id;
     const marcadosAntes = (await ops(p, 'mesaMarcar')).length;
-    await pulsar(idTexto, { caja: { pagina: 4, x: 400, y: 678, ancho: 130, alto: 22 }, pantallaMarca: { x: 500, y: 200, ancho: 195, alto: 33 } });
+    // como en una pizarra (0.11): un clic lo elige (su menú, con Editar); el doble clic o ↩ escriben en él
+    const enTexto = { caja: { pagina: 4, x: 400, y: 678, ancho: 130, alto: 22 }, pantallaMarca: { x: 500, y: 200, ancho: 195, alto: 33 } };
+    await pulsar(idTexto, enTexto);
+    await espera(p);
+    mm = await ultimo(p, 'mesaMenu');
+    comprobar(mm.mostrar && ids(mm) === 'editar,|,borrar' && !(await p.$('.mesa-escribir')) && /doble clic/.test(await p.textContent('.mesa-estado')),
+      `un clic en un cuadro de texto lo elige, sin abrirlo: su menú con Editar y cómo se usa en la línea de estado: ${ids(mm)}`);
+    await libre();
+    await p.keyboard.press('Enter');
     await p.waitForSelector('.mesa-escribir textarea');
     comprobar((await p.inputValue('.mesa-escribir textarea')) === 'Ojo: fecha' && (await ultimo(p, 'mesaOcultarMarca')).ocultar === true,
-      'pulsar un texto: se escribe encima (y el del PDF se esconde mientras)');
+      '↩ escribe en el cuadro elegido (y el del PDF se esconde mientras)');
     await p.keyboard.press('Escape');
     await p.waitForSelector('.mesa-escribir', { state: 'detached' });
     await espera(p);
     comprobar((await ultimo(p, 'mesaOcultarMarca')).ocultar === false && (await ops(p, 'mesaMarcar')).length === marcadosAntes, 'Esc sin cambios: vuelve a verse tal cual');
+    await pulsar(idTexto, { ...enTexto, doble: true });
+    await p.waitForSelector('.mesa-escribir textarea');
+    const sitioDoble = await p.evaluate(() => { const r = document.querySelector('.mesa-escribir textarea').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+    comprobar(sitioDoble.x > 100 && sitioDoble.y > 100, `el doble clic también escribe encima, en su sitio: ${JSON.stringify(sitioDoble)}`);
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.mesa-escribir', { state: 'detached' });
+    await espera(p);
     await paleta('texto');   // pulsar otra vez la herramienta la suelta
     await espera(p);
     comprobar((await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar', 'la herramienta elegida, pulsada otra vez, vuelve a Seleccionar');
@@ -366,7 +396,31 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     mk = await ultimo(p, 'mesaMarcar');
     comprobar(mk.marca.tipo === 'nota' && mk.marca.comentario === 'Ver la tabla 3', 'la nota, con su texto');
+    // arrastrar la nota y ensanchar el texto en el documento (como en una pizarra): la envoltura cuenta su sitio nuevo
+    const idNota = mk.marca.id;
+    await espera(p);   // que la nota ya esté dibujada (su respuesta trae su sitio)
+    const marcadosNota = (await ops(p, 'mesaMarcar')).length;
+    await p.evaluate((id) => window.PantallaMesa.evento({ tipo: 'marcaMovida', doc: 1, marca: id, caja: { pagina: 5, x: 300, y: 400, ancho: 20, alto: 20 }, ancho: false }), idNota);
+    await espera(p);
+    comprobar((await ops(p, 'mesaMarcar')).length === marcadosNota && /Nota movida/.test(await p.textContent('.mesa-estado')),
+      'una nota arrastrada: la página apunta su sitio nuevo, sin rehacerla (la envoltura ya la ha movido; lo comprueba ⌘S, abajo)');
+    await p.evaluate((id) => window.PantallaMesa.evento({ tipo: 'marcaMovida', doc: 1, marca: id, caja: { pagina: 4, x: 400, y: 660, ancho: 180, alto: 40 }, ancho: true }), idTexto);
+    await espera(p);
+    mk = await ultimo(p, 'mesaMarcar');
+    comprobar(mk.marca.id === idTexto && mk.marca.lineas[0].ancho === 180 && /ensanchado/.test(await p.textContent('.mesa-estado')),
+      'un cuadro de texto ensanchado se rehace con su ancho nuevo');
     await paleta('seleccionar');
+    await pulsar(idNota);
+    await espera(p);
+    mm = await ultimo(p, 'mesaMenu');
+    comprobar(mm.mostrar && ids(mm) === 'comentario,|,borrar' && !(await p.$('.mesa-dlg')) && /Nota: Ver la tabla 3/.test(await p.textContent('.mesa-estado')),
+      `un clic en una nota la elige: su menú y lo que dice en la línea de estado, sin abrirla: ${ids(mm)}`);
+    await pulsar(idNota, { doble: true });
+    await p.waitForSelector('.mesa-dlg[data-modo="comentario"]');
+    comprobar(/Ver la tabla 3/.test(await p.inputValue('.mesa-dlg textarea')), 'el doble clic abre la nota');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.mesa-dlg', { state: 'detached' });
+    await espera(p);
 
     await sel('La transmisión\nmone-\ntaria es lenta');
     await menu('copiar');
@@ -421,7 +475,7 @@ const errores = [], fallos = [];
     await espera(p, 200);
     const g = await ultimo(p, 'mesaGuardar');
     comprobar(g && g.doc === 1 && g.quitar.join(',') === 'tinta-1' && g.poner.some((x) => x.id === 'acrobat-1' && x.color === '#56CCF2')
-      && g.poner.some((x) => x.tipo === 'texto' && x.tamano === 14) && g.poner.some((x) => x.tipo === 'nota' && x.comentario === 'Ver la tabla 3')
+      && g.poner.some((x) => x.tipo === 'texto' && x.tamano === 14) && g.poner.some((x) => x.tipo === 'nota' && x.comentario === 'Ver la tabla 3' && x.lineas[0].x === 300)
       && g.poner.some((x) => x.tipo === 'mensaje' && x.color === '#D6336C'),
       `con el guardado activado, ⌘S manda lo cambiado y lo borrado: ${JSON.stringify(g && { quitar: g.quitar, poner: g.poner.map((x) => `${x.id}:${x.tipo}`) })}`);
     comprobar(!(await p.$('.mesa-pestana.activa .mesa-p-cambios')) && /Guardado en el PDF/.test(await p.textContent('.mesa-estado')), 'tras guardar, la pestaña ya no tiene cambios');
@@ -456,6 +510,18 @@ const errores = [], fallos = [];
     await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'soltar', rutas: ['/Users/prueba/Descargas/Informe BCE.pdf', '/Users/prueba/foto.png'] }));
     await p.waitForFunction(() => document.querySelectorAll('.mesa-pestana').length === 2);
     comprobar(/Informe BCE/.test(await p.textContent('.mesa-pestana.activa')), 'un PDF soltado con otro abierto se abre en otra pestaña (lo que no es PDF, no)');
+    await espera(p);
+    comprobar((await p.$$eval('.mesa-lado-pestana', (xs) => xs.map((x) => x.dataset.vista).join(','))) === 'miniaturas,marcas,mensajes',
+      'un PDF sin índice: su panel no ofrece Índice');
+    // cada documento, su panel: en el nuevo se cierra; al volver al de antes, sigue abierto en su vista
+    const antes = await p.evaluate(() => ({ abierto: !!document.querySelector('.mesa.con-lado') }));
+    if (antes.abierto) { await p.click('.mesa-tres'); await p.waitForSelector('.mesa:not(.con-lado)'); }
+    await p.click('.mesa-pestana:not(.activa)');
+    await p.waitForSelector('.mesa.con-lado');
+    comprobar((await p.getAttribute('.mesa-lado-pestana[data-vista="indice"]', 'aria-selected')) === 'true', 'cada documento conserva su panel (abierto y en su vista)');
+    await p.click('.mesa-pestana:not(.activa)');
+    await p.waitForSelector('.mesa:not(.con-lado)');
+    comprobar(true, 'y el otro, el suyo (cerrado)');
 
     // + : una pestaña vacía, sin barra; lo que se suelta en ella la llena (no abre otra); ⌘T va a la vacía que ya hay
     await p.click('.mesa-mas');
