@@ -45,6 +45,8 @@
 // facturas); se quedan el interruptor de los detectores de datos y el filtro de enlaces, y el registro dice si los detectores siguen.
 // 0.14: sin cambios en la app. Empieza el visor propio (main/VISOR.md): app/mac/Visor/ (Coordenadas.swift) se compila junto a
 // este fichero, y el instalador compila y pasa antes las pruebas de app/mac/Pruebas; si fallan, no instala.
+// 0.15: medidas del visor de Apple en ~/.tcee/mesa.log (líneas «medida …», VISOR.md §9): abrir, cerrar (memoria), rachas de
+// desplazamiento y selección; con ~/.tcee/medir-visor, además, el tiempo de cada dibujo de PDFKit (PaginaMedida). Nada más cambia.
 import Cocoa
 import Security
 import WebKit
@@ -2171,6 +2173,24 @@ final class VistaMesa: NSView {
     }
 }
 
+/// Medidas del visor de Apple (0.15, VISOR.md §9). Con ~/.tcee/medir-visor, las páginas de los documentos que se abren son de
+/// esta clase (DelegadoMedidas) y apuntan lo que tarda PDFKit en dibujar cada trozo, desde el hilo en que dibuje. Sin ese
+/// fichero, PDFKit usa PDFPage, como siempre.
+final class PaginaMedida: PDFPage {
+    override func draw(with box: PDFDisplayBox, to context: CGContext) {
+        let inicio = Medidas.ahora()
+        super.draw(with: box, to: context)
+        let fin = Medidas.ahora()
+        let m = context.ctm
+        let escala = (Double(m.a) * Double(m.a) + Double(m.b) * Double(m.b)).squareRoot()
+        if let linea = MesaMac.dibujos.anotar(ms: fin - inicio, escala: escala, fin: fin) { RegistroMesa.anotar(linea) }
+    }
+}
+
+final class DelegadoMedidas: NSObject, PDFDocumentDelegate {
+    func classForPage() -> AnyClass { return PaginaMedida.self }
+}
+
 final class MesaMac: NSObject {
     let vista = VistaMesa(frame: .zero)
     weak var web: WKWebView?
@@ -2199,6 +2219,13 @@ final class MesaMac: NSObject {
     /// Una nota o un cuadro de texto que se está arrastrando (o, con ancho, cuyo ancho se está cambiando), como en una pizarra (0.11)
     private var arrastre: (id: String, anotacion: PDFAnnotation, inicio: NSPoint, original: NSRect, movido: Bool, ancho: Bool, doble: Bool)?
     private var textoDePagina: [ObjectIdentifier: NSString] = [:]       // para el cursor: el texto de cada página, leído una vez
+    // Medidas del visor de Apple, el listón del visor propio (0.15, VISOR.md §9): rachas de desplazamiento, selección y, con
+    // ~/.tcee/medir-visor, el tiempo de cada dibujo de PDFKit (PaginaMedida). Solo apuntan en el registro; no cambian nada.
+    private var sesion: SesionDesplazamiento?
+    private var finSesion: DispatchWorkItem?
+    private var medidaSeleccion: MedidaSeleccion?
+    static let dibujos = AcumuladorDibujos()
+    static let delegadoMedidas = DelegadoMedidas()
 
     /// Lo que se está haciendo con el ratón sobre el documento
     private enum Gesto {
@@ -2236,6 +2263,8 @@ final class MesaMac: NSObject {
         }
         NotificationCenter.default.addObserver(self, selector: #selector(paginaCambiada(_:)),
                                                name: .PDFViewPageChanged, object: vista.pdf)
+        NotificationCenter.default.addObserver(self, selector: #selector(seleccionCambiada(_:)),
+                                               name: .PDFViewSelectionChanged, object: vista.pdf)
     }
 
     /// Encima de la página, en la misma vista que la contiene; sigue su tamaño mientras la página no mande otro marco
@@ -2331,12 +2360,17 @@ final class MesaMac: NSObject {
             listo(["ok": false, "codigo": "ruta", "error": "La Mesa abre PDF, y esto no lo es o no está donde debe."])
             return
         }
+        let t0 = Medidas.ahora()                // medidas (0.15): cargar, preparar, mostrar y primera vista
+        let midiendo = MesaMac.modoMedida()
         DispatchQueue.global(qos: .userInitiated).async {
             let documento = PDFDocument(url: fichero)
+            if midiendo { documento?.delegate = MesaMac.delegadoMedidas }   // antes de tocar ninguna página: PaginaMedida
+            let t1 = Medidas.ahora()
             let leidas = documento.map { MesaMac.marcasLeidas($0) }
             let conTexto = documento.map { MesaMac.tieneTexto($0) } ?? false
             let enlaces = documento.map { MesaMac.enlacesNoSeguidos($0) } ?? []
             if let d = documento { MesaMac.anularAvisosPendientes(d) }
+            let t2 = Medidas.ahora()
             DispatchQueue.main.async {
                 guard let documento = documento else {
                     listo(["ok": false, "codigo": "pdf",
@@ -2358,10 +2392,20 @@ final class MesaMac: NSObject {
                     }
                 }
                 RegistroMesa.anotar("abrir doc=\(n) páginas=\(documento.pageCount) texto=\(conTexto ? "sí" : "no") marcas=\(marcas.count) «\(fichero.lastPathComponent)»")
+                if midiendo { MesaMac.dibujos.esperarPrimero(doc: n, desde: t0) }
                 _ = self.mostrar(n)
+                let t3 = Medidas.ahora()
                 listo(["ok": true, "doc": n, "ruta": fichero.path,
                        "titulo": fichero.deletingPathExtension().lastPathComponent, "conTexto": conTexto,
                        "paginas": documento.pageCount, "indice": MesaMac.indice(documento), "marcas": marcas])
+                // la vuelta siguiente del bucle principal llega después de la primera pasada de dibujo de la vista
+                DispatchQueue.main.async {
+                    let t4 = Medidas.ahora()
+                    let bytes = (try? fichero.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                    let tamano = String(format: "%.1f MB", Double(bytes) / 1_048_576)
+                    let tiempos = "cargar \(Medidas.ms(t1 - t0)), preparar \(Medidas.ms(t2 - t1)), mostrar \(Medidas.ms(t3 - t2)), primera vista \(Medidas.ms(t4 - t0))"
+                    RegistroMesa.anotar("medida abrir doc=\(n) páginas=\(documento.pageCount) \(tamano): \(tiempos); memoria \(MesaMac.memoriaTexto())\(midiendo ? " (modo de medida)" : "")")
+                }
             }
         }
     }
@@ -2451,9 +2495,49 @@ final class MesaMac: NSObject {
 
     /// Al desplazarse o cambiar el zoom: lo de los arrastres y el menú, que sigue a lo seleccionado
     @objc private func desplazado(_ aviso: Notification) {
+        anotarDesplazamiento()
         vista.limpiarArrastres()
         colocarMenu()
         pintarZonas()
+    }
+
+    /// Medida (0.15): una racha de desplazamiento o de zoom; a los 600 ms sin cambios, su línea en el registro
+    private func anotarDesplazamiento() {
+        guard let n = activo, let d = docs[n] else { return }
+        let t = Medidas.ahora()
+        let pagina = vista.pdf.currentPage.map { d.index(for: $0) + 1 } ?? 0
+        if sesion == nil { sesion = SesionDesplazamiento(ms: t, pagina: pagina) } else { sesion?.anotar(ms: t, pagina: pagina) }
+        finSesion?.cancel()
+        let fin = DispatchWorkItem { [weak self] in self?.cerrarSesion(doc: n) }
+        finSesion = fin
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(SesionDesplazamiento.fin)), execute: fin)
+    }
+
+    private func cerrarSesion(doc n: Int) {
+        guard let s = sesion else { return }
+        sesion = nil
+        finSesion = nil
+        var linea = "medida desplazar doc=\(n): \(s.resumen)"
+        if MesaMac.modoMedida() { linea += "; dibujos \(Medidas.resumen(MesaMac.dibujos.vaciar().vista))" }
+        RegistroMesa.anotar(linea)
+    }
+
+    /// Medida (0.15): lo que tarda PDFKit en poner al día la selección después de cada evento de arrastre
+    @objc private func seleccionCambiada(_ aviso: Notification) {
+        guard let t = medidaSeleccion?.ultimoEvento else { return }
+        medidaSeleccion?.procesado.append(Medidas.ahora() - t)
+        medidaSeleccion?.ultimoEvento = nil
+    }
+
+    /// Modo de medida (0.15): mientras exista ~/.tcee/medir-visor (lo pone y lo aparta Claude por el puente)
+    static func modoMedida() -> Bool {
+        let f = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/medir-visor")
+        return FileManager.default.fileExists(atPath: f.path)
+    }
+
+    static func memoriaTexto() -> String {
+        guard let mb = Medidas.memoriaMB() else { return "?" }
+        return String(format: "%.0f MB", mb)
     }
 
     func cerrar(_ n: Int) -> [String: Any] {
@@ -2466,6 +2550,14 @@ final class MesaMac: NSObject {
         enlacesDelFichero[n] = nil
         if recorte?.doc == n { recorte = nil }   // la tarjeta sigue mientras la imagen siga en el portapapeles
         RegistroMesa.anotar("cerrar doc=\(n)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {   // medida (0.15): lo que queda de memoria al soltar el documento
+            var linea = "medida cerrar doc=\(n): memoria \(MesaMac.memoriaTexto()) un segundo después"
+            if MesaMac.modoMedida() {
+                let d = MesaMac.dibujos.vaciar()
+                linea += "; dibujos \(Medidas.resumen(d.vista)); miniaturas \(Medidas.resumen(d.miniaturas))"
+            }
+            RegistroMesa.anotar(linea)
+        }
         if activo == n {
             activo = nil
             ocultarMenu()
@@ -2726,9 +2818,15 @@ final class MesaMac: NSObject {
                     return nil
                 }
                 gesto = .texto   // selecciona PDFKit, como en Vista Previa (0.13; en la 0.12 y la 0.12.2 lo hacía la Mesa)
+                medidaSeleccion = MedidaSeleccion()
                 return evento
             }
         case .leftMouseDragged:
+            if case .texto = gesto {   // medida (0.15): lo que espera el evento; lo que tarda PDFKit, en seleccionCambiada
+                let t = Medidas.ahora()
+                medidaSeleccion?.espera.append(t - evento.timestamp * 1000)
+                medidaSeleccion?.ultimoEvento = t
+            }
             switch gesto {
             case .recuadro(let inicio):
                 vista.recuadro.arrastre = MesaMac.recuadroEntre(inicio, dentro(enVista))
@@ -2765,6 +2863,10 @@ final class MesaMac: NSObject {
                 soltarArrastre()
                 return nil
             case .texto:
+                if let m = medidaSeleccion, let n = activo, !m.espera.isEmpty {
+                    RegistroMesa.anotar("medida seleccionar doc=\(n): \(m.resumen)")
+                }
+                medidaSeleccion = nil
                 // PDFKit termina la selección con este mismo evento: se cuenta justo después
                 DispatchQueue.main.async { self.trasSeleccionar(en: enVista) }
                 return evento

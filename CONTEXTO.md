@@ -349,6 +349,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   Probada por el usuario (8/12/2026, 22:48): 842 de 842 pruebas al instalar y la Mesa, como en la 0.13 (vídeo de las
   22:50). Siguen las dos cosas de Apple (enlace «tel:» en el número de la factura de Obramat, que el filtro para; marco
   azul redondeado al seleccionar en una celda), que se van con el visor propio.
+  **0.15 (8/12/2026, de prueba)**: la Mesa no cambia; apunta medidas del visor de Apple en `~/.tcee/mesa.log` (líneas
+  «medida»: abrir, desplazar, seleccionar, cerrar; con `~/.tcee/medir-visor`, el tiempo de cada dibujo de PDFKit), que
+  resume `scripts/visor/medidas_registro.py` (`VISOR.md` §9). Que el usuario instale la 0.15 (860 pruebas) y siga el
+  protocolo de «Por comprobar (0.15)» de `APP.md` §21; con eso se fijan los presupuestos. Después, la 0.16 (PDFium).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

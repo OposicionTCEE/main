@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.14, 8/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.15, 8/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.14): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.15): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8).
@@ -1309,3 +1309,10 @@ después.
   Probada por el usuario (8/12/2026, 22:48): «Pruebas del visor: 842 de 842 aciertan» y la Mesa, como en la 0.13 (vídeo de
   las 22:50: seleccionar y resaltar dentro de la tabla, zoom, varias páginas). Siguen las dos cosas de Apple: el número de la
   factura de Obramat abre un enlace «tel:» que el filtro para, y al seleccionar en una celda sale un marco azul redondeado.
+  **0.15 (8/12/2026, de prueba)**: la Mesa no cambia; apunta en `~/.tcee/mesa.log` cuánto tarda en abrir, cómo va al
+  desplazarse y al seleccionar y la memoria al cerrar (líneas «medida», `VISOR.md` §9), para saber qué tiene que igualar el
+  visor propio. **Por comprobar (0.15)**: que la tarea dice «Pruebas del visor: 860 de 860 aciertan»; después, con el modo de
+  medida puesto por Claude, unos cinco minutos con el libro de De Grauwe («Economis of Monetary Union -- DE GRAUWE (2020).pdf»,
+  en Bibliografía TCEE › Economía Internacional): abrirlo y esperar a ver la primera página; bajar con el trackpad hasta el
+  final y volver arriba; ⌘+ dos veces, bajar unas páginas y ⌘0; seleccionar arrastrando un párrafo y unas filas de una tabla;
+  cerrar la pestaña y volver a abrirlo cinco veces. Avisar a Claude al acabar: él lee el registro y aparta el modo de medida.

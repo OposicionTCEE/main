@@ -6,19 +6,22 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (8/12/2026)
 
-- **Fase F0 (preparar).** App 0.14. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
-  `TCEE.swift`, 0.13). Del visor nuevo solo existe `app/mac/Visor/Coordenadas.swift`, que se compila con la app pero nada usa.
+- **Fase F0 (preparar).** App 0.15. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
+  `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift` (sin uso todavía) y `Visor/Medidas.swift`, que ya usa la
+  Mesa para medir el visor de Apple (§9).
 - **Hecho:**
   - Corpus en el Mac y `scripts/visor/seleccion.py` (23/23 con la regla v0).
-  - `Coordenadas.swift`, con casos sacados de PDFium.
-  - El instalador compila varios ficheros y pasa las pruebas antes de instalar (simulado en la nube: 4/4).
-- **0.14 comprobada en el Mac** (8/12/2026, 22:48): `Pruebas del visor: 842 de 842 aciertan` en `app/.instalacion.log`.
-  Compiló con las Command Line Tools (sin Xcode): swiftc 6.3.3, SDK 26.5, macOS 26.5.2, arm64. La app y la Mesa funcionan
-  como en la 0.13 (vídeo del usuario de las 22:50; `fallos.log` sin cierres).
-- **Siguiente, una cosa por versión:**
-  - 0.15: medir PDFKit (§9).
-  - 0.16: PDFium enlazado y dibujando una página en el registro (puerta 0). Antes hay que tener el visto bueno del usuario
-    para la descarga (§10).
+  - Coordenadas, comprobadas contra PDFium.
+  - Pruebas al instalar: 842/842 en el Mac con la 0.14.
+  - La 0.15 apunta medidas del visor de Apple en `~/.tcee/mesa.log` (líneas «medida …»).
+- **En curso:** sacar el listón de Apple (§9).
+  1. Instalar la 0.15; las pruebas al instalar son ahora 860.
+  2. Poner el modo de medida (`~/.tcee/medir-visor`).
+  3. El usuario sigue el protocolo de §9.
+  4. Resumir con `scripts/visor/medidas_registro.py`.
+  5. Apartar el modo de medida (renombrar el fichero, porque no se puede borrar) y fijar los presupuestos en §9.
+- **Siguiente:** 0.16, PDFium enlazado y dibujando una página en el registro (puerta 0). Antes, el visto bueno del usuario
+  para la descarga (§10).
 - **Abierto:**
   - Alinear la versión de PDFium entre la nube y la app (§10), antes de la 0.16.
   - Nivel de accesibilidad con VoiceOver (ninguno, texto por página o como PDFKit), antes de F2.
@@ -43,12 +46,16 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/Pruebas.swift` | Ejecutable de pruebas (`@main PruebasVisor`, `ResultadoPruebas`); contrato de salida en §8 | 0.14 |
 | `app/mac/Pruebas/PruebasCoordenadas.swift` | Pruebas de `GeometriaPagina` contra PDFium y de ida y vuelta | 0.14 |
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
+| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
+| `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
+| `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
 | `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2b, pruebas antes de tocar `/Applications` | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado (4 casos) | 0.14 |
-| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual | 0.8 |
+| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas` | 0.8 |
+| `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida` | 0.15 |
 | `app/ui/js/mesa.js` | La página de la Mesa: el otro lado del contrato | 0.8 |
 | `~/.tcee/corpus/` (Mac, fuera de git) | 14 PDF, `corpus.json` (id, origen, sha256, páginas…) y `seleccion.json` (casos) | F0 |
 | `~/.tcee/pdfium/<versión>/` (Mac, fuera de git) | Biblioteca, cabeceras y licencias de PDFium | Previsto 0.16 |
@@ -198,14 +205,15 @@ que sería otro detector.
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac; detecta un instalador que ignore pruebas fallidas: probado con una mutación) | 4/4 |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
-| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14, 8/12/2026) |
+| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14, 8/12/2026); 860 desde la 0.15 |
+| Resumen de medidas | Nube | `python3 -I scripts/visor/medidas_registro.py <mesa.log copiado> [--desde …]` | Probado con líneas de ejemplo |
 | Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Desde la 0.15 |
 
 Contrato del ejecutable de pruebas:
 - Primera línea: `Pruebas del visor: A de T aciertan (casos de …)`.
 - Después, como mucho 30 fallos, uno por línea con `✘`.
 - Sale con 0 o 1.
-- En la 0.14, T = 842: 224 × 3 (tamaño, dispositivo, ida y vuelta) + 96 + 32 × 2 + 10.
+- T = 860 desde la 0.15: coordenadas 842 (224 × 3: tamaño, dispositivo, ida y vuelta; + 96 + 32 × 2 + 10) y medidas 18.
 - Se compila con `-Onone -parse-as-library`, el mismo SDK que la app (`SDK_USADO`) y sin `TCEE.swift`.
 - Grupos nuevos: un fichero `Pruebas/PruebasX.swift` con `func probarX(_ r: inout ResultadoPruebas)`, que se llama desde
   `PruebasVisor.main()`.
@@ -213,17 +221,47 @@ Contrato del ejecutable de pruebas:
 Datos privados: los PDF y los textos esperados del corpus no entran en git ni en el repositorio. En la nube solo se usan en
 copias de trabajo.
 
-## 9. Presupuestos de rendimiento (por medir en la 0.15)
+## 9. Medidas y presupuestos de rendimiento
 
-Se miden con PDFKit en el Mac del usuario y con el corpus, añadiendo líneas al registro; las cifras salen de esa medida:
+La 0.15 apunta en `~/.tcee/mesa.log` estas líneas del visor de Apple. Las definiciones valen también para el visor propio:
+se medirá igual para comparar.
 
-| Medida | Método |
-| --- | --- |
-| Abrir | Tiempo hasta la primera página de `libro-degrauwe` (257 páginas, 68,6 MB) |
-| Desplazar | Huecos en blanco (número y duración) al recorrer el libro entero |
-| Dibujar | Tiempo por mosaico |
-| Memoria | Tras 20 aperturas y cierres seguidos |
-| Seleccionar | Del evento del ratón al dibujo |
+| Línea | Cuándo | Qué mide | Cómo |
+| --- | --- | --- | --- |
+| `medida abrir doc=N páginas=P X MB: …` | Siempre, al abrir | `cargar` (`PDFDocument(url:)`, en segundo plano); `preparar` (lo que hace la Mesa con todas las páginas: marcas, texto, enlaces, avisos de PDFKit); `mostrar` (`mostrar(n)` en el hilo principal); `primera vista` (desde que se pidió abrir hasta la vuelta siguiente del bucle principal, después de la primera pasada de dibujo); memoria (phys_footprint) | `Medidas.ahora()` = `systemUptime` en ms |
+| `medida primer dibujo doc=N: T ms …` | Con modo de medida | Desde que se pidió abrir hasta que termina el primer dibujo de PDFKit a escala ≥ 0,5 | `PaginaMedida.draw(with:to:)` |
+| `medida desplazar doc=N: …` | Siempre | Racha de desplazamiento o zoom (cambios de la parte visible; se cierra tras 600 ms sin cambios): duración, cambios, peor hueco entre dos cambios, tirones (> 50 ms), páginas; con modo de medida, los dibujos de PDFKit hechos desde la línea anterior | `NSView.boundsDidChangeNotification` del `NSClipView` |
+| `medida seleccionar doc=N: …` | Siempre, por arrastre | `visor`: del evento de arrastre (en el monitor local, antes que PDFKit) al `PDFViewSelectionChanged` que provoca; `espera del evento`: desde `NSEvent.timestamp` hasta el monitor | Monitor de eventos de `MesaMac` |
+| `medida cerrar doc=N: memoria …` | Siempre, un segundo después de cerrar | Memoria que queda; con modo de medida, los dibujos (escala ≥ 0,5) y las miniaturas desde la línea anterior | `asyncAfter` de 1 s |
+
+**Modo de medida.** Mientras existe `~/.tcee/medir-visor`, `abrir` pone `DelegadoMedidas` como delegado del `PDFDocument`
+antes de tocar ninguna página. `classForPage()` devuelve `PaginaMedida`, que mide `super.draw(with:to:)` y su escala (la de
+la CTM, `hypot(a, b)`).
+
+Limitaciones del modo de medida:
+- [Probable] Altera algo el camino de dibujo de PDFKit, que con la subclase dibuja por ese método. Para comparar, las líneas
+  `abrir` y `desplazar` también se apuntan sin modo de medida.
+- Si `PDFDocument(url:)` crea alguna página al iniciarse, esa página es `PDFPage` y no se mide. Si no sale la línea
+  `primer dibujo`, puede ser por esto.
+
+El fichero lo pone y lo aparta Claude por el puente.
+
+**Protocolo con el usuario** (unos 5 minutos; texto para él en `APP.md` §21):
+1. Abrir `libro-degrauwe` (el original de Bibliografía) y esperar a ver la página 1.
+2. Bajar con el trackpad hasta el final y volver arriba.
+3. ⌘+ dos veces, bajar unas páginas y ⌘0.
+4. Seleccionar arrastrando un párrafo y unas filas de una tabla.
+5. Cerrar y volver a abrir el libro, cinco veces.
+
+**Presupuestos** (se fijan con el resumen de `medidas_registro.py` de esa sesión):
+
+| Medida | Apple (0.15) | Visor propio |
+| --- | --- | --- |
+| Abrir: primera vista y primer dibujo, `libro-degrauwe` | Por medir | Igual o menos |
+| Desplazar: tirones y peor hueco por racha | Por medir | Igual o menos |
+| Dibujar: p50 y p95 por dibujo | Por medir | Por fijar |
+| Memoria: tras 5 cierres | Por medir | No crece |
+| Seleccionar: visor p50 y peor | Por medir | Por fijar |
 
 ## 10. PDFium: versión y actualización
 
@@ -302,5 +340,6 @@ Se miden con PDFKit en el Mac del usuario y con el corpus, añadiendo líneas al
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 8/12/2026 | 0.15 | Medidas del visor de Apple en `mesa.log` (`Visor/Medidas.swift`, ganchos en `MesaMac`, `PaginaMedida` en modo de medida); `scripts/visor/medidas_registro.py` | Nube: sintaxis, instalador simulado 4/4, resumen con líneas de ejemplo. Mac: pendiente |
 | 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: 842/842; la Mesa, como en la 0.13 |
 | 8/12/2026 | — (F0) | `VISOR.md`, `TERCEROS.md`, corpus de 14 PDF y `seleccion.py` | 23/23, regla v0, PDFium 159.0.8149.0 |
