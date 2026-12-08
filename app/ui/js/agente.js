@@ -211,7 +211,7 @@ window.AgenteTema = (() => {
     const r = { codigo, titulo, estado: 'libre', encargo: null, paso: 0, plan: [], actual: 0, decision: null, decisiones: [], relevo: null,
       reloj: null, relojRespuesta: null, inicio: 0, fin: 0, paradaEn: -1, cuerpo: 0, notasTema: 0, remisiones: [], abierto: false,
       modelo: d.modelo, potencia: d.potencia, mensajes: [], desde: 0, segmento: 0, aprobadoEn: -1, propuesta: 0, prop: null,
-      pensando: false, pendientes: [], notasRelevo: [], retomar: null, historial: [], alFinal: false };
+      pensando: false, pendientes: [], notasRelevo: [], deMesa: [], retomar: null, historial: [], alFinal: false };
     runs.set(codigo, r);
     return r;
   }
@@ -256,6 +256,7 @@ window.AgenteTema = (() => {
     r.propuesta += 1;
     const p = r.prop, n = r.propuesta;
     if (r.pendientes.length) { p.pedidos = p.pedidos.concat(r.pendientes); r.pendientes = []; }
+    if (r.deMesa.length) { p.pedidos = p.pedidos.concat(r.deMesa); r.deMesa = []; }   // los encargos desde la Mesa (0.9)
     let intro;
     if (n === 1) {
       const nb = p.cuerpo.length, na = p.anexos.filter((a) => !a.nuevo).length, nn = p.notas.length;
@@ -319,6 +320,22 @@ window.AgenteTema = (() => {
       pintar(r); pintarMenu();
       if (r.estado === 'alineando' && !aLaVista(r)) avisar(r);
     }, MS_RESPUESTA / rapidez());
+    return true;
+  }
+
+  /** Un encargo desde la Mesa (mesa.js, 0.9): lo seleccionado en un documento, con su cita, y lo que tiene que hacer el agente.
+   *  Va a su conversación como algo que le has escrito; si está trabajando o ha terminado, al relevo y a su memoria; si no, con el
+   *  próximo encargo o propuesta. De prueba, como el resto del agente: nada de esto se guarda */
+  function encargoDeMesa(codigo, titulo, texto) {
+    texto = String(texto || '').trim();
+    if (!/^[34]\.[AB]\.\d+$/.test(codigo || '') || !texto) return false;
+    const r = de(codigo) || nuevo(codigo, titulo || '');
+    if (titulo && !r.titulo) r.titulo = titulo;
+    decir(r, { quien: 'tu', texto, origen: 'mesa' });
+    if (r.estado === 'trabajando' || r.estado === 'pausado' || r.estado === 'terminado') r.notasRelevo.push({ texto, cuando: Date.now(), encargo: r.inicio });
+    else r.deMesa.push(texto);
+    pintar(r);
+    pintarMenu();
     return true;
   }
 
@@ -622,7 +639,7 @@ window.AgenteTema = (() => {
     ms.forEach((m, k) => { if (m.tipo === 'propuesta') ultimaProp = k; });
     return `<div class="ag-hilo">${ms.map((m, k) => {
       if (m.quien === 'sistema') return `<p class="ag-msg-sistema" data-quien="sistema">${esc(m.texto)}</p>`;
-      if (m.quien === 'tu') return `<div class="ag-msg ag-msg-tu" data-quien="tu"><p>${esc(m.texto)}</p></div>`;
+      if (m.quien === 'tu') return `<div class="ag-msg ag-msg-tu${m.origen === 'mesa' ? ' ag-msg-mesa' : ''}" data-quien="tu">${m.origen === 'mesa' ? '<p class="ag-msg-quien">Desde la Mesa</p>' : ''}<p>${esc(m.texto)}</p></div>`;
       if (m.tipo === 'propuesta') return propuesta(r, m, !!op.viva && k === ultimaProp);
       return `<div class="ag-msg ag-msg-agente" data-quien="agente"><p class="ag-msg-quien">Agente</p><p>${esc(m.texto)}</p></div>`;
     }).join('')}</div>`;
@@ -783,13 +800,13 @@ window.AgenteTema = (() => {
       return `${r.estado === 'pausado' ? 'en pausa · ' : ''}${t ? t.n : ''} de ${r.plan.length}`;
     }
     if (r.estado === 'alineando') return r.pensando ? 'pensando' : 'tu respuesta';
-    if (r.estado === 'libre') return 'en el inicio';
+    if (r.estado === 'libre') return r.deMesa.length ? (r.deMesa.length === 1 ? '1 encargo desde la Mesa' : `${r.deMesa.length} encargos desde la Mesa`) : 'en el inicio';
     return { leyendo: 'preparando', parado: 'decide tú', terminado: 'tu revisión' }[r.estado] || '';
   }
 
   function pintarMenu() {
     if (!boton) return;
-    const activos = [...runs.values()].filter((r) => r.estado !== 'libre' || r.retomar);
+    const activos = [...runs.values()].filter((r) => r.estado !== 'libre' || r.retomar || r.deMesa.length);
     const n = activos.filter(necesita).length;
     burbuja.hidden = !n;
     burbuja.textContent = n > 9 ? '9+' : String(n);
@@ -843,5 +860,5 @@ window.AgenteTema = (() => {
   }
   if (window.Ajustes) window.Ajustes.registrar('agente', { titulo: 'Agente', orden: 1.5, pintar: pintarAjustes });
 
-  return { alternar, abrir, cerrar, alVer, soltar, montar, estado: (codigo) => { const r = de(codigo); return r ? r.estado : 'libre'; } };
+  return { alternar, abrir, cerrar, alVer, soltar, montar, encargoDeMesa, estado: (codigo) => { const r = de(codigo); return r ? r.estado : 'libre'; } };
 })();

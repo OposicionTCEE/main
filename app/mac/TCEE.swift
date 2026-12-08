@@ -28,6 +28,8 @@
 // Desde la 0.8 (clase MesaMac, main/APP.md §21): la Mesa. El documento lo dibuja PDFKit en una vista nativa puesta encima del hueco
 // que deja la página; la página le dice dónde está y si se ve (op «mesaMarco») y se queda con el teclado. Solo lee los PDF.
 // 0.8.1: soltar un PDF con otro abierto; con algo de la página encima (Ajustes, ⌃Tab), la vista pasa por debajo y se sigue viendo.
+// 0.9: las marcas de la Mesa (paleta, menú al seleccionar, recuadros, recortes al portapapeles), como anotaciones normales del PDF.
+// Las guarda en el mismo PDF scripts/mesa_guardar.py (PyMuPDF, al final del fichero, como Acrobat), solo cuando el usuario lo pide.
 import Cocoa
 import Security
 import WebKit
@@ -1089,7 +1091,292 @@ final class GitMac {
 // ---------------------------------------------------------------- Mesa (0.8, main/APP.md §21)
 // El PDF de la Mesa: PDFKit en una vista nativa encima del hueco que deja la página (mesa.js). La página manda dónde está el hueco
 // y si se ve («mesaMarco»); el teclado se queda en la página, que manda aquí las flechas, ⌘C y el zoom. Lo que pasa aquí (la página
-// a la vista, los ficheros soltados encima) se le cuenta con PantallaMesa.evento({tipo, …}). Solo lee: nunca escribe en un PDF.
+// a la vista, los ficheros soltados encima, lo que se selecciona y lo que se pulsa) se le cuenta con PantallaMesa.evento({tipo, …}).
+// Marcas (0.9, main/APP.md §21): anotaciones normales del PDF (resaltado, tachado y cuadro de texto, con el comentario dentro), como
+// en Acrobat. Aquí solo se dibujan en el documento abierto: qué marcas hay lo decide la página, que las manda con «mesaMarcar». Las
+// guarda en el mismo PDF scripts/mesa_guardar.py (PyMuPDF, añadiendo al final del fichero, como Acrobat); PDFKit no escribe nunca,
+// porque reescribiría el fichero entero.
+
+/// Los colores de las marcas (plan de la Mesa, Estilo): subrayar en amarillo, verde o azul; encargos en magenta; tachar en rojo
+enum ColoresMesa {
+    static let amarillo = "#F2C94C", verde = "#6FCF97", azul = "#56CCF2", magenta = "#D6336C", rojo = "#E03131"
+    static let alfaSubrayado: CGFloat = 0.45   // la misma opacidad que escribe scripts/mesa_guardar.py
+
+    static func color(_ hex: String?, alfa: CGFloat = 1) -> NSColor? {
+        var s = (hex ?? "").trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("#") { s.removeFirst() }
+        guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
+        return NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+                       blue: CGFloat(v & 0xFF) / 255, alpha: alfa)
+    }
+
+    static func hex(_ c: NSColor?) -> String {
+        guard let c = c?.usingColorSpace(.sRGB) else { return "" }
+        func canal(_ x: CGFloat) -> Int { max(0, min(255, Int((x * 255).rounded()))) }
+        return String(format: "#%02X%02X%02X", canal(c.redComponent), canal(c.greenComponent), canal(c.blueComponent))
+    }
+}
+
+/// La señal de una marca con comentario: un punto de su color al final de la marca. Solo se ve en la Mesa; no va al PDF (lo que
+/// se guarda lo escribe mesa_guardar.py con las marcas de la página)
+final class SenalComentario: PDFAnnotation {
+    var tinta: NSColor = .systemYellow
+
+    override func draw(with box: PDFDisplayBox, in context: CGContext) {
+        let r = bounds.insetBy(dx: 1, dy: 1)
+        context.saveGState()
+        context.setFillColor(tinta.cgColor)
+        context.fillEllipse(in: r)
+        context.setStrokeColor(CGColor(gray: 1, alpha: 0.95))
+        context.setLineWidth(1)
+        context.strokeEllipse(in: r)
+        context.restoreGState()
+    }
+}
+
+/// Los botones de la paleta y del menú de la Mesa: un símbolo del sistema (el primero que exista de su lista) o, si no hay, un texto
+enum BotonesMesa {
+    struct Definicion {
+        let simbolos: [String]
+        let ayuda: String
+        let alternativa: String
+    }
+    static let definiciones: [String: Definicion] = [
+        "tachar": Definicion(simbolos: ["strikethrough"], ayuda: "Tachar", alternativa: "Tachar"),
+        "pincel": Definicion(simbolos: ["highlighter", "paintbrush.pointed", "paintbrush"], ayuda: "Pincel: subrayar (1, 2 y 3 eligen el color)", alternativa: "Pincel"),
+        "agente": Definicion(simbolos: ["sparkles", "wand.and.stars"], ayuda: "Encargo para el agente de un tema", alternativa: "Agente"),
+        "texto": Definicion(simbolos: ["character.textbox", "textbox", "t.square"], ayuda: "Texto en la página", alternativa: "Texto"),
+        "comentario": Definicion(simbolos: ["text.bubble", "bubble.left"], ayuda: "Comentario", alternativa: "Comentario"),
+        "cuaderno": Definicion(simbolos: ["book.closed", "book"], ayuda: "Al cuaderno: llega con los cuadernos", alternativa: "Cuaderno"),
+        "copiar": Definicion(simbolos: ["doc.on.doc"], ayuda: "Copiar con la cita", alternativa: "Copiar"),
+        "recortar": Definicion(simbolos: ["crop"], ayuda: "Recortar: copia la zona como imagen", alternativa: "Recortar"),
+        "borrar": Definicion(simbolos: ["trash"], ayuda: "Borrar la marca", alternativa: "Borrar"),
+    ]
+    static let colores: [String: (hex: String, ayuda: String)] = [
+        "amarillo": (ColoresMesa.amarillo, "Subrayar en amarillo (1)"),
+        "verde": (ColoresMesa.verde, "Subrayar en verde (2)"),
+        "azul": (ColoresMesa.azul, "Subrayar en azul (3)"),
+    ]
+
+    /// Un punto de color; con un aro alrededor si es el elegido
+    static func punto(_ hex: String, lado: CGFloat, marcado: Bool) -> NSImage {
+        NSImage(size: NSSize(width: lado, height: lado), flipped: false) { r in
+            (ColoresMesa.color(hex) ?? .systemYellow).setFill()
+            let hueco: CGFloat = marcado ? 3.5 : 2.5
+            NSBezierPath(ovalIn: r.insetBy(dx: hueco, dy: hueco)).fill()
+            if marcado {
+                NSColor.labelColor.setStroke()
+                let aro = NSBezierPath(ovalIn: r.insetBy(dx: 0.75, dy: 0.75))
+                aro.lineWidth = 1.5
+                aro.stroke()
+            }
+            return true
+        }
+    }
+
+    static func hacer(_ id: String, objetivo: AnyObject, accion: Selector, marcado: Bool = false, apagado: Bool = false,
+                      ancho: CGFloat = 28, alto: CGFloat = 26) -> NSButton {
+        let boton: NSButton
+        var ayuda = id
+        if let c = colores[id] {
+            boton = NSButton(image: punto(c.hex, lado: min(ancho, alto), marcado: marcado), target: objetivo, action: accion)
+            boton.imagePosition = .imageOnly
+            ayuda = c.ayuda
+        } else {
+            let d = definiciones[id] ?? Definicion(simbolos: [], ayuda: id, alternativa: id)
+            ayuda = d.ayuda
+            let configuracion = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+            var imagen: NSImage?
+            for s in d.simbolos where imagen == nil {
+                imagen = NSImage(systemSymbolName: s, accessibilityDescription: d.ayuda)?.withSymbolConfiguration(configuracion)
+            }
+            if let i = imagen {
+                boton = NSButton(image: i, target: objetivo, action: accion)
+                boton.imagePosition = .imageOnly
+            } else {
+                boton = NSButton(title: d.alternativa, target: objetivo, action: accion)
+            }
+            if id == "agente" { boton.contentTintColor = ColoresMesa.color(ColoresMesa.magenta) }
+            if marcado {
+                boton.wantsLayer = true
+                boton.layer?.cornerRadius = 6
+                boton.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.22).cgColor
+            }
+        }
+        boton.identifier = NSUserInterfaceItemIdentifier(id)
+        boton.isBordered = false
+        boton.toolTip = ayuda
+        boton.setAccessibilityLabel(ayuda)
+        boton.isEnabled = !apagado
+        boton.translatesAutoresizingMaskIntoConstraints = false
+        if boton.imagePosition == .imageOnly { boton.widthAnchor.constraint(equalToConstant: ancho).isActive = true }
+        boton.heightAnchor.constraint(equalToConstant: alto).isActive = true
+        return boton
+    }
+}
+
+/// La paleta de la Mesa (plan, «Herramientas del documento»): pequeña, a la derecha y movible (se arrastra por su fondo). Tachar,
+/// Pincel (con sus tres colores debajo), Agente y Texto. Lo que se pulsa se cuenta a la página, que decide la herramienta y la
+/// devuelve con «mesaHerramienta»: la paleta solo la enseña
+final class PaletaMesa: NSVisualEffectView {
+    var alPulsar: ((String) -> Void)?
+    var alMover: (() -> Void)?
+    private let pila = NSStackView()
+    private var herramienta = ""
+    private var color = "amarillo"
+    private var inicio: NSPoint?
+    private var origen = NSPoint.zero
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        material = .menu
+        blendingMode = .withinWindow
+        state = .active
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.masksToBounds = true
+        layer?.borderWidth = 0.5
+        layer?.borderColor = NSColor(white: 0.5, alpha: 0.35).cgColor
+        pila.orientation = .vertical
+        pila.alignment = .centerX
+        pila.spacing = 3
+        pila.edgeInsets = NSEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
+        addSubview(pila)
+        rehacer()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
+
+    func marcar(herramienta h: String, color c: String) {
+        guard h != herramienta || c != color else { return }
+        herramienta = h
+        color = c
+        rehacer()
+    }
+
+    private func rehacer() {
+        for v in pila.arrangedSubviews {
+            pila.removeArrangedSubview(v)
+            v.removeFromSuperview()
+        }
+        let accion = #selector(pulsado(_:))
+        pila.addArrangedSubview(BotonesMesa.hacer("tachar", objetivo: self, accion: accion, marcado: herramienta == "tachar"))
+        pila.addArrangedSubview(BotonesMesa.hacer("pincel", objetivo: self, accion: accion, marcado: herramienta == "pincel"))
+        let puntos = NSStackView(views: ["amarillo", "verde", "azul"].map {
+            BotonesMesa.hacer($0, objetivo: self, accion: accion, marcado: color == $0, ancho: 13, alto: 15)
+        })
+        puntos.orientation = .horizontal
+        puntos.spacing = 0
+        pila.addArrangedSubview(puntos)
+        pila.addArrangedSubview(BotonesMesa.hacer("agente", objetivo: self, accion: accion, marcado: herramienta == "agente"))
+        pila.addArrangedSubview(BotonesMesa.hacer("texto", objetivo: self, accion: accion, marcado: herramienta == "texto"))
+        let tam = pila.fittingSize
+        setFrameSize(NSSize(width: max(38, tam.width), height: tam.height))
+        pila.frame = bounds
+    }
+
+    @objc private func pulsado(_ boton: NSButton) {
+        if let id = boton.identifier?.rawValue { alPulsar?(id) }
+    }
+
+    // se arrastra por su fondo (la Mesa está volteada: hacia abajo, y crece)
+    override func mouseDown(with evento: NSEvent) {
+        inicio = evento.locationInWindow
+        origen = frame.origin
+    }
+
+    override func mouseDragged(with evento: NSEvent) {
+        guard let i = inicio, let arriba = superview else { return }
+        let p = evento.locationInWindow
+        var o = NSPoint(x: origen.x + (p.x - i.x), y: origen.y - (p.y - i.y))
+        o.x = min(max(4, o.x), max(4, arriba.bounds.width - frame.width - 4))
+        o.y = min(max(4, o.y), max(4, arriba.bounds.height - frame.height - 4))
+        setFrameOrigin(o)
+    }
+
+    override func mouseUp(with evento: NSEvent) {
+        if inicio != nil, frame.origin != origen { alMover?() }
+        inicio = nil
+    }
+}
+
+/// El menú que sale al seleccionar texto o un recuadro, o al pulsar una marca: los botones que pida la página («mesaMenu»), junto
+/// a lo seleccionado. Lo que se pulsa se le cuenta a la página
+final class MenuMesa: NSVisualEffectView {
+    var alPulsar: ((String) -> Void)?
+    private let pila = NSStackView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        material = .menu
+        blendingMode = .withinWindow
+        state = .active
+        wantsLayer = true
+        layer?.cornerRadius = 9
+        layer?.masksToBounds = true
+        layer?.borderWidth = 0.5
+        layer?.borderColor = NSColor(white: 0.5, alpha: 0.35).cgColor
+        pila.orientation = .horizontal
+        pila.alignment = .centerY
+        pila.spacing = 2
+        pila.edgeInsets = NSEdgeInsets(top: 3, left: 5, bottom: 3, right: 5)
+        addSubview(pila)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
+
+    /// [{id, marcado?, apagado?}]; «|» es una raya entre grupos
+    func poner(_ botones: [[String: Any]]) {
+        for v in pila.arrangedSubviews {
+            pila.removeArrangedSubview(v)
+            v.removeFromSuperview()
+        }
+        for b in botones.prefix(16) {
+            guard let id = b["id"] as? String else { continue }
+            if id == "|" {
+                let raya = NSBox()
+                raya.boxType = .separator
+                raya.translatesAutoresizingMaskIntoConstraints = false
+                raya.widthAnchor.constraint(equalToConstant: 1).isActive = true
+                raya.heightAnchor.constraint(equalToConstant: 18).isActive = true
+                pila.addArrangedSubview(raya)
+                continue
+            }
+            pila.addArrangedSubview(BotonesMesa.hacer(id, objetivo: self, accion: #selector(pulsado(_:)),
+                                                      marcado: (b["marcado"] as? Bool) ?? false,
+                                                      apagado: (b["apagado"] as? Bool) ?? false))
+        }
+        let tam = pila.fittingSize
+        setFrameSize(tam)
+        pila.frame = bounds
+    }
+
+    @objc private func pulsado(_ boton: NSButton) {
+        if let id = boton.identifier?.rawValue { alPulsar?(id) }
+    }
+
+    override func mouseDown(with evento: NSEvent) {}   // el fondo del menú no hace nada (ni deja pasar el clic al PDF)
+}
+
+/// El recuadro que se dibuja al arrastrar sobre una figura (o con ⌥): no recibe el ratón
+final class RecuadroMesa: NSView {
+    var zona: NSRect? { didSet { needsDisplay = true } }
+
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ punto: NSPoint) -> NSView? { nil }
+
+    override func draw(_ sucio: NSRect) {
+        guard let z = zona, z.width > 0, z.height > 0 else { return }
+        NSColor.controlAccentColor.withAlphaComponent(0.1).setFill()
+        NSBezierPath(rect: z).fill()
+        let borde = NSBezierPath(rect: z.insetBy(dx: 0.5, dy: 0.5))
+        borde.setLineDash([4, 3], count: 2, phase: 0)
+        borde.lineWidth = 1
+        NSColor.controlAccentColor.setStroke()
+        borde.stroke()
+    }
+}
 
 /// El PDF: no se queda con el teclado (lo tiene la página, que reparte los atajos de toda la app) y lo que se suelta encima va a la
 /// Mesa, que lo abre en otra pestaña (0.8.1: PDFKit registra sus vistas de dentro para lo que se arrastra y se lo quedaba)
@@ -1124,14 +1411,18 @@ final class PDFMesa: PDFView {
     }
 }
 
-/// La vista de la Mesa: las miniaturas (si se piden) a la izquierda y el PDF. Sin documento es transparente (se ve la página de
-/// debajo) pero sigue recibiendo los ficheros que se sueltan encima.
+/// La vista de la Mesa: las miniaturas (si se piden) a la izquierda y el PDF, con la paleta, el menú de lo seleccionado y el
+/// recuadro encima. Sin documento es transparente (se ve la página de debajo) pero sigue recibiendo los ficheros que se sueltan.
 final class VistaMesa: NSView {
     let pdf = PDFMesa()
     let miniaturas = PDFThumbnailView()
+    let recuadro = RecuadroMesa(frame: .zero)
+    let paleta = PaletaMesa(frame: .zero)
+    let menuMarca = MenuMesa(frame: .zero)
     var conMiniaturas = false { didSet { needsLayout = true } }
     var hayDocumento = false { didSet { needsLayout = true } }
     var alSoltar: (([URL]) -> Void)? { didSet { pdf.alSoltar = alSoltar } }
+    var alColocar: (() -> Void)?   // tras cada cambio de tamaño: el menú vuelve junto a lo seleccionado
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -1153,8 +1444,13 @@ final class VistaMesa: NSView {
         miniaturas.backgroundColor = fondo
         miniaturas.allowsDragging = false
         pdf.acceptsDraggedFiles = false
+        menuMarca.isHidden = true
         addSubview(miniaturas)
         addSubview(pdf)
+        addSubview(recuadro)
+        addSubview(paleta)
+        addSubview(menuMarca)
+        paleta.alMover = { [weak self] in self?.guardarSitioPaleta() }
         registerForDraggedTypes([.fileURL])
     }
 
@@ -1176,7 +1472,29 @@ final class VistaMesa: NSView {
         pdf.isHidden = !hayDocumento
         miniaturas.frame = NSRect(x: 0, y: 0, width: ancho, height: bounds.height)
         pdf.frame = NSRect(x: ancho, y: 0, width: max(0, bounds.width - ancho), height: bounds.height)
+        recuadro.frame = bounds
+        paleta.isHidden = !hayDocumento
+        if !hayDocumento { menuMarca.isHidden = true }
+        colocarPaleta()
         limpiarArrastres()
+        alColocar?()
+    }
+
+    /// La paleta, donde la dejó el usuario (a tantos puntos del borde derecho y de arriba) o, la primera vez, arriba a la derecha
+    private func colocarPaleta() {
+        let ajustes = UserDefaults.standard
+        let derecha = CGFloat((ajustes.object(forKey: "TCEE.mesa.paleta.derecha") as? NSNumber)?.doubleValue ?? 24)
+        let arriba = CGFloat((ajustes.object(forKey: "TCEE.mesa.paleta.arriba") as? NSNumber)?.doubleValue ?? 14)
+        let tam = paleta.frame.size
+        var o = NSPoint(x: bounds.width - tam.width - derecha, y: arriba)
+        o.x = min(max(4, o.x), max(4, bounds.width - tam.width - 4))
+        o.y = min(max(4, o.y), max(4, bounds.height - tam.height - 4))
+        paleta.setFrameOrigin(o)
+    }
+
+    private func guardarSitioPaleta() {
+        UserDefaults.standard.set(Double(bounds.width - paleta.frame.maxX), forKey: "TCEE.mesa.paleta.derecha")
+        UserDefaults.standard.set(Double(paleta.frame.minY), forKey: "TCEE.mesa.paleta.arriba")
     }
 
     /// Los ficheros que trae lo que se arrastra (solo ficheros del Mac)
@@ -1210,11 +1528,31 @@ final class MesaMac: NSObject {
     private var monitor: Any?
     private var debajo = false                      // con algo de la página encima (Ajustes, ⌃Tab): la vista va por debajo
     private weak var clipVigilado: NSClipView?
+    // las marcas (0.9)
+    private var anotaciones: [Int: [String: [PDFAnnotation]]] = [:]   // documento → marca → sus anotaciones (leídas o puestas)
+    private var senales: [Int: [String: SenalComentario]] = [:]        // documento → marca → la señal de su comentario
+    private var marcaDe: [ObjectIdentifier: String] = [:]              // anotación → su marca (para saber qué marca se pulsa)
+    private var herramientaActiva = ""                                  // la de la paleta, tal como la dice la página
+    private var gesto = Gesto.ninguno
+    private var anclaMenu: (pagina: Int, zona: NSRect)?                 // junto a qué va el menú (página desde 1, espacio de la página)
+
+    /// Lo que se está haciendo con el ratón sobre el documento
+    private enum Gesto {
+        case ninguno
+        case texto                   // seleccionar texto: lo hace PDFKit
+        case recuadro(NSPoint)       // un recuadro (sobre una figura, o con ⌥), desde ese punto de la vista
+        case escribir(NSPoint)       // un clic con la herramienta Texto
+    }
+
+    static let letraTexto = NSFont.systemFont(ofSize: 11)
 
     override init() {
         super.init()
         vista.isHidden = true
         vista.alSoltar = { [weak self] urls in self?.avisar(["tipo": "soltar", "rutas": urls.map { $0.path }]) }
+        vista.paleta.alPulsar = { [weak self] id in self?.avisar(["tipo": "herramienta", "boton": id]) }
+        vista.menuMarca.alPulsar = { [weak self] id in self?.avisar(["tipo": "menu", "accion": id]) }
+        vista.alColocar = { [weak self] in self?.colocarMenu() }
         NotificationCenter.default.addObserver(self, selector: #selector(paginaCambiada(_:)),
                                                name: .PDFViewPageChanged, object: vista.pdf)
     }
@@ -1225,14 +1563,10 @@ final class MesaMac: NSObject {
         self.web = web
         vista.autoresizingMask = [.width, .height]
         contenedor.addSubview(vista, positioned: .above, relativeTo: web)
-        // tras un clic en el PDF, el teclado vuelve a la página (sus atajos, ⌘P, ⌃Tab…, siguen funcionando)
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] evento in
-            guard let self = self, let web = self.web, evento.window === ventana, !self.vista.isHidden else { return evento }
-            let punto = self.vista.convert(evento.locationInWindow, from: nil)
-            if self.vista.bounds.contains(punto) {
-                DispatchQueue.main.async { _ = ventana.makeFirstResponder(web) }
-            }
-            return evento
+        // el ratón sobre el documento: recuadros, la herramienta Texto y lo que se selecciona o se pulsa (ver raton)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] evento in
+            guard let self = self else { return evento }
+            return self.raton(evento, ventana: ventana)
         }
     }
 
@@ -1241,6 +1575,14 @@ final class MesaMac: NSObject {
         docs = [:]
         paginaDe = [:]
         activo = nil
+        anotaciones = [:]
+        senales = [:]
+        marcaDe = [:]
+        herramientaActiva = ""
+        gesto = .ninguno
+        ocultarMenu()
+        vista.recuadro.zona = nil
+        vista.paleta.marcar(herramienta: "", color: "amarillo")
         limpiarBusqueda()
         vista.pdf.document = nil
         vista.hayDocumento = false
@@ -1273,7 +1615,8 @@ final class MesaMac: NSObject {
     }
 
     /// Abre un PDF: {ruta} (absoluta: elegido o soltado) o {datos} (dentro de la carpeta TCEE). Lo lee fuera del hilo principal
-    /// (si está solo en iCloud, el Mac lo baja primero) y lo pone a la vista. Contesta {doc, ruta, titulo, paginas, indice}.
+    /// (si está solo en iCloud, el Mac lo baja primero) y lo pone a la vista. Contesta {doc, ruta, titulo, paginas, indice, marcas}:
+    /// marcas, las anotaciones que ya tiene el PDF (ver marcasLeidas)
     func abrir(_ c: [String: Any], raiz: URL, listo: @escaping ([String: Any]) -> Void) {
         var url: URL?
         if let rel = c["datos"] as? String, !rel.isEmpty {
@@ -1289,6 +1632,7 @@ final class MesaMac: NSObject {
         }
         DispatchQueue.global(qos: .userInitiated).async {
             let documento = PDFDocument(url: fichero)
+            let leidas = documento.map { MesaMac.marcasLeidas($0) }
             DispatchQueue.main.async {
                 guard let documento = documento else {
                     listo(["ok": false, "codigo": "pdf",
@@ -1298,10 +1642,20 @@ final class MesaMac: NSObject {
                 self.contador += 1
                 let n = self.contador
                 self.docs[n] = documento
+                var marcas: [[String: Any]] = []
+                if let l = leidas {
+                    marcas = l.lista
+                    self.anotaciones[n] = l.anotaciones
+                    for (id, xs) in l.anotaciones { for a in xs { self.marcaDe[ObjectIdentifier(a)] = id } }
+                    for m in l.lista {
+                        guard let id = m["id"] as? String, let tipo = m["tipo"] as? String, tipo != "texto", tipo != "nota" else { continue }
+                        self.ponerSenal(n, id, m["color"] as? String ?? "", m["comentario"] as? String ?? "")
+                    }
+                }
                 _ = self.mostrar(n)
                 listo(["ok": true, "doc": n, "ruta": fichero.path,
                        "titulo": fichero.deletingPathExtension().lastPathComponent,
-                       "paginas": documento.pageCount, "indice": MesaMac.indice(documento)])
+                       "paginas": documento.pageCount, "indice": MesaMac.indice(documento), "marcas": marcas])
             }
         }
     }
@@ -1326,6 +1680,8 @@ final class MesaMac: NSObject {
     /// Pone a la vista un documento abierto (al cambiar de pestaña), en la página en la que se dejó. 0: una pestaña vacía (nada)
     func mostrar(_ n: Int) -> [String: Any] {
         if let a = activo, let d = docs[a], let p = vista.pdf.currentPage { paginaDe[a] = d.index(for: p) }
+        ocultarMenu()
+        gesto = .ninguno
         if n == 0 {
             limpiarBusqueda()
             activo = nil
@@ -1359,13 +1715,22 @@ final class MesaMac: NSObject {
                                                name: NSView.boundsDidChangeNotification, object: clip)
     }
 
-    @objc private func desplazado(_ aviso: Notification) { vista.limpiarArrastres() }
+    /// Al desplazarse o cambiar el zoom: lo de los arrastres y el menú, que sigue a lo seleccionado
+    @objc private func desplazado(_ aviso: Notification) {
+        vista.limpiarArrastres()
+        colocarMenu()
+    }
 
     func cerrar(_ n: Int) -> [String: Any] {
+        for (_, xs) in anotaciones[n] ?? [:] { for a in xs { marcaDe[ObjectIdentifier(a)] = nil } }
+        for (_, s) in senales[n] ?? [:] { marcaDe[ObjectIdentifier(s)] = nil }
+        anotaciones[n] = nil
+        senales[n] = nil
         docs[n] = nil
         paginaDe[n] = nil
         if activo == n {
             activo = nil
+            ocultarMenu()
             limpiarBusqueda()
             vista.pdf.document = nil
             vista.hayDocumento = false
@@ -1373,10 +1738,16 @@ final class MesaMac: NSObject {
         return ["ok": true]
     }
 
+    /// {pagina} y, si se quiere llegar a un sitio de la página (una marca), {x, y, ancho, alto} en el espacio de la página
     func ir(_ c: [String: Any]) -> [String: Any] {
         guard let documento = vista.pdf.document, documento.pageCount > 0 else { return sinDocumento() }
         let n = (c["pagina"] as? NSNumber)?.intValue ?? 1
-        if let p = documento.page(at: max(0, min(documento.pageCount - 1, n - 1))) { vista.pdf.go(to: p) }
+        guard let p = documento.page(at: max(0, min(documento.pageCount - 1, n - 1))) else { return ["ok": true] }
+        if let z = MesaMac.zona(c), z.zona.width > 0 || z.zona.height > 0 {
+            vista.pdf.go(to: z.zona.insetBy(dx: -20, dy: -60), on: p)
+        } else {
+            vista.pdf.go(to: p)
+        }
         return ["ok": true]
     }
 
@@ -1496,6 +1867,547 @@ final class MesaMac: NSObject {
               let json = try? JSONSerialization.data(withJSONObject: datos),
               let texto = String(data: json, encoding: .utf8) else { return }
         web?.evaluateJavaScript("window.PantallaMesa && window.PantallaMesa.evento(\(texto))", completionHandler: nil)
+    }
+
+    // MARK: - El ratón sobre el documento (0.9)
+
+    /// Todo clic sobre la ventana pasa por aquí antes de llegar a su vista. Sobre el documento:
+    ///   · con la herramienta Texto, un clic pone un cuadro de texto (lo escribe la página);
+    ///   · donde no hay texto (una figura, un margen) o con ⌥, arrastrar dibuja un recuadro: se cuenta como lo seleccionado;
+    ///   · sobre el texto, PDFKit selecciona; al soltar, se cuenta lo seleccionado o, si fue un clic, la marca pulsada.
+    /// Lo de encima (paleta, menú, barras de desplazamiento) y los enlaces siguen su camino. Tras cualquier clic en la Mesa, el
+    /// teclado vuelve a la página (sus atajos, ⌘P, ⌃Tab…, siguen funcionando)
+    private func raton(_ evento: NSEvent, ventana: NSWindow) -> NSEvent? {
+        guard evento.window === ventana, !vista.isHidden, !debajo, let web = web else { return evento }
+        let enVista = vista.convert(evento.locationInWindow, from: nil)
+        switch evento.type {
+        case .leftMouseDown:
+            gesto = .ninguno
+            guard vista.bounds.contains(enVista), vista.hayDocumento, activo != nil else { return evento }
+            if !vista.paleta.isHidden && vista.paleta.frame.contains(enVista) { return evento }
+            if !vista.menuMarca.isHidden && vista.menuMarca.frame.contains(enVista) { return evento }
+            let enPDF = vista.pdf.convert(evento.locationInWindow, from: nil)
+            guard vista.pdf.bounds.contains(enPDF), !sobreBarras(enVista) else { return evento }
+            guard let pagina = vista.pdf.page(for: enPDF, nearest: false) else {
+                ocultarMenu()
+                return evento
+            }
+            let p = vista.pdf.convert(enPDF, to: pagina)
+            if herramientaActiva == "texto" {
+                ocultarMenu()
+                gesto = .escribir(enVista)
+                return nil
+            }
+            if hayEnlace(pagina, p) { return evento }
+            ocultarMenu()
+            if evento.modifierFlags.contains(.option) || !hayTexto(cerca: p, en: pagina) {
+                vista.pdf.clearSelection()
+                gesto = .recuadro(enVista)
+                return nil
+            }
+            gesto = .texto
+            return evento
+        case .leftMouseDragged:
+            switch gesto {
+            case .recuadro(let inicio):
+                vista.recuadro.zona = MesaMac.recuadroEntre(inicio, dentro(enVista))
+                return nil
+            case .escribir:
+                return nil
+            default:
+                return evento
+            }
+        case .leftMouseUp:
+            let g = gesto
+            gesto = .ninguno
+            if vista.bounds.contains(enVista) { DispatchQueue.main.async { _ = ventana.makeFirstResponder(web) } }
+            switch g {
+            case .recuadro(let inicio):
+                let z = MesaMac.recuadroEntre(inicio, dentro(enVista))
+                vista.recuadro.zona = nil
+                if z.width >= 6 && z.height >= 6 { contarZona(z) } else { clic(en: inicio) }
+                return nil
+            case .escribir(let inicio):
+                if let id = marcaEn(inicio) { contarMarca(id, en: inicio) } else { contarClicTexto(en: inicio) }
+                return nil
+            case .texto:
+                DispatchQueue.main.async { self.trasSeleccionar(en: enVista) }
+                return evento
+            case .ninguno:
+                return evento
+            }
+        default:
+            return evento
+        }
+    }
+
+    /// Un punto de la vista, sin salirse de ella
+    private func dentro(_ p: NSPoint) -> NSPoint {
+        NSPoint(x: min(max(p.x, 0), vista.bounds.width), y: min(max(p.y, 0), vista.bounds.height))
+    }
+
+    static func recuadroEntre(_ a: NSPoint, _ b: NSPoint) -> NSRect {
+        NSRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+    }
+
+    /// ¿Cae el punto (de la vista) sobre una barra de desplazamiento del PDF?
+    private func sobreBarras(_ p: NSPoint) -> Bool {
+        guard let scroll = vista.pdf.documentView?.enclosingScrollView else { return false }
+        for barra in [scroll.verticalScroller, scroll.horizontalScroller] {
+            if let b = barra, !b.isHidden, vista.convert(b.bounds, from: b).contains(p) { return true }
+        }
+        return false
+    }
+
+    private func hayEnlace(_ pagina: PDFPage, _ p: NSPoint) -> Bool {
+        pagina.annotations.contains { a in (a.type == "Link" || a.type == "Widget") && a.bounds.contains(p) }
+    }
+
+    /// ¿Hay texto a menos de 6 puntos? Si no, arrastrar dibuja un recuadro
+    private func hayTexto(cerca p: NSPoint, en pagina: PDFPage) -> Bool {
+        let t = pagina.selection(for: NSRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12))?.string ?? ""
+        return !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Al soltar tras seleccionar con PDFKit: lo seleccionado o, si no hay nada, lo que había donde se hizo clic
+    private func trasSeleccionar(en punto: NSPoint) {
+        if let s = vista.pdf.currentSelection, let t = s.string, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            contarSeleccion(s)
+        } else {
+            clic(en: punto)
+        }
+    }
+
+    /// Un clic sin arrastrar: la marca que haya debajo o, si no hay ninguna, que ya no hay nada seleccionado
+    private func clic(en punto: NSPoint) {
+        if let id = marcaEn(punto) {
+            contarMarca(id, en: punto)
+        } else {
+            vista.pdf.clearSelection()
+            ocultarMenu()
+            avisar(["tipo": "seleccion", "doc": activo ?? 0, "vacia": true])
+        }
+    }
+
+    /// La marca bajo un punto de la vista (la de más arriba)
+    private func marcaEn(_ punto: NSPoint) -> String? {
+        let enPDF = vista.pdf.convert(punto, from: vista)
+        guard let pagina = vista.pdf.page(for: enPDF, nearest: false) else { return nil }
+        let p = vista.pdf.convert(enPDF, to: pagina)
+        for a in pagina.annotations.reversed() where a.bounds.insetBy(dx: -2, dy: -2).contains(p) {
+            if let id = marcaDe[ObjectIdentifier(a)] { return id }
+        }
+        return nil
+    }
+
+    private func contarMarca(_ id: String, en punto: NSPoint) {
+        guard let n = activo else { return }
+        vista.pdf.clearSelection()
+        avisar(["tipo": "marcaPulsada", "doc": n, "marca": id,
+                "pantalla": ["x": Double(punto.x), "y": Double(punto.y), "ancho": 0.0, "alto": 0.0]])
+    }
+
+    /// Lo seleccionado: sus líneas (página desde 1 y recuadro en el espacio de la página), el texto, el ancla del menú (las líneas
+    /// de la primera página) y dónde está en la vista
+    private func contarSeleccion(_ s: PDFSelection) {
+        guard let n = activo, let documento = vista.pdf.document else { return }
+        var lineas: [[String: Any]] = []
+        var primera: (pagina: Int, zona: NSRect)?
+        for linea in s.selectionsByLine() {
+            for pagina in linea.pages {
+                let r = linea.bounds(for: pagina)
+                guard r.width > 0.5, r.height > 0.5, lineas.count < 2000 else { continue }
+                let k = documento.index(for: pagina) + 1
+                lineas.append(MesaMac.caja(r, pagina: k))
+                if let f = primera {
+                    if f.pagina == k { primera = (k, f.zona.union(r)) }
+                } else {
+                    primera = (k, r)
+                }
+            }
+        }
+        guard let f = primera else { return }
+        avisar(["tipo": "seleccion", "doc": n, "texto": String((s.string ?? "").prefix(20000)), "lineas": lineas, "zona": false,
+                "ancla": MesaMac.caja(f.zona, pagina: f.pagina), "pantalla": pantalla(f.pagina, f.zona) ?? [:]])
+    }
+
+    /// Un recuadro (en la vista): se cuenta como lo seleccionado, con el texto que haya dentro
+    private func contarZona(_ z: NSRect) {
+        guard let n = activo, let documento = vista.pdf.document else { return }
+        let enPDF = vista.pdf.convert(z, from: vista)
+        guard let pagina = vista.pdf.page(for: NSPoint(x: enPDF.midX, y: enPDF.midY), nearest: true) else { return }
+        let r = vista.pdf.convert(enPDF, to: pagina).intersection(pagina.bounds(for: .cropBox))
+        guard !r.isNull, r.width >= 2, r.height >= 2 else { return }
+        let k = documento.index(for: pagina) + 1
+        let texto = pagina.selection(for: r)?.string ?? ""
+        avisar(["tipo": "seleccion", "doc": n, "texto": String(texto.prefix(20000)), "lineas": [MesaMac.caja(r, pagina: k)],
+                "zona": true, "ancla": MesaMac.caja(r, pagina: k), "pantalla": pantalla(k, r) ?? [:]])
+    }
+
+    /// Un clic con la herramienta Texto: dónde (en el espacio de la página), para que la página pida el texto
+    private func contarClicTexto(en punto: NSPoint) {
+        guard let n = activo, let documento = vista.pdf.document else { return }
+        let enPDF = vista.pdf.convert(punto, from: vista)
+        guard let pagina = vista.pdf.page(for: enPDF, nearest: true) else { return }
+        let p = vista.pdf.convert(enPDF, to: pagina)
+        avisar(["tipo": "clicTexto", "doc": n, "pagina": documento.index(for: pagina) + 1, "x": Double(p.x), "y": Double(p.y),
+                "pantalla": ["x": Double(punto.x), "y": Double(punto.y), "ancho": 0.0, "alto": 0.0]])
+    }
+
+    /// Dónde está en la vista (de arriba a la izquierda) un recuadro de una página
+    private func pantalla(_ pagina: Int, _ zona: NSRect) -> [String: Any]? {
+        guard let documento = vista.pdf.document, let p = documento.page(at: pagina - 1) else { return nil }
+        let r = vista.convert(vista.pdf.convert(zona, from: p), from: vista.pdf)
+        return ["x": Double(r.minX), "y": Double(r.minY), "ancho": Double(r.width), "alto": Double(r.height)]
+    }
+
+    static func caja(_ r: NSRect, pagina: Int) -> [String: Any] {
+        func d(_ v: CGFloat) -> Double {
+            let x = Double(v)
+            return x.isFinite ? (x * 100).rounded() / 100 : 0
+        }
+        return ["pagina": pagina, "x": d(r.minX), "y": d(r.minY), "ancho": d(r.width), "alto": d(r.height)]
+    }
+
+    /// {pagina, x, y, ancho, alto} → página (desde 1) y recuadro en el espacio de la página
+    static func zona(_ d: [String: Any]) -> (pagina: Int, zona: NSRect)? {
+        func num(_ k: String) -> CGFloat? {
+            guard let v = (d[k] as? NSNumber)?.doubleValue, v.isFinite else { return nil }
+            return CGFloat(v)
+        }
+        guard let k = (d["pagina"] as? NSNumber)?.intValue, k >= 1, let x = num("x"), let y = num("y"),
+              let w = num("ancho"), let h = num("alto"), w >= 0, h >= 0 else { return nil }
+        return (k, NSRect(x: x, y: y, width: w, height: h))
+    }
+
+    // MARK: - Marcas (0.9)
+
+    /// Las anotaciones que ya tiene el PDF (de Acrobat, de Vista Previa o de la Mesa), como marcas para la página. Cada una lleva su
+    /// /NM o, si no lo tiene, «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>», el mismo id con que la encuentra scripts/mesa_guardar.py. Las
+    /// de la Mesa que ocupan varias páginas llevan el mismo /NM en cada una: se juntan en una marca
+    static func marcasLeidas(_ documento: PDFDocument) -> (lista: [[String: Any]], anotaciones: [String: [PDFAnnotation]]) {
+        let tipos = ["Highlight": "subrayado", "StrikeOut": "tachado", "FreeText": "texto", "Text": "nota",
+                     "Underline": "otra", "Squiggly": "otra", "Ink": "otra", "Square": "otra", "Circle": "otra", "Line": "otra",
+                     "Polygon": "otra", "PolyLine": "otra", "Stamp": "otra", "Caret": "otra"]
+        var lista: [[String: Any]] = []
+        var sitio: [String: Int] = [:]
+        var anotaciones: [String: [PDFAnnotation]] = [:]
+        for i in 0..<documento.pageCount {
+            guard lista.count < 3000, let pagina = documento.page(at: i) else { continue }
+            for a in pagina.annotations {
+                let clase = a.type ?? ""
+                guard let tipo = tipos[clase] else { continue }
+                let nombre = ((a.value(forAnnotationKey: .name) as? String) ?? "").trimmingCharacters(in: .whitespaces)
+                let id = nombre.isEmpty ? MesaMac.idDeRespaldo(pagina: i + 1, clase: clase, a.bounds) : nombre
+                let rects = (tipo == "subrayado" || tipo == "tachado") ? MesaMac.lineasDe(a) : [a.bounds]
+                var texto = ""
+                var comentario = a.contents ?? ""
+                if tipo == "texto" {
+                    texto = comentario
+                    comentario = ""
+                } else if tipo == "subrayado" || tipo == "tachado" {
+                    texto = rects.compactMap { pagina.selection(for: $0)?.string }.joined(separator: " ")
+                }
+                anotaciones[id, default: []].append(a)
+                let lineas = rects.map { MesaMac.caja($0, pagina: i + 1) }
+                if let k = sitio[id] {
+                    var e = lista[k]
+                    e["lineas"] = ((e["lineas"] as? [[String: Any]]) ?? []) + lineas
+                    if !texto.isEmpty { e["texto"] = ((e["texto"] as? String) ?? "") + " " + texto }
+                    lista[k] = e
+                    continue
+                }
+                sitio[id] = lista.count
+                lista.append(["id": id, "tipo": tipo, "clase": clase, "color": ColoresMesa.hex(a.color), "lineas": lineas,
+                              "texto": String(texto.prefix(4000)), "comentario": comentario, "autor": a.userName ?? ""])
+            }
+        }
+        return (lista, anotaciones)
+    }
+
+    /// El id de una anotación sin /NM: su página, su tipo y su /Rect con un decimal (como mesa_guardar.py)
+    static func idDeRespaldo(pagina: Int, clase: String, _ b: NSRect) -> String {
+        "p\(pagina)-\(clase)-" + [b.minX, b.minY, b.maxX, b.maxY].map { String(format: "%.1f", Double($0) + 0.0) }.joined(separator: ",")
+    }
+
+    /// Los recuadros de cada línea de un resaltado o un tachado (sus /QuadPoints; PDFKit los da respecto al origen de su /Rect)
+    static func lineasDe(_ a: PDFAnnotation) -> [NSRect] {
+        let b = a.bounds
+        guard let q = a.quadrilateralPoints, q.count >= 4 else { return [b] }
+        var lineas: [NSRect] = []
+        var k = 0
+        while k + 3 < q.count {
+            let puntos = q[k..<(k + 4)].map { $0.pointValue }
+            let xs = puntos.map { $0.x }, ys = puntos.map { $0.y }
+            if let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max() {
+                lineas.append(NSRect(x: b.minX + x0, y: b.minY + y0, width: x1 - x0, height: y1 - y0))
+            }
+            k += 4
+        }
+        return lineas.isEmpty ? [b] : lineas
+    }
+
+    /// Pone (o rehace) las anotaciones de una marca en el documento abierto: {doc, marca: {id, tipo, color, lineas, comentario,
+    /// texto}}. Las de otros programas (nota, otra) solo cambian su comentario. Contesta las líneas que ocupa la marca (las de un
+    /// cuadro de texto, calculadas aquí por el tamaño de su texto)
+    func marcar(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let documento = docs[n],
+              let m = c["marca"] as? [String: Any], let id = m["id"] as? String, !id.isEmpty else {
+            return ["ok": false, "codigo": "marca", "error": "Falta la marca o su documento."]
+        }
+        let tipo = m["tipo"] as? String ?? "subrayado"
+        let comentario = m["comentario"] as? String ?? ""
+        let hex = m["color"] as? String ?? ColoresMesa.amarillo
+        if tipo == "nota" || tipo == "otra" {
+            for a in anotaciones[n]?[id] ?? [] { a.contents = comentario.isEmpty ? nil : comentario }
+            if tipo == "otra" { ponerSenal(n, id, hex, comentario) }
+            return ["ok": true]
+        }
+        let lineas = (m["lineas"] as? [[String: Any]] ?? []).prefix(2000).compactMap { MesaMac.zona($0) }
+        guard let primera = lineas.first else { return ["ok": false, "codigo": "lineas", "error": "La marca no dice dónde va."] }
+        quitar(n, id)
+        var creadas: [PDFAnnotation] = []
+        var hechas: [[String: Any]] = []
+        if tipo == "texto" {
+            guard let pagina = documento.page(at: primera.pagina - 1) else { return ["ok": false, "codigo": "pagina", "error": "Esa página no existe."] }
+            let texto = m["texto"] as? String ?? ""
+            let r = MesaMac.cuadroDeTexto(texto, arriba: NSPoint(x: primera.zona.minX, y: primera.zona.maxY), en: pagina,
+                                          ancho: primera.zona.width >= 40 ? primera.zona.width : nil)
+            let a = PDFAnnotation(bounds: r, forType: .freeText, withProperties: nil)
+            a.contents = texto
+            a.font = MesaMac.letraTexto
+            a.fontColor = ColoresMesa.color("#1C1C1F")
+            a.color = ColoresMesa.color("#FFFADB", alfa: 0.96) ?? .white
+            a.alignment = .left
+            let borde = PDFBorder()
+            borde.lineWidth = 0
+            a.border = borde
+            _ = a.setValue(id, forAnnotationKey: .name)
+            pagina.addAnnotation(a)
+            creadas.append(a)
+            hechas.append(MesaMac.caja(r, pagina: primera.pagina))
+        } else {
+            let color = ColoresMesa.color(hex) ?? .systemYellow
+            var porPagina: [Int: [NSRect]] = [:]
+            for l in lineas where l.zona.width > 0.5 && l.zona.height > 0.5 { porPagina[l.pagina, default: []].append(l.zona) }
+            for k in porPagina.keys.sorted() {
+                guard let rects = porPagina[k], let uno = rects.first, let pagina = documento.page(at: k - 1) else { continue }
+                let union = rects.dropFirst().reduce(uno) { $0.union($1) }
+                let a = PDFAnnotation(bounds: union, forType: tipo == "tachado" ? .strikeOut : .highlight, withProperties: nil)
+                var puntos: [NSValue] = []
+                for r in rects {   // cada línea, un cuadrilátero respecto al origen del /Rect (arriba izquierda y derecha, abajo…)
+                    let x0 = r.minX - union.minX, x1 = r.maxX - union.minX, y0 = r.minY - union.minY, y1 = r.maxY - union.minY
+                    puntos += [NSValue(point: NSPoint(x: x0, y: y1)), NSValue(point: NSPoint(x: x1, y: y1)),
+                               NSValue(point: NSPoint(x: x0, y: y0)), NSValue(point: NSPoint(x: x1, y: y0))]
+                }
+                a.quadrilateralPoints = puntos
+                a.color = tipo == "tachado" ? color : color.withAlphaComponent(ColoresMesa.alfaSubrayado)
+                a.contents = comentario.isEmpty ? nil : comentario
+                _ = a.setValue(id, forAnnotationKey: .name)
+                pagina.addAnnotation(a)
+                creadas.append(a)
+                hechas += rects.map { MesaMac.caja($0, pagina: k) }
+            }
+        }
+        anotaciones[n, default: [:]][id] = creadas
+        for a in creadas { marcaDe[ObjectIdentifier(a)] = id }
+        if tipo != "texto" { ponerSenal(n, id, hex, comentario) }
+        return ["ok": true, "lineas": hechas]
+    }
+
+    /// El sitio de un cuadro de texto: su esquina de arriba a la izquierda y el tamaño de su texto (como mucho 240 puntos de ancho,
+    /// o el ancho que ya tenía), sin salirse de la página
+    static func cuadroDeTexto(_ texto: String, arriba p: NSPoint, en pagina: PDFPage, ancho: CGFloat?) -> NSRect {
+        let medida = ((texto.isEmpty ? " " : texto) as NSString).boundingRect(
+            with: NSSize(width: max(40, (ancho ?? 240) - 12), height: 4000),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: letraTexto])
+        let w = ancho ?? min(240, ceil(medida.width) + 14)
+        let h = ceil(medida.height) + 10
+        let caja = pagina.bounds(for: .cropBox)
+        var r = NSRect(x: p.x, y: p.y - h, width: w, height: h)
+        r.origin.x = min(max(r.minX, caja.minX + 2), caja.maxX - r.width - 2)
+        r.origin.y = min(max(r.minY, caja.minY + 2), caja.maxY - r.height - 2)
+        return r
+    }
+
+    /// La señal de comentario de una marca, al final de su última línea (sin comentario, ninguna)
+    private func ponerSenal(_ n: Int, _ id: String, _ hex: String, _ comentario: String) {
+        if let vieja = senales[n]?[id] {
+            marcaDe[ObjectIdentifier(vieja)] = nil
+            vieja.page?.removeAnnotation(vieja)
+            senales[n]?[id] = nil
+        }
+        guard !comentario.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let ultima = anotaciones[n]?[id]?.last, let pagina = ultima.page else { return }
+        let b = MesaMac.lineasDe(ultima).last ?? ultima.bounds
+        let s = SenalComentario(bounds: NSRect(x: b.maxX + 1, y: b.maxY - 5, width: 8, height: 8), forType: .circle, withProperties: nil)
+        s.tinta = ColoresMesa.color(hex) ?? .systemYellow
+        s.shouldPrint = false
+        pagina.addAnnotation(s)
+        senales[n, default: [:]][id] = s
+        marcaDe[ObjectIdentifier(s)] = id
+    }
+
+    /// Quita del documento abierto las anotaciones de una marca y su señal
+    private func quitar(_ n: Int, _ id: String) {
+        for a in anotaciones[n]?[id] ?? [] {
+            marcaDe[ObjectIdentifier(a)] = nil
+            a.page?.removeAnnotation(a)
+        }
+        anotaciones[n]?[id] = nil
+        if let s = senales[n]?[id] {
+            marcaDe[ObjectIdentifier(s)] = nil
+            s.page?.removeAnnotation(s)
+        }
+        senales[n]?[id] = nil
+    }
+
+    /// {doc, marca}: borra una marca del documento abierto (en el PDF, cuando se guarde)
+    func quitarMarca(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, docs[n] != nil, let id = c["marca"] as? String else {
+            return ["ok": false, "codigo": "marca", "error": "Falta la marca o su documento."]
+        }
+        quitar(n, id)
+        ocultarMenu()
+        return ["ok": true]
+    }
+
+    /// {mostrar, botones: [{id, marcado?, apagado?}], ancla: {pagina, x, y, ancho, alto}}: el menú junto a lo seleccionado o a la
+    /// marca pulsada; sin mostrar, se oculta
+    func ponerMenu(_ c: [String: Any]) -> [String: Any] {
+        guard (c["mostrar"] as? Bool) ?? false, let botones = c["botones"] as? [[String: Any]], !botones.isEmpty,
+              let a = c["ancla"] as? [String: Any], let z = MesaMac.zona(a) else {
+            ocultarMenu()
+            return ["ok": true]
+        }
+        vista.menuMarca.poner(botones)
+        anclaMenu = (z.pagina, z.zona)
+        colocarMenu()
+        return ["ok": true]
+    }
+
+    private func ocultarMenu() {
+        anclaMenu = nil
+        vista.menuMarca.isHidden = true
+    }
+
+    /// El menú, encima de su ancla (o debajo, si no cabe), dentro del documento; si el ancla no se ve, se esconde hasta que vuelva
+    func colocarMenu() {
+        guard let a = anclaMenu else { return }
+        guard vista.hayDocumento, let documento = vista.pdf.document, let pagina = documento.page(at: a.pagina - 1) else {
+            vista.menuMarca.isHidden = true
+            return
+        }
+        let r = vista.convert(vista.pdf.convert(a.zona, from: pagina), from: vista.pdf)
+        let visible = vista.pdf.frame
+        guard r.intersects(visible.insetBy(dx: 0, dy: 8)) else {
+            vista.menuMarca.isHidden = true
+            return
+        }
+        let tam = vista.menuMarca.frame.size
+        var o = NSPoint(x: r.midX - tam.width / 2, y: r.minY - tam.height - 8)
+        if o.y < visible.minY + 4 { o.y = r.maxY + 8 }
+        if o.y + tam.height > visible.maxY - 4 { o.y = max(visible.minY + 4, min(r.minY + 4, visible.maxY - tam.height - 4)) }
+        o.x = min(max(visible.minX + 4, o.x), max(visible.minX + 4, visible.maxX - tam.width - 4))
+        vista.menuMarca.setFrameOrigin(o)
+        vista.menuMarca.isHidden = false
+    }
+
+    /// {herramienta: "" | tachar | pincel | agente | texto, color}: la de la paleta, como la ha decidido la página
+    func ponerHerramienta(_ c: [String: Any]) -> [String: Any] {
+        herramientaActiva = c["herramienta"] as? String ?? ""
+        vista.paleta.marcar(herramienta: herramientaActiva, color: c["color"] as? String ?? "amarillo")
+        return ["ok": true]
+    }
+
+    /// Quita lo seleccionado en el documento (y el menú)
+    func quitarSeleccion() -> [String: Any] {
+        vista.pdf.clearSelection()
+        ocultarMenu()
+        return ["ok": true]
+    }
+
+    /// {doc, pagina, x, y, ancho, alto}: esa zona de la página, como imagen (PNG y TIFF) al portapapeles, sin las marcas: para
+    /// pegarla en GoodNotes o donde se quiera
+    func recortar(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let documento = docs[n], let z = MesaMac.zona(c),
+              let pagina = documento.page(at: z.pagina - 1) else {
+            return ["ok": false, "codigo": "zona", "error": "No sé qué zona recortar."]
+        }
+        let zona = z.zona.intersection(pagina.bounds(for: .cropBox))
+        guard !zona.isNull, zona.width >= 2, zona.height >= 2, let imagen = MesaMac.imagen(de: pagina, zona) else {
+            return ["ok": false, "codigo": "imagen", "error": "No he podido recortar esa zona."]
+        }
+        let tablero = NSPasteboard.general
+        tablero.clearContents()
+        tablero.setData(imagen.datos, forType: .png)
+        if let tiff = NSBitmapImageRep(data: imagen.datos)?.tiffRepresentation { tablero.setData(tiff, forType: .tiff) }
+        return ["ok": true, "ancho": imagen.ancho, "alto": imagen.alto]
+    }
+
+    /// Una zona de una página (espacio de la página) dibujada a 3 píxeles por punto, sobre blanco y sin anotaciones
+    static func imagen(de pagina: PDFPage, _ zona: NSRect) -> (datos: Data, ancho: Int, alto: Int)? {
+        let escala: CGFloat = 3
+        let z = zona.applying(pagina.transform(for: .cropBox))   // como la dibuja draw(with:to:): girada y desde el origen de la caja
+        let ancho = Int((z.width * escala).rounded()), alto = Int((z.height * escala).rounded())
+        guard ancho > 0, alto > 0, ancho * alto <= 40_000_000, let espacio = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: ancho, height: alto, bitsPerComponent: 8, bytesPerRow: 0, space: espacio,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: ancho, height: alto))
+        ctx.scaleBy(x: escala, y: escala)
+        ctx.translateBy(x: -z.minX, y: -z.minY)
+        let conAnotaciones = pagina.displaysAnnotations
+        pagina.displaysAnnotations = false
+        pagina.draw(with: .cropBox, to: ctx)
+        pagina.displaysAnnotations = conAnotaciones
+        guard let cg = ctx.makeImage(),
+              let datos = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { return nil }
+        return (datos, ancho, alto)
+    }
+
+    /// {texto}: al portapapeles (Copiar con la cita: el texto lo compone la página)
+    func alPortapapeles(_ c: [String: Any]) -> [String: Any] {
+        let texto = c["texto"] as? String ?? ""
+        guard !texto.isEmpty else { return ["ok": false, "codigo": "vacio", "error": "No hay nada que copiar."] }
+        let tablero = NSPasteboard.general
+        tablero.clearContents()
+        tablero.setString(texto, forType: .string)
+        return ["ok": true, "n": texto.count]
+    }
+
+    /// Guarda las marcas en el mismo PDF, como Acrobat: scripts/mesa_guardar.py, con el Python de ~/.tcee/mesa (PyMuPDF), las añade
+    /// al final del fichero. {doc, poner: [marca…], quitar: [id…]}; contesta lo que conteste el script
+    func guardar(_ c: [String: Any], raiz: URL, git: GitMac, listo: @escaping ([String: Any]) -> Void) {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let url = docs[n]?.documentURL else {
+            listo(["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."])
+            return
+        }
+        let python = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/mesa/bin/python")
+        guard FileManager.default.isExecutableFile(atPath: python.path) else {
+            listo(["ok": false, "codigo": "sin-instalar",
+                   "error": "Falta lo que guarda en el PDF: ejecuta la tarea «Instalar o actualizar la app TCEE»."])
+            return
+        }
+        let script = raiz.appendingPathComponent("main/scripts/mesa_guardar.py")
+        let encargo: [String: Any] = ["pdf": url.path, "poner": c["poner"] as? [Any] ?? [], "quitar": c["quitar"] as? [Any] ?? []]
+        let fichero = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tcee-mesa-\(UUID().uuidString).json")
+        guard JSONSerialization.isValidJSONObject(encargo), let datos = try? JSONSerialization.data(withJSONObject: encargo),
+              (try? datos.write(to: fichero)) != nil else {
+            listo(["ok": false, "codigo": "encargo", "error": "No he podido preparar lo que hay que guardar."])
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = git.ejecutar([script.path, fichero.path], en: raiz, espera: 300, programa: python.path)
+            try? FileManager.default.removeItem(at: fichero)
+            let ultima = r.salida.split(separator: "\n").last.map(String.init) ?? ""
+            var respuesta: [String: Any] = ["ok": false, "codigo": "script",
+                                            "error": "No se ha podido guardar en el PDF. \(String(r.error.suffix(300)))"]
+            if let d = ultima.data(using: .utf8), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+                respuesta = j
+            }
+            DispatchQueue.main.async { listo(respuesta) }
+        }
     }
 }
 
@@ -1666,6 +2578,23 @@ final class Puente: NSObject, WKScriptMessageHandler {
             contestar(id, mesa.reiniciar())
         case "mesaElegir":
             mesa.elegir(en: web?.window) { r in self.contestar(id, r) }
+        // las marcas (0.9): las dibuja MesaMac en el documento abierto; las guarda en el mismo PDF scripts/mesa_guardar.py
+        case "mesaMarcar":
+            contestar(id, mesa.marcar(cuerpo))
+        case "mesaQuitarMarca":
+            contestar(id, mesa.quitarMarca(cuerpo))
+        case "mesaMenu":
+            contestar(id, mesa.ponerMenu(cuerpo))
+        case "mesaHerramienta":
+            contestar(id, mesa.ponerHerramienta(cuerpo))
+        case "mesaSeleccion":
+            contestar(id, mesa.quitarSeleccion())
+        case "mesaRecortar":
+            contestar(id, mesa.recortar(cuerpo))
+        case "mesaPortapapeles":
+            contestar(id, mesa.alPortapapeles(cuerpo))
+        case "mesaGuardar":
+            mesa.guardar(cuerpo, raiz: git.raiz, git: git) { r in self.contestar(id, r) }
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }

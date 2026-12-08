@@ -156,6 +156,11 @@ rm -rf "$DESTINO/TCEE.app" || fallo "No se pudo quitar la versión anterior de $
 mv "$APP" "$DESTINO/TCEE.app" || fallo "No se pudo copiar la app a $DESTINO."
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DESTINO/TCEE.app" >/dev/null 2>&1
 
+# 4) Lo que usa la Mesa para guardar las marcas en el mismo PDF, como Acrobat (PyMuPDF; 0.9). Si falla, la app funciona igual:
+#    solo la Mesa no podrá guardar en el PDF hasta que se instale.
+echo ""
+bash "$MAIN/scripts/instalar_mesa.sh" || echo "Aviso: la Mesa no podrá guardar las marcas en el PDF hasta que esto se instale (repite la tarea)."
+
 echo ""
 echo "✅ TCEE $VERSION está en $DESTINO y se abre ahora."
 echo "   Para tenerla en el Dock: con la app abierta, clic derecho en su icono del Dock › Opciones › Mantener en el Dock."

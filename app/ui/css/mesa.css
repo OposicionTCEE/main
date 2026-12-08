@@ -164,3 +164,152 @@ body.en-mesa .mesa-pestanas { padding-right: 40px; }   /* hueco para el botón d
 .mesa-vacia .mesa-prueba { margin-top: 18px; color: var(--gris-claro); font: 12px/1.45 var(--sans); }
 .mesa-vacia .mesa-aviso { color: var(--tinta); font: 13px/1.45 var(--sans); }
 .mesa-vacia .mesa-aviso:empty { display: none; }
+
+/* marcas (0.9): la lista de la izquierda, el punto de «sin guardar» de la pestaña y la ventanita de comentario, encargo o texto.
+   Los colores de cada marca llegan en --marca (amarillo #F2C94C, verde #6FCF97, azul #56CCF2, encargo #D6336C, tachado #E03131) */
+.mesa-num { margin-left: 3px; color: var(--gris); font-weight: 400; font-variant-numeric: tabular-nums; }
+.mesa-p-cambios { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--gris); }
+.mesa-marcas-cab { padding: 2px 16px 10px; border-bottom: 1px solid var(--linea); }
+.mesa-marcas-n { margin: 0; color: var(--gris); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.mesa-marcas-n b { color: var(--tinta); font-weight: 600; }
+.mesa-marcas-prueba { margin: 3px 0 0; color: var(--gris-claro); font-size: 11.5px; line-height: 1.4; }
+.mesa-marcas-lista { margin: 0; padding: 0 0 8px; list-style: none; }
+.mesa-marcas-pag { margin: 12px 16px 4px; color: var(--gris-claro); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.mesa-marca {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  margin: 0 8px;
+  padding: 7px 30px 8px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.mesa-marca::before {   /* la marca, con su color, a la izquierda */
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--marca);
+}
+.mesa-marca:hover { background: var(--realce); }
+.mesa-marca.elegida { background: var(--realce); box-shadow: inset 0 0 0 1px var(--linea); }
+.mesa-marca:focus-visible { outline-offset: -2px; }
+.mesa-marca-tipo { color: var(--gris); font-size: 11.5px; }
+.mesa-marca.encargo .mesa-marca-tipo { color: #B02A5B; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .mesa-marca.encargo .mesa-marca-tipo { color: #F0789E; } }
+.mesa-marca-nueva { margin-left: 4px; color: var(--gris-claro); font-weight: 400; }
+.mesa-marca-texto {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--tinta);
+  font: 13.5px/1.45 var(--serif);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.mesa-marca-texto.tachado { text-decoration: line-through; text-decoration-color: var(--marca); }
+.mesa-marca-comentario { color: var(--tinta); font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mesa-marca-borrar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--gris);
+  visibility: hidden;
+  cursor: pointer;
+}
+.mesa-marca:hover .mesa-marca-borrar, .mesa-marca:focus-within .mesa-marca-borrar, .mesa-marca.elegida .mesa-marca-borrar { visibility: visible; }
+.mesa-marca-borrar:hover { background: var(--linea); color: var(--tinta); }
+
+/* la ventanita: junto a lo marcado, por encima del documento (que se sigue viendo detrás: la vista nativa pasa por debajo) */
+.mesa-dlg-fondo { position: fixed; inset: 0; z-index: 60; }
+.mesa-dlg {
+  position: absolute;
+  display: grid;
+  gap: 10px;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 11px;
+  background: var(--papel);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--tinta);
+}
+.mesa-dlg h2 { margin: 0; font: 600 13px/1.3 var(--sans); }
+.mesa-dlg-cita {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--marca);
+  color: var(--gris);
+  font: 13px/1.45 var(--serif);
+}
+.mesa-dlg textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 7px 9px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 13.5px/1.45 var(--sans);
+  resize: vertical;
+}
+.mesa-dlg textarea:focus, .mesa-dlg-buscar:focus { border-color: var(--acento); outline: none; }
+.mesa-dlg-tema { display: grid; gap: 6px; }
+.mesa-dlg-rotulo { margin: 0; color: var(--gris); font-size: 12px; }
+.mesa-dlg-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mesa-dlg-chip {
+  padding: 2px 9px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: none;
+  color: var(--tinta);
+  font: 12px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.mesa-dlg-chip:hover { background: var(--realce); }
+.mesa-dlg-chip[aria-pressed="true"] { border-color: #D6336C; background: rgba(214, 51, 108, 0.1); color: var(--tinta); font-weight: 600; }
+.mesa-dlg-buscar {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 12.5px var(--sans);
+}
+.mesa-dlg-lista { max-height: 180px; margin: 0; padding: 3px; overflow-y: auto; border: 1px solid var(--linea); border-radius: 7px; list-style: none; }
+.mesa-dlg-lista button {
+  display: block;
+  width: 100%;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--tinta);
+  font: 12.5px/1.4 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.mesa-dlg-lista button:hover, .mesa-dlg-lista button:focus-visible { background: var(--realce); outline: none; }
+.mesa-dlg-lista b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mesa-dlg-nada { padding: 4px 7px; color: var(--gris); font-size: 12px; }
+.mesa-dlg-aviso { min-height: 1.3em; margin: 0; color: var(--gris); font-size: 12px; line-height: 1.4; }
+.mesa-dlg-aviso:empty { display: none; }
+.mesa-dlg-texto { margin: 0; color: var(--gris); font-size: 13px; line-height: 1.45; }
+.mesa-dlg footer { display: flex; align-items: center; gap: 6px; }
+.mesa-dlg-hueco { flex: 1; }
+.mesa-dlg-quitar { color: var(--error); }
+.mesa-dlg-principal { border-color: var(--acento); background: var(--acento); color: #fff; }
+.mesa-dlg-principal:hover { background: var(--acento); filter: brightness(1.08); }

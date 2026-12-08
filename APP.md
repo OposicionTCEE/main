@@ -448,13 +448,14 @@ Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede
   - [Suposición] Buscar texto en todos los temas (hoy, la búsqueda de VS Code) y actualizar la propia app sin la tarea de VS Code.
   Lo que ata a VS Code y no es gráfico: guardar (con autoría y fusión: `AUTORIA.md`, `EDICION_SIMULTANEA.md`), compilar de verdad y
   dónde se trabaja con Claude Code (hoy, dentro de VS Code: decisión pendiente del usuario).
-- **Mesa, cuadernos y Biblioteca** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; fase 1 hecha, de
-  prueba, el 8/12/2026: §21):
+- **Mesa, cuadernos y Biblioteca** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; fases 1 y 2 hechas,
+  de prueba, el 8/12/2026: §21):
   documento «Plan: Biblioteca, visor y esquemas — app TCEE» (claude.ai; enlace y resumen en `CONTEXTO.md`, Pendiente). Dos pestañas
   nuevas, iguales en el Mac y en el iPad: la Mesa (documento y cuaderno lado a lado, nativa, compartida con la app del iPad: PDFKit,
   PencilKit y PaperKit) y la Biblioteca (con el Archivero). Siete fases, cada una primero de prueba: la Mesa en el Mac, las marcas,
-  los cuadernos y la pantalla partida, la app del iPad, la Biblioteca, el Archivero y el OCR por lotes (OCRmyPDF). Los datos del
-  usuario, en iCloud; en git, solo la app. El estilo, la paleta y los esbozos de cada pantalla están en el documento.
+  los cuadernos y la pantalla partida, la app del iPad, la Biblioteca, el Archivero y el OCR por lotes (OCRmyPDF). Las marcas, en
+  el propio PDF, como en Acrobat (8/12/2026); los cuadernos y el catálogo, en iCloud; en git, solo la app. El estilo, la paleta y
+  los esbozos de cada pantalla están en el documento.
 - Más adelante: consultas automáticas y aprendizaje sobre el historial.
 
 ## 11. Calendario (v0.2: verlo y su enlace con iCloud)
@@ -1034,54 +1035,114 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   pulsarlo, la lista de los que están en marcha: en qué anda cada uno («tu respuesta», «T4 de 12», «decide tú», «tu revisión», «en el
   inicio»), la tanda, su fase y una barra; cada fila lleva a su tema con el panel abierto. Solo los agentes del editor. Si contesta,
   se para o acaba sin estar a la vista, además, un aviso abajo a la derecha con *Ver* (también fuera del editor).
+- **Encargos desde la Mesa** (0.9, §21): `AgenteTema.encargoDeMesa(código, título, texto)` pone en la conversación del agente de
+  ese tema lo marcado en un documento, con su cita, y lo que tiene que hacer («Desde la Mesa», con la raya magenta de los encargos).
+  Va con el próximo encargo o propuesta (lo que se le ha pedido) o, si está trabajando o ha terminado, al relevo y a su memoria; el
+  agente sale en la lista de los agentes («1 encargo desde la Mesa») aunque no haya empezado.
 - **De prueba**: la app todavía no lanza el agente (Agent SDK). Se simula con el tema real (bloques, anexos, notas magenta, páginas
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8 y 0.8.1, 8/12/2026, fase 1 de prueba)
+## 21. Mesa (0.8–0.9, 8/12/2026, fases 1 y 2 de prueba)
 
-La pestaña donde se leen los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en `CONTEXTO.md`).
-Fase 1: abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Las marcas (fase 2), los cuadernos y la pantalla
-partida (fase 3) y la app del iPad (fase 4) vienen después.
+La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
+`CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9): las marcas. Los
+cuadernos y la pantalla partida (fase 3) y la app del iPad (fase 4) vienen después.
 
 - **Qué hace.** *Abrir…* (⌘O) usa el panel de abrir del Mac (solo PDF, varios a la vez); un PDF soltado desde el Finder sobre el
   hueco del documento se abre en otra pestaña; en el editor, el botón **Mesa** abre el PDF compilado del tema (`#mesa?datos=…`,
   pestaña «Tema X.Y.N»). Cada documento, en su pestaña (⌘W la cierra); el + tras la última (⌘T) abre una vacía: lo que se abre o se
-  suelta en ella la llena; con otro documento a la vista, va a una pestaña nueva (soltarlo a un lado para dividir, con la pantalla
-  partida de la fase 3). Sin documento delante (ninguna pestaña o una vacía) no sale la barra. A la izquierda, el índice del PDF (sus marcadores, en la
-  página) o las miniaturas (nativas); «pág. N de M» para ir a una página; ⌘P lleva al buscador (↩ siguiente, ⇧↩ anterior, Esc lo
-  borra); flechas, Av/Re Pág, espacio, Inicio y Fin mueven el documento; ⌘+, ⌘− y ⌘0 lo acercan, alejan y ajustan; ⌘C copia lo
-  seleccionado en el PDF.
-- **Cómo está hecho.** La página (`app/ui/js/mesa.js` y `css/mesa.css`) pone las pestañas, la barra, el índice y deja un hueco
-  (`.mesa-hueco`). El PDF lo dibuja la envoltura con PDFKit (`MesaMac`, `VistaMesa` y `PDFMesa` en `app/mac/TCEE.swift`) en una
-  vista nativa encima de ese hueco: la ventana ya no tiene la página como vista, sino un contenedor con la página y, encima, esa
-  vista. La página le manda dónde está el hueco y si se ve (op `mesaMarco`, con `ResizeObserver` y un `MutationObserver`): se
-  oculta al salir de la Mesa (`app.js` llama a `ocultar()` de la pantalla que se deja). Con algo de la página encima
-  (`Comandos.capaEncima()`: Ajustes, la hoja de atajos, diálogos; o el carrusel de ⌃Tab), la vista nativa pasa por **debajo** de la
-  página (`debajo` en `mesaMarco`) y la página se vuelve transparente (`body.mesa-debajo`): el documento se sigue viendo detrás,
-  atenuado como el resto (0.8.1; en la 0.8 se ocultaba, y el usuario no lo quiere: Ajustes es una ventanita y no debe tapar nada).
-  Sin documento, la vista es transparente pero recibe lo que se suelta. Soltar sobre un documento abierto: PDFKit registra sus vistas
-  de dentro para lo que se arrastra y se lo quedaba (en la 0.8 solo funcionaba sin nada abierto); `PDFMesa` se lo quita a sus vistas
-  (también a las páginas que crea al desplazarse) y lo recibe ella. Un fichero soltado sobre la página (fuera del hueco) no se abre en
-  la ventana: `app.js` lo impide y la envoltura no navega a ficheros del Mac.
+  suelta en ella la llena; con otro documento a la vista, va a una pestaña nueva. Con la pantalla partida (fase 3), soltarlo en el
+  centro seguirá abriendo una pestaña y soltarlo en el borde izquierdo o derecho dividirá la Mesa, en nativo, marcando la zona donde
+  caerá (respuesta al usuario del 8/12/2026). Sin documento delante (ninguna pestaña o una vacía) no sale la barra. A la izquierda,
+  el índice del PDF (sus marcadores, en la página), las miniaturas (nativas) o las marcas; «pág. N de M» para ir a una página; ⌘P
+  lleva al buscador (↩ siguiente, ⇧↩ anterior, Esc lo borra); flechas, Av/Re Pág, espacio, Inicio y Fin mueven el documento; ⌘+, ⌘−
+  y ⌘0 lo acercan, alejan y ajustan; ⌘C copia lo seleccionado en el PDF.
+- **Marcas (0.9).** Son anotaciones normales del PDF, como en Acrobat (decisión del usuario del 8/12/2026, que cambia la 2 del plan:
+  «TODO se guarda sobre el mismo PDF… como Adobe»; nada de copias ni de *Exportar PDF anotado*):
+  - la **paleta** de la derecha (nativa, se mueve arrastrándola por su fondo y recuerda dónde se dejó): Tachar, Pincel con sus tres
+    colores (amarillo `#F2C94C`, verde `#6FCF97`, azul `#56CCF2`), Agente (encargo, magenta `#D6336C`) y Texto. Una herramienta
+    puesta se aplica a lo que se seleccione, sin menú; otra pulsación o Esc la sueltan; 1, 2 y 3 eligen el color del pincel;
+  - el **menú** que sale junto a lo seleccionado (texto, o un recuadro arrastrado donde no hay texto —una figura, un margen, un
+    escaneo sin OCR— o con ⌥): los tres colores, Tachar (solo texto), Agente, Texto, Comentario, Al cuaderno (apagado: llega con
+    los cuadernos), Copiar (con la cita: «texto» (AUTORES, año, p. N), del nombre *Título -- AUTORES (año)*; «(Tema X.Y.N, p. N)»
+    en el PDF de un tema) y Recortar (la zona, sin las marcas, como imagen PNG y TIFF al portapapeles, a 3 píxeles por punto: para
+    pegarla en GoodNotes). Con texto seleccionado, 1, 2 y 3 lo subrayan en ese color;
+  - **pulsar una marca** saca su menú (cambiar el color, comentario o encargo, copiar, recortar, borrar; ⌫ también la borra) y su
+    comentario en la línea de estado; un cuadro de texto abre su ventanita;
+  - el **comentario** va dentro de su subrayado (/Contents, como en Acrobat): Comentario sobre algo seleccionado lo subraya en
+    amarillo; en la Mesa, una marca con comentario lleva un punto de su color al final (`SenalComentario`: solo se dibuja, no va al
+    PDF). El **encargo** es un subrayado magenta cuyo comentario empieza por «Encargo para el X.Y.N: …», así que se entiende también
+    en Acrobat y en Vista Previa; su ventanita propone los temas del documento (el suyo, si es el PDF de un tema; el de su carpeta de
+    CECO o del Repositorio, *Tercer Ejercicio/Parte B/19 - …*) y los últimos usados, y busca cualquier otro por número o título. Al
+    encargarlo va al agente de ese tema (`AgenteTema.encargoDeMesa`, §20): a su conversación, como algo que le has escrito («Desde
+    la Mesa», con el texto y la cita), y con el próximo encargo o propuesta (o al relevo, si está trabajando);
+  - **Texto**: un clic con la herramienta (o Texto en el menú, a la derecha de lo seleccionado) abre la ventanita y pone un cuadro
+    de texto (11 pt, fondo amarillo muy claro) de hasta 240 puntos de ancho, del tamaño de lo escrito;
+  - al **abrir** un PDF salen en la lista las anotaciones que ya tenía (de Acrobat, de Vista Previa o de la Mesa): resaltados,
+    tachados, cuadros de texto y notas se pueden cambiar; las demás (subrayado bajo, trazos a mano, sellos…) solo se comentan o se
+    borran. Cada marca se reconoce por su /NM o, si no lo tiene, por «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>» (su /Rect, con un
+    decimal), igual en la envoltura y en el script que guarda;
+  - la lista **Marcas** (a la izquierda): por páginas y de arriba abajo, con su tipo, el texto marcado (en Charter) y el comentario;
+    un clic va a la marca y saca su menú. La pestaña lleva un punto si hay marcas sin guardar.
+- **Guardar (⌘S), en el mismo PDF, como Acrobat.** Lo guarda `scripts/mesa_guardar.py` con PyMuPDF (`~/.tcee/mesa`, lo instala
+  `scripts/instalar_mesa.sh`, que llama la tarea *Instalar o actualizar la app TCEE*; el usuario aprobó PyMuPDF el 8/12/2026: «Lo
+  quiero como Acrobat»): añade los cambios **al final del fichero** (guardado incremental), sin reescribir lo que ya había. PDFKit no
+  escribe nunca: reescribiría el fichero entero, y está documentado que a veces estropea anotaciones, formularios o firmas de otros
+  programas. Si el PDF está dañado y no admite añadir al final, lo guarda entero en un temporal, comprueba las páginas y entonces
+  sustituye al de antes. No escribe en PDF con contraseña ni en los que su autor no deja anotar. Cerrar una pestaña con cambios
+  pregunta (Guardar, No guardar, Cancelar). **De prueba, ⌘S aún no escribe** (`GUARDA_EN_PDF = false` en `mesa.js`): con el visto
+  bueno del usuario se pone a `true` y basta con ⌘R (la envoltura ya sabe guardar). Prueba del script: `python
+  scripts/prueba_mesa_guardar.py` (al final del fichero y lo de antes intacto, coordenadas con la página girada y con la MediaBox
+  desplazada, /NM, comentarios, borrar, notas de otro programa y un PDF dañado).
+- **Cómo está hecho.** La página (`app/ui/js/mesa.js` y `css/mesa.css`) pone las pestañas, la barra, el índice, la lista de marcas y
+  las ventanitas, decide qué marcas hay y deja un hueco (`.mesa-hueco`). El PDF lo dibuja la envoltura con PDFKit (`MesaMac`,
+  `VistaMesa` y `PDFMesa` en `app/mac/TCEE.swift`) en una vista nativa encima de ese hueco, con la paleta (`PaletaMesa`), el menú
+  (`MenuMesa`) y el recuadro (`RecuadroMesa`) encima: la ventana ya no tiene la página como vista, sino un contenedor con la página y,
+  encima, esa vista. La página le manda dónde está el hueco y si se ve (op `mesaMarco`, con `ResizeObserver` y un
+  `MutationObserver`): se oculta al salir de la Mesa (`app.js` llama a `ocultar()` de la pantalla que se deja). Con algo de la página
+  encima (`Comandos.capaEncima()`: Ajustes, la hoja de atajos, diálogos y las ventanitas de las marcas; o el carrusel de ⌃Tab), la
+  vista nativa pasa por **debajo** de la página (`debajo` en `mesaMarco`) y la página se vuelve transparente (`body.mesa-debajo`): el
+  documento se sigue viendo detrás (0.8.1; en la 0.8 se ocultaba, y el usuario no lo quiere: Ajustes es una ventanita y no debe tapar
+  nada). Sin documento, la vista es transparente pero recibe lo que se suelta. Soltar sobre un documento abierto: PDFKit registra sus
+  vistas de dentro para lo que se arrastra y se lo quedaba (en la 0.8 solo funcionaba sin nada abierto); `PDFMesa` se lo quita a sus
+  vistas (también a las páginas que crea al desplazarse) y lo recibe ella. Un fichero soltado sobre la página (fuera del hueco) no se
+  abre en la ventana: `app.js` lo impide y la envoltura no navega a ficheros del Mac.
+- **El ratón sobre el documento** (`MesaMac.raton`, un monitor de eventos de la ventana, antes de que lleguen a PDFKit): con la
+  herramienta Texto, un clic pide el cuadro; donde no hay texto a menos de 6 puntos, o con ⌥, arrastrar dibuja un recuadro; sobre
+  el texto selecciona PDFKit y, al soltar, se cuenta lo seleccionado o, si fue un clic, la marca que hay debajo. La paleta, el menú,
+  las barras de desplazamiento y los enlaces siguen su camino. El menú sigue a su ancla al desplazarse y al cambiar el zoom.
 - **El teclado se queda en la página** (los atajos de toda la app siguen valiendo): `PDFMesa` no acepta el foco y, tras un clic en el
-  PDF, la envoltura se lo devuelve a la página; la página manda a la envoltura las flechas, ⌘C y el zoom.
-- **Órdenes del puente** (`{op, …}`; «id» es del puente, así que cada documento va como «doc»): `mesaAbrir {ruta | datos}` →
-  `{doc, ruta, titulo, paginas, indice: [{titulo, nivel, pagina}]}` (`datos`, dentro de la carpeta TCEE; lo lee fuera del hilo
-  principal: si está solo en iCloud, el Mac lo baja antes); `mesaMostrar {doc}` → `{pagina, paginas}`; `mesaCerrar {doc}`;
-  `mesaMarco {x, y, ancho, alto, visible, activa, debajo, miniaturas}`; `mesaMostrar {doc: 0}` deja la vista sin documento (pestaña
-  vacía); `mesaIr {pagina}`; `mesaBuscar {texto}` → `{n, i}` (sin mayúsculas ni
-  tildes; resalta todo y va al primero desde la página a la vista); `mesaSiguiente {paso}` → `{n, i}`; `mesaDesplazar {como}`;
-  `mesaZoom {como}`; `mesaCopiar` → `{n}`; `mesaElegir` → `{rutas}`; `mesaReiniciar` (al cargar la página, también con ⌘R: olvida
-  los documentos de antes). La envoltura cuenta a la página `PantallaMesa.evento({tipo: 'pagina', doc, pagina, paginas})` y
-  `{tipo: 'soltar', rutas}`.
-- **De prueba.** No guarda nada del usuario: solo recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos y
-  el panel de la izquierda. Solo lee los PDF. Abre únicamente PDF (epub, Word y páginas web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.8.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
-  compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`. Info.plist
-  lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio, Descargas o iCloud Drive.
+  PDF, la envoltura se lo devuelve a la página; la página manda a la envoltura las flechas, ⌘C y el zoom, y atiende 1, 2, 3, Esc y ⌫.
+- **Órdenes del puente** (`{op, …}`; «id» es del puente, así que cada documento va como «doc» y cada marca como «marca»; las
+  coordenadas, en puntos del espacio de la página de PDFKit, el del propio PDF, con el origen abajo a la izquierda): `mesaAbrir
+  {ruta | datos}` → `{doc, ruta, titulo, paginas, indice: [{titulo, nivel, pagina}], marcas}` (`datos`, dentro de la carpeta TCEE;
+  lo lee fuera del hilo principal: si está solo en iCloud, el Mac lo baja antes; `marcas`, las anotaciones que ya tenía: `{id, tipo,
+  clase, color, lineas: [{pagina, x, y, ancho, alto}], texto, comentario, autor}`); `mesaMostrar {doc}` → `{pagina, paginas}`
+  (`doc: 0`, pestaña vacía); `mesaCerrar {doc}`; `mesaMarco {x, y, ancho, alto, visible, activa, debajo, miniaturas}`; `mesaIr
+  {pagina[, x, y, ancho, alto]}`; `mesaBuscar {texto}` → `{n, i}` (sin mayúsculas ni tildes; resalta todo y va al primero desde la
+  página a la vista); `mesaSiguiente {paso}` → `{n, i}`; `mesaDesplazar {como}`; `mesaZoom {como}`; `mesaCopiar` → `{n}`;
+  `mesaElegir` → `{rutas}`; `mesaReiniciar` (al cargar la página, también con ⌘R: olvida los documentos de antes). Marcas:
+  `mesaMarcar {doc, marca: {id, tipo, color, lineas, comentario, texto}}` → `{lineas}` (las de un cuadro de texto, por el tamaño de
+  su texto); `mesaQuitarMarca {doc, marca}`; `mesaMenu {mostrar, botones: [{id, marcado?, apagado?}], ancla}`; `mesaHerramienta
+  {herramienta, color}`; `mesaSeleccion` (la quita); `mesaRecortar {doc, pagina, x, y, ancho, alto}` → `{ancho, alto}`;
+  `mesaPortapapeles {texto}`; `mesaGuardar {doc, poner: [marca], quitar: [id]}` → lo que conteste `mesa_guardar.py`. La envoltura
+  cuenta a la página `PantallaMesa.evento({tipo, …})`: `pagina {doc, pagina, paginas}`, `soltar {rutas}`, `seleccion {doc, texto,
+  lineas, zona, ancla, pantalla}` (o `{vacia: true}`), `menu {accion}`, `herramienta {boton}`, `marcaPulsada {doc, marca,
+  pantalla}` y `clicTexto {doc, pagina, x, y, pantalla}` (`pantalla`: dónde, en el hueco, para poner allí la ventanita).
+- **De prueba.** Las marcas aún no se guardan (se pierden al cerrar el documento). Solo recuerda en este Mac (almacenamiento de la
+  página) qué documentos estaban abiertos, el panel de la izquierda, el color del pincel y los últimos temas de los encargos. Abre
+  únicamente PDF (epub, Word y páginas web, más adelante).
+- **Instalar.** Cambia `app/mac/` (0.9.0): hace falta la tarea *Instalar o actualizar la app TCEE*, que ahora instala también
+  PyMuPDF. El Swift se escribió sin compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está
+  en `app/.instalacion.log`. Info.plist lleva los textos que macOS enseña la primera vez que la app lee Documentos, Escritorio,
+  Descargas o iCloud Drive.
 - **Prueba**: `node app/pruebas/ver_mesa.js <carpeta TCEE> <salida> [tema]`, con la envoltura imitada (anota lo que se le pide):
   abrir, el marco igual al hueco, índice y página, miniaturas, ⌘P, teclas, ocultarse con Ajustes encima y al salir, soltar, ⌘W, el
-  botón Mesa del editor y sin envoltura; claro y oscuro.
-- **Comprobado por el usuario (0.8)**: la vista cae justo en el hueco. **Por comprobar (0.8.1)**: soltar un PDF con otro abierto,
-  el documento detrás de Ajustes y de ⌃Tab, seleccionar texto en el PDF y ⌘C con el foco en la página, y el + y la pestaña vacía.
+  botón Mesa del editor y sin envoltura; las marcas: el menú al seleccionar, 1, comentario (también cancelado), encargo con su tema
+  y su llegada al agente, pulsar una marca, cambiarle el color, borrarla, texto, copiar con la cita, recortar un recuadro, la paleta,
+  Esc, ⌘S de prueba y con el guardado activado (`TCEE_PRUEBA_GUARDA`), y cerrar con cambios; claro y oscuro.
+- **Comprobado por el usuario**: 0.8, la vista cae justo en el hueco; 0.8.1, «todo parece funcionar correctamente» (8/12/2026).
+  **Por comprobar (0.9)**: que compila; la paleta (moverla, herramientas, colores), el menú junto a lo seleccionado y tras
+  desplazarse, el recuadro sobre una figura, el color y la opacidad de los subrayados, el punto de los comentarios, Recortar pegado
+  en GoodNotes, Copiar con la cita, un PDF con anotaciones de Acrobat, y que la ventanita deja ver el documento detrás.
