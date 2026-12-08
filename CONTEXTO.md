@@ -223,8 +223,11 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   propuesta de código + título corto + bloque actual). El preámbulo se pliega al abrir el tema (panel 0.50).
 - **Mesa, cuadernos y Biblioteca** (8/12/2026, comentarios del usuario en el documento del plan; detalle en Pendiente): la Biblioteca
   es versátil, no de la oposición («si lo queremos vincular, lo haremos de forma paralela, no nativa»), salvo los temas de CECO y del
-  Repositorio, que se enlazan por su ruta; «solo lo más nativo, la interfaz, vive en git»: los datos del usuario (marcas, cuadernos,
-  catálogo), en iCloud; OCR «el mejor y más versátil, para poder trabajar en otras plataformas» (fuera Apple Vision) y en el mismo
+  Repositorio, que se enlazan por su ruta; «solo lo más nativo, la interfaz, vive en git»: los datos del usuario (cuadernos,
+  catálogo), en iCloud; las marcas, en el propio PDF (8/12/2026, cambia la decisión 2 del plan, que las ponía aparte: «TODO se guarda
+  sobre el mismo PDF… No quiero mantener originales/trabajados, no tendría sentido. Se hace siempre sobre lo mismo, como Adobe»;
+  nada de *Exportar PDF anotado*), guardadas como Acrobat, añadiendo al final del fichero, con PyMuPDF («Sí, exacto. Lo quiero como
+  Acrobat»), nunca con PDFKit, que reescribe el fichero entero; OCR «el mejor y más versátil, para poder trabajar en otras plataformas» (fuera Apple Vision) y en el mismo
   fichero, «como hace Acrobat»; Libreta y cuaderno «deberían ser lo mismo», en páginas A4 que se reorganizan «como si fuese un Canva o
   whiteboard»; nada de barras fijas: paletas pequeñas, móviles y plegables; la pantalla partida, con el lápiz en los dos paneles, sirve
   también para idiomas; ⌘P busca en el contenido de la pestaña abierta, en toda la interfaz; «reducir es ganar en sencillez y orden».
@@ -240,15 +243,14 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 - **Antes de retirar Introducción y Conclusión de los temas** (el usuario las quita; varios temas: enseñar antes): adaptar
   `scripts/compilar.sh`, que mide el cuerpo hasta la Conclusión y sin ella no mide (la bibliografía no lleva número de página); por
   ejemplo, con el SyncTeX, hasta el `\pagenumbering{gobble}`. El panel y la app enseñan esa medida.
-- **Mesa, cuadernos y Biblioteca de la app** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; nada
-  construido): documento «Plan: Biblioteca, visor y esquemas — app TCEE» (https://claude.ai/artifact/JnjxXWGhSf5CB74XGDs8uJ). El
-  usuario aceptó las decisiones 1–5 y 7; faltan la 6 (todo en iCloud, que ya pidió en sus respuestas) y la 8 (una sola pestaña).
+- **Mesa, cuadernos y Biblioteca de la app** (plan del 7/12/2026, rehecho el 8/12/2026 con los comentarios del usuario; fases 1 y
+  2 hechas, de prueba): documento «Plan: Biblioteca, visor y esquemas — app TCEE» (https://claude.ai/artifact/JnjxXWGhSf5CB74XGDs8uJ).
+  El usuario aceptó las ocho decisiones; la 2 la cambió el 8/12/2026: las marcas van en el mismo PDF, como en Acrobat (Decisiones).
   Dos pestañas nuevas, iguales en el Mac y en el iPad:
   - **Mesa**: un documento (PDF, epub, imágenes; páginas web pegadas, guardadas como PDF; Word convertidos) y un cuaderno, solos o
     lado a lado; cada panel se pliega; lápiz en los dos en el iPad. Paleta móvil del documento a la derecha (tachar, pincel amarillo,
     verde o azul, encargo al agente en magenta, texto) y el mismo menú al seleccionar, más Comentario, Al cuaderno, Copiar con la cita
-    y Recortar; comentario y subrayado van unidos. Sin notas rojas ni naranjas (comprobar un dato = encargo; pendiente de que lo
-    confirme). Nativa y compartida Mac/iPad (PDFKit con PencilKit; PaperKit para los cuadernos): cada cambio obliga a reinstalar.
+    y Recortar; comentario y subrayado van unidos. Sin notas rojas ni naranjas (comprobar un dato = encargo; confirmado). Nativa y compartida Mac/iPad (PDFKit con PencilKit; PaperKit para los cuadernos): cada cambio obliga a reinstalar.
   - **Cuadernos** (un solo tipo; ya no hay Libreta aparte): páginas A4 en blanco o con líneas, a mano o tecleado, recortes y citas
     con enlace a su página, todo movible; el usuario reparte cada marca al cuaderno que quiera. Un esquema es un cuaderno junto al PDF
     de su tema; una clase de idiomas, junto al PDF del profesor. Los 35 esquemas de GoodNotes, más adelante, como fondo de página.
@@ -258,7 +260,7 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
     literatura e investigación) son una consulta del tema, no un dato de la Biblioteca. Índice de texto local en cada Mac.
   - **OCR**: OCRmyPDF con PaddleOCR (complemento `ocrmypdf-paddleocr`) o Tesseract, según una prueba con 10 PDF; en el mismo
     fichero, con el original a la Papelera; por lotes desde la Biblioteca.
-  - **iPad**: el del usuario es un iPad Pro de 2024 (falta saber si tiene el Apple Pencil Pro, que abre la paleta junto a la punta).
+  - **iPad**: el del usuario es un iPad Pro de 2024, con el Apple Pencil Pro (apretarlo abre la paleta junto a la punta).
   ⌘P: hoy abre el buscador de temas del editor y ⌘F busca en Temas y en el LaTeX; el usuario quiere ⌘P para buscar en la pestaña
   abierta en toda la interfaz: igualarlo. Medido el 7/12/2026, solo en lo descargado: sin texto, 5 de 229 PDF de la Bibliografía
   (3.765 páginas) y 168 de 741 de CECO y el Repositorio (15.861 páginas). Orden: Mesa en el Mac, marcas, cuadernos y pantalla
@@ -270,7 +272,16 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   barra sin documento delante y que Ajustes no tape el documento («es una pequeña ventana emergente, no debería interferir con el
   contenido que hubiera detrás»): hecho en la 0.8.1, por comprobar. Respuestas del usuario: basta con comentarios (subrayado
   amarillo) y encargos (subrayado y comentario en magenta), sin notas rojas ni naranjas; vale el formato *Título -- AUTORES (año)*;
-  tiene el Apple Pencil Pro.
+  tiene el Apple Pencil Pro. La 0.8.1 compiló y funciona («todo parece funcionar correctamente», 8/12/2026). Preguntó si soltar con
+  un documento abierto en otra pestaña era provisional: no del todo; con la pantalla partida (fase 3), soltar en el centro seguirá
+  abriendo una pestaña y soltar en un borde dividirá la Mesa, en nativo, marcando la zona.
+  **Fase 2 hecha el 8/12/2026, de prueba (app 0.9.0, `APP.md` §21)**: las marcas como anotaciones normales del PDF (paleta, menú al
+  seleccionar texto o un recuadro, comentario, encargo al agente de un tema con `AgenteTema.encargoDeMesa`, texto, copiar con la
+  cita, recortar al portapapeles, la lista de marcas y las anotaciones que ya tenía el PDF). Guardar en el mismo PDF, al final del
+  fichero (`scripts/mesa_guardar.py`, PyMuPDF en `~/.tcee/mesa`, instalado por `instalar_app.sh`), hecho y probado aquí pero apagado
+  (`GUARDA_EN_PDF = false` en `mesa.js`) hasta que el usuario dé el visto bueno; entonces basta con ponerlo a `true` (sin
+  reinstalar). Pendiente: que el usuario instale la 0.9 y compruebe lo de «Por comprobar (0.9)» de §21. Siguiente fase: cuadernos y
+  pantalla partida.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
