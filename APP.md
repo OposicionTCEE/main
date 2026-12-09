@@ -1331,3 +1331,6 @@ después.
   907 de 907 aciertan (…; motor probado con PDFium)», sin «Aviso: la app se fabrica sin PDFium»; después, abrir un PDF
   cualquiera en la Mesa y avisar a Claude, que lee la línea del registro y mira la imagen. Si la tarea avisa de que va sin
   PDFium, la app funciona como la 0.15: decírselo a Claude.
+  Probada por el usuario (9/12/2026, 09:17): «PDFium 160.0.8193.0 (chromium/8193)…» y «Pruebas del visor: 907 de 907
+  aciertan (…; motor probado con PDFium)», sin aviso. Abrió dos PDF: PDFium dio las mismas páginas y el mismo tamaño que
+  PDFKit y dibujó cada página 1 en unos 20 ms; la imagen del libro de De Grauwe sale bien. Puerta 0 superada: F0 hecha.

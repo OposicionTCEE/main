@@ -371,6 +371,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   (`scripts/visor/pdfium_nube.sh`): selección 23/23 y coordenadas iguales. Encargos del usuario anotados en `VISOR.md`
   §1 (pintar la selección en F3, la decisión de las tablas, la memoria antes de las cachés). Que el usuario instale la
   0.16 y compruebe «Por comprobar (0.16)» de `APP.md` §21; si pasa la puerta 0, F1.
+  Probada por el usuario (9/12/2026, 09:17): compiló con PDFium a la primera, 907 de 907 al instalar, y la Mesa
+  dibujó con PDFium la página 1 de dos PDF (mismas páginas y tamaño que PDFKit, unos 20 ms cada una; la imagen, bien).
+  Puerta 0 superada: F0 hecha. Sigue F1 (motor y modelo, sin cambios a la vista). La decisión de accesibilidad pasa a
+  antes de F2.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
