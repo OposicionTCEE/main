@@ -6,6 +6,20 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
+- **0.21, una reserva de memoria por página** (9/12/2026, sin probar aún en el Mac; aprobada por el usuario a las 20:16,
+  «Bien. Probemos el resultado», con la meta de memoria nueva de §9). Un solo cambio, sin nada visible:
+  - `DocumentoPDFium.imagen(pagina:escala:)` reserva la memoria de la imagen una vez (`UnsafeMutableRawPointer.allocate`),
+    la pone en blanco y PDFium dibuja en ella (`FPDFBitmap_CreateEx` con memoria de fuera: `FPDFBitmap_Destroy` no la
+    suelta). `MotorPDFium.imagen(sinCopia:)` hace la imagen sin copiar: un `CGDataProvider` con `releaseData`, que suelta
+    la memoria cuando nadie usa ya la imagen. Antes: un `[UInt8]` puesto a ceros y su copia `Data(datos)`, dos reservas
+    del tamaño de la página por imagen (§9, «Memoria: diagnóstico de la 0.20»).
+  - `dibujar` (pruebas, la línea `pdfium`) sigue con el `[UInt8]`; las pruebas comparan las dos, píxel a píxel.
+  - Pruebas: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`: la imagen enseña la memoria dada, y doce de 16 MB,
+    soltadas, dejan malloc como estaba), todas sin PDFium (T = 1296, 971 sin PDFium).
+  - Lo que se espera [Probable]: con la prueba de la 0.20, lo que malloc guarda al bajar deprisa, más o menos la mitad, y
+    la memoria en uso igual (la reserva de paso desaparece; el cupo y PDFium, igual). El usuario preguntó (19:49) si era un
+    problema del Mac (no: es su forma de trabajar; nuestro es darle tanto que guardar) y si habíamos mejorado frente al
+    visor de Apple (sin medir aún con la misma prueba; se hará en la puerta 2).
 - **0.20, medir la memoria** (9/12/2026; probada en el Mac a las 16:05, prueba a las 16:08: diagnóstico en §9, «Memoria:
   diagnóstico de la 0.20»; aprobada por el usuario a las 15:24: «De acuerdo, lo
   haremos con la finalidad de obtener un diagnóstico preciso. Pero luego valoraremos si merece la pena ser tan estrictos
@@ -204,6 +218,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 9/12/2026 | Una reserva de memoria por página (0.21) y meta de memoria por la memoria en uso y la huella al minuto de parar | Diagnóstico de la 0.20: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB. Se le explicaron al usuario las alternativas (dejarlo; reutilizar las hojas; dibujar menos al bajar muy deprisa). Aprobado («Bien. Probemos el resultado», 20:16) |
 | 9/12/2026 | Medir antes de arreglar la memoria (0.20) | Lo que sobra al bajar deprisa (§9) tiene tres sospechosos y ninguna medida que los separe. Aprobado por el usuario («De acuerdo», 15:24), que pide valorar después si merece la pena tanto rigor |
 | 9/12/2026 | Pellizco (0.19.3): pedir las páginas visibles al zoom del momento durante el gesto, como mucho cada 0,15 s | Con la 0.19.2 la página quieta salía nítida y el usuario notó «mucho más brusca» la transición mientras mantenía el pellizco: hasta levantar los dedos se veía la imagen anterior estirada. Aprobado por el usuario («Vamos con ello», 15:05) |
 | 9/12/2026 | Diferencia del motor frente a Apple: decidirla en la puerta 2 | Usuario (15:05): «¿solucionarlo más adelante o dejarlo como está?». Recomendado: decidir en la puerta 2; si molesta, primero oscurecer solo los grises intermedios; plan B, D11. Aceptado por el usuario («De acuerdo», 15:08) |
@@ -221,7 +236,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
-| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, `medidasMapa`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; sin PDFium | 0.18 |
 | `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
 | `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
@@ -520,6 +535,7 @@ Contrato del ejecutable de pruebas:
 - T = 1289 desde la 0.19.2: 2 más de `probarEncaje` (en píxeles del contexto, escala 1). Sin PDFium, T = 964.
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
+- T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
 - 0.19.3, sin pruebas nuevas: el pellizco depende de AppKit (`willStartLiveMagnify`, los cambios de `bounds`) y del reloj;
   se comprueba en el Mac, a ojo y con «peticiones durante el pellizco» de la línea `nitidez`.
 - Después de los fallos, desde la 0.17, la línea `Corpus del usuario (solo informa; no cuenta para instalar): A de T
@@ -678,9 +694,13 @@ Términos:
 | R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar | `texto T KB` |
 | R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió; desde la 0.20, dos más con todo quieto: `periodica, quieto`). Huella = `phys_footprint` (como `Medidas`). Desde la 0.20, tras cada una, `memoria desglose: huella H MB = anónima A (malloc en uso U, malloc retenida R, fuera de malloc F) + resto S (gráficos y cachés); cupo C; imágenes llegadas desde la línea anterior N, en camino E; alivio encontrado|no encontrado`. Solo para probar: se quita en F5 (§1) | — |
 
-**Meta de la puerta 2** (memoria): leer `libro-degrauwe` de principio a fin con huella ≤ 500 MB y ≤ la de Apple con la
-misma lectura; 1 s después de cerrarlo, menos de 100 MB por encima de la de antes de abrirlo; 20 aperturas y cierres
-seguidos sin crecer. Se mide con las líneas R8 en la sesión de la puerta 2, sin pruebas aparte (prometido al usuario).
+**Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
+diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
+`memoria desglose`) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
+con la misma lectura; al cerrarlo, la memoria en uso, a menos de 100 MB de la de antes de abrirlo en 1 s, y la huella, al
+minuto; 20 aperturas y cierres seguidos sin crecer. Se mide con las líneas R8 en la sesión de la puerta 2, sin pruebas
+aparte (prometido al usuario). Antes era la huella en todo momento ≤ 500 MB y a 1 s del cierre: la huella cuenta también
+lo ya soltado que malloc guarda un rato (diagnóstico de la 0.20), que en el Mac vuelve solo.
 
 **Resultado de la 0.19 en el Mac** (9/12/2026, 13:25–13:29: `libro-degrauwe` bajando deprisa y `kof-tablas`, con un paso
 por el visor de Apple; pantalla sin Retina, así que cada página del libro a zoom 2,29 son 10 MB):
@@ -1001,6 +1021,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |
 | 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac (15:10): 1289/1289; «Todo perfecto»; 15 y 8 peticiones durante los pellizcos |
 | 9/12/2026 | 0.19.2 | Nitidez corregida: el encaje y la escala, con la transformación entera del contexto (`convertToDeviceSpace`, `userSpaceToDeviceSpaceTransform`); la línea `nitidez` dice también lo que enseña `ctm`. `scripts/visor/nitidez_capturas.py`. Pruebas: 2 más (T = 1289) | Nube: sintaxis (tree-sitter), las 2 cuentas nuevas y las capturas de la 0.19.1 medidas con su PDF. Mac (14:56): 1289/1289; capturas idénticas a PDFium solo; el usuario nota más brusco el paso de un zoom a otro durante el pellizco |

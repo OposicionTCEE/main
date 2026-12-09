@@ -307,6 +307,23 @@ final class MotorPDFium {
                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
+    /// Como la anterior, pero sin copiar (0.21): la imagen se queda con `memoria` (reservada con
+    /// `UnsafeMutableRawPointer.allocate`, `fila` × `alto` bytes) y CoreGraphics la suelta cuando nadie usa ya la imagen.
+    /// Así cada página pide su memoria una sola vez (VISOR.md §9, «Memoria: diagnóstico de la 0.20»). Si no se puede hacer
+    /// la imagen, la memoria se suelta igual y devuelve nil: quien llama no debe tocarla después.
+    static func imagen(sinCopia memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int) -> CGImage? {
+        guard let proveedor = CGDataProvider(dataInfo: nil, data: memoria, size: fila * alto,
+                                             releaseData: { _, datos, _ in UnsafeMutableRawPointer(mutating: datos).deallocate() })
+        else {
+            memoria.deallocate()
+            return nil
+        }
+        let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
+                       decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
     /// Ancho y alto del mapa de bits de una página vista de `tamano` puntos a `escala`, sin pasar de ladoMaximo por lado,
     /// y la escala que queda. Redondea como .rounded() (la mitad, hacia fuera del cero), igual que casos_pdfium.py.
     static func medidasMapa(_ tamano: CGSize, escala: Double) -> (ancho: Int, alto: Int, escala: Double) {
@@ -694,19 +711,19 @@ final class DocumentoPDFium {
             let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
             let m = MotorPDFium.medidasMapa(tamano, escala: escala)
             let fila = m.ancho * 4
-            var datos = [UInt8](repeating: 0, count: fila * m.alto)
-            let hecho: Bool = datos.withUnsafeMutableBytes { buf -> Bool in
-                guard let base = buf.baseAddress else { return false }
-                guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), base, Int32(fila)) else {
-                    return false
-                }
-                defer { FPDFBitmap_Destroy(mapa) }
-                _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
-                FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
-                return true
-            }
-            guard hecho, let img = MotorPDFium.imagen(datos, ancho: m.ancho, alto: m.alto, fila: fila) else {
+            // 0.21: una sola reserva por página. PDFium dibuja directamente en la memoria que será la de la imagen (antes,
+            // en un [UInt8] puesto a ceros, que luego se copiaba), en blanco desde el principio, como FillRect
+            let bytes = fila * m.alto
+            let memoria = UnsafeMutableRawPointer.allocate(byteCount: bytes, alignment: 16)
+            memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytes)
+            guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), memoria, Int32(fila)) else {
+                memoria.deallocate()
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))
+            }
+            FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
+            FPDFBitmap_Destroy(mapa)                // el mapa de PDFium no es dueño de la memoria: no la suelta
+            guard let img = MotorPDFium.imagen(sinCopia: memoria, ancho: m.ancho, alto: m.alto, fila: fila) else {
+                return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))   // la memoria ya se soltó
             }
             return .success(img)
         }

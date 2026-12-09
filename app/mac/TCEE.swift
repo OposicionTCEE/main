@@ -66,6 +66,8 @@
 // cada 0,15 s), sin esperar a que se levanten los dedos. Este fichero solo cambia en este comentario.
 // 0.20: solo mide. Tras cada línea «memoria» del visor de prueba, una «memoria desglose» dice en qué se va la huella
 // (VISOR.md §9). Este fichero solo cambia en este comentario.
+// 0.21: cada página del visor de prueba pide su memoria una sola vez (PDFium dibuja en la de la imagen, sin copia).
+// Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

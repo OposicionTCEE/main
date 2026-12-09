@@ -9,6 +9,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarCupo(&r)
     probarDisposicion(&r)
     probarEncaje(&r)
+    probarImagenSinCopia(&r)
     probarAyudasMesaLectura(&r)
     probarReciclado(&r)
 }
@@ -100,6 +101,30 @@ private func probarDisposicion(_ r: inout ResultadoPruebas) {
     r.comprobar(vacia.paginas(en: CGRect(x: 0, y: 0, width: 100, height: 100)).isEmpty, "disposición vacía: ninguna página a la vista")
     let pv = vacia.posicion(arriba: 50)
     r.comprobar(pv.pagina == 1 && pv.fraccion == 0, "disposición vacía: posición (1, 0)")
+}
+
+/// Memoria (0.21): la imagen sin copia enseña la memoria que se le da y la suelta cuando nadie la usa ya
+private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
+    let bytes: [UInt8] = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255]
+    let memoria = UnsafeMutableRawPointer.allocate(byteCount: bytes.count, alignment: 16)
+    bytes.withUnsafeBytes { memoria.copyMemory(from: $0.baseAddress!, byteCount: bytes.count) }
+    let img = MotorPDFium.imagen(sinCopia: memoria, ancho: 2, alto: 2, fila: 8)
+    r.comprobar(img?.width == 2 && img?.height == 2 && img?.shouldInterpolate == true, "0.21: imagen sin copia de 2 × 2")
+    let leidos: [UInt8] = img?.dataProvider?.data.map { [UInt8]($0 as Data) } ?? []
+    r.comprobar(leidos == bytes, "0.21: la imagen sin copia enseña la misma memoria (\(leidos.prefix(4)))")
+
+    // doce imágenes de 16 MB hechas y soltadas: malloc vuelve a lo de antes, porque la memoria se va con la imagen
+    let antes = Medidas.desglose()?.mallocEnUso ?? 0
+    for _ in 0..<12 {
+        let lado = 2048
+        let grande = UnsafeMutableRawPointer.allocate(byteCount: lado * 4 * lado, alignment: 16)
+        grande.initializeMemory(as: UInt8.self, repeating: 0xFF, count: lado * 4 * lado)
+        let i = MotorPDFium.imagen(sinCopia: grande, ancho: lado, alto: lado, fila: lado * 4)
+        if i?.width != lado { break }
+    }
+    let despues = Medidas.desglose()?.mallocEnUso ?? 0
+    r.comprobar(despues - antes < 32,
+                "0.21: 12 imágenes sin copia de 16 MB, ya soltadas: malloc en uso \(Int(antes)) → \(Int(despues)) MB")
 }
 
 /// Nitidez (0.19.1, I12): Encaje lleva las páginas y lo desplazado a píxeles enteros, sin salirse del documento
