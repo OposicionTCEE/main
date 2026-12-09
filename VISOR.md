@@ -35,8 +35,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - La línea `pdfium` del registro dice cuántas letras de la página 1 son generadas y cuántas son guiones (§10).
   - En el Mac (10:01): compiló a la primera; 1117 de 1117; corpus 3012 de 3012 en 15 documentos (1,1 s). La línea `pdfium`
     de `libro-degrauwe`: 4019 letras, 78 generadas y 4 guiones (lo mismo que la nube), leídas en 7,1 ms; dibujo, 22,9 ms.
-- **Siguiente: la memoria** (encargo de abajo), antes de F2: información, propuestas y opciones para que el usuario
-  decida las cachés; después, F2 (lectura).
+- **Memoria, estudiada el 9/12/2026** (§9, «Memoria»): medida con la 8193 en la nube (`scripts/visor/memoria_pdfium.py`),
+  comparada con otros visores y propuesta al usuario en la pestaña «Memoria del visor» del Plan. **Pendiente de su
+  decisión: F2 no empieza sin ella.** Hallazgo principal: PDFium retiene por documento lo que lee de cada página hasta
+  `FPDF_CloseDocument` (249 MB tras leer entero `libro-degrauwe`), y reabrirlo cuesta 0–2 ms.
 - **Hecho en la 0.16** (descargas con el visto bueno del usuario, 9/12/2026, 00:11):
   - PDFium chromium/8193 (160.0.8193.0) de bblanchon, paquetes del Mac y de Linux, con sus sumas en `app/mac/pdfium.conf`.
   - Nube alineada: `scripts/visor/pdfium_nube.sh` pone ese PDFium en un entorno con pypdfium2; con él, `seleccion.py` da
@@ -72,7 +74,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Memoria, antes de construir las cachés (F2; la 0.17 aún no guarda páginas: cada método del documento carga la suya y
     la suelta): avisarle de que toca y llevarle información para decidir: cómo gestionan la memoria visores parecidos de
     código abierto (pdfrx, el visor de PDF de Chrome, pdf.js, Sioyek, MuPDF), propuestas y opciones. Ojo con su idea de
-    que se trabaja con un PDF a la vez: en la 0.15 la memoria creció abriendo y cerrando el mismo libro (§9).
+    que se trabaja con un PDF a la vez: en la 0.15 la memoria creció abriendo y cerrando el mismo libro (§9). **Entregado
+    el 9/12/2026** (§9, «Memoria», y pestaña «Memoria del visor» del Plan; de Sioyek no encontré cómo lo hace, y su
+    motor es MuPDF): falta su decisión.
 - **Abierto:**
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
@@ -121,6 +125,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/pdfium_nube.sh` | Entorno de la nube con pypdfium2 y el `libpdfium.so` de la versión de la app | 0.16 |
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
+| `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
 | `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
@@ -460,6 +465,66 @@ para contar rachas, páginas y dibujos, no atascos.
 [Probable] Parte del coste de Apple con `libro-degrauwe` es el análisis con Vision de las páginas 215–257 (§11). Si el visor
 propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo al comparar.
 
+### Memoria (9/12/2026, antes de F2)
+
+Encargo del usuario (§1). Lo que se le llevó, en llano y con fuentes: pestaña «Memoria del visor» del Plan. **Las cifras de
+la propuesta no valen hasta que él decida.**
+
+**Medida en la nube** con la 8193 (`scripts/visor/memoria_pdfium.py`, escala ×2): cada página se carga, se lee su texto, se
+dibuja y se suelta; «retenido» es el montón de malloc en uso (`mallinfo2`) con todas las páginas ya soltadas.
+
+| Documento | Páginas | Retenido tras leerlo entero | Por página | Página: 1.ª lectura (p90) | Con lo retenido | Reabrir |
+| --- | --- | --- | --- | --- | --- | --- |
+| `libro-degrauwe` | 257 | 249 MB | 1,0 MB | 26 ms (60) | 19 ms | 2 ms |
+| `ceco-31-ocr-anotado` | 58 | 127 MB | 2,2 MB | 33 ms (52) | 26 ms | 1 ms |
+| `preview-anotado` | 71 | 13 MB | 0,2 MB | 13 ms (19) | 12 ms | 1 ms |
+| `tema-3A43` | 33 | 7 MB | 0,2 MB | 5 ms (12) | 4 ms | 0 ms |
+| `kof-tablas` | 32 | 5 MB | 0,2 MB | 5 ms (6) | 4 ms | 1 ms |
+| `dos-columnas-jie` | 13 | 3 MB | 0,2 MB | 8 ms (11) | 8 ms | 0 ms |
+
+- PDFium guarda en el documento lo que lee de cada página y no lo suelta con `FPDF_ClosePage` ni `FPDFText_ClosePage`,
+  solo con `FPDF_CloseDocument` (después, ≈ 0). Crece en línea recta con las páginas leídas (libro: 27 MB a las 25, 96 a
+  las 100, 187 a las 200) y no vuelve a crecer al releer: está acotado por el documento, no es una fuga sin fin.
+  [Probable] Son sobre todo fuentes: pasa igual sin dibujar (`ceco-31`: 120 de los 127 MB solo leyendo el texto) y estos
+  escaneados con OCR llevan muchas incrustadas (`pdffonts`: 2275 en el libro, unas 9 por página; 738 en `ceco-31`, unas
+  13). Es el problema 669 de PDFium (2017), al que su equipo respondió que se cerrara y reabriera el documento; el arreglo
+  de 2016 «Fix fonts leaking on ClosePage» (Chrome, 660 → 100 MB con un PDF de 670 páginas) no lo evita en la 8193.
+- Reabrir cuesta 0–2 ms y lo retenido acelera poco (libro: 26 → 19 ms de mediana por página). Reciclar el documento es barato.
+- Una página abierta con su texto (`FPDF_PAGE` + `FPDF_TEXTPAGE`): 0,3–1,1 MB. `LetraPDF` ocupa unos 104 B [Probable:
+  stride calculado a mano, sin compilador], unos 0,4 MB una página de 4000 letras.
+- glibc no devuelve al sistema lo soltado: el RSS siguió en 326 MB tras cerrar el libro y bajó a 32 MB con `malloc_trim`.
+  Por eso aquí se mide el montón en uso, no el RSS. En el Mac, el equivalente es `malloc_zone_pressure_relief(nil, 0)`
+  [Probable]; F2 comprobará con la huella (phys_footprint) que la memoria baja de verdad.
+- Las cifras del Mac serán algo distintas (otro asignador, otras fuentes de sustitución) [Probable].
+
+**Otros visores** (fuentes en la pestaña): pdf.js guarda las 10 últimas páginas dibujadas (`DEFAULT_CACHE_SIZE`; 20 hasta
+2014) y limita cada lienzo a `maxCanvasPixels` (16,7 Mpx); con escaneados acumuló memoria años (Mozilla, fallo 962351). pdfrx:
+`maxImageBytesCachedOnMemory` 100 MB, sin garantía. Chrome: solo las páginas visibles cargadas (`PDFiumPage::Unload` de las
+demás). MuPDF: un almacén único con límite en bytes (`FZ_STORE_DEFAULT` = 256 MB), fuera lo menos usado, y si falla una
+reserva, suelta y reintenta. Okular: perfiles según la memoria libre (Greedy, hasta el 50 %), con quejas de 1 GB tras 200
+páginas. Zotero: número fijo de pestañas cargadas. DevExpress 300 MB; Telerik, número de páginas; Nutrient (Android), 1/4 del
+montón disponible. macOS: aviso de presión de memoria, `NSCache` y memoria purgable.
+
+**Propuesta** (pendiente; letras como en la pestaña):
+- A2. Imágenes de páginas: un presupuesto único en bytes para todos los PDF, 256 MB, fuera lo que lleva más sin verse; lo
+  visible nunca sale. Por adelantado, una pantalla arriba y otra abajo; con zoom alto, solo los mosaicos visibles.
+- B2. Reciclar cada documento (cerrar y reabrir dentro de la cola del motor) a las 100 páginas leídas desde que se abrió, en
+  un momento quieto. Solo si el fichero no ha cambiado (tamaño y fecha) y se reabre bien; si no, se sigue con el abierto.
+- B4. Pestaña sin ver durante 2 minutos: se cierra su documento y se guarda una imagen pequeña de la página que tenía a la
+  vista, para volver al instante.
+- C1. Cifras fijas, sin adaptarlas a la memoria del Mac.
+- D. `DispatchSource.makeMemoryPressureSource` (`.warning`, `.critical`): aviso → soltar imágenes salvo lo visible, reciclar
+  todos los documentos y devolver la memoria; crítico → además, cerrar los documentos de pestañas sin ver y las miniaturas.
+- E. Guardar nuestras letras (`TextoPagina`) de las 10 últimas páginas usadas; las páginas de PDFium no quedan abiertas
+  entre llamadas (como Chrome).
+- F. Línea `memoria` en `mesa.log` (huella, imágenes guardadas, documentos abiertos y páginas leídas desde que se abrió cada
+  uno; al reciclar, antes y después). Meta de la puerta 2 [Suposición, se fija con la primera medida en el Mac]: leer
+  `libro-degrauwe` entero sin pasar de 500 MB ni de lo que gasta Apple con la misma lectura, y 1 s después de cerrarlo,
+  menos de 100 MB por encima de lo que había antes de abrirlo.
+
+Al construir, invariante nueva: nadie guarda punteros de PDFium (páginas, páginas de texto) entre llamadas a la cola, así
+que reciclar solo cambia el `FPDF_DOCUMENT` de un `DocumentoPDFium`.
+
 ## 10. PDFium: versión y actualización
 
 - **En uso (0.16):** chromium/8193, 160.0.8193.0 (`VERSION` del paquete: MAJOR=160, BUILD=8193), de
@@ -598,6 +663,10 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
     /Dests del catálogo) lo resuelven `FPDFLink_GetDest` y `FPDFBookmark_GetDest`. `FPDFDest_GetLocationInPage` solo
     entiende /XYZ (con /Fit, sin punto).
   - En pypdfium2, `pdfium_c.FPDF_LINK()` es un puntero nulo que `FPDFLink_Enumerate` rellena con `ctypes.byref`.
+  - Memoria (9/12/2026, 8193): lo que lee de cada página (sobre todo fuentes [Probable]) se queda en el documento hasta
+    `FPDF_CloseDocument`; `FPDF_ClosePage` y `FPDFText_ClosePage` no lo sueltan. 249 MB tras leer `libro-degrauwe`
+    entero; reabrir, 0–2 ms (§9, «Memoria»). Para medirlo en la nube, el montón en uso (`mallinfo2`): glibc no devuelve
+    lo soltado al sistema sin `malloc_trim`, y el RSS engaña.
   - El orden de lectura es el del contenido: en `bde-smi` el pie «BANCO DE ESPAÑA 8…» sale el primero, y en dos columnas
     las notas al pie salen después de ambas.
 - **PDFKit 26 (macOS 26.5.2):**
@@ -631,6 +700,7 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 9/12/2026 | — (antes de F2) | Memoria: medida de lo que retiene PDFium con el corpus (`scripts/visor/memoria_pdfium.py`), estudio de otros visores y propuesta (§9, «Memoria»; pestaña «Memoria del visor» del Plan) | Nube: 6 PDF del corpus con la 8193. Pendiente de la decisión del usuario |
 | 9/12/2026 | 0.18 | F1, segunda parte: enlaces, índice, `tieneTexto` y búsqueda propia (`Visor/Busqueda.swift`) en `DocumentoPDFium`; `fpdf_doc.h` en el mapa de módulo. Pruebas: `PruebasBusqueda.swift` (25) y 57 más del motor (T = 1199); el corpus compara índice, enlaces y búsquedas. La línea `pdfium` cuenta índice y enlaces | Nube: sintaxis, instalador simulado 10/10, `seleccion.py` 23/23, casos regenerados (`casos_motor.py`, `casos_corpus.py`) y la búsqueda de Python contra los casos hechos a mano. Mac (9/12, 10:45): compiló a la primera, 1199/1199, corpus 3190/3190 (0,7 s); índice igual que PDFKit en 4 PDF: puerta 1 superada, F1 hecha |
 | 9/12/2026 | 0.17 | F1, primera parte: `DocumentoPDFium` (documentos que duran, en la cola; tamaños sin cargar la página, geometría, letras con sus marcas, qué letra toca un punto, dibujar, cerrar y cierre al soltar), `TextoPagina`, `LetraPDF`, invariante I9. Pruebas: `PruebasMotor.swift` (210; T = 1117) y `PruebasCorpus.swift` (informa). La línea `pdfium` cuenta generadas y guiones | Nube: sintaxis, instalador simulado 10/10, casos generados con la 8193 (`casos_motor.py`, `casos_corpus.py`: 15 documentos). Mac (9/12, 10:01): compiló a la primera, 1117/1117, corpus 3012/3012 (1,1 s), línea `pdfium` igual que la nube |
 | 9/12/2026 | 0.16 | PDFium chromium/8193 enlazado (puerta 0): `pdfium.conf`, `Visor/Motor.swift`, `MesaMac.probarPDFium`, pruebas del motor (47; T = 907), instalador con PDFium y salida sin él, macOS 13. Nube alineada (`pdfium_nube.sh`) | Nube: sintaxis, instalador simulado 10/10 (y 5 mutaciones detectadas), selección 23/23 y coordenadas iguales con la 8193, casos del motor generados con la 8193. Mac (9/12, 09:17): compiló con PDFium, 907/907, línea «pdfium» con dos PDF y su imagen bien: puerta 0 superada |
