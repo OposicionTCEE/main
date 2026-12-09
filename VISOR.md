@@ -6,8 +6,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
-- **0.19.3, el pellizco** (9/12/2026, sin probar aún en el Mac; aprobada por el usuario, «Vamos con ello», 15:05). Un
-  solo cambio: mientras dura un pellizco (`pellizcando`, de `willStartLiveMagnify` a `didEndLiveMagnify`), cada cambio
+- **0.19.3, el pellizco** (9/12/2026; probada en el Mac a las 15:10: funciona; aprobada por el usuario, «Vamos con
+  ello», 15:05). En el Mac: 1289/1289; corpus 3190/3190; usuario: «Genial. Todo perfecto». Líneas `nitidez`:
+  «peticiones durante el pellizco 15» (15:11:36) y «8» (15:12:06): AppKit avisa de los cambios de `bounds` durante
+  el gesto. La memoria, igual que antes (§9, «Memoria», resultados). Un solo cambio: mientras dura un pellizco (`pellizcando`, de `willStartLiveMagnify` a `didEndLiveMagnify`), cada cambio
   de zoom deja programada, si no la hay, una petición de las páginas que se ven al zoom de ese momento, que sale a los
   0,15 s (`MesaLectura.pausaPellizco`, `pedirDuranteElPellizco`, `pedirDibujos(conAdelanto: false)`). Así se piden como
   mucho unas siete veces por segundo mientras el zoom cambia, y una vez más cuando los dedos se quedan quietos sin soltar.
@@ -670,6 +672,29 @@ por el visor de Apple; pantalla sin Retina, así que cada página del libro a zo
   base, ni lo que retiene PDFium (~35 MB). Sospechas [Suposición]: la copia `Data(datos)` de cada imagen (el doble mientras
   se hace), objetos en `autorelease` en la cola del motor y memoria soltada que macOS aún no ha recogido.
 
+**Memoria: lo que sobra, sesión a sesión** (sobra = huella − huella al abrir − cupo − 1 MB por página leída desde el
+último reciclado, lo que retiene PDFium con el libro escaneado; todo de las líneas `memoria`, 9/12/2026):
+
+| Hora | Qué se hacía | Huella | Cupo | Leídas | Sobra |
+| --- | --- | --- | --- | --- | --- |
+| 13:26:11 | bajar deprisa por el libro | 633 | 245 | 35 | ≈ 268 |
+| 13:26:41 | 30 s quieto, cupo lleno | 336 | 253 | 8 | ≈ 0 |
+| 14:41:48 | bajar deprisa | 624 | 255 | 89 | ≈ 198 |
+| 14:42:18 | bajar deprisa | 719 | 255 | 36 | ≈ 346 |
+| 14:58:47 | zoom y capturas | 327 | 106 | 34 | ≈ 112 |
+| 15:12:06 | bajar deprisa y pellizcar (0.19.3) | 685 | 246 | 93 | ≈ 267 |
+
+- Mientras se baja deprisa sobra casi tanto como el cupo, como si cada imagen estuviera dos veces; 30 s después, con el
+  cupo lleno, no sobra nada. Lo que sobra no va con las imágenes guardadas: va con la actividad y se suelta solo, tarde.
+- Sospechas [Suposición], sin medir: (a) memoria que la app suelta y el Mac aún no ha recogido (cada página son dos
+  reservas de 10–20 MB: el `[UInt8]` de PDFium y la copia `Data(datos)`); (b) copias que hace CoreGraphics al convertir
+  cada imagen (DeviceRGB) al espacio de color de la pantalla al pintarla; (c) memoria de pantalla de AppKit/Core
+  Animation (lo que prepara de más al desplazar). `Alivio` dice 0 MB, pero devuelve 0 también si `dlsym` no encuentra
+  `malloc_zone_pressure_relief`: no distingue.
+- Propuesta para la 0.20 (sin aprobar): solo medir. La línea `memoria` partiría la huella en cupo, malloc en uso, malloc
+  retenido (`malloc_zone_statistics`), gráficos (`task_vm_info.ledger_tag_graphics_footprint`) y si `Alivio` encontró
+  la función. Con la misma prueba del usuario, se sabrá cuál de las tres es; la 0.21 lo arreglaría.
+
 **Línea `nitidez`** (0.19.1, I12; de prueba como R8, se quita en F5): justo antes de cada línea `memoria`, si se pintó algo
 desde la anterior. `nitidez: pantalla ×P; al pintar, E píxeles por punto (zoom × pantalla: Z; lo que enseña ctm: C); páginas
 pintadas píxel a píxel N veces, estiradas M; peticiones durante el pellizco Q; sin encajar, lo más que se apartarían de un píxel entero: página a,
@@ -923,7 +948,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac (15:10): 1289/1289; «Todo perfecto»; 15 y 8 peticiones durante los pellizcos |
 | 9/12/2026 | 0.19.2 | Nitidez corregida: el encaje y la escala, con la transformación entera del contexto (`convertToDeviceSpace`, `userSpaceToDeviceSpaceTransform`); la línea `nitidez` dice también lo que enseña `ctm`. `scripts/visor/nitidez_capturas.py`. Pruebas: 2 más (T = 1289) | Nube: sintaxis (tree-sitter), las 2 cuentas nuevas y las capturas de la 0.19.1 medidas con su PDF. Mac (14:56): 1289/1289; capturas idénticas a PDFium solo; el usuario nota más brusco el paso de un zoom a otro durante el pellizco |
 | 9/12/2026 | 0.19.1 | Nitidez (I12): `Encaje`; lo desplazado, la vista y cada página en píxeles enteros; la imagen buena píxel a píxel, sin suavizar; `shouldInterpolate: true` en las imágenes del motor; reencajar tras el zoom y al cambiar de pantalla; línea `nitidez` (de prueba). Pruebas: 16 más (T = 1287) | Nube: sintaxis (tree-sitter) y las 15 cuentas de `probarEncaje` repetidas en Python. Mac (14:38): 1287/1287, corpus 3190/3190; no actuó (`ctm` daba 1: §11), corregida en la 0.19.2 |
 | 9/12/2026 | 0.19 | F2, primera parte: visor de lectura con PDFium detrás de Ajustes › Mesa (`MesaLectura`, `VistaLectura`, `CupoImagenes`, `DisposicionPaginas`); en el motor, R2 y R5, `tamanos()` e `imagen(pagina:escala:)`; el puente elige el visor en `mesaReiniciar {motor}`. Reglas R1 (sin trozos), R2, R5 y R8 | Nube: sintaxis, instalador simulado 10/10, `ver_mesa.js` todo bien. Mac (13:23): compiló a la primera, 1271/1271, corpus 3190/3190; funciona, algo más borrosa que Apple, pico de memoria 633 MB (§9) |
