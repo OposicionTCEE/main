@@ -1,12 +1,15 @@
 // Motor del visor propio de la Mesa: la única puerta a PDFium (main/VISOR.md §4, invariante I1). Desde la 0.16; documentos y
-// letras desde la 0.17; enlaces, índice y búsqueda (con Busqueda.swift) desde la 0.18.
+// letras desde la 0.17; enlaces, índice y búsqueda (con Busqueda.swift) desde la 0.18; desde la 0.19, la memoria de F2
+// (VISOR.md §9, «Memoria»): páginas leídas y reciclado (R2), páginas abiertas solo las visibles (R5) y la imagen ligera de
+// una página para la vista de lectura.
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
 // (`esperando`). Desde la 0.17 hay documentos abiertos que duran (`DocumentoPDFium`): se abren en la cola con `abrir`, cada
 // método suyo se llama también en la cola (dentro de `en` o de `esperando`; lo vigila dispatchPrecondition) y se cierran
-// con `cerrar()` o, si nadie lo hizo, al soltarlos (deinit, que manda el cierre a la cola). No se guarda ninguna página:
-// cada método carga la que necesita y la suelta. Las cachés se deciden con la memoria, antes de F2 (VISOR.md §1).
+// con `cerrar()` o, si nadie lo hizo, al soltarlos (deinit, que manda el cierre a la cola). Cada método carga la página que
+// necesita y la suelta, salvo las que la vista pide tener abiertas (R5: las visibles), que se cierran al dejar de pedirlas,
+// al reciclar y al cerrar.
 //
 // PDFium llega como el módulo de C `CPDFium`, que el instalador arma con las cabeceras del paquete y enlaza con
 // libpdfium.dylib (scripts/instalar_app.sh, app/mac/pdfium.conf). Si la app se fabrica sin él (Mac sin chip de Apple, o el
@@ -102,6 +105,44 @@ struct EntradaIndice: Equatable {
     let titulo: String
     let nivel: Int
     let destino: DestinoPDF?  // nil si no lleva a una página de este documento
+}
+
+/// Tamaño y fecha de modificación de un fichero (0.19, R2): si cambian, el documento abierto ya no es el del disco y no se
+/// recicla.
+struct HuellaFichero: Equatable {
+    let bytes: Int64
+    let fecha: Date
+
+    static func de(_ url: URL) -> HuellaFichero? {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let n = a[.size] as? NSNumber,
+              let f = a[.modificationDate] as? Date else { return nil }
+        return HuellaFichero(bytes: n.int64Value, fecha: f)
+    }
+}
+
+/// Lo que pasó al intentar reciclar un documento (0.19, R2), para el registro.
+struct Reciclado {
+    let hecho: Bool
+    let leidas: Int           // páginas leídas que llevaba
+    let motivo: String        // si no se hizo
+    let devueltos: Int        // bytes devueltos al sistema después (malloc_zone_pressure_relief)
+}
+
+/// Devuelve al sistema la memoria que el asignador del Mac guarda ya soltada (malloc_zone_pressure_relief en todas las zonas).
+/// Se busca por nombre para no depender de cómo importe Swift <malloc/malloc.h>. Devuelve los bytes devueltos (0 si no está).
+enum Alivio {
+    private typealias Funcion = @convention(c) (UnsafeMutableRawPointer?, Int) -> Int
+    private static let funcion: Funcion? = {
+        guard let todas = UnsafeMutableRawPointer(bitPattern: -2),          // RTLD_DEFAULT
+              let f = dlsym(todas, "malloc_zone_pressure_relief") else { return nil }
+        return unsafeBitCast(f, to: Funcion.self)
+    }()
+
+    static func devolver() -> Int {
+        guard let f = funcion else { return 0 }
+        return f(nil, 0)
+    }
 }
 
 enum FalloMotor: Error, Equatable, CustomStringConvertible {
@@ -289,20 +330,29 @@ final class MotorPDFium {
 
 /// Un PDF abierto en PDFium (0.17). Todo lo suyo se llama en la cola del motor: dentro de `MotorPDFium.en` o `esperando`, o
 /// en el `listo` de `abrir` (I1; si no, dispatchPrecondition para la app). Páginas desde 1, coordenadas en el espacio PDF.
-/// No guarda páginas: cada método carga la suya y la suelta.
+/// Cada método carga su página y la suelta, salvo las abiertas de R5 (0.19).
 final class DocumentoPDFium {
     let url: URL
     let paginas: Int
     fileprivate let motor: MotorPDFium
 
+    // Memoria (0.19, VISOR.md §9, «Memoria»). Todo, solo en la cola.
+    private var leidas = Set<Int>()            // R2: páginas distintas cargadas desde que se abrió o se recicló
+    private var quiereAbiertas = Set<Int>()    // R5: las que se quedan abiertas entre trabajos (las visibles)
+    private var reciclable = true              // R2: false si el fichero cambió o no se pudo reabrir
+    private var huella: HuellaFichero?         // R2: el fichero tal como estaba al abrirlo
+    private var vecesReciclado = 0
+
     #if canImport(CPDFium)
     fileprivate var doc: FPDF_DOCUMENT?
+    private var abiertas: [Int: FPDF_PAGE] = [:]   // R5
 
     fileprivate init(motor: MotorPDFium, url: URL, doc: FPDF_DOCUMENT) {
         self.motor = motor
         self.url = url
         self.doc = doc
         paginas = max(0, Int(FPDF_GetPageCount(doc)))
+        huella = HuellaFichero.de(url)
     }
     #else
     private init(motor: MotorPDFium, url: URL) {
@@ -317,7 +367,9 @@ final class DocumentoPDFium {
         // Se puede soltar en cualquier hilo: el cierre va a la cola del motor (I1). Si ya estamos en ella, también vale.
         if let d = doc {
             let m = motor
+            let paginasAbiertas = Array(abiertas.values)
             m.cola.async {
+                for p in paginasAbiertas { FPDF_ClosePage(p) }
                 FPDF_CloseDocument(d)
                 m.abiertos -= 1
             }
@@ -339,10 +391,12 @@ final class DocumentoPDFium {
         #endif
     }
 
-    /// Cierra el documento. Después, todo lo suyo devuelve `.cerrado`. Cerrar dos veces no hace nada.
+    /// Cierra el documento (antes, sus páginas abiertas). Después, todo lo suyo devuelve `.cerrado`. Cerrar dos veces no hace
+    /// nada.
     func cerrar() {
         enCola()
         #if canImport(CPDFium)
+        cerrarAbiertas()
         if let d = doc {
             FPDF_CloseDocument(d)
             doc = nil
@@ -350,6 +404,93 @@ final class DocumentoPDFium {
         }
         #endif
     }
+
+    // MARK: - Memoria (0.19): R2 y R5
+
+    /// Páginas leídas desde que se abrió o se recicló (R2).
+    var paginasLeidas: Int {
+        enCola()
+        return leidas.count
+    }
+
+    /// Páginas abiertas entre trabajos ahora mismo (R5).
+    var paginasAbiertas: Int {
+        enCola()
+        #if canImport(CPDFium)
+        return abiertas.count
+        #else
+        return 0
+        #endif
+    }
+
+    /// Veces que se ha reciclado (R2).
+    var reciclados: Int {
+        enCola()
+        return vecesReciclado
+    }
+
+    /// R5: las páginas (desde 1) que se quedan abiertas entre trabajos, las visibles de la pestaña a la vista. Las que ya no
+    /// están en la lista se cierran ahora; las nuevas se abren la próxima vez que se usen.
+    func mantenerAbiertas(_ lista: Set<Int>) {
+        enCola()
+        quiereAbiertas = lista
+        #if canImport(CPDFium)
+        let fuera = abiertas.filter { !lista.contains($0.key) }
+        for (n, p) in fuera {
+            FPDF_ClosePage(p)
+            abiertas.removeValue(forKey: n)
+        }
+        #endif
+    }
+
+    /// R2: si lleva `umbral` páginas leídas, abre el mismo fichero otra vez, cierra el de antes (con lo que PDFium guardaba de
+    /// cada página) y la cuenta vuelve a cero. No recicla si el fichero cambió desde que se abrió, si no se puede reabrir o si
+    /// el nuevo no tiene las mismas páginas: entonces lo dice una vez y no lo vuelve a intentar. nil si no tocaba.
+    func reciclarSiToca(umbral: Int = 100) -> Reciclado? {
+        enCola()
+        #if canImport(CPDFium)
+        guard reciclable, let viejo = doc, leidas.count >= umbral else { return nil }
+        let n = leidas.count
+        let ahora = HuellaFichero.de(url)
+        var motivo = ""
+        if huella == nil || ahora == nil {
+            motivo = "no se puede leer el tamaño o la fecha del fichero"
+        } else if huella != ahora {
+            motivo = "el fichero cambió en el disco desde que se abrió"
+        }
+        if !motivo.isEmpty {
+            reciclable = false
+            return Reciclado(hecho: false, leidas: n, motivo: motivo, devueltos: 0)
+        }
+        guard let nuevo = FPDF_LoadDocument(url.path, nil) else {
+            reciclable = false
+            return Reciclado(hecho: false, leidas: n, motivo: "no se pudo reabrir (\(FalloMotor.textoError(Int(FPDF_GetLastError()))))",
+                             devueltos: 0)
+        }
+        guard Int(FPDF_GetPageCount(nuevo)) == paginas else {
+            FPDF_CloseDocument(nuevo)
+            reciclable = false
+            return Reciclado(hecho: false, leidas: n, motivo: "al reabrirlo no tiene las mismas páginas", devueltos: 0)
+        }
+        cerrarAbiertas()
+        FPDF_CloseDocument(viejo)
+        doc = nuevo
+        leidas = []
+        vecesReciclado += 1
+        let devueltos = Alivio.devolver()
+        return Reciclado(hecho: true, leidas: n, motivo: "", devueltos: devueltos)
+        #else
+        return nil
+        #endif
+    }
+
+    #if canImport(CPDFium)
+    /// Cierra las páginas abiertas (R5); antes de reciclar o de cerrar el documento.
+    private func cerrarAbiertas() {
+        for p in abiertas.values { FPDF_ClosePage(p) }
+        abiertas = [:]
+    }
+    #endif
 
     /// Tamaño de la página vista (caja efectiva, girada por /Rotate) sin cargar la página: FPDF_GetPageSizeByIndexF.
     func tamano(pagina: Int) -> Result<CGSize, FalloMotor> {
@@ -525,6 +666,50 @@ final class DocumentoPDFium {
         #endif
     }
 
+    /// Los tamaños vistos de todas las páginas, sin cargarlas (0.19: para colocarlas en la vista de lectura).
+    func tamanos() -> Result<[CGSize], FalloMotor> {
+        enCola()
+        var res: [CGSize] = []
+        res.reserveCapacity(paginas)
+        for n in stride(from: 1, through: paginas, by: 1) {
+            switch tamano(pagina: n) {
+            case .failure(let fallo): return .failure(fallo)
+            case .success(let s): res.append(s)
+            }
+        }
+        return .success(res)
+    }
+
+    /// La página dibujada para la vista de lectura (0.19): solo la imagen, sin contar letras ni medir la tinta, con fondo
+    /// blanco y las anotaciones. `escala` en píxeles por punto; como mucho, ladoMaximo píxeles por lado.
+    func imagen(pagina: Int, escala: Double) -> Result<CGImage, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
+            let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
+            let m = MotorPDFium.medidasMapa(tamano, escala: escala)
+            let fila = m.ancho * 4
+            var datos = [UInt8](repeating: 0, count: fila * m.alto)
+            let hecho: Bool = datos.withUnsafeMutableBytes { buf -> Bool in
+                guard let base = buf.baseAddress else { return false }
+                guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), base, Int32(fila)) else {
+                    return false
+                }
+                defer { FPDFBitmap_Destroy(mapa) }
+                _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
+                FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
+                return true
+            }
+            guard hecho, let img = MotorPDFium.imagen(datos, ancho: m.ancho, alto: m.alto, fila: fila) else {
+                return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))
+            }
+            return .success(img)
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
     /// Dibuja la página a `escala` en un mapa de bits BGRA con fondo blanco (y las anotaciones), y mide la tinta.
     func dibujar(pagina: Int, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
         enCola()
@@ -567,11 +752,17 @@ final class DocumentoPDFium {
     }
 
     #if canImport(CPDFium)
-    /// Carga la página `pagina` (desde 1), hace `trabajo` con ella y la suelta.
+    /// Carga la página `pagina` (desde 1), hace `trabajo` con ella y la suelta. Desde la 0.19: cada carga cuenta como página
+    /// leída (R2); si la página está abierta (R5) se usa esa, y si la vista la quiere abierta, se queda abierta.
     private func conPagina<T>(_ pagina: Int, _ trabajo: (FPDF_PAGE) -> Result<T, FalloMotor>) -> Result<T, FalloMotor> {
         guard let d = doc else { return .failure(.cerrado) }
-        guard pagina >= 1, pagina <= paginas, let p = FPDF_LoadPage(d, Int32(pagina - 1)) else {
-            return .failure(.pagina(pagina))
+        guard pagina >= 1, pagina <= paginas else { return .failure(.pagina(pagina)) }
+        if let abierta = abiertas[pagina] { return trabajo(abierta) }
+        guard let p = FPDF_LoadPage(d, Int32(pagina - 1)) else { return .failure(.pagina(pagina)) }
+        leidas.insert(pagina)
+        if quiereAbiertas.contains(pagina) {
+            abiertas[pagina] = p
+            return trabajo(p)
         }
         defer { FPDF_ClosePage(p) }
         return trabajo(p)

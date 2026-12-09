@@ -55,6 +55,9 @@
 // tarda en leerlas. Lo que se ve no cambia.
 // 0.18: el motor sabe también el índice, los enlaces y buscar (VISOR.md §1); la línea «pdfium» dice cuántas entradas tiene el
 // índice (al lado de las de PDFKit) y cuántos enlaces hay en la página 1. Lo que se ve no cambia.
+// 0.19: F2, primera parte. En Ajustes › Mesa se puede elegir el visor de prueba con PDFium (Visor/MesaLectura.swift): leer con
+// desplazamiento, zoom, pestañas, índice e ir a una página, con las reglas de memoria R1, R2, R5 y R8 (VISOR.md §9). El puente
+// lo elige en mesaReiniciar {motor}; con el de Apple, todo sigue como en la 0.18.
 import Cocoa
 import Security
 import WebKit
@@ -3877,6 +3880,9 @@ final class Puente: NSObject, WKScriptMessageHandler {
     let cuenta: CuentaGitHub
     let onda = OndaAudio()
     let mesa = MesaMac()
+    /// El visor de prueba con PDFium (0.19, F2): la Mesa lo usa si la página lo pide al cargarse (mesaReiniciar {motor})
+    let lectura = MesaLectura()
+    private var pdfium = false
     private var sincronizando = false
 
     init(raiz: URL) {
@@ -3884,6 +3890,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
         cuenta = c
         git = GitMac(raiz: raiz, cuenta: c)
         super.init()
+        lectura.anotar = { texto in RegistroMesa.anotar(texto) }
+        lectura.avisar = { [weak self] datos in self?.mesa.avisar(datos) }
     }
 
     /// Lo de git, fuera del hilo principal (git puede tardar) y con la respuesta de vuelta en él
@@ -4012,49 +4020,69 @@ final class Puente: NSObject, WKScriptMessageHandler {
             if let menu = NSApp.mainMenu { recorrer(menu) }
             contestar(id, ["ok": true, "hechos": hechos])
         // la Mesa (0.8, main/APP.md §21): el documento de la Mesa lo lleva MesaMac; «doc» es el número de cada documento abierto
+        // La Mesa (0.8–0.18: MesaMac, con PDFKit). Desde la 0.19, con el visor de prueba elegido en Ajustes › Mesa, las órdenes de
+        // leer van a MesaLectura (PDFium); las de buscar y marcar aún no están en él (VISOR.md §6)
         case "mesaAbrir":
-            mesa.abrir(cuerpo, raiz: git.raiz) { r in self.contestar(id, r) }
+            if pdfium {
+                lectura.abrir(cuerpo, raiz: git.raiz) { r in self.contestar(id, r) }
+            } else {
+                mesa.abrir(cuerpo, raiz: git.raiz) { r in self.contestar(id, r) }
+            }
         case "mesaMostrar":
-            contestar(id, mesa.mostrar((cuerpo["doc"] as? NSNumber)?.intValue ?? 0))
+            let n = (cuerpo["doc"] as? NSNumber)?.intValue ?? 0
+            contestar(id, pdfium ? lectura.mostrar(n) : mesa.mostrar(n))
         case "mesaCerrar":
-            contestar(id, mesa.cerrar((cuerpo["doc"] as? NSNumber)?.intValue ?? 0))
+            let n = (cuerpo["doc"] as? NSNumber)?.intValue ?? 0
+            contestar(id, pdfium ? lectura.cerrar(n) : mesa.cerrar(n))
         case "mesaMarco":
-            contestar(id, mesa.marco(cuerpo))
+            contestar(id, pdfium ? lectura.marco(cuerpo) : mesa.marco(cuerpo))
         case "mesaIr":
-            contestar(id, mesa.ir(cuerpo))
+            contestar(id, pdfium ? lectura.ir(cuerpo) : mesa.ir(cuerpo))
         case "mesaBuscar":
-            contestar(id, mesa.buscar(cuerpo))
+            contestar(id, pdfium ? lectura.buscar(cuerpo) : mesa.buscar(cuerpo))
         case "mesaSiguiente":
-            contestar(id, mesa.siguienteHallado(cuerpo))
+            contestar(id, pdfium ? lectura.sinHallazgos() : mesa.siguienteHallado(cuerpo))
         case "mesaDesplazar":
-            contestar(id, mesa.desplazar(cuerpo))
+            contestar(id, pdfium ? lectura.desplazar(cuerpo) : mesa.desplazar(cuerpo))
         case "mesaZoom":
-            contestar(id, mesa.zoom(cuerpo))
+            contestar(id, pdfium ? lectura.zoom(cuerpo) : mesa.zoom(cuerpo))
         case "mesaCopiar":
-            contestar(id, mesa.copiar())
+            contestar(id, pdfium ? ["ok": true, "n": 0] : mesa.copiar())
         case "mesaReiniciar":
-            contestar(id, mesa.reiniciar())
+            // el motor para esta carga de la página (0.19): el de Apple o el de prueba con PDFium, si la app lo trae
+            let pide = (cuerpo["motor"] as? String) == "pdfium"
+            pdfium = pide && MotorPDFium.disponible
+            _ = lectura.reiniciar()
+            var r = mesa.reiniciar()
+            r["motor"] = pdfium ? "pdfium" : "apple"
+            if pide && !pdfium { r["aviso"] = "Esta app se fabricó sin PDFium: la Mesa sigue con el visor de Apple." }
+            RegistroMesa.anotar("motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")")
+            contestar(id, r)
         case "mesaElegir":
             mesa.elegir(en: web?.window) { r in self.contestar(id, r) }
         // las marcas (0.9): las dibuja MesaMac en el documento abierto; las guarda en el mismo PDF scripts/mesa_guardar.py
         case "mesaMarcar":
-            contestar(id, mesa.marcar(cuerpo))
+            contestar(id, pdfium ? lectura.noDisponible("Marcar") : mesa.marcar(cuerpo))
         case "mesaQuitarMarca":
-            contestar(id, mesa.quitarMarca(cuerpo))
+            contestar(id, pdfium ? lectura.noDisponible("Quitar una marca") : mesa.quitarMarca(cuerpo))
         case "mesaOcultarMarca":
-            contestar(id, mesa.ocultarMarca(cuerpo))
+            contestar(id, pdfium ? lectura.noDisponible("Ocultar una marca") : mesa.ocultarMarca(cuerpo))
         case "mesaMenu":
-            contestar(id, mesa.ponerMenu(cuerpo))
+            contestar(id, pdfium ? ["ok": true] : mesa.ponerMenu(cuerpo))
         case "mesaHerramienta":
-            contestar(id, mesa.ponerHerramienta(cuerpo))
+            contestar(id, pdfium ? ["ok": true] : mesa.ponerHerramienta(cuerpo))
         case "mesaSeleccion":
-            contestar(id, mesa.quitarSeleccion())
+            contestar(id, pdfium ? ["ok": true] : mesa.quitarSeleccion())
         case "mesaRecortar":
-            contestar(id, mesa.recortar(cuerpo))
+            contestar(id, pdfium ? lectura.noDisponible("Recortar") : mesa.recortar(cuerpo))
         case "mesaPortapapeles":
             contestar(id, mesa.alPortapapeles(cuerpo))
         case "mesaGuardar":
-            mesa.guardar(cuerpo, raiz: git.raiz, git: git) { r in self.contestar(id, r) }
+            if pdfium {
+                contestar(id, lectura.noDisponible("Guardar las marcas"))
+            } else {
+                mesa.guardar(cuerpo, raiz: git.raiz, git: git) { r in self.contestar(id, r) }
+            }
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }
@@ -4114,6 +4142,8 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         contenedor.addSubview(web)
         ventana.contentView = contenedor
         puente.mesa.colocar(en: contenedor, web: web, ventana: ventana)
+        puente.lectura.vista.desplazamiento.backgroundColor = EstiloMesa.papel   // el visor de prueba (0.19), oculto hasta que se use
+        puente.lectura.colocar(en: contenedor, web: web)
         ventana.initialFirstResponder = web   // el teclado, para la página (ya no es ella la vista de la ventana, sino su contenedor)
         if !ventana.setFrameUsingName("TCEE.ventana") { ventana.center() }
         _ = ventana.setFrameAutosaveName("TCEE.ventana")

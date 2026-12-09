@@ -1,0 +1,526 @@
+// La Mesa con el visor propio (0.19, F2, primera parte): lo que el puente le pide a la Mesa cuando en Ajustes › Mesa se elige
+// el visor de prueba con PDFium (mesaReiniciar {motor: "pdfium"}). Cumple las órdenes y los avisos de lectura del contrato del
+// puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom y el aviso «pagina»); las demás contestan que en el
+// visor de prueba aún no están (búsqueda y miniaturas, más adelante en F2; seleccionar y marcar, F3 y F4).
+//
+// Memoria (VISOR.md §9, «Memoria»): R1 (el cupo, sin trozos todavía), R2 (reciclar a las 100 páginas leídas, en el motor),
+// R5 (abiertas solo las páginas visibles) y R8 (las líneas «memoria» del registro). R3 y R4 llegan en la 0.20.
+//
+// No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
+// web, como una NSView cualquiera.
+
+import AppKit
+
+/// Un conjunto con cerrojo: el hilo principal dice qué imágenes siguen haciendo falta y la cola del motor lo mira antes de
+/// pintar una (así no pinta las que ya no se van a ver)
+final class ConjuntoSeguro<T: Hashable> {
+    private var elementos = Set<T>()
+    private let cerrojo = NSLock()
+
+    func poner(_ nuevos: Set<T>) {
+        cerrojo.lock()
+        elementos = nuevos
+        cerrojo.unlock()
+    }
+
+    func contiene(_ x: T) -> Bool {
+        cerrojo.lock()
+        defer { cerrojo.unlock() }
+        return elementos.contains(x)
+    }
+}
+
+final class MesaLectura: NSObject {
+    let vista = VistaLectura(frame: .zero)
+    /// Para apuntar en el registro de la Mesa (RegistroMesa.anotar) y avisar a la página (MesaMac.avisar): los pone el puente
+    var anotar: (String) -> Void = { _ in }
+    var avisar: ([String: Any]) -> Void = { _ in }
+
+    static let limiteCupo = 268_435_456     // R1: 256 MiB
+    static let umbralReciclado = 100        // R2
+    let cupo = CupoImagenes<CGImage>(limite: MesaLectura.limiteCupo)
+
+    /// Un documento abierto en una pestaña
+    private final class Pestana {
+        let n: Int
+        let url: URL
+        let documento: DocumentoPDFium      // solo se usa en la cola del motor (I9)
+        let paginas: Int
+        let disposicion: DisposicionPaginas
+        var posicion: (pagina: Int, fraccion: CGFloat) = (1, 0)
+        var zoom: CGFloat = 0               // 0: ajustar al ancho al mostrarla
+        var pagina = 1
+
+        init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
+            self.n = n
+            self.url = url
+            self.documento = documento
+            self.paginas = paginas
+            self.disposicion = disposicion
+        }
+    }
+
+    private var pestanas: [Int: Pestana] = [:]
+    private var actual: Int?
+    private var contador = 0
+    private var enCamino = Set<ClaveImagen>()
+    private let deseadas = ConjuntoSeguro<ClaveImagen>()
+    private var abiertasPedidas: (doc: Int, paginas: Set<Int>)?
+    private var pellizcando = false
+    private var ajustarPendiente = false    // se mostró antes de saber el tamaño del hueco: ajustar al ancho en marco
+    private var debajo = false
+    private var cambios = false
+    private var reloj: Timer?
+    private weak var contenedor: NSView?
+    private weak var web: NSView?
+
+    override init() {
+        super.init()
+        vista.isHidden = true
+        vista.lienzo.imagenDe = { [weak self] p in self?.imagenPara(p) }
+        vista.alMoverse = { [weak self] in self?.movido() }
+        vista.alEmpezarZoom = { [weak self] in self?.pellizcando = true }
+        vista.alAcabarZoom = { [weak self] in self?.zoomAcabado() }
+        vista.alSoltar = { [weak self] urls in
+            self?.anotar("lectura soltar \(urls.count) ficheros")
+            self?.avisar(["tipo": "soltar", "rutas": urls.map { $0.path }])
+        }
+    }
+
+    // MARK: - Lo que pide el puente
+
+    /// Encima de la página web, en el mismo contenedor; oculta hasta que la Mesa diga dónde va
+    func colocar(en contenedor: NSView, web: NSView) {
+        self.contenedor = contenedor
+        self.web = web
+        vista.autoresizingMask = []
+        contenedor.addSubview(vista, positioned: .above, relativeTo: web)
+        // R8: cada 30 s, si algo cambió y la Mesa se ve
+        reloj = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            guard let self = self, self.cambios, !self.vista.isHidden else { return }
+            self.cambios = false
+            self.registrar("periodica")
+        }
+    }
+
+    /// La página se ha vuelto a cargar (⌘R) o se cambia de motor: fuera los documentos y la vista, oculta
+    func reiniciar() -> [String: Any] {
+        let todas = Array(pestanas.values)
+        pestanas = [:]
+        actual = nil
+        abiertasPedidas = nil
+        enCamino = []
+        deseadas.poner([])
+        for t in todas {
+            cupo.soltar(doc: t.n)
+            let d = t.documento
+            MotorPDFium.compartido.en { d.cerrar() }
+        }
+        cupo.proteger([])
+        vista.poner(DisposicionPaginas(tamanos: []))
+        vista.hayDocumento = false
+        vista.isHidden = true
+        if !todas.isEmpty { registrar("reiniciar") }
+        return ["ok": true]
+    }
+
+    /// El hueco de la página donde va el documento (como MesaMac.marco, sin el panel lateral: en el visor de prueba las
+    /// miniaturas aún no las pinta la app)
+    func marco(_ c: [String: Any]) -> [String: Any] {
+        func num(_ k: String) -> CGFloat { CGFloat((c[k] as? NSNumber)?.doubleValue ?? 0) }
+        let activa = (c["activa"] as? Bool) ?? false
+        let hueco = NSRect(x: num("x"), y: num("y"), width: num("ancho"), height: num("alto"))
+        if let alto = contenedor?.bounds.height {
+            vista.frame = NSRect(x: hueco.minX, y: alto - hueco.maxY, width: hueco.width, height: hueco.height)
+        }
+        if ajustarPendiente, hueco.width > 0, let t = pestanaActual() {
+            ajustarPendiente = false
+            vista.layoutSubtreeIfNeeded()
+            vista.desplazamiento.magnification = vista.zoomAlAncho
+            vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+        }
+        let abajo = (c["debajo"] as? Bool) ?? false
+        if abajo != debajo, let contenedor = contenedor, let web = web {
+            debajo = abajo
+            contenedor.addSubview(vista, positioned: abajo ? .below : .above, relativeTo: web)
+        }
+        // como MesaMac: la vista se ve con la Mesa a la vista (para recibir lo que se suelta), y el documento, si lo hay
+        let conDocumento = ((c["visible"] as? Bool) ?? false) && actual != nil
+        if vista.isHidden == activa || vista.hayDocumento != conDocumento {
+            anotar("lectura marco activa=\(activa) visible=\(conDocumento) debajo=\(abajo) doc=\(actual ?? 0)")
+        }
+        vista.isHidden = !activa
+        vista.hayDocumento = conDocumento
+        if activa && conDocumento { pedirDibujos() }
+        return ["ok": true]
+    }
+
+    /// Abre un PDF con PDFium ({ruta} o {datos}, como MesaMac.abrir) y lo pone a la vista. Contesta lo mismo que MesaMac:
+    /// {doc, ruta, titulo, conTexto, paginas, indice, marcas}; marcas, ninguna (las marcas llegan al visor propio en F4)
+    func abrir(_ c: [String: Any], raiz: URL, listo: @escaping ([String: Any]) -> Void) {
+        guard let fichero = MesaLectura.fichero(c, raiz: raiz) else {
+            listo(["ok": false, "codigo": "ruta", "error": "La Mesa abre PDF, y esto no lo es o no está donde debe."])
+            return
+        }
+        let t0 = Medidas.ahora()
+        MotorPDFium.compartido.abrir(fichero) { resultado in
+            // en la cola del motor
+            var abierto: DocumentoPDFium? = nil
+            var error = ""
+            var tamanos: [CGSize] = []
+            var indice: [[String: Any]] = []
+            var conTexto = true
+            switch resultado {
+            case .failure(let fallo):
+                error = "No he podido abrir «\(fichero.lastPathComponent)» con PDFium: \(fallo)."
+            case .success(let d):
+                abierto = d
+                switch d.tamanos() {
+                case .success(let ts): tamanos = ts
+                case .failure(let fallo): error = "No he podido leer las páginas de «\(fichero.lastPathComponent)»: \(fallo)."
+                }
+                if case .success(let es) = d.indice() { indice = es.map { MesaLectura.entrada($0) } }
+                if case .success(let t) = d.tieneTexto() { conTexto = t }
+            }
+            let t1 = Medidas.ahora()
+            DispatchQueue.main.async {
+                guard let d = abierto, error.isEmpty else {
+                    if let d = abierto { MotorPDFium.compartido.en { d.cerrar() } }
+                    listo(["ok": false, "codigo": "pdf", "error": error])
+                    return
+                }
+                self.contador += 1
+                let n = self.contador
+                let t = Pestana(n: n, url: fichero, documento: d, paginas: d.paginas,
+                                disposicion: DisposicionPaginas(tamanos: tamanos))
+                self.pestanas[n] = t
+                var linea = "lectura abrir doc=\(n) páginas=\(t.paginas) texto=\(conTexto ? "sí" : "no")"
+                linea += " índice=\(indice.count) en \(Medidas.ms(t1 - t0)) «\(fichero.lastPathComponent)»"
+                self.anotar(linea)
+                _ = self.mostrar(n)
+                listo(["ok": true, "doc": n, "ruta": fichero.path, "titulo": fichero.deletingPathExtension().lastPathComponent,
+                       "conTexto": conTexto, "paginas": t.paginas, "indice": indice, "marcas": [] as [[String: Any]]])
+                self.registrar("abrir")
+            }
+        }
+    }
+
+    /// Pone a la vista un documento abierto (al cambiar de pestaña), donde se dejó y con su zoom. 0: ninguno (pestaña vacía)
+    func mostrar(_ n: Int) -> [String: Any] {
+        guardarPosicion()
+        if let a = actual, a != n, let anterior = pestanas[a] {
+            // R5: el que deja de verse no se queda con páginas abiertas
+            let d = anterior.documento
+            MotorPDFium.compartido.en { d.mantenerAbiertas([]) }
+        }
+        abiertasPedidas = nil
+        if n == 0 {
+            actual = nil
+            cupo.proteger([])
+            deseadas.poner([])
+            vista.poner(DisposicionPaginas(tamanos: []))
+            vista.hayDocumento = false
+            return ["ok": true, "pagina": 0, "paginas": 0]
+        }
+        guard let t = pestanas[n] else {
+            return ["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."]
+        }
+        actual = n
+        vista.poner(t.disposicion)
+        vista.hayDocumento = !vista.isHidden
+        vista.layoutSubtreeIfNeeded()
+        ajustarPendiente = t.zoom <= 0 && vista.desplazamiento.contentSize.width <= 0
+        vista.desplazamiento.magnification = t.zoom > 0 ? t.zoom : vista.zoomAlAncho
+        vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+        vista.lienzo.needsDisplay = true
+        anotar("lectura mostrar doc=\(n) página \(t.pagina) zoom \(String(format: "%.2f", Double(vista.zoom)))")
+        pedirDibujos()
+        return ["ok": true, "pagina": t.pagina, "paginas": t.paginas]
+    }
+
+    /// Cierra un documento: fuera sus imágenes del cupo y su documento de PDFium
+    func cerrar(_ n: Int) -> [String: Any] {
+        guard let t = pestanas.removeValue(forKey: n) else { return ["ok": true] }
+        let fuera = cupo.soltar(doc: n)
+        let d = t.documento
+        MotorPDFium.compartido.en { d.cerrar() }
+        if actual == n {
+            actual = nil
+            abiertasPedidas = nil
+            cupo.proteger([])
+            deseadas.poner([])
+            vista.poner(DisposicionPaginas(tamanos: []))
+            vista.hayDocumento = false
+        }
+        anotar("lectura cerrar doc=\(n): \(fuera) imágenes fuera del cupo")
+        registrar("cerrar")
+        // como MesaMac (medida de la 0.15): la memoria que queda un segundo después
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.registrar("cerrar, un segundo después")
+        }
+        return ["ok": true]
+    }
+
+    /// {pagina} y, si se quiere llegar a un sitio de la página, {x, y, ancho, alto}: en el visor de prueba se va a la página
+    /// (los sitios de una página son de las marcas y la búsqueda, que aún no están)
+    func ir(_ c: [String: Any]) -> [String: Any] {
+        guard let t = pestanaActual() else { return MesaLectura.sinDocumento() }
+        let p = min(max(1, (c["pagina"] as? NSNumber)?.intValue ?? 1), max(1, t.paginas))
+        vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
+        return ["ok": true]
+    }
+
+    /// Moverse con el teclado de la página: líneas, pantallas, páginas, inicio y fin (como MesaMac.desplazar)
+    func desplazar(_ c: [String: Any]) -> [String: Any] {
+        guard let t = pestanaActual() else { return MesaLectura.sinDocumento() }
+        let alto = vista.altoPantalla
+        switch c["como"] as? String ?? "" {
+        case "abajo": vista.bajar(60)
+        case "arriba": vista.bajar(-60)
+        case "bajarPantalla": vista.bajar(alto - 40)
+        case "subirPantalla": vista.bajar(-(alto - 40))
+        case "inicio": vista.irA(y: 0)
+        case "fin": vista.irA(y: t.disposicion.tamano.height)
+        case "paginaSiguiente":
+            let p = min(t.paginas, t.disposicion.actual(en: vista.zonaVisible) + 1)
+            vista.irA(y: t.disposicion.marco(max(1, p)).minY - DisposicionPaginas.hueco / 2)
+        case "paginaAnterior":
+            let p = max(1, t.disposicion.actual(en: vista.zonaVisible) - 1)
+            vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
+        default: break
+        }
+        return ["ok": true]
+    }
+
+    /// ⌘+, ⌘− y ajustar al ancho
+    func zoom(_ c: [String: Any]) -> [String: Any] {
+        guard pestanaActual() != nil else { return MesaLectura.sinDocumento() }
+        switch c["como"] as? String ?? "" {
+        case "mas": vista.ponerZoom(vista.zoom * VistaLectura.pasoZoom)
+        case "menos": vista.ponerZoom(vista.zoom / VistaLectura.pasoZoom)
+        default: vista.ponerZoom(vista.zoomAlAncho)
+        }
+        zoomAcabado()
+        return ["ok": true]
+    }
+
+    /// Buscar aún no está en el visor de prueba: con texto, la página lo dice; sin texto (al cerrar la búsqueda), no hay nada
+    /// que limpiar
+    func buscar(_ c: [String: Any]) -> [String: Any] {
+        let texto = c["texto"] as? String ?? ""
+        return texto.isEmpty ? sinHallazgos() : noDisponible("La búsqueda")
+    }
+
+    /// Ningún hallazgo (como MesaMac sin búsqueda)
+    func sinHallazgos() -> [String: Any] {
+        return ["ok": true, "n": 0, "i": -1]
+    }
+
+    /// Lo que el visor de prueba aún no hace: la página lo dice con este texto
+    func noDisponible(_ que: String) -> [String: Any] {
+        return ["ok": false, "codigo": "motor",
+                "error": "\(que) aún no está en el visor de prueba (PDFium). Para usarlo, vuelve al visor de Apple en Ajustes › Mesa."]
+    }
+
+    // MARK: - Pintar (R1, R2, R5)
+
+    private func pestanaActual() -> Pestana? {
+        guard let n = actual else { return nil }
+        return pestanas[n]
+    }
+
+    /// Escala de la imagen de una página con el zoom de ahora, en milésimas: la de la pantalla, sin pasar de ladoMaximo
+    /// píxeles por lado (como medidasMapa; por encima se estira, hasta que lleguen los trozos)
+    private func escalaPara(_ t: Pestana, _ p: Int) -> Int {
+        let s = Double(vista.pixelesPorPunto)
+        let tam = t.disposicion.marco(p).size
+        let mayor = Double(max(tam.width, tam.height)) * s
+        let tope = Double(MotorPDFium.ladoMaximo)
+        let ef = mayor > tope ? s * tope / mayor : s
+        return max(1, Int((ef * 1000).rounded()))
+    }
+
+    /// La mejor imagen que hay para una página de la pestaña a la vista: la de la escala buena o, mientras llega, la mayor de
+    /// otra escala (se estira). Se marca como mostrada.
+    private func claveMostrada(_ t: Pestana, _ p: Int) -> ClaveImagen? {
+        let buena = ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))
+        if cupo.valor(buena) != nil { return buena }
+        let otras = cupo.claves(doc: t.n, pagina: p).sorted { $0.escala > $1.escala }
+        return otras.first
+    }
+
+    private func imagenPara(_ p: Int) -> CGImage? {
+        guard let t = pestanaActual(), let k = claveMostrada(t, p) else { return nil }
+        cupo.usar(k)
+        return cupo.valor(k)
+    }
+
+    /// Lo que se ve y una pantalla arriba y otra abajo: protege lo visible (R1), dice al motor qué páginas deja abiertas (R5)
+    /// y pide las imágenes que faltan, primero las visibles
+    private func pedirDibujos() {
+        guard let t = pestanaActual(), !vista.isHidden, vista.hayDocumento else { return }
+        let zona = vista.zonaVisible
+        guard zona.width > 0, zona.height > 0 else { return }
+        let visibles = t.disposicion.paginas(en: zona)
+        let alrededor = zona.insetBy(dx: 0, dy: -zona.height)
+        var adelanto: [Int] = []
+        for p in t.disposicion.paginas(en: alrededor) where !visibles.contains(p) { adelanto.append(p) }
+        var protegidas = Set<ClaveImagen>()
+        var queridas = Set<ClaveImagen>()
+        var faltan: [ClaveImagen] = []
+        for p in visibles + adelanto {
+            let k = ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))
+            queridas.insert(k)
+            if visibles.contains(p) {
+                protegidas.insert(k)
+                if let mostrada = claveMostrada(t, p) { protegidas.insert(mostrada) }
+            }
+            if cupo.valor(k) == nil && !enCamino.contains(k) { faltan.append(k) }
+        }
+        cupo.proteger(protegidas)
+        deseadas.poner(queridas)
+        let abiertas = Set(visibles)
+        if abiertasPedidas == nil || abiertasPedidas?.doc != t.n || abiertasPedidas?.paginas != abiertas {
+            abiertasPedidas = (doc: t.n, paginas: abiertas)
+            let d = t.documento
+            MotorPDFium.compartido.en { d.mantenerAbiertas(abiertas) }
+        }
+        for k in faltan { encolar(k, t.documento) }
+    }
+
+    /// Pide al motor la imagen de una página; después mira si toca reciclar (R2)
+    private func encolar(_ k: ClaveImagen, _ d: DocumentoPDFium) {
+        enCamino.insert(k)
+        let queridas = deseadas
+        let umbral = MesaLectura.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            var imagen: CGImage? = nil
+            var fallo: String? = nil
+            if queridas.contiene(k) {
+                switch d.imagen(pagina: k.pagina, escala: Double(k.escala) / 1000) {
+                case .success(let img): imagen = img
+                case .failure(let f): fallo = f.description
+                }
+            }
+            var antes: Double? = nil
+            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
+            let reciclado = d.reciclarSiToca(umbral: umbral)
+            var despues: Double? = nil
+            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            DispatchQueue.main.async {
+                self?.llego(k, imagen, fallo)
+                if let r = reciclado { self?.anotarReciclado(k.doc, r, antes, despues) }
+            }
+        }
+    }
+
+    private func llego(_ k: ClaveImagen, _ imagen: CGImage?, _ fallo: String?) {
+        enCamino.remove(k)
+        guard let t = pestanas[k.doc] else { return }
+        if let f = fallo {
+            anotar("lectura dibujo doc=\(k.doc) página \(k.pagina): \(f)")
+            return
+        }
+        guard let img = imagen else { return }      // ya no hacía falta
+        cupo.poner(k, img, coste: img.bytesPerRow * img.height)
+        // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran
+        for vieja in cupo.claves(doc: k.doc, pagina: k.pagina) where vieja != k && vieja.trozo == k.trozo {
+            cupo.quitar(vieja)
+        }
+        cambios = true
+        if actual == k.doc { vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina)) }
+    }
+
+    private func movido() {
+        guard let t = pestanaActual() else { return }
+        let p = t.disposicion.actual(en: vista.zonaVisible)
+        if p > 0, p != t.pagina {
+            t.pagina = p
+            avisar(["tipo": "pagina", "doc": t.n, "pagina": p, "paginas": t.paginas])
+        }
+        if !pellizcando { pedirDibujos() }
+    }
+
+    private func zoomAcabado() {
+        pellizcando = false
+        vista.lienzo.needsDisplay = true
+        pedirDibujos()
+    }
+
+    private func guardarPosicion() {
+        guard let t = pestanaActual() else { return }
+        t.posicion = t.disposicion.posicion(arriba: vista.zonaVisible.minY + DisposicionPaginas.hueco / 2)
+        t.zoom = vista.zoom
+    }
+
+    // MARK: - Registro (R8)
+
+    /// Línea «memoria» del registro: la huella de la app, el cupo y, de cada documento abierto en PDFium, sus páginas leídas
+    /// (se cuentan en la cola del motor) y las abiertas
+    private func registrar(_ evento: String) {
+        let lista = pestanas.values.sorted { $0.n < $1.n }
+        let docs = lista.map { $0.documento }
+        let numeros = lista.map { $0.n }
+        MotorPDFium.compartido.en { [weak self] in
+            var leidas: [Int] = []
+            var abiertas = 0
+            for d in docs {
+                leidas.append(d.paginasLeidas)
+                abiertas += d.paginasAbiertas
+            }
+            DispatchQueue.main.async { self?.escribir(evento, numeros, leidas, abiertas) }
+        }
+    }
+
+    private func escribir(_ evento: String, _ numeros: [Int], _ leidas: [Int], _ abiertas: Int) {
+        let huella = Medidas.memoriaMB().map { String(format: "%.0f MB", $0) } ?? "¿?"
+        let usado = String(format: "%.0f", Double(cupo.usado) / 1_048_576)
+        var cuentas: [String] = []
+        for (i, n) in numeros.enumerated() where i < leidas.count { cuentas.append("\(n):\(leidas[i])") }
+        var linea = "memoria \(evento): huella \(huella); cupo \(usado)/256 MB"
+        linea += " (\(cupo.cuenta) imágenes, \(cupo.cuentaProtegidas) protegidas)"
+        if cupo.pasado > 0 { linea += "; lo protegido no cupo \(cupo.pasado) veces" }
+        let leidasTexto = cuentas.isEmpty ? "-" : cuentas.joined(separator: ", ")
+        linea += "; pdfium \(numeros.count) docs (leídas \(leidasTexto)); páginas abiertas \(abiertas)"
+        anotar(linea)
+    }
+
+    private func anotarReciclado(_ n: Int, _ r: Reciclado, _ antes: Double?, _ despues: Double?) {
+        if r.hecho {
+            let a = antes.map { String(format: "%.0f", $0) } ?? "¿?"
+            let b = despues.map { String(format: "%.0f", $0) } ?? "¿?"
+            let devueltos = String(format: "%.0f", Double(r.devueltos) / 1_048_576)
+            anotar("memoria reciclar doc=\(n): leídas \(r.leidas); huella \(a) → \(b) MB; devueltos al sistema \(devueltos) MB")
+        } else {
+            anotar("memoria reciclado omitido doc=\(n): \(r.motivo) (leídas \(r.leidas))")
+        }
+        cambios = true
+    }
+
+    // MARK: - Ayudas
+
+    /// El fichero de {datos} (dentro de la carpeta TCEE) o {ruta} (absoluta), como MesaMac.abrir; solo PDF
+    static func fichero(_ c: [String: Any], raiz: URL) -> URL? {
+        var url: URL? = nil
+        if let rel = c["datos"] as? String, !rel.isEmpty {
+            let base = raiz.standardizedFileURL.resolvingSymlinksInPath()
+            let u = base.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath()
+            if u.path.hasPrefix(base.path + "/") { url = u }
+        } else if let ruta = c["ruta"] as? String, ruta.hasPrefix("/") {
+            url = URL(fileURLWithPath: ruta).standardizedFileURL
+        }
+        guard let f = url, f.pathExtension.lowercased() == "pdf" else { return nil }
+        return f
+    }
+
+    /// Una entrada del índice como la da MesaMac.indice: {titulo, nivel, pagina}
+    static func entrada(_ e: EntradaIndice) -> [String: Any] {
+        var d: [String: Any] = ["titulo": e.titulo, "nivel": e.nivel]
+        if let destino = e.destino { d["pagina"] = destino.pagina }
+        return d
+    }
+
+    static func sinDocumento() -> [String: Any] {
+        return ["ok": false, "codigo": "sin-documento", "error": "No hay ningún documento a la vista."]
+    }
+}

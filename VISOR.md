@@ -6,6 +6,19 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
+- **F2 empezada con la 0.19** (9/12/2026, sin probar aún en el Mac): el visor de lectura con PDFium, detrás del interruptor
+  de Ajustes › Mesa (`mesaReiniciar {motor}`; se aplica al recargar). Con el de Apple, todo sigue como en la 0.18.
+  - Nuevos: `Visor/Cupo.swift` (R1), `Visor/Disposicion.swift` (columna de páginas, pura), `Visor/Lectura.swift`
+    (`ClipCentrado`, `LienzoLectura`, `VistaLectura`: NSScrollView con aumento) y `Visor/MesaLectura.swift` (las órdenes de
+    lectura del puente, §6, y R8).
+  - Motor: páginas leídas y `reciclarSiToca` (R2, con `HuellaFichero` y `Alivio`), `mantenerAbiertas` (R5), `tamanos()` e
+    `imagen(pagina:escala:)` (solo la imagen, sin contar letras ni tinta).
+  - Reglas activas: R1 sin trozos (por encima de ladoMaximo, 4096 px por lado, la imagen se estira), R2, R5 y R8. **R3 y R4,
+    en la 0.20**; trozos y miniaturas, y búsqueda (R6, R7), después.
+  - En el visor de prueba no están (contestan `codigo: "motor"` o no hacen nada, §6): buscar, miniaturas, seleccionar,
+    copiar, marcas, recortar y guardar. Los enlaces del PDF no se siguen (F3).
+  - Pruebas: `PruebasLectura.swift` (48 sin PDFium y 24 con él: T = 1271, 946 sin PDFium) y 8 comprobaciones nuevas en
+    `ver_mesa.js` (Ajustes › Mesa y el motor al recargar).
 - **Fase F1 hecha; puerta 1 superada el 9/12/2026 a las 10:45** (0.18 en el Mac: 1199/1199 al instalar y el corpus,
   3190/3190 igual que la nube, en 0,7 s). La 0.17 pasó a las 10:01 (1117/1117; corpus 3012/3012). La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa`
   en `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift`, `Visor/Medidas.swift` (la Mesa mide con él el
@@ -38,7 +51,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 - **Memoria decidida el 9/12/2026 a las 12:32:** reglas R1–R8 (§9, «Memoria»), estudiadas con la 8193 en la nube
   (`scripts/visor/memoria_pdfium.py`) y con otros visores. Hallazgo principal: PDFium retiene por documento lo que lee de
   cada página hasta `FPDF_CloseDocument` (249 MB tras leer entero `libro-degrauwe`), y reabrirlo cuesta 0–2 ms.
-  **Siguiente: F2 (lectura) con esas reglas.**
+  F2 empezó con la 0.19 (arriba).
 - **Hecho en la 0.16** (descargas con el visto bueno del usuario, 9/12/2026, 00:11):
   - PDFium chromium/8193 (160.0.8193.0) de bblanchon, paquetes del Mac y de Linux, con sus sumas en `app/mac/pdfium.conf`.
   - Nube alineada: `scripts/visor/pdfium_nube.sh` pone ese PDFium en un entorno con pypdfium2; con él, `seleccion.py` da
@@ -131,6 +144,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/pdfium_nube.sh` | Entorno de la nube con pypdfium2 y el `libpdfium.so` de la versión de la app | 0.16 |
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
+| `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; sin AppKit ni PDFium | 0.19 |
+| `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado`, `LienzoLectura` (pinta cada página con la imagen que le dan) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros) | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8) y `ConjuntoSeguro` | 0.19 |
+| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera | 0.19 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
@@ -178,6 +196,12 @@ Invariantes que no se pueden romper:
   `#if canImport(CPDFium)`, con su otra rama, y lo que se pueda probar sin PDFium va fuera (como `MotorPDFium.tinta`).
   `MotorPDFium.disponible` dice cuál se fabricó. Cada método público tiene una sola firma, con las dos ramas dentro del cuerpo
   (desde la 0.17), para que las dos fabricaciones compilen la misma interfaz.
+- **I10** (0.19, memoria). Solo `DocumentoPDFium` guarda punteros de PDFium: el documento y las páginas abiertas de R5
+  (`mantenerAbiertas`), y solo se usan en la cola. Reciclar, vaciar o cerrar cierra las páginas antes que el documento; el
+  reciclado abre el nuevo antes de cerrar el viejo, y si no puede, sigue con el viejo y no lo vuelve a intentar.
+- **I11** (0.19). `MesaLectura`, su cupo y sus pestañas, solo en el hilo principal; los documentos, solo en la cola (I9). Lo
+  único que comparten los dos hilos es `ConjuntoSeguro` (qué imágenes siguen haciendo falta), con cerrojo. Cada trabajo de
+  dibujo vuelve al hilo principal con `DispatchQueue.main.async`.
 - **I9** (0.17). Un `DocumentoPDFium` solo se usa en la cola del motor: dentro de `MotorPDFium.en` (lo normal en la app),
   de `esperando` (pruebas) o del `listo` de `abrir`; cada método lo vigila con `dispatchPrecondition`. Se cierra con
   `cerrar()` o, si nadie lo hizo, al soltarlo: el `deinit` manda el cierre a la cola. El motor es uno solo
@@ -250,6 +274,15 @@ Las posiciones van de dos formas:
 | `mesaRecortar` | `{doc, pagina, x, y, ancho, alto}` (imagen al portapapeles) | — |
 | `mesaPortapapeles` | `{texto}` | — |
 | `mesaGuardar` | `{doc, poner: [marca], quitar: [id]}` | Lo que devuelve `mesa_guardar.py` |
+
+**Desde la 0.19**, `mesaReiniciar` lleva `{motor: "apple" | "pdfium"}` (Ajustes › Mesa, guardado en la página como
+`tcee.mesaMotor`) y contesta además `{motor}` (el que usa: `apple` si la app se fabricó sin PDFium, con `aviso`). Con
+`pdfium`, el puente manda a `MesaLectura`: `mesaAbrir` (`marcas` vacía), `mesaMostrar`, `mesaCerrar`, `mesaMarco` (sin el
+lado: no hay miniaturas), `mesaIr` (va a la página; la zona se ignora y no contesta `escala` ni `pantalla`), `mesaDesplazar`,
+`mesaZoom` y el aviso `pagina` (y `soltar`). `mesaBuscar` con texto, `mesaMarcar`, `mesaQuitarMarca`, `mesaOcultarMarca`,
+`mesaRecortar` y `mesaGuardar` contestan `{ok: false, codigo: "motor", error}`; `mesaBuscar` vacío, `mesaSiguiente`,
+`mesaCopiar` (`n: 0`), `mesaMenu`, `mesaHerramienta` y `mesaSeleccion` contestan `ok` sin hacer nada. `mesaElegir` y
+`mesaPortapapeles` no dependen del visor. Siguen siendo 21 órdenes y 10 avisos.
 
 | Aviso | Datos |
 | --- | --- |
@@ -361,7 +394,7 @@ siguen.
 | Corpus para el Mac | Nube | Copiar el corpus del Mac (`device_stage_files`) y `PY -I scripts/visor/casos_corpus.py CARPETA --salida /mnt/user-data/outputs/…/motor.json`; después, `device_commit_files` a `~/.tcee/corpus/motor.json` | 0.18: 15 documentos, 351 KB, 3,7 s (9/12/2026) |
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium) | 10/10 (9/12/2026) |
-| Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
+| Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Todo bien (0.19: más Ajustes › Mesa y el motor al recargar), 9/12/2026 |
 | Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026; 907/907 (0.16, con PDFium), 1117/1117 (0.17) y 1199/1199 (0.18), 9/12/2026 |
 | Corpus en el Mac | Mac | La línea «Corpus del usuario» de las pruebas al instalar (en `app/.instalacion.log`) | 0.17: 3012/3012 en 15 documentos, 1,1 s; 0.18: 3190/3190, 0,7 s (9/12/2026) |
 | Resumen de medidas | Nube | `python3 -I scripts/visor/medidas_registro.py <mesa.log copiado> [--desde …]` | Con la sesión real de la 0.15 (§9) |
@@ -379,6 +412,9 @@ Contrato del ejecutable de pruebas:
   (12 consultas y 22 hallazgos) + 2; un punto suelto, 2 páginas que no existen, 16 hilos, cerrar (2), soltar (2) y un
   fichero que no existe). Sin PDFium, T = 898 (842 + 18 + 25 + 7 + 6).
   Con la 0.17 era 1117 (873 sin PDFium).
+- T = 1271 desde la 0.19 [Probable: contado a mano]: lo de la 0.18 y `PruebasLectura.swift`, 48 sin PDFium (cupo 17,
+  disposición 22, ayudas de `MesaLectura` 9) y 24 con él (páginas leídas y reciclado, páginas abiertas, imagen ligera igual
+  píxel a píxel que `dibujar`, fichero cambiado y cerrar con una página abierta). Sin PDFium, T = 946.
 - Después de los fallos, desde la 0.17, la línea `Corpus del usuario (solo informa; no cuenta para instalar): A de T
   coinciden con la nube en N documentos[; apartados: …]; S s` y como mucho 15 diferencias con `≠`. No cambia el código de
   salida: una diferencia ahí pide mirarla, no fabricar la app sin PDFium. Sin `motor.json` o sin PDFium, nada. Por
@@ -733,6 +769,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 9/12/2026 | 0.19 | F2, primera parte: visor de lectura con PDFium detrás de Ajustes › Mesa (`MesaLectura`, `VistaLectura`, `CupoImagenes`, `DisposicionPaginas`); en el motor, R2 y R5, `tamanos()` e `imagen(pagina:escala:)`; el puente elige el visor en `mesaReiniciar {motor}`. Reglas R1 (sin trozos), R2, R5 y R8 | Nube: sintaxis, instalador simulado 10/10, `ver_mesa.js` todo bien. Mac: pendiente |
 | 9/12/2026 | — (antes de F2) | Memoria: medida de lo que retiene PDFium con el corpus (`scripts/visor/memoria_pdfium.py`), estudio de otros visores y propuesta (§9, «Memoria»; pestaña «Memoria del visor» del Plan) | Nube: 6 PDF del corpus con la 8193. Pendiente de la decisión del usuario |
 | 9/12/2026 | 0.18 | F1, segunda parte: enlaces, índice, `tieneTexto` y búsqueda propia (`Visor/Busqueda.swift`) en `DocumentoPDFium`; `fpdf_doc.h` en el mapa de módulo. Pruebas: `PruebasBusqueda.swift` (25) y 57 más del motor (T = 1199); el corpus compara índice, enlaces y búsquedas. La línea `pdfium` cuenta índice y enlaces | Nube: sintaxis, instalador simulado 10/10, `seleccion.py` 23/23, casos regenerados (`casos_motor.py`, `casos_corpus.py`) y la búsqueda de Python contra los casos hechos a mano. Mac (9/12, 10:45): compiló a la primera, 1199/1199, corpus 3190/3190 (0,7 s); índice igual que PDFKit en 4 PDF: puerta 1 superada, F1 hecha |
 | 9/12/2026 | 0.17 | F1, primera parte: `DocumentoPDFium` (documentos que duran, en la cola; tamaños sin cargar la página, geometría, letras con sus marcas, qué letra toca un punto, dibujar, cerrar y cierre al soltar), `TextoPagina`, `LetraPDF`, invariante I9. Pruebas: `PruebasMotor.swift` (210; T = 1117) y `PruebasCorpus.swift` (informa). La línea `pdfium` cuenta generadas y guiones | Nube: sintaxis, instalador simulado 10/10, casos generados con la 8193 (`casos_motor.py`, `casos_corpus.py`: 15 documentos). Mac (9/12, 10:01): compiló a la primera, 1117/1117, corpus 3012/3012 (1,1 s), línea `pdfium` igual que la nube |

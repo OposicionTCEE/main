@@ -27,6 +27,15 @@ window.PantallaMesa = (() => {
   const corta = (s, n = 110) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
   const guardado = () => (window.App && window.App.guardado) || { leer: (k, d) => d, poner() {} };
   const nativo = () => !!(window.Nativo && window.Nativo.disponible());
+  // El visor de la Mesa (0.19, VISOR.md §6): 'apple' (el de siempre) o 'pdfium' (el visor de prueba de F2). Se elige en Ajustes ›
+  // Mesa y se aplica al cargar la página (mesaReiniciar {motor}); motorActivo es el que la envoltura dice que está usando
+  // (se lee de localStorage directamente, con la clave de App.guardado: al cargar, mesa.js puede ir antes que app.js)
+  const motorElegido = () => {
+    let v = 'apple';
+    try { v = JSON.parse(localStorage.getItem('tcee.mesaMotor') || '"apple"'); } catch { v = 'apple'; }
+    return v === 'pdfium' ? 'pdfium' : 'apple';
+  };
+  let motorActivo = 'apple';
   const LUPA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ASPA = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAS = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -1172,8 +1181,15 @@ window.PantallaMesa = (() => {
     programarMarco();
   }
 
-  /** Las miniaturas las dibuja la envoltura en este sitio (marco › lado); sin ella, lo dice */
-  const pintarMiniaturas = () => (nativo() ? '' : '<p class="mesa-indice-vacio">Las miniaturas las dibuja la app.</p>');
+  /** Las miniaturas las dibuja la envoltura en este sitio (marco › lado); sin ella, lo dice. El visor de prueba (0.19) aún no
+   *  las tiene */
+  const pintarMiniaturas = () => {
+    if (!nativo()) return '<p class="mesa-indice-vacio">Las miniaturas las dibuja la app.</p>';
+    if (motorActivo === 'pdfium') {
+      return '<p class="mesa-indice-vacio">El visor de prueba (PDFium) aún no tiene miniaturas: llegan más adelante en F2. Para verlas, vuelve al visor de Apple en Ajustes › Mesa.</p>';
+    }
+    return '';
+  };
 
   function pintarIndice(d) {
     if (!d.indice.length) return '<p class="mesa-indice-vacio">Este PDF no trae índice. Las miniaturas sirven para moverse por él.</p>';
@@ -1520,8 +1536,37 @@ window.PantallaMesa = (() => {
   // la bandeja de los agentes cambia (también desde el panel de un agente): su lista, al día
   if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && doc()) pintar(); });   // también la cuenta de su pestaña
 
-  // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida
-  if (nativo()) window.Nativo.pedir('mesaReiniciar', {}).catch(() => {});
+  // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida;
+  // desde la 0.19, también elige el visor (el de Apple o el de prueba con PDFium) y contesta cuál usa
+  if (nativo()) {
+    window.Nativo.pedir('mesaReiniciar', { motor: motorElegido() }).then((r) => {
+      motorActivo = r && r.motor === 'pdfium' ? 'pdfium' : 'apple';
+      if (r && r.aviso) decir(r.aviso);
+      if (window.Ajustes && window.Ajustes.visible('mesa')) window.Ajustes.repintar('mesa');
+    }).catch(() => {});
+  }
+
+  /** Ajustes › Mesa (0.19): qué visor usa la Mesa. Se aplica al recargar la app (⌘R) */
+  function pintarAjustes(cont) {
+    const { grupo, fila, segmentos } = window.Ajustes.piezas;
+    const elegido = motorElegido();
+    const pendiente = nativo() && elegido !== motorActivo;
+    const ahora = motorActivo === 'pdfium' ? 'el de prueba con PDFium' : 'el de Apple';
+    let nota = `Ahora la Mesa usa ${ahora}.`;
+    if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos abiertos se vuelven a abrir a mano. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
+    cont.innerHTML = grupo('Visor', [
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice e ir a una página); para buscar, ver miniaturas, seleccionar o marcar, el de Apple.',
+        segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
+    ], nota);
+    cont.addEventListener('click', (ev) => {
+      const b = ev.target.closest && ev.target.closest('[data-aj-motor], [data-aj-recargar]');
+      if (!b) return;
+      if (b.hasAttribute('data-aj-recargar')) { location.reload(); return; }
+      guardado().poner('mesaMotor', b.dataset.ajMotor === 'pdfium' ? 'pdfium' : 'apple');
+      window.Ajustes.repintar('mesa');
+    });
+  }
+  if (window.Ajustes) window.Ajustes.registrar('mesa', { titulo: 'Mesa', orden: 2.5, pintar: pintarAjustes });
 
   return { mostrar, ocultar, tecla, evento, resumen: () => ({ activa: doc() ? doc().titulo : null, n: docs.length, marcas: doc() ? doc().marcas.length : 0 }) };
 })();

@@ -605,6 +605,55 @@ const errores = [], fallos = [];
     await ctx.close();
   }
 
+  // el visor de prueba (0.19): Ajustes › Mesa elige el motor, que se aplica al recargar (mesaReiniciar {motor}); la envoltura
+  // imitada contesta con el que se le pide, como el puente cuando la app trae PDFium
+  {
+    const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    await ctx.addInitScript(imitarEnvoltura);
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' });
+      try { localStorage.setItem('tcee.menuOculto', 'false'); } catch { /* */ }
+      const tcee = window.webkit.messageHandlers.tcee;
+      const antes = tcee.postMessage.bind(tcee);
+      tcee.postMessage = (m) => {
+        if (!m || m.op !== 'mesaReiniciar') return antes(m);
+        window.__mesa.push(JSON.parse(JSON.stringify(m)));
+        setTimeout(() => window.Nativo.respuesta({ ok: true, motor: m.motor === 'pdfium' ? 'pdfium' : 'apple', id: m.id }), 5);
+        return undefined;
+      };
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errores.push(`motor: ${e.message}`));
+    await p.goto(`${base}#mesa`);
+    await p.waitForSelector('.mesa-vacia');
+    let r = await ultimo(p, 'mesaReiniciar');
+    comprobar(r && r.motor === 'apple', `por defecto, la Mesa pide el visor de Apple: ${JSON.stringify(r)}`);
+    await p.evaluate(() => window.Ajustes.abrir('mesa'));
+    await p.waitForSelector('[data-aj-motor="pdfium"]');
+    comprobar((await p.getAttribute('[data-aj-motor="apple"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el motor elegido es el de Apple');
+    comprobar(!(await p.$('[data-aj-recargar]')), 'Ajustes › Mesa: sin cambios, no pide recargar');
+    await p.click('[data-aj-motor="pdfium"]');
+    await p.waitForSelector('[data-aj-recargar]');
+    comprobar((await p.evaluate(() => localStorage.getItem('tcee.mesaMotor'))) === '"pdfium"', 'Ajustes › Mesa: elegir PDFium se guarda en este Mac');
+    comprobar(/Ahora la Mesa usa el de Apple/.test(await p.textContent('.aj-nota')), 'Ajustes › Mesa: dice que se aplica al recargar');
+    await Promise.all([p.waitForNavigation(), p.click('[data-aj-recargar]')]);
+    await p.waitForSelector('.mesa-vacia');
+    await espera(p);
+    r = await ultimo(p, 'mesaReiniciar');
+    comprobar(r && r.motor === 'pdfium', `tras recargar, la Mesa pide el visor de prueba: ${JSON.stringify(r)}`);
+    await p.click('[data-mesa="abrir"]');
+    await p.waitForSelector('.mesa-pestana.activa');
+    await panel(p, 'miniaturas');
+    comprobar(/visor de prueba \(PDFium\) aún no tiene miniaturas/.test(await p.textContent('.mesa-lado')),
+      'con el visor de prueba, las miniaturas dicen que llegan más adelante');
+    await p.evaluate(() => window.Ajustes.abrir('mesa'));
+    await p.waitForSelector('[data-aj-motor="pdfium"][aria-pressed="true"]');
+    comprobar(/Ahora la Mesa usa el de prueba con PDFium/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
+      'Ajustes › Mesa: dice que la Mesa ya usa el de prueba');
+    await p.screenshot({ path: path.join(salida, 'ajustes-motor.png') });
+    await ctx.close();
+  }
+
   // sin la envoltura (navegador): lo dice y no abre nada
   {
     const ctx = await navegador.newContext({ viewport: { width: 1280, height: 820 } });
