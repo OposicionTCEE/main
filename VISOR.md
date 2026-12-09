@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
-- **0.20, medir la memoria** (9/12/2026, sin probar aún en el Mac; aprobada por el usuario a las 15:24: «De acuerdo, lo
+- **0.20, medir la memoria** (9/12/2026; probada en el Mac a las 16:05, prueba a las 16:08: diagnóstico en §9, «Memoria:
+  diagnóstico de la 0.20»; aprobada por el usuario a las 15:24: «De acuerdo, lo
   haremos con la finalidad de obtener un diagnóstico preciso. Pero luego valoraremos si merece la pena ser tan estrictos
   con la memoria»). Solo mide; no cambia nada de lo que se ve:
   - `Medidas.desglose()`: la huella partida en anónima (`internal` + `compressed`), y de ella malloc en uso, malloc
@@ -713,8 +714,39 @@ por el visor de Apple; pantalla sin Retina, así que cada página del libro a zo
   Animation (lo que prepara de más al desplazar). `Alivio` dice 0 MB, pero devuelve 0 también si `dlsym` no encuentra
   `malloc_zone_pressure_relief`: no distingue.
 - La 0.20 (aprobada, 15:24): solo medir. La línea `memoria` partiría la huella en cupo, malloc en uso, malloc
-  retenido (`malloc_zone_statistics`), gráficos (`task_vm_info.ledger_tag_graphics_footprint`) y si `Alivio` encontró
-  la función. Con la misma prueba del usuario, se sabrá cuál de las tres es; la 0.21 lo arreglaría.
+  retenido (`malloc_zone_statistics`), resto (huella menos anónima: gráficos y cachés) y si `Alivio` encontró la
+  función. Con la misma prueba del usuario, se sabrá cuál de las tres es; la 0.21 lo arreglaría. Resultado: la primera
+  (memoria soltada que malloc guarda), en «Memoria: diagnóstico de la 0.20».
+
+**Memoria: diagnóstico de la 0.20** (9/12/2026, 16:08–16:11: el libro de De Grauwe bajando deprisa, un pellizco, un
+minuto quieto y el paso al visor de Apple; MB, de las líneas `memoria` y `memoria desglose`):
+
+| Hora | Momento | Huella | Anónima | malloc en uso | malloc retenida | Fuera de malloc | Resto | Cupo | Llegadas |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16:08:39 | al abrir | 71 | 65 | 42 | 48 | 0 | 6 | 8 | 1 |
+| 16:08:57 | bajando deprisa | 697 | 686 | 415 | 69 | 201 | 11 | 255 | 191 en 18 s |
+| 16:09:27 | después de bajar | 450 | 446 | 347 | 137 | 0 | 4 | 236 | 42 |
+| 16:09:57 | 30 s quieto | 378 | 373 | 347 | 137 | 0 | 4 | 236 | 0 |
+| 16:10:27 | 60 s quieto | 378 | 373 | 347 | 137 | 0 | 4 | 236 | 0 |
+| 16:10:54 | al pasar a Apple, todo soltado | 343 | 339 | 30 | 170 | 139 | 4 | 0 | 3 |
+
+- No es ni Core Animation ni copias del sistema al pintar: «resto» se queda en 4–11 MB [Seguro].
+- Lo que sobra es memoria que la app ya soltó y malloc guarda para reutilizarla: «retenida» (huecos libres en sus
+  regiones) y «fuera de malloc», que aquí es sobre todo la caché de bloques grandes ya soltados, que
+  `malloc_zone_statistics` no cuenta [Probable: crece al soltar muchas imágenes de golpe, 139 MB al vaciar el cupo]. Con
+  30–60 s quieto, la huella es la memoria en uso más ~30 MB («retenida» sigue en 137 porque cuenta también lo libre que
+  ya no está en memoria; la anónima bajó de 446 a 373).
+- Lo que el visor usa de verdad llegó, como mucho, a 415 MB (cupo 255, PDFium ~1 MB por página leída y la app ~70): por
+  debajo de la meta de 500. La huella de 697 MB sumaba ~270 MB ya soltados.
+- Por qué tanto movimiento: 191 imágenes en 18 s al bajar deprisa (lo visible y el adelanto de R1), y cada una pide su
+  memoria dos veces: el `[UInt8]` donde dibuja PDFium y la copia `Data(datos)` de `MotorPDFium.imagen` (8–16 MB cada
+  una a ese zoom).
+- `Alivio`: la función existe («alivio encontrado»); sus «0 MB» eran de verdad.
+- Para valorar con el usuario (lo pidió a las 15:24): en el Mac, lo retenido vuelve solo en un minuto, y antes si otra app
+  necesita memoria [Probable: libmalloc la suelta con los avisos de presión]; en el iPad (F6) cuenta para el límite
+  hasta que vuelve. Propuesta (sin aprobar): medir la meta por la memoria en uso (≤ 500 MB) y por la huella al minuto de
+  parar (≤ 500 MB), y una 0.21 barata: que PDFium dibuje directamente en la memoria de la imagen (una reserva por
+  página en vez de dos y sin el relleno a ceros del `[UInt8]`), que quita la mitad del movimiento.
 
 **Línea `nitidez`** (0.19.1, I12; de prueba como R8, se quita en F5): justo antes de cada línea `memoria`, si se pintó algo
 desde la anterior. `nitidez: pantalla ×P; al pintar, E píxeles por punto (zoom × pantalla: Z; lo que enseña ctm: C); páginas
@@ -969,7 +1001,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |
 | 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac (15:10): 1289/1289; «Todo perfecto»; 15 y 8 peticiones durante los pellizcos |
 | 9/12/2026 | 0.19.2 | Nitidez corregida: el encaje y la escala, con la transformación entera del contexto (`convertToDeviceSpace`, `userSpaceToDeviceSpaceTransform`); la línea `nitidez` dice también lo que enseña `ctm`. `scripts/visor/nitidez_capturas.py`. Pruebas: 2 más (T = 1289) | Nube: sintaxis (tree-sitter), las 2 cuentas nuevas y las capturas de la 0.19.1 medidas con su PDF. Mac (14:56): 1289/1289; capturas idénticas a PDFium solo; el usuario nota más brusco el paso de un zoom a otro durante el pellizco |
 | 9/12/2026 | 0.19.1 | Nitidez (I12): `Encaje`; lo desplazado, la vista y cada página en píxeles enteros; la imagen buena píxel a píxel, sin suavizar; `shouldInterpolate: true` en las imágenes del motor; reencajar tras el zoom y al cambiar de pantalla; línea `nitidez` (de prueba). Pruebas: 16 más (T = 1287) | Nube: sintaxis (tree-sitter) y las 15 cuentas de `probarEncaje` repetidas en Python. Mac (14:38): 1287/1287, corpus 3190/3190; no actuó (`ctm` daba 1: §11), corregida en la 0.19.2 |
