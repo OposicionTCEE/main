@@ -393,6 +393,10 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   cambia. Pruebas al instalar: 1199; el corpus compara además índice, enlaces y búsquedas. Que el usuario instale la
   0.18 y compruebe «Por comprobar (0.18)» de `APP.md` §21: si sale en verde, puerta 1 superada y F1 hecha. Antes de
   F2, llevarle lo de la memoria (encargo de `VISOR.md` §1).
+  Probada por el usuario (9/12/2026, 10:45): 1199 de 1199 al instalar y el corpus igual que la nube (3190 de 3190);
+  PDFium ve el mismo índice que PDFKit en los PDF que abrió. Puerta 1 superada: F1 hecha. Su vídeo es aún el visor de
+  Apple (palabras cortadas en la tabla de la página girada del KOF, un recuadro al resaltar números): casos de F3 en
+  `VISOR.md` §7. Sigue la memoria, antes de F2.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

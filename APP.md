@@ -1352,3 +1352,8 @@ después.
   «Corpus del usuario (solo informa…)»; después, abrir en la Mesa el artículo del KOF y avisar a Claude, que lee el
   registro (la línea «pdfium» compara el índice con el de PDFKit). Si la tarea falla o avisa de que va sin PDFium,
   decírselo a Claude: la app se queda en la 0.17 o funciona como la 0.15.
+  Probada por el usuario (9/12/2026, 10:45): «Pruebas del visor: 1199 de 1199 aciertan (…; motor probado con PDFium)» y
+  «Corpus del usuario …: 3190 de 3190 coinciden con la nube en 15 documentos; 0.7 s». PDFium ve el mismo índice que el
+  visor de Apple en los PDF que abrió (3, 38 y 0 entradas). Puerta 1 superada: F1 hecha. Su vídeo («Prueba») es aún el
+  visor de Apple: en las tablas del KOF, palabras cortadas por la mitad en la página girada, un recuadro al resaltar
+  números y bloques enteros en la tabla girada; quedan como casos de F3 (`VISOR.md` §7).
