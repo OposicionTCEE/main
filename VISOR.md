@@ -35,10 +35,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - La línea `pdfium` del registro dice cuántas letras de la página 1 son generadas y cuántas son guiones (§10).
   - En el Mac (10:01): compiló a la primera; 1117 de 1117; corpus 3012 de 3012 en 15 documentos (1,1 s). La línea `pdfium`
     de `libro-degrauwe`: 4019 letras, 78 generadas y 4 guiones (lo mismo que la nube), leídas en 7,1 ms; dibujo, 22,9 ms.
-- **Memoria, estudiada el 9/12/2026** (§9, «Memoria»): medida con la 8193 en la nube (`scripts/visor/memoria_pdfium.py`),
-  comparada con otros visores y propuesta al usuario en la pestaña «Memoria del visor» del Plan. **Pendiente de su
-  decisión: F2 no empieza sin ella.** Hallazgo principal: PDFium retiene por documento lo que lee de cada página hasta
-  `FPDF_CloseDocument` (249 MB tras leer entero `libro-degrauwe`), y reabrirlo cuesta 0–2 ms.
+- **Memoria decidida el 9/12/2026 a las 12:32:** reglas R1–R8 (§9, «Memoria»), estudiadas con la 8193 en la nube
+  (`scripts/visor/memoria_pdfium.py`) y con otros visores. Hallazgo principal: PDFium retiene por documento lo que lee de
+  cada página hasta `FPDF_CloseDocument` (249 MB tras leer entero `libro-degrauwe`), y reabrirlo cuesta 0–2 ms.
+  **Siguiente: F2 (lectura) con esas reglas.**
 - **Hecho en la 0.16** (descargas con el visto bueno del usuario, 9/12/2026, 00:11):
   - PDFium chromium/8193 (160.0.8193.0) de bblanchon, paquetes del Mac y de Linux, con sus sumas en `app/mac/pdfium.conf`.
   - Nube alineada: `scripts/visor/pdfium_nube.sh` pone ese PDFium en un entorno con pypdfium2; con él, `seleccion.py` da
@@ -101,6 +101,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | PDFium chromium/8193 (160.0.8193.0), paquetes de bblanchon para el Mac y para la nube | La última publicada (30/11/2026). pypdfium2 trae la 8149, que bblanchon no publicó: la nube usa el `.so` de Linux de la misma versión que la app (`pdfium_nube.sh`). Descarga aprobada por el usuario («Sí», 00:11) |
 | 9/12/2026 | La app pide macOS 13 (antes, 12) | La biblioteca de PDFium está hecha para macOS 13 (`LC_BUILD_VERSION` minos 13.0); el Mac del usuario tiene 26.5.2 |
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
+| 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Búsqueda propia sobre las letras (0.18) | La de PDFium (`FPDFText_FindStart`) no encuentra «linea» en «línea» ni «selección» partida a final de renglón (probado en la nube). La Mesa de hoy busca sin tildes (PDFKit, `.diacriticInsensitive`), así que la nueva tampoco las distingue |
 | 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
@@ -180,7 +181,8 @@ Invariantes que no se pueden romper:
 - **I9** (0.17). Un `DocumentoPDFium` solo se usa en la cola del motor: dentro de `MotorPDFium.en` (lo normal en la app),
   de `esperando` (pruebas) o del `listo` de `abrir`; cada método lo vigila con `dispatchPrecondition`. Se cierra con
   `cerrar()` o, si nadie lo hizo, al soltarlo: el `deinit` manda el cierre a la cola. El motor es uno solo
-  (`MotorPDFium.compartido`, `init` privado). Hasta decidir la memoria (antes de F2), ningún método guarda páginas.
+  (`MotorPDFium.compartido`, `init` privado). Hasta F2, ningún método guarda páginas; desde F2, las reglas de memoria
+  (§9, «Memoria», R5) y su invariante.
 
 ## 5. Coordenadas (implementado en 0.14)
 
@@ -510,29 +512,40 @@ reserva, suelta y reintenta. Okular: perfiles según la memoria libre (Greedy, h
 páginas. Zotero: número fijo de pestañas cargadas. DevExpress 300 MB; Telerik, número de páginas; Nutrient (Android), 1/4 del
 montón disponible. macOS: aviso de presión de memoria, `NSCache` y memoria purgable.
 
-**Propuesta** (pendiente; letras como en la pestaña):
-- A2. Imágenes de páginas: un presupuesto único en bytes para todos los PDF, 256 MB, fuera lo que lleva más sin verse; lo
-  visible nunca sale. Por adelantado, una pantalla arriba y otra abajo; con zoom alto, solo los mosaicos visibles.
-- B2. Reciclar cada documento (cerrar y reabrir dentro de la cola del motor) a las 100 páginas leídas desde que se abrió, en
-  un momento quieto. Solo si el fichero no ha cambiado (tamaño y fecha) y se reabre bien; si no, se sigue con el abierto.
-- B4. Pestaña sin ver durante 2 minutos: se cierra su documento y se guarda una imagen pequeña de la página que tenía a la
-  vista, para volver al instante.
-- C1. Cifras fijas, sin adaptarlas a la memoria del Mac.
-- D. `DispatchSource.makeMemoryPressureSource` (`.warning`, `.critical`): aviso → soltar imágenes salvo lo visible, reciclar
-  todos los documentos y devolver la memoria; crítico → además, cerrar los documentos de pestañas sin ver y las miniaturas.
-- E. Guardar nuestras letras (`TextoPagina`) de las 10 últimas páginas usadas; las páginas de PDFium no quedan abiertas
-  entre llamadas (como Chrome).
-- F. Línea `memoria` en `mesa.log` (huella, imágenes guardadas, documentos abiertos y páginas leídas desde que se abrió cada
-  uno; al reciclar, antes y después). Meta de la puerta 2 [Suposición, se fija con la primera medida en el Mac]: leer
-  `libro-degrauwe` entero sin pasar de 500 MB ni de lo que gasta Apple con la misma lectura, y 1 s después de cerrarlo,
-  menos de 100 MB por encima de lo que había antes de abrirlo.
+**Reglas de memoria** (aprobadas por el usuario el 9/12/2026: B2, B4, C1, E y F entre las 11:34 y las 12:06; A2 y D a
+las 12:32, «Vale. Vamos a probarlo»). El texto para él, con lo que puede notar en cada una y qué sería un fallo, está en la
+pestaña «Memoria del visor» del Plan con los mismos números: si cambia una regla, se cambian las dos. Las cifras son de
+partida y fijas (C1: no dependen de la memoria del Mac); si las medidas de F2 piden cambiarlas, se le avisa antes.
 
-Al construir, invariante nueva: nadie guarda punteros de PDFium (páginas, páginas de texto) entre llamadas a la cola, así
-que reciclar solo cambia el `FPDF_DOCUMENT` de un `DocumentoPDFium`.
+Términos:
+- *Pestaña a la vista*: la activa de la Mesa mientras la app muestra la sección Mesa; como mucho una. La ventana tapada
+  por otra o con la app en segundo plano sigue contando como a la vista (el usuario lee PDF mientras escribe en VS Code).
+- *Página leída*: índice distinto cargado con `FPDF_LoadPage` en ese `DocumentoPDFium` desde que se abrió o se recicló,
+  por cualquier motivo (dibujo, miniatura, letras, búsqueda, enlaces). Lo lleva el documento, dentro de la cola.
+- *Imagen*: entrada del cupo, con clave (documento, página, escala, recuadro en píxeles) y coste ancho × alto × 4 B.
 
-**Decisiones del usuario** (9/12/2026, 11:34 y 12:06; pestaña del Plan, «Lo que has decidido»): B2 y B4, sí; C1, sí, con
-máximos fijos; E, entendido; F, sí, solo para probar, y se quita en F5 (§1); la foto para volver a una pestaña, probarla en
-F2. **Pendientes: A2 y D.**
+| Regla | Contrato | Rastro en la línea `memoria` (R8) |
+| --- | --- | --- |
+| R1 Cupo | 256 MiB (268 435 456 B) para todas las imágenes de todos los documentos: páginas, mosaicos y miniaturas (las fotos de R3 van aparte). Protegidas: las que están en pantalla en la pestaña a la vista (páginas y miniaturas visibles); nunca salen, aunque solas pasen del cupo. Si una nueva no cabe, salen las no protegidas que llevan más tiempo sin mostrarse (LRU por última vez en pantalla). Adelanto, solo en la pestaña a la vista y después de lo visible: una altura de vista arriba y otra abajo, a la escala actual. Zoom: la imagen de la escala anterior se muestra estirada hasta que llega la nueva, y entonces se suelta. Página de más de 16 777 216 px a la escala (≈ 290 % en A4 con pantalla ×2): mosaicos (tamaño por fijar en F2), solo de lo visible y del adelanto, sobre una imagen de fondo de la página entera de ≤ 2 Mpx | `cupo U/256 MB (N imágenes, P protegidas)` en cada línea; `cupo pasado por lo protegido` si ocurre |
+| R2 Reciclar | Con 100 páginas leídas, en la cola y entre dos trabajos (no espera a que el usuario pare: en un desplazamiento largo no pararía): cerrar las páginas abiertas (R5), `FPDF_CloseDocument`, `FPDF_LoadDocument` del mismo camino, cuenta a cero. Solo si tamaño y fecha de modificación del fichero son los de la apertura y la reapertura da el mismo número de páginas; si no, no se recicla (se apunta) y el documento sigue así hasta cerrarse o vaciarse (R3) | `reciclar doc=N: huella A → B MB` / `reciclado omitido doc=N: motivo` |
+| R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s. Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N` / `volver pestaña doc=N: T ms hasta la página nítida` |
+| R4 Avisos | `DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])`. `.warning`: soltar del cupo todo lo no protegido, R2 en todos los documentos (mismas condiciones) y `malloc_zone_pressure_relief(nil, 0)`. `.critical`: además, R3 inmediato en las pestañas que no están a la vista, y soltar letras (R6) y textos (R7) salvo los de la pestaña a la vista | `aviso` / `aviso grave`, con la huella antes y después |
+| R5 Páginas abiertas | Entre trabajos solo quedan abiertas (`FPDF_PAGE`, y su `FPDF_TEXTPAGE` si hace falta) las páginas visibles de la pestaña a la vista, guardadas en su `DocumentoPDFium` y usadas solo en la cola, como hace Chrome. Las demás se cargan y se cierran dentro de cada trabajo. Antes de reciclar, vaciar o cerrar, se cierran todas | `pdfium D docs (páginas abiertas …)` |
+| R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar | `letras L págs.` |
+| R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar | `texto T KB` |
+| R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió). Huella = `phys_footprint` (como `Medidas`). Solo para probar: se quita en F5 (§1) | — |
+
+**Meta de la puerta 2** (memoria): leer `libro-degrauwe` de principio a fin con huella ≤ 500 MB y ≤ la de Apple con la
+misma lectura; 1 s después de cerrarlo, menos de 100 MB por encima de la de antes de abrirlo; 20 aperturas y cierres
+seguidos sin crecer. Se mide con las líneas R8 en la sesión de la puerta 2, sin pruebas aparte (prometido al usuario).
+
+**Invariante** (al construir F2; sustituye a la última frase de I9): solo `DocumentoPDFium` guarda punteros de PDFium
+(el documento y las páginas abiertas de R5), solo se usan en la cola, y reciclar, vaciar o cerrar cierra las páginas antes
+que el documento.
+
+**Lo que no sale de estas reglas** (dicho al usuario, para no buscar el fallo donde no está): lo que tarda PDFium en dibujar
+una página pesada (escaneados, 26–60 ms) y cómo dibuja las fuentes; el panel, las pestañas y la paleta (página web);
+seleccionar y las marcas (F3, F4); la memoria de la página web, que macOS cuenta en otro proceso (WebContent).
 
 Aclaraciones que se le dieron, y que el código tiene que cumplir:
 - «Página leída» = página distinta que PDFium ha tenido que cargar desde que se abrió o recicló el documento, por
