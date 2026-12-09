@@ -77,6 +77,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     que se trabaja con un PDF a la vez: en la 0.15 la memoria creció abriendo y cerrando el mismo libro (§9). **Entregado
     el 9/12/2026** (§9, «Memoria», y pestaña «Memoria del visor» del Plan; de Sioyek no encontré cómo lo hace, y su
     motor es MuPDF): falta su decisión.
+  - F5: quitar de la app todo lo que es de prueba: las líneas `medida` (0.15) y `memoria` (F2) de `mesa.log`, la línea
+    `pdfium` y la imagen `~/.tcee/pdfium/ultima-pagina-1.png` que deja `probarPDFium` al abrir cada PDF, y el modo de
+    medida. Usuario (9/12/2026, 12:06): «Deberemos quitarlo al acabar, no lo olvides, pues así nos aseguraremos de que sea
+    una APP en producción». Apuntado también en la fila de F5 del Plan. Las pruebas al instalar no corren dentro de la
+    app: confirmar con él en F5 si se quedan.
 - **Abierto:**
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
@@ -524,6 +529,21 @@ montón disponible. macOS: aviso de presión de memoria, `NSCache` y memoria pur
 
 Al construir, invariante nueva: nadie guarda punteros de PDFium (páginas, páginas de texto) entre llamadas a la cola, así
 que reciclar solo cambia el `FPDF_DOCUMENT` de un `DocumentoPDFium`.
+
+**Decisiones del usuario** (9/12/2026, 11:34 y 12:06; pestaña del Plan, «Lo que has decidido»): B2 y B4, sí; C1, sí, con
+máximos fijos; E, entendido; F, sí, solo para probar, y se quita en F5 (§1); la foto para volver a una pestaña, probarla en
+F2. **Pendientes: A2 y D.**
+
+Aclaraciones que se le dieron, y que el código tiene que cumplir:
+- «Página leída» = página distinta que PDFium ha tenido que cargar desde que se abrió o recicló el documento, por
+  cualquier motivo: dibujarla, su miniatura, sus letras o una búsqueda. Releer una ya contada no suma.
+- Vaciar una pestaña (B4) no la cierra: vuelve en la misma página, el mismo punto y el mismo zoom, con sus marcas. Si el
+  fichero cambió en el disco mientras tanto, se abre la versión nueva (es lo único que se le dijo que puede cambiar).
+- Las miniaturas entran en el cupo de A2 y cuentan como páginas leídas. En la nube, con `libro-degrauwe`: 240 px de ancho,
+  0,31 MB cada una sin comprimir, mediana 12 ms (máx. 55).
+- La búsqueda en todo el documento no guarda páginas: recorre una vez y, si toca reciclar, sigue por donde iba. En la nube
+  (Python, con la llamada por letra que hace `Motor.swift`): `libro-degrauwe` entero en 1,66 s con dos reciclados; solo el
+  texto plano, 0,82 s, y todo el texto ocupa 0,62 MB en UTF-8. `kof-tablas`, 0,16 s; `tema-3A43`, 0,12 s.
 
 ## 10. PDFium: versión y actualización
 
