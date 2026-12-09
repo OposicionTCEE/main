@@ -1553,7 +1553,7 @@ window.PantallaMesa = (() => {
     const pendiente = nativo() && elegido !== motorActivo;
     const ahora = motorActivo === 'pdfium' ? 'el de prueba con PDFium' : 'el de Apple';
     let nota = `Ahora la Mesa usa ${ahora}.`;
-    if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos abiertos se vuelven a abrir a mano. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
+    if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
       fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice e ir a una página); para buscar, ver miniaturas, seleccionar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),

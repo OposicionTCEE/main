@@ -1359,8 +1359,8 @@ después.
   números y bloques enteros en la tabla girada; quedan como casos de F3 (`VISOR.md` §7).
   **0.19 (9/12/2026, de prueba)**: empieza F2. En Ajustes › Mesa, *Motor del visor*: «Apple» (el de siempre) o «PDFium (de
   prueba)», el visor propio, que de momento solo lee: desplazar, zoom (pellizco, ⌘+, ⌘− y ajustar al ancho), pestañas,
-  índice e ir a una página. Se aplica al recargar la app (⌘R o el botón *Recargar ahora*); los documentos abiertos se vuelven
-  a abrir a mano. Para buscar, ver miniaturas, seleccionar o marcar, el de Apple. Gestiona la memoria con las reglas R1, R2,
+  índice e ir a una página. Se aplica al recargar la app (⌘R o el botón *Recargar ahora*); los documentos que estaban
+  abiertos se vuelven a abrir solos, con el visor elegido. Para buscar, ver miniaturas, seleccionar o marcar, el de Apple. Gestiona la memoria con las reglas R1, R2,
   R5 y R8 de la pestaña «Memoria del visor» del Plan (`VISOR.md` §9): R3 y R4, en la 0.20. **Por comprobar (0.19)**: que la
   tarea dice «Pruebas del visor: 1271 de 1271 aciertan (…; motor probado con PDFium)»; después, con el visor de prueba,
   leer el libro de De Grauwe de principio a fin, hacer zoom, cambiar de pestaña con otro PDF y volver, y contar a Claude
