@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.19.1, 8-9/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.19.2, 8-9/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.19.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.19.2): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1376,3 +1376,12 @@ después.
   aciertan (…; motor probado con PDFium)»; después, con el visor de prueba, abrir el libro de De Grauwe y el artículo del
   KOF, mirar si se ve tan nítido como con Apple y, para comparar, dos capturas de pantalla (⌘⇧4, no vídeo) de la misma
   página al mismo zoom, una con cada visor, con la hora. Claude lee las líneas «nitidez» del registro.
+  Probada por el usuario (9/12/2026, 14:38–14:43): 1287 de 1287 y el corpus igual. No actuó: «A proximidad, la diferencia
+  persiste pero es más sutil. En la lejanía, la diferencia persiste y es más notable». El registro dijo «páginas pintadas
+  píxel a píxel 0 veces»: la escala se leía de un sitio que no lleva el zoom (`VISOR.md` §11).
+  **0.19.2 (9/12/2026, de prueba)**: corrige la 0.19.1, que no llegó a actuar. Mismo cambio: cada página del visor de
+  prueba, justa en los píxeles de la pantalla y sin suavizar. Quedará una diferencia menor que no es de la app sino de
+  PDFium, que dibuja las letras algo menos negras que el Mac (`VISOR.md` §9, «Nitidez»). **Por comprobar (0.19.2)**: que
+  la tarea dice «Pruebas del visor: 1289 de 1289 aciertan (…; motor probado con PDFium)»; después, las mismas capturas
+  que con la 0.19.1 (⌘⇧4, la misma página al mismo zoom, una con cada visor, con la hora). Claude las mide con
+  `scripts/visor/nitidez_capturas.py` y lee las líneas «nitidez» del registro.

@@ -5,7 +5,8 @@
 // Nitidez (0.19.1, I12): lo desplazado, el sitio de la vista y cada página caen en píxeles enteros de la pantalla, y la imagen
 // buena de una página se pinta píxel a píxel, sin suavizar (Encaje, en Disposicion.swift). En la 0.19 las páginas caían entre
 // píxeles y se pedía suavizado (aunque la imagen decía que no; no se sabe cuál mandaba), y se veía algo más borrosa que con el
-// visor de Apple.
+// visor de Apple. La 0.19.1 sacaba la escala de `ctm`, que no lleva el zoom (daba 1): nada se pintaba píxel a píxel. Desde la
+// 0.19.2, el encaje se hace en los píxeles del contexto (`convertToDeviceSpace`).
 
 import AppKit
 
@@ -47,8 +48,10 @@ final class ClipCentrado: NSClipView {
 struct MedidaNitidez {
     /// Píxeles por punto de la pantalla (1 sin Retina, 2 con Retina)
     var pantalla: CGFloat
-    /// Píxeles por punto del lienzo al pintar, según el contexto
+    /// Píxeles por punto del lienzo al pintar, según el contexto (toda su transformación, base incluida; 0.19.2)
     var escala: CGFloat
+    /// La parte que enseña `ctm`, sin la base (la que se usó, por error, en la 0.19.1)
+    var escalaCTM: CGFloat
     /// La escala de las imágenes: el zoom por la de la pantalla
     var esperada: CGFloat
     /// La imagen se pintó píxel a píxel, sin suavizar
@@ -76,9 +79,13 @@ final class LienzoLectura: NSView {
     override func draw(_ zona: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let borde = NSColor(calibratedWhite: 0, alpha: 0.14)
-        // píxeles por punto del lienzo al pintar (el zoom por los de la pantalla), sacados del propio contexto
+        // Píxeles por punto del lienzo al pintar, con la transformación entera del contexto (0.19.2). AppKit guarda el zoom y
+        // los píxeles de la pantalla en la base del contexto, que `ctm` no enseña: en la 0.19.1, con `ctm`, salía 1 y ninguna
+        // página se pintaba píxel a píxel (VISOR.md §11).
+        let d = ctx.userSpaceToDeviceSpaceTransform
+        let escala = (d.a * d.a + d.b * d.b).squareRoot()
         let t = ctx.ctm
-        let escala = (t.a * t.a + t.b * t.b).squareRoot()
+        let escalaCTM = (t.a * t.a + t.b * t.b).squareRoot()
         let pantalla = window?.backingScaleFactor ?? 0
         let esperada = (enclosingScrollView?.magnification ?? 1) * pantalla
         let enVentana = convert(NSPoint.zero, to: nil)
@@ -88,7 +95,10 @@ final class LienzoLectura: NSView {
             let m = disposicion.marco(p)
             let img = imagenDe(p)
             let tam = img.map { CGSize(width: $0.width, height: $0.height) }
-            let (sitio, exacta) = Encaje.sitio(m, escala: escala, imagen: tam)
+            // el encaje, en los píxeles del propio contexto (escala 1), y de vuelta a puntos del lienzo
+            let enPixeles = ctx.convertToDeviceSpace(m)
+            let (sitioPx, exacta) = Encaje.sitio(enPixeles, escala: 1, imagen: tam)
+            let sitio = ctx.convertToUserSpace(sitioPx)
             borde.setFill()
             NSBezierPath(rect: sitio.insetBy(dx: -0.75, dy: -0.75)).fill()
             NSColor.white.setFill()
@@ -101,11 +111,10 @@ final class LienzoLectura: NSView {
             ctx.scaleBy(x: 1, y: -1)
             ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
             ctx.restoreGState()
-            let antes = ctx.convertToDeviceSpace(m.origin)
-            let despues = ctx.convertToDeviceSpace(sitio.origin)
-            alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, esperada: esperada, exacta: exacta,
-                                  desvioAntes: max(Encaje.desvio(antes.x), Encaje.desvio(antes.y)),
-                                  desvioPagina: max(Encaje.desvio(despues.x), Encaje.desvio(despues.y)),
+            let despues = ctx.convertToDeviceSpace(sitio)
+            alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, escalaCTM: escalaCTM, esperada: esperada, exacta: exacta,
+                                  desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
+                                  desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
                                   desvioLienzo: desvioLienzo))
         }
     }

@@ -497,7 +497,8 @@ final class MesaLectura: NSObject {
         let desplazado = clip?.desvioAntes ?? 0
         var linea = "nitidez: pantalla ×" + String(format: "%.0f", Double(m.pantalla))
         linea += "; al pintar, " + String(format: "%.3f", Double(m.escala)) + " píxeles por punto"
-        linea += " (zoom × pantalla: " + String(format: "%.3f", Double(m.esperada)) + ")"
+        linea += " (zoom × pantalla: " + String(format: "%.3f", Double(m.esperada))
+        linea += "; lo que enseña ctm: " + String(format: "%.3f", Double(m.escalaCTM)) + ")"
         linea += "; páginas pintadas píxel a píxel \(pintadasExactas) veces, estiradas \(pintadasEstiradas)"
         linea += "; sin encajar, lo más que se apartarían de un píxel entero: página " + String(format: "%.2f", Double(peorAntes))
         linea += ", desplazamiento " + String(format: "%.2f", Double(desplazado))

@@ -60,6 +60,8 @@
 // lo elige en mesaReiniciar {motor}; con el de Apple, todo sigue como en la 0.18.
 // 0.19.1: nitidez del visor de prueba (VISOR.md §4, I12): cada página cae justa en los píxeles de la pantalla y su imagen se
 // pinta sin suavizar; línea «nitidez» en ~/.tcee/mesa.log (de prueba). Este fichero solo cambia en este comentario.
+// 0.19.2: la 0.19.1 no llegó a actuar (leía la escala de `ctm`, que no lleva el zoom); el encaje se hace ahora en los
+// píxeles del contexto (VISOR.md §11). Este fichero, otra vez, solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

@@ -138,6 +138,16 @@ private func probarEncaje(_ r: inout ResultadoPruebas) {
     let nada = Encaje.sitio(m, escala: 0, imagen: CGSize(width: 1, height: 1))
     r.comprobar(nada.marco == m && !nada.exacta, "I12: con escala 0, la página como está")
 
+    // en los píxeles del contexto, escala 1 (como lo usa el lienzo desde la 0.19.2)
+    let px = Encaje.sitio(CGRect(x: 36.64, y: 1928.3, width: 1363, height: 1928), escala: 1,
+                          imagen: CGSize(width: 1363, height: 1928))
+    r.comprobar(px.exacta && px.marco == CGRect(x: 37, y: 1928, width: 1363, height: 1928),
+                "I12: en píxeles del contexto, al píxel entero y del tamaño de la imagen (\(px.marco))")
+    let pxEstirada = Encaje.sitio(CGRect(x: 0.4, y: 0.6, width: 99.2, height: 50.1), escala: 1,
+                                  imagen: CGSize(width: 50, height: 25))
+    r.comprobar(!pxEstirada.exacta && pxEstirada.marco == CGRect(x: 0, y: 1, width: 100, height: 50),
+                "I12: en píxeles del contexto, estirada con los bordes al píxel entero (\(pxEstirada.marco))")
+
     // lo desplazado: al píxel entero más cercano, sin sacar del documento lo que estaba dentro
     r.comprobar(cerca(Encaje.alPixel(10.3, 2), 10.5, 1e-9), "I12: 10,3 puntos con Retina van a 10,5")
     let fin: CGFloat = 1000.6           // lo más abajo que se puede ir (con zoom 1, sin Retina)
