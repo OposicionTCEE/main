@@ -782,16 +782,27 @@ malloc en uso) se sumó y la huella llegó a 1463 MB.
 | 20:29:23 | 30 s quieto | 485 | 482 | 329 | 71 | 82 | 3 | 218 | 0 |
 | 20:29:30 | al pasar a Apple, todo soltado | 96 | 94 | 35 | 141 | 0 | 2 | 0 | 2 |
 
-- Frente a la 0.20, con una prueba parecida (206 imágenes frente a 191): pico de huella 697 → 487 MB; lo soltado que guarda
-  malloc al bajar deprisa, ~270 → ~137 MB (la mitad, lo esperado); en uso, 415 → 329; y al soltarlo todo, 343 → 96 MB.
+- Frente a la 0.20, la prueba no fue igual: en la 0.21 cada imagen del cupo pesaba de media 2,2 MB (218/98) y en la 0.20,
+  3,2 (255/79), porque la página se veía más pequeña al bajar; en la 0.20, además, había dos documentos abiertos. La
+  lectura más alta de la 0.20 fue 776 MB (línea `reciclar` de las 16:09:01, 776 → 455, que no está en su tabla); la de la
+  0.21, 487. Bajando deprisa: huella 697 → 476; en uso 415 → 329; lo soltado que se guarda, ~270 → ~137 MB. Si lo guardado
+  crece con el tamaño de cada imagen [Suposición], lo que baja por la 0.21 sola es ~25 % (84 → 62 imágenes de su tamaño),
+  no la mitad. Lo más claro: al soltarlo todo, 343 → 96 MB (la 0.20 guardaba ~310 MB ya soltados; la 0.21, ~60), más de
+  lo que explica el tamaño de las imágenes [Probable].
+- Quieto, la 0.21 no devolvió lo soltado: a los 30 s, 485 MB (153 ya soltados; «fuera de malloc» subió de 66 a 82 sin
+  imágenes nuevas), cuando la 0.20 estaba en 378 en ese punto. No es comparable: en la 0.20 hubo un reciclado justo al
+  acabar de bajar (776 → 455) y en la 0.21 fue a mitad de la bajada (487 → 396). Lo que la app ya soltó vuelve al sistema
+  con sucesos (reciclar, cerrar, avisos de presión), no con el tiempo [Probable].
 - El visor de Apple (A, app recién abierta: 53–130 MB al abrir): tras bajar 167 páginas en 23 s (37 tirones de más de
   50 ms, el peor de 468 ms), al pasar al propio la huella era 741 MB con 801 MB de malloc en uso, y tras cerrar también
-  los documentos del propio (cupo 0, 20:27:51) seguían 775 MB en uso. [Probable] PDFKit no suelta lo que usó al cerrar
-  (como en la 0.15). En B, 112 páginas en 12 s, 22 tirones, el peor de 529 ms; su memoria no quedó medida.
-- La meta de memoria nueva: en uso ≤ 500 ✓ (329); huella al minuto ≤ 500: a los 30 s, 485 ✓ (sin la línea de 60 s: el
-  usuario pasó a Apple a los ~37 s); al cerrar, en uso como antes en 1 s ✓ (35 MB); ≤ Apple ✓ [Probable: 485 frente a
+  los documentos del propio (cupo 0, 20:27:51, 32 s después de dejar el de Apple; la última línea antes de cerrar la app)
+  seguían 775 MB en uso. Al cambiar de motor, `mesaReiniciar` llama a `MesaMac.reiniciar`, que suelta sus documentos
+  (`docs = [:]`, `pdf.document = nil`): [Probable] PDFKit no devuelve lo que usó (como en la 0.15). En B, 112 páginas en 12 s, 22 tirones, el peor de 529 ms; su memoria no quedó medida.
+- La meta de memoria nueva: en uso ≤ 500 ✓ (329); huella al minuto ≤ 500: a los 30 s, 485 ✓ por 15 MB (sin la línea de
+  60 s: el usuario pasó a Apple a los ~37 s); al cerrar, en uso como antes en 1 s ✓ (35 MB); ≤ Apple ✓ [Probable: 485 frente a
   741, lecturas parecidas]; 20 aperturas y cierres sin crecer: sin probar (puerta 2).
-- Para medir bien en la puerta 2: cada visor en su propia sesión, con la app recién abierta, y esperar el minuto quieto.
+- Para medir bien en la puerta 2: cada visor en su propia sesión, con la app recién abierta, el mismo zoom al bajar y
+  esperar el minuto quieto; comparar por MB por imagen del cupo (líneas `memoria`), no solo por la huella.
   Los tirones del visor propio aún no se miden (las líneas `medida desplazar` son del de Apple).
 
 **Línea `nitidez`** (0.19.1, I12; de prueba como R8, se quita en F5): justo antes de cada línea `memoria`, si se pintó algo
@@ -1047,7 +1058,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; pico 697 → 487 MB, al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
+| 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
 | 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |
 | 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac (15:10): 1289/1289; «Todo perfecto»; 15 y 8 peticiones durante los pellizcos |
 | 9/12/2026 | 0.19.2 | Nitidez corregida: el encaje y la escala, con la transformación entera del contexto (`convertToDeviceSpace`, `userSpaceToDeviceSpaceTransform`); la línea `nitidez` dice también lo que enseña `ctm`. `scripts/visor/nitidez_capturas.py`. Pruebas: 2 más (T = 1289) | Nube: sintaxis (tree-sitter), las 2 cuentas nuevas y las capturas de la 0.19.1 medidas con su PDF. Mac (14:56): 1289/1289; capturas idénticas a PDFium solo; el usuario nota más brusco el paso de un zoom a otro durante el pellizco |
