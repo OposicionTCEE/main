@@ -2,13 +2,16 @@
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
-// (`dibujarEsperando`). En la 0.16 hace únicamente la prueba de la puerta 0: abrir un documento, contar páginas y letras,
-// dibujar una página en un mapa de bits y cerrarlo todo (VISOR.md §10).
+// (`esperando`). Desde la 0.17 hay documentos abiertos que duran (`DocumentoPDFium`): se abren en la cola con `abrir`, cada
+// método suyo se llama también en la cola (dentro de `en` o de `esperando`; lo vigila dispatchPrecondition) y se cierran
+// con `cerrar()` o, si nadie lo hizo, al soltarlos (deinit, que manda el cierre a la cola). No se guarda ninguna página:
+// cada método carga la que necesita y la suelta. Las cachés se deciden con la memoria, antes de F2 (VISOR.md §1).
 //
 // PDFium llega como el módulo de C `CPDFium`, que el instalador arma con las cabeceras del paquete y enlaza con
 // libpdfium.dylib (scripts/instalar_app.sh, app/mac/pdfium.conf). Si la app se fabrica sin él (Mac sin chip de Apple, o el
-// paquete falta o no coincide con su suma), este fichero compila igual: `MotorPDFium.disponible` es false y la prueba
-// devuelve `.sinPDFium`. No depende de TCEE.swift (I2): lo que necesita de la app entra por parámetros.
+// paquete falta o no coincide con su suma), este fichero compila igual (I8): `MotorPDFium.disponible` es false y abrir un
+// documento devuelve `.sinPDFium`. Cada método tiene una sola firma, con las dos ramas dentro del cuerpo, para que las dos
+// fabricaciones compilen lo mismo. No depende de TCEE.swift (I2): lo que necesita de la app entra por parámetros.
 
 import Foundation
 import CoreGraphics
@@ -33,11 +36,39 @@ struct PaginaDibujada {
     let imagen: CGImage?      // solo si se pidió
 }
 
+/// Una letra de una página tal como la ve PDFium (0.17). Cajas y origen en el espacio PDF de la página (VISOR.md §5).
+struct LetraPDF: Equatable {
+    let codigo: UInt32        // FPDFText_GetUnicode: Unicode, o 0 si PDFium no sabe cuál es; 2 es el guion de fin de renglón
+    let caja: CGRect          // FPDFText_GetCharBox: la del dibujo de la letra; plana en los espacios y vacía en las generadas
+    let cajaHolgada: CGRect   // FPDFText_GetLooseCharBox: todo el alto de la fuente y todo el avance
+    let origen: CGPoint       // FPDFText_GetCharOrigin: el punto de partida de la letra sobre la línea base
+    let generada: Bool        // FPDFText_IsGenerated: no está en el PDF; PDFium la añade (saltos de renglón, espacios en huecos)
+    let guion: Bool           // FPDFText_IsHyphen: guion que parte una palabra a final de renglón
+    let errorUnicode: Bool    // FPDFText_HasUnicodeMapError: el PDF no dice bien qué letra es
+    let angulo: Float         // FPDFText_GetCharAngle, en radianes (0 ≤ ángulo < 2π)
+    let tamano: Double        // FPDFText_GetFontSize, en puntos (1 en las generadas)
+
+    var escalar: Unicode.Scalar? { Unicode.Scalar(codigo) }
+}
+
+/// Las letras de una página, en el orden de lectura de PDFium, con su geometría (0.17).
+struct TextoPagina {
+    let pagina: Int           // desde 1
+    let geometria: GeometriaPagina
+    let letras: [LetraPDF]
+
+    var generadas: Int { letras.reduce(0) { $0 + ($1.generada ? 1 : 0) } }
+    var guiones: Int { letras.reduce(0) { $0 + ($1.guion ? 1 : 0) } }
+    var erroresUnicode: Int { letras.reduce(0) { $0 + ($1.errorUnicode ? 1 : 0) } }
+}
+
 enum FalloMotor: Error, Equatable, CustomStringConvertible {
     case sinPDFium
     case abrir(codigo: Int)   // FPDF_GetLastError
     case pagina(Int)
     case mapaDeBits(ancho: Int, alto: Int)
+    case cerrado              // el documento ya se cerró (0.17)
+    case texto(pagina: Int)   // FPDFText_LoadPage falló (0.17)
 
     var description: String {
         switch self {
@@ -45,6 +76,8 @@ enum FalloMotor: Error, Equatable, CustomStringConvertible {
         case .abrir(let codigo): return "no se pudo abrir (\(FalloMotor.textoError(codigo)))"
         case .pagina(let n): return "no se pudo cargar la página \(n)"
         case .mapaDeBits(let ancho, let alto): return "no se pudo crear el mapa de bits de \(ancho)×\(alto)"
+        case .cerrado: return "el documento ya está cerrado"
+        case .texto(let n): return "no se pudo leer el texto de la página \(n)"
         }
     }
 
@@ -74,7 +107,49 @@ final class MotorPDFium {
     static let disponible = false
     #endif
 
-    private let cola = DispatchQueue(label: "tcee.visor.pdfium")   // serie: una llamada a PDFium detrás de otra
+    fileprivate let cola = DispatchQueue(label: "tcee.visor.pdfium")   // serie: una llamada a PDFium detrás de otra
+    fileprivate var abiertos = 0                                        // documentos abiertos; solo se toca en la cola
+
+    /// Uno solo: dos motores serían dos colas llamando a PDFium a la vez (I1).
+    private init() {}
+
+    /// Hace `trabajo` en la cola del motor, sin esperar. Es la forma normal de usar un documento desde la app.
+    func en(_ trabajo: @escaping () -> Void) {
+        cola.async { trabajo() }
+    }
+
+    /// Hace `trabajo` en la cola del motor y espera su resultado. Solo para las pruebas: nunca desde la propia cola, que
+    /// se esperaría a sí misma, ni en caminos de dibujo (I1).
+    func esperando<T>(_ trabajo: () -> T) -> T {
+        dispatchPrecondition(condition: .notOnQueue(cola))
+        return cola.sync(execute: trabajo)
+    }
+
+    /// Documentos abiertos ahora mismo en PDFium (para las pruebas: que cerrar y soltar los cierran). Solo en la cola.
+    var documentosAbiertos: Int {
+        dispatchPrecondition(condition: .onQueue(cola))
+        return abiertos
+    }
+
+    /// Abre `url` en PDFium. Solo en la cola del motor. El documento dura hasta `cerrar()` o hasta que nadie lo usa.
+    func abrir(_ url: URL) -> Result<DocumentoPDFium, FalloMotor> {
+        dispatchPrecondition(condition: .onQueue(cola))
+        #if canImport(CPDFium)
+        iniciar()
+        guard let d = FPDF_LoadDocument(url.path, nil) else {
+            return .failure(.abrir(codigo: Int(FPDF_GetLastError())))
+        }
+        abiertos += 1
+        return .success(DocumentoPDFium(motor: self, url: url, doc: d))
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// Lo mismo desde cualquier hilo: abre en la cola y llama a `listo` en la cola, donde ya se puede usar el documento.
+    func abrir(_ url: URL, listo: @escaping (Result<DocumentoPDFium, FalloMotor>) -> Void) {
+        cola.async { listo(self.abrir(url)) }
+    }
 
     /// Abre `url`, dibuja `pagina` (desde 1) a `escala` y lo cierra todo, en la cola del motor. `listo` se llama en esa cola.
     func dibujar(url: URL, pagina: Int = 1, escala: Double = 2, conImagen: Bool = false,
@@ -86,8 +161,19 @@ final class MotorPDFium {
 
     /// Lo mismo, esperando el resultado. Solo para las pruebas: nunca desde la cola del motor ni en caminos de dibujo (I1).
     func dibujarEsperando(url: URL, pagina: Int = 1, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
-        return cola.sync {
+        return esperando {
             dibujarYa(url: url, pagina: pagina, escala: escala, conImagen: conImagen)
+        }
+    }
+
+    private func dibujarYa(url: URL, pagina: Int, escala: Double, conImagen: Bool) -> Result<PaginaDibujada, FalloMotor> {
+        switch abrir(url) {
+        case .failure(let fallo):
+            return .failure(fallo)
+        case .success(let doc):
+            let resultado = doc.dibujar(pagina: pagina, escala: escala, conImagen: conImagen)
+            doc.cerrar()
+            return resultado
         }
     }
 
@@ -156,62 +242,243 @@ final class MotorPDFium {
         FPDF_InitLibraryWithConfig(&config)
         iniciado = true
     }
+    #endif
+}
 
-    private func dibujarYa(url: URL, pagina: Int, escala: Double, conImagen: Bool) -> Result<PaginaDibujada, FalloMotor> {
-        dispatchPrecondition(condition: .onQueue(cola))
-        iniciar()
-        guard let doc = FPDF_LoadDocument(url.path, nil) else {
-            return .failure(.abrir(codigo: Int(FPDF_GetLastError())))
-        }
-        defer { FPDF_CloseDocument(doc) }
-        let paginas = Int(FPDF_GetPageCount(doc))
-        guard pagina >= 1, pagina <= paginas, let pag = FPDF_LoadPage(doc, Int32(pagina - 1)) else {
-            return .failure(.pagina(pagina))
-        }
-        defer { FPDF_ClosePage(pag) }
+/// Un PDF abierto en PDFium (0.17). Todo lo suyo se llama en la cola del motor: dentro de `MotorPDFium.en` o `esperando`, o
+/// en el `listo` de `abrir` (I1; si no, dispatchPrecondition para la app). Páginas desde 1, coordenadas en el espacio PDF.
+/// No guarda páginas: cada método carga la suya y la suelta.
+final class DocumentoPDFium {
+    let url: URL
+    let paginas: Int
+    fileprivate let motor: MotorPDFium
 
-        var r = FS_RECTF()
-        var caja = CGRect.zero
-        if FPDF_GetPageBoundingBox(pag, &r) != 0 {
-            let ancho = CGFloat(r.right - r.left)
-            let alto = CGFloat(r.top - r.bottom)
-            caja = CGRect(x: CGFloat(r.left), y: CGFloat(r.bottom), width: ancho, height: alto)
-        }
-        let vueltas = Int(FPDFPage_GetRotation(pag))     // 0…3, o −1 si falla
-        let giro = vueltas < 0 ? 0 : vueltas * 90
-        let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
-        var letras = 0
-        if let tp = FPDFText_LoadPage(pag) {
-            letras = Int(FPDFText_CountChars(tp))
-            FPDFText_ClosePage(tp)
-        }
+    #if canImport(CPDFium)
+    fileprivate var doc: FPDF_DOCUMENT?
 
-        let m = MotorPDFium.medidasMapa(tamano, escala: escala)
-        let fila = m.ancho * 4
-        var datos = [UInt8](repeating: 0, count: fila * m.alto)
-        let t0 = Medidas.ahora()
-        let hecho: Bool = datos.withUnsafeMutableBytes { buf -> Bool in
-            guard let base = buf.baseAddress else { return false }
-            guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), base, Int32(fila)) else {
-                return false
-            }
-            defer { FPDFBitmap_Destroy(mapa) }
-            _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
-            FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
-            return true
-        }
-        let ms = Medidas.ahora() - t0
-        guard hecho else { return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto)) }
-
-        let t = MotorPDFium.tinta(datos, ancho: m.ancho, alto: m.alto, fila: fila)
-        let img = conImagen ? MotorPDFium.imagen(datos, ancho: m.ancho, alto: m.alto, fila: fila) : nil
-        return .success(PaginaDibujada(paginas: paginas, pagina: pagina, caja: caja, giro: giro, tamano: tamano, letras: letras,
-                                       escala: m.escala, ancho: m.ancho, alto: m.alto, msDibujo: ms, tinta: t.fraccion,
-                                       cajaTinta: t.caja, imagen: img))
+    fileprivate init(motor: MotorPDFium, url: URL, doc: FPDF_DOCUMENT) {
+        self.motor = motor
+        self.url = url
+        self.doc = doc
+        paginas = max(0, Int(FPDF_GetPageCount(doc)))
     }
     #else
-    private func dibujarYa(url: URL, pagina: Int, escala: Double, conImagen: Bool) -> Result<PaginaDibujada, FalloMotor> {
+    private init(motor: MotorPDFium, url: URL) {
+        self.motor = motor
+        self.url = url
+        paginas = 0
+    }
+    #endif
+
+    deinit {
+        #if canImport(CPDFium)
+        // Se puede soltar en cualquier hilo: el cierre va a la cola del motor (I1). Si ya estamos en ella, también vale.
+        if let d = doc {
+            let m = motor
+            m.cola.async {
+                FPDF_CloseDocument(d)
+                m.abiertos -= 1
+            }
+        }
+        #endif
+    }
+
+    private func enCola() {
+        dispatchPrecondition(condition: .onQueue(motor.cola))
+    }
+
+    /// Si sigue abierto.
+    var abierto: Bool {
+        enCola()
+        #if canImport(CPDFium)
+        return doc != nil
+        #else
+        return false
+        #endif
+    }
+
+    /// Cierra el documento. Después, todo lo suyo devuelve `.cerrado`. Cerrar dos veces no hace nada.
+    func cerrar() {
+        enCola()
+        #if canImport(CPDFium)
+        if let d = doc {
+            FPDF_CloseDocument(d)
+            doc = nil
+            motor.abiertos -= 1
+        }
+        #endif
+    }
+
+    /// Tamaño de la página vista (caja efectiva, girada por /Rotate) sin cargar la página: FPDF_GetPageSizeByIndexF.
+    func tamano(pagina: Int) -> Result<CGSize, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        guard let d = doc else { return .failure(.cerrado) }
+        guard pagina >= 1, pagina <= paginas else { return .failure(.pagina(pagina)) }
+        var s = FS_SIZEF()
+        guard FPDF_GetPageSizeByIndexF(d, Int32(pagina - 1), &s) != 0 else { return .failure(.pagina(pagina)) }
+        return .success(CGSize(width: CGFloat(s.width), height: CGFloat(s.height)))
+        #else
         return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// Caja efectiva y giro de la página, para las conversiones de Coordenadas.swift (carga la página).
+    func geometria(pagina: Int) -> Result<GeometriaPagina, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (p: FPDF_PAGE) -> Result<GeometriaPagina, FalloMotor> in
+            .success(DocumentoPDFium.geometriaDe(p))
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// Todas las letras de la página, con las que PDFium añade por su cuenta marcadas (`generada`).
+    func texto(pagina: Int) -> Result<TextoPagina, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conTexto(pagina) { (p: FPDF_PAGE, tp: FPDF_TEXTPAGE) -> Result<TextoPagina, FalloMotor> in
+            let n = max(0, Int(FPDFText_CountChars(tp)))
+            var letras: [LetraPDF] = []
+            letras.reserveCapacity(n)
+            for i in 0..<n {
+                letras.append(DocumentoPDFium.leerLetra(tp, Int32(i)))
+            }
+            return .success(TextoPagina(pagina: pagina, geometria: DocumentoPDFium.geometriaDe(p), letras: letras))
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// Qué letra toca cada punto (espacio PDF), según PDFium (FPDFText_GetCharIndexAtPos; D10): su índice en `texto`, o
+    /// nil si no hay ninguna cerca. PDFium reparte la tolerancia a medias a cada lado (VISOR.md §10). Carga el texto de la
+    /// página una vez para todos los puntos.
+    func letras(pagina: Int, en puntos: [CGPoint], tolerancia: CGSize) -> Result<[Int?], FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conTexto(pagina) { (_: FPDF_PAGE, tp: FPDF_TEXTPAGE) -> Result<[Int?], FalloMotor> in
+            var res: [Int?] = []
+            res.reserveCapacity(puntos.count)
+            for punto in puntos {
+                let i = FPDFText_GetCharIndexAtPos(tp, Double(punto.x), Double(punto.y),
+                                                   Double(tolerancia.width), Double(tolerancia.height))
+                if i < -1 { return .failure(.texto(pagina: pagina)) }   // −3: error de PDFium
+                res.append(i >= 0 ? Int(i) : nil)
+            }
+            return .success(res)
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// La letra que toca un punto (un solo punto de `letras(pagina:en:tolerancia:)`).
+    func letra(pagina: Int, en punto: CGPoint, tolerancia: CGSize) -> Result<Int?, FalloMotor> {
+        switch letras(pagina: pagina, en: [punto], tolerancia: tolerancia) {
+        case .failure(let fallo): return .failure(fallo)
+        case .success(let res): return .success(res.first ?? nil)
+        }
+    }
+
+    /// Dibuja la página a `escala` en un mapa de bits BGRA con fondo blanco (y las anotaciones), y mide la tinta.
+    func dibujar(pagina: Int, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<PaginaDibujada, FalloMotor> in
+            let g = DocumentoPDFium.geometriaDe(pag)
+            let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
+            var letras = 0
+            if let tp = FPDFText_LoadPage(pag) {
+                letras = Int(FPDFText_CountChars(tp))
+                FPDFText_ClosePage(tp)
+            }
+
+            let m = MotorPDFium.medidasMapa(tamano, escala: escala)
+            let fila = m.ancho * 4
+            var datos = [UInt8](repeating: 0, count: fila * m.alto)
+            let t0 = Medidas.ahora()
+            let hecho: Bool = datos.withUnsafeMutableBytes { buf -> Bool in
+                guard let base = buf.baseAddress else { return false }
+                guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), base, Int32(fila)) else {
+                    return false
+                }
+                defer { FPDFBitmap_Destroy(mapa) }
+                _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
+                FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
+                return true
+            }
+            let ms = Medidas.ahora() - t0
+            guard hecho else { return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto)) }
+
+            let t = MotorPDFium.tinta(datos, ancho: m.ancho, alto: m.alto, fila: fila)
+            let img = conImagen ? MotorPDFium.imagen(datos, ancho: m.ancho, alto: m.alto, fila: fila) : nil
+            return .success(PaginaDibujada(paginas: self.paginas, pagina: pagina, caja: g.caja, giro: g.giro, tamano: tamano,
+                                           letras: letras, escala: m.escala, ancho: m.ancho, alto: m.alto, msDibujo: ms,
+                                           tinta: t.fraccion, cajaTinta: t.caja, imagen: img))
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    #if canImport(CPDFium)
+    /// Carga la página `pagina` (desde 1), hace `trabajo` con ella y la suelta.
+    private func conPagina<T>(_ pagina: Int, _ trabajo: (FPDF_PAGE) -> Result<T, FalloMotor>) -> Result<T, FalloMotor> {
+        guard let d = doc else { return .failure(.cerrado) }
+        guard pagina >= 1, pagina <= paginas, let p = FPDF_LoadPage(d, Int32(pagina - 1)) else {
+            return .failure(.pagina(pagina))
+        }
+        defer { FPDF_ClosePage(p) }
+        return trabajo(p)
+    }
+
+    /// Lo mismo con el texto de la página cargado.
+    private func conTexto<T>(_ pagina: Int, _ trabajo: (FPDF_PAGE, FPDF_TEXTPAGE) -> Result<T, FalloMotor>) -> Result<T, FalloMotor> {
+        return conPagina(pagina) { (p: FPDF_PAGE) -> Result<T, FalloMotor> in
+            guard let tp = FPDFText_LoadPage(p) else { return .failure(.texto(pagina: pagina)) }
+            defer { FPDFText_ClosePage(tp) }
+            return trabajo(p, tp)
+        }
+    }
+
+    /// Caja efectiva (FPDF_GetPageBoundingBox) y giro (/Rotate normalizado) de una página cargada.
+    private static func geometriaDe(_ p: FPDF_PAGE) -> GeometriaPagina {
+        var r = FS_RECTF()
+        var caja = CGRect.zero
+        if FPDF_GetPageBoundingBox(p, &r) != 0 {
+            caja = GeometriaPagina.entre(CGPoint(x: CGFloat(r.left), y: CGFloat(r.bottom)),
+                                         CGPoint(x: CGFloat(r.right), y: CGFloat(r.top)))
+        }
+        let vueltas = Int(FPDFPage_GetRotation(p))     // 0…3, o −1 si falla
+        return GeometriaPagina(caja: caja, giro: vueltas < 0 ? 0 : vueltas * 90)
+    }
+
+    /// Una letra del texto de una página, con todo lo que dice PDFium de ella.
+    private static func leerLetra(_ tp: FPDF_TEXTPAGE, _ i: Int32) -> LetraPDF {
+        var iz = 0.0
+        var de = 0.0
+        var ab = 0.0
+        var ar = 0.0
+        var caja = CGRect.zero
+        if FPDFText_GetCharBox(tp, i, &iz, &de, &ab, &ar) != 0 {
+            caja = GeometriaPagina.entre(CGPoint(x: iz, y: ab), CGPoint(x: de, y: ar))
+        }
+        var r = FS_RECTF()
+        var holgada = CGRect.zero
+        if FPDFText_GetLooseCharBox(tp, i, &r) != 0 {
+            holgada = GeometriaPagina.entre(CGPoint(x: CGFloat(r.left), y: CGFloat(r.bottom)),
+                                            CGPoint(x: CGFloat(r.right), y: CGFloat(r.top)))
+        }
+        var ox = 0.0
+        var oy = 0.0
+        _ = FPDFText_GetCharOrigin(tp, i, &ox, &oy)
+        return LetraPDF(codigo: FPDFText_GetUnicode(tp, i), caja: caja, cajaHolgada: holgada, origen: CGPoint(x: ox, y: oy),
+                        generada: FPDFText_IsGenerated(tp, i) == 1, guion: FPDFText_IsHyphen(tp, i) == 1,
+                        errorUnicode: FPDFText_HasUnicodeMapError(tp, i) == 1, angulo: FPDFText_GetCharAngle(tp, i),
+                        tamano: FPDFText_GetFontSize(tp, i))
     }
     #endif
 }

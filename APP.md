@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.16, 8-9/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.17, 8-9/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.16): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.17): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1334,3 +1334,11 @@ después.
   Probada por el usuario (9/12/2026, 09:17): «PDFium 160.0.8193.0 (chromium/8193)…» y «Pruebas del visor: 907 de 907
   aciertan (…; motor probado con PDFium)», sin aviso. Abrió dos PDF: PDFium dio las mismas páginas y el mismo tamaño que
   PDFKit y dibujó cada página 1 en unos 20 ms; la imagen del libro de De Grauwe sale bien. Puerta 0 superada: F0 hecha.
+  **0.17 (9/12/2026, de prueba)**: la Mesa no cambia a la vista. Empieza F1: el motor del visor propio abre documentos que
+  duran, lee las letras de cada página (y marca las que añade PDFium por su cuenta: espacios en los huecos y saltos de
+  renglón) y sabe qué letra hay bajo un punto. Las pruebas al instalar lo comprueban con un PDF de prueba y, solo para
+  informar, con los 15 PDF del corpus que hay en este Mac (los compara con lo que dio PDFium en la nube con esos mismos
+  ficheros, `~/.tcee/corpus/motor.json`). **Por comprobar (0.17)**: que la tarea dice «Pruebas del visor: 1117 de 1117
+  aciertan (…; motor probado con PDFium)» y, debajo, una línea «Corpus del usuario (solo informa…)»; después, abrir en la
+  Mesa el libro de De Grauwe y avisar a Claude, que lee el registro. Si la tarea falla o avisa de que va sin PDFium, decírselo
+  a Claude: la app se queda en la 0.16 o funciona como ella.

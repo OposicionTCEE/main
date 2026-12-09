@@ -50,6 +50,9 @@
 // 0.16: PDFium enlazado (puerta 0, VISOR.md §10): al abrir un PDF en la Mesa, el motor del visor propio (Visor/Motor.swift) lo abre
 // también, dibuja la página 1 y lo apunta en ~/.tcee/mesa.log junto a lo que dice PDFKit (MesaMac.probarPDFium); la imagen queda en
 // ~/.tcee/pdfium/ultima-pagina-1.png. Lo que se ve no cambia: sigue dibujando PDFKit.
+// 0.17: el motor abre documentos que duran y lee las letras con sus marcas (VISOR.md §1). La línea «pdfium» del registro dice
+// además cuántas letras de la página 1 añade PDFium por su cuenta (generadas), cuántos guiones de fin de renglón hay y lo que
+// tarda en leerlas. Lo que se ve no cambia.
 import Cocoa
 import Security
 import WebKit
@@ -2535,9 +2538,10 @@ final class MesaMac: NSObject {
     }
 
     /// Puerta 0 del visor propio (0.16, VISOR.md §10): con el PDF ya abierto y a la vista, el motor de PDFium lo abre también por su
-    /// cuenta en su cola, dibuja la página 1 a ×2 y lo apunta en el registro al lado de lo que dice PDFKit (páginas, tamaño visto,
-    /// giro, letras). No cambia nada de lo que se ve. La imagen de esa página queda en ~/.tcee/pdfium/ultima-pagina-1.png (se
-    /// sobrescribe con cada documento), para mirarla por el puente. Solo los PDF que son un fichero (no los de {datos} sin ruta).
+    /// cuenta en su cola, lee las letras de la página 1 (desde la 0.17: con las generadas por PDFium y los guiones aparte), la dibuja
+    /// a ×2 y lo apunta en el registro al lado de lo que dice PDFKit (páginas, tamaño visto, giro, letras). Después lo cierra. No
+    /// cambia nada de lo que se ve. La imagen de esa página queda en ~/.tcee/pdfium/ultima-pagina-1.png (se sobrescribe con cada
+    /// documento), para mirarla por el puente. Solo los PDF que son un fichero (no los de {datos} sin ruta).
     private func probarPDFium(_ n: Int, _ fichero: URL, _ documento: PDFDocument) {
         let version = Bundle.main.object(forInfoDictionaryKey: "TCEEPDFium") as? String ?? "?"
         guard MotorPDFium.disponible else {
@@ -2555,23 +2559,39 @@ final class MesaMac: NSObject {
             letrasKit = p.numberOfCharacters
         }
         let destino = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/pdfium/ultima-pagina-1.png")
-        MotorPDFium.compartido.dibujar(url: fichero, pagina: 1, escala: 2, conImagen: true) { resultado in
+        MotorPDFium.compartido.abrir(fichero) { abierto in
             var linea = "pdfium doc=\(n): PDFium \(version); "
-            switch resultado {
+            switch abierto {
             case .failure(let fallo):
                 linea += "\(fallo)"
-            case .success(let p):
+            case .success(let doc):
                 let medida = { (s: CGSize) -> String in String(format: "%.1f × %.1f", Double(s.width), Double(s.height)) }
-                linea += "páginas \(p.paginas) (PDFKit \(paginasKit)); página 1: \(medida(p.tamano)) pt, giro \(p.giro)°, letras \(p.letras)"
-                linea += " (PDFKit \(medida(tamanoKit)) pt, \(giroKit)°, \(letrasKit) letras); dibujada a ×\(String(format: "%.2f", p.escala))"
-                linea += " (\(p.ancho)×\(p.alto) px) en \(Medidas.ms(p.msDibujo)); tinta \(String(format: "%.1f", p.tinta * 100)) %"
-                if let img = p.imagen {
-                    try? FileManager.default.createDirectory(at: destino.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    if let salida = CGImageDestinationCreateWithURL(destino as CFURL, "public.png" as CFString, 1, nil) {
-                        CGImageDestinationAddImage(salida, img, nil)
-                        if CGImageDestinationFinalize(salida) { linea += "; imagen en ~/.tcee/pdfium/\(destino.lastPathComponent)" }
+                linea += "páginas \(doc.paginas) (PDFKit \(paginasKit)); página 1: "
+                let t0 = Medidas.ahora()
+                let texto = doc.texto(pagina: 1)
+                let msTexto = Medidas.ahora() - t0
+                switch doc.dibujar(pagina: 1, escala: 2, conImagen: true) {
+                case .failure(let fallo):
+                    linea += "\(fallo)"
+                case .success(let p):
+                    linea += "\(medida(p.tamano)) pt, giro \(p.giro)°, "
+                    switch texto {
+                    case .success(let t):
+                        linea += "letras \(t.letras.count), de ellas \(t.generadas) generadas y \(t.guiones) guiones, leídas en \(Medidas.ms(msTexto))"
+                    case .failure(let fallo):
+                        linea += "letras \(p.letras) (\(fallo))"
+                    }
+                    linea += " (PDFKit \(medida(tamanoKit)) pt, \(giroKit)°, \(letrasKit) letras); dibujada a ×\(String(format: "%.2f", p.escala))"
+                    linea += " (\(p.ancho)×\(p.alto) px) en \(Medidas.ms(p.msDibujo)); tinta \(String(format: "%.1f", p.tinta * 100)) %"
+                    if let img = p.imagen {
+                        try? FileManager.default.createDirectory(at: destino.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        if let salida = CGImageDestinationCreateWithURL(destino as CFURL, "public.png" as CFString, 1, nil) {
+                            CGImageDestinationAddImage(salida, img, nil)
+                            if CGImageDestinationFinalize(salida) { linea += "; imagen en ~/.tcee/pdfium/\(destino.lastPathComponent)" }
+                        }
                     }
                 }
+                doc.cerrar()
             }
             DispatchQueue.main.async { RegistroMesa.anotar(linea) }
         }

@@ -375,6 +375,14 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   dibujó con PDFium la página 1 de dos PDF (mismas páginas y tamaño que PDFKit, unos 20 ms cada una; la imagen, bien).
   Puerta 0 superada: F0 hecha. Sigue F1 (motor y modelo, sin cambios a la vista). La decisión de accesibilidad pasa a
   antes de F2.
+  **0.17 (9/12/2026, de prueba)**: empieza F1. El motor abre documentos que duran (`DocumentoPDFium`, siempre en su
+  cola), lee las letras de cada página con sus cajas y tres marcas (las que añade PDFium por su cuenta, el guion de fin
+  de renglón y el error de Unicode) y dice qué letra hay bajo un punto; no guarda páginas hasta decidir la memoria
+  (antes de F2). Lo que se ve no cambia. Pruebas al instalar: 1117, con un PDF que lleva su propia fuente; además, solo
+  para informar, el motor se compara con la nube en los 15 PDF del corpus del Mac (`~/.tcee/corpus/motor.json`, fuera
+  de git). El usuario descartó la accesibilidad con VoiceOver («si es para nosotros, no lo necesitamos») y pidió que
+  las letras generadas no estorben al copiar ni al seleccionar (F3; `VISOR.md` §1). Que el usuario instale la 0.17 y
+  compruebe «Por comprobar (0.17)» de `APP.md` §21; después, la 0.18 (enlaces, índice y búsqueda).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
