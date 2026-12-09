@@ -6,8 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
-- **Fase F1 en marcha** (motor y modelo; puerta 1: pruebas automáticas en verde en la nube y en el Mac). La 0.17 está hecha
-  en la nube y por comprobar en el Mac. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
+- **Fase F1 en marcha** (motor y modelo; puerta 1: pruebas automáticas en verde en la nube y en el Mac). La 0.17 está
+  probada en el Mac (9/12/2026, 10:01): 1117/1117 y el corpus, 3012/3012 igual que la nube. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
   `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift`, `Visor/Medidas.swift` (la Mesa mide con él el visor de
   Apple, §9) y `Visor/Motor.swift` (PDFium: documentos y letras).
 - **Hecho en la 0.17** (9/12/2026):
@@ -18,6 +18,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Pruebas: `PruebasMotor.swift` con un PDF que lleva su propia fuente (210 comprobaciones; T = 1117 con PDFium) y
     `PruebasCorpus.swift`, que compara el motor con la nube en los 15 PDF del corpus y solo informa (§8).
   - La línea `pdfium` del registro dice cuántas letras de la página 1 son generadas y cuántas son guiones (§10).
+  - En el Mac (10:01): compiló a la primera; 1117 de 1117; corpus 3012 de 3012 en 15 documentos (1,1 s). La línea `pdfium`
+    de `libro-degrauwe`: 4019 letras, 78 generadas y 4 guiones (lo mismo que la nube), leídas en 7,1 ms; dibujo, 22,9 ms.
 - **Siguiente: 0.18**, el resto de F1: enlaces, índice y búsqueda en el motor. Después, la puerta 1 y F2.
 - **Hecho en la 0.16** (descargas con el visto bueno del usuario, 9/12/2026, 00:11):
   - PDFium chromium/8193 (160.0.8193.0) de bblanchon, paquetes del Mac y de Linux, con sus sumas en `app/mac/pdfium.conf`.
@@ -304,8 +306,8 @@ que sería otro detector.
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium) | 10/10 (9/12/2026) |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
-| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026; 907/907 (0.16, con PDFium), 9/12/2026; 0.17: por comprobar (T = 1117) |
-| Corpus en el Mac | Mac | La línea «Corpus del usuario» de las pruebas al instalar (en `app/.instalacion.log`) | 0.17: por comprobar |
+| Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026; 907/907 (0.16, con PDFium) y 1117/1117 (0.17), 9/12/2026 |
+| Corpus en el Mac | Mac | La línea «Corpus del usuario» de las pruebas al instalar (en `app/.instalacion.log`) | 0.17: 3012/3012 en 15 documentos, 1,1 s (9/12/2026) |
 | Resumen de medidas | Nube | `python3 -I scripts/visor/medidas_registro.py <mesa.log copiado> [--desde …]` | Con la sesión real de la 0.15 (§9) |
 | Fluidez y memoria | Mac | Líneas de `~/.tcee/mesa.log` | Línea base de Apple, 8/12/2026 (§9) |
 
@@ -454,8 +456,9 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
   las cajas (sobre todo las holgadas, que salen del ascenso y el descenso) no coincidirían. Los anchos sí (los de la
   Helvetica estándar), así que orígenes, espacios generados y cuentas deberían coincidir. Con fuente incrustada todo sale
   del PDF. En el corpus tienen letras sin fuente incrustada `factura-obramat`, `factura-leroy`, `tinta-T26`,
-  `girado-w2594` y `preview-anotado` (`casos_corpus.py` lo cuenta); la línea «Corpus del usuario» de la 0.17 dirá si en el
-  Mac cambian.
+  `girado-w2594` y `preview-anotado` (`casos_corpus.py` lo cuenta). En la 0.17 el Mac coincidió con la nube en todo lo que
+  se compara de esas letras (códigos, marcas, orígenes, ángulos, tamaños, espacios generados y qué letra toca cada punto),
+  pero sus cajas no se comparaban: queda sin saber si el Mac usa otra fuente para ellas.
 - **PDFKit cuenta otras letras:** en la página 1 de `libro-degrauwe`, PDFium da 4019 letras (78 generadas: 3941 sin ellas)
   y PDFKit 3936; en la de `kof-tablas`, 2129 (329 generadas: 1800) frente a 2104. PDFKit también añade separadores
   propios, y más que PDFium en las tablas: las cuentas no sirven para comparar motores.
@@ -517,6 +520,10 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
     piden 13.
   - El bash del Mac es el 3.2: matrices vacías con `"${a[@]}"` valen (sin `set -u`); `local a=()` también.
   - `cp …/include/*.h` no copia `fpdfview.h.orig`. El mapa de módulo va en una carpeta temporal, nunca en `~/.tcee/pdfium`.
+  - 0.17, también escrito sin compilador, compiló a la primera (Swift 6.3.3): ayudantes genéricos con cierres de tipo
+    explícito (`conPagina<T>`, `conTexto<T>`), un parámetro de cierre sin escapar usado dentro de otro, `cola.sync` con un
+    cierre genérico (`esperando<T>`), `deinit` que captura el puntero y el motor en un `cola.async`, `FS_SIZEF()`,
+    `&Double` para `FPDFText_GetCharBox` y `_` como nombre de parámetro con tipo en un cierre.
 - **PDFium:**
   - En `FPDFText_GetUnicode`, la letra 0x02 es el guion de una palabra partida; `FPDFText_GetText` la da como U+FFFE y
     junta los renglones.
@@ -565,7 +572,7 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 9/12/2026 | 0.17 | F1, primera parte: `DocumentoPDFium` (documentos que duran, en la cola; tamaños sin cargar la página, geometría, letras con sus marcas, qué letra toca un punto, dibujar, cerrar y cierre al soltar), `TextoPagina`, `LetraPDF`, invariante I9. Pruebas: `PruebasMotor.swift` (210; T = 1117) y `PruebasCorpus.swift` (informa). La línea `pdfium` cuenta generadas y guiones | Nube: sintaxis, instalador simulado 10/10, casos generados con la 8193 (`casos_motor.py`, `casos_corpus.py`: 15 documentos). Mac: por comprobar |
+| 9/12/2026 | 0.17 | F1, primera parte: `DocumentoPDFium` (documentos que duran, en la cola; tamaños sin cargar la página, geometría, letras con sus marcas, qué letra toca un punto, dibujar, cerrar y cierre al soltar), `TextoPagina`, `LetraPDF`, invariante I9. Pruebas: `PruebasMotor.swift` (210; T = 1117) y `PruebasCorpus.swift` (informa). La línea `pdfium` cuenta generadas y guiones | Nube: sintaxis, instalador simulado 10/10, casos generados con la 8193 (`casos_motor.py`, `casos_corpus.py`: 15 documentos). Mac (9/12, 10:01): compiló a la primera, 1117/1117, corpus 3012/3012 (1,1 s), línea `pdfium` igual que la nube |
 | 9/12/2026 | 0.16 | PDFium chromium/8193 enlazado (puerta 0): `pdfium.conf`, `Visor/Motor.swift`, `MesaMac.probarPDFium`, pruebas del motor (47; T = 907), instalador con PDFium y salida sin él, macOS 13. Nube alineada (`pdfium_nube.sh`) | Nube: sintaxis, instalador simulado 10/10 (y 5 mutaciones detectadas), selección 23/23 y coordenadas iguales con la 8193, casos del motor generados con la 8193. Mac (9/12, 09:17): compiló con PDFium, 907/907, línea «pdfium» con dos PDF y su imagen bien: puerta 0 superada |
 | 8/12/2026 | — (F0) | Línea base de Apple (§9) y hallazgos de la sesión de la 0.15 (§1, §7, §11). Corpus: `kof-tablas` (15 PDF). Modo de medida apartado | Regla v0 con las tablas 1, 2 y 6 del KOF (fuera de `seleccion.json` hasta decidir qué se espera); 23/23 sin cambios |
 | 8/12/2026 | 0.15 | Medidas del visor de Apple en `mesa.log` (`Visor/Medidas.swift`, ganchos en `MesaMac`, `PaginaMedida` en modo de medida); `scripts/visor/medidas_registro.py` | Nube: sintaxis, instalador simulado 4/4, resumen con líneas de ejemplo. Mac: 860/860; la sesión de medida salió entera |

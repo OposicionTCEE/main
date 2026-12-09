@@ -383,6 +383,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   de git). El usuario descartó la accesibilidad con VoiceOver («si es para nosotros, no lo necesitamos») y pidió que
   las letras generadas no estorben al copiar ni al seleccionar (F3; `VISOR.md` §1). Que el usuario instale la 0.17 y
   compruebe «Por comprobar (0.17)» de `APP.md` §21; después, la 0.18 (enlaces, índice y búsqueda).
+  Probada por el usuario (9/12/2026, 10:01): compiló a la primera, 1117 de 1117 al instalar y el corpus del Mac igual
+  que la nube (3012 de 3012, 1,1 s); con el libro de De Grauwe, las letras de la página 1 como en la nube (4019, 78
+  generadas, 4 guiones), leídas en 7 ms. Sigue la 0.18.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

@@ -1342,3 +1342,6 @@ después.
   aciertan (…; motor probado con PDFium)» y, debajo, una línea «Corpus del usuario (solo informa…)»; después, abrir en la
   Mesa el libro de De Grauwe y avisar a Claude, que lee el registro. Si la tarea falla o avisa de que va sin PDFium, decírselo
   a Claude: la app se queda en la 0.16 o funciona como ella.
+  Probada por el usuario (9/12/2026, 10:01): «Pruebas del visor: 1117 de 1117 aciertan (…; motor probado con PDFium)» y
+  «Corpus del usuario …: 3012 de 3012 coinciden con la nube en 15 documentos; 1.1 s». Con el libro de De Grauwe, PDFium leyó
+  las letras de la página 1 en 7 ms (4019, de ellas 78 añadidas por PDFium y 4 guiones, como en la nube).
