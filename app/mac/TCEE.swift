@@ -64,6 +64,8 @@
 // píxeles del contexto (VISOR.md §11). Este fichero, otra vez, solo cambia en este comentario.
 // 0.19.3: durante el pellizco, el visor de prueba vuelve a pedir las páginas que se ven al zoom del momento (como mucho
 // cada 0,15 s), sin esperar a que se levanten los dedos. Este fichero solo cambia en este comentario.
+// 0.20: solo mide. Tras cada línea «memoria» del visor de prueba, una «memoria desglose» dice en qué se va la huella
+// (VISOR.md §9). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

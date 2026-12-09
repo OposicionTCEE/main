@@ -15,6 +15,11 @@ enum Medidas {
 
     /// Memoria del proceso en MB: phys_footprint, la que enseña el Monitor de Actividad. nil si el sistema no la da.
     static func memoriaMB() -> Double? {
+        guard let info = infoVM() else { return nil }
+        return Double(info.phys_footprint) / 1_048_576
+    }
+
+    private static func infoVM() -> task_vm_info_data_t? {
         var info = task_vm_info_data_t()
         var cuenta = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let r = withUnsafeMutablePointer(to: &info) { puntero -> kern_return_t in
@@ -23,7 +28,35 @@ enum Medidas {
             }
         }
         guard r == KERN_SUCCESS else { return nil }
-        return Double(info.phys_footprint) / 1_048_576
+        return info
+    }
+
+    /// Cómo se reparte la huella, en MB (0.20, para la línea «memoria desglose» del registro; de prueba, se quita en F5).
+    /// La huella es sobre todo memoria anónima (`internal` más `compressed`: la que la app pide sin fichero detrás), y de
+    /// ella, la de malloc (en uso, o soltada y aún no devuelta al sistema); lo demás de la huella, sobre todo memoria de
+    /// gráficos que el sistema apunta a la app (lo que pinta Core Animation) y memoria «purgable» de cachés.
+    struct Desglose {
+        var huella: Double
+        var anonima: Double
+        var mallocEnUso: Double
+        var mallocReservada: Double
+        /// Lo que malloc tiene soltado y aún no ha devuelto al sistema
+        var mallocRetenida: Double { max(0, mallocReservada - mallocEnUso) }
+        /// Memoria anónima que no lleva malloc (reservas directas de CoreGraphics, Core Animation u otras bibliotecas)
+        var anonimaFueraDeMalloc: Double { max(0, anonima - mallocReservada) }
+        /// Lo demás de la huella: gráficos (IOSurface) y cachés purgables, sobre todo
+        var resto: Double { max(0, huella - anonima) }
+    }
+
+    static func desglose() -> Desglose? {
+        guard let info = infoVM() else { return nil }
+        var estadistica = malloc_statistics_t()
+        malloc_zone_statistics(nil, &estadistica)      // nil: todas las zonas de malloc
+        let mb = 1_048_576.0
+        return Desglose(huella: Double(info.phys_footprint) / mb,
+                        anonima: Double(info.internal + info.compressed) / mb,
+                        mallocEnUso: Double(estadistica.size_in_use) / mb,
+                        mallocReservada: Double(estadistica.size_allocated) / mb)
     }
 
     /// Percentil p (de 0 a 100) de unos valores ya ordenados, con interpolación lineal entre los dos vecinos (como numpy).

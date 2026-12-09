@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.19.3, 8-9/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.20, 8-9/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.19.3): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.20): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1395,3 +1395,13 @@ después.
   los dedos en el trackpad, y comparar con el visor de Apple: si la página se aclara sin soltar y si el paso de un zoom
   a otro sigue siendo brusco o va a tirones. Claude lee las líneas «nitidez» (peticiones durante el pellizco) y
   «memoria» del registro.
+  Probada por el usuario (9/12/2026, 15:10–15:12): 1289 de 1289. «Genial. Todo perfecto». El registro confirma que
+  redibuja durante el pellizco. La memoria, igual: 685 MB con el libro a las 15:12 (la meta es 500).
+  **0.20 (9/12/2026, de prueba)**: solo mide la memoria; nada cambia en la Mesa. Tras cada línea «memoria», otra
+  («memoria desglose») dice en qué se va la huella: la memoria que la app tiene en uso, la que ha soltado y el Mac aún no
+  ha recogido, la que reserva el sistema al pintar (gráficos y cachés) y las imágenes que se han hecho entretanto. Con
+  todo quieto, dos líneas más (a los 30 y 60 s). **Por comprobar (0.20)**: que la tarea dice «Pruebas del visor: 1293 de
+  1293 aciertan (…; motor probado con PDFium)»; después, con el visor de prueba, bajar deprisa por el libro de De Grauwe
+  (unas cien páginas), pellizcar un poco y quedarse un minuto sin tocar nada; luego, cambiar al visor de Apple y volver.
+  Decir a Claude la hora. Después se valora con el usuario si merece la pena tanto rigor con la memoria (lo pidió el
+  9/12 a las 15:24).

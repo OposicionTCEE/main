@@ -76,6 +76,10 @@ final class MesaLectura: NSObject {
     private var pellizcando = false
     private var pedidoPellizco: DispatchWorkItem?   // 0.19.3: la próxima petición durante el pellizco, si hay una programada
     private var pedidasEnPellizco = 0               // para la línea «nitidez» (de prueba)
+    // Memoria (0.20, de prueba): imágenes que han llegado del motor desde la última línea y líneas periódicas que quedan con
+    // todo quieto
+    private var dibujadas = 0
+    private var quietas = 0
     private var ajustarPendiente = false    // se mostró antes de saber el tamaño del hueco: ajustar al ancho en marco
     private var debajo = false
     private var cambios = false
@@ -115,9 +119,15 @@ final class MesaLectura: NSObject {
         contenedor.addSubview(vista, positioned: .above, relativeTo: web)
         // R8: cada 30 s, si algo cambió y la Mesa se ve
         reloj = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            guard let self = self, self.cambios, !self.vista.isHidden else { return }
-            self.cambios = false
-            self.registrar("periodica")
+            guard let self = self, !self.vista.isHidden else { return }
+            if self.cambios {
+                self.cambios = false
+                self.quietas = 2        // 0.20: dos líneas más con todo quieto, para ver cuándo se suelta la memoria
+                self.registrar("periodica")
+            } else if self.quietas > 0 {
+                self.quietas -= 1
+                self.registrar("periodica, quieto")
+            }
         }
     }
 
@@ -448,6 +458,7 @@ final class MesaLectura: NSObject {
             return
         }
         guard let img = imagen else { return }      // ya no hacía falta
+        dibujadas += 1
         cupo.poner(k, img, coste: img.bytesPerRow * img.height)
         // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran
         for vieja in cupo.claves(doc: k.doc, pagina: k.pagina) where vieja != k && vieja.trozo == k.trozo {
@@ -578,6 +589,24 @@ final class MesaLectura: NSObject {
         let leidasTexto = cuentas.isEmpty ? "-" : cuentas.joined(separator: ", ")
         linea += "; pdfium \(numeros.count) docs (leídas \(leidasTexto)); páginas abiertas \(abiertas)"
         anotar(linea)
+        escribirDesglose()
+    }
+
+    /// Línea «memoria desglose» (0.20, de prueba: se quita en F5), justo después de cada línea «memoria»: en qué se va la
+    /// huella (VISOR.md §9, «Memoria: lo que sobra»). El cupo son nuestras imágenes, que están en malloc; PDFium también
+    /// reserva con malloc. Si lo que sobra está en «malloc retenida», es memoria ya soltada que el Mac no ha recogido; en
+    /// «fuera de malloc» o en «resto», son copias o cachés del sistema (CoreGraphics, Core Animation).
+    private func escribirDesglose() {
+        guard let d = Medidas.desglose() else { return }
+        func mb(_ x: Double) -> String { String(format: "%.0f", x) }
+        var linea = "memoria desglose: huella " + mb(d.huella) + " MB = anónima " + mb(d.anonima)
+        linea += " (malloc en uso " + mb(d.mallocEnUso) + ", malloc retenida " + mb(d.mallocRetenida)
+        linea += ", fuera de malloc " + mb(d.anonimaFueraDeMalloc) + ") + resto " + mb(d.resto) + " (gráficos y cachés)"
+        linea += "; cupo " + mb(Double(cupo.usado) / 1_048_576)
+        linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
+        linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")
+        anotar(linea)
+        dibujadas = 0
     }
 
     private func anotarReciclado(_ n: Int, _ r: Reciclado, _ antes: Double?, _ despues: Double?) {

@@ -143,6 +143,9 @@ enum Alivio {
         guard let f = funcion else { return 0 }
         return f(nil, 0)
     }
+
+    /// Si se encontró malloc_zone_pressure_relief (0.20, para la línea «memoria desglose»: si no, «devueltos 0 MB» no dice nada)
+    static var disponible: Bool { funcion != nil }
 }
 
 enum FalloMotor: Error, Equatable, CustomStringConvertible {
