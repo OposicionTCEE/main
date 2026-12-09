@@ -30,6 +30,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Usuario (15:05), sobre la diferencia del motor: «¿Esto deberíamos solucionarlo más adelante o lo mejor es dejarlo como
     está?». Respuesta: decidirlo en la puerta 2, con el pellizco y la memoria hechos; si molesta, primero oscurecer solo
     los grises intermedios (barato; cambia algo los grises de figuras); el plan B es que dibuje el motor de Apple (D11).
+    El usuario: «De acuerdo» (15:08).
   - La 0.19.1 se instaló a las 14:38 (1287/1287; corpus 3190/3190). El usuario: «A proximidad, la diferencia persiste pero
     es más sutil. En la lejanía, la diferencia persiste y es más notable». Sus líneas `nitidez`: «al pintar, 1.000 píxeles
     por punto (zoom × pantalla: 1.734)» y «páginas pintadas píxel a píxel 0 veces»: `ctm` no lleva el zoom ni los píxeles
@@ -160,7 +161,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     app: confirmar con él en F5 si se quedan.
 - **Abierto:**
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
-    usuario. Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
+    usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
     como Apple, pero toca también figuras y fotos); que dibuje el motor de Apple y PDFium solo dé las letras (D11).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
@@ -183,7 +184,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
 | 9/12/2026 | Pellizco (0.19.3): pedir las páginas visibles al zoom del momento durante el gesto, como mucho cada 0,15 s | Con la 0.19.2 la página quieta salía nítida y el usuario notó «mucho más brusca» la transición mientras mantenía el pellizco: hasta levantar los dedos se veía la imagen anterior estirada. Aprobado por el usuario («Vamos con ello», 15:05) |
-| 9/12/2026 | Diferencia del motor frente a Apple: decidirla en la puerta 2 | Usuario (15:05): «¿solucionarlo más adelante o dejarlo como está?». Recomendado: decidir en la puerta 2; si molesta, primero oscurecer solo los grises intermedios; plan B, D11 |
+| 9/12/2026 | Diferencia del motor frente a Apple: decidirla en la puerta 2 | Usuario (15:05): «¿solucionarlo más adelante o dejarlo como está?». Recomendado: decidir en la puerta 2; si molesta, primero oscurecer solo los grises intermedios; plan B, D11. Aceptado por el usuario («De acuerdo», 15:08) |
 | 9/12/2026 | Búsqueda propia sobre las letras (0.18) | La de PDFium (`FPDFText_FindStart`) no encuentra «linea» en «línea» ni «selección» partida a final de renglón (probado en la nube). La Mesa de hoy busca sin tildes (PDFKit, `.diacriticInsensitive`), así que la nueva tampoco las distingue |
 | 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
