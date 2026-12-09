@@ -2,7 +2,8 @@
 // dio el PDFium de la nube con esos mismos ficheros (~/.tcee/corpus/motor.json, de scripts/visor/casos_corpus.py; la
 // misma versión de PDFium). Solo informa: no cuenta para instalar, porque una diferencia aquí pide mirarla, no dejar la
 // app sin PDFium. Un PDF que falta o que ha cambiado (otra suma sha256) se aparta; sin motor.json (otro Mac), no hay nada
-// que comparar y el programa no dice nada.
+// que comparar y el programa no dice nada. Desde la 0.18 compara también el índice, si tiene texto, los enlaces de las
+// páginas de muestra y unas búsquedas sacadas de su texto (los campos nuevos son opcionales: un motor.json anterior vale).
 //
 // Con fuentes sin incrustar, PDFium usa en la nube su sustituta y en el Mac quizá otra (VISOR.md §10): las cajas de esas
 // letras no se comparan, y las diferencias de esas páginas dicen cuántas letras tienen la fuente sin incrustar.
@@ -24,6 +25,32 @@ struct DocCorpus: Decodable {
     let paginas: Int
     let tamanos: [[Double]]
     let muestras: [MuestraCorpus]
+    let indice: [EntradaCorpus]?        // desde la 0.18 (un motor.json anterior no los trae: no se comparan)
+    let tiene_texto: Bool?
+}
+
+struct EntradaCorpus: Decodable {
+    let titulo: String
+    let nivel: Int
+    let pagina: Int             // −1: no lleva a ninguna página
+    let x: Double?
+    let y: Double?
+}
+
+struct EnlaceCorpus: Decodable {
+    let caja: [Double]
+    let tipo: String            // pagina, uri u otra
+    let pagina: Int
+    let x: Double?
+    let y: Double?
+    let texto: String
+    let sigue: Bool
+}
+
+struct BusquedaCorpus: Decodable {
+    let consulta: String
+    let total: Int
+    let hallazgos: [[Int]]      // primera, última, cuántos recuadros (los 50 primeros)
 }
 
 struct MuestraCorpus: Decodable {
@@ -38,6 +65,8 @@ struct MuestraCorpus: Decodable {
     let huella: String
     let ejemplos: [EjemploCorpus]
     let puntos: [PuntoCorpus]
+    let enlaces: [EnlaceCorpus]?
+    let busquedas: [BusquedaCorpus]?
 }
 
 struct EjemploCorpus: Decodable {
@@ -61,6 +90,21 @@ struct PuntoCorpus: Decodable {
 
 private func recuadro(_ v: [Double]) -> CGRect {
     v.count == 4 ? CGRect(x: v[0], y: v[1], width: v[2], height: v[3]) : .null
+}
+
+/// Un destino de motor.json (página −1: ninguno) como DestinoPDF.
+private func destinoCorpus(_ pagina: Int, _ x: Double?, _ y: Double?) -> DestinoPDF? {
+    guard pagina >= 1 else { return nil }
+    return DestinoPDF(pagina: pagina, x: x.map { CGFloat($0) }, y: y.map { CGFloat($0) })
+}
+
+/// Lo que dice motor.json de un enlace, como AccionEnlace.
+private func accionCorpus(_ e: EnlaceCorpus) -> AccionEnlace {
+    switch e.tipo {
+    case "pagina": return destinoCorpus(e.pagina, e.x, e.y).map { AccionEnlace.pagina($0) } ?? .otra("destino sin página")
+    case "uri": return .uri(e.texto)
+    default: return .otra(e.texto)
+    }
 }
 
 /// Huella de las letras de una página: FNV-1a de 64 bits sobre el código (4 bytes, orden pequeño) y las marcas (1 byte:
@@ -142,6 +186,32 @@ func probarCorpus() -> [String] {
         }
         r.comprobar(malTamano == nil, "\(d.id): tamaños de las páginas: \(malTamano ?? "")")
 
+        // El índice entero y si tiene texto (0.18)
+        if let esperado = d.indice {
+            switch motor.esperando({ doc.indice() }) {
+            case .failure(let fallo):
+                r.comprobar(false, "\(d.id): índice: \(fallo)")
+            case .success(let entradas):
+                var mal: String? = nil
+                if entradas.count != esperado.count { mal = "\(entradas.count) entradas, no \(esperado.count)" }
+                for (i, (e, x)) in zip(entradas, esperado).enumerated() where mal == nil {
+                    let destino = destinoCorpus(x.pagina, x.x, x.y)
+                    if e.titulo != x.titulo || e.nivel != x.nivel || !mismoDestino(e.destino, destino) {
+                        mal = "entrada \(i): \(e), no «\(x.titulo)» (nivel \(x.nivel), página \(x.pagina))"
+                    }
+                }
+                r.comprobar(mal == nil, "\(d.id): índice: \(mal ?? "")")
+            }
+        }
+        if let esperado = d.tiene_texto {
+            let tiene = motor.esperando { doc.tieneTexto() }
+            if case .success(let t) = tiene {
+                r.comprobar(t == esperado, "\(d.id): tieneTexto da \(t)")
+            } else {
+                r.comprobar(false, "\(d.id): tieneTexto: \(tiene)")
+            }
+        }
+
         for m in d.muestras {
             let n = "\(d.id) p\(m.pagina)" + (m.sin_incrustar > 0 ? " (\(m.sin_incrustar) letras con la fuente sin incrustar)" : "")
             switch motor.esperando({ doc.texto(pagina: m.pagina) }) {
@@ -171,6 +241,26 @@ func probarCorpus() -> [String] {
                                                  error: e.marcas.contains("e"), angulo: e.angulo, tamano: e.tamano)
                     let dif = diferencias(texto.letras[e.i], esperada, cajas: e.incrustada)
                     r.comprobar(dif.isEmpty, "\(n), letra \(e.i): " + dif.joined(separator: "; "))
+                }
+                for b in m.busquedas ?? [] {
+                    let hallados = Busqueda.buscar(b.consulta, en: texto)
+                    let obtenido = hallados.prefix(50).map { [$0.primera, $0.ultima, $0.cajas.count] }
+                    r.comprobar(hallados.count == b.total && obtenido == b.hallazgos,
+                                "\(n): «\(b.consulta)» da \(hallados.count) hallazgos \(Array(obtenido.prefix(3))), no \(b.total) \(Array(b.hallazgos.prefix(3)))")
+                }
+            }
+            if let esperados = m.enlaces {
+                switch motor.esperando({ doc.enlaces(pagina: m.pagina) }) {
+                case .failure(let fallo):
+                    r.comprobar(false, "\(n): enlaces: \(fallo)")
+                case .success(let lista):
+                    var mal: String? = nil
+                    if lista.count != esperados.count { mal = "\(lista.count) enlaces, no \(esperados.count)" }
+                    for (i, (e, x)) in zip(lista, esperados).enumerated() where mal == nil {
+                        let bien = cerca(e.caja, recuadro(x.caja), 0.01) && mismaAccion(e.accion, accionCorpus(x)) && e.seSigue == x.sigue
+                        if !bien { mal = "enlace \(i): \(e), no \(x.tipo) \(x.texto) \(x.pagina)" }
+                    }
+                    r.comprobar(mal == nil, "\(n): enlaces: \(mal ?? "")")
                 }
             }
             for t in Set(m.puntos.map { $0.t }).sorted() {

@@ -7,9 +7,22 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 ## 1. Estado (9/12/2026)
 
 - **Fase F1 en marcha** (motor y modelo; puerta 1: pruebas automáticas en verde en la nube y en el Mac). La 0.17 está
-  probada en el Mac (9/12/2026, 10:01): 1117/1117 y el corpus, 3012/3012 igual que la nube. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa` en
-  `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift`, `Visor/Medidas.swift` (la Mesa mide con él el visor de
-  Apple, §9) y `Visor/Motor.swift` (PDFium: documentos y letras).
+  probada en el Mac (9/12/2026, 10:01): 1117/1117 y el corpus, 3012/3012 igual que la nube. La 0.18, última de F1, está
+  hecha en la nube y por comprobar en el Mac. La Mesa sigue dibujando y seleccionando con PDFKit (`MesaMac` y `VistaMesa`
+  en `TCEE.swift`). Del visor nuevo existen `Visor/Coordenadas.swift`, `Visor/Medidas.swift` (la Mesa mide con él el
+  visor de Apple, §9), `Visor/Motor.swift` (PDFium: documentos, letras, enlaces e índice) y `Visor/Busqueda.swift`.
+- **Hecho en la 0.18** (9/12/2026):
+  - En `DocumentoPDFium`: `enlaces(pagina:)` (las anotaciones /Link del fichero: `EnlacePDF` con su recuadro, su
+    `AccionEnlace` y `seSigue`), `indice(maximo:)` (`EntradaIndice` con nivel y `DestinoPDF`; a prueba de ciclos),
+    `tieneTexto(en:)`, `buscar(_:pagina:)` y `buscarEnTodo(_:maximo:)`.
+  - Búsqueda propia sobre las letras (`Visor/Busqueda.swift`, §7): sin mayúsculas ni tildes, como la de hoy, y con las
+    palabras partidas unidas; la de PDFium distingue tildes y no las une (§11). Sus recuadros se parten en las letras
+    generadas, así que no tapan el hueco entre dos celdas.
+  - El mapa de módulo `CPDFium` lleva también `fpdf_doc.h` (enlaces, índice y destinos).
+  - Pruebas: `PruebasBusqueda.swift` (25, sin PDFium) y 57 más en `PruebasMotor.swift` (el PDF de prueba tiene ahora
+    enlaces, un destino con nombre y un índice con un ciclo): T = 1199 con PDFium, 898 sin él. El corpus compara además el
+    índice, si tiene texto, los enlaces y unas búsquedas sacadas del texto de cada página de muestra (§8).
+  - La línea `pdfium` cuenta las entradas del índice (con las de PDFKit al lado) y los enlaces de la página 1 (§10).
 - **Hecho en la 0.17** (9/12/2026):
   - `DocumentoPDFium`: un PDF abierto que dura, usado siempre en la cola del motor (`MotorPDFium.en`, `esperando`, `abrir`;
     invariante I9). Tamaño visto de cada página sin cargarla, geometría (`GeometriaPagina` de la 0.14 sacada del motor),
@@ -20,7 +33,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - La línea `pdfium` del registro dice cuántas letras de la página 1 son generadas y cuántas son guiones (§10).
   - En el Mac (10:01): compiló a la primera; 1117 de 1117; corpus 3012 de 3012 en 15 documentos (1,1 s). La línea `pdfium`
     de `libro-degrauwe`: 4019 letras, 78 generadas y 4 guiones (lo mismo que la nube), leídas en 7,1 ms; dibujo, 22,9 ms.
-- **Siguiente: 0.18**, el resto de F1: enlaces, índice y búsqueda en el motor. Después, la puerta 1 y F2.
+- **Siguiente:** que el usuario instale la 0.18; si las pruebas salen en verde, puerta 1 superada y F1 hecha. Antes de
+  F2, el encargo de la memoria (abajo): llevarle la información para decidir las cachés.
 - **Hecho en la 0.16** (descargas con el visto bueno del usuario, 9/12/2026, 00:11):
   - PDFium chromium/8193 (160.0.8193.0) de bblanchon, paquetes del Mac y de Linux, con sus sumas en `app/mac/pdfium.conf`.
   - Nube alineada: `scripts/visor/pdfium_nube.sh` pone ese PDFium en un entorno con pypdfium2; con él, `seleccion.py` da
@@ -76,6 +90,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | PDFium chromium/8193 (160.0.8193.0), paquetes de bblanchon para el Mac y para la nube | La última publicada (30/11/2026). pypdfium2 trae la 8149, que bblanchon no publicó: la nube usa el `.so` de Linux de la misma versión que la app (`pdfium_nube.sh`). Descarga aprobada por el usuario («Sí», 00:11) |
 | 9/12/2026 | La app pide macOS 13 (antes, 12) | La biblioteca de PDFium está hecha para macOS 13 (`LC_BUILD_VERSION` minos 13.0); el Mac del usuario tiene 26.5.2 |
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
+| 9/12/2026 | Búsqueda propia sobre las letras (0.18) | La de PDFium (`FPDFText_FindStart`) no encuentra «linea» en «línea» ni «selección» partida a final de renglón (probado en la nube). La Mesa de hoy busca sin tildes (PDFKit, `.diacriticInsensitive`), así que la nueva tampoco las distingue |
 | 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
 
@@ -89,7 +104,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
-| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, `medidasMapa`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`), `TextoPagina`, `LetraPDF`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, `medidasMapa`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
+| `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; sin PDFium | 0.18 |
+| `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
+| `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
 | `app/mac/Pruebas/PruebasPDFium.swift` | Pruebas del motor: sin PDFium (tinta, imagen, medidas) y con él (el PDF de prueba, errores, 16 dibujos a la vez) | 0.16 |
 | `app/mac/Pruebas/CasosPDFium.swift` | PDF de prueba en base64 y lo que debe dar: generado, no editar a mano | 0.16 |
 | `scripts/visor/casos_pdfium.py` | Genera esos casos haciendo con pypdfium2 lo mismo que `Motor.swift`; se para si el PDFium de la nube no es el de `pdfium.conf` | 0.16 |
@@ -97,7 +115,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CasosMotor.swift` | PDF de tres páginas con su propia fuente (Tipo 3) y lo que debe dar: generado, no editar a mano | 0.17 |
 | `scripts/visor/casos_motor.py` | Genera esos casos (el PDF se escribe ahí); `puntos_de_prueba` y `leer_pagina` los usa también `casos_corpus.py` | 0.17 |
 | `app/mac/Pruebas/PruebasCorpus.swift` | Compara el motor con `motor.json` en los PDF del corpus del Mac; solo informa, no cambia el código de salida | 0.17 |
-| `scripts/visor/casos_corpus.py` | Genera `motor.json` con una copia del corpus (`PY -I … CARPETA --salida RUTA`) | 0.17 |
+| `scripts/visor/casos_corpus.py` | Genera `motor.json` con una copia del corpus (`PY -I … CARPETA --salida RUTA`); desde la 0.18, con índice, enlaces y búsquedas | 0.17 |
 | `scripts/visor/pdfium_nube.sh` | Entorno de la nube con pypdfium2 y el `libpdfium.so` de la versión de la app | 0.16 |
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
@@ -290,8 +308,23 @@ las complicaciones derivadas de recuadros, tablas y selecciones corridas en espa
 - **Páginas en blanco al desplazar deprisa.** En 9 de 61 fotogramas (uno cada 3 s) de «Primero» y «Segundo» hay una
   página en blanco o a medio dibujar. Es dibujo, no selección: se mide con el tiempo en blanco (§9).
 
-**Enlaces:** se siguen los internos y los `http`, `https` y `file` que trae el fichero. No se usa `FPDFLink_LoadWebLinks`,
-que sería otro detector.
+**Enlaces** (motor desde la 0.18): se siguen los internos y los `http`, `https` y `file` que trae el fichero
+(`EnlacePDF.seSigue`, igual que `MesaMac.esquemaPermitido`). No se usa `FPDFLink_LoadWebLinks`, que sería otro detector.
+Un enlace sin acción ni destino no sale; los de otro PDF, abrir un programa o un PDF incrustado salen como `.otra` y no se
+siguen.
+
+**Búsqueda** (`Visor/Busqueda.swift`, desde la 0.18; en Python, `scripts/visor/busqueda.py`):
+- Se compara el texto plegado: NFKC (ligaduras y anchos) y sin mayúsculas ni tildes (`folding` con `.caseInsensitive`,
+  `.diacriticInsensitive` y `.widthInsensitive`). Las letras ASCII solo pasan a minúscula.
+- Los blancos y las letras generadas valen por un espacio por tramo; el guion de fin de renglón (0x02) no cuenta, así que
+  la palabra partida se encuentra entera; una letra sin Unicode (código 0) queda como U+FFFD y no coincide con nada.
+- La consulta se pliega igual, sin blancos en los extremos y con los de en medio juntos. Hallazgos de izquierda a
+  derecha, sin solaparse, dentro de una página.
+- Recuadros: la unión de las cajas holgadas, uno por renglón, partido en cada letra generada (no tapa el hueco entre dos
+  celdas: es la idea de pdfrx 2.4.5 para la selección) y donde una letra deja de solaparse la mitad con su renglón
+  (la palabra partida sigue abajo sin salto). En texto girado 90° o 270°, el renglón se mira en el ancho.
+- Sin decidir: buscar entre páginas (una frase partida por el salto de página no se encuentra) y la diferencia con
+  PDFKit en letras raras (ß, ø, ł) [Probable].
 
 ## 8. Pruebas
 
@@ -301,8 +334,8 @@ que sería otro detector.
 | Selección | Nube | Copiar el corpus del Mac (`device_stage_files` de `~/.tcee/corpus/*`) a una carpeta y `PY -I scripts/visor/seleccion.py --corpus DIR [--ver DIR2]`; con `--palabras DOC:PAG [texto]` para escribir casos | 23/23 con 160.0.8193.0 (9/12/2026) |
 | Casos de coordenadas | Nube | `PY -I scripts/visor/casos_coordenadas.py`: sale con 1 y no escribe si las fórmulas no coinciden con PDFium | 224 + 96 + 32 + 10 coinciden; con la 8193, los mismos casos que con la 8149 |
 | Casos del motor | Nube | `PY -I scripts/visor/casos_pdfium.py [--ver DIR]`: se para si el PDFium no es el de `pdfium.conf` | 4 casos (2 páginas × 2 escalas) |
-| Casos de los documentos | Nube | `PY -I scripts/visor/casos_motor.py [--pdf RUTA]`: escribe `CasosMotor.swift`; se para si el PDF ya no tiene todos los casos (generadas, guion, error de Unicode, giradas, página vacía) | 3 páginas, 94 letras, 80 puntos (9/12/2026) |
-| Corpus para el Mac | Nube | Copiar el corpus del Mac (`device_stage_files`) y `PY -I scripts/visor/casos_corpus.py CARPETA --salida /mnt/user-data/outputs/…/motor.json`; después, `device_commit_files` a `~/.tcee/corpus/motor.json` | 15 documentos, 304 KB (9/12/2026) |
+| Casos de los documentos | Nube | `PY -I scripts/visor/casos_motor.py [--pdf RUTA]`: escribe `CasosMotor.swift`; se para si el PDF ya no tiene todos los casos (generadas, guion, error de Unicode, giradas, página vacía; desde la 0.18, 6 entradas de índice, 6 enlaces de tres clases y las búsquedas previstas) | 0.18: 3 páginas, 94 letras, 80 puntos, índice 6, enlaces 6, 12 búsquedas (9/12/2026) |
+| Corpus para el Mac | Nube | Copiar el corpus del Mac (`device_stage_files`) y `PY -I scripts/visor/casos_corpus.py CARPETA --salida /mnt/user-data/outputs/…/motor.json`; después, `device_commit_files` a `~/.tcee/corpus/motor.json` | 0.18: 15 documentos, 351 KB, 3,7 s (9/12/2026) |
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium) | 10/10 (9/12/2026) |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Sin cambios desde la 0.13 |
@@ -316,16 +349,22 @@ Contrato del ejecutable de pruebas:
   se prueba)`.
 - Después, como mucho 30 fallos, uno por línea con `✘`.
 - Sale con 0 o 1.
-- T = 1117 desde la 0.17: coordenadas 842 (224 × 3: tamaño, dispositivo, ida y vuelta; + 96 + 32 × 2 + 10), medidas 18,
-  dibujo del motor 47 (7 sin PDFium; con él, 4 casos × 9, 2 errores, la imagen y 16 dibujos a la vez) y documentos 210
-  (5 sin PDFium; con él: 2 al abrir; por página, tamaño, 2 de geometría, 2 de texto, una por letra, una por punto y una
-  por grupo de puntos, 130 + 52 + 13; un punto suelto, 2 páginas que no existen, 16 hilos, cerrar, soltar (2) y un
-  fichero que no existe). Sin PDFium, T = 873 (867 + 5 + abrir sin PDFium).
+- T = 1199 desde la 0.18: coordenadas 842 (224 × 3: tamaño, dispositivo, ida y vuelta; + 96 + 32 × 2 + 10), medidas 18,
+  búsqueda 25 (sin PDFium), dibujo del motor 47 (7 sin PDFium; con él, 4 casos × 9, 2 errores, la imagen y 16 dibujos a
+  la vez) y documentos 267 (5 sin PDFium; con él: 2 al abrir; por página, tamaño, 2 de geometría, 2 de texto, una por
+  letra, una por punto y una por grupo de puntos, 130 + 52 + 13; índice 7 + 1; enlaces 9; tieneTexto 3; búsquedas 34
+  (12 consultas y 22 hallazgos) + 2; un punto suelto, 2 páginas que no existen, 16 hilos, cerrar (2), soltar (2) y un
+  fichero que no existe). Sin PDFium, T = 898 (842 + 18 + 25 + 7 + 6).
+  Con la 0.17 era 1117 (873 sin PDFium).
 - Después de los fallos, desde la 0.17, la línea `Corpus del usuario (solo informa; no cuenta para instalar): A de T
   coinciden con la nube en N documentos[; apartados: …]; S s` y como mucho 15 diferencias con `≠`. No cambia el código de
   salida: una diferencia ahí pide mirarla, no fabricar la app sin PDFium. Sin `motor.json` o sin PDFium, nada. Por
   documento: páginas y tamaños de todas; por página de muestra: caja y giro, cuentas, huella de las letras, cada letra
-  de ejemplo (las cajas, solo con la fuente incrustada) y cada punto con tolerancia 5 y 20.
+  de ejemplo (las cajas, solo con la fuente incrustada) y cada punto con tolerancia 5 y 20. Desde la 0.18, por documento
+  el índice entero y `tieneTexto`, y por página de muestra los enlaces y hasta tres búsquedas sacadas de su texto (una
+  palabra con tilde escrita sin ella en mayúsculas, una palabra partida escrita entera, dos palabras a los lados de un
+  salto; si no, una palabra larga): cuántos hallazgos y, de los 50 primeros, primera y última letra y cuántos recuadros.
+  Los campos nuevos son opcionales: un `motor.json` de la 0.17 sigue valiendo.
 - Se compila con `-Onone -parse-as-library`, el mismo SDK que la app (`SDK_USADO`) y sin `TCEE.swift`.
 - Grupos nuevos: un fichero `Pruebas/PruebasX.swift` con `func probarX(_ r: inout ResultadoPruebas)`, que se llama desde
   `PruebasVisor.main()`.
@@ -431,8 +470,8 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
   2. Si `~/.tcee/pdfium/chromium-8193/lib/libpdfium.dylib` no tiene la suma de `pdfium.conf`: saca el paquete de esa carpeta
      y, si el paquete tampoco tiene su suma, lo descarga una vez con `curl` de la URL de `pdfium.conf` y lo comprueba.
   3. Quita los atributos extendidos de la carpeta (`xattr -cr`): con la marca de cuarentena, macOS podría no dejar cargarla.
-  4. Copia las cabeceras a `$TMP/CPDFium` con un `module.modulemap` (módulo `CPDFium [system]`: fpdfview.h, fpdf_edit.h y
-     fpdf_text.h; `link "pdfium"`).
+  4. Copia las cabeceras a `$TMP/CPDFium` con un `module.modulemap` (módulo `CPDFium [system]`: fpdfview.h, fpdf_edit.h,
+     fpdf_text.h y, desde la 0.18, fpdf_doc.h; `link "pdfium"`).
   5. App: `-I $TMP/CPDFium -L …/lib -lpdfium -Xlinker -rpath -Xlinker @executable_path/../Frameworks`. Pruebas: lo mismo con
      el rpath a `~/.tcee/pdfium/chromium-8193/lib`.
   6. Si la app no compila con PDFium (arreglo 3), o las pruebas no compilan o fallan con él, se fabrica todo sin él y se
@@ -449,7 +488,8 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
   (`FalloMotor`). Sin PDFium: `pdfium doc=N: la app se fabricó sin PDFium (no: motivo)`.
 - **Línea `pdfium` desde la 0.17:** el motor abre el documento (`abrir`), lee las letras de la página 1, la dibuja y lo
   cierra: `… página 1: W × H pt, giro G°, letras L, de ellas X generadas y Y guiones, leídas en T ms (PDFKit …); dibujada
-  …`. Si falla la lectura del texto, `letras L (fallo)` con la cuenta del dibujo.
+  …`. Si falla la lectura del texto, `letras L (fallo)` con la cuenta del dibujo. Desde la 0.18, después de la tinta:
+  `; índice N entradas (PDFKit M); enlaces en la página 1: K, se siguen S`.
 - **Fuentes sin incrustar** (9/12/2026): para una Helvetica sin incrustar, PDFium usa en la nube su sustituta interna
   («Chrom Sans OTF», ascenso 0,945 y descenso 0,224 del tamaño; `FPDFFont_GetFamilyName`), porque la nube no tiene esa
   fuente. En el Mac la busca en las carpetas de fuentes del sistema y probablemente use la Helvetica de macOS [Probable]:
@@ -539,6 +579,14 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
     cargada: caja efectiva girada. `casos_motor.py` lo comprueba en cada página.
   - pypdfium2: `doc[k].raw` sin guardar `doc[k]` en una variable da un fallo de segmentación (pypdfium2 cierra la página en
     cuanto el objeto de Python desaparece).
+  - `FPDFText_FindStart` (0.18, probado en la nube): sin `FPDF_MATCHCASE` no distingue mayúsculas, pero sí tildes
+    («linea» no encuentra «línea») y no une la palabra partida («selección» no sale en «selec-» + «ción»; «selec», sí).
+    Cruza los espacios generados («Celda A Celda» sí sale). Por eso la búsqueda es nuestra (§7).
+  - `FPDFLink_Enumerate` da también los /Link sin acción ni destino; `FPDFBookmark_GetNextSibling` sigue los /Next aunque
+    formen un ciclo (la cabecera lo avisa): quien recorre el índice tiene que llevar la cuenta. Un /Dest con nombre (en el
+    /Dests del catálogo) lo resuelven `FPDFLink_GetDest` y `FPDFBookmark_GetDest`. `FPDFDest_GetLocationInPage` solo
+    entiende /XYZ (con /Fit, sin punto).
+  - En pypdfium2, `pdfium_c.FPDF_LINK()` es un puntero nulo que `FPDFLink_Enumerate` rellena con `ctypes.byref`.
   - El orden de lectura es el del contenido: en `bde-smi` el pie «BANCO DE ESPAÑA 8…» sale el primero, y en dos columnas
     las notas al pie salen después de ambas.
 - **PDFKit 26 (macOS 26.5.2):**
@@ -572,6 +620,7 @@ propio reconoce esas páginas, la comparación es justa; si no, hay que decirlo 
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 9/12/2026 | 0.18 | F1, segunda parte: enlaces, índice, `tieneTexto` y búsqueda propia (`Visor/Busqueda.swift`) en `DocumentoPDFium`; `fpdf_doc.h` en el mapa de módulo. Pruebas: `PruebasBusqueda.swift` (25) y 57 más del motor (T = 1199); el corpus compara índice, enlaces y búsquedas. La línea `pdfium` cuenta índice y enlaces | Nube: sintaxis, instalador simulado 10/10, `seleccion.py` 23/23, casos regenerados (`casos_motor.py`, `casos_corpus.py`) y la búsqueda de Python contra los casos hechos a mano. Mac: por comprobar |
 | 9/12/2026 | 0.17 | F1, primera parte: `DocumentoPDFium` (documentos que duran, en la cola; tamaños sin cargar la página, geometría, letras con sus marcas, qué letra toca un punto, dibujar, cerrar y cierre al soltar), `TextoPagina`, `LetraPDF`, invariante I9. Pruebas: `PruebasMotor.swift` (210; T = 1117) y `PruebasCorpus.swift` (informa). La línea `pdfium` cuenta generadas y guiones | Nube: sintaxis, instalador simulado 10/10, casos generados con la 8193 (`casos_motor.py`, `casos_corpus.py`: 15 documentos). Mac (9/12, 10:01): compiló a la primera, 1117/1117, corpus 3012/3012 (1,1 s), línea `pdfium` igual que la nube |
 | 9/12/2026 | 0.16 | PDFium chromium/8193 enlazado (puerta 0): `pdfium.conf`, `Visor/Motor.swift`, `MesaMac.probarPDFium`, pruebas del motor (47; T = 907), instalador con PDFium y salida sin él, macOS 13. Nube alineada (`pdfium_nube.sh`) | Nube: sintaxis, instalador simulado 10/10 (y 5 mutaciones detectadas), selección 23/23 y coordenadas iguales con la 8193, casos del motor generados con la 8193. Mac (9/12, 09:17): compiló con PDFium, 907/907, línea «pdfium» con dos PDF y su imagen bien: puerta 0 superada |
 | 8/12/2026 | — (F0) | Línea base de Apple (§9) y hallazgos de la sesión de la 0.15 (§1, §7, §11). Corpus: `kof-tablas` (15 PDF). Modo de medida apartado | Regla v0 con las tablas 1, 2 y 6 del KOF (fuera de `seleccion.json` hasta decidir qué se espera); 23/23 sin cambios |

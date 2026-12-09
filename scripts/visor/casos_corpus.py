@@ -6,7 +6,9 @@ Para cada documento de corpus.json cuya suma sha256 coincide: número de página
 (FPDF_GetPageSizeByIndexF) y, de unas páginas de muestra (primera, de en medio, última y las de los casos de
 seleccion.json; como mucho seis), la caja y el giro, cuántas letras hay y cuántas son generadas, guiones o con error de
 Unicode, una huella de todas (FNV-1a de 64 bits sobre código y marcas, la misma que huellaLetras en Swift), unas letras de
-ejemplo con sus cajas y qué letra toca una serie de puntos con las tolerancias 5 y 20 (los de casos_motor.py).
+ejemplo con sus cajas y qué letra toca una serie de puntos con las tolerancias 5 y 20 (los de casos_motor.py). Desde la
+0.18, también el índice entero, si tiene texto en sus seis primeras páginas y, de cada página de muestra, sus enlaces y
+hasta tres búsquedas sacadas de su texto (con scripts/visor/busqueda.py).
 Cada letra de ejemplo dice si su fuente va incrustada (si no, el Mac puede dibujarla con otra fuente y sus cajas no se
 comparan: VISOR.md §10), y cada muestra cuántas letras de la página la tienen sin incrustar.
 
@@ -23,10 +25,12 @@ import hashlib
 import json
 import os
 import sys
+import unicodedata
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # casos_motor.py, de esta misma carpeta
 import casos_motor  # noqa: E402
+import busqueda  # noqa: E402
 
 import pypdfium2 as pdfium  # noqa: E402
 import pypdfium2.raw as pdfium_c  # noqa: E402
@@ -69,6 +73,52 @@ def incrustada(tp, i):
     return bool(fuente) and pdfium_c.FPDFFont_GetIsEmbedded(fuente) == 1
 
 
+def consultas_de(letras):
+    """Hasta tres cosas que buscar en una página, sacadas de su texto: una palabra con tilde escrita sin ella y en
+    mayúsculas, una palabra partida con guion escrita entera y dos palabras a los lados de un salto de renglón; si no
+    hay, una palabra larga en mayúsculas."""
+    palabras, actual = [], None          # [primera, última, texto, partida, con tilde]
+    for i, l in enumerate(letras):
+        e = busqueda.escalar(l['codigo'])
+        if l['guion'] and actual is not None:
+            actual[3] = True
+            continue
+        if not l['generada'] and e is not None and e.isalpha():
+            if actual is None:
+                actual = [i, i, '', False, False]
+            actual[1] = i
+            actual[2] += e
+            actual[4] = actual[4] or ord(e) > 127
+            continue
+        if actual is not None:
+            palabras.append(actual)
+            actual = None
+    if actual is not None:
+        palabras.append(actual)
+
+    def sin_tildes(t):
+        return ''.join(c for c in unicodedata.normalize('NFD', t) if not unicodedata.combining(c))
+
+    res = []
+    con_tilde = next((p for p in palabras if p[4] and len(p[2]) >= 5), None)
+    if con_tilde:
+        res.append(sin_tildes(con_tilde[2]).upper())
+    partida = next((p for p in palabras if p[3] and len(p[2]) >= 4), None)
+    if partida:
+        res.append(partida[2].lower())
+    for p, q in zip(palabras, palabras[1:]):
+        entre = letras[p[1] + 1:q[0]]
+        if (len(p[2]) >= 3 and len(q[2]) >= 3 and entre and any(l['generada'] and l['codigo'] in (10, 13) for l in entre)
+                and all(l['generada'] or busqueda.escalar(l['codigo']) in (None, ' ') for l in entre)):
+            res.append(p[2] + ' ' + q[2])
+            break
+    if len(res) < 2:
+        larga = next((p for p in palabras if len(p[2]) >= 6 and p[2].upper() not in res), None)
+        if larga:
+            res.append(larga[2].upper())
+    return res[:3]
+
+
 def muestra(doc, k):
     pag = casos_motor.leer_pagina(doc, k)
     letras = pag['letras']
@@ -95,10 +145,23 @@ def muestra(doc, k):
             puntos.append(dict(x=x, y=y, t=t, letra=int(i)))
     sin_incrustar = sum(1 for i, l in enumerate(letras) if not l['generada'] and not incrustada(tp, i))
     pdfium_c.FPDFText_ClosePage(tp)
+    enlaces = []
+    for e in casos_motor.enlaces(doc.raw, pag['objeto'].raw):
+        ac = e['accion']
+        dest = ac.get('destino') or {}
+        enlaces.append(dict(caja=[r3(v) for v in e['caja']], tipo=ac['tipo'], pagina=dest.get('pagina', -1),
+                            x=None if dest.get('x') is None else r3(dest['x']),
+                            y=None if dest.get('y') is None else r3(dest['y']),
+                            texto=ac.get('texto', ''), sigue=casos_motor.se_sigue(ac)))
+    busquedas = []
+    for q in consultas_de(letras):
+        hallados = busqueda.buscar(q, letras)
+        busquedas.append(dict(consulta=q, total=len(hallados),
+                              hallazgos=[[pri, ult, len(cj)] for pri, ult, cj in hallados[:50]]))
     return dict(pagina=k, caja=[r3(v) for v in pag['caja']], giro=pag['giro'], letras=n,
                 generadas=sum(1 for l in letras if l['generada']), guiones=sum(1 for l in letras if l['guion']),
                 errores=sum(1 for l in letras if l['error']), sin_incrustar=sin_incrustar, huella=huella(letras),
-                ejemplos=ejemplos, puntos=puntos)
+                ejemplos=ejemplos, puntos=puntos, enlaces=enlaces, busquedas=busquedas)
 
 
 def main():
@@ -139,14 +202,28 @@ def main():
         paginas = {1, (n + 1) // 2, n} | {c['pagina'] for c in casos if c.get('doc') == d['id'] and 1 <= c['pagina'] <= n}
         paginas = sorted(p for p in paginas if p >= 1)[:MUESTRAS_MAX]
         muestras = [muestra(doc, k) for k in paginas]
+        entradas = []
+        for e in casos_motor.indice(doc.raw):
+            dest = e['destino'] or {}
+            entradas.append(dict(titulo=e['titulo'], nivel=e['nivel'], pagina=dest.get('pagina', -1),
+                                 x=None if dest.get('x') is None else r3(dest['x']),
+                                 y=None if dest.get('y') is None else r3(dest['y'])))
+        primeras = {}
+        for k in range(1, min(n, 6) + 1):
+            pk = casos_motor.leer_pagina(doc, k)
+            pdfium_c.FPDFText_ClosePage(pk.pop('tp'))
+            primeras[k] = pk['letras']
+        tiene = casos_motor.tiene_texto(primeras, 1, 6) if n else True
         doc.close()
         documentos.append(dict(id=d['id'], fichero=d['fichero'], sha256=d['sha256'], paginas=n, tamanos=tamanos,
-                               muestras=muestras))
+                               muestras=muestras, indice=entradas, tiene_texto=tiene))
         letras = sum(m['letras'] for m in muestras)
         sin_incrustar = sum(m['sin_incrustar'] for m in muestras)
         print(f'  {d["id"]}: {n} páginas; muestras {paginas}: {letras} letras ({sin_incrustar} con la fuente sin '
               f'incrustar), {sum(len(m["ejemplos"]) for m in muestras)} de ejemplo, '
-              f'{sum(len(m["puntos"]) for m in muestras)} puntos')
+              f'{sum(len(m["puntos"]) for m in muestras)} puntos, {sum(len(m["enlaces"]) for m in muestras)} enlaces, '
+              f'búsquedas {[(b["consulta"], b["total"]) for m in muestras for b in m["busquedas"]]}; índice '
+              f'{len(entradas)}; texto {"sí" if tiene else "no"}')
 
     salida = a.salida or os.path.join(a.carpeta, 'motor.json')
     datos = dict(creado=datetime.datetime.now().astimezone().isoformat(timespec='seconds'), pdfium=str(pdfium.PDFIUM_INFO),

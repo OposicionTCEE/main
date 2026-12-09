@@ -87,6 +87,7 @@ module CPDFium [system] {
     header "fpdfview.h"
     header "fpdf_edit.h"
     header "fpdf_text.h"
+    header "fpdf_doc.h"
     link "pdfium"
     export *
 }

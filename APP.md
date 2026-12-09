@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.17, 8-9/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.18, 8-9/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.17): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.18): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1345,3 +1345,10 @@ después.
   Probada por el usuario (9/12/2026, 10:01): «Pruebas del visor: 1117 de 1117 aciertan (…; motor probado con PDFium)» y
   «Corpus del usuario …: 3012 de 3012 coinciden con la nube en 15 documentos; 1.1 s». Con el libro de De Grauwe, PDFium leyó
   las letras de la página 1 en 7 ms (4019, de ellas 78 añadidas por PDFium y 4 guiones, como en la nube).
+  **0.18 (9/12/2026, de prueba)**: la Mesa no cambia a la vista. Acaba F1: el motor del visor propio lee también los
+  enlaces que trae el PDF, su índice y si tiene texto, y busca sin distinguir mayúsculas ni tildes (como la búsqueda de
+  ahora) y encontrando las palabras partidas con guion a final de renglón, que la de PDFium no encuentra. **Por comprobar
+  (0.18)**: que la tarea dice «Pruebas del visor: 1199 de 1199 aciertan (…; motor probado con PDFium)» y, debajo, la línea
+  «Corpus del usuario (solo informa…)»; después, abrir en la Mesa el artículo del KOF y avisar a Claude, que lee el
+  registro (la línea «pdfium» compara el índice con el de PDFKit). Si la tarea falla o avisa de que va sin PDFium,
+  decírselo a Claude: la app se queda en la 0.17 o funciona como la 0.15.

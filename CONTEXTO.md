@@ -386,6 +386,13 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   Probada por el usuario (9/12/2026, 10:01): compiló a la primera, 1117 de 1117 al instalar y el corpus del Mac igual
   que la nube (3012 de 3012, 1,1 s); con el libro de De Grauwe, las letras de la página 1 como en la nube (4019, 78
   generadas, 4 guiones), leídas en 7 ms. Sigue la 0.18.
+  **0.18 (9/12/2026, de prueba)**: acaba F1. El motor lee los enlaces del fichero (y si la Mesa los sigue: internos,
+  http, https y file), el índice (a prueba de ciclos) y si el PDF tiene texto, y busca con una búsqueda propia sobre las
+  letras (`app/mac/Visor/Busqueda.swift`): sin mayúsculas ni tildes, como la de hoy, y con las palabras partidas a final
+  de renglón unidas, que la de PDFium no encuentra; sus recuadros no tapan los huecos entre celdas. Lo que se ve no
+  cambia. Pruebas al instalar: 1199; el corpus compara además índice, enlaces y búsquedas. Que el usuario instale la
+  0.18 y compruebe «Por comprobar (0.18)» de `APP.md` §21: si sale en verde, puerta 1 superada y F1 hecha. Antes de
+  F2, llevarle lo de la memoria (encargo de `VISOR.md` §1).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

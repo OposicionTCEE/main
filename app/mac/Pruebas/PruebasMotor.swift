@@ -1,6 +1,7 @@
 // Pruebas de los documentos del motor (app/mac/Visor/Motor.swift, desde la 0.17; main/VISOR.md §8): abrir un PDF que dura,
 // tamaño visto de cada página sin cargarla, caja y giro, todas las letras con sus marcas (las generadas por PDFium, el guion
-// de fin de renglón, el error de Unicode), qué letra toca cada punto, cerrar, soltar y usarlo desde muchos hilos.
+// de fin de renglón, el error de Unicode), qué letra toca cada punto, cerrar, soltar y usarlo desde muchos hilos. Desde la
+// 0.18, también el índice (con un ciclo), los enlaces, si tiene texto y las búsquedas.
 //
 // El PDF y lo que debe salir los genera scripts/visor/casos_motor.py con el PDFium de la nube, que es la misma versión que la
 // app. El PDF lleva su propia fuente (Tipo 3), así que las cajas no dependen de las fuentes del Mac y se comparan a 0,01 pt.
@@ -36,6 +37,52 @@ struct CasoPaginaMotor {
     let giro: Int
     let letras: [LetraEsperada]
     let puntos: [PuntoEsperado]
+}
+
+/// Los enlaces de una página del PDF de prueba y si la Mesa sigue cada uno (0.18).
+struct CasoEnlacesMotor {
+    let pagina: Int
+    let enlaces: [EnlacePDF]
+    let seSiguen: [Bool]
+}
+
+/// tieneTexto(en: desde...hasta) y lo que tiene que dar (0.18).
+struct CasoTieneTexto {
+    let desde: Int
+    let hasta: Int
+    let tiene: Bool
+}
+
+/// Lo buscado en todo el PDF de prueba y dónde tiene que estar (0.18).
+struct CasoBusqueda {
+    let consulta: String
+    let hallazgos: [Hallazgo]
+}
+
+/// Dos coordenadas que pueden faltar: iguales si faltan las dos o si están a menos de 0,01 pt.
+func cercaOpcional(_ a: CGFloat?, _ b: CGFloat?) -> Bool {
+    if let x = a, let y = b { return cerca(x, y, 0.01) }
+    return a == nil && b == nil
+}
+
+func mismoDestino(_ a: DestinoPDF?, _ b: DestinoPDF?) -> Bool {
+    guard let x = a, let y = b else { return a == nil && b == nil }
+    return x.pagina == y.pagina && cercaOpcional(x.x, y.x) && cercaOpcional(x.y, y.y)
+}
+
+func mismaAccion(_ a: AccionEnlace, _ b: AccionEnlace) -> Bool {
+    switch (a, b) {
+    case (.pagina(let x), .pagina(let y)): return mismoDestino(x, y)
+    case (.uri(let x), .uri(let y)): return x == y
+    case (.otra(let x), .otra(let y)): return x == y
+    default: return false
+    }
+}
+
+func mismoHallazgo(_ a: Hallazgo, _ b: Hallazgo) -> Bool {
+    guard a.pagina == b.pagina, a.primera == b.primera, a.ultima == b.ultima, a.cajas.count == b.cajas.count else { return false }
+    for (x, y) in zip(a.cajas, b.cajas) where !cerca(x, y, 0.01) { return false }
+    return true
 }
 
 /// Lo que no coincide entre una letra del motor y la esperada, en palabras; vacío si coincide todo. Sin `cajas`, no se
@@ -174,6 +221,76 @@ func probarMotor(_ r: inout ResultadoPruebas) {
         r.comprobar(bien, "la página \(mala) no existe: tamaño \(tam), texto \(txt)")
     }
 
+    // Índice (0.18): de arriba abajo, con sus niveles, y parando en el ciclo
+    switch motor.esperando({ doc.indice() }) {
+    case .success(let entradas):
+        r.comprobar(entradas.count == indiceMotor.count, "el índice tiene \(entradas.count) entradas, no \(indiceMotor.count)")
+        for (i, (e, x)) in zip(entradas, indiceMotor).enumerated() {
+            let bien = e.titulo == x.titulo && e.nivel == x.nivel && mismoDestino(e.destino, x.destino)
+            r.comprobar(bien, "índice, entrada \(i): \(e), no \(x)")
+        }
+    case .failure(let fallo):
+        r.comprobar(false, "índice: \(fallo)")
+    }
+    if case .success(let dos) = motor.esperando({ doc.indice(maximo: 2) }) {
+        r.comprobar(dos.count == 2, "el índice con un máximo de 2 da \(dos.count) entradas")
+    } else {
+        r.comprobar(false, "el índice con un máximo de 2 falla")
+    }
+
+    // Enlaces (0.18): los del fichero, en orden, con adónde llevan y si se siguen
+    for caso in enlacesMotor {
+        switch motor.esperando({ doc.enlaces(pagina: caso.pagina) }) {
+        case .success(let lista):
+            r.comprobar(lista.count == caso.enlaces.count, "página \(caso.pagina): \(lista.count) enlaces, no \(caso.enlaces.count)")
+            for (i, (e, x)) in zip(lista, caso.enlaces).enumerated() {
+                let sigue = i < caso.seSiguen.count && e.seSigue == caso.seSiguen[i]
+                let bien = cerca(e.caja, x.caja, 0.01) && mismaAccion(e.accion, x.accion) && sigue
+                r.comprobar(bien, "página \(caso.pagina), enlace \(i): \(e) (se sigue: \(e.seSigue)), no \(x)")
+            }
+        case .failure(let fallo):
+            r.comprobar(false, "enlaces de la página \(caso.pagina): \(fallo)")
+        }
+    }
+
+    // Si tiene texto (0.18)
+    for caso in tieneTextoMotor {
+        let tiene = motor.esperando { doc.tieneTexto(en: caso.desde...caso.hasta) }
+        if case .success(let t) = tiene {
+            r.comprobar(t == caso.tiene, "tieneTexto(\(caso.desde)...\(caso.hasta)) da \(t)")
+        } else {
+            r.comprobar(false, "tieneTexto(\(caso.desde)...\(caso.hasta)): \(tiene)")
+        }
+    }
+
+    // Búsquedas en todo el documento (0.18): sin mayúsculas ni tildes, con la palabra partida, celdas lejanas, blancos…
+    for caso in busquedasMotor {
+        switch motor.esperando({ doc.buscarEnTodo(caso.consulta) }) {
+        case .success(let hallados):
+            r.comprobar(hallados.count == caso.hallazgos.count,
+                        "«\(caso.consulta)»: \(hallados.count) hallazgos, no \(caso.hallazgos.count)")
+            for (i, (h, x)) in zip(hallados, caso.hallazgos).enumerated() {
+                r.comprobar(mismoHallazgo(h, x), "«\(caso.consulta)», hallazgo \(i): \(h), no \(x)")
+            }
+        case .failure(let fallo):
+            r.comprobar(false, "«\(caso.consulta)»: \(fallo)")
+        }
+    }
+    if let todas = busquedasMotor.first(where: { $0.consulta == "a" }) {
+        let enLaDos = todas.hallazgos.filter { $0.pagina == 2 }
+        if case .success(let h) = motor.esperando({ doc.buscar("a", pagina: 2) }) {
+            r.comprobar(h.count == enLaDos.count && zip(h, enLaDos).allSatisfy { mismoHallazgo($0, $1) },
+                        "«a» en la página 2: \(h.count) hallazgos, no \(enLaDos.count)")
+        } else {
+            r.comprobar(false, "«a» en la página 2 falla")
+        }
+        if case .success(let tres) = motor.esperando({ doc.buscarEnTodo("a", maximo: 3) }) {
+            r.comprobar(tres.count == 3, "«a» con un máximo de 3 da \(tres.count) hallazgos")
+        } else {
+            r.comprobar(false, "«a» con un máximo de 3 falla")
+        }
+    }
+
     // El mismo documento desde 16 hilos a la vez: la cola los pone en fila y todos salen bien (I1)
     let grupo = DispatchGroup()
     let candado = NSLock()
@@ -204,6 +321,14 @@ func probarMotor(_ r: inout ResultadoPruebas) {
     var cerradoBien = !cerrado.0 && cerrado.3 == antes
     if case .failure(.cerrado) = cerrado.1, case .failure(.cerrado) = cerrado.2 {} else { cerradoBien = false }
     r.comprobar(cerradoBien, "después de cerrar: abierto \(cerrado.0), texto \(cerrado.1), tamaño \(cerrado.2), abiertos \(cerrado.3) (antes \(antes))")
+    let tras = motor.esperando { () -> (Result<[EntradaIndice], FalloMotor>, Result<[EnlacePDF], FalloMotor>, Result<[Hallazgo], FalloMotor>) in
+        (doc.indice(), doc.enlaces(pagina: 1), doc.buscarEnTodo("a"))
+    }
+    var trasBien = true
+    if case .failure(.cerrado) = tras.0 {} else { trasBien = false }
+    if case .failure(.cerrado) = tras.1 {} else { trasBien = false }
+    if case .failure(.cerrado) = tras.2 {} else { trasBien = false }
+    r.comprobar(trasBien, "después de cerrar, índice \(tras.0), enlaces \(tras.1) y búsqueda \(tras.2)")
 
     // Soltar sin cerrar: el deinit manda el cierre a la cola y el documento deja de contar
     do {

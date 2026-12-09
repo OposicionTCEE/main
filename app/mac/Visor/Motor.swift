@@ -1,4 +1,5 @@
-// Motor del visor propio de la Mesa: la única puerta a PDFium (main/VISOR.md §4, invariante I1). Desde la 0.16.
+// Motor del visor propio de la Mesa: la única puerta a PDFium (main/VISOR.md §4, invariante I1). Desde la 0.16; documentos y
+// letras desde la 0.17; enlaces, índice y búsqueda (con Busqueda.swift) desde la 0.18.
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
@@ -60,6 +61,47 @@ struct TextoPagina {
     var generadas: Int { letras.reduce(0) { $0 + ($1.generada ? 1 : 0) } }
     var guiones: Int { letras.reduce(0) { $0 + ($1.guion ? 1 : 0) } }
     var erroresUnicode: Int { letras.reduce(0) { $0 + ($1.errorUnicode ? 1 : 0) } }
+}
+
+/// Un sitio de este documento al que lleva un enlace o una entrada del índice (0.18): la página, desde 1, y el punto, en
+/// espacio PDF, si el destino lo dice (/XYZ; cada coordenada puede faltar).
+struct DestinoPDF: Equatable {
+    let pagina: Int
+    let x: CGFloat?
+    let y: CGFloat?
+}
+
+/// Adónde lleva un enlace del fichero (0.18).
+enum AccionEnlace: Equatable {
+    case pagina(DestinoPDF)
+    case uri(String)
+    case otra(String)         // otro PDF, abrir un programa, un PDF incrustado…: no se sigue; el texto dice cuál
+}
+
+/// Un enlace que trae el fichero (una anotación /Link), con su recuadro en espacio PDF (0.18). Los que detecta PDFium en el
+/// texto (FPDFLink_LoadWebLinks) no se usan: serían otro detector (VISOR.md §7).
+struct EnlacePDF: Equatable {
+    let caja: CGRect
+    let accion: AccionEnlace
+
+    /// Si la Mesa lo sigue: los de otra página del documento y los http, https y file (como MesaMac.esquemaPermitido; el
+    /// usuario, 8/12/2026: ni teléfono ni correo).
+    var seSigue: Bool {
+        switch accion {
+        case .pagina: return true
+        case .uri(let u):
+            let esquema = u.split(separator: ":", maxSplits: 1).first.map { $0.lowercased() } ?? ""
+            return u.contains(":") && ["http", "https", "file"].contains(esquema)
+        case .otra: return false
+        }
+    }
+}
+
+/// Una entrada del índice del PDF (sus marcadores), en orden y con su nivel (0: el primero), como MesaMac.indice (0.18).
+struct EntradaIndice: Equatable {
+    let titulo: String
+    let nivel: Int
+    let destino: DestinoPDF?  // nil si no lleva a una página de este documento
 }
 
 enum FalloMotor: Error, Equatable, CustomStringConvertible {
@@ -383,6 +425,106 @@ final class DocumentoPDFium {
         }
     }
 
+    /// Si el documento tiene texto: alguna letra que no sea un blanco ni generada en esas páginas (por defecto, las seis
+    /// primeras, como MesaMac.tieneTexto). Un escaneado sin texto reconocido no tiene. Sin páginas, true (como MesaMac).
+    func tieneTexto(en paginas: ClosedRange<Int> = 1...6) -> Result<Bool, FalloMotor> {
+        enCola()
+        guard self.paginas > 0 else { return abierto ? .success(true) : .failure(.cerrado) }
+        let desde = max(1, paginas.lowerBound)
+        let hasta = min(self.paginas, paginas.upperBound)
+        guard desde <= hasta else { return .success(false) }
+        for k in desde...hasta {
+            switch texto(pagina: k) {
+            case .failure(let fallo):
+                return .failure(fallo)
+            case .success(let t):
+                let hay = t.letras.contains { l in
+                    !l.generada && !(l.escalar?.properties.isWhitespace ?? false)
+                }
+                if hay { return .success(true) }
+            }
+        }
+        return .success(false)
+    }
+
+    /// Dónde está `consulta` en una página (Busqueda.swift: sin mayúsculas ni tildes, con las palabras partidas unidas).
+    func buscar(_ consulta: String, pagina: Int) -> Result<[Hallazgo], FalloMotor> {
+        switch texto(pagina: pagina) {
+        case .failure(let fallo): return .failure(fallo)
+        case .success(let t): return .success(Busqueda.buscar(consulta, en: t))
+        }
+    }
+
+    /// Lo mismo en todo el documento, de la primera página a la última, hasta `maximo` hallazgos. De una vez, en la cola:
+    /// para las pruebas; la app (F2) buscará página a página para no tener ocupada la cola.
+    func buscarEnTodo(_ consulta: String, maximo: Int = 10000) -> Result<[Hallazgo], FalloMotor> {
+        enCola()
+        var res: [Hallazgo] = []
+        var k = 1
+        while k <= paginas && res.count < maximo {
+            switch buscar(consulta, pagina: k) {
+            case .failure(let fallo): return .failure(fallo)
+            case .success(let h): res.append(contentsOf: h.prefix(maximo - res.count))
+            }
+            k += 1
+        }
+        return .success(res)
+    }
+
+    /// Los enlaces que trae el fichero en una página (anotaciones /Link), en su orden.
+    func enlaces(pagina: Int) -> Result<[EnlacePDF], FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (p: FPDF_PAGE) -> Result<[EnlacePDF], FalloMotor> in
+            guard let d = self.doc else { return .failure(.cerrado) }
+            var res: [EnlacePDF] = []
+            var posicion: Int32 = 0
+            var enlace: FPDF_LINK? = nil
+            while res.count < 10000, FPDFLink_Enumerate(p, &posicion, &enlace) != 0, let e = enlace {
+                var r = FS_RECTF()
+                guard FPDFLink_GetAnnotRect(e, &r) != 0 else { continue }
+                let caja = GeometriaPagina.entre(CGPoint(x: CGFloat(r.left), y: CGFloat(r.bottom)),
+                                                 CGPoint(x: CGFloat(r.right), y: CGFloat(r.top)))
+                if let a = DocumentoPDFium.accion(d, FPDFLink_GetDest(d, e), FPDFLink_GetAction(e)) {
+                    res.append(EnlacePDF(caja: caja, accion: a))
+                }
+            }
+            return .success(res)
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// El índice del PDF (sus marcadores), de arriba abajo y con su nivel, hasta `maximo` entradas. A prueba de PDF mal
+    /// hechos: un marcador que ya salió no se vuelve a recorrer (los ciclos acabarían en un bucle) y no se baja de 64 niveles.
+    func indice(maximo: Int = 3000) -> Result<[EntradaIndice], FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        guard let d = doc else { return .failure(.cerrado) }
+        var res: [EntradaIndice] = []
+        var vistos = Set<FPDF_BOOKMARK>()
+        func recorrer(_ padre: FPDF_BOOKMARK?, _ nivel: Int) {
+            var hijo = FPDFBookmark_GetFirstChild(d, padre)
+            while let b = hijo, res.count < maximo, nivel < 64, !vistos.contains(b) {
+                vistos.insert(b)
+                var destino: DestinoPDF? = nil
+                if let a = DocumentoPDFium.accion(d, FPDFBookmark_GetDest(d, b), FPDFBookmark_GetAction(b)),
+                   case .pagina(let dp) = a {
+                    destino = dp
+                }
+                res.append(EntradaIndice(titulo: DocumentoPDFium.tituloMarcador(b), nivel: nivel, destino: destino))
+                recorrer(b, nivel + 1)
+                hijo = FPDFBookmark_GetNextSibling(d, b)
+            }
+        }
+        recorrer(nil, 0)
+        return .success(res)
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
     /// Dibuja la página a `escala` en un mapa de bits BGRA con fondo blanco (y las anotaciones), y mide la tinta.
     func dibujar(pagina: Int, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
         enCola()
@@ -479,6 +621,63 @@ final class DocumentoPDFium {
                         generada: FPDFText_IsGenerated(tp, i) == 1, guion: FPDFText_IsHyphen(tp, i) == 1,
                         errorUnicode: FPDFText_HasUnicodeMapError(tp, i) == 1, angulo: FPDFText_GetCharAngle(tp, i),
                         tamano: FPDFText_GetFontSize(tp, i))
+    }
+
+    /// Adónde lleva un enlace o un marcador: su destino directo o, si no tiene, su acción. nil si no lleva a ningún sitio.
+    private static func accion(_ d: FPDF_DOCUMENT, _ destino: FPDF_DEST?, _ accion: FPDF_ACTION?) -> AccionEnlace? {
+        if let dd = destino {
+            return paginaDe(d, dd).map { AccionEnlace.pagina($0) } ?? .otra("destino sin página")
+        }
+        guard let a = accion else { return nil }
+        let tipo = FPDFAction_GetType(a)
+        if tipo == UInt(PDFACTION_GOTO) {
+            guard let dd = FPDFAction_GetDest(d, a), let dp = paginaDe(d, dd) else { return .otra("destino sin página") }
+            return .pagina(dp)
+        }
+        if tipo == UInt(PDFACTION_URI) {
+            let n = FPDFAction_GetURIPath(d, a, nil, 0)
+            guard n > 0 else { return .otra("dirección vacía") }
+            var bytes = [UInt8](repeating: 0, count: Int(n))
+            _ = FPDFAction_GetURIPath(d, a, &bytes, n)
+            return .uri(String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self))
+        }
+        if tipo == UInt(PDFACTION_REMOTEGOTO) || tipo == UInt(PDFACTION_LAUNCH) {
+            let n = FPDFAction_GetFilePath(a, nil, 0)
+            var bytes = [UInt8](repeating: 0, count: Int(n))
+            if n > 0 { _ = FPDFAction_GetFilePath(a, &bytes, n) }
+            let ruta = String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
+            return .otra((tipo == UInt(PDFACTION_LAUNCH) ? "abrir: " : "otro PDF: ") + ruta)
+        }
+        if tipo == UInt(PDFACTION_EMBEDDEDGOTO) { return .otra("PDF incrustado") }
+        return .otra("acción no admitida")
+    }
+
+    /// La página (desde 1) y el punto de un destino; nil si no lleva a ninguna página de este documento.
+    private static func paginaDe(_ d: FPDF_DOCUMENT, _ destino: FPDF_DEST) -> DestinoPDF? {
+        let indice = Int(FPDFDest_GetDestPageIndex(d, destino))
+        guard indice >= 0, indice < Int(FPDF_GetPageCount(d)) else { return nil }
+        var hayX: FPDF_BOOL = 0
+        var hayY: FPDF_BOOL = 0
+        var hayZoom: FPDF_BOOL = 0
+        var x: Float = 0
+        var y: Float = 0
+        var zoom: Float = 0
+        var px: CGFloat? = nil
+        var py: CGFloat? = nil
+        if FPDFDest_GetLocationInPage(destino, &hayX, &hayY, &hayZoom, &x, &y, &zoom) != 0 {
+            if hayX != 0 { px = CGFloat(x) }
+            if hayY != 0 { py = CGFloat(y) }
+        }
+        return DestinoPDF(pagina: indice + 1, x: px, y: py)
+    }
+
+    /// El título de un marcador (PDFium lo da en UTF-16LE, terminado en 0).
+    private static func tituloMarcador(_ b: FPDF_BOOKMARK) -> String {
+        let n = FPDFBookmark_GetTitle(b, nil, 0)
+        guard n > 2 else { return "" }
+        var unidades = [UInt16](repeating: 0, count: Int(n) / 2 + 1)
+        _ = FPDFBookmark_GetTitle(b, &unidades, UInt(unidades.count * 2))
+        return String(decoding: unidades.prefix(while: { $0 != 0 }), as: UTF16.self)
     }
     #endif
 }

@@ -53,6 +53,8 @@
 // 0.17: el motor abre documentos que duran y lee las letras con sus marcas (VISOR.md §1). La línea «pdfium» del registro dice
 // además cuántas letras de la página 1 añade PDFium por su cuenta (generadas), cuántos guiones de fin de renglón hay y lo que
 // tarda en leerlas. Lo que se ve no cambia.
+// 0.18: el motor sabe también el índice, los enlaces y buscar (VISOR.md §1); la línea «pdfium» dice cuántas entradas tiene el
+// índice (al lado de las de PDFKit) y cuántos enlaces hay en la página 1. Lo que se ve no cambia.
 import Cocoa
 import Security
 import WebKit
@@ -2549,6 +2551,7 @@ final class MesaMac: NSObject {
             return
         }
         let paginasKit = documento.pageCount
+        let indiceKit = MesaMac.indice(documento).count
         var tamanoKit = CGSize.zero
         var giroKit = 0
         var letrasKit = 0
@@ -2583,6 +2586,13 @@ final class MesaMac: NSObject {
                     }
                     linea += " (PDFKit \(medida(tamanoKit)) pt, \(giroKit)°, \(letrasKit) letras); dibujada a ×\(String(format: "%.2f", p.escala))"
                     linea += " (\(p.ancho)×\(p.alto) px) en \(Medidas.ms(p.msDibujo)); tinta \(String(format: "%.1f", p.tinta * 100)) %"
+                    switch doc.indice() {
+                    case .success(let entradas): linea += "; índice \(entradas.count) entradas (PDFKit \(indiceKit))"
+                    case .failure(let fallo): linea += "; índice: \(fallo)"
+                    }
+                    if case .success(let enlaces) = doc.enlaces(pagina: 1) {
+                        linea += "; enlaces en la página 1: \(enlaces.count), se siguen \(enlaces.filter { $0.seSigue }.count)"
+                    }
                     if let img = p.imagen {
                         try? FileManager.default.createDirectory(at: destino.deletingLastPathComponent(), withIntermediateDirectories: true)
                         if let salida = CGImageDestinationCreateWithURL(destino as CFURL, "public.png" as CFString, 1, nil) {
