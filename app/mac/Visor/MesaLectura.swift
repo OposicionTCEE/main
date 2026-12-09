@@ -4,7 +4,10 @@
 // visor de prueba aún no están (búsqueda y miniaturas, más adelante en F2; seleccionar y marcar, F3 y F4).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo, sin trozos todavía), R2 (reciclar a las 100 páginas leídas, en el motor),
-// R5 (abiertas solo las páginas visibles) y R8 (las líneas «memoria» del registro). R3 y R4 llegan en la 0.20.
+// R5 (abiertas solo las páginas visibles) y R8 (las líneas «memoria» del registro). R3 y R4, más adelante.
+//
+// Nitidez (0.19.1, I12): la vista va en píxeles enteros de la ventana y, junto a cada línea «memoria», una línea «nitidez» dice
+// cómo cayeron las páginas en los píxeles (de prueba, como las de memoria: se quita en F5).
 //
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
@@ -73,11 +76,20 @@ final class MesaLectura: NSObject {
     private var reloj: Timer?
     private weak var contenedor: NSView?
     private weak var web: NSView?
+    // Nitidez (0.19.1, de prueba): lo pintado desde la última línea «nitidez» y lo que se apartaba de un píxel entero
+    private var pintadasExactas = 0
+    private var pintadasEstiradas = 0
+    private var peorAntes: CGFloat = 0
+    private var peorPagina: CGFloat = 0
+    private var peorLienzo: CGFloat = 0
+    private var desvioHueco: CGFloat = 0
+    private var ultimaMedida: MedidaNitidez?
 
     override init() {
         super.init()
         vista.isHidden = true
         vista.lienzo.imagenDe = { [weak self] p in self?.imagenPara(p) }
+        vista.lienzo.alMedir = { [weak self] m in self?.medido(m) }
         vista.alMoverse = { [weak self] in self?.movido() }
         vista.alEmpezarZoom = { [weak self] in self?.pellizcando = true }
         vista.alAcabarZoom = { [weak self] in self?.zoomAcabado() }
@@ -130,8 +142,14 @@ final class MesaLectura: NSObject {
         func num(_ k: String) -> CGFloat { CGFloat((c[k] as? NSNumber)?.doubleValue ?? 0) }
         let activa = (c["activa"] as? Bool) ?? false
         let hueco = NSRect(x: num("x"), y: num("y"), width: num("ancho"), height: num("alto"))
-        if let alto = contenedor?.bounds.height {
-            vista.frame = NSRect(x: hueco.minX, y: alto - hueco.maxY, width: hueco.width, height: hueco.height)
+        if let contenedor = contenedor {
+            let r = NSRect(x: hueco.minX, y: contenedor.bounds.height - hueco.maxY, width: hueco.width, height: hueco.height)
+            // 0.19.1 (nitidez): en píxeles enteros de la ventana (la página web puede dar medios puntos)
+            let s = contenedor.window?.backingScaleFactor ?? 1
+            let w = contenedor.convert(r, to: nil)
+            desvioHueco = max(Encaje.desvio(w.minX * s), Encaje.desvio(w.minY * s), Encaje.desvio(w.maxX * s),
+                              Encaje.desvio(w.maxY * s))
+            vista.frame = contenedor.backingAlignedRect(r, options: .alignAllEdgesNearest)
         }
         if ajustarPendiente, hueco.width > 0, let t = pestanaActual() {
             ajustarPendiente = false
@@ -428,7 +446,8 @@ final class MesaLectura: NSObject {
             cupo.quitar(vieja)
         }
         cambios = true
-        if actual == k.doc { vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina)) }
+        // con su borde y el píxel que puede pasar el sitio encajado (Encaje.sitio)
+        if actual == k.doc { vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina).insetBy(dx: -3, dy: -3)) }
     }
 
     private func movido() {
@@ -443,6 +462,7 @@ final class MesaLectura: NSObject {
 
     private func zoomAcabado() {
         pellizcando = false
+        vista.irA(y: vista.zonaVisible.minY)     // 0.19.1: lo desplazado, otra vez en píxeles enteros con el zoom nuevo
         vista.lienzo.needsDisplay = true
         pedirDibujos()
     }
@@ -453,11 +473,52 @@ final class MesaLectura: NSObject {
         t.zoom = vista.zoom
     }
 
+    // MARK: - Nitidez (0.19.1, I12; de prueba: se quita en F5 con las líneas «memoria» y «medida»)
+
+    private func medido(_ m: MedidaNitidez) {
+        if m.exacta {
+            pintadasExactas += 1
+            peorAntes = max(peorAntes, m.desvioAntes)
+            peorPagina = max(peorPagina, m.desvioPagina)
+        } else {
+            pintadasEstiradas += 1
+        }
+        peorLienzo = max(peorLienzo, m.desvioLienzo)
+        ultimaMedida = m
+    }
+
+    /// Línea «nitidez» del registro, si se pintó algo desde la anterior. La escala al pintar debe ser la de las imágenes (el
+    /// zoom por la de la pantalla; si no, la pantalla estira lo pintado). «Sin encajar» dice cuánto se apartarían de un píxel
+    /// entero la página, lo desplazado y el hueco de la página web, como en la 0.19; «encajadas», cuánto se apartan ahora
+    /// (0,00: caen justas).
+    private func escribirNitidez() {
+        guard let m = ultimaMedida, pintadasExactas + pintadasEstiradas > 0 else { return }
+        let clip = vista.desplazamiento.contentView as? ClipCentrado
+        let desplazado = clip?.desvioAntes ?? 0
+        var linea = "nitidez: pantalla ×" + String(format: "%.0f", Double(m.pantalla))
+        linea += "; al pintar, " + String(format: "%.3f", Double(m.escala)) + " píxeles por punto"
+        linea += " (zoom × pantalla: " + String(format: "%.3f", Double(m.esperada)) + ")"
+        linea += "; páginas pintadas píxel a píxel \(pintadasExactas) veces, estiradas \(pintadasEstiradas)"
+        linea += "; sin encajar, lo más que se apartarían de un píxel entero: página " + String(format: "%.2f", Double(peorAntes))
+        linea += ", desplazamiento " + String(format: "%.2f", Double(desplazado))
+        linea += ", hueco " + String(format: "%.2f", Double(desvioHueco)) + " px"
+        linea += "; encajadas: página " + String(format: "%.2f", Double(peorPagina))
+        linea += ", lienzo " + String(format: "%.2f", Double(peorLienzo)) + " px"
+        anotar(linea)
+        pintadasExactas = 0
+        pintadasEstiradas = 0
+        peorAntes = 0
+        peorPagina = 0
+        peorLienzo = 0
+        clip?.desvioAntes = 0
+    }
+
     // MARK: - Registro (R8)
 
     /// Línea «memoria» del registro: la huella de la app, el cupo y, de cada documento abierto en PDFium, sus páginas leídas
-    /// (se cuentan en la cola del motor) y las abiertas
+    /// (se cuentan en la cola del motor) y las abiertas. Antes, la línea «nitidez» (0.19.1), si toca.
     private func registrar(_ evento: String) {
+        escribirNitidez()
         let lista = pestanas.values.sorted { $0.n < $1.n }
         let docs = lista.map { $0.documento }
         let numeros = lista.map { $0.n }

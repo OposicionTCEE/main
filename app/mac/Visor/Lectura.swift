@@ -1,45 +1,112 @@
 // Vista de lectura del visor propio (0.19, F2): el documento en una columna que se desplaza, con zoom (pellizco, ⌘+ y ⌘−,
 // ajustar al ancho). La pinta con las imágenes que le da MesaLectura, que las pide al motor y las guarda en el cupo (R1).
 // AppKit, sin PDFium. No depende de TCEE.swift (I2).
+//
+// Nitidez (0.19.1, I12): lo desplazado, el sitio de la vista y cada página caen en píxeles enteros de la pantalla, y la imagen
+// buena de una página se pinta píxel a píxel, sin suavizar (Encaje, en Disposicion.swift). En la 0.19 las páginas caían entre
+// píxeles y se pedía suavizado (aunque la imagen decía que no; no se sabe cuál mandaba), y se veía algo más borrosa que con el
+// visor de Apple.
 
 import AppKit
 
-/// La vista de desplazamiento centra el lienzo cuando es más estrecho (o más bajo) que ella, como Vista Previa
+/// La vista de desplazamiento centra el lienzo cuando es más estrecho (o más bajo) que ella, como Vista Previa, y deja lo que
+/// se ve empezando en un píxel entero de la pantalla (0.19.1)
 final class ClipCentrado: NSClipView {
+    /// Lo más que se apartaba de un píxel entero lo desplazado antes de encajarlo, para la línea «nitidez» (la lee y la pone
+    /// a 0 MesaLectura; de prueba, se quita en F5)
+    var desvioAntes: CGFloat = 0
+
     override func constrainBoundsRect(_ propuesto: NSRect) -> NSRect {
         var r = super.constrainBoundsRect(propuesto)
         guard let documento = documentView else { return r }
         let f = documento.frame
         if r.width > f.width { r.origin.x = f.minX - (r.width - f.width) / 2 }
         if r.height > f.height { r.origin.y = f.minY - (r.height - f.height) / 2 }
+        // en píxeles enteros con el zoom de r (el ancho del marco entre el de r): si no, la pantalla mezcla los píxeles de
+        // las páginas con sus vecinos al ponerlas en su sitio
+        if r.width > 0, frame.width > 0 {
+            let escala = frame.width / r.width * (window?.backingScaleFactor ?? 1)
+            desvioAntes = max(desvioAntes, Encaje.desvio(r.origin.x * escala), Encaje.desvio(r.origin.y * escala))
+            if r.width < f.width {
+                r.origin.x = Encaje.alPixel(r.origin.x, escala, dentroDe: f.minX, f.maxX - r.width)
+            } else {
+                r.origin.x = Encaje.alPixel(r.origin.x, escala)
+            }
+            if r.height < f.height {
+                r.origin.y = Encaje.alPixel(r.origin.y, escala, dentroDe: f.minY, f.maxY - r.height)
+            } else {
+                r.origin.y = Encaje.alPixel(r.origin.y, escala)
+            }
+        }
         return r
     }
 }
 
+/// Cómo cayó en los píxeles una página pintada con su imagen (0.19.1), para la línea «nitidez» del registro. De prueba: se
+/// quita en F5 con las demás líneas de medida.
+struct MedidaNitidez {
+    /// Píxeles por punto de la pantalla (1 sin Retina, 2 con Retina)
+    var pantalla: CGFloat
+    /// Píxeles por punto del lienzo al pintar, según el contexto
+    var escala: CGFloat
+    /// La escala de las imágenes: el zoom por la de la pantalla
+    var esperada: CGFloat
+    /// La imagen se pintó píxel a píxel, sin suavizar
+    var exacta: Bool
+    /// Lo que la esquina de la página se apartaría de un píxel entero sin encajarla, y lo que se aparta encajada (0: justa)
+    var desvioAntes: CGFloat
+    var desvioPagina: CGFloat
+    /// Lo mismo, del lienzo en la ventana (con lo desplazado)
+    var desvioLienzo: CGFloat
+}
+
 /// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
-/// el papel y la mejor imagen que haya (la de la escala buena o, mientras llega, otra estirada); sin ninguna, la página en
-/// blanco.
+/// el papel y la mejor imagen que haya (la de la escala buena, píxel a píxel; mientras llega, otra estirada); sin ninguna, la
+/// página en blanco.
 final class LienzoLectura: NSView {
     var disposicion = DisposicionPaginas(tamanos: [])
     /// La imagen que pintar en una página (desde 1); la da MesaLectura, que la busca en el cupo
     var imagenDe: (Int) -> CGImage? = { _ in nil }
+    /// Cada página pintada con imagen, para la línea «nitidez» (0.19.1; de prueba)
+    var alMedir: (MedidaNitidez) -> Void = { _ in }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
 
     override func draw(_ zona: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let borde = NSColor(calibratedWhite: 0, alpha: 0.14)
-        let calidad: [NSImageRep.HintKey: Any] = [.interpolation: NSNumber(value: NSImageInterpolation.high.rawValue)]
-        for p in disposicion.paginas(en: zona) {
+        // píxeles por punto del lienzo al pintar (el zoom por los de la pantalla), sacados del propio contexto
+        let t = ctx.ctm
+        let escala = (t.a * t.a + t.b * t.b).squareRoot()
+        let pantalla = window?.backingScaleFactor ?? 0
+        let esperada = (enclosingScrollView?.magnification ?? 1) * pantalla
+        let enVentana = convert(NSPoint.zero, to: nil)
+        let desvioLienzo = max(Encaje.desvio(enVentana.x * pantalla), Encaje.desvio(enVentana.y * pantalla))
+        // un poco más que la zona: el sitio encajado de una página puede pasar de su marco hasta un píxel
+        for p in disposicion.paginas(en: zona.insetBy(dx: -2, dy: -2)) {
             let m = disposicion.marco(p)
+            let img = imagenDe(p)
+            let tam = img.map { CGSize(width: $0.width, height: $0.height) }
+            let (sitio, exacta) = Encaje.sitio(m, escala: escala, imagen: tam)
             borde.setFill()
-            NSBezierPath(rect: m.insetBy(dx: -0.75, dy: -0.75)).fill()
+            NSBezierPath(rect: sitio.insetBy(dx: -0.75, dy: -0.75)).fill()
             NSColor.white.setFill()
-            NSBezierPath(rect: m).fill()
-            if let img = imagenDe(p) {
-                let imagen = NSImage(cgImage: img, size: m.size)
-                imagen.draw(in: m, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: calidad)
-            }
+            NSBezierPath(rect: sitio).fill()
+            guard let imagen = img else { continue }
+            // el lienzo está volteado: la imagen se endereza alrededor de su sitio
+            ctx.saveGState()
+            ctx.interpolationQuality = exacta ? CGInterpolationQuality.none : CGInterpolationQuality.high
+            ctx.translateBy(x: sitio.minX, y: sitio.maxY)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
+            ctx.restoreGState()
+            let antes = ctx.convertToDeviceSpace(m.origin)
+            let despues = ctx.convertToDeviceSpace(sitio.origin)
+            alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, esperada: esperada, exacta: exacta,
+                                  desvioAntes: max(Encaje.desvio(antes.x), Encaje.desvio(antes.y)),
+                                  desvioPagina: max(Encaje.desvio(despues.x), Encaje.desvio(despues.y)),
+                                  desvioLienzo: desvioLienzo))
         }
     }
 }
@@ -119,6 +186,16 @@ final class VistaLectura: NSView {
     @objc private func movido(_ aviso: Notification) { alMoverse() }
     @objc private func empiezaZoom(_ aviso: Notification) { alEmpezarZoom() }
     @objc private func acabaZoom(_ aviso: Notification) { alAcabarZoom() }
+
+    /// La ventana pasa a otra pantalla (con Retina o sin ella), 0.19.1: el sitio de la vista y lo desplazado, otra vez en
+    /// píxeles enteros, y las imágenes, a la escala nueva (las pide MesaLectura al moverse)
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        guard window != nil else { return }
+        if let encima = superview { frame = encima.backingAlignedRect(frame, options: .alignAllEdgesNearest) }
+        irA(y: zonaVisible.minY)
+        alMoverse()
+    }
 
     /// Pone otro documento (o ninguno): el lienzo, del tamaño de su disposición
     func poner(_ d: DisposicionPaginas) {

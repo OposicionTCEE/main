@@ -293,13 +293,15 @@ final class MotorPDFium {
         return (Double(n) / total, caja)
     }
 
-    /// Un CGImage de un mapa BGRA de PDFium: BGRA en memoria es ARGB de 32 bits en orden pequeño.
+    /// Un CGImage de un mapa BGRA de PDFium: BGRA en memoria es ARGB de 32 bits en orden pequeño. Desde la 0.19.1, con
+    /// shouldInterpolate: el suavizado lo decide quien la pinta (la vista de lectura: la imagen buena, sin suavizar; la que se
+    /// estira mientras llega, suavizada).
     static func imagen(_ datos: [UInt8], ancho: Int, alto: Int, fila: Int) -> CGImage? {
         guard let proveedor = CGDataProvider(data: Data(datos) as CFData) else { return nil }
         let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
-                       decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+                       decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     /// Ancho y alto del mapa de bits de una página vista de `tamano` puntos a `escala`, sin pasar de ladoMaximo por lado,

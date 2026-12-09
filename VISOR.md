@@ -6,8 +6,30 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
-- **F2 empezada con la 0.19** (9/12/2026, sin probar aún en el Mac): el visor de lectura con PDFium, detrás del interruptor
-  de Ajustes › Mesa (`mesaReiniciar {motor}`; se aplica al recargar). Con el de Apple, todo sigue como en la 0.18.
+- **0.19.1, nitidez (I12)** (9/12/2026, sin probar aún en el Mac; aprobada por el usuario, «Si», 14:07). Un solo cambio:
+  - Resultado de la 0.19 en el Mac (instalada a las 13:23; 1271/1271; corpus 3190/3190): funciona, pero el usuario la vio
+    «ligeramente más borrosa que Apple»; la memoria llegó a 633 MB (§9, «Memoria», resultado de la 0.19). La ventana estaba
+    en una pantalla sin Retina: la página 1 del libro de De Grauwe (595,2 × 842,1 pt) a zoom 2,29 ocupaba 10 MB en el cupo
+    (con Retina, 40). En el vídeo del usuario no se distingue: la compresión borra esa diferencia.
+  - Causa probable (sin confirmar): las páginas caían entre píxeles (zoom de ajustar al ancho 2,29, margen 16 → 36,64 px) y
+    el lienzo pedía suavizado al pintarlas (`NSImage` con interpolación alta), aunque la imagen del motor llevaba
+    `shouldInterpolate: false` y no se sabe cuál mandaba; o la pantalla componía el lienzo desplazado medio píxel. Una parte
+    puede venir de PDFium (se verá después del arreglo): en un PDF con texto, como el KOF, dibuja las letras algo más finas
+    que el Mac; en el libro, que es un escaneado (cada página, una imagen), cuenta cómo estira la imagen del escaneo.
+  - Hecho: `Encaje` (en `Disposicion.swift`, puro): la imagen buena de cada página se pinta píxel a píxel, sin suavizar,
+    empezando en un píxel entero; la estirada (mientras llega la buena, o la que pasa de ladoMaximo) con sus cuatro bordes en
+    píxeles enteros y suavizada. `ClipCentrado` deja lo desplazado en píxeles enteros (sin sacar del documento lo que estaba
+    dentro; el rebote sigue); `MesaLectura.marco` pone la vista en píxeles enteros de la ventana (`backingAlignedRect`); tras
+    cada zoom y al cambiar de pantalla (`viewDidChangeBackingProperties`) se vuelve a encajar y se piden las imágenes a la
+    escala nueva. `LienzoLectura` pinta con CoreGraphics (sin `NSImage`) y las imágenes del motor llevan
+    `shouldInterpolate: true`, para que el suavizado lo decida quien pinta.
+  - Línea `nitidez` del registro (de prueba, como las de memoria: se quita en F5), §9.
+  - Pruebas: 16 más en `PruebasLectura.swift`, todas sin PDFium (T = 1287, 962 sin PDFium).
+  - Si aun así se ve más borrosa que Apple: con la línea `nitidez` se sabrá si la pantalla pinta a otra escala (entonces,
+    zoom por disposición, §2) o si lo que queda es el dibujo de las letras de PDFium.
+- **F2 empezada con la 0.19** (9/12/2026; probada en el Mac a las 13:23, ver arriba): el visor de lectura con PDFium, detrás
+  del interruptor de Ajustes › Mesa (`mesaReiniciar {motor}`; se aplica al recargar). Con el de Apple, todo sigue como en la
+  0.18.
   - Nuevos: `Visor/Cupo.swift` (R1), `Visor/Disposicion.swift` (columna de páginas, pura), `Visor/Lectura.swift`
     (`ClipCentrado`, `LienzoLectura`, `VistaLectura`: NSScrollView con aumento) y `Visor/MesaLectura.swift` (las órdenes de
     lectura del puente, §6, y R8).
@@ -90,7 +112,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     que se trabaja con un PDF a la vez: en la 0.15 la memoria creció abriendo y cerrando el mismo libro (§9). **Entregado
     el 9/12/2026** (§9, «Memoria», y pestaña «Memoria del visor» del Plan; de Sioyek no encontré cómo lo hace, y su
     motor es MuPDF): falta su decisión.
-  - F5: quitar de la app todo lo que es de prueba: las líneas `medida` (0.15) y `memoria` (F2) de `mesa.log`, la línea
+  - F5: quitar de la app todo lo que es de prueba: las líneas `medida` (0.15), `memoria` (F2) y `nitidez` (0.19.1, con
+    `MedidaNitidez`, `alMedir` y `ClipCentrado.desvioAntes`; el encaje se queda) de `mesa.log`, la línea
     `pdfium` y la imagen `~/.tcee/pdfium/ultima-pagina-1.png` que deja `probarPDFium` al abrir cada PDF, y el modo de
     medida. Usuario (9/12/2026, 12:06): «Deberemos quitarlo al acabar, no lo olvides, pues así nos aseguraremos de que sea
     una APP en producción». Apuntado también en la fila de F5 del Plan. Las pruebas al instalar no corren dentro de la
@@ -115,6 +138,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | La app pide macOS 13 (antes, 12) | La biblioteca de PDFium está hecha para macOS 13 (`LC_BUILD_VERSION` minos 13.0); el Mac del usuario tiene 26.5.2 |
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
+| 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
 | 9/12/2026 | Búsqueda propia sobre las letras (0.18) | La de PDFium (`FPDFText_FindStart`) no encuentra «linea» en «línea» ni «selección» partida a final de renglón (probado en la nube). La Mesa de hoy busca sin tildes (PDFKit, `.diacriticInsensitive`), así que la nueva tampoco las distingue |
 | 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
@@ -145,10 +169,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; sin AppKit ni PDFium | 0.19 |
-| `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura | 0.19 |
-| `app/mac/Visor/Lectura.swift` | `ClipCentrado`, `LienzoLectura` (pinta cada página con la imagen que le dan) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros) | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8) y `ConjuntoSeguro` | 0.19 |
-| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera | 0.19 |
+| `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla) | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8 y, desde la 0.19.1, la línea `nitidez`) y `ConjuntoSeguro` | 0.19 |
+| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera | 0.19 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
@@ -202,6 +226,13 @@ Invariantes que no se pueden romper:
 - **I11** (0.19). `MesaLectura`, su cupo y sus pestañas, solo en el hilo principal; los documentos, solo en la cola (I9). Lo
   único que comparten los dos hilos es `ConjuntoSeguro` (qué imágenes siguen haciendo falta), con cerrojo. Cada trabajo de
   dibujo vuelve al hilo principal con `DispatchQueue.main.async`.
+- **I12** (0.19.1, nitidez). La imagen buena de cada página se pinta píxel a píxel: lo desplazado (`ClipCentrado`), el sitio
+  de la vista en la ventana (`MesaLectura.marco`) y la esquina de cada página (`Encaje.sitio`) caen en píxeles enteros de la
+  pantalla, y esa imagen se pinta con el tamaño de sus píxeles y `interpolationQuality = .none`. Solo se estira, suavizada,
+  la de otra escala mientras llega la buena y la que pasa de ladoMaximo. Las imágenes del motor llevan
+  `shouldInterpolate: true`: el suavizado lo decide quien pinta. Lo que se añada al lienzo (selección, marcas: F3, F4) se
+  encaja igual o se pinta encima sin mover las páginas; lo que cambie el sitio de una página invalida su marco con 3 puntos
+  de más (el borde y el píxel que puede pasar el sitio encajado).
 - **I9** (0.17). Un `DocumentoPDFium` solo se usa en la cola del motor: dentro de `MotorPDFium.en` (lo normal en la app),
   de `esperando` (pruebas) o del `listo` de `abrir`; cada método lo vigila con `dispatchPrecondition`. Se cierra con
   `cerrar()` o, si nadie lo hizo, al soltarlo: el `deinit` manda el cierre a la cola. El motor es uno solo
@@ -415,6 +446,7 @@ Contrato del ejecutable de pruebas:
 - T = 1271 desde la 0.19 [Probable: contado a mano]: lo de la 0.18 y `PruebasLectura.swift`, 48 sin PDFium (cupo 17,
   disposición 22, ayudas de `MesaLectura` 9) y 24 con él (páginas leídas y reciclado, páginas abiertas, imagen ligera igual
   píxel a píxel que `dibujar`, fichero cambiado y cerrar con una página abierta). Sin PDFium, T = 946.
+- T = 1287 desde la 0.19.1: 16 más de `probarEncaje` (I12), todas sin PDFium. Sin PDFium, T = 962.
 - Después de los fallos, desde la 0.17, la línea `Corpus del usuario (solo informa; no cuenta para instalar): A de T
   coinciden con la nube en N documentos[; apartados: …]; S s` y como mucho 15 diferencias con `≠`. No cambia el código de
   salida: una diferencia ahí pide mirarla, no fabricar la app sin PDFium. Sin `motor.json` o sin PDFium, nada. Por
@@ -574,6 +606,30 @@ Términos:
 **Meta de la puerta 2** (memoria): leer `libro-degrauwe` de principio a fin con huella ≤ 500 MB y ≤ la de Apple con la
 misma lectura; 1 s después de cerrarlo, menos de 100 MB por encima de la de antes de abrirlo; 20 aperturas y cierres
 seguidos sin crecer. Se mide con las líneas R8 en la sesión de la puerta 2, sin pruebas aparte (prometido al usuario).
+
+**Resultado de la 0.19 en el Mac** (9/12/2026, 13:25–13:29: `libro-degrauwe` bajando deprisa y `kof-tablas`, con un paso
+por el visor de Apple; pantalla sin Retina, así que cada página del libro a zoom 2,29 son 10 MB):
+- Pico: huella 633 MB a las 13:26:11 (cupo 245/256 MB, 92 imágenes; 35 páginas leídas desde el último reciclado), por
+  encima de la meta de 500. 30 s después, sin hacer nada, 336 MB; con los dos documentos, 347–450 MB.
+- R2: cuatro reciclados a las 100 páginas leídas: 513 → 416 y 489 → 402 MB (unos 90 MB), y después 588 → 587 y
+  617 → 617 (nada). `Alivio` devolvió 0 MB las cuatro veces.
+- Al pasar a Apple (13:28:29), `memoria reiniciar` con todo vaciado: 379 MB (al abrir el libro, 85). A las 13:29:11, ya
+  otra vez con PDFium, 137 MB. La memoria vuelve, pero unos 40 s después: la meta de 1 s no se cumple.
+- Por investigar después de la 0.19.1 (una cosa por versión): de dónde salen los ~270 MB del pico que no son cupo, ni la
+  base, ni lo que retiene PDFium (~35 MB). Sospechas [Suposición]: la copia `Data(datos)` de cada imagen (el doble mientras
+  se hace), objetos en `autorelease` en la cola del motor y memoria soltada que macOS aún no ha recogido.
+
+**Línea `nitidez`** (0.19.1, I12; de prueba como R8, se quita en F5): justo antes de cada línea `memoria`, si se pintó algo
+desde la anterior. `nitidez: pantalla ×P; al pintar, E píxeles por punto (zoom × pantalla: Z); páginas pintadas píxel a
+píxel N veces, estiradas M; sin encajar, lo más que se apartarían de un píxel entero: página a, desplazamiento b, hueco c px;
+encajadas: página d, lienzo e px`. Cómo leerla:
+- E tiene que ser Z. Si no, AppKit pinta el lienzo a otra escala y la pantalla lo estira: zoom por disposición (§2).
+- d y e tienen que ser 0,00. d mira la esquina de cada página pintada píxel a píxel en lo que pinta el contexto (el mosaico
+  o la ventana); e, la esquina del lienzo en la ventana.
+- a, b y c dicen qué caía entre píxeles sin el encaje: a, las páginas (siempre, con zooms sin redondear); b, lo desplazado
+  (0,00 querría decir que AppKit ya lo encajaba); c, el hueco que da la página web.
+- N y M cuentan dibujos, no páginas distintas. Mucho M con E = Z y sin hacer zoom querría decir que falla la holgura
+  (1,5 px) o la escala de las imágenes.
 
 **Invariante** (al construir F2; sustituye a la última frase de I9): solo `DocumentoPDFium` guarda punteros de PDFium
 (el documento y las páginas abiertas de R5), solo se usan en la cola, y reciclar, vaciar o cerrar cierra las páginas antes
@@ -769,7 +825,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 9/12/2026 | 0.19 | F2, primera parte: visor de lectura con PDFium detrás de Ajustes › Mesa (`MesaLectura`, `VistaLectura`, `CupoImagenes`, `DisposicionPaginas`); en el motor, R2 y R5, `tamanos()` e `imagen(pagina:escala:)`; el puente elige el visor en `mesaReiniciar {motor}`. Reglas R1 (sin trozos), R2, R5 y R8 | Nube: sintaxis, instalador simulado 10/10, `ver_mesa.js` todo bien. Mac: pendiente |
+| 9/12/2026 | 0.19.1 | Nitidez (I12): `Encaje`; lo desplazado, la vista y cada página en píxeles enteros; la imagen buena píxel a píxel, sin suavizar; `shouldInterpolate: true` en las imágenes del motor; reencajar tras el zoom y al cambiar de pantalla; línea `nitidez` (de prueba). Pruebas: 16 más (T = 1287) | Nube: sintaxis (tree-sitter) y las 15 cuentas de `probarEncaje` repetidas en Python. Mac: pendiente |
+| 9/12/2026 | 0.19 | F2, primera parte: visor de lectura con PDFium detrás de Ajustes › Mesa (`MesaLectura`, `VistaLectura`, `CupoImagenes`, `DisposicionPaginas`); en el motor, R2 y R5, `tamanos()` e `imagen(pagina:escala:)`; el puente elige el visor en `mesaReiniciar {motor}`. Reglas R1 (sin trozos), R2, R5 y R8 | Nube: sintaxis, instalador simulado 10/10, `ver_mesa.js` todo bien. Mac (13:23): compiló a la primera, 1271/1271, corpus 3190/3190; funciona, algo más borrosa que Apple, pico de memoria 633 MB (§9) |
 | 9/12/2026 | — (antes de F2) | Memoria: medida de lo que retiene PDFium con el corpus (`scripts/visor/memoria_pdfium.py`), estudio de otros visores y propuesta (§9, «Memoria»; pestaña «Memoria del visor» del Plan) | Nube: 6 PDF del corpus con la 8193. Pendiente de la decisión del usuario |
 | 9/12/2026 | 0.18 | F1, segunda parte: enlaces, índice, `tieneTexto` y búsqueda propia (`Visor/Busqueda.swift`) en `DocumentoPDFium`; `fpdf_doc.h` en el mapa de módulo. Pruebas: `PruebasBusqueda.swift` (25) y 57 más del motor (T = 1199); el corpus compara índice, enlaces y búsquedas. La línea `pdfium` cuenta índice y enlaces | Nube: sintaxis, instalador simulado 10/10, `seleccion.py` 23/23, casos regenerados (`casos_motor.py`, `casos_corpus.py`) y la búsqueda de Python contra los casos hechos a mano. Mac (9/12, 10:45): compiló a la primera, 1199/1199, corpus 3190/3190 (0,7 s); índice igual que PDFKit en 4 PDF: puerta 1 superada, F1 hecha |
 | 9/12/2026 | 0.17 | F1, primera parte: `DocumentoPDFium` (documentos que duran, en la cola; tamaños sin cargar la página, geometría, letras con sus marcas, qué letra toca un punto, dibujar, cerrar y cierre al soltar), `TextoPagina`, `LetraPDF`, invariante I9. Pruebas: `PruebasMotor.swift` (210; T = 1117) y `PruebasCorpus.swift` (informa). La línea `pdfium` cuenta generadas y guiones | Nube: sintaxis, instalador simulado 10/10, casos generados con la 8193 (`casos_motor.py`, `casos_corpus.py`: 15 documentos). Mac (9/12, 10:01): compiló a la primera, 1117/1117, corpus 3012/3012 (1,1 s), línea `pdfium` igual que la nube |

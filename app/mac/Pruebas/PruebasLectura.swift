@@ -1,6 +1,6 @@
 // Pruebas de la lectura del visor propio (0.19, F2; VISOR.md §8 y §9, «Memoria»): el cupo de imágenes (R1) y la disposición de
 // las páginas, sin PDFium; con él, las páginas leídas y el reciclado (R2), las páginas abiertas (R5) y la imagen ligera de una
-// página, con el PDF de prueba del motor (CasosMotor.swift).
+// página, con el PDF de prueba del motor (CasosMotor.swift). Desde la 0.19.1, el encaje en píxeles enteros (I12).
 
 import Foundation
 import CoreGraphics
@@ -8,6 +8,7 @@ import CoreGraphics
 func probarLectura(_ r: inout ResultadoPruebas) {
     probarCupo(&r)
     probarDisposicion(&r)
+    probarEncaje(&r)
     probarAyudasMesaLectura(&r)
     probarReciclado(&r)
 }
@@ -99,6 +100,58 @@ private func probarDisposicion(_ r: inout ResultadoPruebas) {
     r.comprobar(vacia.paginas(en: CGRect(x: 0, y: 0, width: 100, height: 100)).isEmpty, "disposición vacía: ninguna página a la vista")
     let pv = vacia.posicion(arriba: 50)
     r.comprobar(pv.pagina == 1 && pv.fraccion == 0, "disposición vacía: posición (1, 0)")
+}
+
+/// Nitidez (0.19.1, I12): Encaje lleva las páginas y lo desplazado a píxeles enteros, sin salirse del documento
+private func probarEncaje(_ r: inout ResultadoPruebas) {
+    func entero(_ v: CGFloat) -> Bool { abs(v - v.rounded()) < 1e-6 }
+
+    // la página 1 del libro de De Grauwe como se vio en la 0.19: A4, margen 16, zoom 2,29, sin Retina
+    let s: CGFloat = 2.29
+    let m = CGRect(x: 16, y: 16, width: 595.2, height: 842.1)
+    let buena = Encaje.sitio(m, escala: s, imagen: CGSize(width: 1363, height: 1928))
+    r.comprobar(buena.exacta, "I12: la imagen de la escala de la pantalla se pinta píxel a píxel")
+    r.comprobar(entero(buena.marco.minX * s) && entero(buena.marco.minY * s),
+                "I12: la página empieza en un píxel entero (\(buena.marco.minX * s), \(buena.marco.minY * s))")
+    r.comprobar(cerca(buena.marco.width * s, 1363, 1e-6) && cerca(buena.marco.height * s, 1928, 1e-6),
+                "I12: el sitio mide lo que la imagen (\(buena.marco.width * s) × \(buena.marco.height * s) píxeles)")
+    r.comprobar(abs(buena.marco.minX - m.minX) * s <= 0.5 + 1e-9 && abs(buena.marco.minY - m.minY) * s <= 0.5 + 1e-9,
+                "I12: la página se mueve medio píxel como mucho")
+
+    let otra = Encaje.sitio(m, escala: s, imagen: CGSize(width: 1000, height: 1415))
+    r.comprobar(!otra.exacta, "I12: una imagen de otra escala se estira")
+    let bordes = [otra.marco.minX, otra.marco.maxX, otra.marco.minY, otra.marco.maxY]
+    r.comprobar(bordes.allSatisfy { entero($0 * s) }, "I12: estirada, los cuatro bordes en píxeles enteros (\(otra.marco))")
+    let sinImagen = Encaje.sitio(m, escala: s, imagen: nil)
+    r.comprobar(!sinImagen.exacta && sinImagen.marco == otra.marco, "I12: sin imagen, el papel va donde iría la estirada")
+
+    // la holgura: 1,5 píxeles, por los redondeos de la escala en milésimas
+    let justo = Encaje.sitio(m, escala: s, imagen: CGSize(width: 595.2 * s + 1.4, height: 842.1 * s - 1.4))
+    let pasado = Encaje.sitio(m, escala: s, imagen: CGSize(width: 595.2 * s + 1.6, height: 842.1 * s))
+    r.comprobar(justo.exacta && !pasado.exacta, "I12: holgura de 1,5 píxeles")
+
+    // con Retina y zoom 1, medio punto ya es un píxel entero
+    let retina = Encaje.sitio(CGRect(x: 16.25, y: 100.5, width: 100, height: 50), escala: 2,
+                              imagen: CGSize(width: 200, height: 100))
+    r.comprobar(retina.exacta && retina.marco.minX == 16.5 && retina.marco.minY == 100.5,
+                "I12: con Retina, al medio punto más cercano (\(retina.marco))")
+    let nada = Encaje.sitio(m, escala: 0, imagen: CGSize(width: 1, height: 1))
+    r.comprobar(nada.marco == m && !nada.exacta, "I12: con escala 0, la página como está")
+
+    // lo desplazado: al píxel entero más cercano, sin sacar del documento lo que estaba dentro
+    r.comprobar(cerca(Encaje.alPixel(10.3, 2), 10.5, 1e-9), "I12: 10,3 puntos con Retina van a 10,5")
+    let fin: CGFloat = 1000.6           // lo más abajo que se puede ir (con zoom 1, sin Retina)
+    r.comprobar(Encaje.alPixel(1000.6, 1, dentroDe: 0, fin) == 1000, "I12: en el final, hacia dentro (no deja ver fondo)")
+    r.comprobar(Encaje.alPixel(1003.7, 1, dentroDe: 0, fin) == 1004, "I12: pasado el final (el rebote), solo se redondea")
+    r.comprobar(Encaje.alPixel(0.4, 1, dentroDe: 0.4, fin) == 1, "I12: en el principio, hacia dentro")
+
+    r.comprobar(cerca(Encaje.desvio(36.64), 0.36, 1e-9) && Encaje.desvio(37) == 0 && cerca(Encaje.desvio(-0.25), 0.25, 1e-9),
+                "I12: lo que se aparta de un píxel entero")
+
+    // el suavizado lo decide quien pinta la imagen, no la imagen
+    let blanco = [UInt8](repeating: 255, count: 16)
+    r.comprobar(MotorPDFium.imagen(blanco, ancho: 2, alto: 2, fila: 8)?.shouldInterpolate == true,
+                "I12: la imagen deja el suavizado a quien la pinta")
 }
 
 private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.19, 8-9/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.19.1, 8-9/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.19): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.19.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1366,3 +1366,13 @@ después.
   leer el libro de De Grauwe de principio a fin, hacer zoom, cambiar de pestaña con otro PDF y volver, y contar a Claude
   (mejor con un vídeo y la hora) lo que no vaya fino: páginas en blanco, borrosas que no se aclaran, saltos o tirones.
   Claude lee las líneas «memoria» y «lectura» del registro.
+  Probada por el usuario (9/12/2026, 13:23–13:29): 1271 de 1271 y el corpus igual que la nube (3190 de 3190). Funciona,
+  pero «se ve ligeramente más borroso que Apple»; la memoria llegó a 633 MB (la meta es 500) y, al cambiar de visor, tardó
+  unos 40 s en bajar (`VISOR.md` §9, resultado de la 0.19).
+  **0.19.1 (9/12/2026, de prueba)**: solo nitidez. Las páginas del visor de prueba caen justas en los píxeles de la
+  pantalla y la imagen de cada una se pinta tal cual, sin suavizar (mientras llega la de un zoom nuevo, la anterior se
+  estira, como antes). El registro de la Mesa añade una línea «nitidez» (de prueba; se quita en F5). Nada más cambia: la
+  memoria va en la versión siguiente. **Por comprobar (0.19.1)**: que la tarea dice «Pruebas del visor: 1287 de 1287
+  aciertan (…; motor probado con PDFium)»; después, con el visor de prueba, abrir el libro de De Grauwe y el artículo del
+  KOF, mirar si se ve tan nítido como con Apple y, para comparar, dos capturas de pantalla (⌘⇧4, no vídeo) de la misma
+  página al mismo zoom, una con cada visor, con la hora. Claude lee las líneas «nitidez» del registro.

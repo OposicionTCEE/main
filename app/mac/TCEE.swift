@@ -58,6 +58,8 @@
 // 0.19: F2, primera parte. En Ajustes › Mesa se puede elegir el visor de prueba con PDFium (Visor/MesaLectura.swift): leer con
 // desplazamiento, zoom, pestañas, índice e ir a una página, con las reglas de memoria R1, R2, R5 y R8 (VISOR.md §9). El puente
 // lo elige en mesaReiniciar {motor}; con el de Apple, todo sigue como en la 0.18.
+// 0.19.1: nitidez del visor de prueba (VISOR.md §4, I12): cada página cae justa en los píxeles de la pantalla y su imagen se
+// pinta sin suavizar; línea «nitidez» en ~/.tcee/mesa.log (de prueba). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit
