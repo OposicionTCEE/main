@@ -9,6 +9,9 @@
 // Nitidez (0.19.1, I12): la vista va en píxeles enteros de la ventana y, junto a cada línea «memoria», una línea «nitidez» dice
 // cómo cayeron las páginas en los píxeles (de prueba, como las de memoria: se quita en F5).
 //
+// Pellizco (0.19.3): mientras dura, las páginas que se ven se piden al zoom del momento cada `pausaPellizco` como mucho, sin
+// esperar a que se levanten los dedos (`pedirDuranteElPellizco`).
+//
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
 
@@ -41,6 +44,7 @@ final class MesaLectura: NSObject {
 
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
+    static let pausaPellizco: TimeInterval = 0.15   // 0.19.3: durante un pellizco, pedir imágenes como mucho cada 0,15 s
     let cupo = CupoImagenes<CGImage>(limite: MesaLectura.limiteCupo)
 
     /// Un documento abierto en una pestaña
@@ -70,6 +74,8 @@ final class MesaLectura: NSObject {
     private let deseadas = ConjuntoSeguro<ClaveImagen>()
     private var abiertasPedidas: (doc: Int, paginas: Set<Int>)?
     private var pellizcando = false
+    private var pedidoPellizco: DispatchWorkItem?   // 0.19.3: la próxima petición durante el pellizco, si hay una programada
+    private var pedidasEnPellizco = 0               // para la línea «nitidez» (de prueba)
     private var ajustarPendiente = false    // se mostró antes de saber el tamaño del hueco: ajustar al ancho en marco
     private var debajo = false
     private var cambios = false
@@ -374,15 +380,17 @@ final class MesaLectura: NSObject {
     }
 
     /// Lo que se ve y una pantalla arriba y otra abajo: protege lo visible (R1), dice al motor qué páginas deja abiertas (R5)
-    /// y pide las imágenes que faltan, primero las visibles
-    private func pedirDibujos() {
+    /// y pide las imágenes que faltan, primero las visibles. Durante un pellizco (0.19.3), solo lo que se ve.
+    private func pedirDibujos(conAdelanto: Bool = true) {
         guard let t = pestanaActual(), !vista.isHidden, vista.hayDocumento else { return }
         let zona = vista.zonaVisible
         guard zona.width > 0, zona.height > 0 else { return }
         let visibles = t.disposicion.paginas(en: zona)
         let alrededor = zona.insetBy(dx: 0, dy: -zona.height)
         var adelanto: [Int] = []
-        for p in t.disposicion.paginas(en: alrededor) where !visibles.contains(p) { adelanto.append(p) }
+        if conAdelanto {
+            for p in t.disposicion.paginas(en: alrededor) where !visibles.contains(p) { adelanto.append(p) }
+        }
         var protegidas = Set<ClaveImagen>()
         var queridas = Set<ClaveImagen>()
         var faltan: [ClaveImagen] = []
@@ -457,11 +465,34 @@ final class MesaLectura: NSObject {
             t.pagina = p
             avisar(["tipo": "pagina", "doc": t.n, "pagina": p, "paginas": t.paginas])
         }
-        if !pellizcando { pedirDibujos() }
+        if pellizcando {
+            pedirDuranteElPellizco()
+        } else {
+            pedirDibujos()
+        }
+    }
+
+    /// Durante un pellizco (0.19.3): las páginas que se ven, al zoom de ese momento, como mucho una vez cada `pausaPellizco`.
+    /// Cada cambio de zoom deja programada una petición si no la hay, así que también se pide una vez más cuando los dedos se
+    /// quedan quietos sin soltar el trackpad. Hasta la 0.19.2 no se pedía nada hasta levantarlos, y mientras tanto se veía
+    /// la imagen anterior estirada.
+    private func pedirDuranteElPellizco() {
+        guard pedidoPellizco == nil else { return }
+        let trabajo = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.pedidoPellizco = nil
+            guard self.pellizcando else { return }
+            self.pedidasEnPellizco += 1
+            self.pedirDibujos(conAdelanto: false)
+        }
+        pedidoPellizco = trabajo
+        DispatchQueue.main.asyncAfter(deadline: .now() + MesaLectura.pausaPellizco, execute: trabajo)
     }
 
     private func zoomAcabado() {
         pellizcando = false
+        pedidoPellizco?.cancel()
+        pedidoPellizco = nil
         vista.irA(y: vista.zonaVisible.minY)     // 0.19.1: lo desplazado, otra vez en píxeles enteros con el zoom nuevo
         vista.lienzo.needsDisplay = true
         pedirDibujos()
@@ -500,6 +531,7 @@ final class MesaLectura: NSObject {
         linea += " (zoom × pantalla: " + String(format: "%.3f", Double(m.esperada))
         linea += "; lo que enseña ctm: " + String(format: "%.3f", Double(m.escalaCTM)) + ")"
         linea += "; páginas pintadas píxel a píxel \(pintadasExactas) veces, estiradas \(pintadasEstiradas)"
+        linea += "; peticiones durante el pellizco \(pedidasEnPellizco)"
         linea += "; sin encajar, lo más que se apartarían de un píxel entero: página " + String(format: "%.2f", Double(peorAntes))
         linea += ", desplazamiento " + String(format: "%.2f", Double(desplazado))
         linea += ", hueco " + String(format: "%.2f", Double(desvioHueco)) + " px"
@@ -508,6 +540,7 @@ final class MesaLectura: NSObject {
         anotar(linea)
         pintadasExactas = 0
         pintadasEstiradas = 0
+        pedidasEnPellizco = 0
         peorAntes = 0
         peorPagina = 0
         peorLienzo = 0

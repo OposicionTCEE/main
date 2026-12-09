@@ -6,6 +6,15 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (9/12/2026)
 
+- **0.19.3, el pellizco** (9/12/2026, sin probar aún en el Mac; aprobada por el usuario, «Vamos con ello», 15:05). Un
+  solo cambio: mientras dura un pellizco (`pellizcando`, de `willStartLiveMagnify` a `didEndLiveMagnify`), cada cambio
+  de zoom deja programada, si no la hay, una petición de las páginas que se ven al zoom de ese momento, que sale a los
+  0,15 s (`MesaLectura.pausaPellizco`, `pedirDuranteElPellizco`, `pedirDibujos(conAdelanto: false)`). Así se piden como
+  mucho unas siete veces por segundo mientras el zoom cambia, y una vez más cuando los dedos se quedan quietos sin soltar.
+  Al acabar, como antes: se encaja lo desplazado y se pide todo, con el adelanto. Lo que deja de hacer falta no se dibuja
+  (`deseadas`), y al llegar una imagen se sueltan las de otras escalas de esa página (R1). La línea `nitidez` cuenta las
+  peticiones durante el pellizco. Sin pruebas nuevas: depende de AppKit y del reloj (T = 1289); se comprueba en el Mac.
+  Coste esperado [Probable]: más trabajo del motor y más imágenes de paso mientras se pellizca.
 - **0.19.2, nitidez corregida (I12)** (9/12/2026; probada en el Mac a las 14:56: funciona). Termina el cambio aprobado
   para la 0.19.1, que no llegó a actuar:
   - En el Mac (14:56): 1289/1289; corpus 3190/3190. Primera línea `nitidez`: «al pintar, 1.593 píxeles por punto (zoom ×
@@ -17,7 +26,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     trackpad pellizco, sea muy lenta en comparación tanto al anterior propio, como al de Apple». [Probable] Durante el
     pellizco el visor estira la imagen anterior y no pide la del zoom nuevo hasta levantar los dedos (`pellizcando`, que
     solo se apaga en `didEndLiveMagnify`); en la 0.19.1 no se notaba porque la imagen final también salía suavizada.
-    Propuesta para la 0.19.3 (sin aprobar): con los dedos quietos un momento, pedir ya las imágenes a ese zoom.
+    Hecho en la 0.19.3 (aprobado: «Vamos con ello», 15:05).
+  - Usuario (15:05), sobre la diferencia del motor: «¿Esto deberíamos solucionarlo más adelante o lo mejor es dejarlo como
+    está?». Respuesta: decidirlo en la puerta 2, con el pellizco y la memoria hechos; si molesta, primero oscurecer solo
+    los grises intermedios (barato; cambia algo los grises de figuras); el plan B es que dibuje el motor de Apple (D11).
   - La 0.19.1 se instaló a las 14:38 (1287/1287; corpus 3190/3190). El usuario: «A proximidad, la diferencia persiste pero
     es más sutil. En la lejanía, la diferencia persiste y es más notable». Sus líneas `nitidez`: «al pintar, 1.000 píxeles
     por punto (zoom × pantalla: 1.734)» y «páginas pintadas píxel a píxel 0 veces»: `ctm` no lleva el zoom ni los píxeles
@@ -147,6 +159,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     una APP en producción». Apuntado también en la fila de F5 del Plan. Las pruebas al instalar no corren dentro de la
     app: confirmar con él en F5 si se quedan.
 - **Abierto:**
+  - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
+    usuario. Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
+    como Apple, pero toca también figuras y fotos); que dibuje el motor de Apple y PDFium solo dé las letras (D11).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
     vía es que el usuario les pase el OCR de Acrobat, que cambia sus PDF.
@@ -167,6 +182,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 9/12/2026 | Pellizco (0.19.3): pedir las páginas visibles al zoom del momento durante el gesto, como mucho cada 0,15 s | Con la 0.19.2 la página quieta salía nítida y el usuario notó «mucho más brusca» la transición mientras mantenía el pellizco: hasta levantar los dedos se veía la imagen anterior estirada. Aprobado por el usuario («Vamos con ello», 15:05) |
+| 9/12/2026 | Diferencia del motor frente a Apple: decidirla en la puerta 2 | Usuario (15:05): «¿solucionarlo más adelante o dejarlo como está?». Recomendado: decidir en la puerta 2; si molesta, primero oscurecer solo los grises intermedios; plan B, D11 |
 | 9/12/2026 | Búsqueda propia sobre las letras (0.18) | La de PDFium (`FPDFText_FindStart`) no encuentra «linea» en «línea» ni «selección» partida a final de renglón (probado en la nube). La Mesa de hoy busca sin tildes (PDFKit, `.diacriticInsensitive`), así que la nueva tampoco las distingue |
 | 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
@@ -199,7 +216,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; sin AppKit ni PDFium | 0.19 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
 | `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla) | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8 y, desde la 0.19.1, la línea `nitidez`) y `ConjuntoSeguro` | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez` y desde la 0.19.3 las peticiones durante el pellizco) y `ConjuntoSeguro` | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
@@ -478,6 +495,8 @@ Contrato del ejecutable de pruebas:
   píxel a píxel que `dibujar`, fichero cambiado y cerrar con una página abierta). Sin PDFium, T = 946.
 - T = 1287 desde la 0.19.1: 16 más de `probarEncaje` (I12), todas sin PDFium. Sin PDFium, T = 962.
 - T = 1289 desde la 0.19.2: 2 más de `probarEncaje` (en píxeles del contexto, escala 1). Sin PDFium, T = 964.
+- 0.19.3, sin pruebas nuevas: el pellizco depende de AppKit (`willStartLiveMagnify`, los cambios de `bounds`) y del reloj;
+  se comprueba en el Mac, a ojo y con «peticiones durante el pellizco» de la línea `nitidez`.
 - Después de los fallos, desde la 0.17, la línea `Corpus del usuario (solo informa; no cuenta para instalar): A de T
   coinciden con la nube en N documentos[; apartados: …]; S s` y como mucho 15 diferencias con `≠`. No cambia el código de
   salida: una diferencia ahí pide mirarla, no fabricar la app sin PDFium. Sin `motor.json` o sin PDFium, nada. Por
@@ -625,7 +644,7 @@ Términos:
 
 | Regla | Contrato | Rastro en la línea `memoria` (R8) |
 | --- | --- | --- |
-| R1 Cupo | 256 MiB (268 435 456 B) para todas las imágenes de todos los documentos: páginas, mosaicos y miniaturas (las fotos de R3 van aparte). Protegidas: las que están en pantalla en la pestaña a la vista (páginas y miniaturas visibles); nunca salen, aunque solas pasen del cupo. Si una nueva no cabe, salen las no protegidas que llevan más tiempo sin mostrarse (LRU por última vez en pantalla). Adelanto, solo en la pestaña a la vista y después de lo visible: una altura de vista arriba y otra abajo, a la escala actual. Zoom: la imagen de la escala anterior se muestra estirada hasta que llega la nueva, y entonces se suelta. Página de más de 16 777 216 px a la escala (≈ 290 % en A4 con pantalla ×2): mosaicos (tamaño por fijar en F2), solo de lo visible y del adelanto, sobre una imagen de fondo de la página entera de ≤ 2 Mpx | `cupo U/256 MB (N imágenes, P protegidas)` en cada línea; `cupo pasado por lo protegido` si ocurre |
+| R1 Cupo | 256 MiB (268 435 456 B) para todas las imágenes de todos los documentos: páginas, mosaicos y miniaturas (las fotos de R3 van aparte). Protegidas: las que están en pantalla en la pestaña a la vista (páginas y miniaturas visibles); nunca salen, aunque solas pasen del cupo. Si una nueva no cabe, salen las no protegidas que llevan más tiempo sin mostrarse (LRU por última vez en pantalla). Adelanto, solo en la pestaña a la vista y después de lo visible: una altura de vista arriba y otra abajo, a la escala actual. Zoom: la imagen de la escala anterior se muestra estirada hasta que llega la nueva, y entonces se suelta; durante un pellizco, desde la 0.19.3, las visibles se piden al zoom del momento como mucho cada 0,15 s, sin adelanto. Página de más de 16 777 216 px a la escala (≈ 290 % en A4 con pantalla ×2): mosaicos (tamaño por fijar en F2), solo de lo visible y del adelanto, sobre una imagen de fondo de la página entera de ≤ 2 Mpx | `cupo U/256 MB (N imágenes, P protegidas)` en cada línea; `cupo pasado por lo protegido` si ocurre |
 | R2 Reciclar | Con 100 páginas leídas, en la cola y entre dos trabajos (no espera a que el usuario pare: en un desplazamiento largo no pararía): cerrar las páginas abiertas (R5), `FPDF_CloseDocument`, `FPDF_LoadDocument` del mismo camino, cuenta a cero. Solo si tamaño y fecha de modificación del fichero son los de la apertura y la reapertura da el mismo número de páginas; si no, no se recicla (se apunta) y el documento sigue así hasta cerrarse o vaciarse (R3) | `reciclar doc=N: huella A → B MB` / `reciclado omitido doc=N: motivo` |
 | R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s. Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N` / `volver pestaña doc=N: T ms hasta la página nítida` |
 | R4 Avisos | `DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])`. `.warning`: soltar del cupo todo lo no protegido, R2 en todos los documentos (mismas condiciones) y `malloc_zone_pressure_relief(nil, 0)`. `.critical`: además, R3 inmediato en las pestañas que no están a la vista, y soltar letras (R6) y textos (R7) salvo los de la pestaña a la vista | `aviso` / `aviso grave`, con la huella antes y después |
@@ -652,9 +671,9 @@ por el visor de Apple; pantalla sin Retina, así que cada página del libro a zo
 
 **Línea `nitidez`** (0.19.1, I12; de prueba como R8, se quita en F5): justo antes de cada línea `memoria`, si se pintó algo
 desde la anterior. `nitidez: pantalla ×P; al pintar, E píxeles por punto (zoom × pantalla: Z; lo que enseña ctm: C); páginas
-pintadas píxel a píxel N veces, estiradas M; sin encajar, lo más que se apartarían de un píxel entero: página a,
+pintadas píxel a píxel N veces, estiradas M; peticiones durante el pellizco Q; sin encajar, lo más que se apartarían de un píxel entero: página a,
 desplazamiento b, hueco c px; encajadas: página d, lienzo e px` (C, desde la 0.19.2; en la 0.19.1, E era lo que enseña `ctm`
-y salió 1,000 siempre). Cómo leerla:
+y salió 1,000 siempre; Q, desde la 0.19.3). Cómo leerla:
 - E tiene que ser Z. Si no, AppKit pinta el lienzo a otra escala y la pantalla lo estira: zoom por disposición (§2).
   C no cuenta: es lo que enseña `ctm` sin la base del contexto (1 con zoom y pantalla cualesquiera, §11).
 - d y e tienen que ser 0,00. d mira la esquina de cada página pintada píxel a píxel en lo que pinta el contexto (el mosaico
@@ -903,6 +922,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 9/12/2026 | 0.19.2 | Nitidez corregida: el encaje y la escala, con la transformación entera del contexto (`convertToDeviceSpace`, `userSpaceToDeviceSpaceTransform`); la línea `nitidez` dice también lo que enseña `ctm`. `scripts/visor/nitidez_capturas.py`. Pruebas: 2 más (T = 1289) | Nube: sintaxis (tree-sitter), las 2 cuentas nuevas y las capturas de la 0.19.1 medidas con su PDF. Mac (14:56): 1289/1289; capturas idénticas a PDFium solo; el usuario nota más brusco el paso de un zoom a otro durante el pellizco |
 | 9/12/2026 | 0.19.1 | Nitidez (I12): `Encaje`; lo desplazado, la vista y cada página en píxeles enteros; la imagen buena píxel a píxel, sin suavizar; `shouldInterpolate: true` en las imágenes del motor; reencajar tras el zoom y al cambiar de pantalla; línea `nitidez` (de prueba). Pruebas: 16 más (T = 1287) | Nube: sintaxis (tree-sitter) y las 15 cuentas de `probarEncaje` repetidas en Python. Mac (14:38): 1287/1287, corpus 3190/3190; no actuó (`ctm` daba 1: §11), corregida en la 0.19.2 |
 | 9/12/2026 | 0.19 | F2, primera parte: visor de lectura con PDFium detrás de Ajustes › Mesa (`MesaLectura`, `VistaLectura`, `CupoImagenes`, `DisposicionPaginas`); en el motor, R2 y R5, `tamanos()` e `imagen(pagina:escala:)`; el puente elige el visor en `mesaReiniciar {motor}`. Reglas R1 (sin trozos), R2, R5 y R8 | Nube: sintaxis, instalador simulado 10/10, `ver_mesa.js` todo bien. Mac (13:23): compiló a la primera, 1271/1271, corpus 3190/3190; funciona, algo más borrosa que Apple, pico de memoria 633 MB (§9) |

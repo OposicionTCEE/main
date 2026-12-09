@@ -62,6 +62,8 @@
 // pinta sin suavizar; línea «nitidez» en ~/.tcee/mesa.log (de prueba). Este fichero solo cambia en este comentario.
 // 0.19.2: la 0.19.1 no llegó a actuar (leía la escala de `ctm`, que no lleva el zoom); el encaje se hace ahora en los
 // píxeles del contexto (VISOR.md §11). Este fichero, otra vez, solo cambia en este comentario.
+// 0.19.3: durante el pellizco, el visor de prueba vuelve a pedir las páginas que se ven al zoom del momento (como mucho
+// cada 0,15 s), sin esperar a que se levanten los dedos. Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit
