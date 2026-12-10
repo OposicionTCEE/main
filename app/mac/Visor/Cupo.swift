@@ -23,6 +23,26 @@ struct ClaveImagen: Hashable {
     }
 }
 
+/// Lo que falta pedir al motor (0.26), en orden: el primero es lo más urgente. Se pide de poco en poco (MesaLectura,
+/// `enVueloMaximo` a la vez), así lo urgente no espera detrás de lo que se pidió antes y ya no corre prisa. Sin AppKit ni
+/// PDFium; solo en el hilo principal.
+struct ColaDibujos {
+    private(set) var pendientes: [ClaveImagen] = []
+
+    /// Cambia lo pendiente por `claves`, ya en orden
+    mutating func poner(_ claves: [ClaveImagen]) { pendientes = claves }
+
+    /// La siguiente que hay que pedir: la primera pendiente para la que `sobra` dice que no (ya está, ya va de camino o ya no
+    /// es de la pestaña). Las que sobran se quitan por el camino.
+    mutating func siguiente(sobra: (ClaveImagen) -> Bool) -> ClaveImagen? {
+        while !pendientes.isEmpty {
+            let k = pendientes.removeFirst()
+            if !sobra(k) { return k }
+        }
+        return nil
+    }
+}
+
 /// R1: un cupo de `limite` bytes para todas las imágenes. Solo en el hilo principal.
 final class CupoImagenes<Valor> {
     private struct Entrada {

@@ -74,6 +74,8 @@ final class LienzoLectura: NSView {
     var alMedir: (MedidaNitidez) -> Void = { _ in }
     /// Lo que tardó cada pintado, en ms, para la línea «medida desplazar» (0.25; de prueba, en F5 fuera)
     var alPintar: (Double) -> Void = { _ in }
+    /// Cada página pintada sin imagen, en blanco, para la misma línea (0.26; de prueba, en F5 fuera)
+    var alPintarEnBlanco: () -> Void = { }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -107,7 +109,10 @@ final class LienzoLectura: NSView {
             NSBezierPath(rect: sitio.insetBy(dx: -0.75, dy: -0.75)).fill()
             NSColor.white.setFill()
             NSBezierPath(rect: sitio).fill()
-            guard let imagen = img else { continue }
+            guard let imagen = img else {
+                alPintarEnBlanco()
+                continue
+            }
             // el lienzo está volteado: la imagen se endereza alrededor de su sitio
             ctx.saveGState()
             ctx.interpolationQuality = exacta ? CGInterpolationQuality.none : CGInterpolationQuality.high
@@ -226,6 +231,7 @@ final class VistaLectura: NSView {
         nuevo.imagenDe = lienzo.imagenDe
         nuevo.alMedir = lienzo.alMedir
         nuevo.alPintar = lienzo.alPintar
+        nuevo.alPintarEnBlanco = lienzo.alPintarEnBlanco
         lienzo = nuevo
         desplazamiento.documentView = nuevo
     }

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.25, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.26, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.25): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.26): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1488,3 +1488,8 @@ después.
   Probada por el usuario (10/12/2026, instalada a las 12:03, 1337 de 1337; prueba de 12:05 a 12:07, con el paso 4): «Todo
   perfecto». El visor de prueba no se atascó ni una vez bajando 137 páginas en 4,8 s; el de Apple, una (17 ms) bajando 131
   en 11,9 s (`VISOR.md` §9, «Resultado de la 0.25»). El usuario descartó medir el tiempo en blanco (12:08).
+  **0.26 (10/12/2026, de prueba)**: en el visor de prueba, mientras llega la página nítida, se ve primero una versión
+  pequeña de la página, estirada y borrosa (unos 0,5 MB, como las miniaturas), en vez de la página en blanco. **Por
+  comprobar (0.26)**, corto, como pidió el usuario (15:19): que la tarea dice «Pruebas del visor: 1340 de 1340 aciertan
+  (…)»; con el visor de prueba, bajar deprisa por el libro de De Grauwe y decir a Claude la hora y si las páginas se ven
+  borrosas un momento en vez de en blanco. Un fallo sería que alguna página se quedara borrosa o en blanco al pararse.

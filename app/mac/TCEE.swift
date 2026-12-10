@@ -81,6 +81,8 @@
 // (VISOR.md §1). Este fichero solo cambia en este comentario.
 // 0.25: los atascos del hilo principal al desplazarse (VigiaAtascos, VISOR.md §9), en los dos visores: aquí, en la línea
 // «medida desplazar» del de Apple (MesaMac); de prueba, en F5 fuera.
+// 0.26: en el visor de prueba, una versión pequeña de cada página mientras llega la nítida (VISOR.md §1). Este fichero solo
+// cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

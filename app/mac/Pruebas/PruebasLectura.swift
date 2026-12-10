@@ -259,16 +259,44 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
     s.anotar(ms: 1016, pagina: 3)
     s.anotar(ms: 1090, pagina: 4)
     let atascos = "atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms"
-    let racha = MesaLectura.lineaRacha(doc: 2, s, atascos: atascos, pintado: [4, 2, 6], zoom: 1.25, pellizco: true)
+    let racha = MesaLectura.lineaRacha(doc: 2, s, atascos: atascos, pintado: [4, 2, 6], enBlanco: 7, pequenas: 3, buenas: 2,
+                                       zoom: 1.25, pellizco: true)
     r.comprobar(racha == "medida desplazar doc=2 (visor propio): 0.1 s, 3 cambios, peor hueco 74.0 ms, tirones (> 50 ms): 1, "
                 + "páginas 3→4; atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms; "
-                + "pintar el lienzo n=3, p50 4.0 ms, p95 5.8 ms, peor 6.0 ms; zoom 1.25; con pellizco",
+                + "pintar el lienzo n=3, p50 4.0 ms, p95 5.8 ms, peor 6.0 ms; páginas pintadas en blanco 7; "
+                + "imágenes llegadas: pequeñas 3, buenas 2; zoom 1.25; con pellizco",
                 "0.25: línea de una racha: «\(racha)»")
     let sola = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
-                                      pintado: [], zoom: 1, pellizco: false)
+                                      pintado: [], enBlanco: 0, pequenas: 0, buenas: 0, zoom: 1, pellizco: false)
     r.comprobar(sola == "medida desplazar doc=1 (visor propio): 0.0 s, 1 cambios, peor hueco 0.0 ms, tirones (> 50 ms): 0, "
-                + "páginas 1→1; atascos (> 16.7 ms): 0, parado 0.0 ms, peor retraso 0.0 ms; pintar el lienzo n=0; zoom 1.00",
+                + "páginas 1→1; atascos (> 16.7 ms): 0, parado 0.0 ms, peor retraso 0.0 ms; pintar el lienzo n=0; "
+                + "páginas pintadas en blanco 0; imágenes llegadas: pequeñas 0, buenas 0; zoom 1.00",
                 "0.25: línea de una racha de un solo cambio, sin pintar: «\(sola)»")
+
+    // 0.26: la versión pequeña (400 px en el lado mayor), el orden de lo que se pide y la cola que salta lo que sobra
+    r.comprobar(MesaLectura.escalaPequena(lado: 842) == 475 && MesaLectura.escalaPequena(lado: 400) == 1000
+                && MesaLectura.escalaPequena(lado: 0) == 400_000,
+                "0.26: escala de la versión pequeña de una página de 842 pt: \(MesaLectura.escalaPequena(lado: 842))")
+    let conBuena: Set<Int> = [6]            // la 6 ya tiene la imagen buena
+    let conAlgo: Set<Int> = [6, 7]          // la 7 tiene la de otra escala (se estira mientras llega la buena)
+    let orden = MesaLectura.ordenDibujos(
+        visibles: [5, 6], alrededor: [4, 7, 8],
+        buena: { ClaveImagen(doc: 1, pagina: $0, escala: 2800) },
+        pequena: { p, _ in p == 4 ? nil : ClaveImagen(doc: 1, pagina: p, escala: 475) },
+        falta: { k in !(k.escala == 2800 && conBuena.contains(k.pagina)) },
+        sinNada: { !conAlgo.contains($0) })
+    let ordenTexto = orden.map { String($0.pagina) + "/" + String($0.escala) }
+    r.comprobar(ordenTexto == ["5/475", "8/475", "5/2800", "4/2800", "7/2800", "8/2800"],
+                "0.26: primero las pequeñas de las páginas sin nada, luego las buenas, las visibles antes: \(ordenTexto)")
+    var colaPrueba = ColaDibujos()
+    let k1 = ClaveImagen(doc: 1, pagina: 1, escala: 475)
+    let k2 = ClaveImagen(doc: 1, pagina: 2, escala: 475)
+    let k3 = ClaveImagen(doc: 2, pagina: 1, escala: 475)
+    colaPrueba.poner([k1, k2, k3])
+    let primera = colaPrueba.siguiente(sobra: { $0 == k1 })        // la 1 ya está: sobra
+    let segunda = colaPrueba.siguiente(sobra: { $0.doc != 1 })     // la última es de otra pestaña: sobra
+    r.comprobar(primera == k2 && segunda == nil && colaPrueba.pendientes.isEmpty,
+                "0.26: la cola salta lo que sobra: \(String(describing: primera)), \(String(describing: segunda))")
 
     let absoluta = MesaLectura.fichero(["ruta": "/tmp/algo/libro.pdf"], raiz: raiz)
     r.comprobar(absoluta?.path == "/tmp/algo/libro.pdf", "MesaLectura: ruta absoluta (\(absoluta?.path ?? "nil"))")
