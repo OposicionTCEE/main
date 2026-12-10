@@ -32,6 +32,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Límites conocidos: si el PDF se mueve o se borra mientras su pestaña está vaciada, al volver no se puede reabrir (se
     queda la foto y lo dice el registro; el visor de Apple guarda el documento entero y no tiene ese problema). Si el
     fichero cambió, el índice de la pestaña no se pone al día (el contrato no tiene aviso para eso).
+    El usuario acepta ese precio y pide apuntarlo para la Biblioteca (10/12/2026, 10:01: «Apunta para más adelante este
+    problema, para cuando realicemos la Biblioteca, por si se puede solventar de alguna forma, con referencias dinámicas o
+    lo que sea»). Ideas [Probable]: que la pestaña vaciada guarde abierto su fichero, sin el documento de PDFium (un
+    descriptor; en macOS, un fichero abierto se sigue leyendo aunque se mueva o se borre, y no ocupa memoria); al volver,
+    si en su camino hay fichero, se abre ese (la versión nueva) y, si no, el guardado, con `FPDF_LoadCustomDocument` y
+    `pread`. Y en la Biblioteca, los marcadores de macOS (`bookmarkData`), que siguen a un fichero que cambia de carpeta,
+    también entre sesiones. Apuntado también en el Plan (sección Biblioteca) y en `CONTEXTO.md`.
 - **0.21, una reserva de memoria por página** (9/12/2026; probada en el Mac a las 20:25, prueba a las 20:26–20:29: §9,
   «Memoria: resultado de la 0.21»; aprobada por el usuario a las 20:16,
   «Bien. Probemos el resultado», con la meta de memoria nueva de §9). Un solo cambio, sin nada visible:
