@@ -687,13 +687,15 @@ final class MesaLectura: NSObject {
     }
 
     /// 0.28: un clic en una miniatura lleva a su página, como `ir` (la marca la pone `movido` al llegar). Desde la 0.28.1, sin
-    /// mover el panel: la miniatura pulsada ya está donde se mira (se centra al cambiar de página leyendo)
+    /// mover el panel: la miniatura pulsada ya está donde se mira (se centra al cambiar de página leyendo). Desde la 0.28.2,
+    /// si se veía a medias, el panel se mueve lo justo para enseñarla entera.
     private func elegirMiniatura(_ p: Int) {
         guard let t = pestanaActual(), p >= 1, p <= t.paginas else { return }
         anotar("lectura miniaturas: ir a la página \(p) (doc=\(t.n))")
         irDesdeMiniatura = true
-        defer { irDesdeMiniatura = false }
         vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
+        irDesdeMiniatura = false
+        miniaturas.mostrarEntera(p)
     }
 
     /// Lo que se ve y una pantalla arriba y otra abajo: protege lo visible (R1), dice al motor qué páginas deja abiertas (R5)

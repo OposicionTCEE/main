@@ -88,6 +88,7 @@
 // 0.28: en el visor de prueba, las miniaturas del panel lateral (Visor/Miniaturas.swift; VISOR.md §1); aquí, solo su color de
 // fondo, el papel de la Mesa, como el de la vista de lectura.
 // 0.28.1: la miniatura de la página que se lee, en medio del panel (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.28.2: al pulsar una miniatura que se ve a medias, el panel la enseña entera (VISOR.md §1). Solo cambia este comentario.
 import Cocoa
 import Security
 import WebKit

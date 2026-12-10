@@ -1,6 +1,7 @@
 // Miniaturas del visor propio (0.28, F2): las páginas del documento a la vista, en pequeño, en una columna dentro del panel
 // lateral de la Mesa, en el hueco que deja la página web (como PDFThumbnailView en el visor de Apple, 0.11). La página que se
-// lee va marcada y el panel la sigue (desde la 0.28.1, en medio del panel); un clic lleva a su página. Cada imagen es la
+// lee va marcada y el panel la sigue (desde la 0.28.1, en medio del panel); un clic lleva a su página (desde la 0.28.2,
+// si la pulsada se veía a medias, el panel se mueve lo justo para enseñarla entera). Cada imagen es la
 // versión pequeña de la página
 // (MesaLectura.ladoPequeno, 0.26): la misma del cupo (R1), pedida al motor por la misma cola. Esta vista solo la pinta.
 //
@@ -264,6 +265,41 @@ final class VistaMiniaturas: NSView {
     static func origenCentrado(celda: CGRect, alto: CGFloat, altoLienzo: CGFloat) -> CGFloat {
         let tope = max(0, altoLienzo - alto)
         return min(tope, max(0, (celda.midY - alto / 2).rounded()))
+    }
+
+    /// 0.28.2: lo que sobra alrededor de la celda al enseñarla entera (para que se vea también la marca, que sobresale)
+    static let margenEntera: CGFloat = 4
+
+    /// 0.28.2: al pulsar una miniatura que se ve a medias, el panel se mueve lo justo para enseñarla entera; si ya se ve
+    /// entera, no se mueve (0.28.1: al pulsar, el panel no se mueve bajo el ratón)
+    func mostrarEntera(_ pagina: Int) {
+        let c = lienzo.disposicion.celda(pagina)
+        guard c.height > 0 else { return }
+        let clip = desplazamiento.contentView
+        let zona = clip.bounds
+        guard zona.height > 0 else { return }
+        let y = VistaMiniaturas.origenParaVerEntera(celda: c, arriba: zona.minY, alto: zona.height,
+                                                    altoLienzo: lienzo.frame.height)
+        guard abs(y - zona.minY) > 0.5 else { return }
+        clip.scroll(to: NSPoint(x: zona.minX, y: y))
+        desplazamiento.reflectScrolledClipView(clip)
+    }
+
+    /// 0.28.2: dónde empieza lo que se ve para que `celda` (con `margenEntera` alrededor) se vea entera moviendo lo menos
+    /// posible desde `arriba`, en una vista de `alto` y sin salirse de un lienzo de `altoLienzo`; si ya se ve entera, `arriba`.
+    /// Si no cabe, su parte de arriba. Sin estado, para probarlo.
+    static func origenParaVerEntera(celda: CGRect, arriba: CGFloat, alto: CGFloat, altoLienzo: CGFloat) -> CGFloat {
+        let m = margenEntera
+        let desde = celda.minY - m
+        let hasta = celda.maxY + m
+        var y = arriba
+        if hasta - desde >= alto || desde < arriba {
+            y = desde
+        } else if hasta > arriba + alto {
+            y = hasta - alto
+        }
+        let tope = max(0, altoLienzo - alto)
+        return min(tope, max(0, y.rounded()))
     }
 
     /// Repinta la celda de una página (al llegar su imagen o al cambiar la marca), con lo que la marca sobresale

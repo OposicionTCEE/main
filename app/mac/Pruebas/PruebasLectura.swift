@@ -5,7 +5,7 @@
 // Desde la 0.24, la memoria de las imágenes de página: fuera de malloc y de vuelta al sistema en cuanto se sueltan.
 // Desde la 0.27, los trozos del zoom alto: la cuadrícula, sin PDFium; con él, que un trozo es la misma parte de la página.
 // Desde la 0.28, las miniaturas: dónde va cada una, qué se pide para ellas y qué ya no tira R1 (la versión pequeña); desde
-// la 0.28.1, dónde queda en medio la de la página que se lee.
+// la 0.28.1, dónde queda en medio la de la página que se lee; desde la 0.28.2, lo justo para ver entera la pulsada.
 
 import Foundation
 import CoreGraphics
@@ -748,4 +748,17 @@ private func probarMiniaturas(_ r: inout ResultadoPruebas) {
     let corto = VistaMiniaturas.origenCentrado(celda: CGRect(x: 0, y: 7, width: 279, height: 227), alto: 600, altoLienzo: 300)
     r.comprobar(alPrincipio == 0 && alFinal == 4400 && corto == 0,
                 "0.28.1: sin salirse del lienzo: \(alPrincipio), \(alFinal), \(corto)")
+
+    // 0.28.2: al pulsar una que se ve a medias, lo justo para verla entera (con 4 puntos de margen); entera, nada
+    let celda = CGRect(x: 0, y: 1000, width: 279, height: 227)          // de 1000 a 1227
+    let yaEntera = VistaMiniaturas.origenParaVerEntera(celda: celda, arriba: 900, alto: 600, altoLienzo: 5000)
+    let alPie = VistaMiniaturas.origenParaVerEntera(celda: celda, arriba: 500, alto: 600, altoLienzo: 5000)
+    let arribaCortada = VistaMiniaturas.origenParaVerEntera(celda: celda, arriba: 1100, alto: 600, altoLienzo: 5000)
+    r.comprobar(yaEntera == 900 && alPie == 631 && arribaCortada == 996,
+                "0.28.2: entera no se mueve; a medias, lo justo: \(yaEntera), \(alPie), \(arribaCortada)")
+    let noCabe = VistaMiniaturas.origenParaVerEntera(celda: celda, arriba: 1100, alto: 200, altoLienzo: 5000)
+    let alFinalDelLienzo = VistaMiniaturas.origenParaVerEntera(celda: CGRect(x: 0, y: 4800, width: 279, height: 227),
+                                                               arriba: 4300, alto: 600, altoLienzo: 5000)
+    r.comprobar(noCabe == 996 && alFinalDelLienzo == 4400,
+                "0.28.2: si no cabe, su parte de arriba; sin salirse del lienzo: \(noCabe), \(alFinalDelLienzo)")
 }

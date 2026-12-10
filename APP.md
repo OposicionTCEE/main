@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.28.1, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.28.2, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1522,3 +1522,7 @@ después.
   la hora y lo que se note.
   Probada por el usuario (10/12/2026, instalada a las 16:59, 1355 de 1355; prueba de 16:59 a 17:01): «Todo lo implementado
   funciona perfecto y se ve natural»; al pulsar una miniatura que se veía a medias al pie del panel, se quedó medio fuera.
+  **0.28.2 (10/12/2026, de prueba)**: al pulsar una miniatura que se ve a medias, el panel se mueve lo justo para enseñarla
+  entera; si se ve entera, no se mueve. **Por comprobar (0.28.2)**, corto: que la tarea dice «Pruebas del visor: 1357 de
+  1357 aciertan (…)»; con el panel en Miniaturas, pulsar una miniatura que se vea a medias (arriba o abajo) y otra que se
+  vea entera. Decir a Claude la hora y lo que se note.
