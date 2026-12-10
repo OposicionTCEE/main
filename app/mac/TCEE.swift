@@ -76,6 +76,7 @@
 // suelta las imágenes que retenía el viejo (VISOR.md §1). Este fichero solo cambia en este comentario.
 // 0.23: R4 en el visor de prueba (los avisos de memoria de macOS); aquí, el menú Pruebas, que los finge (⌃⌥⌘M y ⌃⌥⇧⌘M),
 // de prueba: en F5, fuera (VISOR.md §1).
+// 0.23.1: cada pestaña del visor de prueba guarda también su posición a lo ancho. Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

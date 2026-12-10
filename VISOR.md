@@ -6,6 +6,12 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.23.1, la posición a lo ancho de cada pestaña** (10/12/2026, sin probar aún en el Mac; aprobada por el usuario a las
+  10:59: «Sí, si esto no suma mucha memoria sería ideal»: un número por pestaña). `Pestana.centroX` (el centro a lo ancho de
+  lo que se veía, en puntos del lienzo) lo guarda `guardarPosicion` (si la vista tiene tamaño) y lo usan `mostrar`, la
+  vuelta con lienzo nuevo (`volverA`) y `reabierto` con `VistaLectura.irA(y:centroX:)`, que deja ese centro en medio sin
+  salirse (`ClipCentrado` centra, como siempre, si el lienzo es más estrecho). `irA(y:)` sigue igual (sin centro, la x de
+  ahora). Pruebas: 2 más (`probarAncho`, `VistaLectura.origenX`): T = 1328 (995 sin PDFium).
 - **0.23, R4: los avisos de memoria de macOS** (10/12/2026; instalada y probada en el Mac a las 10:55–10:59, 1326 de 1326:
   §9, «R4: resultado de la 0.23»; aprobada por el usuario a las 10:49,
   «Bien», a «¿Preparo la 0.23 con R4 y ese atajo de prueba?»). `MesaLectura.escucharAvisos()` (desde `colocar`):
@@ -20,7 +26,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Pendiente, visto por el usuario a las 10:49–10:51 en la 0.22.2: al volver a la pestaña, la página y la altura son las
     de antes, pero no la posición a lo ancho (vuelve centrada). [Seguro] `Pestana.posicion` solo guarda página y fracción
     a lo alto; `irA(y:)` deja la x que tenga el clip. Pasa también al cambiar de pestaña (desde la 0.19), con zoom que no
-    cabe a lo ancho. Propuesto para la versión siguiente.
+    cabe a lo ancho. Arreglado en la 0.23.1.
 - **0.22.2, lienzo nuevo al vaciar la pestaña actual** (10/12/2026; instalada y probada en el Mac a las 10:40–10:45, 1326
   de 1326: funciona, §9, «Lienzo nuevo: resultado de la 0.22.2»; aprobada por el usuario a las
   10:36: «Bien. No entiendo muy bien pero vamos con ello y luego me explicas mejor el diagnóstico y la solución
@@ -610,6 +616,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1328 desde la 0.23.1: 2 más en `probarAncho` (`VistaLectura.origenX`). Sin PDFium, T = 995.
 - 0.23, sin pruebas nuevas (R4 es AppKit y Dispatch; se comprueba en el Mac con el menú Pruebas): T = 1326.
 - 0.22.2, sin pruebas nuevas (el lienzo nuevo es AppKit; se comprueba en el Mac con el contador de imágenes vivas): T = 1326.
 - T = 1326 desde la 0.22.1: 1 más en `probarImagenSinCopia` (la cuenta de imágenes vivas sube y baja; hasta tres intentos
@@ -1242,6 +1249,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |
 | 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:40): 1326/1326; funciona: tras vaciar con la Mesa oculta, 0 imágenes vivas (antes 6) y en uso 12 MB (antes 76) (§9, «Lienzo nuevo: resultado de la 0.22.2») |
 | 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:27): 1326/1326; la vista retiene las imágenes que dibujó hasta redibujarse entera (6 tras vaciar con la Mesa oculta; 5 un minuto después de volver; 0 al cambiar de documento: §9) |

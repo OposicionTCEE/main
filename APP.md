@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.23, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.23.1, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.23): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.23.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1460,3 +1460,9 @@ después.
   Probada por el usuario (10/12/2026, 10:55–10:59): 1326 de 1326; no notó nada al fingir los avisos (lo correcto). La
   memoria de la app solo bajó con el primer aviso (536 → 257 MB): la vista retiene lo que dibujó y lo soltado se queda un
   rato en el asignador del Mac (`VISOR.md` §9, «R4: resultado de la 0.23»).
+  **0.23.1 (10/12/2026, de prueba)**: cada pestaña del visor de prueba guarda también su posición a lo ancho, y al volver a
+  ella (al cambiar de pestaña o tras vaciarse) se ve lo mismo que antes, no la página centrada. **Por comprobar (0.23.1)**:
+  que la tarea dice «Pruebas del visor: 1328 de 1328 aciertan (…)»; después, con el visor de prueba y dos PDF: en el libro,
+  ampliar hasta que la página no quepa a lo ancho y llevarla a un lado; 1) pasar a la otra pestaña y volver; 2) irse a otra
+  sección diez segundos y volver: en los dos casos, la misma página, la misma altura, el mismo lado y el mismo zoom. Decir a
+  Claude la hora.

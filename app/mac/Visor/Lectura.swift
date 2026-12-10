@@ -254,11 +254,24 @@ final class VistaLectura: NSView {
 
     /// Lleva la altura `y` del lienzo a lo alto de lo que se ve (sin salirse)
     func irA(y: CGFloat) {
+        irA(y: y, centroX: nil)
+    }
+
+    /// Lo mismo y, desde la 0.23.1, si se da, `centroX` (en puntos del lienzo) en medio de lo que se ve a lo ancho, sin salirse;
+    /// si el lienzo es más estrecho que lo que se ve, queda centrado, como siempre (ClipCentrado)
+    func irA(y: CGFloat, centroX: CGFloat?) {
         let clip = desplazamiento.contentView
-        let propuesto = NSRect(origin: NSPoint(x: clip.bounds.origin.x, y: y), size: clip.bounds.size)
+        let x = VistaLectura.origenX(centro: centroX, ancho: clip.bounds.width, actual: clip.bounds.origin.x)
+        let propuesto = NSRect(origin: NSPoint(x: x, y: y), size: clip.bounds.size)
         let r = clip.constrainBoundsRect(propuesto)
         clip.scroll(to: r.origin)
         desplazamiento.reflectScrolledClipView(clip)
+    }
+
+    /// 0.23.1: dónde empieza a lo ancho lo que se ve para que `centro` quede en medio; sin centro, donde está ahora
+    static func origenX(centro: CGFloat?, ancho: CGFloat, actual: CGFloat) -> CGFloat {
+        guard let c = centro else { return actual }
+        return c - ancho / 2
     }
 
     /// Baja (o sube, con negativos) `puntos` de la pantalla

@@ -13,6 +13,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarImagenSinCopia(&r)
     probarAyudasMesaLectura(&r)
     probarVaciado(&r)
+    probarAncho(&r)
     probarFoto(&r)
     probarReciclado(&r)
     probarReabrir(&r)
@@ -273,6 +274,14 @@ private func probarVaciado(_ r: inout ResultadoPruebas) {
     r.comprobar(ultima.pagina == 5 && ultima.fraccion == 0, "R3: si ya no tiene esa página, el principio de la última")
     let sinPaginas = MesaLectura.posicionReabierta((pagina: 2, fraccion: 0.5), paginas: 0)
     r.comprobar(sinPaginas.pagina == 1 && sinPaginas.fraccion == 0, "R3: sin páginas, la 1")
+}
+
+/// 0.23.1: la posición a lo ancho de cada pestaña: el centro que se veía vuelve a quedar en medio
+private func probarAncho(_ r: inout ResultadoPruebas) {
+    let x = VistaLectura.origenX(centro: 500, ancho: 300, actual: 0)
+    r.comprobar(x == 350, "0.23.1: con el centro guardado en 500 y 300 de ancho, lo que se ve empieza en 350 (\(x))")
+    let igual = VistaLectura.origenX(centro: nil, ancho: 300, actual: 42)
+    r.comprobar(igual == 42, "0.23.1: sin centro guardado, se queda donde está (\(igual))")
 }
 
 /// Una imagen de un solo color, como las del motor (BGRA de 32 bits en orden pequeño, opaca)

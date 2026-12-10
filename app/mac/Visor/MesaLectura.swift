@@ -66,6 +66,7 @@ final class MesaLectura: NSObject {
         var paginas: Int
         var disposicion: DisposicionPaginas
         var posicion: (pagina: Int, fraccion: CGFloat) = (1, 0)
+        var centroX: CGFloat?               // 0.23.1: el centro a lo ancho de lo que se veía, en puntos del lienzo
         var zoom: CGFloat = 0               // 0: ajustar al ancho al mostrarla
         var pagina = 1
         // R3 (0.22)
@@ -327,7 +328,7 @@ final class MesaLectura: NSObject {
         vista.layoutSubtreeIfNeeded()
         ajustarPendiente = t.zoom <= 0 && vista.desplazamiento.contentSize.width <= 0
         vista.desplazamiento.magnification = t.zoom > 0 ? t.zoom : vista.zoomAlAncho
-        vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+        vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2, centroX: t.centroX)
         vista.lienzo.needsDisplay = true
         var linea = "lectura mostrar doc=\(n) página \(t.pagina) zoom \(String(format: "%.2f", Double(vista.zoom)))"
         if t.documento == nil { linea += " (vaciada: se ve la foto y se reabre)" }
@@ -594,7 +595,9 @@ final class MesaLectura: NSObject {
 
     private func guardarPosicion() {
         guard let t = pestanaActual() else { return }
-        t.posicion = t.disposicion.posicion(arriba: vista.zonaVisible.minY + DisposicionPaginas.hueco / 2)
+        let zona = vista.zonaVisible
+        t.posicion = t.disposicion.posicion(arriba: zona.minY + DisposicionPaginas.hueco / 2)
+        if zona.width > 0 { t.centroX = zona.midX }     // 0.23.1: también a lo ancho (con la vista sin tamaño, no)
         t.zoom = vista.zoom
     }
 
@@ -649,7 +652,7 @@ final class MesaLectura: NSObject {
             vista.poner(t.disposicion)
             vista.layoutSubtreeIfNeeded()
             vista.desplazamiento.magnification = t.zoom > 0 ? t.zoom : vista.zoomAlAncho
-            vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+            vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2, centroX: t.centroX)
             vista.lienzo.needsDisplay = true
         }
         if t.documento == nil {
@@ -800,7 +803,7 @@ final class MesaLectura: NSObject {
             t.pagina = t.posicion.pagina
             if actual == n {
                 vista.poner(nueva)
-                vista.irA(y: nueva.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+                vista.irA(y: nueva.altura(de: t.posicion) - DisposicionPaginas.hueco / 2, centroX: t.centroX)
             }
             avisar(["tipo": "pagina", "doc": n, "pagina": t.pagina, "paginas": t.paginas])
         }
