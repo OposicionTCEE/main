@@ -4,7 +4,8 @@
 // 0.22, R3: las cuentas de las pestañas que no están a la vista y sus fotos, sin PDFium; con él, cerrar y volver a abrir.
 // Desde la 0.24, la memoria de las imágenes de página: fuera de malloc y de vuelta al sistema en cuanto se sueltan.
 // Desde la 0.27, los trozos del zoom alto: la cuadrícula, sin PDFium; con él, que un trozo es la misma parte de la página.
-// Desde la 0.28, las miniaturas: dónde va cada una, qué se pide para ellas y qué ya no tira R1 (la versión pequeña).
+// Desde la 0.28, las miniaturas: dónde va cada una, qué se pide para ellas y qué ya no tira R1 (la versión pequeña); desde
+// la 0.28.1, dónde queda en medio la de la página que se lee.
 
 import Foundation
 import CoreGraphics
@@ -735,4 +736,16 @@ private func probarMiniaturas(_ r: inout ResultadoPruebas) {
     let alLlegarTrozo = MesaLectura.sobranAlLlegar(trozoNuevo, todas + [trozoNuevo], pequena: 475)
     r.comprobar(alLlegarBuena == [antes] && alLlegarPequena.isEmpty && alLlegarTrozo == [trozoViejo],
                 "0.28: R1 ya no tira la versión pequeña: \(alLlegarBuena), \(alLlegarPequena), \(alLlegarTrozo)")
+
+    // 0.28.1: la miniatura de la página que se lee, en medio del panel; al principio y al final, lo más cerca que se pueda
+    let enMedio = VistaMiniaturas.origenCentrado(celda: CGRect(x: 0, y: 400, width: 279, height: 227), alto: 600,
+                                                 altoLienzo: 5000)
+    r.comprobar(enMedio == 214, "0.28.1: la celda (de 400 a 627) queda en medio de 600 puntos: empieza en \(enMedio)")
+    let alPrincipio = VistaMiniaturas.origenCentrado(celda: CGRect(x: 0, y: 7, width: 279, height: 227), alto: 600,
+                                                     altoLienzo: 5000)
+    let alFinal = VistaMiniaturas.origenCentrado(celda: CGRect(x: 0, y: 4760, width: 279, height: 227), alto: 600,
+                                                 altoLienzo: 5000)
+    let corto = VistaMiniaturas.origenCentrado(celda: CGRect(x: 0, y: 7, width: 279, height: 227), alto: 600, altoLienzo: 300)
+    r.comprobar(alPrincipio == 0 && alFinal == 4400 && corto == 0,
+                "0.28.1: sin salirse del lienzo: \(alPrincipio), \(alFinal), \(corto)")
 }

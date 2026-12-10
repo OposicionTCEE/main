@@ -26,7 +26,8 @@
 // hay alguna pendiente, y las buenas esperan solas.
 //
 // Miniaturas (0.28): con el panel lateral abierto en Miniaturas, la página web manda su sitio en `marco` (lado) y ahí va
-// `miniaturas` (VistaMiniaturas, Miniaturas.swift), junto a la vista de lectura. Cada miniatura es la versión pequeña de su
+// `miniaturas` (VistaMiniaturas, Miniaturas.swift), junto a la vista de lectura. Desde la 0.28.1, la de la página que se lee
+// queda en medio del panel, salvo cuando se llega a ella pulsándola (`irDesdeMiniatura`): entonces el panel no se mueve. Cada miniatura es la versión pequeña de su
 // página (la de la 0.26), del mismo cupo y por la misma cola, tras los trozos y antes de las buenas de alrededor; las que se
 // ven en el panel, protegidas (R1). Desde la 0.28, R1 ya no tira la versión pequeña cuando llega la buena (es también la
 // miniatura): sale del cupo cuando le toca, la que menos se ha usado; y una pequeña que llega no quita nada.
@@ -122,6 +123,7 @@ final class MesaLectura: NSObject {
     // 0.27: hacia dónde se va (1, bajando; −1, subiendo; 0, aún no se sabe) y el borde de arriba de lo que se veía
     private var direccion = 0
     private var miniaturasSeVen = false             // 0.28: para apuntar en el registro cuando cambia
+    private var irDesdeMiniatura = false            // 0.28.1: mientras se va a la página de una miniatura pulsada
     private var ultimaArriba: CGFloat?
     // R3 (0.22): la pestaña a la vista (la activa, con la Mesa en pantalla y un documento), las cuentas y la próxima hora
     private var aLaVista: Int?
@@ -684,10 +686,13 @@ final class MesaLectura: NSObject {
         return img
     }
 
-    /// 0.28: un clic en una miniatura lleva a su página, como `ir` (la marca la pone `movido` al llegar)
+    /// 0.28: un clic en una miniatura lleva a su página, como `ir` (la marca la pone `movido` al llegar). Desde la 0.28.1, sin
+    /// mover el panel: la miniatura pulsada ya está donde se mira (se centra al cambiar de página leyendo)
     private func elegirMiniatura(_ p: Int) {
         guard let t = pestanaActual(), p >= 1, p <= t.paginas else { return }
         anotar("lectura miniaturas: ir a la página \(p) (doc=\(t.n))")
+        irDesdeMiniatura = true
+        defer { irDesdeMiniatura = false }
         vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
     }
 
@@ -867,7 +872,7 @@ final class MesaLectura: NSObject {
         if p > 0, p != t.pagina {
             t.pagina = p
             avisar(["tipo": "pagina", "doc": t.n, "pagina": p, "paginas": t.paginas])
-            miniaturas.marcar(p, seguir: true)      // 0.28: el panel sigue a la página que se lee
+            miniaturas.marcar(p, seguir: !irDesdeMiniatura)     // 0.28: el panel sigue a la página (0.28.1: en medio)
         }
         if pellizcando {
             pedirDuranteElPellizco()

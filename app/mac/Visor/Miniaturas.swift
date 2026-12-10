@@ -1,6 +1,7 @@
 // Miniaturas del visor propio (0.28, F2): las páginas del documento a la vista, en pequeño, en una columna dentro del panel
 // lateral de la Mesa, en el hueco que deja la página web (como PDFThumbnailView en el visor de Apple, 0.11). La página que se
-// lee va marcada y el panel la sigue; un clic lleva a su página. Cada imagen es la versión pequeña de la página
+// lee va marcada y el panel la sigue (desde la 0.28.1, en medio del panel); un clic lleva a su página. Cada imagen es la
+// versión pequeña de la página
 // (MesaLectura.ladoPequeno, 0.26): la misma del cupo (R1), pedida al motor por la misma cola. Esta vista solo la pinta.
 //
 // DisposicionMiniaturas no usa AppKit y se prueba en PruebasLectura.swift. No depende de TCEE.swift (I2): el color de fondo
@@ -218,12 +219,12 @@ final class VistaMiniaturas: NSView {
     }
 
     /// Tras cambiar el tamaño de la vista (lo llama MesaLectura al colocarla): si cambió el ancho, las miniaturas se
-    /// vuelven a disponer y la que se lee sigue a la vista
+    /// vuelven a disponer y la que se lee vuelve al medio
     func ajustarAncho() {
         let ancho = desplazamiento.contentSize.width
         guard ancho > 0, abs(ancho - lienzo.disposicion.tamano.width) > 0.5 else { return }
         recolocar()
-        if lienzo.actual > 0 { asegurarVisible(lienzo.actual) }
+        if lienzo.actual > 0 { centrar(lienzo.actual) }
         lienzo.needsDisplay = true
     }
 
@@ -233,7 +234,7 @@ final class VistaMiniaturas: NSView {
         lienzo.frame = NSRect(origin: .zero, size: d.tamano)
     }
 
-    /// Marca la página que se lee y, si `seguir`, desplaza lo justo para que su miniatura se vea entera
+    /// Marca la página que se lee y, si `seguir`, la lleva al medio del panel (0.28.1; en la 0.28, lo justo para verla)
     func marcar(_ pagina: Int, seguir: Bool) {
         let antes = lienzo.actual
         if pagina != antes {
@@ -241,16 +242,28 @@ final class VistaMiniaturas: NSView {
             if antes > 0 { repintar(antes) }
             if pagina > 0 { repintar(pagina) }
         }
-        if seguir && pagina > 0 { asegurarVisible(pagina) }
+        if seguir && pagina > 0 { centrar(pagina) }
     }
 
-    /// Desplaza lo justo para que la celda de la página se vea entera (si ya se ve, nada)
-    private func asegurarVisible(_ pagina: Int) {
+    /// 0.28.1: desplaza el panel para que la celda de la página quede en medio de lo que se ve; al principio y al final del
+    /// documento, lo más cerca que se pueda. Pedido por el usuario (10/12/2026): en la 0.28 se quedaba pegada al borde.
+    private func centrar(_ pagina: Int) {
         let c = lienzo.disposicion.celda(pagina)
         guard c.height > 0 else { return }
-        let zona = desplazamiento.contentView.bounds
-        if c.minY >= zona.minY && c.maxY <= zona.maxY { return }
-        _ = lienzo.scrollToVisible(c.insetBy(dx: 0, dy: -DisposicionMiniaturas.margen / 2))
+        let clip = desplazamiento.contentView
+        let zona = clip.bounds
+        guard zona.height > 0 else { return }
+        let y = VistaMiniaturas.origenCentrado(celda: c, alto: zona.height, altoLienzo: lienzo.frame.height)
+        guard abs(y - zona.minY) > 0.5 else { return }
+        clip.scroll(to: NSPoint(x: zona.minX, y: y))
+        desplazamiento.reflectScrolledClipView(clip)
+    }
+
+    /// 0.28.1: dónde empieza lo que se ve (en puntos del lienzo) para que `celda` quede en medio de una vista de `alto`, sin
+    /// salirse de un lienzo de `altoLienzo`. Sin estado, para probarlo.
+    static func origenCentrado(celda: CGRect, alto: CGFloat, altoLienzo: CGFloat) -> CGFloat {
+        let tope = max(0, altoLienzo - alto)
+        return min(tope, max(0, (celda.midY - alto / 2).rounded()))
     }
 
     /// Repinta la celda de una página (al llegar su imagen o al cambiar la marca), con lo que la marca sobresale

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.28, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.28.1, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1515,3 +1515,8 @@ después.
   Probada por el usuario (10/12/2026, instalada a las 16:46, 1353 de 1353; prueba de 16:47 a 16:51, con vídeo): «Todo va
   muy bien, el panel sigue a la página»; la miniatura marcada no queda en medio, que sería lo ideal (`VISOR.md` §9,
   «Resultado de la 0.28»).
+  **0.28.1 (10/12/2026, de prueba)**: mientras se lee, la miniatura de la página marcada queda en medio del panel (en las
+  primeras y últimas páginas, lo más cerca que se pueda); al pulsar una miniatura, el panel no se mueve. **Por comprobar
+  (0.28.1)**, corto: que la tarea dice «Pruebas del visor: 1355 de 1355 aciertan (…)»; con el panel en Miniaturas, bajar y
+  subir por el libro mirando si la marcada queda en medio, y pulsar alguna para ver que el panel no se mueve. Decir a Claude
+  la hora y lo que se note.

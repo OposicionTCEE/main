@@ -6,6 +6,15 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.28.1, la miniatura de la página que se lee, en medio del panel** (10/12/2026, sin probar aún en el Mac). Tras la
+  prueba de la 0.28 el usuario la quería en medio («lo que sería lo ideal»; en la 0.28 se pegaba al borde, como en Vista
+  Previa). Se le avisó de la pega (al pulsar una, el panel se movería bajo el ratón) y se le propuso no mover el panel al
+  pulsar; aprobado (16:55): «Sí, así me parece perfecto». `VistaMiniaturas.centrar` (sustituye a `asegurarVisible`, que
+  usaba `scrollToVisible`) con `origenCentrado` (pura: el medio de la celda en el medio de lo visible, sin salirse del
+  lienzo, en puntos enteros); `marcar(_:seguir:)` y `ajustarAncho` centran. En MesaLectura, `irDesdeMiniatura` mientras
+  `elegirMiniatura` llama a `irA` (el aviso de lo desplazado llega en el acto): `movido` marca sin centrar. Pruebas: 2 más
+  en `probarMiniaturas` (en medio; al principio, al final y con el lienzo más corto que el panel): T = 1355 (1021 sin
+  PDFium).
 - **0.28, las miniaturas del panel lateral en el visor propio** (10/12/2026; instalada en el Mac a las 16:46, 1353 de 1353,
   y probada de 16:47 a 16:51: §9, «Resultado de la 0.28»). Lo siguiente de F2,
   aprobado por el usuario (16:21: «Perfecto. Vamos con ello») tal como se le propuso: una columna, la página que se lee
@@ -436,6 +445,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | La miniatura que se lee, en medio del panel; al pulsar una, el panel no se mueve (0.28.1) | Usuario tras la 0.28 (16:51, con vídeo): «sigue a la página sin que la miniatura que estamos viendo (la de contorno azul) quede en medio, lo que sería lo ideal». Avisado de que centrar al pulsar movería el panel bajo el ratón; propuesto no moverlo al pulsar. Aprobado (16:55): «Sí, así me parece perfecto» |
 | 10/12/2026 | Miniaturas en el visor propio (0.28); R1 deja la versión pequeña | Lo siguiente de F2 tras la 0.27 (orden acordado a las 15:25: pequeña, miniaturas, búsqueda). Usuario (16:21): «Perfecto. Vamos con ello». Como las del de Apple (150 × 196, una columna, la actual marcada y seguida, clic para ir) y con la versión pequeña de la 0.26 como imagen; para que la miniatura no desaparezca al llegar la buena, R1 ya no tira la pequeña (0,45 MB; sale por LRU) |
 | 10/12/2026 | Trozos y pequeñas por delante, juntos (0.27) | El usuario (15:47) prefirió hacer ya los trozos (antes «no por ahora») y las pequeñas por adelantado, en una versión: «más sencillo dejarlo hecho ahora». Sin detector de parada (lo rechazó: «podría fallar»): el orden de la cola basta. Cloud: los trozos salen iguales que la página entera en el PDF del motor y en la página 23 de De Grauwe; en la 17, distintos en los trazos que hay sobre el escaneado (§9, «Trozos») |
 | 10/12/2026 | Versión pequeña primero (0.26) y orden de F2: pequeña, miniaturas, búsqueda; trozos, no por ahora | El usuario notó páginas en blanco al bajar deprisa (15:19) y preguntó si arreglarlo no gastaría mucha memoria: ~0,45 MB por página pequeña frente a ~15 MB de la buena. Aprobado a las 15:25: «Intentémoslo, de acuerdo»; miniaturas, «Cierto»; búsqueda, «Perfecto»; trozos (nitidez con mucho zoom: por encima de ~2,4 en pantalla ×2 la página se estira), «Esto no es necesario, realmente está muy bien la nitidez» |
@@ -766,6 +776,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1355 desde la 0.28.1: 2 más en `probarMiniaturas` (`origenCentrado`: la celda de 400 a 627 en 600 puntos empieza en
+  214; al principio, 0; al final de un lienzo de 5000, 4400; con el lienzo más corto que el panel, 0). Sin PDFium, T = 1021.
 - T = 1353 desde la 0.28: 7 más en `probarMiniaturas` (A4, apaisada y cuadrada en 279 pt: 139 × 196 en x = 70, 150 × 106
   y 150 × 150 en x = 65, celdas seguidas, 559 pt en total; las que tocan una zona; en qué celda cae un clic; panel de 100
   pt y sin páginas; `ordenDibujos` con miniaturas, sin repetir; `sobranAlLlegar`: la buena no tira la pequeña ni los
@@ -1625,6 +1637,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.28.1 | La miniatura que se lee, en medio del panel: `VistaMiniaturas.centrar` y `origenCentrado` (sustituyen a `asegurarVisible`); `irDesdeMiniatura` en MesaLectura (al pulsar una, el panel no se mueve). Pruebas: 2 más (T = 1355) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac (16:46): 1353/1353; probada 16:47–16:51: el panel sigue a la página y los clics van; la marcada no queda en medio (§9) |
 | 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac (16:00): 1346/1346; probada 16:01–16:06: trozos bien; a 24 páginas/s, un 60 % menos de páginas en blanco por página; atascos al alejar el zoom desde 8 (§9) |
 | 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac (15:35): 1340/1340; probada 15:36–15:39: a 9 páginas/s casi sin páginas en blanco; a 30, aún muchas; 0 atascos (§9) |
