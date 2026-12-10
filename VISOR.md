@@ -1036,14 +1036,22 @@ está reconocido, se ve perfectamente».
 - [Seguro] Los trozos funcionan: a zoom 8, unos 170 llegados, sin páginas en blanco ni atascos al moverse; el usuario no
   ve saltos. Ningún `lectura dibujo` con fallo.
 - [Seguro] Páginas en blanco bajando muy deprisa: 0,8 pintados en blanco por página pasada (0.26: 1,9 a 30 páginas/s), es
-  decir, un 60 % menos, pero siguen. [Probable] Por qué: mientras el motor dibuja buenas (unos 50 ms cada una a zoom 1,29),
-  las pequeñas que entran por delante esperan, y con los dos sitios del motor ocupados por buenas, llegan tarde. Medido en
-  la nube: la pequeña de una página de este libro, 13,5 ms de mediana (400 px; 10,5 a 200 px): hay que leer entero el
-  fondo escaneado. Retoque posible (propuesto): guardar uno de los dos sitios para las pequeñas y pedirlas más lejos.
+  decir, un 60 % menos, pero siguen (a 29 páginas/s, 16:05:37: 0,7 por página). [Probable] Por qué: el motor es una sola
+  cola en serie (PDFium no admite dos llamadas a la vez) y `enVueloMaximo` = 2 deja una imagen dibujándose y otra
+  esperando; una pequeña que se vuelve urgente espera detrás de las dos. Medido en la nube (De Grauwe, `/tmp/medir027b`):
+  la buena a zoom 1,29 en pantalla ×2 (1536×2173 px, 13,4 MB), 20–28 ms en las páginas con texto, 47–49 ms en las solo
+  escaneadas (215, 228) y 67 ms en la 17 (con trazos del usuario); la pequeña, 13,5 ms de mediana (400 px; 10,5 a 200
+  px), porque hay que leer entero el fondo escaneado. A zoom 1,29 la página (1086 puntos) es más alta que la pantalla:
+  alrededor más tres pantallas por delante son unas 3 páginas, unos 130 ms a 24 páginas/s; esperar detrás de dos buenas
+  se come buena parte. Además, R2 recicló el documento dos veces en esa racha (16:02:17 y 16:02:20: cerrar y reabrir,
+  con sus cachés vacías). Retoques posibles (anotados para el final): una sola buena en camino a la vez, para que una
+  pequeña nunca espere detrás de dos, y las pequeñas más lejos (son de 0,5–0,9 MB). Ninguno detecta la velocidad.
 - [Seguro] Atascos al alejar el zoom con el pellizco desde 8 (9, 8 y 10, de hasta 123,5 ms), no al acercarlo; el usuario
-  no los nota. [Probable] Al alejar, el cupo (lleno de trozos de 4 MB y páginas de 45 MB) suelta muchas imágenes a la vez
-  y cada `munmap` va en el hilo principal (0.24); [Suposición] también pesa pintar las páginas de 45 MB muy reducidas
-  durante el pellizco. Retoque posible (propuesto): soltar la memoria en segundo plano.
+  no los nota. [Probable] Al alejar, llegan las imágenes de la escala nueva y R1 quita a la vez las de zoom 8 (páginas de
+  unos 45 MB): cada `munmap` va en el hilo principal (0.24), y a unos 3,5 ms por 10 MB (medido en la nube) tres o cuatro
+  juntas dan los ~53 ms de media por atasco. Encaja con que no haya atascos al acercar, al moverse a zoom 8 (se sueltan
+  trozos de 4 MB) ni bajando deprisa a 1,29 (de una en una, de 13,4 MB). No es el pintado: pintar el lienzo no pasó de
+  0,8 ms. Retoque posible (anotado para el final): soltar la memoria en segundo plano.
 - [Seguro] Por qué las páginas con texto reconocido se ven perfectas a zoom 8 y las otras no: en De Grauwe, las páginas
   1–214 llevan el texto como letras visibles (modo 0, unas 375–615 por página; el OCR redibujó las letras) sobre un fondo
   escaneado a 150 ppp; las 215–257 son solo una imagen escaneada a ~290 ppp, sin letras. A zoom 8 en pantalla ×2 harían
