@@ -488,6 +488,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | R3 vuelve a 120 s al final de todo (F5), no antes de la puerta 2 | Usuario (17:26), sobre el punto 4 de los retoques: «Esto no lo haremos hasta que acabemos todo el trabajo, es un retoque menor y solo me haría gastar más tiempo». La sesión de la puerta 2 se hace, pues, con 5 s (cambia lo dicho en la fila del 10/12 sobre la puerta 2 «con los 120 s»): con un solo libro no cambia nada; con varias pestañas, la memoria sale algo mejor que en producción [Probable] |
 | 10/12/2026 | La búsqueda en el visor propio (0.29), por tandas en la cola del motor; R7 sí, R6 no | Lo último de F2. Usuario (17:09): «Genial. Vamos». Como la de MesaMac (contrato igual, `{n, i}`), pero sin parar el hilo principal (la de PDFKit, `findString`, sí lo para) y uniendo las palabras partidas. R6 no hace falta: los recuadros se guardan al buscar |
 | 10/12/2026 | Al pulsar una miniatura que se ve a medias, el panel se mueve lo justo para enseñarla entera (0.28.2) | El usuario, tras la 0.28.1 (17:01, con captura), preguntó si una miniatura pulsada que quedó medio fuera era el fallo que se le había descrito; se le explicó que es un hueco de la regla, no un fallo del código. Aprobado (17:03): «Genial. Implementalo» |
 | 10/12/2026 | La miniatura que se lee, en medio del panel; al pulsar una, el panel no se mueve (0.28.1) | Usuario tras la 0.28 (16:51, con vídeo): «sigue a la página sin que la miniatura que estamos viendo (la de contorno azul) quede en medio, lo que sería lo ideal». Avisado de que centrar al pulsar movería el panel bajo el ratón; propuesto no moverlo al pulsar. Aprobado (16:55): «Sí, así me parece perfecto» |
@@ -1148,6 +1149,29 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   «fuera de malloc» fue lo que dejó la memoria en uso, es decir, imágenes de página soltadas. El precio: cada imagen
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
+
+**El fondo de los trozos: medido en la nube** (10/12/2026, 17:2x; retoques del final, punto 1, aprobado a las 17:26:
+«Genial. Vamos con ello»). PDFium 8193 con pypdfium2 sobre De Grauwe; «borrador» = malloc en uso de glibc por encima del de
+antes, muestreado cada 0,5 ms mientras dibuja (como `/tmp/medir024/picos.py`); scripts de un uso en `/tmp/medir030` (no en git).
+
+| Página | Fondo grande, 4096 px (45 MB) | 8 Mpx (31 MB) | 4 Mpx (15 MB) | 2 Mpx (8 MB) | Primer trozo a zoom 8 | 6 trozos más, con la página abierta |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17 (escaneada, texto y trazos a mano) | 101 MB, 266 ms | 72 MB, 163 ms | 42 MB, 87 ms | 26 MB, 57 ms | 14 MB, 21 ms | 8 MB, 99 ms |
+| 23 (escaneada con texto) | 21 MB, 80 ms | 18 MB, 44 ms | 15 MB, 24 ms | 12 MB, 18 ms | 7 MB, 8 ms | 0 MB, 25 ms |
+| 215 (solo escaneado, ~290 ppp) | 51 MB, 206 ms | 46 MB, 136 ms | 39 MB, 93 ms | 34 MB, 60 ms | 24 MB, 38 ms | 1 MB, 132 ms |
+
+Con la página recién abierta (lo que se descodifica, dentro). Estirado del fondo a zoom 8 en pantalla ×2: 3,3 veces el grande,
+4,0 el de 8 Mpx, 5,7 el de 4 Mpx y 8,0 el de 2 Mpx. Las páginas 100 y 214 dan como la 23.
+- [Seguro] Lo que cuesta es el fondo; los trozos, con la página abierta (R5), casi no piden borrador.
+- [Seguro] Con el fondo de 2 Mpx, el borrador baja de 21 a 12 MB en las páginas con texto, de 51 a 34 en las solo
+  escaneadas y de 101 a 26 en las de trazos a mano como la 17 (la del pico de las 16:03: 368 MB fuera de malloc); la imagen,
+  de 45 a 8 MB; y el fondo llega unas cuatro veces antes.
+- [Probable] El término medio (grande solo en la página que se mira) no ahorra casi nada: a zoom 8 solo se ve una página.
+- [Probable] El fondo pequeño no arregla solo la huella al minuto: lo apartado sale también leyendo a zoom normal (0.28,
+  16:49:30: 220 MB fuera de malloc tras bajar deprisa a 0,76, sin zoom 8). Lo que podría servir en todos los casos es que el
+  Mac recoja antes lo soltado (`MallocSpaceEfficient=1` [Suposición]), y eso no se puede medir en la nube (Linux, glibc):
+  se propone medirlo en el Mac en la próxima instalación (el instalador ya corre las pruebas allí), sin pedirle nada al
+  usuario.
 
 **Resultado de la 0.28** (10/12/2026, 16:47–16:51; De Grauwe con el visor propio; vídeo del usuario de 17 s, 16:50). El
 usuario: «Todo va muy bien, el panel sigue a la página», pero la miniatura marcada no queda en medio, «lo que sería lo
