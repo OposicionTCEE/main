@@ -1536,3 +1536,5 @@ después.
   poco (p. ej. *Mundell*), pasar por varios resultados y volver a buscar la primera. Decir a Claude la hora y lo que se
   note. Un fallo sería que no encontrara algo que se ve en una página con texto, que el resaltado cayera fuera de la
   palabra, que la app se quedara parada o que se cerrara.
+  Probada por el usuario (10/12/2026, instalada a las 17:18, 1362 de 1362; prueba de 17:19 a 17:22): «Todo genial».
+  *inflation*: 364 resultados en 1,4 s la primera vez y en 0,29 s la segunda; *Mundell*: 17, en 0,07 s.

@@ -6,7 +6,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.29, la búsqueda en el visor propio** (10/12/2026, sin probar aún en el Mac). Lo último de F2 (orden acordado a las
+- **0.29, la búsqueda en el visor propio** (10/12/2026; instalada en el Mac a las 17:18, 1362 de 1362 y el corpus 3190 de
+  3190, y probada de 17:19 a 17:22: «Todo genial»). En el Mac: «inflation», 364 hallazgos en 71 páginas en 1399 ms (257
+  páginas cargadas; 43 sin letras), lo mismo que el port de Python en la nube; «Mundell», 17 en 10 páginas en 73 ms (solo
+  10 cargadas: el resto, del texto guardado); «inflation» otra vez, 286 ms (71 cargadas). Texto guardado (R7): 2437 KB.
+  [Seguro] Un atasco de 272 ms justo al acabar la primera búsqueda (17:19:46, racha de un cambio en la página 1); los
+  siguientes, no. [Suposición] Causa sin saber: nada de `acabarBusqueda` debería tardar tanto; para los retoques del
+  final, con los demás atascos. Con ella, F2 queda construida. Lo último de F2 (orden acordado a las
   15:25). Propuesto (17:08) como la caja «Buscar en el documento» del de Apple, avisando de que en las páginas sin letras
   (215–257 de De Grauwe) no se halla nada; aprobado (17:09): «Genial. Vamos».
   - MesaLectura: `buscar(_:listo:)` (asíncrona: el puente contesta al acabar) recorre el documento en la cola del motor de
@@ -460,7 +466,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
   - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
     buena en camino a la vez y las pequeñas más lejos; (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
-    no los nota): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
+    no los nota) y el de 272 ms al acabar la primera búsqueda (0.29): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
     detector de parada, 15:47).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
@@ -1683,7 +1689,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac: pendiente |
+| 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac (17:18): 1362/1362; probada 17:19–17:22: «inflation», 364 en 1,4 s (la segunda vez, 0,29 s); «Mundell», 17 en 73 ms; un atasco de 272 ms al acabar la primera |
 | 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |
 | 10/12/2026 | 0.28.1 | La miniatura que se lee, en medio del panel: `VistaMiniaturas.centrar` y `origenCentrado` (sustituyen a `asegurarVisible`); `irDesdeMiniatura` en MesaLectura (al pulsar una, el panel no se mueve). Pruebas: 2 más (T = 1355) | Nube: sintaxis (tree-sitter). Mac (16:59): 1355/1355; probada 16:59–17:01: funciona y se ve natural; al pulsar una miniatura que se ve a medias, queda a medias |
 | 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac (16:46): 1353/1353; probada 16:47–16:51: el panel sigue a la página y los clics van; la marcada no queda en medio (§9) |
