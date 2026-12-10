@@ -1493,3 +1493,6 @@ después.
   comprobar (0.26)**, corto, como pidió el usuario (15:19): que la tarea dice «Pruebas del visor: 1340 de 1340 aciertan
   (…)»; con el visor de prueba, bajar deprisa por el libro de De Grauwe y decir a Claude la hora y si las páginas se ven
   borrosas un momento en vez de en blanco. Un fallo sería que alguna página se quedara borrosa o en blanco al pararse.
+  Probada por el usuario (10/12/2026, instalada a las 15:35, 1340 de 1340; prueba de 15:36 a 15:39): más fluido que el de
+  Apple; casi todas las páginas se ven primero borrosas, pero bajando muy deprisa queda alguna en blanco; al parar, todo
+  nítido (`VISOR.md` §9, «Resultado de la 0.26»).

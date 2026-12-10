@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.26, la versión pequeña primero** (10/12/2026, sin probar aún en el Mac). Aprobada por el usuario a las 15:25
+- **0.26, la versión pequeña primero** (10/12/2026; instalada en el Mac a las 15:35, 1340 de 1340, y probada de 15:36 a
+  15:39: §9, «Resultado de la 0.26»). Aprobada por el usuario a las 15:25
   («Intentémoslo, de acuerdo»), tras decir que sí notó páginas en blanco al bajar deprisa (15:19). En la misma respuesta
   aprobó el orden de lo que falta de F2 (miniaturas, «Cierto»; búsqueda, «Perfecto») y descartó por ahora los trozos para
   la nitidez con mucho zoom: «Esto no es necesario, realmente está muy bien la nitidez. Por ahora no he notado nada
@@ -983,6 +984,37 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
 
+**Resultado de la 0.26** (10/12/2026, 15:36–15:39; primero el visor de Apple con De Grauwe, abrir y bajar hasta la 257, y
+luego, en la misma sesión de la app, el propio, de zoom 1,40 a 1,00 con el pellizco). El usuario: el propio «va más fluido
+que el de Apple, no se atasca. Mientras que el de Apple sí»; las páginas, «en su mayoría, se pintan como has indicado, pero
+sí que hay alguna que queda en blanco»; «Cuando aterrizo en una página o voy más lento, nada queda borroso, todo se limpia
+adecuadamente y queda igual de nítido que antes».
+
+| Hora | Visor | Racha | Atascos (> 16,7 ms) | Páginas pintadas en blanco | Imágenes: pequeñas / buenas |
+| --- | --- | --- | --- | --- | --- |
+| 15:37:21 | Apple | 18,8 s, 898 cambios, 1→1 | 1 (24,0 ms) | — | — |
+| 15:37:29 | Apple | 7,2 s, 378 cambios, 1→257 | 1 (21,1 ms) | — | — |
+| 15:37:37 | propio | abrir (6 cambios) | 1 (83,4 ms) | 1 | 2 / 2 |
+| 15:37:44 | propio | bajar muy deprisa, con pellizco: 1→185 en 6,1 s (30 páginas/s) | 0 (peor 9,2 ms) | 350 | 159 / 54 |
+| 15:38:08 | propio | 23,3 s, 1239 cambios, 185→137 | 0 (peor 8,6 ms) | 677 | 351 / 210 |
+| 15:38:10 | propio | 1,6 s, 91 cambios, 137→151 (9 páginas/s) | 0 (peor 6,5 ms) | 4 | 14 / 14 |
+
+- [Seguro] El propio, 0 atascos al desplazarse; el de Apple, 2 (24 y 21 ms), y el usuario lo nota menos fluido: lo que nota
+  en Apple no son solo atascos del hilo principal (sus mosaicos se dibujan aparte).
+- [Seguro] La versión pequeña llega a casi todas las páginas (159 pequeñas para 184 páginas a 30 páginas/s), pero a esa
+  velocidad aún se pintan páginas sin imagen (350 veces en 6,1 s); a 9 páginas/s, casi nunca (4). Al parar, la buena
+  sustituye a la pequeña (usuario).
+- [Probable] Por qué quedan en blanco a 30 páginas/s: la pequeña se pide cuando la página entra en «alrededor» (una
+  pantalla), poco antes de verse, y espera a las buenas que ya van de camino (hasta 2). Afinado posible, no pedido: pedir
+  pequeñas más lejos en la dirección en que se baja y no pedir buenas mientras se baja muy deprisa (unos MB).
+- Memoria: esta sesión no vale para el propio. Al abrirlo, malloc en uso ya era 822 MB con el cupo en 1 MB: lo dejó el
+  visor de Apple, usado antes en la misma sesión (como en la 0.15, PDFKit no devuelve lo que usó); huella de 718 a 1205 MB,
+  y los reciclados (R2) no la bajan. Confirma que la puerta 2 se mide con cada visor en su propia sesión.
+- Atasco de 83,4 ms al abrir el propio (en la 0.25, 29,5): [Suposición] por la memoria heredada; sin seguimiento por ahora.
+- El usuario preguntó (15:39) si la nitidez con mucho zoom (trozos) tiene arreglo sencillo sin problemas de memoria: [Probable]
+  sí en memoria (los trozos cubren solo lo que se ve: una pantalla del Air son ~20 MB, menos que la página estirada de
+  45 MB, y PDFium trabaja con menos memoria por trozo), y de tamaño mediano, como la 0.26 o algo más. Sigue «no por ahora».
+
 **Resultado de la 0.25** (10/12/2026, 12:05–12:07; De Grauwe a zoom 1,40, pantalla ×2; primero el visor propio y, a las
 12:07:18, el de Apple en la misma sesión de la app; el usuario: «Todo perfecto»):
 
@@ -1416,7 +1448,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac (15:35): 1340/1340; probada 15:36–15:39: a 9 páginas/s casi sin páginas en blanco; a 30, aún muchas; 0 atascos (§9) |
 | 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac (12:03): 1337/1337; probada 12:05–12:07: el propio, 0 atascos bajando 137 páginas en 4,8 s; Apple, 1 bajando 131 en 11,9 s (§9) |
 | 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac (11:39): 1333/1333; probada 11:40–11:45: las páginas devuelven su memoria en el acto; queda un apartado de ~180 MB que es memoria de trabajo de PDFium (§9) |
 | 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:08): 1328/1328; probada 11:09–11:11: funciona (usuario); lo soltado, unas veces vuelve en el acto y otras no (§9) |
