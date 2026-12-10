@@ -527,7 +527,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
   - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
     buena en camino a la vez y las pequeñas más lejos (hecho en la 0.30: [Probable] un 30–60 % menos en tres de cuatro
-    rachas; quedan, sobre todo en las de solo foto, donde ni la pequeña da abasto, §9); (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
+    rachas; quedan, sobre todo en las de solo foto, donde ni la pequeña da abasto, §9; si molestan, prepararlas de
+    antemano en los ratos libres y guardarlas en disco: medido en la nube el 11/12 con De Grauwe, las 257 en 4,6 s de motor
+    (17,9 ms cada una), 116 MB sin comprimir y 6,8 MB en JPEG de calidad 80, 26 KB por página; [Probable] unos 500 MB para
+    las 19.600 páginas de la biblioteca contadas el 7/12, con un tope; el usuario lo preguntó a las 00:18); (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
     no los nota) y el de 272 ms al acabar la primera búsqueda (0.29): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
     detector de parada, 15:47).
   - Páginas sin texto: **no se reconocen en el visor** (usuario, 11/12/2026, 00:17, ante la propuesta de hacerlo con
