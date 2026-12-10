@@ -1475,3 +1475,6 @@ después.
   PDF unos segundos y volver al libro; irse a otra sección diez segundos y volver; y dejarlo un minuto quieto. Decir a Claude
   la hora y si las páginas tardan más en verse nítidas. Un fallo sería que tardaran más, que alguna se quedara en blanco o
   que la app se cerrara.
+  Probada por el usuario (10/12/2026, instalada a las 11:39, 1333 de 1333; prueba de 11:40 a 11:45, con los dos avisos
+  fingidos): «Funciona como antes, nada blanco»; no nota que tarden más. Las páginas devuelven su memoria en el acto; lo que
+  aún queda apartado (~180 MB) es memoria de trabajo de PDFium (`VISOR.md` §9, «Resultado de la 0.24»).

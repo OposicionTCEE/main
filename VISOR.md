@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.24, la memoria de las páginas, directamente del sistema** (10/12/2026, sin probar aún en el Mac; aprobada por el
+- **0.24, la memoria de las páginas, directamente del sistema** (10/12/2026; instalada en el Mac a las 11:39, 1333 de 1333,
+  y probada de 11:40 a 11:45: §9, «Resultado de la 0.24»; el usuario: «Funciona como antes, nada blanco»; aprobada por el
   usuario a las 11:31, «Podemos, entonces, intentar ahorrarnos el intermediario y ver cómo funcionaría con la comunicación
   directa. […] Vamos con ello», tras explicarle con una comparación, el bedel que se queda un rato en su mesa los cuadernos
   devueltos, que malloc aparta lo soltado; el bedel se queda para todo lo demás de la app). `MemoriaPagina` (Motor.swift):
@@ -936,6 +937,43 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
 
+**Resultado de la 0.24** (10/12/2026, 11:40–11:45; R3 con 5 s; De Grauwe ampliado con el pellizco hasta zoom 7,59 en la
+página 17 y el KOF en otra pestaña; otra sección diez segundos; dos avisos fingidos; al final, todo cerrado. MB; en uso =
+malloc + páginas):
+
+| Hora | Suceso | Huella | En uso | Retenida | Fuera de malloc |
+| --- | --- | --- | --- | --- | --- |
+| 11:41:16 | vaciar el KOF, tras ampliar De Grauwe | 578 | 215 (19 + 196) | 53 | 247 |
+| 11:41:35 | volver al KOF (reabierto en 7,1 ms; nítida en 64,1) | 571 | 266 (51 + 215) | 45 | 221 |
+| 11:41:40 | vaciar De Grauwe | **86** | 29 (16 + 13) | 80 | **0** |
+| 11:41:48 | volver a De Grauwe, página 17 a zoom 7,59 (reabierto en 43,4; nítida en 302,0) | 481 | 247 (29 + 217) | 73 | 101 |
+| 11:42:04 | vaciar De Grauwe con la Mesa oculta (`lienzo nuevo`; ninguna página viva) | 284 | 14 (14 + 0) | 90 | 164 |
+| 11:42:12 | volver (reabierto en 43,1; nítida en 363,3: dos páginas a zoom 4,7) | 468 | 126 (36 + 90) | 81 | 201 |
+| 11:43:02–11:43:32 | quieto, 13 imágenes en el cupo | 564 | 314 (66 + 249) | 50 | 183 |
+| 11:43:44 | aviso fingido (12 fuera del cupo; 1 reciclado) | 567 → 510 | 208 (17 + 191) | 99 | 186 |
+| 11:44:00 | aviso grave fingido (10 fuera del cupo; 1 reciclado) | 558 → 367 | 62 (17 + 45) | 107 | 180 |
+| 11:44:35 | vaciar De Grauwe | 613 → 367 | 67 (21 + 46) | 103 | 182 |
+| 11:45:04 | todo cerrado, un segundo después | 324 | 20 (20 + 0) | 104 | 184 |
+
+- [Seguro] Las páginas vuelven en el acto: cada vez que se sueltan, la huella baja al menos lo que ocupaban (11:41:40, 571 →
+  86; 11:44:00, páginas −146 y huella −191; 11:44:35, páginas −169 y huella −246). Los dos avisos fingidos bajaron la huella
+  (en la 0.23, tres de cuatro no). La vista sigue reteniendo lo dibujado con un aviso (11:43:44: 10 vivas, 1 en el cupo).
+- [Seguro] Desde las 11:42 queda un apartado «fuera de malloc» de 160–220 MB, también con todo cerrado (11:45:04: 184, sin
+  páginas vivas ni documentos en PDFium): no son imágenes nuestras. Y 104 MB de malloc retenida.
+- [Seguro] Medido en la nube con el mismo PDFium (8193, `pdf_use_partition_alloc = false`, como el paquete del Mac:
+  `~/.tcee/pdfium/chromium-8193/args.gn`) y `libro-degrauwe` a 2894 × 4096 px (45 MB, lo que pide la app a zoom 7,59 en
+  pantalla ×2): la página 17 usa de paso hasta 106 MB de malloc (5 antes, 12 después) y tarda 210–250 ms; la 23, la 18 y
+  la 30, unos 28 MB y la 23, 55 ms. Memoria nueva frente a reutilizada: 225 frente a 210–250 ms en la 17, 70 frente a 55
+  en la 23; tocar 45 MB nuevos, 16 ms. Scripts de un uso en `/tmp/medir024` (no en git).
+- [Probable] Lo apartado que queda es la memoria de trabajo de PDFium (y la del pellizco, que redibuja la página a varios
+  zooms), soltada a malloc, que la guarda como antes guardaba nuestras imágenes. Los 302 y 363 ms son de la página (la 17
+  pesa unas cuatro veces la 23), no de la 0.24; su precio, ~15 ms por imagen de 45 MB [Probable en el Mac], ~1 ms a zoom
+  normal: el usuario no lo nota.
+- R4 recibió un aviso de verdad a las 11:39:45, aún con la 0.23.1 (mientras se fabricaba la 0.24): nada que soltar (136 MB).
+- Quitar ese apartado exigiría que PDFium trabaje con menos memoria (dibujar las páginas pesadas por bandas) o fabricar
+  PDFium con otro asignador: más trabajo y más riesgo. Propuesto al usuario cerrar aquí la memoria y medir la fluidez del
+  visor propio (11:5x); la meta de la puerta 2 se mira en su sesión.
+
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
 `memoria desglose`; desde la 0.24, su «en uso», malloc + páginas) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
@@ -1299,7 +1337,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac (11:39): 1333/1333; probada 11:40–11:45: las páginas devuelven su memoria en el acto; queda un apartado de ~180 MB que es memoria de trabajo de PDFium (§9) |
 | 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:08): 1328/1328; probada 11:09–11:11: funciona (usuario); lo soltado, unas veces vuelve en el acto y otras no (§9) |
 | 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |
 | 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:40): 1326/1326; funciona: tras vaciar con la Mesa oculta, 0 imágenes vivas (antes 6) y en uso 12 MB (antes 76) (§9, «Lienzo nuevo: resultado de la 0.22.2») |
