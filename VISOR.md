@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.22.1, solo medida: las imágenes vivas** (10/12/2026, sin probar aún en el Mac; aprobada por el usuario a las 10:22,
+- **0.22.1, solo medida: las imágenes vivas** (10/12/2026; instalada y probada en el Mac a las 10:27–10:32, 1326 de 1326:
+  §9, «Las imágenes vivas: resultado de la 0.22.1»; aprobada por el usuario a las 10:22,
   «Genial», a «¿Preparo la 0.22.1, que solo añadiría al registro cuántas imágenes de página siguen vivas, para saber quién
   retiene esos 125 MB antes de arreglarlo?»). Se le dijo antes de empezar que no arregla nada. `ImagenesVivas` (Motor.swift,
   con candado): suma al crear el proveedor de `MotorPDFium.imagen(sinCopia:)` y resta en su `releaseData`; la línea
@@ -789,6 +790,28 @@ Términos:
   vivas; al cambiar de pestaña, `vista.poner` lo redibuja todo y se sueltan. Para saberlo, contar las imágenes vivas
   (reservadas por el motor y aún no soltadas) en la línea `memoria desglose` (0.22.1, solo medida, aprobada a las 10:22).
 
+**Las imágenes vivas: resultado de la 0.22.1** (10/12/2026, 10:29–10:32; libro de De Grauwe, doc=1; KOF, doc=3; pantalla ×2):
+
+| Hora | Qué | Cupo | Vivas | Fuera del cupo |
+| --- | --- | --- | --- | --- |
+| 10:29:14 | cerrar el KOF que se abrió solo (doc=2) | 2 | 3 | 1, que se va al segundo (10:29:15: 2 y 2) |
+| 10:29:22 | bajando por el libro | 14 (147 MB) | 14 | 0 |
+| 10:29:37 | vaciar doc=1 con la Mesa oculta (24 imágenes fuera del cupo) | 0 | 6 (63 MB) | **6** |
+| 10:29:49 | volver a la Mesa (reabierta en 48,5 ms; nítida en 79 ms) | 3 | 9 (95 MB) | 6 |
+| 10:29:52–10:30:22 | quieto | 3 | 8 (84 MB) | **5 (52 MB)** |
+| 10:30:51 | abrir el KOF (doc=3): la vista se redibuja entera | 5 | 5 | **0** |
+| 10:30:51 | vaciar doc=1, que ya no es la actual | 2 | 2 | 0 |
+| 10:30:52–10:31:52 | quieto | 2 | 2 | 0 |
+
+- **Diagnóstico** [Seguro]: las imágenes que sobreviven al cupo las retiene la vista que pinta las páginas (lo último que
+  dibujó, con lo que AppKit prepara arriba y abajo para desplazar): se sueltan todas en cuanto la vista se redibuja entera
+  (10:30:51) y no antes; ni el cupo, ni PDFium (sin documentos abiertos a las 10:29:37), ni otra parte de macOS. Con la Mesa
+  oculta la vista no se redibuja, y al volver solo se redibuja lo visible: las de alrededor siguen vivas.
+- En la 0.22 fueron ~125 MB (8 imágenes con más zoom); hoy, 63 MB. [Probable] Lo retenido no pasa de lo que la vista
+  dibujó: unas pocas pantallas.
+- Propuesto al usuario (0.22.2): al vaciar la pestaña actual con la Mesa oculta, cambiar el lienzo por uno nuevo (el viejo
+  se va con lo que retenía) y, al volver, ponerle la disposición, el zoom y la posición, como `mostrar`.
+
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
 `memoria desglose`) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
@@ -1152,7 +1175,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:27): 1326/1326; la vista retiene las imágenes que dibujó hasta redibujarse entera (6 tras vaciar con la Mesa oculta; 5 un minuto después de volver; 0 al cambiar de documento: §9) |
 | 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac (10:05): 1325/1325; R3 funciona (vacía a los 5 s; al volver, reabierta en 5–45 ms y nítida en 19–71 ms); la pestaña actual vaciada con la Mesa oculta deja ~125 MB sin soltar (§9, «R3: resultado de la 0.22») |
 | 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
 | 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |

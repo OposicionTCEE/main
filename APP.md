@@ -1438,3 +1438,6 @@ después.
   después, con el visor de prueba: 1) abrir el libro de De Grauwe, bajar unas páginas, ir a otra sección de la app diez
   segundos, volver a la Mesa y dejarla un minuto sin tocar; 2) abrir un segundo PDF, pasar a él, esperar diez segundos y
   dejarlo un minuto sin tocar. Decir a Claude la hora.
+  Probada por el usuario (10/12/2026, 10:27–10:32): 1326 de 1326. Lo retiene la vista que pinta las páginas: lo que
+  dibujó sigue vivo hasta que se redibuja entera (al cambiar de documento), y con la Mesa oculta no se redibuja
+  (`VISOR.md` §9, «Las imágenes vivas: resultado de la 0.22.1»).
