@@ -790,6 +790,40 @@ final class DocumentoPDFium {
         #endif
     }
 
+    /// Un trozo de una página a `escala` (0.27): el rectángulo `trozo` de `Trozos` en la página entera a esa escala, sin el
+    /// tope de ladoMaximo (la página entera no cabría). PDFium dibuja la página entera desplazada (origen negativo) en un mapa
+    /// del tamaño del trozo y recorta el resto, como pypdfium2 al recortar; en la nube, los trozos salen iguales que la misma
+    /// parte de la página entera (VISOR.md §9, «Trozos»). La memoria, como en `imagen(pagina:escala:)`.
+    func imagen(pagina: Int, escala: Double, trozo: Int) -> Result<CGImage, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
+            let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
+            let rejilla = Trozos(tamano: tamano, escala: escala)
+            guard let r = rejilla.rect(trozo) else { return .failure(.mapaDeBits(ancho: 0, alto: 0)) }
+            let fila = r.ancho * 4
+            let bytes = fila * r.alto
+            guard let memoria = MemoriaPagina.reservar(bytes) else {
+                return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
+            }
+            memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytes)
+            guard let mapa = FPDFBitmap_CreateEx(Int32(r.ancho), Int32(r.alto), Int32(FPDFBitmap_BGRA), memoria, Int32(fila)) else {
+                MemoriaPagina.soltar(memoria, bytes)
+                return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
+            }
+            FPDF_RenderPageBitmap(mapa, pag, Int32(-r.x), Int32(-r.y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
+                                  0, Int32(FPDF_ANNOT))
+            FPDFBitmap_Destroy(mapa)
+            guard let img = MotorPDFium.imagen(sinCopia: memoria, ancho: r.ancho, alto: r.alto, fila: fila) else {
+                return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
+            }
+            return .success(img)
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
     /// Dibuja la página a `escala` en un mapa de bits BGRA con fondo blanco (y las anotaciones), y mide la tinta.
     func dibujar(pagina: Int, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
         enCola()

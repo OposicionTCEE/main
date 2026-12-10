@@ -83,6 +83,8 @@
 // «medida desplazar» del de Apple (MesaMac); de prueba, en F5 fuera.
 // 0.26: en el visor de prueba, una versión pequeña de cada página mientras llega la nítida (VISOR.md §1). Este fichero solo
 // cambia en este comentario.
+// 0.27: en el visor de prueba, trozos nítidos con mucho zoom (Visor/Trozos.swift) y las pequeñas, con más antelación
+// (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

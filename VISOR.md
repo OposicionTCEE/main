@@ -6,6 +6,30 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.27, trozos con mucho zoom y pequeñas por delante** (10/12/2026, sin probar aún en el Mac). El usuario (15:47), tras
+  la 0.26: «Vamos con ambos arreglos, más sencillo dejarlo hecho ahora. Creo que podríamos implementar a la vez la
+  segmentación de la página con mucho zoom (su primera versión si necesitamos luego corregirla) y el arreglo que has
+  comentado de pedir por adelantado miniaturas, para impedir que haya páginas en blanco». No quiso nada que detecte que se
+  ha parado («podría fallar»): no hace falta (se le explicó a las 15:5x), el orden de la cola lo hace solo. Dos cambios en
+  una versión, a petición suya.
+  - Trozos: `Visor/Trozos.swift` (nuevo, puro): cuadrícula de `lado` = 1024 px desde la esquina de arriba a la izquierda de
+    la página entera a la escala de la pantalla (sin tope; redondeo como medidasMapa), `rect(trozo)` y `trozos(en:)`.
+    `DocumentoPDFium.imagen(pagina:escala:trozo:)`: `FPDF_RenderPageBitmap` con origen negativo (−x, −y) y el tamaño de la
+    página entera en un mapa del tamaño del trozo (memoria de `MemoriaPagina`). En MesaLectura: si la escala de la pantalla
+    (`escalaPantalla`, sin tope) pasa en más de un 5 % la de la página entera (`escalaPara`, con tope), se piden los trozos
+    de lo visible con un margen de un cuarto de trozo (`trozosVisibles`; no durante un pellizco), protegidos (R1) y en la
+    cola tras las buenas de lo visible; `ClaveImagen.trozo` desde 1. `claveMostrada` ya no elige trozos. El lienzo
+    (`trozosDe` → `trozosPara`, solo los de la escala de la pantalla de ahora) los pinta encima de la página entera,
+    píxel a píxel, en el sitio encajado (`Encaje.sitio`) de la página a esa escala: sin costuras si es exacto; si no (un
+    pellizco), no los pinta.
+  - Pequeñas por delante: `pantallasLejos` = 3 pantallas más allá de lo de alrededor, hacia donde se va (`direccion`, del
+    borde de arriba de lo visible en `movido`; al cambiar de pestaña, 0: una pantalla a cada lado). De esas páginas, solo
+    la pequeña, en la cola antes que las buenas (`ordenDibujos`, `lejos:`). Al bajar deprisa siempre hay pequeñas
+    pendientes y las buenas esperan; al parar, se acaban y llegan las buenas. La lista entera se rehace con cada
+    movimiento: lo que sale de ella no se dibuja.
+  - Línea de la racha: `imágenes llegadas: pequeñas S, buenas B, trozos T`.
+  - Pruebas: 6 más (cuadrícula de `Trozos`, 3; `ordenDibujos` con lejos y trozos, 1; con PDFium, dos trozos de la página 1
+    del PDF del motor a 3, iguales que la página entera, 2): T = 1346 (1012 sin PDFium).
 - **0.26, la versión pequeña primero** (10/12/2026; instalada en el Mac a las 15:35, 1340 de 1340, y probada de 15:36 a
   15:39: §9, «Resultado de la 0.26»). Aprobada por el usuario a las 15:25
   («Intentémoslo, de acuerdo»), tras decir que sí notó páginas en blanco al bajar deprisa (15:19). En la misma respuesta
@@ -322,7 +346,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     `Medidas.desglose(paginas:)`; `MemoriaPagina` (0.24) se queda: no es de prueba. Desde la 0.25, `VigiaAtascos`, las
     rachas del visor propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`, `pintado`, `LienzoLectura.alPintar`) y los atascos
     de la línea `medida desplazar` del de Apple; desde la 0.26, `alPintarEnBlanco`, `pintadoEnBlanco` y las cuentas de
-    pequeñas y buenas de la racha. La versión pequeña y la cola (0.26) se quedan.
+    pequeñas y buenas de la racha. La versión pequeña y la cola (0.26) se quedan; también los trozos y las pequeñas por
+    delante (0.27), y se va la cuenta de trozos de la racha.
 - **Abierto:**
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
@@ -347,6 +372,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | Trozos y pequeñas por delante, juntos (0.27) | El usuario (15:47) prefirió hacer ya los trozos (antes «no por ahora») y las pequeñas por adelantado, en una versión: «más sencillo dejarlo hecho ahora». Sin detector de parada (lo rechazó: «podría fallar»): el orden de la cola basta. Cloud: los trozos salen iguales que la página entera en el PDF del motor y en la página 23 de De Grauwe; en la 17, distintos en los trazos que hay sobre el escaneado (§9, «Trozos») |
 | 10/12/2026 | Versión pequeña primero (0.26) y orden de F2: pequeña, miniaturas, búsqueda; trozos, no por ahora | El usuario notó páginas en blanco al bajar deprisa (15:19) y preguntó si arreglarlo no gastaría mucha memoria: ~0,45 MB por página pequeña frente a ~15 MB de la buena. Aprobado a las 15:25: «Intentémoslo, de acuerdo»; miniaturas, «Cierto»; búsqueda, «Perfecto»; trozos (nitidez con mucho zoom: por encima de ~2,4 en pantalla ×2 la página se estira), «Esto no es necesario, realmente está muy bien la nitidez» |
 | 10/12/2026 | Retoques y prueba final, al final: se sigue construyendo en prueba | Usuario (15:19), ante la 0.26 propuesta (R3 a 120 s antes de la sesión de la puerta 2): «No, déjalo por ahora apuntado. Vamos a seguir construyendo en prueba y dejamos los retoques finales para cuando esté todo hecho. Sino las pruebas me consumirán mucho tiempo innecesariamente». La sesión de la puerta 2, la memoria (huella al minuto de parar, §9, «Resultado de la 0.25») y los 120 s de R3 van al final (F5). Riesgo, dicho al usuario: la puerta 2 servía para decidir a tiempo si seguir con el visor propio; con la 0.25 (ni un atasco), [Probable] pequeño. Las pruebas de cada versión, cortas |
 | 10/12/2026 | Tiempo en blanco: no se mide en el registro; a ojo en la puerta 2 | Usuario (12:08), tras la 0.25: «No sé si esto es necesario. Yo lo veo bien tal y como está». Para Apple solo había vídeos; el usuario no notó páginas en blanco bajando a 28 páginas/s. Condición propuesta: en la sesión de la puerta 2, bajar deprisa con los dos visores y mirarlo |
@@ -372,7 +398,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
-| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; sin PDFium | 0.18 |
 | `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
 | `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
@@ -388,10 +414,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; desde la 0.26, `ColaDibujos` (lo que falta pedir al motor, en orden); sin AppKit ni PDFium | 0.19 |
+| `app/mac/Visor/Trozos.swift` | `Trozos`: la cuadrícula de trozos de una página a la escala de la pantalla (1024 px, desde arriba a la izquierda), su rectángulo y los que tocan una zona; sin AppKit ni PDFium | 0.27 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
-| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco` | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`) | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel) | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`) | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado) | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
@@ -673,6 +700,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1346 desde la 0.27: 3 más en `probarTrozos` (cuadrícula de 595 × 842 pt a 4: 3 × 4 trozos, el último de 332 ×
+  296 px; los que tocan una zona; lo que se sale se recorta), 1 en `probarAyudasMesaLectura` (`ordenDibujos` con lejos y
+  trozos) y, con PDFium, 2 en `probarTrozosMotor` (la página 1 del PDF del motor a 3, 1200 × 900 px: los trozos 1 y 2,
+  de 1024 y 176 px de ancho, son la misma parte de la página entera, byte a byte). Sin PDFium, T = 1012.
 - T = 1340 desde la 0.26: 3 más en `probarAyudasMesaLectura` (`escalaPequena`; `ordenDibujos`: pequeñas de las páginas
   sin nada antes que las buenas, visibles antes; `ColaDibujos.siguiente` salta lo que sobra); las dos de `lineaRacha`, con
   páginas en blanco e imágenes llegadas. Sin PDFium, T = 1008.
@@ -722,7 +753,7 @@ se medirá igual para comparar.
 | `medida abrir doc=N páginas=P X MB: …` | Siempre, al abrir | `cargar` (`PDFDocument(url:)`, en segundo plano); `preparar` (lo que hace la Mesa con todas las páginas: marcas, texto, enlaces, avisos de PDFKit); `mostrar` (`mostrar(n)` en el hilo principal); `primera vista` (desde que se pidió abrir hasta la vuelta siguiente del bucle principal, después de la primera pasada de dibujo); memoria (phys_footprint) | `Medidas.ahora()` = `systemUptime` en ms |
 | `medida primer dibujo doc=N: T ms …` | Con modo de medida | Desde que se pidió abrir hasta que termina el primer dibujo de PDFKit a escala ≥ 0,5 | `PaginaMedida.draw(with:to:)` |
 | `medida desplazar doc=N: …` | Siempre | Racha de desplazamiento o zoom (cambios de la parte visible; se cierra tras 600 ms sin cambios): duración, cambios, peor hueco entre dos cambios, tirones (> 50 ms), páginas; desde la 0.25, `atascos (> 16.7 ms): A, parado P ms, peor retraso R ms` (`VigiaAtascos`); con modo de medida, los dibujos de PDFKit hechos desde la línea anterior | `NSView.boundsDidChangeNotification` del `NSClipView` |
-| `medida desplazar doc=N (visor propio): …` | Siempre (0.25) | Lo mismo en el visor propio (misma regla de rachas y atascos), más `pintar el lienzo` (cada `LienzoLectura.draw`, en el hilo principal: n, p50, p95, peor), `zoom` del último cambio y `con pellizco` si lo hubo; desde la 0.26, `páginas pintadas en blanco E` (cada página pintada sin imagen) e `imágenes llegadas: pequeñas S, buenas B` | `MesaLectura.movido` (el mismo aviso del `NSClipView`) |
+| `medida desplazar doc=N (visor propio): …` | Siempre (0.25) | Lo mismo en el visor propio (misma regla de rachas y atascos), más `pintar el lienzo` (cada `LienzoLectura.draw`, en el hilo principal: n, p50, p95, peor), `zoom` del último cambio y `con pellizco` si lo hubo; desde la 0.26, `páginas pintadas en blanco E` (cada página pintada sin imagen) e `imágenes llegadas: pequeñas S, buenas B`; desde la 0.27, también `trozos T` | `MesaLectura.movido` (el mismo aviso del `NSClipView`) |
 | `medida seleccionar doc=N: …` | Siempre, por arrastre | `visor`: del evento de arrastre (en el monitor local, antes que PDFKit) al `PDFViewSelectionChanged` que provoca; `espera del evento`: desde `NSEvent.timestamp` hasta el monitor | Monitor de eventos de `MesaMac` |
 | `medida cerrar doc=N: memoria …` | Siempre, un segundo después de cerrar | Memoria que queda; con modo de medida, los dibujos (escala ≥ 0,5) y las miniaturas desde la línea anterior | `asyncAfter` de 1 s |
 
@@ -983,6 +1014,24 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   «fuera de malloc» fue lo que dejó la memoria en uso, es decir, imágenes de página soltadas. El precio: cada imagen
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
+
+**Trozos: comprobado en la nube antes de la 0.27** (10/12/2026; pypdfium2 con PDFium 8193; scripts de un uso en
+`/tmp/medir027`, no en git). La página entera a una escala que cabe (sin tope) frente a la misma página en trozos de 1024
+px con `FPDF_RenderPageBitmap` de origen negativo:
+
+| Página | Escala | Página entera | Trozos | Iguales |
+| --- | --- | --- | --- | --- |
+| PDF del motor, 1 (400 × 300 pt) | 3 | 1200 × 900 px, 1 ms | 2 × 1 | Byte a byte |
+| PDF del motor, 2 (160 × 280 pt) | 3,7 | 592 × 1036 px | 1 × 2 | Byte a byte |
+| De Grauwe, 23 (escaneada, 375 letras) | 4,8 | 2857 × 4042 px, 81 ms | 3 × 4, 121 ms en total | Casi: diferencia máxima 2 en lo que se ve |
+| De Grauwe, 17 (escaneada, 615 letras y 16 trazos) | 4,8 | 2856 × 4042 px, 228 ms | 3 × 4, 261 ms en total | En 2 de 4 trozos mirados, distinta en los trazos (subrayados a mano sobre el escaneado): hasta 198, 2,9 % de los píxeles de un trozo; sin desplazamiento (el mejor, dx = dy = 0); el texto, igual |
+
+- [Seguro] Los trozos caen en su sitio (sin desplazar) y el texto sale igual. [Probable] Los trazos de la 17 llevan
+  transparencia o fusión y PDFium los mezcla de otra forma cuando el dibujo se recorta: en un trozo pueden verse algo
+  distintos que en la página entera y, en el borde entre dos trozos, un salto leve. Primera versión: se acepta (lo pidió
+  así el usuario) y se mira si se nota.
+- El coste de dibujar en trozos lo que se ve es parecido al de la página entera a esa escala (la 17: 261 frente a 228
+  ms en total, pero solo se piden los trozos visibles).
 
 **Resultado de la 0.26** (10/12/2026, 15:36–15:39; primero el visor de Apple con De Grauwe, abrir y bajar hasta la 257, y
 luego, en la misma sesión de la app, el propio, de zoom 1,40 a 1,00 con el pellizco). El usuario: el propio «va más fluido
@@ -1448,6 +1497,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac: pendiente |
 | 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac (15:35): 1340/1340; probada 15:36–15:39: a 9 páginas/s casi sin páginas en blanco; a 30, aún muchas; 0 atascos (§9) |
 | 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac (12:03): 1337/1337; probada 12:05–12:07: el propio, 0 atascos bajando 137 páginas en 4,8 s; Apple, 1 bajando 131 en 11,9 s (§9) |
 | 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac (11:39): 1333/1333; probada 11:40–11:45: las páginas devuelven su memoria en el acto; queda un apartado de ~180 MB que es memoria de trabajo de PDFium (§9) |

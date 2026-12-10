@@ -3,6 +3,7 @@
 // página, con el PDF de prueba del motor (CasosMotor.swift). Desde la 0.19.1, el encaje en píxeles enteros (I12). Desde la
 // 0.22, R3: las cuentas de las pestañas que no están a la vista y sus fotos, sin PDFium; con él, cerrar y volver a abrir.
 // Desde la 0.24, la memoria de las imágenes de página: fuera de malloc y de vuelta al sistema en cuanto se sueltan.
+// Desde la 0.27, los trozos del zoom alto: la cuadrícula, sin PDFium; con él, que un trozo es la misma parte de la página.
 
 import Foundation
 import CoreGraphics
@@ -18,6 +19,8 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarFoto(&r)
     probarReciclado(&r)
     probarReabrir(&r)
+    probarTrozos(&r)
+    probarTrozosMotor(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -260,17 +263,17 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
     s.anotar(ms: 1090, pagina: 4)
     let atascos = "atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms"
     let racha = MesaLectura.lineaRacha(doc: 2, s, atascos: atascos, pintado: [4, 2, 6], enBlanco: 7, pequenas: 3, buenas: 2,
-                                       zoom: 1.25, pellizco: true)
+                                       trozos: 4, zoom: 1.25, pellizco: true)
     r.comprobar(racha == "medida desplazar doc=2 (visor propio): 0.1 s, 3 cambios, peor hueco 74.0 ms, tirones (> 50 ms): 1, "
                 + "páginas 3→4; atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms; "
                 + "pintar el lienzo n=3, p50 4.0 ms, p95 5.8 ms, peor 6.0 ms; páginas pintadas en blanco 7; "
-                + "imágenes llegadas: pequeñas 3, buenas 2; zoom 1.25; con pellizco",
+                + "imágenes llegadas: pequeñas 3, buenas 2, trozos 4; zoom 1.25; con pellizco",
                 "0.25: línea de una racha: «\(racha)»")
     let sola = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
-                                      pintado: [], enBlanco: 0, pequenas: 0, buenas: 0, zoom: 1, pellizco: false)
+                                      pintado: [], enBlanco: 0, pequenas: 0, buenas: 0, trozos: 0, zoom: 1, pellizco: false)
     r.comprobar(sola == "medida desplazar doc=1 (visor propio): 0.0 s, 1 cambios, peor hueco 0.0 ms, tirones (> 50 ms): 0, "
                 + "páginas 1→1; atascos (> 16.7 ms): 0, parado 0.0 ms, peor retraso 0.0 ms; pintar el lienzo n=0; "
-                + "páginas pintadas en blanco 0; imágenes llegadas: pequeñas 0, buenas 0; zoom 1.00",
+                + "páginas pintadas en blanco 0; imágenes llegadas: pequeñas 0, buenas 0, trozos 0; zoom 1.00",
                 "0.25: línea de una racha de un solo cambio, sin pintar: «\(sola)»")
 
     // 0.26: la versión pequeña (400 px en el lado mayor), el orden de lo que se pide y la cola que salta lo que sobra
@@ -288,6 +291,18 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
     let ordenTexto = orden.map { String($0.pagina) + "/" + String($0.escala) }
     r.comprobar(ordenTexto == ["5/475", "8/475", "5/2800", "4/2800", "7/2800", "8/2800"],
                 "0.26: primero las pequeñas de las páginas sin nada, luego las buenas, las visibles antes: \(ordenTexto)")
+    // 0.27: de las de lejos, solo la pequeña (y antes que las buenas); los trozos de las visibles, tras sus buenas
+    let trozoA = ClaveImagen(doc: 1, pagina: 5, escala: 9000, trozo: 1)
+    let trozoB = ClaveImagen(doc: 1, pagina: 5, escala: 9000, trozo: 2)
+    let ordenLejos = MesaLectura.ordenDibujos(
+        visibles: [5], alrededor: [6], lejos: [9, 10], trozos: [trozoA, trozoB],
+        buena: { ClaveImagen(doc: 1, pagina: $0, escala: 2800) },
+        pequena: { p, _ in ClaveImagen(doc: 1, pagina: p, escala: 475) },
+        falta: { k in k != trozoB && k.pagina != 10 },      // el trozo 2 ya está; la 10 ya tiene la buena
+        sinNada: { $0 != 6 })                                // la 6 tiene otra imagen
+    let ordenLejosTexto = ordenLejos.map { String($0.pagina) + "/" + String($0.escala) + "/" + String($0.trozo) }
+    r.comprobar(ordenLejosTexto == ["5/475/0", "9/475/0", "5/2800/0", "5/9000/1", "6/2800/0"],
+                "0.27: las pequeñas de lejos antes que las buenas, y los trozos tras las buenas visibles: \(ordenLejosTexto)")
     var colaPrueba = ColaDibujos()
     let k1 = ClaveImagen(doc: 1, pagina: 1, escala: 475)
     let k2 = ClaveImagen(doc: 1, pagina: 2, escala: 475)
@@ -412,6 +427,74 @@ private func probarFoto(_ r: inout ResultadoPruebas) {
 }
 
 /// Los mismos píxeles en dos imágenes (los bytes de sus mapas)
+/// 0.27: la cuadrícula de trozos de una página (sin PDFium)
+private func probarTrozos(_ r: inout ResultadoPruebas) {
+    // 595 × 842 pt a 4: 2380 × 3368 px, en 3 columnas y 4 filas; la última columna, de 332 px, y la última fila, de 296
+    let rejilla = Trozos(tamano: CGSize(width: 595, height: 842), escala: 4)
+    let r1 = rejilla.rect(1)
+    let r3 = rejilla.rect(3)
+    let r12 = rejilla.rect(12)
+    r.comprobar(rejilla.anchoPagina == 2380 && rejilla.altoPagina == 3368 && rejilla.columnas == 3 && rejilla.filas == 4
+                && r1?.x == 0 && r1?.ancho == 1024 && r3?.x == 2048 && r3?.ancho == 332
+                && r12?.y == 3072 && r12?.alto == 296 && rejilla.rect(13) == nil && rejilla.rect(0) == nil,
+                "trozos: cuadrícula de \(rejilla.columnas) × \(rejilla.filas) en \(rejilla.anchoPagina) × \(rejilla.altoPagina) px")
+    let esquina = rejilla.trozos(en: CGRect(x: 1000, y: 1000, width: 100, height: 100))
+    r.comprobar(esquina == [1, 2, 4, 5], "trozos: una zona en la esquina de cuatro los toca a los cuatro: \(esquina)")
+    let abajo = rejilla.trozos(en: CGRect(x: -50, y: 3300, width: 5000, height: 500))
+    let fuera = rejilla.trozos(en: CGRect(x: 2380, y: 0, width: 10, height: 10))
+    r.comprobar(abajo == [10, 11, 12] && fuera.isEmpty, "trozos: lo que se sale de la página se recorta: \(abajo), \(fuera)")
+}
+
+/// 0.27: con PDFium, un trozo es la misma parte de la página entera, píxel a píxel
+private func probarTrozosMotor(_ r: inout ResultadoPruebas) {
+    guard MotorPDFium.disponible else { return }
+    let motor = MotorPDFium.compartido
+    guard let datos = Data(base64Encoded: pdfMotorBase64) else {
+        r.comprobar(false, "trozos: el PDF de prueba no se puede leer del base64")
+        return
+    }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("tcee-prueba-trozos-\(getpid()).pdf")
+    do {
+        try datos.write(to: url)
+    } catch {
+        r.comprobar(false, "trozos: no se pudo escribir el PDF de prueba")
+        return
+    }
+    defer { try? FileManager.default.removeItem(at: url) }
+    guard case .success(let doc) = motor.esperando({ motor.abrir(url) }) else {
+        r.comprobar(false, "trozos: no abre el PDF de prueba")
+        return
+    }
+    // la página 1 (400 × 300 pt) a 3: 1200 × 900 px; entera (cabe) y en dos trozos, de 1024 y 176 px de ancho
+    let entera = motor.esperando { doc.imagen(pagina: 1, escala: 3) }
+    let primero = motor.esperando { doc.imagen(pagina: 1, escala: 3, trozo: 1) }
+    let segundo = motor.esperando { doc.imagen(pagina: 1, escala: 3, trozo: 2) }
+    if case .success(let e) = entera, case .success(let t1) = primero, case .success(let t2) = segundo {
+        r.comprobar(t1.width == 1024 && t1.height == 900 && mismaParte(t1, de: e, x: 0, y: 0),
+                    "trozos: el 1 (\(t1.width) × \(t1.height)) es la misma parte de la página entera")
+        r.comprobar(t2.width == 176 && t2.height == 900 && mismaParte(t2, de: e, x: 1024, y: 0),
+                    "trozos: el 2 (\(t2.width) × \(t2.height)) también")
+    } else {
+        r.comprobar(false, "trozos: no se pudo dibujar la página 1 entera o en trozos")
+    }
+    motor.esperando { doc.cerrar() }
+}
+
+/// 0.27: si un trozo tiene los mismos píxeles que la parte de la página entera que empieza en (x, y)
+private func mismaParte(_ trozo: CGImage, de entera: CGImage, x: Int, y: Int) -> Bool {
+    guard x + trozo.width <= entera.width, y + trozo.height <= entera.height,
+          let dt = trozo.dataProvider?.data, let de = entera.dataProvider?.data else { return false }
+    let datosTrozo = dt as Data
+    let datosEntera = de as Data
+    let anchoBytes = trozo.width * 4
+    for fila in 0..<trozo.height {
+        let a = fila * trozo.bytesPerRow
+        let b = (y + fila) * entera.bytesPerRow + x * 4
+        if datosTrozo.subdata(in: a..<(a + anchoBytes)) != datosEntera.subdata(in: b..<(b + anchoBytes)) { return false }
+    }
+    return true
+}
+
 private func mismosPixeles(_ a: CGImage, _ b: CGImage) -> Bool {
     guard a.width == b.width, a.height == b.height, a.bytesPerRow == b.bytesPerRow,
           let da = a.dataProvider?.data, let db = b.dataProvider?.data else { return false }

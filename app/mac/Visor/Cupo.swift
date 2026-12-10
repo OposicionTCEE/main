@@ -8,7 +8,7 @@
 import Foundation
 
 /// Una imagen del cupo: de qué documento y página (desde 1), a qué escala (en milésimas de píxel por punto) y qué trozo
-/// (0: la página entera; los trozos del zoom alto llegan más adelante en F2).
+/// (0: la página entera; desde la 0.27, los trozos del zoom alto, desde 1: `Trozos`).
 struct ClaveImagen: Hashable {
     let doc: Int
     let pagina: Int

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.26, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.27, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.26): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.27): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1496,3 +1496,10 @@ después.
   Probada por el usuario (10/12/2026, instalada a las 15:35, 1340 de 1340; prueba de 15:36 a 15:39): más fluido que el de
   Apple; casi todas las páginas se ven primero borrosas, pero bajando muy deprisa queda alguna en blanco; al parar, todo
   nítido (`VISOR.md` §9, «Resultado de la 0.26»).
+  **0.27 (10/12/2026, de prueba)**: con mucho zoom (más de unas 2,4 veces en una pantalla Retina), lo que se ve de la página
+  se dibuja nítido por trozos, en vez de estirar la página entera; y las versiones pequeñas se piden con tres pantallas de
+  antelación hacia donde se baja, para que no queden páginas en blanco. **Por comprobar (0.27)**, corto: que la tarea dice
+  «Pruebas del visor: 1346 de 1346 aciertan (…)»; con el visor de prueba y el libro de De Grauwe, bajar muy deprisa y, en
+  alguna página, ampliar mucho y moverse por ella. Decir a Claude la hora, si quedan páginas en blanco y si con mucho zoom
+  se ve nítido o se nota alguna raya o salto entre partes de la página. Un fallo sería que se viera peor que antes o que
+  la app se cerrara.

@@ -76,6 +76,9 @@ final class LienzoLectura: NSView {
     var alPintar: (Double) -> Void = { _ in }
     /// Cada página pintada sin imagen, en blanco, para la misma línea (0.26; de prueba, en F5 fuera)
     var alPintarEnBlanco: () -> Void = { }
+    /// 0.27: los trozos de una página a la escala de la pantalla (la página entera a esa escala, en píxeles, y cada trozo con
+    /// su sitio en ella), que se pintan encima de la página entera, píxel a píxel
+    var trozosDe: (Int) -> (ancho: Int, alto: Int, trozos: [(CGImage, CGRect)])? = { _ in nil }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -109,22 +112,45 @@ final class LienzoLectura: NSView {
             NSBezierPath(rect: sitio.insetBy(dx: -0.75, dy: -0.75)).fill()
             NSColor.white.setFill()
             NSBezierPath(rect: sitio).fill()
-            guard let imagen = img else {
+            let trozos = trozosDe(p)
+            if let imagen = img {
+                // el lienzo está volteado: la imagen se endereza alrededor de su sitio
+                ctx.saveGState()
+                ctx.interpolationQuality = exacta ? CGInterpolationQuality.none : CGInterpolationQuality.high
+                ctx.translateBy(x: sitio.minX, y: sitio.maxY)
+                ctx.scaleBy(x: 1, y: -1)
+                ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
+                ctx.restoreGState()
+                let despues = ctx.convertToDeviceSpace(sitio)
+                alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, escalaCTM: escalaCTM, esperada: esperada,
+                                      exacta: exacta,
+                                      desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
+                                      desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
+                                      desvioLienzo: desvioLienzo))
+            } else if trozos == nil {
                 alPintarEnBlanco()
-                continue
             }
-            // el lienzo está volteado: la imagen se endereza alrededor de su sitio
-            ctx.saveGState()
-            ctx.interpolationQuality = exacta ? CGInterpolationQuality.none : CGInterpolationQuality.high
-            ctx.translateBy(x: sitio.minX, y: sitio.maxY)
-            ctx.scaleBy(x: 1, y: -1)
-            ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
-            ctx.restoreGState()
-            let despues = ctx.convertToDeviceSpace(sitio)
-            alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, escalaCTM: escalaCTM, esperada: esperada, exacta: exacta,
-                                  desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
-                                  desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
-                                  desvioLienzo: desvioLienzo))
+            // 0.27: los trozos, encima, en el sitio encajado de la página entera a la escala de la pantalla: cada uno cae en
+            // píxeles enteros y junto al de al lado, sin costura. Si la escala ya no es la de la pantalla (un pellizco), no se
+            // pintan: se ve la página entera estirada
+            if let tz = trozos {
+                let (sitioTrozos, exactos) = Encaje.sitio(enPixeles, escala: 1,
+                                                          imagen: CGSize(width: tz.ancho, height: tz.alto))
+                if exactos {
+                    let entera = ctx.convertToUserSpace(sitioTrozos)
+                    let porPixel = entera.width / CGFloat(tz.ancho)
+                    for (imagenTrozo, r) in tz.trozos {
+                        let u = CGRect(x: entera.minX + r.minX * porPixel, y: entera.minY + r.minY * porPixel,
+                                       width: r.width * porPixel, height: r.height * porPixel)
+                        ctx.saveGState()
+                        ctx.interpolationQuality = CGInterpolationQuality.none
+                        ctx.translateBy(x: u.minX, y: u.maxY)
+                        ctx.scaleBy(x: 1, y: -1)
+                        ctx.draw(imagenTrozo, in: CGRect(x: 0, y: 0, width: u.width, height: u.height))
+                        ctx.restoreGState()
+                    }
+                }
+            }
         }
     }
 }
@@ -232,6 +258,7 @@ final class VistaLectura: NSView {
         nuevo.alMedir = lienzo.alMedir
         nuevo.alPintar = lienzo.alPintar
         nuevo.alPintarEnBlanco = lienzo.alPintarEnBlanco
+        nuevo.trozosDe = lienzo.trozosDe
         lienzo = nuevo
         desplazamiento.documentView = nuevo
     }

@@ -3,7 +3,7 @@
 // puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom y el aviso «pagina»); las demás contestan que en el
 // visor de prueba aún no están (búsqueda y miniaturas, más adelante en F2; seleccionar y marcar, F3 y F4).
 //
-// Memoria (VISOR.md §9, «Memoria»): R1 (el cupo, sin trozos todavía), R2 (reciclar a las 100 páginas leídas, en el motor),
+// Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
 // (desde la 0.23: los avisos de memoria de macOS; el menú Pruebas los finge), R5 (abiertas solo las páginas visibles) y R8
 // (las líneas «memoria» del registro).
@@ -19,6 +19,11 @@
 //
 // Pellizco (0.19.3): mientras dura, las páginas que se ven se piden al zoom del momento cada `pausaPellizco` como mucho, sin
 // esperar a que se levanten los dedos (`pedirDuranteElPellizco`).
+//
+// Trozos (0.27): con más zoom del que cabe en la página entera (ladoMaximo), lo que se ve se pide además a la escala de la
+// pantalla en trozos (`Trozos`), que el lienzo pinta encima de la página entera estirada (no durante un pellizco). Y las
+// pequeñas se piden también `pantallasLejos` pantallas más allá, hacia donde se va (`direccion`): al bajar deprisa siempre
+// hay alguna pendiente, y las buenas esperan solas.
 //
 // Página pequeña primero (0.26): mientras no hay ninguna imagen de una página, se pide antes una versión pequeña
 // (`ladoPequeno` píxeles en su lado mayor: ~0,5 MB, como las miniaturas), que se enseña estirada hasta que llega la buena:
@@ -107,6 +112,9 @@ final class MesaLectura: NSObject {
     private var enCamino: [ClaveImagen: Int] = [:]  // lo pedido al motor y aún no llegado, con la generación de su pestaña
     private var cola = ColaDibujos()                // 0.26: lo que falta pedir, en orden (se pide de `enVueloMaximo` en vez)
     private var pequenasPedidas = Set<ClaveImagen>() // 0.26: las claves de versiones pequeñas pedidas o en la cola
+    // 0.27: hacia dónde se va (1, bajando; −1, subiendo; 0, aún no se sabe) y el borde de arriba de lo que se veía
+    private var direccion = 0
+    private var ultimaArriba: CGFloat?
     // R3 (0.22): la pestaña a la vista (la activa, con la Mesa en pantalla y un documento), las cuentas y la próxima hora
     private var aLaVista: Int?
     private let vaciado = VaciadoPestanas(espera: MesaLectura.esperaVaciar)
@@ -153,6 +161,7 @@ final class MesaLectura: NSObject {
     private var enBlancoEnRacha = 0
     private var pequenasEnRacha = 0
     private var buenasEnRacha = 0
+    private var trozosEnRacha = 0               // 0.27
 
     override init() {
         super.init()
@@ -161,6 +170,7 @@ final class MesaLectura: NSObject {
         vista.lienzo.alMedir = { [weak self] m in self?.medido(m) }
         vista.lienzo.alPintar = { [weak self] ms in self?.pintado(ms) }
         vista.lienzo.alPintarEnBlanco = { [weak self] in self?.pintadoEnBlanco() }
+        vista.lienzo.trozosDe = { [weak self] p in self?.trozosPara(p) }
         vista.alMoverse = { [weak self] in self?.movido() }
         vista.alEmpezarZoom = { [weak self] in self?.pellizcando = true }
         vista.alAcabarZoom = { [weak self] in self?.zoomAcabado() }
@@ -352,6 +362,8 @@ final class MesaLectura: NSObject {
             return ["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."]
         }
         actual = n
+        direccion = 0           // 0.27: en la pestaña nueva aún no se sabe hacia dónde se va
+        ultimaArriba = nil
         vista.poner(t.disposicion)
         lienzoRenovado = false
         vista.hayDocumento = !vista.isHidden
@@ -481,6 +493,47 @@ final class MesaLectura: NSObject {
     static let ladoPequeno: Double = 400
     /// 0.26: cuántas imágenes se piden al motor a la vez; las demás esperan en la cola, en orden
     static let enVueloMaximo = 2
+    /// 0.27: cuántas pantallas más allá de lo de alrededor se piden las pequeñas, hacia donde se va (si aún no se sabe, una
+    /// a cada lado)
+    static let pantallasLejos = 3
+
+    /// La escala de la pantalla de ahora, en milésimas, sin el tope de ladoMaximo (la de los trozos, 0.27)
+    private func escalaPantalla() -> Int {
+        return max(1, Int((Double(vista.pixelesPorPunto) * 1000).rounded()))
+    }
+
+    /// 0.27: los trozos de una página que tocan `zona` (en puntos del lienzo, con un margen de un cuarto de trozo), a
+    /// `escala` milésimas; ninguno si la página entera ya cabe casi a esa escala (la buena llega a menos de un 5 %)
+    private func trozosVisibles(_ t: Pestana, _ p: Int, zona: CGRect, escala: Int) -> [ClaveImagen] {
+        let buena = escalaPara(t, p)
+        guard escala > buena + buena / 20 else { return [] }
+        let m = t.disposicion.marco(p)
+        let visible = m.intersection(zona)
+        guard !visible.isNull, visible.width > 0, visible.height > 0 else { return [] }
+        let s = CGFloat(escala) / 1000
+        let margen = CGFloat(Trozos.lado) / 4
+        let enPixeles = CGRect(x: (visible.minX - m.minX) * s - margen, y: (visible.minY - m.minY) * s - margen,
+                               width: visible.width * s + 2 * margen, height: visible.height * s + 2 * margen)
+        let rejilla = Trozos(tamano: m.size, escala: Double(escala) / 1000)
+        return rejilla.trozos(en: enPixeles).map { ClaveImagen(doc: t.n, pagina: p, escala: escala, trozo: $0) }
+    }
+
+    /// 0.27: los trozos que hay de una página a la escala de la pantalla de ahora, con su sitio en la página entera, para el
+    /// lienzo; nil si no hay ninguno
+    private func trozosPara(_ p: Int) -> (ancho: Int, alto: Int, trozos: [(CGImage, CGRect)])? {
+        guard let t = pestanaActual() else { return nil }
+        let escala = escalaPantalla()
+        let claves = cupo.claves(doc: t.n, pagina: p).filter { $0.trozo > 0 && $0.escala == escala }
+        guard !claves.isEmpty else { return nil }
+        let rejilla = Trozos(tamano: t.disposicion.marco(p).size, escala: Double(escala) / 1000)
+        var lista: [(CGImage, CGRect)] = []
+        for k in claves {
+            guard let img = cupo.valor(k), let r = rejilla.rect(k.trozo) else { continue }
+            cupo.usar(k)
+            lista.append((img, CGRect(x: r.x, y: r.y, width: r.ancho, height: r.alto)))
+        }
+        return lista.isEmpty ? nil : (rejilla.anchoPagina, rejilla.altoPagina, lista)
+    }
 
     /// Escala, en milésimas, de la versión pequeña de una página cuyo lado mayor mide `lado` puntos
     static func escalaPequena(lado: CGFloat) -> Int {
@@ -496,12 +549,13 @@ final class MesaLectura: NSObject {
     }
 
     /// El orden de lo que se pide al motor (0.26): primero la versión pequeña de las páginas que no tienen ninguna imagen (las
-    /// visibles y después las de alrededor), luego la buena de las visibles y, al final, la buena de las de alrededor.
-    /// `buena` y `pequena`: la clave de cada página (pequena, nil si no vale la pena); `falta`: si una clave no está en el
-    /// cupo; `sinNada`: si la página no tiene ninguna imagen ni foto. Sin estado, para probarlo.
-    static func ordenDibujos(visibles: [Int], alrededor: [Int], buena: (Int) -> ClaveImagen,
-                             pequena: (Int, ClaveImagen) -> ClaveImagen?, falta: (ClaveImagen) -> Bool,
-                             sinNada: (Int) -> Bool) -> [ClaveImagen] {
+    /// visibles, las de alrededor y, desde la 0.27, las de `lejos`), luego la buena de las visibles, sus `trozos` (0.27) y,
+    /// al final, la buena de las de alrededor. De las de lejos, solo la pequeña. `buena` y `pequena`: la clave de cada
+    /// página (pequena, nil si no vale la pena); `falta`: si una clave no está en el cupo; `sinNada`: si la página no tiene
+    /// ninguna imagen ni foto. Sin estado, para probarlo.
+    static func ordenDibujos(visibles: [Int], alrededor: [Int], lejos: [Int] = [], trozos: [ClaveImagen] = [],
+                             buena: (Int) -> ClaveImagen, pequena: (Int, ClaveImagen) -> ClaveImagen?,
+                             falta: (ClaveImagen) -> Bool, sinNada: (Int) -> Bool) -> [ClaveImagen] {
         var pequenas: [ClaveImagen] = []
         var buenasVisibles: [ClaveImagen] = []
         var buenasAlrededor: [ClaveImagen] = []
@@ -511,7 +565,11 @@ final class MesaLectura: NSObject {
             if esVisible { buenasVisibles.append(k) } else { buenasAlrededor.append(k) }
             if sinNada(p), let kp = pequena(p, k), falta(kp) { pequenas.append(kp) }
         }
-        return pequenas + buenasVisibles + buenasAlrededor
+        for p in lejos where sinNada(p) {
+            let k = buena(p)
+            if falta(k), let kp = pequena(p, k), falta(kp) { pequenas.append(kp) }
+        }
+        return pequenas + buenasVisibles + trozos.filter(falta) + buenasAlrededor
     }
 
     /// La mejor imagen que hay para una página de la pestaña a la vista: la de la escala buena o, mientras llega, la mayor de
@@ -519,7 +577,7 @@ final class MesaLectura: NSObject {
     private func claveMostrada(_ t: Pestana, _ p: Int) -> ClaveImagen? {
         let buena = ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))
         if cupo.valor(buena) != nil { return buena }
-        let otras = cupo.claves(doc: t.n, pagina: p).sorted { $0.escala > $1.escala }
+        let otras = cupo.claves(doc: t.n, pagina: p).filter { $0.trozo == 0 }.sorted { $0.escala > $1.escala }
         return otras.first
     }
 
@@ -552,8 +610,36 @@ final class MesaLectura: NSObject {
         if conAdelanto {
             for p in t.disposicion.paginas(en: alrededor) where !visibles.contains(p) { adelanto.append(p) }
         }
+        // 0.27: las pequeñas, también unas pantallas más allá, hacia donde se va (si no se sabe, una a cada lado)
+        var lejos: [Int] = []
+        if conAdelanto {
+            let n = CGFloat(MesaLectura.pantallasLejos)
+            if direccion >= 0 {
+                let alto = zona.height * (direccion > 0 ? n : 1)
+                let abajo = CGRect(x: zona.minX, y: alrededor.maxY, width: zona.width, height: alto)
+                for p in t.disposicion.paginas(en: abajo) where !visibles.contains(p) && !adelanto.contains(p) { lejos.append(p) }
+            }
+            if direccion <= 0 {
+                let alto = zona.height * (direccion < 0 ? n : 1)
+                let arriba = CGRect(x: zona.minX, y: alrededor.minY - alto, width: zona.width, height: alto)
+                let paginasArriba = t.disposicion.paginas(en: arriba).reversed()     // de la más cercana a la más lejana
+                for p in paginasArriba where !visibles.contains(p) && !adelanto.contains(p) && !lejos.contains(p) {
+                    lejos.append(p)
+                }
+            }
+        }
         var protegidas = Set<ClaveImagen>()
         var queridas = Set<ClaveImagen>()
+        // 0.27: con más zoom del que cabe en la página entera, los trozos de lo que se ve (no durante un pellizco)
+        var trozos: [ClaveImagen] = []
+        if !pellizcando {
+            let escala = escalaPantalla()
+            for p in visibles { trozos += trozosVisibles(t, p, zona: zona, escala: escala) }
+            for k in trozos {
+                queridas.insert(k)
+                protegidas.insert(k)
+            }
+        }
         for p in visibles + adelanto {
             let k = ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))
             queridas.insert(k)
@@ -565,7 +651,7 @@ final class MesaLectura: NSObject {
         // 0.26: primero las versiones pequeñas de las páginas sin nada; luego las buenas, las visibles antes
         var pequenasAhora = Set<ClaveImagen>()
         let orden = MesaLectura.ordenDibujos(
-            visibles: visibles, alrededor: adelanto,
+            visibles: visibles, alrededor: adelanto, lejos: lejos, trozos: trozos,
             buena: { p in ClaveImagen(doc: t.n, pagina: p, escala: self.escalaPara(t, p)) },
             pequena: { p, k in
                 let kp = self.clavePequena(t, p, buena: k)
@@ -608,7 +694,10 @@ final class MesaLectura: NSObject {
             var imagen: CGImage? = nil
             var fallo: String? = nil
             if queridas.contiene(k) {
-                switch d.imagen(pagina: k.pagina, escala: Double(k.escala) / 1000) {
+                let escala = Double(k.escala) / 1000
+                let hecha = k.trozo > 0 ? d.imagen(pagina: k.pagina, escala: escala, trozo: k.trozo)
+                                        : d.imagen(pagina: k.pagina, escala: escala)
+                switch hecha {
                 case .success(let img): imagen = img
                 case .failure(let f): fallo = f.description
                 }
@@ -640,7 +729,7 @@ final class MesaLectura: NSObject {
         if esPequena && !cupo.claves(doc: k.doc, pagina: k.pagina).isEmpty { return }
         dibujadas += 1
         if racha != nil {
-            if esPequena { pequenasEnRacha += 1 } else { buenasEnRacha += 1 }
+            if esPequena { pequenasEnRacha += 1 } else if k.trozo > 0 { trozosEnRacha += 1 } else { buenasEnRacha += 1 }
         }
         cupo.poner(k, img, coste: img.bytesPerRow * img.height)
         // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran
@@ -656,6 +745,10 @@ final class MesaLectura: NSObject {
 
     private func movido() {
         guard let t = pestanaActual() else { return }
+        // 0.27: hacia dónde se va, para pedir las pequeñas por delante
+        let arriba = vista.zonaVisible.minY
+        if let antes = ultimaArriba, abs(arriba - antes) > 0.5 { direccion = arriba > antes ? 1 : -1 }
+        ultimaArriba = arriba
         let p = t.disposicion.actual(en: vista.zonaVisible)
         anotarRacha(doc: t.n, pagina: p > 0 ? p : t.pagina)
         if p > 0, p != t.pagina {
@@ -700,6 +793,7 @@ final class MesaLectura: NSObject {
             enBlancoEnRacha = 0
             pequenasEnRacha = 0
             buenasEnRacha = 0
+            trozosEnRacha = 0
             vigia.empezar(ahora: ms)
         } else {
             racha?.anotar(ms: ms, pagina: pagina)
@@ -719,7 +813,7 @@ final class MesaLectura: NSObject {
         guard let s = racha else { return }
         racha = nil
         anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, enBlanco: enBlancoEnRacha,
-                                      pequenas: pequenasEnRacha, buenas: buenasEnRacha, zoom: zoomRacha,
+                                      pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha, zoom: zoomRacha,
                                       pellizco: pellizcoEnRacha))
         pintadoEnRacha = []
     }
@@ -736,12 +830,12 @@ final class MesaLectura: NSObject {
 
     /// La línea de una racha del visor propio (0.25): la del visor de Apple (`SesionDesplazamiento.resumen` y los atascos,
     /// `VigiaAtascos.resumen`), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo pellizco; desde la 0.26,
-    /// también las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron
+    /// también las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron; desde la 0.27, también los trozos
     static func lineaRacha(doc n: Int, _ s: SesionDesplazamiento, atascos: String, pintado: [Double], enBlanco: Int,
-                           pequenas: Int, buenas: Int, zoom: CGFloat, pellizco: Bool) -> String {
+                           pequenas: Int, buenas: Int, trozos: Int, zoom: CGFloat, pellizco: Bool) -> String {
         var linea = "medida desplazar doc=\(n) (visor propio): \(s.resumen); \(atascos)"
         linea += "; pintar el lienzo \(Medidas.resumen(pintado)); páginas pintadas en blanco \(enBlanco)"
-        linea += "; imágenes llegadas: pequeñas \(pequenas), buenas \(buenas)"
+        linea += "; imágenes llegadas: pequeñas \(pequenas), buenas \(buenas), trozos \(trozos)"
         linea += String(format: "; zoom %.2f", Double(zoom))
         if pellizco { linea += "; con pellizco" }
         return linea
