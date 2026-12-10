@@ -6,7 +6,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.31, la app arranca con `MallocSpaceEfficient=1`** (10/12/2026; por instalar). Propuesto tras la medida de la 0.30
+- **0.31, la app arranca con `MallocSpaceEfficient=1`** (10/12/2026; instalada en el Mac a las 22:20, 1366 de 1366 y el
+  corpus 3190 de 3190, y probada de 22:22 a 22:24: «Todo aparentemente igual»). [Seguro] Arrancó con el ajuste (línea
+  `memoria malloc` a las 22:22:03) y al minuto de parar la huella fue de 352 MB, por debajo de la meta de 500 por primera
+  vez sin un aviso de macOS (0.27: 768; 0.28: 710): 251 del cupo, 83 de malloc en uso y 20 de gráficos; nada apartado.
+  Resultados en §9, «Resultado de la 0.31». Propuesto tras la medida de la 0.30
   (§9, «Memoria apartada: medida en el Mac»: con él, el motor deja apartados 5 MB en vez de 37 y sube a 53 en vez de 157
   dibujando, sin tardar más) y aprobado por el usuario a las 22:16: «Genial. Vamos.».
   - `app/mac/Info.plist`: `LSEnvironment` con `MallocSpaceEfficient` = «1». macOS lo pone en el entorno de la app al
@@ -1273,6 +1277,29 @@ Resultado en el Mac (10/12/2026, 17:49, instalación de la 0.30; macOS 26.5.2, A
   `mesa.log` al arrancar que diga si está puesto. Propuesto al usuario como 0.31 (17:5x) y aprobado a las 22:16; hecho en
 la 0.31 (§1).
 
+**Resultado de la 0.31** (10/12/2026, 22:22–22:24; De Grauwe con el visor propio, recién abierta la app). El usuario:
+«Todo aparentemente igual»; «Ya ha pasado el minuto» (22:24).
+
+- [Seguro] El ajuste llegó: `memoria malloc: MallocSpaceEfficient=1 puesto al arrancar (Info.plist, LSEnvironment)`
+  (22:22:03). Huella al abrir De Grauwe: 45 MB (0.30: 74).
+- Rachas: 1→228 en 7,0 s (32,4 páginas/s, la bajada más rápida hasta hoy), 0 atascos, 0,77 en blanco por página (175),
+  pequeñas 199 / buenas 50, zoom 1,09; 226→51 en 7,6 s (23,0 páginas/s), con pellizco hasta zoom 4,20, 0 atascos, 0,67
+  por página (118), pequeñas 152 / buenas 55 / trozos 9. [Seguro] Ningún atasco en toda la prueba, salvo uno de 31 ms al
+  abrir (0.30: 2 y 4 con pellizco; 0.27–0.28: 8–10). [Probable] Las páginas en blanco, como en la 0.27–0.28 a esa
+  velocidad (0,72 a 28,8 y a 39,1 páginas/s): esta versión no las toca.
+- [Seguro] Memoria: huella hasta 534 MB bajando (reciclado de las 22:22:55: 534 → 477; 0.30: 699; 0.27: 985). Parada la
+  última racha a las 22:23:13,6: 330 MB a los 20 s, 352 a los 50 s («quieto») y 352 a los 80 s. Desglose: anónima 332 ≈
+  en uso 333 (malloc 83 + páginas 251) y resto 20: lo que queda es lo que el visor guarda a propósito (cupo, R1) y la
+  página abierta (R5, zoom 4,2), no memoria apartada. Meta de la huella al minuto (≤ 500 MB): cumplida, sin aviso de
+  macOS de por medio.
+- [Seguro] La medida del instalador, repetida (22:20): apartados 72 / 24 / 4 MB (como viene / `MallocLargeCache=0` /
+  `MallocSpaceEfficient=1`; hasta 160 / 81 / 51 dibujando; 61,3 / 59,4 / 61,2 ms por página). Como viene, lo apartado
+  varía de una vez a otra (37 y 72); con el ajuste, 4–5.
+- [Probable] Con la memoria resuelta por malloc, el fondo grande de los trozos ya no pesa en la huella al minuto; el
+  pequeño solo adelantaría los trozos (van detrás del fondo en `ordenDibujos`) en las páginas pesadas, a cambio de
+  verse más borroso ese rato. Propuesto al usuario dejarlo grande y pasar a la prueba de la puerta 2, con los atascos
+  conocidos (pellizco desde 8, final de la primera búsqueda) a mirar en ella.
+
 **Resultado de la 0.30** (10/12/2026, 17:51–17:53; De Grauwe con el visor propio, recién abierta la app). El usuario:
 «Se ven páginas en blanco, no sé si más o menos. Pero se ven. Por lo demás, todo funciona como antes»; y «parece que el
 scroll hacia abajo con el trackpad reacciona menos», sin saber si por el gesto o por atascos.
@@ -1837,7 +1864,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.31 | La app arranca con `MallocSpaceEfficient=1` (Info.plist, `LSEnvironment`); `Medidas.lineaMalloc` y su línea en `mesa.log` al crearse MesaMac. Pruebas: 1 más (T = 1366) | Nube: sintaxis (tree-sitter); Info.plist válido (plistlib); instalador simulado 12/12 (y detecta el ajuste a «0») |
+| 10/12/2026 | 0.31 | La app arranca con `MallocSpaceEfficient=1` (Info.plist, `LSEnvironment`); `Medidas.lineaMalloc` y su línea en `mesa.log` al crearse MesaMac. Pruebas: 1 más (T = 1366) | Nube: sintaxis (tree-sitter); Info.plist válido (plistlib); instalador simulado 12/12 (y detecta el ajuste a «0»). Mac (22:20): 1366/1366; arrancó con el ajuste; probada 22:22–22:24: huella al minuto 352 MB (meta ≤ 500, cumplida), 0 atascos; «Todo aparentemente igual» |
 | 10/12/2026 | 0.30 | Páginas en blanco: una sola buena en camino a la vez (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`; `ColaDibujos.siguiente(sobra:vale:)`) y `pantallasLejos` 6. Memoria apartada: `Pruebas/MedidaApartada.swift` (`--apartada`) y el paso 2c del instalador (tres medidas). Pruebas: 3 más (T = 1365) | Nube: sintaxis (tree-sitter); instalador simulado 12/12 (y detecta una medida sin su ajuste). Mac (17:49): 1365/1365; memoria apartada 37 / 25 / 5 MB (como viene / `MallocLargeCache=0` / `MallocSpaceEfficient=1`); probada 17:51–17:53: [Probable] un 30–60 % menos de páginas en blanco en tres de cuatro rachas; «Se ven páginas en blanco» |
 | 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac (17:18): 1362/1362; probada 17:19–17:22: «inflation», 364 en 1,4 s (la segunda vez, 0,29 s); «Mundell», 17 en 73 ms; un atasco de 272 ms al acabar la primera |
 | 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |

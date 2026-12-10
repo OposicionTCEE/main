@@ -1558,3 +1558,6 @@ después.
   **Por comprobar (0.31)**, corto: que la tarea dice «Pruebas del visor: 1366 de 1366 aciertan (…)»; con el visor de
   prueba y el libro de De Grauwe, bajar muy deprisa de principio a fin una vez y, después, dejar la app quieta un minuto
   y pico sin tocarla. Decir a Claude la hora. Un fallo sería que la app fuera más lenta o se quedara parada.
+  Probada por el usuario (10/12/2026, instalada a las 22:20, 1366 de 1366; prueba de 22:22 a 22:24): «Todo
+  aparentemente igual». Según el registro, la app arrancó con el ajuste y, al minuto de parar, ocupaba 352 MB (en la 0.27,
+  768): la meta de 500 se cumple; ningún atasco en la prueba.
