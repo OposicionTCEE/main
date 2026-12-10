@@ -1447,3 +1447,5 @@ después.
   aciertan (…)»; después, la misma prueba que con la 0.22.1 (el libro solo, bajar unas páginas, otra sección diez segundos,
   volver y un minuto quieto; luego un segundo PDF, diez segundos y otro minuto quieto), con la hora. Un fallo sería volver
   a otra página, con otro zoom o en blanco.
+  Probada por el usuario (10/12/2026, 10:40–10:45): 1326 de 1326. Funciona: tras vaciar la pestaña que se miraba con la app
+  en otra sección no queda ninguna imagen retenida (antes, 63 MB), y al volver, el mismo zoom y nada de más.

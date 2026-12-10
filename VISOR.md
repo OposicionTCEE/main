@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.22.2, lienzo nuevo al vaciar la pestaña actual** (10/12/2026, sin probar aún en el Mac; aprobada por el usuario a las
+- **0.22.2, lienzo nuevo al vaciar la pestaña actual** (10/12/2026; instalada y probada en el Mac a las 10:40–10:45, 1326
+  de 1326: funciona, §9, «Lienzo nuevo: resultado de la 0.22.2»; aprobada por el usuario a las
   10:36: «Bien. No entiendo muy bien pero vamos con ello y luego me explicas mejor el diagnóstico y la solución
   implementada»; queda pendiente esa explicación). Se le dijo antes de empezar que es una apuesta bien fundada, no segura.
   `VistaLectura.lienzo` pasa a `private(set) var` y `renovarLienzo()` pone uno nuevo (mismas `imagenDe` y `alMedir`, sin
@@ -823,6 +824,20 @@ Términos:
   nuevo (el viejo se va con lo que retenía) y, al volver, se le ponen la disposición, el zoom y la posición, como en
   `mostrar`.
 
+**Lienzo nuevo: resultado de la 0.22.2** (10/12/2026, 10:41–10:45; la misma prueba que la 0.22.1):
+
+| Hora | Qué | Cupo | Vivas | En uso | Huella |
+| --- | --- | --- | --- | --- | --- |
+| 10:42:11 | vaciar doc=1 con la Mesa oculta (17 imágenes fuera; `lienzo nuevo`) | 0 | **0** | 12 | 84 |
+| 10:42:20 | volver (reabierta en 42,1 ms; nítida en 75,7 ms; mismo zoom, 2,806 px/pt antes y después) | 3 | 3 | 71 | 215 |
+| 10:42:40–10:43:10 | quieto | 3 | **3** | 71 | 158 |
+| 10:43:34 | vaciar doc=1, que ya no es la actual | 2 | 2 | 33 | 182 |
+| 10:43:40–10:44:40 | quieto | 3 | 3 | 41 | 160 |
+
+- Funciona [Seguro]: tras vaciar con la Mesa oculta no queda ninguna imagen viva (en la 0.22.1, 6 y 63 MB; en uso 12 MB
+  frente a 76; huella 84 MB frente a 339), y al volver tampoco sobran (vivas = cupo). La página a la que se vuelve no la
+  dice el registro; el usuario no vio nada raro.
+
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
 `memoria desglose`) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
@@ -1186,7 +1201,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:40): 1326/1326; funciona: tras vaciar con la Mesa oculta, 0 imágenes vivas (antes 6) y en uso 12 MB (antes 76) (§9, «Lienzo nuevo: resultado de la 0.22.2») |
 | 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:27): 1326/1326; la vista retiene las imágenes que dibujó hasta redibujarse entera (6 tras vaciar con la Mesa oculta; 5 un minuto después de volver; 0 al cambiar de documento: §9) |
 | 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac (10:05): 1325/1325; R3 funciona (vacía a los 5 s; al volver, reabierta en 5–45 ms y nítida en 19–71 ms); la pestaña actual vaciada con la Mesa oculta deja ~125 MB sin soltar (§9, «R3: resultado de la 0.22») |
 | 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
