@@ -109,6 +109,23 @@ private func probarDisposicion(_ r: inout ResultadoPruebas) {
 
 /// Memoria (0.21): la imagen sin copia enseña la memoria que se le da y la suelta cuando nadie la usa ya
 private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
+    // 0.22.1: la cuenta de imágenes vivas sube con la imagen y baja al soltarla (hasta tres intentos, por si en medio otro
+    // hilo soltara una imagen de antes y movería la cuenta)
+    var cuentaExacta = false
+    for _ in 0..<3 where !cuentaExacta {
+        let vivasAntes = ImagenesVivas.ahora()
+        var vivasDurante = vivasAntes
+        let memoriaPrueba = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16)
+        memoriaPrueba.initializeMemory(as: UInt8.self, repeating: 0xFF, count: 64)
+        if let imagenPrueba = MotorPDFium.imagen(sinCopia: memoriaPrueba, ancho: 4, alto: 4, fila: 16) {
+            withExtendedLifetime(imagenPrueba) { vivasDurante = ImagenesVivas.ahora() }
+        }
+        let vivasDespues = ImagenesVivas.ahora()
+        cuentaExacta = vivasDurante.cuantas == vivasAntes.cuantas + 1 && vivasDurante.bytes == vivasAntes.bytes + 64
+            && vivasDespues.cuantas == vivasAntes.cuantas && vivasDespues.bytes == vivasAntes.bytes
+    }
+    r.comprobar(cuentaExacta, "0.22.1: una imagen sin copia cuenta como viva mientras existe y deja de contar al soltarla")
+
     let bytes: [UInt8] = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255]
     let memoria = UnsafeMutableRawPointer.allocate(byteCount: bytes.count, alignment: 16)
     bytes.withUnsafeBytes { memoria.copyMemory(from: $0.baseAddress!, byteCount: bytes.count) }

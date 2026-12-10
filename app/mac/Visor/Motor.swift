@@ -181,6 +181,36 @@ enum FalloMotor: Error, Equatable, CustomStringConvertible {
     }
 }
 
+/// 0.22.1 (medida; en F5, fuera con las líneas `memoria desglose`): las imágenes de página hechas sin copia
+/// (`MotorPDFium.imagen(sinCopia:)`) cuya memoria aún no se ha soltado, porque alguien sigue teniendo la imagen: el cupo, la
+/// vista o el propio macOS. Si hay más vivas que en el cupo, las demás las retiene otro (VISOR.md §9, «R3: resultado de la
+/// 0.22»). Se suelta desde cualquier hilo: con candado.
+enum ImagenesVivas {
+    private static let candado = NSLock()
+    private static var cuantas = 0
+    private static var bytes = 0
+
+    static func sumar(_ b: Int) {
+        candado.lock()
+        cuantas += 1
+        bytes += b
+        candado.unlock()
+    }
+
+    static func restar(_ b: Int) {
+        candado.lock()
+        cuantas -= 1
+        bytes -= b
+        candado.unlock()
+    }
+
+    static func ahora() -> (cuantas: Int, bytes: Int) {
+        candado.lock()
+        defer { candado.unlock() }
+        return (cuantas, bytes)
+    }
+}
+
 final class MotorPDFium {
     static let compartido = MotorPDFium()
 
@@ -312,12 +342,17 @@ final class MotorPDFium {
     /// Así cada página pide su memoria una sola vez (VISOR.md §9, «Memoria: diagnóstico de la 0.20»). Si no se puede hacer
     /// la imagen, la memoria se suelta igual y devuelve nil: quien llama no debe tocarla después.
     static func imagen(sinCopia memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int) -> CGImage? {
-        guard let proveedor = CGDataProvider(dataInfo: nil, data: memoria, size: fila * alto,
-                                             releaseData: { _, datos, _ in UnsafeMutableRawPointer(mutating: datos).deallocate() })
+        let tam = fila * alto
+        guard let proveedor = CGDataProvider(dataInfo: nil, data: memoria, size: tam,
+                                             releaseData: { _, datos, tamano in
+                                                 UnsafeMutableRawPointer(mutating: datos).deallocate()
+                                                 ImagenesVivas.restar(tamano)
+                                             })
         else {
             memoria.deallocate()
             return nil
         }
+        ImagenesVivas.sumar(tam)        // 0.22.1: desde aquí, la memoria es del proveedor hasta que lo suelte quien lo tenga
         let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,

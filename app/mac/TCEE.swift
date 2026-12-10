@@ -70,6 +70,8 @@
 // Este fichero solo cambia en este comentario.
 // 0.22: R3 en el visor de prueba: las pestañas que no están a la vista se vacían (5 s en las versiones de prueba, 120 s en
 // F5) y al volver se ve su foto hasta que llega la página (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.22.1: solo mide: cuántas imágenes de página siguen vivas, para saber quién retiene las de la pestaña vaciada con la
+// Mesa oculta (VISOR.md §9). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

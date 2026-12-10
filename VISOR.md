@@ -6,6 +6,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.22.1, solo medida: las imágenes vivas** (10/12/2026, sin probar aún en el Mac; aprobada por el usuario a las 10:22,
+  «Genial», a «¿Preparo la 0.22.1, que solo añadiría al registro cuántas imágenes de página siguen vivas, para saber quién
+  retiene esos 125 MB antes de arreglarlo?»). Se le dijo antes de empezar que no arregla nada. `ImagenesVivas` (Motor.swift,
+  con candado): suma al crear el proveedor de `MotorPDFium.imagen(sinCopia:)` y resta en su `releaseData`; la línea
+  `memoria desglose` añade `imágenes vivas N (X MB), en el cupo C`. Si tras vaciar la pestaña actual con la Mesa oculta
+  quedan vivas más que en el cupo, las retiene otro (la vista o macOS); si no, los ~125 MB son otra cosa. Prueba: 1 más
+  (T = 1326; 994 sin PDFium). En F5 se va con las líneas `memoria desglose`.
 - **0.22, R3: vaciar las pestañas que no están a la vista** (10/12/2026; instalada y probada en el Mac a las 10:05–10:10,
   1325 de 1325: §9, «R3: resultado de la 0.22»; aprobada por el
   usuario a la 01:02, «Sí, vamos. Reduzcamos el tiempo para soltar memoria a 5 segundos en las versiones de prueba,
@@ -576,6 +583,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1326 desde la 0.22.1: 1 más en `probarImagenSinCopia` (la cuenta de imágenes vivas sube y baja; hasta tres intentos
+  por si otro hilo suelta una imagen en medio). Sin PDFium, T = 994.
 - T = 1325 desde la 0.22 (contadas con un script): en `PruebasLectura.swift`, 22 más sin PDFium (`probarVaciado` 15:
   las dos esperas, las cuentas con un reloj de mentira y `posicionReabierta`; `probarFoto` 7: cabe en 1 MiB y en un
   tercio, forma, no agranda, sin bytes no hay, colores) y 7 con él (`probarReabrir`). Sin PDFium, T = 993. Lo de AppKit
@@ -778,7 +787,7 @@ Términos:
   actual, sí se liberan (las dos veces). [Suposición] Las retiene AppKit: la vista oculta conserva lo último que se dibujó
   en ella (con lo que se prepara arriba y abajo al desplazar) y, como no se vuelve a dibujar entera, esas imágenes siguen
   vivas; al cambiar de pestaña, `vista.poner` lo redibuja todo y se sueltan. Para saberlo, contar las imágenes vivas
-  (reservadas por el motor y aún no soltadas) en la línea `memoria desglose` (0.22.1, solo medida, propuesta al usuario).
+  (reservadas por el motor y aún no soltadas) en la línea `memoria desglose` (0.22.1, solo medida, aprobada a las 10:22).
 
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
@@ -1143,6 +1152,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac (10:05): 1325/1325; R3 funciona (vacía a los 5 s; al volver, reabierta en 5–45 ms y nítida en 19–71 ms); la pestaña actual vaciada con la Mesa oculta deja ~125 MB sin soltar (§9, «R3: resultado de la 0.22») |
 | 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
 | 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |

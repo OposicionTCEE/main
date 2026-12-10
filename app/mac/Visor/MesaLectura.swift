@@ -903,6 +903,10 @@ final class MesaLectura: NSObject {
         linea += " (malloc en uso " + mb(d.mallocEnUso) + ", malloc retenida " + mb(d.mallocRetenida)
         linea += ", fuera de malloc " + mb(d.anonimaFueraDeMalloc) + ") + resto " + mb(d.resto) + " (gráficos y cachés)"
         linea += "; cupo " + mb(Double(cupo.usado) / 1_048_576)
+        // 0.22.1: las imágenes de página que aún tienen su memoria, y cuántas de ellas están en el cupo; las demás las retiene
+        // otro (la vista, macOS) o están de camino entre el motor y el cupo
+        let vivas = ImagenesVivas.ahora()
+        linea += "; imágenes vivas \(vivas.cuantas) (" + mb(Double(vivas.bytes) / 1_048_576) + " MB), en el cupo \(cupo.cuenta)"
         linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
         linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")
         anotar(linea)
