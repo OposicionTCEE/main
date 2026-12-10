@@ -19,6 +19,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     recibir la que llega y pedir la siguiente (< 1 ms si está libre; hasta un fotograma si está pintando); antes, la
     siguiente ya esperaba en la cola del motor. Las pequeñas de seis pantallas: 0,45 MB cada una (A4 a 400 px), de 4 a
     unas 40 páginas según el zoom: ≤ 18 MB del cupo.
+  - [Seguro] Medido en la nube después (pypdfium2, De Grauwe, página recién abierta, `/tmp/medir030b`): la pequeña tarda
+    9–13 ms en las páginas con texto (17, 23, 100, 214) y 34–41 ms en las de solo foto (215, 230, 250: el motor descodifica
+    la foto entera); la nítida a 2,6, 21–32 ms y 69–84 ms. [Probable] En las de solo foto, bajando a 25–30 páginas/s, el
+    motor no da abasto ni con las pequeñas: ahí seguirá viéndose alguna en blanco. Dicho al usuario antes de la prueba.
   - Instalador, paso 2c: con las pruebas acertadas con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf`, el programa de
     pruebas con `--apartada` (`Pruebas/MedidaApartada.swift`) dibuja las 80 primeras páginas a escala 2,6 sin quedarse con
     ellas, cierra el libro y mira la huella a los 3 s; tres veces, cada una en un proceso nuevo: malloc como viene,
