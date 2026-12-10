@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.22.1, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.22.2, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.22.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.22.2): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1441,3 +1441,9 @@ después.
   Probada por el usuario (10/12/2026, 10:27–10:32): 1326 de 1326. Lo retiene la vista que pinta las páginas: lo que
   dibujó sigue vivo hasta que se redibuja entera (al cambiar de documento), y con la Mesa oculta no se redibuja
   (`VISOR.md` §9, «Las imágenes vivas: resultado de la 0.22.1»).
+  **0.22.2 (10/12/2026, de prueba)**: cuando la pestaña que se miraba se vacía con la app en otra sección, la vista que
+  pinta las páginas se cambia por una nueva, y la vieja se va con lo que retenía; al volver, la nueva se coloca en la misma
+  página, el mismo punto y el mismo zoom. **Por comprobar (0.22.2)**: que la tarea dice «Pruebas del visor: 1326 de 1326
+  aciertan (…)»; después, la misma prueba que con la 0.22.1 (el libro solo, bajar unas páginas, otra sección diez segundos,
+  volver y un minuto quieto; luego un segundo PDF, diez segundos y otro minuto quieto), con la hora. Un fallo sería volver
+  a otra página, con otro zoom o en blanco.

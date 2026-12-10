@@ -6,6 +6,15 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.22.2, lienzo nuevo al vaciar la pestaña actual** (10/12/2026, sin probar aún en el Mac; aprobada por el usuario a las
+  10:36: «Bien. No entiendo muy bien pero vamos con ello y luego me explicas mejor el diagnóstico y la solución
+  implementada»; queda pendiente esa explicación). Se le dijo antes de empezar que es una apuesta bien fundada, no segura.
+  `VistaLectura.lienzo` pasa a `private(set) var` y `renovarLienzo()` pone uno nuevo (mismas `imagenDe` y `alMedir`, sin
+  disposición) como `documentView`; `MesaLectura.vaciar`, si la pestaña es la actual (la Mesa está oculta), lo llama y
+  marca `lienzoRenovado`; `volverA`, al volver a ella, le pone la disposición, el zoom y la posición como `mostrar`, antes
+  de reabrir (la foto ya cae en su sitio); `mostrar` y `reiniciar` quitan la marca. La línea `vaciar pestaña` dice
+  `; lienzo nuevo`. Sin pruebas nuevas (es AppKit): T = 1326. Se comprueba con el contador de la 0.22.1: tras vaciar con la
+  Mesa oculta, vivas = en el cupo.
 - **0.22.1, solo medida: las imágenes vivas** (10/12/2026; instalada y probada en el Mac a las 10:27–10:32, 1326 de 1326:
   §9, «Las imágenes vivas: resultado de la 0.22.1»; aprobada por el usuario a las 10:22,
   «Genial», a «¿Preparo la 0.22.1, que solo añadiría al registro cuántas imágenes de página siguen vivas, para saber quién
@@ -301,7 +310,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; sin AppKit ni PDFium | 0.19 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
-| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla) | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo) | 0.19 |
 | `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro` | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado) | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
@@ -584,6 +593,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- 0.22.2, sin pruebas nuevas (el lienzo nuevo es AppKit; se comprueba en el Mac con el contador de imágenes vivas): T = 1326.
 - T = 1326 desde la 0.22.1: 1 más en `probarImagenSinCopia` (la cuenta de imágenes vivas sube y baja; hasta tres intentos
   por si otro hilo suelta una imagen en medio). Sin PDFium, T = 994.
 - T = 1325 desde la 0.22 (contadas con un script): en `PruebasLectura.swift`, 22 más sin PDFium (`probarVaciado` 15:
@@ -809,8 +819,9 @@ Términos:
   oculta la vista no se redibuja, y al volver solo se redibuja lo visible: las de alrededor siguen vivas.
 - En la 0.22 fueron ~125 MB (8 imágenes con más zoom); hoy, 63 MB. [Probable] Lo retenido no pasa de lo que la vista
   dibujó: unas pocas pantallas.
-- Propuesto al usuario (0.22.2): al vaciar la pestaña actual con la Mesa oculta, cambiar el lienzo por uno nuevo (el viejo
-  se va con lo que retenía) y, al volver, ponerle la disposición, el zoom y la posición, como `mostrar`.
+- Hecho en la 0.22.2 (aprobado a las 10:36): al vaciar la pestaña actual con la Mesa oculta, el lienzo se cambia por uno
+  nuevo (el viejo se va con lo que retenía) y, al volver, se le ponen la disposición, el zoom y la posición, como en
+  `mostrar`.
 
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
@@ -1175,6 +1186,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:27): 1326/1326; la vista retiene las imágenes que dibujó hasta redibujarse entera (6 tras vaciar con la Mesa oculta; 5 un minuto después de volver; 0 al cambiar de documento: §9) |
 | 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac (10:05): 1325/1325; R3 funciona (vacía a los 5 s; al volver, reabierta en 5–45 ms y nítida en 19–71 ms); la pestaña actual vaciada con la Mesa oculta deja ~125 MB sin soltar (§9, «R3: resultado de la 0.22») |
 | 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |

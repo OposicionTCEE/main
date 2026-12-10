@@ -125,7 +125,7 @@ final class LienzoLectura: NSView {
 /// mientras la Mesa está a la vista aunque no haya documento (entonces, transparente), para recibir los PDF que se sueltan.
 final class VistaLectura: NSView {
     let desplazamiento = NSScrollView()
-    let lienzo = LienzoLectura(frame: .zero)
+    private(set) var lienzo = LienzoLectura(frame: .zero)  // 0.22.2: se cambia por uno nuevo con renovarLienzo
     var alMoverse: () -> Void = {}
     var alEmpezarZoom: () -> Void = {}
     var alAcabarZoom: () -> Void = {}
@@ -211,6 +211,18 @@ final class VistaLectura: NSView {
         lienzo.disposicion = d
         lienzo.frame = NSRect(origin: .zero, size: d.tamano)
         lienzo.needsDisplay = true
+    }
+
+    /// 0.22.2: cambia el lienzo por uno nuevo, sin nada dibujado. AppKit sigue teniendo las imágenes que el lienzo dibujó (lo
+    /// que se ve y lo que prepara arriba y abajo) hasta que lo redibuja entero, y oculto no lo redibuja (VISOR.md §9, «Las
+    /// imágenes vivas»): con el lienzo viejo se van. El nuevo saca las imágenes del mismo sitio y avisa al mismo al medir; se
+    /// queda sin disposición: después hay que ponérsela (poner) y colocar el zoom y la posición.
+    func renovarLienzo() {
+        let nuevo = LienzoLectura(frame: .zero)
+        nuevo.imagenDe = lienzo.imagenDe
+        nuevo.alMedir = lienzo.alMedir
+        lienzo = nuevo
+        desplazamiento.documentView = nuevo
     }
 
     /// Lo que se ve, en puntos del lienzo

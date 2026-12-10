@@ -98,6 +98,9 @@ final class MesaLectura: NSObject {
     private let vaciado = VaciadoPestanas(espera: MesaLectura.esperaVaciar)
     private var pedidoVaciar: DispatchWorkItem?
     private var horaVaciar: TimeInterval?           // para cuándo está programado pedidoVaciar (segundos del reloj de R3)
+    // 0.22.2: el lienzo se cambió por uno nuevo al vaciar la pestaña actual sin estar a la vista; al volver a ella, hay que
+    // ponerle su disposición, el zoom y la posición (`mostrar` y `reiniciar` ponen la suya)
+    private var lienzoRenovado = false
     private let deseadas = ConjuntoSeguro<ClaveImagen>()
     private var abiertasPedidas: (doc: Int, paginas: Set<Int>)?
     private var pellizcando = false
@@ -178,6 +181,7 @@ final class MesaLectura: NSObject {
         }
         cupo.proteger([])
         vista.poner(DisposicionPaginas(tamanos: []))
+        lienzoRenovado = false
         vista.hayDocumento = false
         vista.isHidden = true
         if !todas.isEmpty { registrar("reiniciar") }
@@ -304,6 +308,7 @@ final class MesaLectura: NSObject {
             cupo.proteger([])
             deseadas.poner([])
             vista.poner(DisposicionPaginas(tamanos: []))
+            lienzoRenovado = false
             vista.hayDocumento = false
             actualizarALaVista()
             return ["ok": true, "pagina": 0, "paginas": 0]
@@ -313,6 +318,7 @@ final class MesaLectura: NSObject {
         }
         actual = n
         vista.poner(t.disposicion)
+        lienzoRenovado = false
         vista.hayDocumento = !vista.isHidden
         vista.layoutSubtreeIfNeeded()
         ajustarPendiente = t.zoom <= 0 && vista.desplazamiento.contentSize.width <= 0
@@ -633,6 +639,15 @@ final class MesaLectura: NSObject {
     private func volverA(_ n: Int) {
         guard let t = pestanas[n] else { return }
         vaciado.vuelve(n)
+        if lienzoRenovado && actual == n {
+            // 0.22.2: el lienzo nuevo, con lo de esta pestaña, como en `mostrar`; la foto se pinta ya en su sitio
+            lienzoRenovado = false
+            vista.poner(t.disposicion)
+            vista.layoutSubtreeIfNeeded()
+            vista.desplazamiento.magnification = t.zoom > 0 ? t.zoom : vista.zoomAlAncho
+            vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+            vista.lienzo.needsDisplay = true
+        }
         if t.documento == nil {
             t.volviendoDesde = Medidas.ahora()
             reabrir(t)
@@ -699,8 +714,16 @@ final class MesaLectura: NSObject {
         let fuera = cupo.soltar(doc: n)
         MotorPDFium.compartido.en { d.cerrar() }
         cambios = true
+        // 0.22.2: si es la actual (la Mesa está oculta), el lienzo, nuevo: el viejo se lleva las imágenes que AppKit aún
+        // tenía de lo que dibujó (VISOR.md §9, «Las imágenes vivas»)
+        var notaLienzo = ""
+        if actual == n {
+            vista.renovarLienzo()
+            lienzoRenovado = true
+            notaLienzo = "; lienzo nuevo"
+        }
         let kb = (t.bytesFotos + 1023) / 1024
-        registrar("vaciar pestaña doc=\(n) (\(fuera) imágenes fuera del cupo; foto de \(t.fotos.count) páginas, \(kb) KB)")
+        registrar("vaciar pestaña doc=\(n) (\(fuera) imágenes fuera del cupo; foto de \(t.fotos.count) páginas, \(kb) KB\(notaLienzo))")
     }
 
     /// Vuelve a abrir el documento de una pestaña vaciada (en la cola del motor) y sigue en `reabierto`
