@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.25, los atascos del hilo principal al desplazarse, en los dos visores** (10/12/2026, sin probar aún en el Mac).
+- **0.25, los atascos del hilo principal al desplazarse, en los dos visores** (10/12/2026; instalada en el Mac a las 12:03,
+  1337 de 1337, y probada de 12:05 a 12:07: §9, «Resultado de la 0.25»; el usuario: «Todo perfecto»).
   El usuario aprobó a las 11:54 («Sí. Vamos con ello») «la 0.25, que mide los tirones de nuestro visor al desplazarse, igual
   que ya medimos los del visor de Apple», tras dar la memoria por cerrada (§9, «Resultado de la 0.24»). Antes de empezar se
   le avisó (11:5x) de que esos tirones (0.15) no miden atascos (§9, «Lo que no vale de la 0.15») y de que la 0.25 mide lo
@@ -329,6 +330,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | Tiempo en blanco: no se mide en el registro; a ojo en la puerta 2 | Usuario (12:08), tras la 0.25: «No sé si esto es necesario. Yo lo veo bien tal y como está». Para Apple solo había vídeos; el usuario no notó páginas en blanco bajando a 28 páginas/s. Condición propuesta: en la sesión de la puerta 2, bajar deprisa con los dos visores y mirarlo |
 | 10/12/2026 | Fluidez (0.25): medir los atascos del hilo principal en los dos visores, no los tirones de la 0.15 | Lo aprobado (11:54) era medir los tirones del propio «igual que ya medimos los del visor de Apple»; esos tirones cuentan también las pausas entre gestos y no sirven para la puerta 2 (§9). Se le avisó antes de empezar y se hace la medida acordada en §9 («Medidas que faltan»), igual en los dos |
 | 10/12/2026 | Memoria cerrada tras la 0.24 | Lo que el visor usa, como mucho 314 MB de 500; lo apartado que queda es memoria de trabajo de PDFium (§9, «Resultado de la 0.24»), y quitarlo pide dibujar por bandas o fabricar PDFium con otro asignador. La meta se mira en la sesión de la puerta 2. Usuario (11:54): «Sí. Vamos con ello» |
 | 10/12/2026 | Imágenes de página con `mmap`/`munmap`, fuera de malloc (0.24) | Prueba de la 0.23.1: el mismo gesto (vaciar una pestaña) devolvió la memoria en el acto una vez (660 → 212 MB) y la dejó apartada otra (336 MB «fuera de malloc», huella 516); `malloc_zone_pressure_relief` devuelve 0 siempre. Con `munmap` vuelve siempre en el acto; precio, estrenar memoria en cada imagen. El resto de la app sigue con malloc (muchas reservas pequeñas, donde reutilizar compensa). Aprobado por el usuario (11:31, «Vamos con ello») |
@@ -746,7 +748,8 @@ para contar rachas, páginas y dibujos, no atascos.
   de más de un fotograma (16,7 ms; la pantalla del Air va a 60 Hz) y el peor. Hecho en la 0.25 (`VigiaAtascos`), en los dos
   visores.
 - Tiempo en blanco: lo que una parte visible de una página tarda en estar dibujada a la escala de la vista. En el visor
-  propio se apunta al acabar cada mosaico. En el de Apple no hay de dónde sacarlo; la alternativa común es contar
+  propio se apunta al acabar cada mosaico. **Descartado el 10/12/2026 (12:08) por el usuario**, tras la 0.25: «No sé si
+  esto es necesario. Yo lo veo bien tal y como está». Se mira a ojo en la sesión de la puerta 2. En el de Apple no hay de dónde sacarlo; la alternativa común es contar
   fotogramas con página en blanco en un vídeo de pantalla con el mismo protocolo [Probable].
 
 **Presupuestos del visor propio** (puerta 2):
@@ -755,8 +758,8 @@ para contar rachas, páginas y dibujos, no atascos.
 | --- | --- | --- |
 | Abrir `libro-degrauwe`: primera vista | Mediana 316 ms | ≤ 316 ms |
 | Abrir `libro-degrauwe`: primer dibujo | Mediana 541 ms | ≤ 541 ms |
-| Desplazar: atascos del hilo principal | Sin medir | Por fijar en F2, con la misma medida en los dos |
-| Desplazar: tiempo en blanco | Sin medir. En los vídeos, página en blanco o a medio dibujar en 9 de 61 fotogramas | Menos que Apple, con la misma medida |
+| Desplazar: atascos del hilo principal | 0.25 (orientativo): bajando deprisa, 1 atasco (17,4 ms) en 11,9 s; despacio, 1 (21,0 ms) en 4,5 s | Igual o menos que Apple con la misma medida (`VigiaAtascos`). 0.25 (orientativo): bajando deprisa, 0 en 4,8 s; leyendo y con pellizco, 1 (68,4 ms) en 72 s |
+| Desplazar: tiempo en blanco | Sin medir. En los vídeos, página en blanco o a medio dibujar en 9 de 61 fotogramas | No se mide en el registro (usuario, 10/12/2026, 12:08: «No sé si esto es necesario. Yo lo veo bien tal y como está»): se mira a ojo en la sesión de la puerta 2, bajando deprisa con los dos visores |
 | Dibujar | Por mosaico: p50 2,7 ms, p95 hasta 121,8 ms | No se compara directamente (otro troceado); cuenta el tiempo en blanco |
 | Memoria 1 s tras cerrar todo | 1128 MB sin nada abierto | Vuelve cerca de la de antes de abrir (margen por fijar en F2) |
 | Seleccionar: visor | Mediana de los p50 16,8 ms; peor 33,5 ms | ≤ 16,8 ms; peor ≤ 33,5 ms |
@@ -958,6 +961,36 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   «fuera de malloc» fue lo que dejó la memoria en uso, es decir, imágenes de página soltadas. El precio: cada imagen
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
+
+**Resultado de la 0.25** (10/12/2026, 12:05–12:07; De Grauwe a zoom 1,40, pantalla ×2; primero el visor propio y, a las
+12:07:18, el de Apple en la misma sesión de la app; el usuario: «Todo perfecto»):
+
+| Hora | Visor | Racha | Atascos (> 16,7 ms) | Peor retraso (ms) | Pintar el lienzo, peor (ms) |
+| --- | --- | --- | --- | --- | --- |
+| 12:05:48 | propio | abrir (6 cambios) | 1 (29,5 ms) | 29,5 | 0,1 |
+| 12:05:54 | propio | bajar deprisa: páginas 1→138 en 4,8 s, 242 cambios; 101 imágenes llegadas | **0** | 8,8 | 0,2 |
+| 12:06:04 | propio | despacio: 6,8 s, 327 cambios, 138→139 | 0 | 3,8 | 0,4 |
+| 12:06:49 | propio | despacio, con pellizco: 43,3 s, 2276 cambios, 139→145, zoom 2,21 | 0 | 6,9 | 0,3 |
+| 12:07:12 | propio | con pellizco: 21,5 s, 896 cambios, 145→147, zoom 3,49 | 1 (68,4 ms) | 68,4 | 0,3 |
+| 12:07:32 | Apple | bajar deprisa: páginas 1→132 en 11,9 s, 517 cambios | 1 (17,4 ms) | 17,4 | — |
+| 12:07:38 | Apple | despacio: 4,5 s, 177 cambios, 132→133 | 1 (21,0 ms) | 21,0 | — |
+
+- [Seguro] El propio no se atascó bajando deprisa ni leyendo: 2 atascos en unos 77 s de rachas, al abrir (29,5 ms) y con el
+  pellizco a zoom 3,49 (68,4 ms). Pintar el lienzo le cuesta como mucho 0,4 ms: las páginas llegan ya dibujadas. Apple,
+  2 atascos en 16 s (17,4 y 21,0 ms). Los «tirones» de la 0.15 en las mismas rachas (13 en la bajada del propio, con 0
+  atascos; 30 en la de Apple) confirman que no miden atascos.
+- Orientativo, no la puerta 2: el de Apple, en la misma sesión de la app y justo después; y el usuario bajó a distinta
+  velocidad (28 páginas/s con el propio, 11 con el de Apple).
+- [Probable] Bajando a 28 páginas/s llegaron 101 imágenes para 137 páginas: unas cuantas pasaron en blanco. El usuario no
+  lo notó y descartó medir el tiempo en blanco (12:08); se mira a ojo en la puerta 2.
+- Memoria (cerrada; se mira en la puerta 2): en uso, como mucho 360 MB (12:05:53, tras la bajada: 345 de páginas, 6
+  retenidas por la vista además del cupo); huella 539 tras la bajada, 460 leyendo y **622 tras el pellizco a zoom 2,21**
+  (en uso 242; malloc retenida 153; fuera de malloc 163). [Seguro] Lo de PDFium que malloc guarda aparece también bajando
+  deprisa a zoom normal (retenida 162 MB a las 12:05:53), no solo al ampliar páginas pesadas, como se le dijo al usuario a
+  las 11:5x [Probable entonces]: corregido con él a las 12:1x. Con todo cerrado al pasar al de Apple, 278 MB (retenida
+  165, fuera de malloc 82). La meta de la huella al minuto de parar (≤ 500) está en riesgo en la puerta 2. Si falla, una
+  idea sin probar [Suposición]: `MallocSpaceEfficient=1` en `LSEnvironment` de Info.plist, que hace que malloc devuelva
+  antes lo soltado.
 
 **Resultado de la 0.24** (10/12/2026, 11:40–11:45; R3 con 5 s; De Grauwe ampliado con el pellizco hasta zoom 7,59 en la
 página 17 y el KOF en otra pestaña; otra sección diez segundos; dos avisos fingidos; al final, todo cerrado. MB; en uso =
@@ -1359,7 +1392,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac (12:03): 1337/1337; probada 12:05–12:07: el propio, 0 atascos bajando 137 páginas en 4,8 s; Apple, 1 bajando 131 en 11,9 s (§9) |
 | 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac (11:39): 1333/1333; probada 11:40–11:45: las páginas devuelven su memoria en el acto; queda un apartado de ~180 MB que es memoria de trabajo de PDFium (§9) |
 | 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:08): 1328/1328; probada 11:09–11:11: funciona (usuario); lo soltado, unas veces vuelve en el acto y otras no (§9) |
 | 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |

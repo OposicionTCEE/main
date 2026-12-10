@@ -1485,3 +1485,6 @@ después.
   De Grauwe a su tamaño normal: 1) bajar deprisa con el trackpad unas cien páginas; 2) un minuto leyendo despacio, bajando
   poco a poco; 3) ampliar con el pellizco y moverse un poco; 4) si se quiere, en Ajustes › Mesa, el visor de Apple, y repetir
   el paso 1. Decir a Claude la hora. Un fallo sería que algo se viera distinto, se atascara o se cerrara.
+  Probada por el usuario (10/12/2026, instalada a las 12:03, 1337 de 1337; prueba de 12:05 a 12:07, con el paso 4): «Todo
+  perfecto». El visor de prueba no se atascó ni una vez bajando 137 páginas en 4,8 s; el de Apple, una (17 ms) bajando 131
+  en 11,9 s (`VISOR.md` §9, «Resultado de la 0.25»). El usuario descartó medir el tiempo en blanco (12:08).
