@@ -8,7 +8,8 @@
 // PruebasLectura.swift: cupo, disposición y reciclado) y se llama desde main(). Desde
 // la 0.16 la primera línea dice también si el motor se probó con PDFium o si el programa se fabricó sin él. Desde la 0.17,
 // después de los fallos, la comparación con el corpus del usuario (PruebasCorpus.swift), que solo informa: no cambia el
-// código de salida.
+// código de salida. Desde la 0.30, con `--apartada <pdf> <ajuste>` no prueba nada: solo mide la memoria apartada
+// (MedidaApartada.swift, de prueba), que el instalador pide después de las pruebas.
 
 import Foundation
 
@@ -26,6 +27,13 @@ struct ResultadoPruebas {
 @main
 struct PruebasVisor {
     static func main() {
+        // 0.30: `--apartada <pdf> [ajuste]`: solo la medida de la memoria apartada (MedidaApartada.swift), sin las pruebas
+        let argumentos = CommandLine.arguments
+        if argumentos.count >= 3, argumentos[1] == "--apartada" {
+            let ajuste = argumentos.count >= 4 ? argumentos[3] : "malloc como viene"
+            print(medirApartada(URL(fileURLWithPath: argumentos[2]), ajuste: ajuste))
+            exit(0)
+        }
         var r = ResultadoPruebas()
         probarCoordenadas(&r)
         probarMedidas(&r)

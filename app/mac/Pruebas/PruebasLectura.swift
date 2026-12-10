@@ -7,6 +7,7 @@
 // Desde la 0.28, las miniaturas: dónde va cada una, qué se pide para ellas y qué ya no tira R1 (la versión pequeña); desde
 // la 0.28.1, dónde queda en medio la de la página que se lee; desde la 0.28.2, lo justo para ver entera la pulsada.
 // Desde la 0.29, las ayudas de la búsqueda: el primer hallazgo desde una página, pasar al siguiente y páginas sin letras.
+// Desde la 0.30, qué se pide al motor con una buena ya en camino (solo una pequeña) y la cola que guarda lo que se salta.
 
 import Foundation
 import CoreGraphics
@@ -26,6 +27,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarTrozosMotor(&r)
     probarMiniaturas(&r)
     probarBuscarLectura(&r)
+    probarDespacho(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -778,4 +780,41 @@ private func probarBuscarLectura(_ r: inout ResultadoPruebas) {
     let conLetra: [Unicode.Scalar] = [" ", "a"]
     r.comprobar(MesaLectura.sinLetras(blancos) && MesaLectura.sinLetras([]) && !MesaLectura.sinLetras(conLetra),
                 "0.29: una página sin letras (solo blancos, o nada) no tiene nada que hallar")
+}
+
+/// 0.30: al motor, como mucho una que no sea pequeña a la vez (el otro hueco, para las pequeñas); lo que se salta se queda en
+/// la cola, en su orden
+private func probarDespacho(_ r: inout ResultadoPruebas) {
+    r.comprobar(MesaLectura.enVueloMaximo == 2 && MesaLectura.buenasEnVueloMaximo == 1 && MesaLectura.pantallasLejos == 6,
+                "0.30: dos en camino, como mucho una buena; las pequeñas, seis pantallas por delante")
+    let buena = { (p: Int) in ClaveImagen(doc: 1, pagina: p, escala: 2800) }
+    let pequena = { (p: Int) in ClaveImagen(doc: 1, pagina: p, escala: 475) }
+    let trozo = ClaveImagen(doc: 1, pagina: 5, escala: 9000, trozo: 1)
+    var cola = ColaDibujos()
+    cola.poner([buena(2), buena(3), pequena(9), buena(4)])
+    let soloPequena = cola.siguiente(sobra: { $0 == buena(3) }, vale: { $0.escala == 475 })
+    r.comprobar(soloPequena == pequena(9) && cola.pendientes == [buena(2), buena(4)],
+                "0.30: la cola da la primera que vale, quita lo que sobra y guarda lo saltado: \(cola.pendientes)")
+    // la llegada de las imágenes, paso a paso: B5, P7, nada (dos en camino), llega B5 → B6, llega P7 → P8
+    var turno = ColaDibujos()
+    turno.poner([buena(5), buena(6), pequena(7), pequena(8)])
+    var enCamino: [ClaveImagen] = []
+    var pedidas: [String] = []
+    func pedir() {
+        let k = MesaLectura.siguienteParaPedir(&turno, enCamino: enCamino, sobra: { _ in false },
+                                               esPequena: { $0.trozo == 0 && $0.escala == 475 })
+        if let k = k { enCamino.append(k) }
+        pedidas.append(k.map { ($0.escala == 475 ? "P" : "B") + String($0.pagina) } ?? "-")
+    }
+    pedir(); pedir(); pedir()
+    enCamino.removeAll { $0 == buena(5) }
+    pedir()
+    enCamino.removeAll { $0 == pequena(7) }
+    pedir()
+    var conTrozo = ColaDibujos()
+    conTrozo.poner([buena(1), pequena(1)])
+    let trasTrozo = MesaLectura.siguienteParaPedir(&conTrozo, enCamino: [trozo], sobra: { _ in false },
+                                                   esPequena: { $0.trozo == 0 && $0.escala == 475 })
+    r.comprobar(pedidas == ["B5", "P7", "-", "B6", "P8"] && trasTrozo == pequena(1),
+                "0.30: con una buena o un trozo en camino, solo una pequeña: \(pedidas), \(String(describing: trasTrozo))")
 }

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.29, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.30, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1538,3 +1538,12 @@ después.
   palabra, que la app se quedara parada o que se cerrara.
   Probada por el usuario (10/12/2026, instalada a las 17:18, 1362 de 1362; prueba de 17:19 a 17:22): «Todo genial».
   *inflation*: 364 resultados en 1,4 s la primera vez y en 0,29 s la segunda; *Mundell*: 17, en 0,07 s.
+  **0.30 (10/12/2026, de prueba)**: al bajar muy deprisa con el visor de prueba, menos páginas en blanco: al motor nunca
+  se le piden dos páginas nítidas a la vez (el otro hueco queda para las versiones pequeñas, borrosas, que así llegan
+  antes) y las pequeñas se piden seis pantallas por delante en vez de tres. Además, al instalar, la tarea mide cuánta
+  memoria deja apartada el motor tras dibujar 80 páginas del libro de De Grauwe, con el Mac como viene y con dos ajustes
+  que le piden devolverla antes; solo informa (en el registro de la instalación), añade unos 15–20 s y no cambia la app.
+  **Por comprobar (0.30)**, corto: que la tarea dice «Pruebas del visor: 1365 de 1365 aciertan (…)» y, después, tres
+  líneas «Memoria apartada (…)»; con el visor de prueba y el libro de De Grauwe, bajar muy deprisa de principio a fin una
+  vez, mirando si quedan páginas en blanco. Decir a Claude la hora y lo que se note. Un fallo sería ver más páginas en
+  blanco que antes, que las nítidas tardaran mucho más en llegar al parar o que la app se quedara parada.

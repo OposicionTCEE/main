@@ -1,8 +1,10 @@
 #!/bin/bash
 # Prueba de scripts/instalar_app.sh sin Mac (en la nube): un Mac simulado con comandos falsos (swiftc, xcrun, codesign, curl,
-# uname, xattr…) y diez casos. Desde la 0.14: todo bien; fallan las pruebas del visor; no compilan las pruebas; no compila la
+# uname, xattr…) y doce casos. Desde la 0.14: todo bien; fallan las pruebas del visor; no compilan las pruebas; no compila la
 # app. Desde la 0.16, PDFium (VISOR.md §10) con un paquete falso hecho aquí: ya sacado, solo el paquete, descargado, paquete con
-# la suma mal y sin red, Mac sin chip de Apple, con PDFium no compila la app, con PDFium fallan las pruebas.
+# la suma mal y sin red, Mac sin chip de Apple, con PDFium no compila la app, con PDFium fallan las pruebas. Desde la 0.30, la
+# medida de la memoria apartada (VISOR.md §9): con PDFium y el libro del corpus, tres medidas con sus ajustes de malloc; sin
+# el libro, ninguna; si la medida falla, se instala igual.
 # Comprueba el código de salida, si la app «anterior» sigue instalada, qué se pasa a swiftc (la app sin Pruebas/; las pruebas
 # sin TCEE.swift; con PDFium, el módulo CPDFium, -lpdfium y el rpath de cada uno), si la app lleva la biblioteca y sus licencias
 # y lo que dice Info.plist de PDFium. No compila Swift de verdad: eso solo se ve en el Mac (VISOR.md §8 y §11).
@@ -35,6 +37,18 @@ sed -i -e "s|^PDFIUM_SHA256_MAC=.*|PDFIUM_SHA256_MAC=\"$SUMA_TGZ\"|" -e "s|^PDFI
 . "$CONF"
 DIRPDF="$SIM/home/.tcee/pdfium/${PDFIUM_VERSION//\//-}"
 
+# El programa de pruebas falso: con --apartada (0.30) dice qué ajuste de malloc le llegó; si no, «aciertan» o fallan
+cat > "$SIM/pruebas-visor-falso" <<'EOF'
+#!/bin/bash
+if [ "${1:-}" = "--apartada" ]; then
+  [ -n "${SIM_FALLO_APARTADA:-}" ] && { echo "fallo simulado de la medida" >&2; exit 3; }
+  echo "Memoria apartada (${3:-?}): simulada; MallocLargeCache=${MallocLargeCache:--} MallocSpaceEfficient=${MallocSpaceEfficient:--}; $(basename "$2")"
+  exit 0
+fi
+echo "Pruebas del visor: 1 de 1 aciertan (simulado)"
+exit __FALLA__
+EOF
+
 cat > "$SIM/bin/swiftc" <<EOF
 #!/bin/bash
 [ "\$1" = "--version" ] && { echo "Swift version 6.3 (simulado)"; exit 0; }
@@ -46,7 +60,7 @@ case "\$salida" in
     [ -n "\${SIM_FALLO_COMPILAR_PRUEBAS:-}" ] && { echo "error: simulado"; exit 1; }
     falla=""; [ -n "\${SIM_FALLO_PRUEBAS:-}" ] && falla=1
     [ -n "\${SIM_FALLO_PRUEBAS_CON_PDFIUM:-}" ] && [ -n "\$con_pdfium" ] && falla=1
-    printf '#!/bin/bash\necho "Pruebas del visor: 1 de 1 aciertan (simulado)"\nexit %s\n' "\${falla:-0}" > "\$salida"
+    sed "s/__FALLA__/\${falla:-0}/" "$SIM/pruebas-visor-falso" > "\$salida"
     chmod +x "\$salida" ;;
   *) [ -n "\${SIM_FALLO_APP:-}" ] && { echo "error: simulado"; exit 1; }
      [ -n "\${SIM_FALLO_APP_CON_PDFIUM:-}" ] && [ -n "\$con_pdfium" ] && { echo "error: simulado con PDFium"; exit 1; }
@@ -83,6 +97,12 @@ caso() {
   TOTAL=$((TOTAL + 1))
   rm -rf "$SIM/home/Applications" "$SIM/home/.tcee" "$SIM/llamadas.txt" "$SIM/descargas.txt"
   mkdir -p "$SIM/home/Applications/TCEE.app" "$DIRPDF"; echo anterior > "$SIM/home/Applications/TCEE.app/marca"
+  local libro=1 falla_medida="" a
+  for a in "$@"; do
+    [ "$a" = "SIM_SIN_LIBRO=1" ] && libro=""
+    [ "$a" = "SIM_FALLO_APARTADA=1" ] && falla_medida=1
+  done
+  if [ -n "$libro" ]; then mkdir -p "$SIM/home/.tcee/corpus"; echo "pdf falso" > "$SIM/home/.tcee/corpus/libro-degrauwe.pdf"; fi
   case "$preparar" in
     sacado) tar -xzf "$SIM/pdfium-mac-arm64.tgz" -C "$DIRPDF" ;;
     paquete) cp "$SIM/pdfium-mac-arm64.tgz" "$DIRPDF/" ;;
@@ -117,6 +137,22 @@ caso() {
     grep -q "<string>no: " "$A/Contents/Info.plist" || motivo="$motivo Info.plist no dice por qué no hay PDFium;"
     grep -q "Aviso: la app se fabrica sin PDFium" "$SIM/salida.txt" || motivo="$motivo no avisa de que va sin PDFium;"
   fi
+  # 0.30: la memoria apartada, solo con PDFium y el libro; tres medidas, cada una con su ajuste de malloc
+  if [ "$quedo" = "nueva" ] && [ "$pdfium" = "con" ] && [ -n "$libro" ]; then
+    grep -q "^Memoria apartada del motor (solo informa" "$SIM/salida.txt" || motivo="$motivo no mide la memoria apartada;"
+    if [ -n "$falla_medida" ]; then
+      [ "$(grep -c "fallo simulado de la medida" "$SIM/salida.txt")" = 3 ] || motivo="$motivo no se ven los fallos de la medida;"
+    else
+      grep -q "^  Memoria apartada (malloc como viene): simulada; MallocLargeCache=- MallocSpaceEfficient=-; libro-degrauwe.pdf" \
+        "$SIM/salida.txt" || motivo="$motivo falta la medida con malloc como viene;"
+      grep -q "^  Memoria apartada (MallocLargeCache=0): simulada; MallocLargeCache=0 MallocSpaceEfficient=-;" "$SIM/salida.txt" \
+        || motivo="$motivo falta la medida con MallocLargeCache=0;"
+      grep -q "^  Memoria apartada (MallocSpaceEfficient=1): simulada; MallocLargeCache=- MallocSpaceEfficient=1;" "$SIM/salida.txt" \
+        || motivo="$motivo falta la medida con MallocSpaceEfficient=1;"
+    fi
+  elif grep -q "Memoria apartada" "$SIM/salida.txt"; then
+    motivo="$motivo mide la memoria apartada sin PDFium o sin el libro;"
+  fi
   case "$preparar" in
     nada) grep -q "pdfium-mac-arm64.tgz" "$SIM/descargas.txt" 2>/dev/null || motivo="$motivo no descargó el paquete;" ;;
     sacado) [ -f "$SIM/descargas.txt" ] && motivo="$motivo descargó sin hacer falta;" ;;
@@ -134,5 +170,7 @@ caso "con PDFium fallan las pruebas: sin PDFium" 0 nueva sin sacado SIM_FALLO_PR
 caso "fallan las pruebas" 1 anterior - sacado SIM_FALLO_PRUEBAS=1
 caso "no compilan las pruebas" 1 anterior - sacado SIM_FALLO_COMPILAR_PRUEBAS=1
 caso "no compila la app" 1 anterior - sacado SIM_FALLO_APP=1
+caso "sin el libro del corpus: no mide la memoria apartada" 0 nueva con sacado SIM_SIN_LIBRO=1
+caso "falla la medida de la memoria apartada: se instala igual" 0 nueva con sacado SIM_FALLO_APARTADA=1
 [ $MALOS = 0 ] && echo "Instalador: $TOTAL de $TOTAL" || echo "Instalador: $MALOS de $TOTAL casos fallan"
 exit $MALOS

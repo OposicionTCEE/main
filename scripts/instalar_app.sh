@@ -8,6 +8,7 @@
 # tocar la app instalada, compila y corre las pruebas de app/mac/Pruebas; si no compilan o fallan, no instala nada.
 # Desde la 0.16 (main/VISOR.md §10): enlaza PDFium (versión y sumas en app/mac/pdfium.conf; la biblioteca, en
 # ~/.tcee/pdfium/<versión>/, fuera de git) y lo mete en la app con sus licencias. Si no puede, fabrica la app sin PDFium y lo dice.
+# Desde la 0.30 (main/VISOR.md §9), después de las pruebas, mide la memoria que el motor deja apartada (de prueba; solo informa).
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_app.sh
 
 MAIN="$(cd "$(dirname "$0")/.." && pwd)"
@@ -251,6 +252,19 @@ if ls "$FUENTE"/Pruebas/*.swift >/dev/null 2>&1; then
   fi
   [ $R -ne 1 ] || fallo "Las pruebas del visor no compilan (el error está justo encima). No se ha instalado nada: sigue la versión anterior."
   [ $R -eq 0 ] || fallo "Fallan pruebas del visor (justo encima). No se ha instalado nada: sigue la versión anterior."
+fi
+
+# 2c) Memoria apartada (0.30; de prueba: main/VISOR.md §9, «Memoria apartada: medida en el Mac»). Con las pruebas ya
+#     acertadas con PDFium, el mismo programa dibuja 80 páginas de libro-degrauwe.pdf del corpus tres veces, cada una en un
+#     proceso nuevo (malloc como viene, MallocLargeCache=0 y MallocSpaceEfficient=1: malloc los lee al arrancar), y apunta
+#     cuánta memoria queda apartada. Solo informa: un fallo aquí no para la instalación, y la app no cambia. Unos 15 s.
+LIBRO_APARTADA="$HOME/.tcee/corpus/libro-degrauwe.pdf"
+if [ -n "$PDFIUM_LISTO" ] && [ -x "$TMP/pruebas-visor" ] && [ -f "$LIBRO_APARTADA" ]; then
+  echo ""
+  echo "Memoria apartada del motor (solo informa; no cuenta para instalar):"
+  "$TMP/pruebas-visor" --apartada "$LIBRO_APARTADA" "malloc como viene" 2>&1 | sed 's/^/  /' || true
+  MallocLargeCache=0 "$TMP/pruebas-visor" --apartada "$LIBRO_APARTADA" "MallocLargeCache=0" 2>&1 | sed 's/^/  /' || true
+  MallocSpaceEfficient=1 "$TMP/pruebas-visor" --apartada "$LIBRO_APARTADA" "MallocSpaceEfficient=1" 2>&1 | sed 's/^/  /' || true
 fi
 
 VERSION="$(tr -d '[:space:]' < "$FUENTE/VERSION" 2>/dev/null)"; [ -n "$VERSION" ] || VERSION="0.1.0"

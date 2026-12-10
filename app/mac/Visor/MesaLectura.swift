@@ -42,7 +42,9 @@
 // Página pequeña primero (0.26): mientras no hay ninguna imagen de una página, se pide antes una versión pequeña
 // (`ladoPequeno` píxeles en su lado mayor: ~0,5 MB, como las miniaturas), que se enseña estirada hasta que llega la buena:
 // al bajar deprisa, la página se ve borrosa un momento en vez de en blanco. Al motor se le pide de dos en dos
-// (`enVueloMaximo`), en el orden de `ordenDibujos` (`ColaDibujos`): lo urgente no espera detrás de lo ya pedido.
+// (`enVueloMaximo`), en el orden de `ordenDibujos` (`ColaDibujos`): lo urgente no espera detrás de lo ya pedido. Desde la
+// 0.30, de esas dos, como mucho una que no sea pequeña (`buenasEnVueloMaximo`, `siguienteParaPedir`): una pequeña nueva
+// espera como mucho a la buena que se está dibujando, no a dos; y las pequeñas se piden seis pantallas por delante (antes, tres).
 //
 // Fluidez (0.25, de prueba: se quita en F5): cada racha de desplazamiento o de zoom deja una línea «medida desplazar doc=N
 // (visor propio)» con la misma regla que la del visor de Apple (0.15; `SesionDesplazamiento`), los atascos del hilo principal
@@ -790,9 +792,12 @@ final class MesaLectura: NSObject {
     static let ladoPequeno: Double = 400
     /// 0.26: cuántas imágenes se piden al motor a la vez; las demás esperan en la cola, en orden
     static let enVueloMaximo = 2
+    /// 0.30: de ellas, cuántas pueden no ser versiones pequeñas (buenas o trozos): el otro hueco queda para las pequeñas
+    /// (y las miniaturas), que así esperan como mucho a una buena, no a dos
+    static let buenasEnVueloMaximo = 1
     /// 0.27: cuántas pantallas más allá de lo de alrededor se piden las pequeñas, hacia donde se va (si aún no se sabe, una
-    /// a cada lado)
-    static let pantallasLejos = 3
+    /// a cada lado). Desde la 0.30, 6 (antes, 3)
+    static let pantallasLejos = 6
 
     /// La escala de la pantalla de ahora, en milésimas, sin el tope de ladoMaximo (la de los trozos, 0.27)
     private func escalaPantalla() -> Int {
@@ -1029,14 +1034,37 @@ final class MesaLectura: NSObject {
         despachar()
     }
 
-    /// Pide al motor lo siguiente de la cola, hasta tener `enVueloMaximo` imágenes en camino (0.26). Solo las de la pestaña
-    /// actual con su documento abierto: las demás sobran.
+    /// Pide al motor lo siguiente de la cola, hasta tener `enVueloMaximo` imágenes en camino (0.26) y, desde la 0.30, como
+    /// mucho `buenasEnVueloMaximo` que no sean pequeñas (`siguienteParaPedir`). Solo las de la pestaña actual con su
+    /// documento abierto: las demás sobran.
     private func despachar() {
         guard let t = pestanaActual(), let documento = t.documento else { return }
-        while enCamino.count < MesaLectura.enVueloMaximo,
-              let k = cola.siguiente(sobra: { k in k.doc != t.n || self.cupo.valor(k) != nil || self.enCamino[k] != nil }) {
+        while let k = MesaLectura.siguienteParaPedir(
+                &cola, enCamino: Array(enCamino.keys),
+                sobra: { k in k.doc != t.n || self.cupo.valor(k) != nil || self.enCamino[k] != nil },
+                esPequena: { k in self.esVersionPequena(k) }) {
             encolar(k, documento, t.generacion)
         }
+    }
+
+    /// 0.30: lo siguiente que se pide al motor de `cola`, con `enCamino` ya pedidas: nada si ya van `enVueloMaximo`; si ya va
+    /// `buenasEnVueloMaximo` que no son pequeñas, solo una pequeña (las buenas y los trozos que se saltan siguen en la cola,
+    /// en su orden). Así una pequeña nueva, al bajar deprisa, espera como mucho a la buena que se está dibujando. Sin estado,
+    /// para probarlo.
+    static func siguienteParaPedir(_ cola: inout ColaDibujos, enCamino: [ClaveImagen], sobra: (ClaveImagen) -> Bool,
+                                   esPequena: (ClaveImagen) -> Bool) -> ClaveImagen? {
+        guard enCamino.count < enVueloMaximo else { return nil }
+        let buenas = enCamino.filter { !esPequena($0) }.count
+        if buenas >= buenasEnVueloMaximo {
+            return cola.siguiente(sobra: sobra, vale: esPequena)
+        }
+        return cola.siguiente(sobra: sobra)
+    }
+
+    /// 0.30: si una clave es la versión pequeña de su página (también su miniatura), de cualquier pestaña abierta
+    private func esVersionPequena(_ k: ClaveImagen) -> Bool {
+        guard k.trozo == 0, let t = pestanas[k.doc], k.pagina >= 1, k.pagina <= t.paginas else { return false }
+        return k.escala == escalaPequenaDe(t, k.pagina)
     }
 
     /// Pide al motor la imagen de una página; después mira si toca reciclar (R2). `generacion`: la de la pestaña al pedirla

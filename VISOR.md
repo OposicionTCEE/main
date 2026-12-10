@@ -6,6 +6,33 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.30, las páginas en blanco al bajar deprisa y la memoria apartada, medida en el Mac** (10/12/2026; por instalar).
+  Retoques del final, puntos 1 (las medidas de la nube, hechas a las 17:2x: §9, «El fondo de los trozos») y 2 (las páginas
+  en blanco); explicado al usuario a las 17:32 («En la bandeja nunca habría más de una página nítida. El segundo hueco
+  quedaría libre para las versiones pequeñas… seis pantallas por delante en vez de tres»), con la medida de la memoria en
+  la instalación, y aprobado a las 17:34: «Sí».
+  - MesaLectura: de las `enVueloMaximo` = 2 imágenes en camino, como mucho `buenasEnVueloMaximo` = 1 que no sea pequeña
+    (buena o trozo); el otro hueco, solo para pequeñas y miniaturas (`siguienteParaPedir`, `esVersionPequena`). Lo que se
+    salta se queda en la cola, en su orden (`ColaDibujos.siguiente(sobra:vale:)`). Antes, con dos buenas en camino (20–67 ms
+    cada una en la nube, §9), una pequeña nueva esperaba a las dos. Y `pantallasLejos` de 3 a 6.
+  - Precio [Probable]: con solo buenas en la cola, entre una y otra el motor espera lo que tarda el hilo principal en
+    recibir la que llega y pedir la siguiente (< 1 ms si está libre; hasta un fotograma si está pintando); antes, la
+    siguiente ya esperaba en la cola del motor. Las pequeñas de seis pantallas: 0,45 MB cada una (A4 a 400 px), de 4 a
+    unas 40 páginas según el zoom: ≤ 18 MB del cupo.
+  - Instalador, paso 2c: con las pruebas acertadas con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf`, el programa de
+    pruebas con `--apartada` (`Pruebas/MedidaApartada.swift`) dibuja las 80 primeras páginas a escala 2,6 sin quedarse con
+    ellas, cierra el libro y mira la huella a los 3 s; tres veces, cada una en un proceso nuevo: malloc como viene,
+    `MallocLargeCache=0` y `MallocSpaceEfficient=1`. Una línea por medida en `app/.instalacion.log`; solo informa. En la
+    nube, 80 páginas a 2,6 tardan 2,9 s (36 ms de media; pypdfium2): unos 15–20 s en total.
+  - [Seguro] Los dos ajustes existen y se leen en producción (código de libmalloc, `apple-oss-distributions/libmalloc`,
+    `src/malloc.c` y `src/xzone_malloc/xzone_malloc.c`), también con xzone malloc, que ese código activa «por defecto» en
+    los Mac con chip de Apple [Probable: el del Mac del usuario, macOS 26.5.2]: `MallocSpaceEfficient=1` quita la caché de
+    lo grande y la devolución diferida (deferred reclaim) y, sin xzone, activa el madvise agresivo; `MallocLargeCache=0`
+    quita la caché de lo enorme y la devolución diferida. [Suposición] Lo «fuera de malloc» de las líneas `memoria
+    desglose` (160–230 MB) podría ser memoria soltada a la espera de esa devolución diferida, que malloc ya no cuenta como
+    suya: la medida lo dirá.
+  - Pruebas: 3 más (`probarDespacho`): T = 1365 (1031 sin PDFium). Instalador simulado: 12 casos (2 nuevos: sin el libro no
+    mide; si la medida falla, se instala igual).
 - **0.29, la búsqueda en el visor propio** (10/12/2026; instalada en el Mac a las 17:18, 1362 de 1362 y el corpus 3190 de
   3190, y probada de 17:19 a 17:22: «Todo genial»). En el Mac: «inflation», 364 hallazgos en 71 páginas en 1399 ms (257
   páginas cargadas; 43 sin letras), lo mismo que el port de Python en la nube; «Mundell», 17 en 10 páginas en 73 ms (solo
@@ -429,7 +456,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     rachas del visor propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`, `pintado`, `LienzoLectura.alPintar`) y los atascos
     de la línea `medida desplazar` del de Apple; desde la 0.26, `alPintarEnBlanco`, `pintadoEnBlanco` y las cuentas de
     pequeñas y buenas de la racha. La versión pequeña y la cola (0.26) se quedan; también los trozos y las pequeñas por
-    delante (0.27), y se va la cuenta de trozos de la racha.
+    delante (0.27), y se va la cuenta de trozos de la racha. Desde la 0.30, la medida de la memoria apartada del
+    instalador (paso 2c, `Pruebas/MedidaApartada.swift`, `--apartada` y sus dos casos del instalador simulado), si no se
+    ha quitado antes, al decidir con sus cifras; la cola con una sola buena en camino se queda.
 - **Abierto:**
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
@@ -465,7 +494,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     tocar nada (usuario, 16:21: «necesitaré, no obstante, que me expliques bien las implicaciones que tiene y qué es lo
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
   - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
-    buena en camino a la vez y las pequeñas más lejos; (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
+    buena en camino a la vez y las pequeñas más lejos (hecho en la 0.30, por probar); (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
     no los nota) y el de 272 ms al acabar la primera búsqueda (0.29): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
     detector de parada, 15:47).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
@@ -488,6 +517,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | Medir la memoria apartada en el Mac al instalar (0.30), con malloc como viene y con dos ajustes | En la nube (Linux, glibc) no se puede medir lo que hace el malloc del Mac, y lo apartado es lo que hizo fallar la huella al minuto (0.27: 768 MB; 0.28: 710). Si un ajuste lo quita, se podría poner a la app (Info.plist, `LSEnvironment`) [Probable]; se decide con el usuario a la vista de las cifras. Aprobado con la 0.30 (17:34, «Sí»): «no te pide nada y no cambia la app» |
+| 10/12/2026 | Una sola buena en camino a la vez; las pequeñas, seis pantallas por delante (0.30) | Retoques del final, punto 2. El fondo de los trozos sigue grande por ahora: el término medio, descartado (usuario, 17:32: «De acuerdo, no volveremos a mencionarlo»); el pequeño, que no arregla solo la huella al minuto (§9), se decide tras la medida del Mac. Explicado al usuario antes de tocar nada, como pidió (16:21): no deja de dibujar las nítidas al bajar; solo no pide dos a la vez. Aprobado (17:34): «Sí» |
 | 10/12/2026 | R3 vuelve a 120 s al final de todo (F5), no antes de la puerta 2 | Usuario (17:26), sobre el punto 4 de los retoques: «Esto no lo haremos hasta que acabemos todo el trabajo, es un retoque menor y solo me haría gastar más tiempo». La sesión de la puerta 2 se hace, pues, con 5 s (cambia lo dicho en la fila del 10/12 sobre la puerta 2 «con los 120 s»): con un solo libro no cambia nada; con varias pestañas, la memoria sale algo mejor que en producción [Probable] |
 | 10/12/2026 | La búsqueda en el visor propio (0.29), por tandas en la cola del motor; R7 sí, R6 no | Lo último de F2. Usuario (17:09): «Genial. Vamos». Como la de MesaMac (contrato igual, `{n, i}`), pero sin parar el hilo principal (la de PDFKit, `findString`, sí lo para) y uniendo las palabras partidas. R6 no hace falta: los recuadros se guardan al buscar |
 | 10/12/2026 | Al pulsar una miniatura que se ve a medias, el panel se mueve lo justo para enseñarla entera (0.28.2) | El usuario, tras la 0.28.1 (17:01, con captura), preguntó si una miniatura pulsada que quedó medio fuera era el fallo que se le había descrito; se le explicó que es un hueco de la regla, no un fallo del código. Aprobado (17:03): «Genial. Implementalo» |
@@ -514,7 +545,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | Ruta | Qué | Desde |
 | --- | --- | --- |
 | `app/mac/Visor/Coordenadas.swift` | `GeometriaPagina`: espacio PDF ↔ página vista ↔ dispositivo (§5) | 0.14 |
-| `app/mac/Pruebas/Pruebas.swift` | Ejecutable de pruebas (`@main PruebasVisor`, `ResultadoPruebas`); contrato de salida en §8 | 0.14 |
+| `app/mac/Pruebas/Pruebas.swift` | Ejecutable de pruebas (`@main PruebasVisor`, `ResultadoPruebas`); contrato de salida en §8; desde la 0.30, con `--apartada <pdf> <ajuste>`, solo la medida de la memoria apartada | 0.14 |
+| `app/mac/Pruebas/MedidaApartada.swift` | `medirApartada`: 80 páginas dibujadas y soltadas, el documento cerrado y la huella a los 3 s, en una línea (§9, «Memoria apartada: medida en el Mac»). De prueba: se quita al decidir o en F5 | 0.30 |
 | `app/mac/Pruebas/PruebasCoordenadas.swift` | Pruebas de `GeometriaPagina` contra PDFium y de ida y vuelta | 0.14 |
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
@@ -534,21 +566,21 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/pdfium_nube.sh` | Entorno de la nube con pypdfium2 y el `libpdfium.so` de la versión de la app | 0.16 |
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
-| `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; desde la 0.26, `ColaDibujos` (lo que falta pedir al motor, en orden); sin AppKit ni PDFium | 0.19 |
+| `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; desde la 0.26, `ColaDibujos` (lo que falta pedir al motor, en orden); desde la 0.30, `siguiente(sobra:vale:)` (la primera que vale, guardando lo saltado); sin AppKit ni PDFium | 0.19 |
 | `app/mac/Visor/Miniaturas.swift` | `DisposicionMiniaturas` (pura: dónde va cada miniatura en el panel, celdas, zonas y clics), `LienzoMiniaturas` (las pinta, la actual marcada) y `VistaMiniaturas` (desplazamiento, seguir la actual, renovar el lienzo, PDF soltados) | 0.28 |
 | `app/mac/Visor/Trozos.swift` | `Trozos`: la cuadrícula de trozos de una página a la escala de la pantalla (1024 px, desde arriba a la izquierda), su rectángulo y los que tocan una zona; sin AppKit ni PDFium | 0.27 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
 | `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel); desde la 0.29, `hallazgosDe` (lo hallado, encima, multiplicando) | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`) | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`) | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado) | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7) | F0 |
 | `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
-| `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan | 0.14 |
-| `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 10 casos, 6 de PDFium con un paquete falso | 0.14 |
+| `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan; desde la 0.30, paso 2c, la memoria apartada (tres medidas; solo informa) | 0.14 |
+| `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 12 casos, 6 de PDFium con un paquete falso y, desde la 0.30, 2 de la memoria apartada | 0.14 |
 | `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0). Desde la 0.23, el menú Pruebas (fingir los avisos de memoria; de prueba, en F5 fuera); desde la 0.25, los atascos en `medida desplazar` (`vigia`) | 0.8 |
 | `app/mac/Info.plist` | Desde la 0.16, `LSMinimumSystemVersion` 13.0 y `TCEEPDFium` (`__PDFIUM__`: versión, o «no: motivo») | 0.2 |
 | `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida`. Apartado como `medir-visor.apagado` (no se puede borrar); para medir otra vez, se le quita `.apagado` | 0.15 |
@@ -797,7 +829,7 @@ siguen.
 | Casos de los documentos | Nube | `PY -I scripts/visor/casos_motor.py [--pdf RUTA]`: escribe `CasosMotor.swift`; se para si el PDF ya no tiene todos los casos (generadas, guion, error de Unicode, giradas, página vacía; desde la 0.18, 6 entradas de índice, 6 enlaces de tres clases y las búsquedas previstas) | 0.18: 3 páginas, 94 letras, 80 puntos, índice 6, enlaces 6, 12 búsquedas (9/12/2026) |
 | Corpus para el Mac | Nube | Copiar el corpus del Mac (`device_stage_files`) y `PY -I scripts/visor/casos_corpus.py CARPETA --salida /mnt/user-data/outputs/…/motor.json`; después, `device_commit_files` a `~/.tcee/corpus/motor.json` | 0.18: 15 documentos, 351 KB, 3,7 s (9/12/2026) |
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
-| Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium) | 10/10 (9/12/2026) |
+| Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium; desde la 0.30, también una medida sin su ajuste de malloc) | 12/12 (10/12/2026) |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Todo bien (0.19: más Ajustes › Mesa y el motor al recargar), 9/12/2026 |
 | Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026; 907/907 (0.16, con PDFium), 1117/1117 (0.17) y 1199/1199 (0.18), 9/12/2026 |
 | Corpus en el Mac | Mac | La línea «Corpus del usuario» de las pruebas al instalar (en `app/.instalacion.log`) | 0.17: 3012/3012 en 15 documentos, 1,1 s; 0.18: 3190/3190, 0,7 s (9/12/2026) |
@@ -824,6 +856,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1365 desde la 0.30: 3 más en `probarDespacho` (las constantes: 2 en camino, 1 buena, 6 pantallas; la cola da la
+  primera que vale, quita lo que sobra y guarda lo saltado; paso a paso B5, P7, nada, B6, P8, y con un trozo en camino,
+  solo una pequeña). Sin PDFium, T = 1031. Con `--apartada <pdf> <ajuste>`, el programa no prueba nada: imprime una línea
+  `Memoria apartada (ajuste): …` y sale con 0 (§9, «Memoria apartada: medida en el Mac»).
 - T = 1362 desde la 0.29: 2 más en `probarBusqueda` (con la consulta y el plegado ya hechos, lo mismo que `buscar`; la
   cuenta, sin solaparse) y 3 en `probarBuscarLectura` (`primerHallado`, `pasoHallado`, `sinLetras`). Sin PDFium, T = 1028.
 - T = 1357 desde la 0.28.2: 2 más en `probarMiniaturas` (`origenParaVerEntera`: la celda de 1000 a 1227, entera en lo
@@ -1172,6 +1208,17 @@ Con la página recién abierta (lo que se descodifica, dentro). Estirado del fon
   Mac recoja antes lo soltado (`MallocSpaceEfficient=1` [Suposición]), y eso no se puede medir en la nube (Linux, glibc):
   se propone medirlo en el Mac en la próxima instalación (el instalador ya corre las pruebas allí), sin pedirle nada al
   usuario.
+
+**Memoria apartada: medida en el Mac** (0.30; instalador, paso 2c; de prueba). Con las pruebas acertadas con PDFium, el
+programa de pruebas con `--apartada ~/.tcee/corpus/libro-degrauwe.pdf <ajuste>` (`MedidaApartada.swift`) abre el libro en
+el motor, dibuja sus 80 primeras páginas a escala 2,6 (leer en pantalla ×2 a zoom 1,3; A4 a 1547 × 2189 px, 13,5 MB) y
+suelta cada imagen en el acto, como la app al bajar; cierra el libro y espera 3 s. Tres veces, cada una en un proceso
+nuevo (malloc lee sus ajustes al arrancar): malloc como viene, `MallocLargeCache=0` y `MallocSpaceEfficient=1`. Cada línea:
+`Memoria apartada (ajuste): N páginas a escala 2.6 en T ms (M ms por página); huella A MB antes de abrir, hasta P
+dibujando, D con el documento abierto, C al cerrarlo y F a los 3 s: apartados F − A MB (malloc en uso U, retenida R, fuera
+de malloc X)`. Qué mirar: si con algún ajuste «apartados» baja mucho, y a qué precio en ms por página (memoria nueva en
+vez de reutilizada: en la nube, 70 frente a 55 ms en la 23 con 45 MB, §9, «Resultado de la 0.24»). Lo que no mide: lo que
+retiene AppKit, las imágenes vivas de la app ni el pellizco; es solo el borrador de PDFium. Resultados: (por instalar).
 
 **Resultado de la 0.28** (10/12/2026, 16:47–16:51; De Grauwe con el visor propio; vídeo del usuario de 17 s, 16:50). El
 usuario: «Todo va muy bien, el panel sigue a la página», pero la miniatura marcada no queda en medio, «lo que sería lo
@@ -1713,6 +1760,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.30 | Páginas en blanco: una sola buena en camino a la vez (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`; `ColaDibujos.siguiente(sobra:vale:)`) y `pantallasLejos` 6. Memoria apartada: `Pruebas/MedidaApartada.swift` (`--apartada`) y el paso 2c del instalador (tres medidas). Pruebas: 3 más (T = 1365) | Nube: sintaxis (tree-sitter); instalador simulado 12/12 (y detecta una medida sin su ajuste) |
 | 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac (17:18): 1362/1362; probada 17:19–17:22: «inflation», 364 en 1,4 s (la segunda vez, 0,29 s); «Mundell», 17 en 73 ms; un atasco de 272 ms al acabar la primera |
 | 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |
 | 10/12/2026 | 0.28.1 | La miniatura que se lee, en medio del panel: `VistaMiniaturas.centrar` y `origenCentrado` (sustituyen a `asegurarVisible`); `irDesdeMiniatura` en MesaLectura (al pulsar una, el panel no se mueve). Pruebas: 2 más (T = 1355) | Nube: sintaxis (tree-sitter). Mac (16:59): 1355/1355; probada 16:59–17:01: funciona y se ve natural; al pulsar una miniatura que se ve a medias, queda a medias |

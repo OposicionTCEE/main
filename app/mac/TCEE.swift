@@ -91,6 +91,8 @@
 // 0.28.2: al pulsar una miniatura que se ve a medias, el panel la enseña entera (VISOR.md §1). Solo cambia este comentario.
 // 0.29: la búsqueda en el visor de prueba (VISOR.md §1): aquí, mesaBuscar contesta cuando acaba (lectura.buscar con listo) y
 // mesaSiguiente pasa al hallazgo siguiente o al anterior.
+// 0.30: en el visor de prueba, una sola página nítida a la vez en el motor y las pequeñas más por delante; y el instalador
+// mide la memoria apartada (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

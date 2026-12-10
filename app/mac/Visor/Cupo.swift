@@ -24,8 +24,8 @@ struct ClaveImagen: Hashable {
 }
 
 /// Lo que falta pedir al motor (0.26), en orden: el primero es lo más urgente. Se pide de poco en poco (MesaLectura,
-/// `enVueloMaximo` a la vez), así lo urgente no espera detrás de lo que se pidió antes y ya no corre prisa. Sin AppKit ni
-/// PDFium; solo en el hilo principal.
+/// `enVueloMaximo` a la vez y, desde la 0.30, como mucho `buenasEnVueloMaximo` que no sean pequeñas), así lo urgente no
+/// espera detrás de lo que se pidió antes y ya no corre prisa. Sin AppKit ni PDFium; solo en el hilo principal.
 struct ColaDibujos {
     private(set) var pendientes: [ClaveImagen] = []
 
@@ -35,9 +35,24 @@ struct ColaDibujos {
     /// La siguiente que hay que pedir: la primera pendiente para la que `sobra` dice que no (ya está, ya va de camino o ya no
     /// es de la pestaña). Las que sobran se quitan por el camino.
     mutating func siguiente(sobra: (ClaveImagen) -> Bool) -> ClaveImagen? {
-        while !pendientes.isEmpty {
-            let k = pendientes.removeFirst()
-            if !sobra(k) { return k }
+        return siguiente(sobra: sobra, vale: { _ in true })
+    }
+
+    /// 0.30: lo mismo, pero solo una para la que `vale` dice que sí (MesaLectura: con una buena ya en camino, solo una
+    /// pequeña). Las que no valen ahora se quedan en la cola, en su sitio y en su orden, para la próxima vez; las que sobran
+    /// se quitan por el camino.
+    mutating func siguiente(sobra: (ClaveImagen) -> Bool, vale: (ClaveImagen) -> Bool) -> ClaveImagen? {
+        var i = 0
+        while i < pendientes.count {
+            let k = pendientes[i]
+            if sobra(k) {
+                pendientes.remove(at: i)
+            } else if vale(k) {
+                pendientes.remove(at: i)
+                return k
+            } else {
+                i += 1
+            }
         }
         return nil
     }
