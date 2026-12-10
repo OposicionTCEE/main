@@ -6,7 +6,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.23.1, la posición a lo ancho de cada pestaña** (10/12/2026; instalada y probada en el Mac a las 11:0x, 1328 de 1328;
+- **0.23.1, la posición a lo ancho de cada pestaña** (10/12/2026; instalada en el Mac a las 11:08, 1328 de 1328, y probada de 11:09 a 11:11;
   el usuario, 11:11: «Genial. Funciona perfectamente»; aprobada por el usuario a las
   10:59: «Sí, si esto no suma mucha memoria sería ideal»: un número por pestaña). `Pestana.centroX` (el centro a lo ancho de
   lo que se veía, en puntos del lienzo) lo guarda `guardarPosicion` (si la vista tiene tamaño) y lo usan `mostrar`, la
@@ -885,8 +885,36 @@ libro; dos avisos fingidos de cada clase, bajando por el libro entre medias):
   los 70 s). [Probable] Con un aviso de verdad, el propio asignador del Mac lo soltaría: el aviso fingido no se lo dice.
 - Ideas: con un aviso, redibujar el lienzo entero (como al cambiar de documento) para que la vista suelte lo que retiene; y
   reservar las imágenes de página fuera de malloc (`mmap`/`munmap`), para que lo soltado vuelva al Mac en el acto y no quede
-  como «fuera de malloc». La segunda, propuesta al usuario el 10/12 a las 11:1x (0.24), cuando preguntó si lo que queda es
-  cosa del Mac: la mitad es nuestra (la vista) y la otra depende de cómo pedimos la memoria.
+  como «fuera de malloc». La segunda, propuesta al usuario el 10/12 a las 11:15 (0.24), cuando preguntó si lo que queda es
+  cosa del Mac: la mitad es nuestra (la vista) y la otra depende de cómo pedimos la memoria (prueba de la 0.23.1, abajo).
+
+**Lo soltado en la 0.23.1** (10/12/2026, 11:09–11:11; R3 con 5 s: libro de De Grauwe a zoom 8 y el KOF en otra pestaña; el
+mismo gesto, vaciar una pestaña, dos veces en 11 s):
+
+| Hora | Suceso | Huella | Malloc en uso | Fuera de malloc | Cupo |
+| --- | --- | --- | --- | --- | --- |
+| 11:10:08 | abrir el KOF (De Grauwe a zoom 8) | 498 | 299 | 123 | 247 (18) |
+| 11:10:09 | vaciar De Grauwe (15 imágenes fuera) | **516** | 54 | **336** | 28 (4) |
+| 11:10:15 | volver a De Grauwe (reabierta en 42,7 ms; nítida en 100,2) | 660 | 351 | 134 | 251 (30) |
+| 11:10:20 | vaciar el KOF (29 imágenes fuera) | **212** | 69 | **0** | 45 (1) |
+| 11:10:33 | vaciar De Grauwe con la Mesa oculta (`lienzo nuevo`) | 123 | 14 | 6 | 0 |
+| 11:10:39 | volver (reabierta en 46,3 ms; nítida en 104,6) | 178 | 70 | 0 | 45 (1) |
+| 11:10:56–11:11:26 | quieto | 137 | 70 | 0 | 45 (1) |
+| 11:11:56 | quieto (17 dibujos estirados, sin imágenes nuevas) | 226 | 70 | 15 | 45 (1) |
+
+- [Seguro] El mismo gesto da resultados opuestos: a las 11:10:09 la memoria en uso baja 245 MB y «fuera de malloc» sube
+  213 (la huella no baja: sube a 516); a las 11:10:20, la huella cae de 660 a 212 en el acto, con lo que quedaba apartado
+  incluido. Cuándo devuelve lo soltado lo decide el asignador del Mac, no nosotros.
+- [Seguro] Lo apartado se reutiliza: al volver a De Grauwe (11:10:15), «fuera de malloc» baja de 336 a 134 con 29
+  imágenes nuevas (la huella sube 144 MB, no 297). No es una fuga.
+- [Seguro] Sin vista que retenga: vivas = cupo en todas las líneas (la vista solo retiene con la Mesa oculta, ya resuelto,
+  o con un aviso, 0.23). El lienzo nuevo vuelve a actuar (11:10:33: 14 MB en uso).
+- [Probable] Lo de las 11:11:56 (+89 MB sin imágenes nuevas: resto +43, anónima +45) son gráficos del sistema al
+  redibujar la ventana, no imágenes nuestras.
+- [Probable] Con las imágenes reservadas con `mmap`/`munmap`, lo de las 11:10:09 habría bajado en el acto: lo que pasó a
+  «fuera de malloc» fue lo que dejó la memoria en uso, es decir, imágenes de página soltadas. El precio: cada imagen
+  nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
+  imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
 
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
@@ -1251,7 +1279,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:0x): 1328/1328; funciona (usuario, 11:11) |
+| 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:08): 1328/1328; probada 11:09–11:11: funciona (usuario); lo soltado, unas veces vuelve en el acto y otras no (§9) |
 | 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |
 | 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:40): 1326/1326; funciona: tras vaciar con la Mesa oculta, 0 imágenes vivas (antes 6) y en uso 12 MB (antes 76) (§9, «Lienzo nuevo: resultado de la 0.22.2») |
 | 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:27): 1326/1326; la vista retiene las imágenes que dibujó hasta redibujarse entera (6 tras vaciar con la Mesa oculta; 5 un minuto después de volver; 0 al cambiar de documento: §9) |

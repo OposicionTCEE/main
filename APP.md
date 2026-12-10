@@ -1466,4 +1466,4 @@ después.
   ampliar hasta que la página no quepa a lo ancho y llevarla a un lado; 1) pasar a la otra pestaña y volver; 2) irse a otra
   sección diez segundos y volver: en los dos casos, la misma página, la misma altura, el mismo lado y el mismo zoom. Decir a
   Claude la hora.
-  Probada por el usuario (10/12/2026, 11:0x–11:11): 1328 de 1328; «Funciona perfectamente».
+  Instalada a las 11:08 (1328 de 1328) y probada por el usuario de 11:09 a 11:11 (10/12/2026): «Funciona perfectamente».
