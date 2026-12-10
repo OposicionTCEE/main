@@ -6,6 +6,20 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.25, los atascos del hilo principal al desplazarse, en los dos visores** (10/12/2026, sin probar aún en el Mac).
+  El usuario aprobó a las 11:54 («Sí. Vamos con ello») «la 0.25, que mide los tirones de nuestro visor al desplazarse, igual
+  que ya medimos los del visor de Apple», tras dar la memoria por cerrada (§9, «Resultado de la 0.24»). Antes de empezar se
+  le avisó (11:5x) de que esos tirones (0.15) no miden atascos (§9, «Lo que no vale de la 0.15») y de que la 0.25 mide lo
+  acordado para la puerta 2, en los dos visores. `VigiaAtascos` (Medidas.swift): mientras dura una racha, un `Timer` de 8 ms
+  en los modos comunes del bucle principal (tolerancia 0); cada vuelta que llega más de 16,7 ms tarde es un atasco; cuenta
+  los atascos, la suma de sus retrasos («parado») y el peor retraso. En el de Apple (`MesaMac`, TCEE.swift), en su línea
+  `medida desplazar doc=N: …; atascos (> 16.7 ms): A, parado P ms, peor retraso R ms`. En el propio, la línea nueva `medida
+  desplazar doc=N (visor propio): …` (`anotarRacha` desde `movido`, `cerrarRacha` a los 600 ms sin cambios o al cambiar de
+  pestaña, `lineaRacha`), con la misma regla de rachas que el de Apple (`SesionDesplazamiento`), los atascos, lo que tardó
+  cada pintado del lienzo (`LienzoLectura.alPintar`, también en `renovarLienzo`), el zoom del último cambio y si hubo
+  pellizco. Falta, para la puerta 2, el tiempo en blanco del propio (la siguiente medida, aparte). Pruebas: 4 más
+  (`PruebasMedidas`: `VigiaAtascos.vuelta` y su resumen; `probarAyudasMesaLectura`: `lineaRacha`): T = 1337 (1005 sin
+  PDFium).
 - **0.24, la memoria de las páginas, directamente del sistema** (10/12/2026; instalada en el Mac a las 11:39, 1333 de 1333,
   y probada de 11:40 a 11:45: §9, «Resultado de la 0.24»; el usuario: «Funciona como antes, nada blanco»; aprobada por el
   usuario a las 11:31, «Podemos, entonces, intentar ahorrarnos el intermediario y ver cómo funcionaría con la comunicación
@@ -288,7 +302,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     segundos en las versiones de prueba… luego lo aumentamos»), con la prueba de `probarVaciado` que lo comprueba. La
     prueba de fluidez de la puerta 2 se hace ya con los 120 s. Desde la 0.23, también el menú Pruebas de `TCEE.swift` (fingir
     los avisos de memoria) y `avisoMemoria(fingido:)`. `ImagenesVivas` (0.22.1) se va con `memoria desglose`, y con ellas
-    `Medidas.desglose(paginas:)`; `MemoriaPagina` (0.24) se queda: no es de prueba.
+    `Medidas.desglose(paginas:)`; `MemoriaPagina` (0.24) se queda: no es de prueba. Desde la 0.25, `VigiaAtascos`, las
+    rachas del visor propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`, `pintado`, `LienzoLectura.alPintar`) y los atascos
+    de la línea `medida desplazar` del de Apple.
 - **Abierto:**
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
@@ -313,6 +329,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | Fluidez (0.25): medir los atascos del hilo principal en los dos visores, no los tirones de la 0.15 | Lo aprobado (11:54) era medir los tirones del propio «igual que ya medimos los del visor de Apple»; esos tirones cuentan también las pausas entre gestos y no sirven para la puerta 2 (§9). Se le avisó antes de empezar y se hace la medida acordada en §9 («Medidas que faltan»), igual en los dos |
+| 10/12/2026 | Memoria cerrada tras la 0.24 | Lo que el visor usa, como mucho 314 MB de 500; lo apartado que queda es memoria de trabajo de PDFium (§9, «Resultado de la 0.24»), y quitarlo pide dibujar por bandas o fabricar PDFium con otro asignador. La meta se mira en la sesión de la puerta 2. Usuario (11:54): «Sí. Vamos con ello» |
 | 10/12/2026 | Imágenes de página con `mmap`/`munmap`, fuera de malloc (0.24) | Prueba de la 0.23.1: el mismo gesto (vaciar una pestaña) devolvió la memoria en el acto una vez (660 → 212 MB) y la dejó apartada otra (336 MB «fuera de malloc», huella 516); `malloc_zone_pressure_relief` devuelve 0 siempre. Con `munmap` vuelve siempre en el acto; precio, estrenar memoria en cada imagen. El resto de la app sigue con malloc (muchas reservas pequeñas, donde reutilizar compensa). Aprobado por el usuario (11:31, «Vamos con ello») |
 | 10/12/2026 | R3 (0.22) con 5 s de espera en las versiones de prueba; 120 s en F5 | Usuario (01:02): «Reduzcamos el tiempo para soltar memoria a 5 segundos en las versiones de prueba, ¿comprendes? luego lo aumentamos». Avisado: con 5 s la vuelta a una pestaña parecerá peor de lo que será, y la prueba de fluidez de la puerta 2 va con 120 s |
 | 9/12/2026 | Una reserva de memoria por página (0.21) y meta de memoria por la memoria en uso y la huella al minuto de parar | Diagnóstico de la 0.20: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB. Se le explicaron al usuario las alternativas (dejarlo; reutilizar las hojas; dibujar menos al bajar muy deprisa). Aprobado («Bien. Probemos el resultado», 20:16) |
@@ -331,7 +349,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/Pruebas.swift` | Ejecutable de pruebas (`@main PruebasVisor`, `ResultadoPruebas`); contrato de salida en §8 | 0.14 |
 | `app/mac/Pruebas/PruebasCoordenadas.swift` | Pruebas de `GeometriaPagina` contra PDFium y de ida y vuelta | 0.14 |
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
-| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
+| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
 | `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; sin PDFium | 0.18 |
@@ -351,8 +369,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; sin AppKit ni PDFium | 0.19 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
-| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo) | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria` | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado) | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`) | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado) | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
@@ -361,7 +379,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 10 casos, 6 de PDFium con un paquete falso | 0.14 |
-| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0). Desde la 0.23, el menú Pruebas (fingir los avisos de memoria; de prueba, en F5 fuera) | 0.8 |
+| `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0). Desde la 0.23, el menú Pruebas (fingir los avisos de memoria; de prueba, en F5 fuera); desde la 0.25, los atascos en `medida desplazar` (`vigia`) | 0.8 |
 | `app/mac/Info.plist` | Desde la 0.16, `LSMinimumSystemVersion` 13.0 y `TCEEPDFium` (`__PDFIUM__`: versión, o «no: motivo») | 0.2 |
 | `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida`. Apartado como `medir-visor.apagado` (no se puede borrar); para medir otra vez, se le quita `.apagado` | 0.15 |
 | `app/ui/js/mesa.js` | La página de la Mesa: el otro lado del contrato | 0.8 |
@@ -634,6 +652,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1337 desde la 0.25: 2 más en `PruebasMedidas.swift` (`VigiaAtascos.vuelta`: 26 y 34 ms de retraso son atascos, 16
+  no; y su resumen) y 2 en `probarAyudasMesaLectura` (`lineaRacha`, con y sin pellizco). Sin PDFium, T = 1005.
 - T = 1333 desde la 0.24: 4 más en `probarImagenSinCopia` (con una imagen de 64 MB de `MemoriaPagina`, la huella sube al
   menos 48 MB y malloc en uso menos de 8, y al soltarla la huella baja al menos 48 en el acto, hasta tres intentos; 12
   imágenes de 16 MB hechas y soltadas: la huella, menos de 32 MB por encima) y 1 en `PruebasMedidas.swift` (la cuenta de
@@ -677,7 +697,8 @@ se medirá igual para comparar.
 | --- | --- | --- | --- |
 | `medida abrir doc=N páginas=P X MB: …` | Siempre, al abrir | `cargar` (`PDFDocument(url:)`, en segundo plano); `preparar` (lo que hace la Mesa con todas las páginas: marcas, texto, enlaces, avisos de PDFKit); `mostrar` (`mostrar(n)` en el hilo principal); `primera vista` (desde que se pidió abrir hasta la vuelta siguiente del bucle principal, después de la primera pasada de dibujo); memoria (phys_footprint) | `Medidas.ahora()` = `systemUptime` en ms |
 | `medida primer dibujo doc=N: T ms …` | Con modo de medida | Desde que se pidió abrir hasta que termina el primer dibujo de PDFKit a escala ≥ 0,5 | `PaginaMedida.draw(with:to:)` |
-| `medida desplazar doc=N: …` | Siempre | Racha de desplazamiento o zoom (cambios de la parte visible; se cierra tras 600 ms sin cambios): duración, cambios, peor hueco entre dos cambios, tirones (> 50 ms), páginas; con modo de medida, los dibujos de PDFKit hechos desde la línea anterior | `NSView.boundsDidChangeNotification` del `NSClipView` |
+| `medida desplazar doc=N: …` | Siempre | Racha de desplazamiento o zoom (cambios de la parte visible; se cierra tras 600 ms sin cambios): duración, cambios, peor hueco entre dos cambios, tirones (> 50 ms), páginas; desde la 0.25, `atascos (> 16.7 ms): A, parado P ms, peor retraso R ms` (`VigiaAtascos`); con modo de medida, los dibujos de PDFKit hechos desde la línea anterior | `NSView.boundsDidChangeNotification` del `NSClipView` |
+| `medida desplazar doc=N (visor propio): …` | Siempre (0.25) | Lo mismo en el visor propio (misma regla de rachas y atascos), más `pintar el lienzo` (cada `LienzoLectura.draw`, en el hilo principal: n, p50, p95, peor), `zoom` del último cambio y `con pellizco` si lo hubo | `MesaLectura.movido` (el mismo aviso del `NSClipView`) |
 | `medida seleccionar doc=N: …` | Siempre, por arrastre | `visor`: del evento de arrastre (en el monitor local, antes que PDFKit) al `PDFViewSelectionChanged` que provoca; `espera del evento`: desde `NSEvent.timestamp` hasta el monitor | Monitor de eventos de `MesaMac` |
 | `medida cerrar doc=N: memoria …` | Siempre, un segundo después de cerrar | Memoria que queda; con modo de medida, los dibujos (escala ≥ 0,5) y las miniaturas desde la línea anterior | `asyncAfter` de 1 s |
 
@@ -722,7 +743,8 @@ para contar rachas, páginas y dibujos, no atascos.
 
 **Medidas que faltan para la puerta 2**, iguales para los dos motores (se hacen en F2, con el protocolo común):
 - Atascos del hilo principal: un temporizador cada 8 ms en el bucle principal mientras dura la racha; cuenta los retrasos
-  de más de un fotograma (16,7 ms; la pantalla del Air va a 60 Hz) y el peor.
+  de más de un fotograma (16,7 ms; la pantalla del Air va a 60 Hz) y el peor. Hecho en la 0.25 (`VigiaAtascos`), en los dos
+  visores.
 - Tiempo en blanco: lo que una parte visible de una página tarda en estar dibujada a la escala de la vista. En el visor
   propio se apunta al acabar cada mosaico. En el de Apple no hay de dónde sacarlo; la alternativa común es contar
   fotogramas con página en blanco en un vídeo de pantalla con el mismo protocolo [Probable].
@@ -1337,6 +1359,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac (11:39): 1333/1333; probada 11:40–11:45: las páginas devuelven su memoria en el acto; queda un apartado de ~180 MB que es memoria de trabajo de PDFium (§9) |
 | 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:08): 1328/1328; probada 11:09–11:11: funciona (usuario); lo soltado, unas veces vuelve en el acto y otras no (§9) |
 | 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |

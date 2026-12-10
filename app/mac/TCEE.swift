@@ -79,6 +79,8 @@
 // 0.23.1: cada pestaña del visor de prueba guarda también su posición a lo ancho. Este fichero solo cambia en este comentario.
 // 0.24: el visor de prueba pide la memoria de cada página directamente al sistema y se la devuelve en el acto al soltarla
 // (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.25: los atascos del hilo principal al desplazarse (VigiaAtascos, VISOR.md §9), en los dos visores: aquí, en la línea
+// «medida desplazar» del de Apple (MesaMac); de prueba, en F5 fuera.
 import Cocoa
 import Security
 import WebKit
@@ -2255,6 +2257,7 @@ final class MesaMac: NSObject {
     // Medidas del visor de Apple, el listón del visor propio (0.15, VISOR.md §9): rachas de desplazamiento, selección y, con
     // ~/.tcee/medir-visor, el tiempo de cada dibujo de PDFKit (PaginaMedida). Solo apuntan en el registro; no cambian nada.
     private var sesion: SesionDesplazamiento?
+    private let vigia = VigiaAtascos()     // 0.25: los atascos del hilo principal mientras dura la racha (VISOR.md §9)
     private var finSesion: DispatchWorkItem?
     private var medidaSeleccion: MedidaSeleccion?
     static let dibujos = AcumuladorDibujos()
@@ -2540,7 +2543,12 @@ final class MesaMac: NSObject {
         guard let n = activo, let d = docs[n] else { return }
         let t = Medidas.ahora()
         let pagina = vista.pdf.currentPage.map { d.index(for: $0) + 1 } ?? 0
-        if sesion == nil { sesion = SesionDesplazamiento(ms: t, pagina: pagina) } else { sesion?.anotar(ms: t, pagina: pagina) }
+        if sesion == nil {
+            sesion = SesionDesplazamiento(ms: t, pagina: pagina)
+            vigia.empezar(ahora: t)
+        } else {
+            sesion?.anotar(ms: t, pagina: pagina)
+        }
         finSesion?.cancel()
         let fin = DispatchWorkItem { [weak self] in self?.cerrarSesion(doc: n) }
         finSesion = fin
@@ -2548,10 +2556,11 @@ final class MesaMac: NSObject {
     }
 
     private func cerrarSesion(doc n: Int) {
+        vigia.parar()
         guard let s = sesion else { return }
         sesion = nil
         finSesion = nil
-        var linea = "medida desplazar doc=\(n): \(s.resumen)"
+        var linea = "medida desplazar doc=\(n): \(s.resumen); \(vigia.resumen)"
         if MesaMac.modoMedida() { linea += "; dibujos \(Medidas.resumen(MesaMac.dibujos.vaciar().vista))" }
         RegistroMesa.anotar(linea)
     }

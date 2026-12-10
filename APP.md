@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.24, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.25, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.24): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.25): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1478,3 +1478,10 @@ después.
   Probada por el usuario (10/12/2026, instalada a las 11:39, 1333 de 1333; prueba de 11:40 a 11:45, con los dos avisos
   fingidos): «Funciona como antes, nada blanco»; no nota que tarden más. Las páginas devuelven su memoria en el acto; lo que
   aún queda apartado (~180 MB) es memoria de trabajo de PDFium (`VISOR.md` §9, «Resultado de la 0.24»).
+  **0.25 (10/12/2026, de prueba)**: mientras se desplaza, en los dos visores (el de prueba y el de Apple), un reloj
+  comprueba 125 veces por segundo si la app responde a tiempo y apunta en el registro cada vez que se queda parada más de un
+  fotograma: la medida de fluidez para la prueba final de esta fase. No cambia nada de lo que se ve. **Por comprobar
+  (0.25)**: que la tarea dice «Pruebas del visor: 1337 de 1337 aciertan (…)»; después, con el visor de prueba y el libro de
+  De Grauwe a su tamaño normal: 1) bajar deprisa con el trackpad unas cien páginas; 2) un minuto leyendo despacio, bajando
+  poco a poco; 3) ampliar con el pellizco y moverse un poco; 4) si se quiere, en Ajustes › Mesa, el visor de Apple, y repetir
+  el paso 1. Decir a Claude la hora. Un fallo sería que algo se viera distinto, se atascara o se cerrara.

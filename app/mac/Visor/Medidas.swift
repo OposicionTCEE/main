@@ -131,6 +131,62 @@ struct SesionDesplazamiento {
     }
 }
 
+/// Atascos del hilo principal (0.25; VISOR.md §9, «Medidas que faltan para la puerta 2»): mientras dura una racha de
+/// desplazamiento, un temporizador cada 8 ms en el bucle principal, también mientras se arrastra (modos comunes). Si una
+/// vuelta llega más de un fotograma tarde (16,7 ms: la pantalla va a 60 Hz), el hilo principal estuvo parado: un atasco. Los
+/// «tirones» de `SesionDesplazamiento` no sirven para esto: cuentan también las pausas entre dos gestos. Igual para los dos
+/// visores. Solo en el hilo principal. De prueba: se quita en F5.
+final class VigiaAtascos {
+    static let periodo: Double = 8                  // ms entre vueltas
+    static let umbral: Double = 1000.0 / 60         // ms de retraso: un fotograma
+    private var reloj: Timer?
+    private var ultimo: Double = 0
+    private(set) var atascos = 0
+    private(set) var peor: Double = 0               // el mayor retraso, en ms
+    private(set) var parado: Double = 0             // la suma de los retrasos de los atascos, en ms
+
+    /// Empieza a vigilar desde `ahora` (ms de Medidas.ahora()), con las cuentas a cero; si ya vigilaba, sigue como estaba.
+    func empezar(ahora: Double) {
+        guard reloj == nil else { return }
+        reiniciar(ahora: ahora)
+        let r = Timer(timeInterval: VigiaAtascos.periodo / 1000, repeats: true) { [weak self] _ in
+            self?.vuelta(ahora: Medidas.ahora())
+        }
+        r.tolerance = 0
+        RunLoop.main.add(r, forMode: .common)
+        reloj = r
+    }
+
+    /// Deja de vigilar; las cuentas se quedan hasta el próximo `empezar`.
+    func parar() {
+        reloj?.invalidate()
+        reloj = nil
+    }
+
+    func reiniciar(ahora: Double) {
+        ultimo = ahora
+        atascos = 0
+        peor = 0
+        parado = 0
+    }
+
+    /// Una vuelta del temporizador en el instante `ahora` (ms)
+    func vuelta(ahora: Double) {
+        let retraso = ahora - ultimo - VigiaAtascos.periodo
+        if retraso > peor { peor = retraso }
+        if retraso > VigiaAtascos.umbral {
+            atascos += 1
+            parado += retraso
+        }
+        ultimo = ahora
+    }
+
+    /// «atascos (> 16.7 ms): 2, parado 60.0 ms, peor retraso 34.0 ms»
+    var resumen: String {
+        return "atascos (> 16.7 ms): \(atascos), parado \(Medidas.ms(parado)), peor retraso \(Medidas.ms(peor))"
+    }
+}
+
 /// Un arrastre para seleccionar texto: cuánto espera cada evento del ratón antes de llegar a la app y cuánto tarda el visor en
 /// poner al día la selección después de recibirlo.
 struct MedidaSeleccion {

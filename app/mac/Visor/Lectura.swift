@@ -72,12 +72,16 @@ final class LienzoLectura: NSView {
     var imagenDe: (Int) -> CGImage? = { _ in nil }
     /// Cada página pintada con imagen, para la línea «nitidez» (0.19.1; de prueba)
     var alMedir: (MedidaNitidez) -> Void = { _ in }
+    /// Lo que tardó cada pintado, en ms, para la línea «medida desplazar» (0.25; de prueba, en F5 fuera)
+    var alPintar: (Double) -> Void = { _ in }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
 
     override func draw(_ zona: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        let inicio = Medidas.ahora()
+        defer { alPintar(Medidas.ahora() - inicio) }
         let borde = NSColor(calibratedWhite: 0, alpha: 0.14)
         // Píxeles por punto del lienzo al pintar, con la transformación entera del contexto (0.19.2). AppKit guarda el zoom y
         // los píxeles de la pantalla en la base del contexto, que `ctm` no enseña: en la 0.19.1, con `ctm`, salía 1 y ninguna
@@ -221,6 +225,7 @@ final class VistaLectura: NSView {
         let nuevo = LienzoLectura(frame: .zero)
         nuevo.imagenDe = lienzo.imagenDe
         nuevo.alMedir = lienzo.alMedir
+        nuevo.alPintar = lienzo.alPintar
         lienzo = nuevo
         desplazamiento.documentView = nuevo
     }

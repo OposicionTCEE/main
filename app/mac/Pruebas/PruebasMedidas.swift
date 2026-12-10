@@ -34,6 +34,14 @@ func probarMedidas(_ r: inout ResultadoPruebas) {
     let linea = s.resumen
     r.comprobar(linea == "0.1 s, 5 cambios, peor hueco 68.0 ms, tirones (> 50 ms): 1, páginas 1→5", "racha: «\(linea)»")
 
+    // 0.25: los atascos del hilo principal: una vuelta que llega más de un fotograma (16,7 ms) tarde es un atasco; 16 ms, no
+    let v = VigiaAtascos()
+    v.reiniciar(ahora: 0)
+    for t in [8.0, 16, 50, 58, 100, 108, 132] { v.vuelta(ahora: t) }
+    r.comprobar(v.atascos == 2 && v.peor == 34 && v.parado == 60,
+                "atascos: \(v.atascos), peor retraso \(v.peor), parado \(v.parado)")
+    r.comprobar(v.resumen == "atascos (> 16.7 ms): 2, parado 60.0 ms, peor retraso 34.0 ms", "atascos: «\(v.resumen)»")
+
     // la medida de una selección
     var m = MedidaSeleccion()
     m.espera = [2, 4]

@@ -254,6 +254,22 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
     try? FileManager.default.createDirectory(at: raiz.appendingPathComponent("x"), withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: raiz) }
 
+    // 0.25: la línea de una racha del visor propio, como la del visor de Apple más el pintado, el zoom y el pellizco
+    var s = SesionDesplazamiento(ms: 1000, pagina: 3)
+    s.anotar(ms: 1016, pagina: 3)
+    s.anotar(ms: 1090, pagina: 4)
+    let atascos = "atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms"
+    let racha = MesaLectura.lineaRacha(doc: 2, s, atascos: atascos, pintado: [4, 2, 6], zoom: 1.25, pellizco: true)
+    r.comprobar(racha == "medida desplazar doc=2 (visor propio): 0.1 s, 3 cambios, peor hueco 74.0 ms, tirones (> 50 ms): 1, "
+                + "páginas 3→4; atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms; "
+                + "pintar el lienzo n=3, p50 4.0 ms, p95 5.8 ms, peor 6.0 ms; zoom 1.25; con pellizco",
+                "0.25: línea de una racha: «\(racha)»")
+    let sola = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
+                                      pintado: [], zoom: 1, pellizco: false)
+    r.comprobar(sola == "medida desplazar doc=1 (visor propio): 0.0 s, 1 cambios, peor hueco 0.0 ms, tirones (> 50 ms): 0, "
+                + "páginas 1→1; atascos (> 16.7 ms): 0, parado 0.0 ms, peor retraso 0.0 ms; pintar el lienzo n=0; zoom 1.00",
+                "0.25: línea de una racha de un solo cambio, sin pintar: «\(sola)»")
+
     let absoluta = MesaLectura.fichero(["ruta": "/tmp/algo/libro.pdf"], raiz: raiz)
     r.comprobar(absoluta?.path == "/tmp/algo/libro.pdf", "MesaLectura: ruta absoluta (\(absoluta?.path ?? "nil"))")
     r.comprobar(MesaLectura.fichero(["ruta": "libro.pdf"], raiz: raiz) == nil, "MesaLectura: una ruta relativa no vale")

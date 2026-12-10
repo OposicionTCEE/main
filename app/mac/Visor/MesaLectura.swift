@@ -20,6 +20,11 @@
 // Pellizco (0.19.3): mientras dura, las páginas que se ven se piden al zoom del momento cada `pausaPellizco` como mucho, sin
 // esperar a que se levanten los dedos (`pedirDuranteElPellizco`).
 //
+// Fluidez (0.25, de prueba: se quita en F5): cada racha de desplazamiento o de zoom deja una línea «medida desplazar doc=N
+// (visor propio)» con la misma regla que la del visor de Apple (0.15; `SesionDesplazamiento`), los atascos del hilo principal
+// mientras dura (`VigiaAtascos`, igual que en el de Apple), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo
+// pellizco, para comparar los dos visores en la puerta 2.
+//
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
 
@@ -128,12 +133,22 @@ final class MesaLectura: NSObject {
     private var peorLienzo: CGFloat = 0
     private var desvioHueco: CGFloat = 0
     private var ultimaMedida: MedidaNitidez?
+    // Fluidez (0.25, de prueba): la racha de desplazamiento o de zoom en marcha, de qué pestaña es, cuándo se cierra, lo que
+    // tardó cada pintado del lienzo mientras dura y si hubo pellizco
+    private var racha: SesionDesplazamiento?
+    private var rachaDoc = 0
+    private var finRacha: DispatchWorkItem?
+    private var pintadoEnRacha: [Double] = []
+    private var pellizcoEnRacha = false
+    private var zoomRacha: CGFloat = 1              // el del último cambio de la racha
+    private let vigia = VigiaAtascos()
 
     override init() {
         super.init()
         vista.isHidden = true
         vista.lienzo.imagenDe = { [weak self] p in self?.imagenPara(p) }
         vista.lienzo.alMedir = { [weak self] m in self?.medido(m) }
+        vista.lienzo.alPintar = { [weak self] ms in self?.pintado(ms) }
         vista.alMoverse = { [weak self] in self?.movido() }
         vista.alEmpezarZoom = { [weak self] in self?.pellizcando = true }
         vista.alAcabarZoom = { [weak self] in self?.zoomAcabado() }
@@ -556,6 +571,7 @@ final class MesaLectura: NSObject {
     private func movido() {
         guard let t = pestanaActual() else { return }
         let p = t.disposicion.actual(en: vista.zonaVisible)
+        anotarRacha(doc: t.n, pagina: p > 0 ? p : t.pagina)
         if p > 0, p != t.pagina {
             t.pagina = p
             avisar(["tipo": "pagina", "doc": t.n, "pagina": p, "paginas": t.paginas])
@@ -582,6 +598,56 @@ final class MesaLectura: NSObject {
         }
         pedidoPellizco = trabajo
         DispatchQueue.main.asyncAfter(deadline: .now() + MesaLectura.pausaPellizco, execute: trabajo)
+    }
+
+    /// Fluidez (0.25, de prueba): una racha de desplazamiento o de zoom, como la del visor de Apple
+    /// (`MesaMac.anotarDesplazamiento`); a los 600 ms sin cambios, su línea en el registro. Si cambia la pestaña, la racha de la
+    /// anterior se cierra antes.
+    private func anotarRacha(doc n: Int, pagina: Int) {
+        if racha != nil, rachaDoc != n { cerrarRacha() }
+        let ms = Medidas.ahora()
+        if racha == nil {
+            racha = SesionDesplazamiento(ms: ms, pagina: pagina)
+            rachaDoc = n
+            pintadoEnRacha = []
+            pellizcoEnRacha = false
+            vigia.empezar(ahora: ms)
+        } else {
+            racha?.anotar(ms: ms, pagina: pagina)
+        }
+        if pellizcando { pellizcoEnRacha = true }
+        zoomRacha = vista.zoom
+        finRacha?.cancel()
+        let fin = DispatchWorkItem { [weak self] in self?.cerrarRacha() }
+        finRacha = fin
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(SesionDesplazamiento.fin)), execute: fin)
+    }
+
+    private func cerrarRacha() {
+        finRacha?.cancel()
+        finRacha = nil
+        vigia.parar()
+        guard let s = racha else { return }
+        racha = nil
+        anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, zoom: zoomRacha,
+                                      pellizco: pellizcoEnRacha))
+        pintadoEnRacha = []
+    }
+
+    /// Cada pintado del lienzo (0.25, de prueba): si hay racha, cuenta para su línea
+    private func pintado(_ ms: Double) {
+        if racha != nil { pintadoEnRacha.append(ms) }
+    }
+
+    /// La línea de una racha del visor propio (0.25): la del visor de Apple (`SesionDesplazamiento.resumen` y los atascos,
+    /// `VigiaAtascos.resumen`), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo pellizco
+    static func lineaRacha(doc n: Int, _ s: SesionDesplazamiento, atascos: String, pintado: [Double], zoom: CGFloat,
+                           pellizco: Bool) -> String {
+        var linea = "medida desplazar doc=\(n) (visor propio): \(s.resumen); \(atascos)"
+        linea += "; pintar el lienzo \(Medidas.resumen(pintado))"
+        linea += String(format: "; zoom %.2f", Double(zoom))
+        if pellizco { linea += "; con pellizco" }
+        return linea
     }
 
     private func zoomAcabado() {
