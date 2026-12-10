@@ -6,6 +6,32 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.29, la búsqueda en el visor propio** (10/12/2026, sin probar aún en el Mac). Lo último de F2 (orden acordado a las
+  15:25). Propuesto (17:08) como la caja «Buscar en el documento» del de Apple, avisando de que en las páginas sin letras
+  (215–257 de De Grauwe) no se halla nada; aprobado (17:09): «Genial. Vamos».
+  - MesaLectura: `buscar(_:listo:)` (asíncrona: el puente contesta al acabar) recorre el documento en la cola del motor de
+    `paginasPorTanda` = 4 en 4 páginas (`seguirBuscando`, una tanda tras otra desde el hilo principal: las imágenes no
+    esperan detrás de toda la búsqueda) con `Busqueda` (sin mayúsculas ni tildes, palabras partidas unidas); tras cada
+    tanda, R2 como tras cada imagen. Al acabar (`acabarBusqueda`): lo hallado (`Encontrado`: página y recuadros ya en la
+    página vista, `GeometriaPagina.aVista`), el primero desde la página a la vista (`primerHallado`), `irAEncontrado` (si
+    su primer recuadro no se ve entero, a un tercio de lo alto; si se sale a lo ancho, en medio) y la línea `lectura buscar
+    doc=N: «texto» → H hallazgos en P páginas, en T ms (cargadas en PDFium A, con el texto guardado B; páginas sin letras
+    S…)`. Hasta `maximoHallados` = 10 000. `siguienteHallado` ({paso} ±1, con la vuelta: `pasoHallado`). Una búsqueda nueva,
+    cambiar de pestaña, cerrarla o reiniciar dejan la anterior (`dejarBusqueda`: contesta `{n: 0}`, que la página ya no
+    espera) y borran lo hallado, como en MesaMac.
+  - R7 hecha: `Pestana.plegados`, el texto plegado de cada página recorrida; con él, la búsqueda siguiente solo carga las
+    páginas en las que está lo buscado (`Busqueda.cuenta`), para sus recuadros. Se suelta al vaciar (R3) y al cerrar; la
+    línea `memoria` lleva `texto T KB`. R6 no hace falta (los recuadros se guardan al buscar): sin hacer.
+  - Lienzo: `hallazgosDe`; lo hallado se pinta encima de la página, multiplicando (como un rotulador: la letra se sigue
+    leyendo), amarillo y el actual en naranja.
+  - Busqueda.swift: `buscar(_:en:plegado:)` (con la consulta y el plegado ya hechos; `buscar(_:en:)` la usa) y `cuenta`.
+  - TCEE.swift: `mesaBuscar` con el visor de prueba contesta con `listo`; `mesaSiguiente` → `siguienteHallado`. mesa.js:
+    si tarda más de 300 ms, la cuenta dice «Buscando…»; espera hasta 120 s; Ajustes › Mesa cuenta la búsqueda entre lo que
+    hace el visor de prueba.
+  - Medido en la nube con el port de Python (`scripts/visor/busqueda.py`, `/tmp/medir029`): De Grauwe, 43 páginas sin
+    letras (215–257); «inflation», 364 hallazgos en 71 páginas; «monetary union», 527 en 128; «Mundell», 17 en 10.
+  - Pruebas: 5 más (2 en `probarBusqueda`: con la consulta y el plegado ya hechos da lo mismo, y la cuenta; 3 en
+    `probarBuscarLectura`: primer hallazgo, siguiente con la vuelta, páginas sin letras): T = 1362 (1028 sin PDFium).
 - **0.28.2, la miniatura pulsada a medias se enseña entera** (10/12/2026; instalada en el Mac a las 17:05, 1357 de 1357
   y el corpus 3190 de 3190, y probada a las 17:06–17:07: «Todo perfecto»; clics a las páginas 4, 74, 97, 96, 99 y 97). El caso que dejó la
   0.28.1 (la 213, pulsada a medias al pie del panel, se quedó medio fuera). Propuesto (17:02): al pulsar, si se ve entera,
@@ -456,6 +482,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | La búsqueda en el visor propio (0.29), por tandas en la cola del motor; R7 sí, R6 no | Lo último de F2. Usuario (17:09): «Genial. Vamos». Como la de MesaMac (contrato igual, `{n, i}`), pero sin parar el hilo principal (la de PDFKit, `findString`, sí lo para) y uniendo las palabras partidas. R6 no hace falta: los recuadros se guardan al buscar |
 | 10/12/2026 | Al pulsar una miniatura que se ve a medias, el panel se mueve lo justo para enseñarla entera (0.28.2) | El usuario, tras la 0.28.1 (17:01, con captura), preguntó si una miniatura pulsada que quedó medio fuera era el fallo que se le había descrito; se le explicó que es un hueco de la regla, no un fallo del código. Aprobado (17:03): «Genial. Implementalo» |
 | 10/12/2026 | La miniatura que se lee, en medio del panel; al pulsar una, el panel no se mueve (0.28.1) | Usuario tras la 0.28 (16:51, con vídeo): «sigue a la página sin que la miniatura que estamos viendo (la de contorno azul) quede en medio, lo que sería lo ideal». Avisado de que centrar al pulsar movería el panel bajo el ratón; propuesto no moverlo al pulsar. Aprobado (16:55): «Sí, así me parece perfecto» |
 | 10/12/2026 | Miniaturas en el visor propio (0.28); R1 deja la versión pequeña | Lo siguiente de F2 tras la 0.27 (orden acordado a las 15:25: pequeña, miniaturas, búsqueda). Usuario (16:21): «Perfecto. Vamos con ello». Como las del de Apple (150 × 196, una columna, la actual marcada y seguida, clic para ir) y con la versión pequeña de la 0.26 como imagen; para que la miniatura no desaparezca al llegar la buena, R1 ya no tira la pequeña (0,45 MB; sale por LRU) |
@@ -486,7 +513,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
 | `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
-| `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; sin PDFium | 0.18 |
+| `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; desde la 0.29, `buscar(_:en:plegado:)` y `cuenta` (para el texto guardado, R7); sin PDFium | 0.18 |
 | `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
 | `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
 | `app/mac/Pruebas/PruebasPDFium.swift` | Pruebas del motor: sin PDFium (tinta, imagen, medidas) y con él (el PDF de prueba, errores, 16 dibujos a la vez) | 0.16 |
@@ -505,8 +532,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Trozos.swift` | `Trozos`: la cuadrícula de trozos de una página a la escala de la pantalla (1024 px, desde arriba a la izquierda), su rectángulo y los que tocan una zona; sin AppKit ni PDFium | 0.27 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
-| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel) | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`) | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel); desde la 0.29, `hallazgosDe` (lo hallado, encima, multiplicando) | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`) | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado) | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
@@ -645,11 +672,13 @@ Las posiciones van de dos formas:
 
 **Desde la 0.19**, `mesaReiniciar` lleva `{motor: "apple" | "pdfium"}` (Ajustes › Mesa, guardado en la página como
 `tcee.mesaMotor`) y contesta además `{motor}` (el que usa: `apple` si la app se fabricó sin PDFium, con `aviso`). Con
-`pdfium`, el puente manda a `MesaLectura`: `mesaAbrir` (`marcas` vacía), `mesaMostrar`, `mesaCerrar`, `mesaMarco` (sin el
-lado: no hay miniaturas), `mesaIr` (va a la página; la zona se ignora y no contesta `escala` ni `pantalla`), `mesaDesplazar`,
-`mesaZoom` y el aviso `pagina` (y `soltar`). `mesaBuscar` con texto, `mesaMarcar`, `mesaQuitarMarca`, `mesaOcultarMarca`,
-`mesaRecortar` y `mesaGuardar` contestan `{ok: false, codigo: "motor", error}`; `mesaBuscar` vacío, `mesaSiguiente`,
-`mesaCopiar` (`n: 0`), `mesaMenu`, `mesaHerramienta` y `mesaSeleccion` contestan `ok` sin hacer nada. `mesaElegir` y
+`pdfium`, el puente manda a `MesaLectura`: `mesaAbrir` (`marcas` vacía), `mesaMostrar`, `mesaCerrar`, `mesaMarco` (desde la
+0.28, también con el lado: las miniaturas), `mesaIr` (va a la página; la zona se ignora y no contesta `escala` ni
+`pantalla`), `mesaDesplazar`, `mesaZoom`, desde la 0.29 `mesaBuscar` (contesta al acabar de recorrer el documento, que en un
+libro largo es uno o dos segundos: la página espera hasta 120 s y dice «Buscando…») y `mesaSiguiente`, y el aviso `pagina` (y
+`soltar`). `mesaMarcar`, `mesaQuitarMarca`, `mesaOcultarMarca`, `mesaRecortar` y `mesaGuardar` contestan `{ok: false,
+codigo: "motor", error}`; `mesaCopiar` (`n: 0`), `mesaMenu`, `mesaHerramienta` y `mesaSeleccion` contestan `ok` sin hacer
+nada. `mesaElegir` y
 `mesaPortapapeles` no dependen del visor. Siguen siendo 21 órdenes y 10 avisos.
 
 | Aviso | Datos |
@@ -788,6 +817,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1362 desde la 0.29: 2 más en `probarBusqueda` (con la consulta y el plegado ya hechos, lo mismo que `buscar`; la
+  cuenta, sin solaparse) y 3 en `probarBuscarLectura` (`primerHallado`, `pasoHallado`, `sinLetras`). Sin PDFium, T = 1028.
 - T = 1357 desde la 0.28.2: 2 más en `probarMiniaturas` (`origenParaVerEntera`: la celda de 1000 a 1227, entera en lo
   visible desde 900, no se mueve; a medias al pie, desde 500, pasa a 631; cortada arriba, a 996; si no cabe, 996; al
   final del lienzo, 4400). Sin PDFium, T = 1023.
@@ -976,8 +1007,8 @@ Términos:
 | R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s (desde la 0.22, hecho; en las versiones de prueba, 5 s, pedido por el usuario: §1). Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N (I imágenes fuera del cupo; foto de P páginas, K KB)` / `volver pestaña doc=N (T ms hasta la página nítida)`; además, `lectura volver doc=N: reabierta en T ms[; el fichero cambió…]` |
 | R4 Avisos | (Desde la 0.23, hecho; el menú Pruebas los finge.) `DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])`. `.warning`: soltar del cupo todo lo no protegido, R2 en todos los documentos (mismas condiciones) y `malloc_zone_pressure_relief(nil, 0)`. `.critical`: además, R3 inmediato en las pestañas que no están a la vista, y soltar letras (R6) y textos (R7) salvo los de la pestaña a la vista | `aviso` / `aviso grave`, con la huella antes y después |
 | R5 Páginas abiertas | Entre trabajos solo quedan abiertas (`FPDF_PAGE`, y su `FPDF_TEXTPAGE` si hace falta) las páginas visibles de la pestaña a la vista, guardadas en su `DocumentoPDFium` y usadas solo en la cola, como hace Chrome. Las demás se cargan y se cierran dentro de cada trabajo. Antes de reciclar, vaciar o cerrar, se cierran todas | `pdfium D docs (páginas abiertas …)` |
-| R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar | `letras L págs.` |
-| R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar | `texto T KB` |
+| R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar. (0.29: la búsqueda no las necesita, guarda los recuadros al buscar; sin hacer hasta F3) | `letras L págs.` |
+| R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar. (Hecha en la 0.29: el texto plegado, `Pestana.plegados`; recorre de 4 en 4 páginas y R2 entre tandas) | `texto T KB` |
 | R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió; desde la 0.20, dos más con todo quieto: `periodica, quieto`). Huella = `phys_footprint` (como `Medidas`). Desde la 0.20, tras cada una, `memoria desglose: huella H MB = anónima A (malloc en uso U, malloc retenida R, fuera de malloc F) + resto S (gráficos y cachés); cupo C; imágenes llegadas desde la línea anterior N, en camino E; alivio encontrado|no encontrado`. Desde la 0.24, `anónima A (en uso E = malloc M + páginas P; malloc retenida R; fuera de malloc F)`: las imágenes de página (P, las vivas) ya no están en malloc, y F no las cuenta. Solo para probar: se quita en F5 (§1) | — |
 
 **R3 tal como está hecho (0.22)**:
@@ -1652,6 +1683,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac: pendiente |
 | 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |
 | 10/12/2026 | 0.28.1 | La miniatura que se lee, en medio del panel: `VistaMiniaturas.centrar` y `origenCentrado` (sustituyen a `asegurarVisible`); `irDesdeMiniatura` en MesaLectura (al pulsar una, el panel no se mueve). Pruebas: 2 más (T = 1355) | Nube: sintaxis (tree-sitter). Mac (16:59): 1355/1355; probada 16:59–17:01: funciona y se ve natural; al pulsar una miniatura que se ve a medias, queda a medias |
 | 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac (16:46): 1353/1353; probada 16:47–16:51: el panel sigue a la página y los clics van; la marcada no queda en medio (§9) |

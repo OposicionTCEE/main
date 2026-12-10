@@ -50,7 +50,7 @@ window.PantallaMesa = (() => {
   let leidos = false;       // preferencias y documentos de la última vez, ya leídos
   let abriendo = 0;         // documentos que se están abriendo (los de iCloud pueden tardar en bajar)
   let aviso = '';           // el texto de la línea de estado
-  const busca = { texto: '', n: 0, i: -1, reloj: null };
+  const busca = { texto: '', n: 0, i: -1, reloj: null, buscando: false };
   let ultimoMarco = '';
   let pendiente = 0;        // requestAnimationFrame del marco
   let pulsadaUltima = null; // el último clic en una marca (dónde se ve y el zoom: para escribir en un cuadro de texto desde su menú)
@@ -266,15 +266,21 @@ window.PantallaMesa = (() => {
 
   function limpiarBusqueda(conEnvoltura = true) {
     clearTimeout(busca.reloj);
-    busca.texto = ''; busca.n = 0; busca.i = -1;
+    busca.texto = ''; busca.n = 0; busca.i = -1; busca.buscando = false;
     if (conEnvoltura) pedir('mesaBuscar', { texto: '' });
   }
 
+  /** Busca en todo el documento. El visor de prueba (0.29) contesta al acabar de recorrerlo: si tarda, la cuenta dice
+   *  «Buscando…» (un libro largo, uno o dos segundos la primera vez) */
   async function buscar(texto) {
     busca.texto = texto;
     if (!texto.trim()) { limpiarBusqueda(); pintarBusqueda(); return; }
-    const r = await pedir('mesaBuscar', { texto });
-    if (!r || busca.texto !== texto) return;
+    const aviso = setTimeout(() => { if (busca.texto === texto) { busca.buscando = true; pintarBusqueda(); } }, 300);
+    const r = await pedir('mesaBuscar', { texto }, 120000);
+    clearTimeout(aviso);
+    if (busca.texto !== texto) return;
+    busca.buscando = false;
+    if (!r) { pintarBusqueda(); return; }
     busca.n = r.n || 0; busca.i = r.n ? r.i : -1;
     pintarBusqueda();
   }
@@ -1273,7 +1279,7 @@ window.PantallaMesa = (() => {
   function pintarBusqueda() {
     const c = raiz && raiz.querySelector('.mesa-cuenta');
     if (!c) return;
-    c.textContent = !busca.texto ? '' : busca.n ? `${busca.i + 1} de ${busca.n}` : 'Nada';
+    c.textContent = !busca.texto ? '' : busca.buscando ? 'Buscando…' : busca.n ? `${busca.i + 1} de ${busca.n}` : 'Nada';
     for (const b of raiz.querySelectorAll('[data-buscar]')) b.disabled = !busca.n;
   }
 
@@ -1552,7 +1558,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas e ir a una página); para buscar, seleccionar o marcar, el de Apple.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página); para seleccionar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
     ], nota);
     cont.addEventListener('click', (ev) => {

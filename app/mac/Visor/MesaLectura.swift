@@ -1,7 +1,7 @@
 // La Mesa con el visor propio (0.19, F2, primera parte): lo que el puente le pide a la Mesa cuando en Ajustes › Mesa se elige
 // el visor de prueba con PDFium (mesaReiniciar {motor: "pdfium"}). Cumple las órdenes y los avisos de lectura del contrato del
-// puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom y el aviso «pagina»); las demás contestan que en el
-// visor de prueba aún no están (búsqueda, más adelante en F2; seleccionar y marcar, F3 y F4).
+// puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom, buscar —desde la 0.29— y el aviso «pagina»); las
+// demás contestan que en el visor de prueba aún no están (seleccionar y marcar, F3 y F4).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
@@ -31,6 +31,13 @@
 // página (la de la 0.26), del mismo cupo y por la misma cola, tras los trozos y antes de las buenas de alrededor; las que se
 // ven en el panel, protegidas (R1). Desde la 0.28, R1 ya no tira la versión pequeña cuando llega la buena (es también la
 // miniatura): sale del cupo cuando le toca, la que menos se ha usado; y una pequeña que llega no quita nada.
+//
+// Búsqueda (0.29): como la de MesaMac (en todo el documento, sin mayúsculas ni tildes, lo hallado resaltado y el primero
+// desde la página a la vista), con Busqueda.swift, que además une las palabras partidas a final de renglón. Recorre el
+// documento en la cola del motor de `paginasPorTanda` en `paginasPorTanda` páginas, para que las imágenes no esperen detrás,
+// y contesta a la página al acabar. R7: guarda el texto plegado de cada página recorrida (`Pestana.plegados`); con él, la
+// búsqueda siguiente no carga las páginas en las que no está lo buscado. Se suelta al vaciar (R3) o cerrar la pestaña. R6
+// (las letras de las 10 últimas páginas) no hace falta: los recuadros de lo hallado se guardan al buscar.
 //
 // Página pequeña primero (0.26): mientras no hay ninguna imagen de una página, se pide antes una versión pequeña
 // (`ladoPequeno` píxeles en su lado mayor: ~0,5 MB, como las miniaturas), que se enseña estirada hasta que llega la buena:
@@ -81,6 +88,42 @@ final class MesaLectura: NSObject {
     /// 10/12/2026); en F5, VaciadoPestanas.esperaProduccion (120 s)
     static let esperaVaciar: TimeInterval = VaciadoPestanas.esperaPrueba
     let cupo = CupoImagenes<CGImage>(limite: MesaLectura.limiteCupo)
+    /// 0.29: páginas que se recorren en cada trabajo de la búsqueda en la cola del motor, y hasta cuántos hallazgos
+    static let paginasPorTanda = 4
+    static let maximoHallados = 10_000
+
+    /// 0.29: un sitio donde está lo buscado: su página y sus recuadros en la página vista (puntos desde la esquina de arriba a
+    /// la izquierda: GeometriaPagina.aVista)
+    fileprivate struct Encontrado {
+        let pagina: Int
+        let cajas: [CGRect]
+    }
+
+    /// 0.29: la búsqueda que está recorriendo el documento; contesta a la página con `listo` al acabar (o al dejarla)
+    fileprivate final class BusquedaEnCurso {
+        let doc: Int
+        let generacionPestana: Int
+        let consulta: [Unicode.Scalar]
+        let texto: String
+        let listo: ([String: Any]) -> Void
+        let inicio: Double
+        var siguiente = 1
+        var encontrados: [Encontrado] = []
+        var desdeTexto = 0          // páginas resueltas con el texto guardado (R7), sin cargarlas en PDFium
+        var desdePDFium = 0         // páginas cargadas en PDFium
+        var sinLetras = 0           // páginas sin ninguna letra (escaneadas sin texto reconocido)
+        var fallos = 0
+
+        init(doc: Int, generacionPestana: Int, consulta: [Unicode.Scalar], texto: String,
+             listo: @escaping ([String: Any]) -> Void, inicio: Double) {
+            self.doc = doc
+            self.generacionPestana = generacionPestana
+            self.consulta = consulta
+            self.texto = texto
+            self.listo = listo
+            self.inicio = inicio
+        }
+    }
 
     /// Un documento abierto en una pestaña
     private final class Pestana {
@@ -99,6 +142,9 @@ final class MesaLectura: NSObject {
         var fotos: [Int: CGImage] = [:]     // página → copia pequeña de lo que se veía al dejar de estar a la vista
         var reabriendo = false
         var volviendoDesde: Double?         // ms (Medidas.ahora) desde que volvió vaciada, hasta que se ve nítida
+        // 0.29, R7: el texto plegado (Busqueda.plegado) de cada página ya recorrida al buscar
+        var plegados: [Int: [Unicode.Scalar]] = [:]
+        var bytesPlegados: Int { plegados.values.reduce(0) { $0 + $1.count * 4 } }
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -123,6 +169,12 @@ final class MesaLectura: NSObject {
     // 0.27: hacia dónde se va (1, bajando; −1, subiendo; 0, aún no se sabe) y el borde de arriba de lo que se veía
     private var direccion = 0
     private var miniaturasSeVen = false             // 0.28: para apuntar en el registro cuando cambia
+    // 0.29: la búsqueda, de la pestaña a la vista (como en MesaMac, se borra al cambiar de pestaña): cada hallazgo con su
+    // página y sus recuadros en la página vista, los de cada página, el actual y la que está recorriendo el documento
+    private var encontrados: [Encontrado] = []
+    private var porPagina: [Int: [Int]] = [:]
+    private var encontradoActual = -1
+    private var busqueda: BusquedaEnCurso?
     private var irDesdeMiniatura = false            // 0.28.1: mientras se va a la página de una miniatura pulsada
     private var ultimaArriba: CGFloat?
     // R3 (0.22): la pestaña a la vista (la activa, con la Mesa en pantalla y un documento), las cuentas y la próxima hora
@@ -181,6 +233,7 @@ final class MesaLectura: NSObject {
         vista.lienzo.alPintar = { [weak self] ms in self?.pintado(ms) }
         vista.lienzo.alPintarEnBlanco = { [weak self] in self?.pintadoEnBlanco() }
         vista.lienzo.trozosDe = { [weak self] p in self?.trozosPara(p) }
+        vista.lienzo.hallazgosDe = { [weak self] p in self?.marcasBusqueda(p) ?? [] }
         vista.alMoverse = { [weak self] in self?.movido() }
         vista.alEmpezarZoom = { [weak self] in self?.pellizcando = true }
         vista.alAcabarZoom = { [weak self] in self?.zoomAcabado() }
@@ -227,6 +280,7 @@ final class MesaLectura: NSObject {
 
     /// La página se ha vuelto a cargar (⌘R) o se cambia de motor: fuera los documentos y la vista, oculta
     func reiniciar() -> [String: Any] {
+        dejarBusqueda()         // 0.29
         let todas = Array(pestanas.values)
         pestanas = [:]
         actual = nil
@@ -388,6 +442,7 @@ final class MesaLectura: NSObject {
             return ["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."]
         }
         guardarPosicion()
+        dejarBusqueda()         // 0.29: como MesaMac, lo hallado no pasa a otra pestaña (la página también lo borra)
         if let a = actual, a != n {
             // R3: la que deja de verse hace su foto antes de que la vista cambie de documento
             if aLaVista == a {
@@ -441,6 +496,8 @@ final class MesaLectura: NSObject {
     /// Cierra un documento: fuera sus imágenes del cupo y su documento de PDFium
     func cerrar(_ n: Int) -> [String: Any] {
         guard let t = pestanas.removeValue(forKey: n) else { return ["ok": true] }
+        if actual == n || busqueda?.doc == n { dejarBusqueda() }     // 0.29
+        t.plegados = [:]
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
         if aLaVista == n { aLaVista = nil }
@@ -511,11 +568,36 @@ final class MesaLectura: NSObject {
         return ["ok": true]
     }
 
-    /// Buscar aún no está en el visor de prueba: con texto, la página lo dice; sin texto (al cerrar la búsqueda), no hay nada
-    /// que limpiar
-    func buscar(_ c: [String: Any]) -> [String: Any] {
-        let texto = c["texto"] as? String ?? ""
-        return texto.isEmpty ? sinHallazgos() : noDisponible("La búsqueda")
+    /// 0.29: busca en todo el documento a la vista ({texto}), resalta lo hallado y va al primero desde la página a la vista,
+    /// como MesaMac.buscar; contesta {n, i} al acabar de recorrerlo (en la cola del motor, por tandas). Una búsqueda nueva o
+    /// cambiar de pestaña deja la anterior, que contesta que no halló nada (la página ya no la espera). Con el texto vacío,
+    /// borra lo hallado.
+    func buscar(_ c: [String: Any], listo: @escaping ([String: Any]) -> Void) {
+        dejarBusqueda()
+        let texto = (c["texto"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let q = Busqueda.consulta(texto)
+        guard !q.isEmpty else {
+            listo(sinHallazgos())
+            return
+        }
+        guard let t = pestanaActual() else {
+            listo(MesaLectura.sinDocumento())
+            return
+        }
+        let b = BusquedaEnCurso(doc: t.n, generacionPestana: t.generacion, consulta: q, texto: texto, listo: listo,
+                                inicio: Medidas.ahora())
+        busqueda = b
+        seguirBuscando(b)
+    }
+
+    /// 0.29: el hallazgo siguiente o el anterior ({paso}: 1 o −1; tras el último, el primero), como MesaMac.siguienteHallado
+    func siguienteHallado(_ c: [String: Any]) -> [String: Any] {
+        guard !encontrados.isEmpty else { return sinHallazgos() }
+        let paso = (c["paso"] as? NSNumber)?.intValue ?? 1
+        encontradoActual = MesaLectura.pasoHallado(encontradoActual, paso, de: encontrados.count)
+        irAEncontrado()
+        vista.lienzo.needsDisplay = true
+        return ["ok": true, "n": encontrados.count, "i": encontradoActual]
     }
 
     /// Ningún hallazgo (como MesaMac sin búsqueda)
@@ -527,6 +609,162 @@ final class MesaLectura: NSObject {
     func noDisponible(_ que: String) -> [String: Any] {
         return ["ok": false, "codigo": "motor",
                 "error": "\(que) aún no está en el visor de prueba (PDFium). Para usarlo, vuelve al visor de Apple en Ajustes › Mesa."]
+    }
+
+    // MARK: - Buscar (0.29, R7)
+
+    /// Deja la búsqueda que está recorriendo el documento (contesta que no halló nada: la página ya no la espera) y borra lo
+    /// hallado
+    private func dejarBusqueda() {
+        if let b = busqueda {
+            busqueda = nil
+            b.listo(sinHallazgos())
+        }
+        if !encontrados.isEmpty || encontradoActual >= 0 {
+            encontrados = []
+            porPagina = [:]
+            encontradoActual = -1
+            vista.lienzo.needsDisplay = true
+        }
+    }
+
+    /// La tanda siguiente de páginas, en la cola del motor: de las que tienen su texto guardado (R7) solo se cargan las que
+    /// tienen lo buscado (para sus recuadros); de las demás se guarda el texto. Tras la tanda, R2 como tras cada imagen.
+    private func seguirBuscando(_ b: BusquedaEnCurso) {
+        guard busqueda === b else { return }
+        guard let t = pestanas[b.doc], t.generacion == b.generacionPestana, let d = t.documento else {
+            // la pestaña se cerró, se vació o se reabrió mientras se buscaba: se deja
+            busqueda = nil
+            b.listo(sinHallazgos())
+            return
+        }
+        let desde = b.siguiente
+        let hasta = min(t.paginas, desde + MesaLectura.paginasPorTanda - 1)
+        guard desde <= hasta, b.encontrados.count < MesaLectura.maximoHallados else {
+            acabarBusqueda(b, t)
+            return
+        }
+        var conocidos: [Int: [Unicode.Scalar]] = [:]
+        for k in desde...hasta {
+            if let pl = t.plegados[k] { conocidos[k] = pl }
+        }
+        let q = b.consulta
+        let umbral = MesaLectura.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            var nuevos: [Int: [Unicode.Scalar]] = [:]
+            var hallados: [Encontrado] = []
+            var desdeTexto = 0
+            var desdePDFium = 0
+            var sinLetras = 0
+            var fallos = 0
+            for k in desde...hasta {
+                if let pl = conocidos[k] {
+                    desdeTexto += 1
+                    if MesaLectura.sinLetras(pl) { sinLetras += 1 }
+                    if Busqueda.cuenta(q, en: pl) == 0 { continue }
+                }
+                switch d.texto(pagina: k) {
+                case .failure:
+                    fallos += 1
+                case .success(let tp):
+                    desdePDFium += 1
+                    let pl = Busqueda.plegado(tp.letras)
+                    if conocidos[k] == nil {
+                        nuevos[k] = pl.escalares
+                        if MesaLectura.sinLetras(pl.escalares) { sinLetras += 1 }
+                    }
+                    for h in Busqueda.buscar(q, en: tp, plegado: pl) {
+                        hallados.append(Encontrado(pagina: k, cajas: h.cajas.map { tp.geometria.aVista($0) }))
+                    }
+                }
+            }
+            var antes: Double? = nil
+            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
+            let reciclado = d.reciclarSiToca(umbral: umbral)
+            var despues: Double? = nil
+            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let r = reciclado { self.anotarReciclado(b.doc, r, antes, despues) }
+                // R7: el texto se guarda aunque la búsqueda ya no siga, si el documento es el mismo y sigue abierto
+                if let t = self.pestanas[b.doc], t.generacion == b.generacionPestana, t.documento != nil {
+                    for (k, pl) in nuevos { t.plegados[k] = pl }
+                }
+                guard self.busqueda === b else { return }
+                let caben = max(0, MesaLectura.maximoHallados - b.encontrados.count)
+                b.encontrados.append(contentsOf: hallados.prefix(caben))
+                b.desdeTexto += desdeTexto
+                b.desdePDFium += desdePDFium
+                b.sinLetras += sinLetras
+                b.fallos += fallos
+                b.siguiente = hasta + 1
+                self.seguirBuscando(b)
+            }
+        }
+    }
+
+    /// Recorrido el documento: lo hallado a la vista, el primero desde la página a la vista, el registro y la respuesta
+    private func acabarBusqueda(_ b: BusquedaEnCurso, _ t: Pestana) {
+        busqueda = nil
+        encontrados = b.encontrados
+        porPagina = [:]
+        for (i, e) in encontrados.enumerated() { porPagina[e.pagina, default: []].append(i) }
+        encontradoActual = MesaLectura.primerHallado(encontrados.map { $0.pagina }, desde: t.pagina)
+        irAEncontrado()
+        vista.lienzo.needsDisplay = true
+        cambios = true
+        var linea = "lectura buscar doc=\(b.doc): «\(String(b.texto.prefix(40)))» → \(encontrados.count) hallazgos en"
+        linea += " \(porPagina.count) páginas, en \(Medidas.ms(Medidas.ahora() - b.inicio)) (cargadas en PDFium \(b.desdePDFium),"
+        linea += " con el texto guardado \(b.desdeTexto); páginas sin letras \(b.sinLetras)"
+        if b.fallos > 0 { linea += "; \(b.fallos) no se pudieron leer" }
+        if encontrados.count >= MesaLectura.maximoHallados { linea += "; parada en \(MesaLectura.maximoHallados)" }
+        anotar(linea + ")")
+        b.listo(["ok": true, "n": encontrados.count, "i": encontradoActual])
+    }
+
+    /// Lleva a la vista el hallazgo actual: si su primer recuadro ya se ve entero, no se mueve; si no, lo deja a un tercio
+    /// de lo alto de lo que se ve (y, si se sale a lo ancho, en medio a lo ancho)
+    private func irAEncontrado() {
+        guard let t = pestanaActual(), encontradoActual >= 0, encontradoActual < encontrados.count else { return }
+        let e = encontrados[encontradoActual]
+        let m = t.disposicion.marco(e.pagina)
+        guard m.width > 0 else { return }
+        var r = CGRect(x: m.minX, y: m.minY, width: 1, height: 1)
+        if let c = e.cajas.first { r = CGRect(x: m.minX + c.minX, y: m.minY + c.minY, width: c.width, height: c.height) }
+        let z = vista.zonaVisible
+        if z.contains(r) { return }
+        let centroX: CGFloat? = (r.minX < z.minX || r.maxX > z.maxX) ? r.midX : nil
+        vista.irA(y: r.midY - z.height / 3, centroX: centroX)
+    }
+
+    /// Lo hallado en una página, para el lienzo: cada recuadro y si es del hallazgo actual
+    private func marcasBusqueda(_ p: Int) -> [(CGRect, Bool)] {
+        guard let lista = porPagina[p] else { return [] }
+        var res: [(CGRect, Bool)] = []
+        for i in lista where i < encontrados.count {
+            for c in encontrados[i].cajas { res.append((c, i == encontradoActual)) }
+        }
+        return res
+    }
+
+    /// 0.29: si el texto plegado de una página no tiene ninguna letra (solo blancos, o nada): un escaneado sin texto
+    /// reconocido, donde no se puede hallar nada
+    static func sinLetras(_ escalares: [Unicode.Scalar]) -> Bool {
+        return !escalares.contains { $0 != " " }
+    }
+
+    /// 0.29: el primer hallazgo desde la página `desde` (o el primero de todos, si todos están antes); −1 si no hay ninguno.
+    /// `paginas`: la de cada hallazgo, en orden. Sin estado, para probarlo.
+    static func primerHallado(_ paginas: [Int], desde: Int) -> Int {
+        guard !paginas.isEmpty else { return -1 }
+        return paginas.firstIndex { $0 >= desde } ?? 0
+    }
+
+    /// 0.29: el hallazgo `paso` más allá de `i`, con la vuelta (tras el último, el primero; antes del primero, el último);
+    /// −1 si no hay ninguno
+    static func pasoHallado(_ i: Int, _ paso: Int, de n: Int) -> Int {
+        guard n > 0 else { return -1 }
+        return ((i + paso) % n + n) % n
     }
 
     // MARK: - Pintar (R1, R2, R5)
@@ -1090,6 +1328,7 @@ final class MesaLectura: NSObject {
         guard let t = pestanas[n], aLaVista != n, let d = t.documento else { return }
         t.documento = nil
         t.generacion += 1
+        t.plegados = [:]        // 0.29, R7
         if abiertasPedidas?.doc == n { abiertasPedidas = nil }
         if actual == n {
             deseadas.poner([])
@@ -1365,6 +1604,8 @@ final class MesaLectura: NSObject {
         let leidasTexto = cuentas.isEmpty ? "-" : cuentas.joined(separator: ", ")
         linea += "; pdfium \(numeros.count) docs (leídas \(leidasTexto)); páginas abiertas \(abiertas)"
         linea += "; vaciadas \(vaciadas)"
+        let kbTexto = pestanas.values.reduce(0) { $0 + $1.bytesPlegados } / 1024
+        if kbTexto > 0 { linea += "; texto \(kbTexto) KB" }     // 0.29, R7
         anotar(linea)
         escribirDesglose()
     }

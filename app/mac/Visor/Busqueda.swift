@@ -7,7 +7,8 @@
 // (FPDFText_FindStart) distingue las tildes y no une las palabras partidas (VISOR.md §11).
 //
 // No usa PDFium: se prueba sin él. scripts/visor/busqueda.py hace lo mismo en Python para sacar los casos de las pruebas;
-// si se cambia una regla aquí, se cambia también allí.
+// si se cambia una regla aquí, se cambia también allí. Desde la 0.29 la usa la búsqueda del visor de lectura (MesaLectura),
+// con el texto plegado de cada página guardado (R7) y `cuenta` para no cargar las páginas en las que no está.
 
 import Foundation
 import CoreGraphics
@@ -93,20 +94,41 @@ enum Busqueda {
     static func buscar(_ texto: String, en pagina: TextoPagina) -> [Hallazgo] {
         let q = consulta(texto)
         guard !q.isEmpty else { return [] }
-        let p = plegado(pagina.letras)
-        let n = p.escalares.count
-        let m = q.count
-        guard m <= n else { return [] }
+        return buscar(q, en: pagina, plegado: plegado(pagina.letras))
+    }
+
+    /// Lo mismo con la consulta ya plegada (`consulta`) y el plegado de la página ya hecho (0.29: la búsqueda de la Mesa
+    /// guarda el plegado de cada página, R7, y no lo repite).
+    static func buscar(_ q: [Unicode.Scalar], en pagina: TextoPagina,
+                       plegado p: (escalares: [Unicode.Scalar], letra: [Int])) -> [Hallazgo] {
         var res: [Hallazgo] = []
+        for i in posiciones(q, en: p.escalares) {
+            let primera = p.letra[i]
+            let ultima = p.letra[i + q.count - 1]
+            res.append(Hallazgo(pagina: pagina.pagina, primera: primera, ultima: ultima,
+                                cajas: cajas(pagina.letras, desde: primera, hasta: ultima)))
+        }
+        return res
+    }
+
+    /// 0.29: cuántas veces está la consulta plegada en un texto plegado, sin solaparse (las mismas que `buscar`); con el
+    /// texto guardado de una página (R7) se sabe sin cargarla si hay algo que resaltar en ella.
+    static func cuenta(_ q: [Unicode.Scalar], en escalares: [Unicode.Scalar]) -> Int {
+        return posiciones(q, en: escalares).count
+    }
+
+    /// Dónde empieza cada aparición de `q` en `escalares`, de principio a fin y sin solaparse
+    private static func posiciones(_ q: [Unicode.Scalar], en escalares: [Unicode.Scalar]) -> [Int] {
+        let n = escalares.count
+        let m = q.count
+        guard m > 0, m <= n else { return [] }
+        var res: [Int] = []
         var i = 0
         while i <= n - m {
             var j = 0
-            while j < m && p.escalares[i + j] == q[j] { j += 1 }
+            while j < m && escalares[i + j] == q[j] { j += 1 }
             if j == m {
-                let primera = p.letra[i]
-                let ultima = p.letra[i + m - 1]
-                res.append(Hallazgo(pagina: pagina.pagina, primera: primera, ultima: ultima,
-                                    cajas: cajas(pagina.letras, desde: primera, hasta: ultima)))
+                res.append(i)
                 i += m
             } else {
                 i += 1

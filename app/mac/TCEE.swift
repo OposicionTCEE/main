@@ -89,6 +89,8 @@
 // fondo, el papel de la Mesa, como el de la vista de lectura.
 // 0.28.1: la miniatura de la página que se lee, en medio del panel (VISOR.md §1). Este fichero solo cambia en este comentario.
 // 0.28.2: al pulsar una miniatura que se ve a medias, el panel la enseña entera (VISOR.md §1). Solo cambia este comentario.
+// 0.29: la búsqueda en el visor de prueba (VISOR.md §1): aquí, mesaBuscar contesta cuando acaba (lectura.buscar con listo) y
+// mesaSiguiente pasa al hallazgo siguiente o al anterior.
 import Cocoa
 import Security
 import WebKit
@@ -4077,9 +4079,14 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaIr":
             contestar(id, pdfium ? lectura.ir(cuerpo) : mesa.ir(cuerpo))
         case "mesaBuscar":
-            contestar(id, pdfium ? lectura.buscar(cuerpo) : mesa.buscar(cuerpo))
+            // 0.29: con el visor de prueba contesta al acabar de recorrer el documento (en la cola del motor)
+            if pdfium {
+                lectura.buscar(cuerpo) { r in self.contestar(id, r) }
+            } else {
+                contestar(id, mesa.buscar(cuerpo))
+            }
         case "mesaSiguiente":
-            contestar(id, pdfium ? lectura.sinHallazgos() : mesa.siguienteHallado(cuerpo))
+            contestar(id, pdfium ? lectura.siguienteHallado(cuerpo) : mesa.siguienteHallado(cuerpo))
         case "mesaDesplazar":
             contestar(id, pdfium ? lectura.desplazar(cuerpo) : mesa.desplazar(cuerpo))
         case "mesaZoom":

@@ -77,6 +77,17 @@ func probarBusqueda(_ r: inout ResultadoPruebas) {
     r.comprobar(Busqueda.buscar("", en: paginaDePrueba(renglon("abc", desde: 0))).isEmpty, "buscar nada no encuentra nada")
     r.comprobar(Busqueda.buscar("abcd", en: paginaDePrueba(renglon("abc", desde: 0))).isEmpty, "buscar más de lo que hay")
 
+    // 0.29: con la consulta y el plegado ya hechos, lo mismo; y la cuenta en el texto guardado (R7), sin la página
+    let partidaPagina = paginaDePrueba(partida)
+    let q = Busqueda.consulta("SELECCION")
+    let pl = Busqueda.plegado(partida)
+    r.comprobar(Busqueda.buscar(q, en: partidaPagina, plegado: pl) == hp && Busqueda.cuenta(q, en: pl.escalares) == 1,
+                "0.29: buscar con la consulta y el plegado ya hechos da lo mismo, y la cuenta en el texto guardado, 1")
+    let aaaa = Busqueda.plegado(renglon("aaaa xaa", desde: 0)).escalares
+    r.comprobar(Busqueda.cuenta(Busqueda.consulta("aa"), en: aaaa) == 3 && Busqueda.cuenta([], en: aaaa) == 0
+                && Busqueda.cuenta(Busqueda.consulta("aaaaaaaaaa"), en: aaaa) == 0,
+                "0.29: la cuenta, sin solaparse, como buscar: «aa» en «aaaa xaa», 3; nada, 0; más de lo que hay, 0")
+
     // Renglones
     let a = CGRect(x: 0, y: 100, width: 10, height: 10)
     r.comprobar(Busqueda.mismoRenglon(a, CGRect(x: 20, y: 102, width: 10, height: 10), vertical: false), "mismo renglón")

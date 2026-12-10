@@ -79,6 +79,11 @@ final class LienzoLectura: NSView {
     /// 0.27: los trozos de una página a la escala de la pantalla (la página entera a esa escala, en píxeles, y cada trozo con
     /// su sitio en ella), que se pintan encima de la página entera, píxel a píxel
     var trozosDe: (Int) -> (ancho: Int, alto: Int, trozos: [(CGImage, CGRect)])? = { _ in nil }
+    /// 0.29: lo hallado al buscar en una página: cada recuadro en la página vista (puntos desde su esquina de arriba a la
+    /// izquierda) y si es el hallazgo actual. Se pinta encima, como un rotulador (multiplicando: la letra se sigue leyendo)
+    var hallazgosDe: (Int) -> [(CGRect, Bool)] = { _ in [] }
+    static let colorHallazgo = CGColor(srgbRed: 1, green: 0.87, blue: 0.3, alpha: 1)
+    static let colorHallazgoActual = CGColor(srgbRed: 1, green: 0.62, blue: 0.2, alpha: 1)
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -150,6 +155,17 @@ final class LienzoLectura: NSView {
                         ctx.restoreGState()
                     }
                 }
+            }
+            // 0.29: lo hallado, encima de la página
+            let hallados = hallazgosDe(p)
+            if !hallados.isEmpty {
+                ctx.saveGState()
+                ctx.setBlendMode(.multiply)
+                for (r, esActual) in hallados {
+                    ctx.setFillColor(esActual ? LienzoLectura.colorHallazgoActual : LienzoLectura.colorHallazgo)
+                    ctx.fill(CGRect(x: m.minX + r.minX, y: m.minY + r.minY, width: r.width, height: r.height))
+                }
+                ctx.restoreGState()
             }
         }
     }
@@ -259,6 +275,7 @@ final class VistaLectura: NSView {
         nuevo.alPintar = lienzo.alPintar
         nuevo.alPintarEnBlanco = lienzo.alPintarEnBlanco
         nuevo.trozosDe = lienzo.trozosDe
+        nuevo.hallazgosDe = lienzo.hallazgosDe
         lienzo = nuevo
         desplazamiento.documentView = nuevo
     }

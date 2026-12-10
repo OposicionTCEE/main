@@ -6,6 +6,7 @@
 // Desde la 0.27, los trozos del zoom alto: la cuadrícula, sin PDFium; con él, que un trozo es la misma parte de la página.
 // Desde la 0.28, las miniaturas: dónde va cada una, qué se pide para ellas y qué ya no tira R1 (la versión pequeña); desde
 // la 0.28.1, dónde queda en medio la de la página que se lee; desde la 0.28.2, lo justo para ver entera la pulsada.
+// Desde la 0.29, las ayudas de la búsqueda: el primer hallazgo desde una página, pasar al siguiente y páginas sin letras.
 
 import Foundation
 import CoreGraphics
@@ -24,6 +25,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarTrozos(&r)
     probarTrozosMotor(&r)
     probarMiniaturas(&r)
+    probarBuscarLectura(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -761,4 +763,19 @@ private func probarMiniaturas(_ r: inout ResultadoPruebas) {
                                                                arriba: 4300, alto: 600, altoLienzo: 5000)
     r.comprobar(noCabe == 996 && alFinalDelLienzo == 4400,
                 "0.28.2: si no cabe, su parte de arriba; sin salirse del lienzo: \(noCabe), \(alFinalDelLienzo)")
+}
+
+/// 0.29: las ayudas de la búsqueda del visor de lectura, sin PDFium (lo demás de la búsqueda, en PruebasBusqueda.swift)
+private func probarBuscarLectura(_ r: inout ResultadoPruebas) {
+    let paginas = [3, 5, 5, 9]
+    r.comprobar(MesaLectura.primerHallado(paginas, desde: 5) == 1 && MesaLectura.primerHallado(paginas, desde: 1) == 0
+                && MesaLectura.primerHallado(paginas, desde: 10) == 0 && MesaLectura.primerHallado([], desde: 1) == -1,
+                "0.29: el primer hallazgo desde la página a la vista (si todos están antes, el primero; sin ninguno, −1)")
+    r.comprobar(MesaLectura.pasoHallado(3, 1, de: 4) == 0 && MesaLectura.pasoHallado(0, -1, de: 4) == 3
+                && MesaLectura.pasoHallado(1, 1, de: 4) == 2 && MesaLectura.pasoHallado(0, 1, de: 0) == -1,
+                "0.29: el siguiente y el anterior, con la vuelta")
+    let blancos: [Unicode.Scalar] = [" ", " "]
+    let conLetra: [Unicode.Scalar] = [" ", "a"]
+    r.comprobar(MesaLectura.sinLetras(blancos) && MesaLectura.sinLetras([]) && !MesaLectura.sinLetras(conLetra),
+                "0.29: una página sin letras (solo blancos, o nada) no tiene nada que hallar")
 }
