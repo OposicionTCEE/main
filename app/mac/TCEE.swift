@@ -74,6 +74,8 @@
 // Mesa oculta (VISOR.md §9). Este fichero solo cambia en este comentario.
 // 0.22.2: al vaciar la pestaña que se miraba con la Mesa oculta, el visor de prueba cambia su lienzo por uno nuevo, que
 // suelta las imágenes que retenía el viejo (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.23: R4 en el visor de prueba (los avisos de memoria de macOS); aquí, el menú Pruebas, que los finge (⌃⌥⌘M y ⌃⌥⇧⌘M),
+// de prueba: en F5, fuera (VISOR.md §1).
 import Cocoa
 import Security
 import WebKit
@@ -4188,6 +4190,11 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         web.evaluateJavaScript("window.App && window.App.alternarMenu && window.App.alternarMenu()", completionHandler: nil)
     }
 
+    /// Pruebas › Fingir aviso de memoria (⌃⌥⌘M) y aviso grave (⌃⌥⇧⌘M), 0.23, de prueba (en F5, fuera): R4 del visor de
+    /// prueba sin tener que dejar el Mac sin memoria (VISOR.md §9)
+    @objc func fingirAvisoMemoria(_ emisor: Any?) { puente?.lectura.avisoMemoria(grave: false, fingido: true) }
+    @objc func fingirAvisoGrave(_ emisor: Any?) { puente?.lectura.avisoMemoria(grave: true, fingido: true) }
+
     /// TCEE › Ajustes… (⌘,): la ventanita de ajustes de la página (ajustes.js), en la pestaña de la sección a la vista
     @objc func abrirAjustes(_ emisor: Any?) {
         web.evaluateJavaScript("window.App && window.App.abrirAjustes && window.App.abrirAjustes()", completionHandler: nil)
@@ -4264,6 +4271,12 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         submenu("Ventana", [
             elemento("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
             elemento("Cerrar", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        // 0.23, de prueba (en F5, fuera): fingir los avisos de memoria de macOS para probar R4 en el visor de prueba
+        submenu("Pruebas", [
+            elemento("Fingir aviso de memoria", #selector(Delegado.fingirAvisoMemoria(_:)), "m", [.command, .option, .control]),
+            elemento("Fingir aviso grave de memoria", #selector(Delegado.fingirAvisoGrave(_:)), "m",
+                     [.command, .option, .control, .shift]),
         ])
         return principal
     }

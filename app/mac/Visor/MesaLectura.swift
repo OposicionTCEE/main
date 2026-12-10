@@ -4,8 +4,9 @@
 // visor de prueba aún no están (búsqueda y miniaturas, más adelante en F2; seleccionar y marcar, F3 y F4).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo, sin trozos todavía), R2 (reciclar a las 100 páginas leídas, en el motor),
-// R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R5
-// (abiertas solo las páginas visibles) y R8 (las líneas «memoria» del registro). R4, más adelante.
+// R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
+// (desde la 0.23: los avisos de memoria de macOS; el menú Pruebas los finge), R5 (abiertas solo las páginas visibles) y R8
+// (las líneas «memoria» del registro).
 //
 // R3 (0.22): la pestaña a la vista es la activa con la Mesa en pantalla (`aLaVista`). La que deja de verse hace su foto
 // (FotoPestana, Vaciado.swift) y empieza a contar (VaciadoPestanas); a su hora, se vacía: su documento se cierra en PDFium
@@ -101,6 +102,8 @@ final class MesaLectura: NSObject {
     // 0.22.2: el lienzo se cambió por uno nuevo al vaciar la pestaña actual sin estar a la vista; al volver a ella, hay que
     // ponerle su disposición, el zoom y la posición (`mostrar` y `reiniciar` ponen la suya)
     private var lienzoRenovado = false
+    // R4 (0.23): los avisos de memoria de macOS
+    private var fuenteAvisos: DispatchSourceMemoryPressure?
     private let deseadas = ConjuntoSeguro<ClaveImagen>()
     private var abiertasPedidas: (doc: Int, paginas: Set<Int>)?
     private var pellizcando = false
@@ -147,6 +150,7 @@ final class MesaLectura: NSObject {
         self.web = web
         vista.autoresizingMask = []
         contenedor.addSubview(vista, positioned: .above, relativeTo: web)
+        escucharAvisos()        // R4
         // R8: cada 30 s, si algo cambió y la Mesa se ve
         reloj = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self = self, !self.vista.isHidden else { return }
@@ -821,6 +825,68 @@ final class MesaLectura: NSObject {
         t.volviendoDesde = nil
         t.fotos = [:]
         registrar("volver pestaña doc=\(t.n) (\(Medidas.ms(Medidas.ahora() - desde)) hasta la página nítida)")
+    }
+
+    // MARK: - R4: los avisos de memoria de macOS (0.23)
+
+    /// Escucha los avisos de memoria de macOS (el normal y el grave), en el hilo principal
+    private func escucharAvisos() {
+        guard fuenteAvisos == nil else { return }
+        let fuente = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        fuente.setEventHandler { [weak self] in
+            guard let self = self, let evento = self.fuenteAvisos?.data else { return }
+            if evento.contains(.critical) {
+                self.avisoMemoria(grave: true, fingido: false)
+            } else if evento.contains(.warning) {
+                self.avisoMemoria(grave: false, fingido: false)
+            }
+        }
+        fuenteAvisos = fuente
+        fuente.resume()
+    }
+
+    /// R4 (VISOR.md §9): lo que se hace con un aviso de memoria de macOS. El normal: fuera del cupo todo lo que no está
+    /// protegido (lo que se ve se queda), reciclar los documentos abiertos que tengan algo leído (R2, con sus mismas
+    /// comprobaciones, sin esperar a las 100 páginas) y devolver al sistema lo que malloc guarda ya soltado. El grave, además:
+    /// vaciar ya, sin esperar (R3), las pestañas que no están a la vista. Letras (R6) y textos (R7): el visor de lectura aún
+    /// no los guarda. `fingido`: desde el menú Pruebas (0.23, de prueba; en F5, fuera con él).
+    func avisoMemoria(grave: Bool, fingido: Bool) {
+        let antes = Medidas.memoriaMB()
+        let fuera = cupo.soltarNoProtegidas()
+        var vaciadas = 0
+        if grave {
+            for n in pestanas.keys.sorted() where n != aLaVista {
+                guard let t = pestanas[n], t.documento != nil else { continue }
+                vaciado.vuelve(n)
+                vaciar(n)
+                vaciadas += 1
+            }
+            programarVaciado()
+        }
+        cambios = true
+        var docs: [DocumentoPDFium] = []
+        for t in pestanas.values {
+            if let d = t.documento { docs.append(d) }
+        }
+        MotorPDFium.compartido.en { [weak self] in
+            var reciclados = 0
+            for d in docs {
+                if let r = d.reciclarSiToca(umbral: 1), r.hecho { reciclados += 1 }
+            }
+            let devueltos = Alivio.devolver()
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                var evento = grave ? "aviso grave de macOS" : "aviso de macOS"
+                if fingido { evento += ", fingido" }
+                evento += " (\(fuera) imágenes fuera del cupo"
+                if grave { evento += "; \(vaciadas) pestañas vaciadas" }
+                evento += "; \(reciclados) documentos reciclados; devueltos al sistema "
+                evento += String(format: "%.0f", Double(devueltos) / 1_048_576) + " MB"
+                if let a = antes { evento += "; huella antes " + String(format: "%.0f", a) + " MB" }
+                evento += ")"
+                self.registrar(evento)
+            }
+        }
     }
 
     /// R3: dónde queda una posición al reabrir un documento que ahora tiene `paginas` páginas: la misma o, si ya no tiene esa
