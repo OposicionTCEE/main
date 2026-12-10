@@ -11,7 +11,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   lo que se veía, en puntos del lienzo) lo guarda `guardarPosicion` (si la vista tiene tamaño) y lo usan `mostrar`, la
   vuelta con lienzo nuevo (`volverA`) y `reabierto` con `VistaLectura.irA(y:centroX:)`, que deja ese centro en medio sin
   salirse (`ClipCentrado` centra, como siempre, si el lienzo es más estrecho). `irA(y:)` sigue igual (sin centro, la x de
-  ahora). Pruebas: 2 más (`probarAncho`, `VistaLectura.origenX`): T = 1328 (995 sin PDFium).
+  ahora). Pruebas: 2 más (`probarAncho`, `VistaLectura.origenX`): T = 1328 (996 sin PDFium).
 - **0.23, R4: los avisos de memoria de macOS** (10/12/2026; instalada y probada en el Mac a las 10:55–10:59, 1326 de 1326:
   §9, «R4: resultado de la 0.23»; aprobada por el usuario a las 10:49,
   «Bien», a «¿Preparo la 0.23 con R4 y ese atajo de prueba?»). `MesaLectura.escucharAvisos()` (desde `colocar`):
@@ -616,7 +616,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1328 desde la 0.23.1: 2 más en `probarAncho` (`VistaLectura.origenX`). Sin PDFium, T = 995.
+- T = 1328 desde la 0.23.1: 2 más en `probarAncho` (`VistaLectura.origenX`). Sin PDFium, T = 996.
 - 0.23, sin pruebas nuevas (R4 es AppKit y Dispatch; se comprueba en el Mac con el menú Pruebas): T = 1326.
 - 0.22.2, sin pruebas nuevas (el lienzo nuevo es AppKit; se comprueba en el Mac con el contador de imágenes vivas): T = 1326.
 - T = 1326 desde la 0.22.1: 1 más en `probarImagenSinCopia` (la cuenta de imágenes vivas sube y baja; hasta tres intentos
