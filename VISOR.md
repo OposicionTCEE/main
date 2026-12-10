@@ -354,7 +354,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
     como Apple, pero toca también figuras y fotos); que dibuje el motor de Apple y PDFium solo dé las letras (D11).
   - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
-    buena en camino a la vez y las pequeñas más lejos; (2) atascos al alejar el zoom desde 8 (~53 ms cada uno; el usuario
+    buena en camino a la vez y las pequeñas más lejos; (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
     no los nota): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
     detector de parada, 15:47).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
@@ -1051,13 +1051,13 @@ está reconocido, se ve perfectamente».
   con sus cachés vacías). Retoques posibles (anotados para el final): una sola buena en camino a la vez, para que una
   pequeña nunca espere detrás de dos, y las pequeñas más lejos (son de 0,5–0,9 MB). Ninguno detecta la velocidad.
 - [Seguro] Atascos al alejar el zoom con el pellizco desde 8 (9, 8 y 10, de hasta 123,5 ms), no al acercarlo; el usuario
-  no los nota (de media, ~53 ms cada uno). [Suposición] La causa no se sabe: las dos sospechas no cuadran con lo medido.
+  no los nota (de media, de 53 a 76 ms cada uno). [Suposición] La causa no se sabe: las dos sospechas no cuadran con lo medido.
   Soltar la memoria: al alejar, R1 quita las páginas de zoom 8 (unos 45 MB cada una) en el hilo principal, pero `munmap`
   es barato (medido en la nube, `/tmp/medir027b/munmap.c`: 0,9 ms por 47 MB, 0,23 por 13,4 MB; lo caro, 13,2 ms por 47
   MB, es estrenar la memoria, que se hace en el hilo del motor). Pintar: pintar el lienzo no pasó de 0,8 ms. Quedan
   AppKit o Core Animation al cambiar el tamaño del documento a cada paso del pellizco, u otra parte nuestra del hilo
   principal. Para saberlo (retoque del final): medir cada parte nuestra del hilo principal durante el pellizco y, si
-  ninguna da los ~50 ms, es de AppKit.
+  ninguna da esos 50–76 ms, es de AppKit.
 - [Seguro] Por qué las páginas con texto reconocido se ven perfectas a zoom 8 y las otras no: en De Grauwe, las páginas
   1–214 llevan el texto como letras visibles (modo 0, unas 375–615 por página; el OCR redibujó las letras) sobre un fondo
   escaneado a 150 ppp; las 215–257 son solo una imagen escaneada a ~290 ppp, sin letras. A zoom 8 en pantalla ×2 harían
