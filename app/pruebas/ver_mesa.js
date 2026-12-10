@@ -644,8 +644,10 @@ const errores = [], fallos = [];
     await p.click('[data-mesa="abrir"]');
     await p.waitForSelector('.mesa-pestana.activa');
     await panel(p, 'miniaturas');
-    comprobar(/visor de prueba \(PDFium\) aún no tiene miniaturas/.test(await p.textContent('.mesa-lado')),
-      'con el visor de prueba, las miniaturas dicen que llegan más adelante');
+    await espera(p);
+    const mm = await ultimo(p, 'mesaMarco');
+    comprobar(!/aún no tiene miniaturas/.test(await p.textContent('.mesa-lado')) && mm && mm.lado && mm.lado.ancho > 0,
+      `con el visor de prueba (0.28), las miniaturas también las pone la envoltura en el panel: ${JSON.stringify(mm)}`);
     await p.evaluate(() => window.Ajustes.abrir('mesa'));
     await p.waitForSelector('[data-aj-motor="pdfium"][aria-pressed="true"]');
     comprobar(/Ahora la Mesa usa el de prueba con PDFium/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),

@@ -1181,13 +1181,10 @@ window.PantallaMesa = (() => {
     programarMarco();
   }
 
-  /** Las miniaturas las dibuja la envoltura en este sitio (marco › lado); sin ella, lo dice. El visor de prueba (0.19) aún no
-   *  las tiene */
+  /** Las miniaturas las dibuja la envoltura en este sitio (marco › lado), con los dos visores (el de prueba, desde la 0.28);
+   *  sin ella, lo dice */
   const pintarMiniaturas = () => {
     if (!nativo()) return '<p class="mesa-indice-vacio">Las miniaturas las dibuja la app.</p>';
-    if (motorActivo === 'pdfium') {
-      return '<p class="mesa-indice-vacio">El visor de prueba (PDFium) aún no tiene miniaturas: llegan más adelante en F2. Para verlas, vuelve al visor de Apple en Ajustes › Mesa.</p>';
-    }
     return '';
   };
 
@@ -1555,7 +1552,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice e ir a una página); para buscar, ver miniaturas, seleccionar o marcar, el de Apple.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas e ir a una página); para buscar, seleccionar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
     ], nota);
     cont.addEventListener('click', (ev) => {

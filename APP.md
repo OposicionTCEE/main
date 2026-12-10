@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.27, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.28, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1506,3 +1506,9 @@ después.
   Probada por el usuario (10/12/2026, instalada a las 16:00, 1346 de 1346; prueba de 16:01 a 16:06): sin atascos, nítido
   y rápido; con zoom, sin saltos; bajando muy deprisa aún queda alguna página en blanco (`VISOR.md` §9, «Resultado de la
   0.27»).
+  **0.28 (10/12/2026, de prueba)**: el visor de prueba tiene miniaturas en el panel lateral, como el de Apple: una columna
+  con el número de cada página debajo, la página que se lee marcada y el panel siguiéndola; un clic en una miniatura lleva
+  a su página. **Por comprobar (0.28)**, corto: que la tarea dice «Pruebas del visor: 1353 de 1353 aciertan (…)»; con el
+  visor de prueba y el libro de De Grauwe, abrir el panel lateral en Miniaturas, recorrerlo, pulsar alguna miniatura y
+  bajar por el libro mirando si el panel sigue a la página. Decir a Claude la hora y lo que se note. Un fallo sería una
+  miniatura que no llega nunca, un clic que no lleva a su página o que la app se cierre.

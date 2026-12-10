@@ -1,7 +1,7 @@
 // La Mesa con el visor propio (0.19, F2, primera parte): lo que el puente le pide a la Mesa cuando en Ajustes › Mesa se elige
 // el visor de prueba con PDFium (mesaReiniciar {motor: "pdfium"}). Cumple las órdenes y los avisos de lectura del contrato del
 // puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom y el aviso «pagina»); las demás contestan que en el
-// visor de prueba aún no están (búsqueda y miniaturas, más adelante en F2; seleccionar y marcar, F3 y F4).
+// visor de prueba aún no están (búsqueda, más adelante en F2; seleccionar y marcar, F3 y F4).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
@@ -24,6 +24,12 @@
 // pantalla en trozos (`Trozos`), que el lienzo pinta encima de la página entera estirada (no durante un pellizco). Y las
 // pequeñas se piden también `pantallasLejos` pantallas más allá, hacia donde se va (`direccion`): al bajar deprisa siempre
 // hay alguna pendiente, y las buenas esperan solas.
+//
+// Miniaturas (0.28): con el panel lateral abierto en Miniaturas, la página web manda su sitio en `marco` (lado) y ahí va
+// `miniaturas` (VistaMiniaturas, Miniaturas.swift), junto a la vista de lectura. Cada miniatura es la versión pequeña de su
+// página (la de la 0.26), del mismo cupo y por la misma cola, tras los trozos y antes de las buenas de alrededor; las que se
+// ven en el panel, protegidas (R1). Desde la 0.28, R1 ya no tira la versión pequeña cuando llega la buena (es también la
+// miniatura): sale del cupo cuando le toca, la que menos se ha usado; y una pequeña que llega no quita nada.
 //
 // Página pequeña primero (0.26): mientras no hay ninguna imagen de una página, se pide antes una versión pequeña
 // (`ladoPequeno` píxeles en su lado mayor: ~0,5 MB, como las miniaturas), que se enseña estirada hasta que llega la buena:
@@ -61,6 +67,8 @@ final class ConjuntoSeguro<T: Hashable> {
 
 final class MesaLectura: NSObject {
     let vista = VistaLectura(frame: .zero)
+    /// 0.28: las miniaturas del panel lateral, donde la página web deja el hueco (marco › lado)
+    let miniaturas = VistaMiniaturas(frame: .zero)
     /// Para apuntar en el registro de la Mesa (RegistroMesa.anotar) y avisar a la página (MesaMac.avisar): los pone el puente
     var anotar: (String) -> Void = { _ in }
     var avisar: ([String: Any]) -> Void = { _ in }
@@ -111,9 +119,9 @@ final class MesaLectura: NSObject {
     private var contador = 0
     private var enCamino: [ClaveImagen: Int] = [:]  // lo pedido al motor y aún no llegado, con la generación de su pestaña
     private var cola = ColaDibujos()                // 0.26: lo que falta pedir, en orden (se pide de `enVueloMaximo` en vez)
-    private var pequenasPedidas = Set<ClaveImagen>() // 0.26: las claves de versiones pequeñas pedidas o en la cola
     // 0.27: hacia dónde se va (1, bajando; −1, subiendo; 0, aún no se sabe) y el borde de arriba de lo que se veía
     private var direccion = 0
+    private var miniaturasSeVen = false             // 0.28: para apuntar en el registro cuando cambia
     private var ultimaArriba: CGFloat?
     // R3 (0.22): la pestaña a la vista (la activa, con la Mesa en pantalla y un documento), las cuentas y la próxima hora
     private var aLaVista: Int?
@@ -178,6 +186,16 @@ final class MesaLectura: NSObject {
             self?.anotar("lectura soltar \(urls.count) ficheros")
             self?.avisar(["tipo": "soltar", "rutas": urls.map { $0.path }])
         }
+        // 0.28: las miniaturas
+        miniaturas.isHidden = true
+        miniaturas.lienzo.imagenDe = { [weak self] p in self?.imagenMiniatura(p) }
+        miniaturas.lienzo.alElegir = { [weak self] p in self?.elegirMiniatura(p) }
+        miniaturas.alMoverse = { [weak self] in
+            // durante un pellizco, solo lo suyo (pedirDuranteElPellizco)
+            guard let self = self, !self.pellizcando else { return }
+            self.pedirDibujos()
+        }
+        miniaturas.alSoltar = vista.alSoltar
     }
 
     // MARK: - Lo que pide el puente
@@ -188,6 +206,8 @@ final class MesaLectura: NSObject {
         self.web = web
         vista.autoresizingMask = []
         contenedor.addSubview(vista, positioned: .above, relativeTo: web)
+        miniaturas.autoresizingMask = []
+        contenedor.addSubview(miniaturas, positioned: .above, relativeTo: web)
         escucharAvisos()        // R4
         // R8: cada 30 s, si algo cambió y la Mesa se ve
         reloj = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -211,7 +231,6 @@ final class MesaLectura: NSObject {
         aLaVista = nil
         abiertasPedidas = nil
         enCamino = [:]
-        pequenasPedidas = []
         deseadas.poner([])
         cola.poner([])
         vaciado.olvidarTodo()
@@ -228,12 +247,15 @@ final class MesaLectura: NSObject {
         lienzoRenovado = false
         vista.hayDocumento = false
         vista.isHidden = true
+        miniaturas.poner([])
+        miniaturas.isHidden = true
+        miniaturasSeVen = false
         if !todas.isEmpty { registrar("reiniciar") }
         return ["ok": true]
     }
 
-    /// El hueco de la página donde va el documento (como MesaMac.marco, sin el panel lateral: en el visor de prueba las
-    /// miniaturas aún no las pinta la app)
+    /// El hueco de la página donde va el documento y, desde la 0.28, el del panel lateral cuando enseña las miniaturas (lado),
+    /// como MesaMac.marco
     func marco(_ c: [String: Any]) -> [String: Any] {
         func num(_ k: String) -> CGFloat { CGFloat((c[k] as? NSNumber)?.doubleValue ?? 0) }
         let activa = (c["activa"] as? Bool) ?? false
@@ -264,6 +286,7 @@ final class MesaLectura: NSObject {
         if abajo != debajo, let contenedor = contenedor, let web = web {
             debajo = abajo
             contenedor.addSubview(vista, positioned: abajo ? .below : .above, relativeTo: web)
+            contenedor.addSubview(miniaturas, positioned: abajo ? .below : .above, relativeTo: web)
         }
         // como MesaMac: la vista se ve con la Mesa a la vista (para recibir lo que se suelta), y el documento, si lo hay
         let conDocumento = ((c["visible"] as? Bool) ?? false) && actual != nil
@@ -272,9 +295,37 @@ final class MesaLectura: NSObject {
         }
         vista.isHidden = !activa
         vista.hayDocumento = conDocumento
+        colocarMiniaturas(c["lado"] as? [String: Any], conDocumento: activa && conDocumento)
         actualizarALaVista()
         if activa && conDocumento { pedirDibujos() }
         return ["ok": true]
+    }
+
+    /// 0.28: las miniaturas, en el sitio del panel lateral que manda la página ({x, y, ancho, alto}, de arriba a la izquierda,
+    /// sin la raya de su derecha), si lo manda y hay documento a la vista; si no, ocultas
+    private func colocarMiniaturas(_ l: [String: Any]?, conDocumento: Bool) {
+        var lado: NSRect? = nil
+        if let l = l {
+            func num(_ k: String) -> CGFloat { CGFloat((l[k] as? NSNumber)?.doubleValue ?? 0) }
+            if num("ancho") > 1, num("alto") > 1 {
+                lado = NSRect(x: num("x"), y: num("y"), width: num("ancho"), height: num("alto"))
+            }
+        }
+        if let l = lado, let contenedor = contenedor {
+            let r = NSRect(x: l.minX, y: contenedor.bounds.height - l.maxY, width: l.width, height: l.height)
+            miniaturas.frame = contenedor.backingAlignedRect(r, options: .alignAllEdgesNearest)
+            miniaturas.ajustarAncho()
+        }
+        let seVen = conDocumento && lado != nil
+        miniaturas.isHidden = !seVen
+        guard seVen != miniaturasSeVen else { return }
+        miniaturasSeVen = seVen
+        if seVen {
+            anotar("lectura miniaturas: se ven (\(Int(miniaturas.frame.width)) pt de ancho; doc=\(actual ?? 0))")
+            if let t = pestanaActual() { miniaturas.marcar(t.pagina, seguir: true) }
+        } else {
+            anotar("lectura miniaturas: ocultas")
+        }
     }
 
     /// Abre un PDF con PDFium ({ruta} o {datos}, como MesaMac.abrir) y lo pone a la vista. Contesta lo mismo que MesaMac:
@@ -353,6 +404,7 @@ final class MesaLectura: NSObject {
             deseadas.poner([])
             cola.poner([])
             vista.poner(DisposicionPaginas(tamanos: []))
+            miniaturas.poner([])
             lienzoRenovado = false
             vista.hayDocumento = false
             actualizarALaVista()
@@ -372,6 +424,10 @@ final class MesaLectura: NSObject {
         vista.desplazamiento.magnification = t.zoom > 0 ? t.zoom : vista.zoomAlAncho
         vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2, centroX: t.centroX)
         vista.lienzo.needsDisplay = true
+        // 0.28: sus miniaturas, con la página donde se dejó marcada y a la vista (ya con la posición y el zoom puestos: mover
+        // el panel pide dibujos)
+        miniaturas.poner(t.disposicion.marcos.map { $0.size })
+        miniaturas.marcar(t.pagina, seguir: true)
         var linea = "lectura mostrar doc=\(n) página \(t.pagina) zoom \(String(format: "%.2f", Double(vista.zoom)))"
         if t.documento == nil { linea += " (vaciada: se ve la foto y se reabre)" }
         anotar(linea)
@@ -398,6 +454,7 @@ final class MesaLectura: NSObject {
             deseadas.poner([])
             cola.poner([])
             vista.poner(DisposicionPaginas(tamanos: []))
+            miniaturas.poner([])
             vista.hayDocumento = false
         }
         anotar("lectura cerrar doc=\(n): \(fuera) imágenes fuera del cupo")
@@ -540,20 +597,41 @@ final class MesaLectura: NSObject {
         return max(1, Int((ladoPequeno / Double(max(lado, 1)) * 1000).rounded()))
     }
 
+    /// La escala, en milésimas, de la versión pequeña de una página de la pestaña
+    private func escalaPequenaDe(_ t: Pestana, _ p: Int) -> Int {
+        let tam = t.disposicion.marco(p).size
+        return MesaLectura.escalaPequena(lado: max(tam.width, tam.height))
+    }
+
     /// La versión pequeña de una página, o nil si la buena es casi igual de pequeña (menos del doble): no vale la pena
     private func clavePequena(_ t: Pestana, _ p: Int, buena: ClaveImagen) -> ClaveImagen? {
-        let tam = t.disposicion.marco(p).size
-        let e = MesaLectura.escalaPequena(lado: max(tam.width, tam.height))
+        let e = escalaPequenaDe(t, p)
         guard e * 2 <= buena.escala else { return nil }
         return ClaveImagen(doc: t.n, pagina: p, escala: e)
     }
 
+    /// 0.28: la clave de la miniatura de una página: su versión pequeña, siempre (también cuando a la vista de lectura no le
+    /// vale la pena)
+    private func claveMiniatura(_ t: Pestana, _ p: Int) -> ClaveImagen {
+        return ClaveImagen(doc: t.n, pagina: p, escala: escalaPequenaDe(t, p))
+    }
+
+    /// R1 (desde la 0.28): lo que sobra de una página cuando llega la imagen `k`: lo mismo (la página entera o el mismo trozo)
+    /// a otras escalas, salvo la versión pequeña de la página (escala `pequena`), que es también su miniatura; si lo que llega
+    /// es la versión pequeña, nada. `claves`: las de esa página que hay en el cupo. Sin estado, para probarlo.
+    static func sobranAlLlegar(_ k: ClaveImagen, _ claves: [ClaveImagen], pequena: Int) -> [ClaveImagen] {
+        if k.trozo == 0 && k.escala == pequena { return [] }
+        return claves.filter { $0 != k && $0.trozo == k.trozo && !($0.trozo == 0 && $0.escala == pequena) }
+    }
+
     /// El orden de lo que se pide al motor (0.26): primero la versión pequeña de las páginas que no tienen ninguna imagen (las
-    /// visibles, las de alrededor y, desde la 0.27, las de `lejos`), luego la buena de las visibles, sus `trozos` (0.27) y,
-    /// al final, la buena de las de alrededor. De las de lejos, solo la pequeña. `buena` y `pequena`: la clave de cada
-    /// página (pequena, nil si no vale la pena); `falta`: si una clave no está en el cupo; `sinNada`: si la página no tiene
-    /// ninguna imagen ni foto. Sin estado, para probarlo.
+    /// visibles, las de alrededor y, desde la 0.27, las de `lejos`), luego la buena de las visibles, sus `trozos` (0.27), las
+    /// `miniaturas` del panel (0.28; las que ya van entre las pequeñas, no se repiten) y, al final, la buena de las de
+    /// alrededor. De las de lejos, solo la pequeña. `buena` y `pequena`: la clave de cada página (pequena, nil si no vale la
+    /// pena); `falta`: si una clave no está en el cupo; `sinNada`: si la página no tiene ninguna imagen ni foto. Sin estado,
+    /// para probarlo.
     static func ordenDibujos(visibles: [Int], alrededor: [Int], lejos: [Int] = [], trozos: [ClaveImagen] = [],
+                             miniaturas: [ClaveImagen] = [],
                              buena: (Int) -> ClaveImagen, pequena: (Int, ClaveImagen) -> ClaveImagen?,
                              falta: (ClaveImagen) -> Bool, sinNada: (Int) -> Bool) -> [ClaveImagen] {
         var pequenas: [ClaveImagen] = []
@@ -569,7 +647,13 @@ final class MesaLectura: NSObject {
             let k = buena(p)
             if falta(k), let kp = pequena(p, k), falta(kp) { pequenas.append(kp) }
         }
-        return pequenas + buenasVisibles + trozos.filter(falta) + buenasAlrededor
+        var vistas = Set(pequenas)
+        var deMiniaturas: [ClaveImagen] = []
+        for k in miniaturas where falta(k) && !vistas.contains(k) {
+            vistas.insert(k)
+            deMiniaturas.append(k)
+        }
+        return pequenas + buenasVisibles + trozos.filter(falta) + deMiniaturas + buenasAlrededor
     }
 
     /// La mejor imagen que hay para una página de la pestaña a la vista: la de la escala buena o, mientras llega, la mayor de
@@ -588,6 +672,23 @@ final class MesaLectura: NSObject {
             return cupo.valor(k)
         }
         return t.fotos[p]       // R3: mientras llega la página, la foto de cuando dejó de verse (se estira)
+    }
+
+    /// 0.28: la imagen de la miniatura de una página de la pestaña a la vista (su versión pequeña), si ya está en el cupo; se
+    /// marca como mostrada. Sin ella, la miniatura se ve en blanco hasta que llega.
+    private func imagenMiniatura(_ p: Int) -> CGImage? {
+        guard let t = pestanaActual(), p >= 1, p <= t.paginas else { return nil }
+        let k = claveMiniatura(t, p)
+        guard let img = cupo.valor(k) else { return nil }
+        cupo.usar(k)
+        return img
+    }
+
+    /// 0.28: un clic en una miniatura lleva a su página, como `ir` (la marca la pone `movido` al llegar)
+    private func elegirMiniatura(_ p: Int) {
+        guard let t = pestanaActual(), p >= 1, p <= t.paginas else { return }
+        anotar("lectura miniaturas: ir a la página \(p) (doc=\(t.n))")
+        vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
     }
 
     /// Lo que se ve y una pantalla arriba y otra abajo: protege lo visible (R1), dice al motor qué páginas deja abiertas (R5)
@@ -648,21 +749,30 @@ final class MesaLectura: NSObject {
                 if let mostrada = claveMostrada(t, p) { protegidas.insert(mostrada) }
             }
         }
+        // 0.28: las miniaturas que se ven en el panel (protegidas, R1) y las de media altura del panel arriba y abajo
+        var deMiniaturas: [ClaveImagen] = []
+        if let zonaM = miniaturas.zonaVisible {
+            let dm = miniaturas.lienzo.disposicion
+            let vistas = dm.paginas(en: zonaM).filter { $0 <= t.paginas }
+            var cerca: [Int] = []
+            for p in dm.paginas(en: zonaM.insetBy(dx: 0, dy: -zonaM.height / 2)) where p <= t.paginas && !vistas.contains(p) {
+                cerca.append(p)
+            }
+            for p in vistas { protegidas.insert(claveMiniatura(t, p)) }
+            for p in vistas + cerca {
+                let k = claveMiniatura(t, p)
+                queridas.insert(k)
+                deMiniaturas.append(k)
+            }
+        }
         // 0.26: primero las versiones pequeñas de las páginas sin nada; luego las buenas, las visibles antes
-        var pequenasAhora = Set<ClaveImagen>()
         let orden = MesaLectura.ordenDibujos(
-            visibles: visibles, alrededor: adelanto, lejos: lejos, trozos: trozos,
+            visibles: visibles, alrededor: adelanto, lejos: lejos, trozos: trozos, miniaturas: deMiniaturas,
             buena: { p in ClaveImagen(doc: t.n, pagina: p, escala: self.escalaPara(t, p)) },
-            pequena: { p, k in
-                let kp = self.clavePequena(t, p, buena: k)
-                if let kp = kp { pequenasAhora.insert(kp) }
-                return kp
-            },
+            pequena: { p, k in self.clavePequena(t, p, buena: k) },
             falta: { k in self.cupo.valor(k) == nil },
             sinNada: { p in self.cupo.claves(doc: t.n, pagina: p).isEmpty && t.fotos[p] == nil })
         for k in orden { queridas.insert(k) }
-        // las pequeñas que siguen en camino y las de ahora: así se sabe, al llegar, que una imagen es la pequeña
-        pequenasPedidas = pequenasPedidas.filter { self.enCamino[$0] != nil }.union(pequenasAhora)
         cupo.proteger(protegidas)
         deseadas.poner(queridas)
         let abiertas = Set(visibles)
@@ -717,7 +827,6 @@ final class MesaLectura: NSObject {
     private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?) {
         if enCamino[k] == generacion { enCamino.removeValue(forKey: k) }
         defer { despachar() }       // 0.26: lo siguiente de la cola
-        let esPequena = pequenasPedidas.remove(k) != nil
         // R3: de una pestaña cerrada, vaciada o reabierta después de pedirla, no vale
         guard let t = pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
         if let f = fallo {
@@ -725,21 +834,25 @@ final class MesaLectura: NSObject {
             return
         }
         guard let img = imagen else { return }      // ya no hacía falta
-        // 0.26: la versión pequeña solo vale mientras la página no tiene ninguna otra imagen; si llega tarde, sobra
-        if esPequena && !cupo.claves(doc: k.doc, pagina: k.pagina).isEmpty { return }
+        // 0.28: la versión pequeña (también la miniatura) se queda aunque la página ya tenga otra imagen
+        let pequena = escalaPequenaDe(t, k.pagina)
+        let esPequena = k.trozo == 0 && k.escala == pequena
         dibujadas += 1
         if racha != nil {
             if esPequena { pequenasEnRacha += 1 } else if k.trozo > 0 { trozosEnRacha += 1 } else { buenasEnRacha += 1 }
         }
         cupo.poner(k, img, coste: img.bytesPerRow * img.height)
-        // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran
-        for vieja in cupo.claves(doc: k.doc, pagina: k.pagina) where vieja != k && vieja.trozo == k.trozo {
+        // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran, salvo la pequeña (0.28)
+        for vieja in MesaLectura.sobranAlLlegar(k, cupo.claves(doc: k.doc, pagina: k.pagina), pequena: pequena) {
             cupo.quitar(vieja)
         }
         t.fotos.removeValue(forKey: k.pagina)       // R3: con la página dibujada, su foto ya no hace falta
         cambios = true
-        // con su borde y el píxel que puede pasar el sitio encajado (Encaje.sitio)
-        if actual == k.doc { vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina).insetBy(dx: -3, dy: -3)) }
+        if actual == k.doc {
+            // con su borde y el píxel que puede pasar el sitio encajado (Encaje.sitio)
+            vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina).insetBy(dx: -3, dy: -3))
+            if esPequena { miniaturas.repintar(k.pagina) }
+        }
         comprobarVuelta(t)
     }
 
@@ -754,6 +867,7 @@ final class MesaLectura: NSObject {
         if p > 0, p != t.pagina {
             t.pagina = p
             avisar(["tipo": "pagina", "doc": t.n, "pagina": p, "paginas": t.paginas])
+            miniaturas.marcar(p, seguir: true)      // 0.28: el panel sigue a la página que se lee
         }
         if pellizcando {
             pedirDuranteElPellizco()
@@ -984,6 +1098,7 @@ final class MesaLectura: NSObject {
         var notaLienzo = ""
         if actual == n {
             vista.renovarLienzo()
+            miniaturas.renovarLienzo()      // 0.28: también retiene lo que pintó
             lienzoRenovado = true
             notaLienzo = "; lienzo nuevo"
         }
@@ -1052,7 +1167,10 @@ final class MesaLectura: NSObject {
         t.huella = huella
         if cambio {
             t.fotos = [:]
-            if actual == n { vista.lienzo.needsDisplay = true }    // la foto era del fichero de antes: fuera de la pantalla
+            if actual == n {
+                vista.lienzo.needsDisplay = true    // la foto era del fichero de antes: fuera de la pantalla
+                miniaturas.lienzo.needsDisplay = true
+            }
         }
         if otraDisposicion {
             t.disposicion = nueva
@@ -1062,6 +1180,8 @@ final class MesaLectura: NSObject {
             if actual == n {
                 vista.poner(nueva)
                 vista.irA(y: nueva.altura(de: t.posicion) - DisposicionPaginas.hueco / 2, centroX: t.centroX)
+                miniaturas.poner(nueva.marcos.map { $0.size })     // 0.28
+                miniaturas.marcar(t.pagina, seguir: true)
             }
             avisar(["tipo": "pagina", "doc": n, "pagina": t.pagina, "paginas": t.paginas])
         }

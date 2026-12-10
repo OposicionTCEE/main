@@ -4,6 +4,7 @@
 // 0.22, R3: las cuentas de las pestañas que no están a la vista y sus fotos, sin PDFium; con él, cerrar y volver a abrir.
 // Desde la 0.24, la memoria de las imágenes de página: fuera de malloc y de vuelta al sistema en cuanto se sueltan.
 // Desde la 0.27, los trozos del zoom alto: la cuadrícula, sin PDFium; con él, que un trozo es la misma parte de la página.
+// Desde la 0.28, las miniaturas: dónde va cada una, qué se pide para ellas y qué ya no tira R1 (la versión pequeña).
 
 import Foundation
 import CoreGraphics
@@ -21,6 +22,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarReabrir(&r)
     probarTrozos(&r)
     probarTrozosMotor(&r)
+    probarMiniaturas(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -677,4 +679,60 @@ private func probarReabrir(_ r: inout ResultadoPruebas) {
     motor.esperando { tercero.cerrar() }
     let alFinal = motor.esperando { motor.documentosAbiertos }
     r.comprobar(alFinal == base, "R3: al final, los documentos abiertos como antes (\(alFinal) y antes \(base))")
+}
+
+/// 0.28: dónde va cada miniatura en el panel (una A4, una apaisada y una cuadrada pequeña, en los 279 puntos del panel), cuáles
+/// tocan una zona y en cuál cae un clic; el orden de lo que se pide con las del panel; y R1, que ya no tira la versión pequeña
+private func probarMiniaturas(_ r: inout ResultadoPruebas) {
+    let d = DisposicionMiniaturas(tamanos: [CGSize(width: 595, height: 842), CGSize(width: 842, height: 595),
+                                            CGSize(width: 100, height: 100)], ancho: 279)
+    r.comprobar(d.marco(1) == CGRect(x: 70, y: 12, width: 139, height: 196)
+                && d.marco(2) == CGRect(x: 65, y: 239, width: 150, height: 106)
+                && d.marco(3) == CGRect(x: 65, y: 376, width: 150, height: 150)
+                && d.tamano == CGSize(width: 279, height: 559) && d.marco(4) == .zero,
+                "miniaturas: cada una en la caja de 150 × 196, centrada, con su número debajo: \(d.marcos), \(d.tamano)")
+    r.comprobar(d.celda(1) == CGRect(x: 0, y: 7, width: 279, height: 227) && d.celda(2).minY == d.celda(1).maxY
+                && d.celda(3) == CGRect(x: 0, y: 371, width: 279, height: 181),
+                "miniaturas: las celdas, seguidas y de lado a lado: \(d.celda(1)), \(d.celda(2)), \(d.celda(3))")
+    let enZona = d.paginas(en: CGRect(x: 0, y: 240, width: 279, height: 10))
+    let entreDos = d.paginas(en: CGRect(x: 0, y: 230, width: 279, height: 10))
+    let fuera = d.paginas(en: CGRect(x: 0, y: 600, width: 279, height: 10))
+    r.comprobar(enZona == [2] && entreDos == [1, 2] && fuera.isEmpty,
+                "miniaturas: las que tocan una zona: \(enZona), \(entreDos), \(fuera)")
+    let clics = [CGPoint(x: 5, y: 300), CGPoint(x: 5, y: 371), CGPoint(x: 5, y: 370.5), CGPoint(x: 5, y: 553),
+                 CGPoint(x: 300, y: 300)].map { d.pagina(en: $0) }
+    r.comprobar(clics == [2, 3, 2, 0, 0], "miniaturas: en qué página cae un clic (fuera de las celdas, ninguna): \(clics)")
+    let estrecha = DisposicionMiniaturas(tamanos: [CGSize(width: 595, height: 842)], ancho: 100)
+    let vacia = DisposicionMiniaturas(tamanos: [], ancho: 279)
+    r.comprobar(estrecha.marco(1) == CGRect(x: 12, y: 12, width: 76, height: 108) && vacia.paginas == 0
+                && vacia.tamano == CGSize(width: 279, height: 24) && vacia.paginas(en: CGRect(x: 0, y: 0, width: 279, height: 24)).isEmpty,
+                "miniaturas: en un panel estrecho, más pequeñas; sin páginas, nada: \(estrecha.marco(1))")
+
+    // el orden: las del panel, tras los trozos y antes de las buenas de alrededor; sin repetir las pequeñas que ya van, ni
+    // las que ya están
+    let pequenaDe = { (p: Int) in ClaveImagen(doc: 1, pagina: p, escala: 475) }
+    let orden = MesaLectura.ordenDibujos(
+        visibles: [5], alrededor: [6], miniaturas: [pequenaDe(4), pequenaDe(5), pequenaDe(9), pequenaDe(4)],
+        buena: { ClaveImagen(doc: 1, pagina: $0, escala: 2800) },
+        pequena: { p, _ in pequenaDe(p) },
+        falta: { k in k != pequenaDe(9) },              // la miniatura de la 9 ya está
+        sinNada: { $0 == 5 })                            // la 5 no tiene nada; la 6, sí
+    let ordenTexto = orden.map { String($0.pagina) + "/" + String($0.escala) }
+    r.comprobar(ordenTexto == ["5/475", "5/2800", "4/475", "6/2800"],
+                "0.28: las miniaturas, tras las buenas visibles y antes de las de alrededor, sin repetir: \(ordenTexto)")
+
+    // R1 desde la 0.28: al llegar la buena, sobra la de la escala de antes, pero no la pequeña (es la miniatura) ni los
+    // trozos; al llegar la pequeña, nada; al llegar un trozo, el mismo trozo a otra escala
+    let buena = ClaveImagen(doc: 1, pagina: 3, escala: 2800)
+    let antes = ClaveImagen(doc: 1, pagina: 3, escala: 1400)
+    let pequena = ClaveImagen(doc: 1, pagina: 3, escala: 475)
+    let trozoViejo = ClaveImagen(doc: 1, pagina: 3, escala: 8000, trozo: 1)
+    let otroTrozo = ClaveImagen(doc: 1, pagina: 3, escala: 8000, trozo: 2)
+    let trozoNuevo = ClaveImagen(doc: 1, pagina: 3, escala: 9000, trozo: 1)
+    let todas = [buena, antes, pequena, trozoViejo, otroTrozo]
+    let alLlegarBuena = MesaLectura.sobranAlLlegar(buena, todas, pequena: 475)
+    let alLlegarPequena = MesaLectura.sobranAlLlegar(pequena, todas, pequena: 475)
+    let alLlegarTrozo = MesaLectura.sobranAlLlegar(trozoNuevo, todas + [trozoNuevo], pequena: 475)
+    r.comprobar(alLlegarBuena == [antes] && alLlegarPequena.isEmpty && alLlegarTrozo == [trozoViejo],
+                "0.28: R1 ya no tira la versión pequeña: \(alLlegarBuena), \(alLlegarPequena), \(alLlegarTrozo)")
 }

@@ -6,6 +6,33 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.28, las miniaturas del panel lateral en el visor propio** (10/12/2026, sin probar aún en el Mac). Lo siguiente de F2,
+  aprobado por el usuario (16:21: «Perfecto. Vamos con ello») tal como se le propuso: una columna, la página que se lee
+  marcada y el panel siguiéndola, un clic lleva a su página; las imágenes, las versiones pequeñas, solo las que se ven en
+  el panel. Un solo cambio.
+  - `Visor/Miniaturas.swift` (nuevo): `DisposicionMiniaturas` (pura: la caja de 150 × 196 de PDFThumbnailView en el de
+    Apple, centradas, con el número debajo; celdas de lado a lado; `paginas(en:)` y `pagina(en:)`), `LienzoMiniaturas`
+    (papel, imagen con interpolación alta, número; la que se lee, con un anillo del color de acento; un clic → `alElegir`;
+    `acceptsFirstMouse`) y `VistaMiniaturas` (desplazamiento vertical; `poner`, `ajustarAncho`, `marcar(_:seguir:)`, que
+    desplaza lo justo con `scrollToVisible`, `repintar`, `zonaVisible`, `renovarLienzo` como el de lectura, y los PDF
+    soltados encima → `alSoltar`).
+  - MesaLectura: `miniaturas`, al lado de la vista y encima o debajo de la página igual que ella (`debajo`);
+    `colocarMiniaturas` con el `lado` de `marco` (la página ya lo mandaba para el de Apple; antes se ignoraba). Registro:
+    `lectura miniaturas: se ven (A pt de ancho; doc=N)`, `lectura miniaturas: ocultas` y `lectura miniaturas: ir a la
+    página P (doc=N)`. En `pedirDibujos`, las miniaturas que se ven, protegidas (R1) y queridas, y las de media altura del
+    panel arriba y abajo; `ordenDibujos(miniaturas:)` las pone tras los trozos y antes de las buenas de alrededor, sin
+    repetir las pequeñas que ya pide la vista. `movido` marca la página y el panel la sigue; `mostrar` (después de poner
+    la posición), `cerrar`, `reabierto` y `reiniciar` las ponen o las vacían; `vaciar` renueva también su lienzo. Mover el
+    panel durante un pellizco no pide nada.
+  - R1 cambia (§9, tabla de reglas): al llegar la buena ya no se tira la versión pequeña, que es la miniatura (sale del
+    cupo cuando le toca, por LRU), y una pequeña que llega no quita nada ni se descarta (`sobranAlLlegar`, pura). Fuera
+    `pequenasPedidas`: que una imagen es la pequeña se sabe por su escala (`escalaPequenaDe`). Efecto [Probable]: al volver
+    a páginas ya vistas, la pequeña en vez de la página en blanco.
+  - TCEE.swift: solo el color de fondo de las miniaturas (`EstiloMesa.papel`, como el de la vista de lectura). mesa.js: el
+    panel ya no dice que el visor de prueba no tiene miniaturas (deja el hueco, como con el de Apple), y Ajustes › Mesa
+    las cuenta entre lo que hace. `ver_mesa.js`: con el visor de prueba, la página manda `lado` (en la nube, todo bien).
+  - Pruebas: 7 más en `probarMiniaturas` (disposición, zonas, clics, panel estrecho y vacío, orden, R1): T = 1353 (1019
+    sin PDFium).
 - **0.27, trozos con mucho zoom y pequeñas por delante** (10/12/2026; instalada en el Mac a las 16:00, 1346 de 1346, y
   probada de 16:01 a 16:06: §9, «Resultado de la 0.27»). El usuario (15:47), tras
   la 0.26: «Vamos con ambos arreglos, más sencillo dejarlo hecho ahora. Creo que podríamos implementar a la vez la
@@ -257,7 +284,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Motor: páginas leídas y `reciclarSiToca` (R2, con `HuellaFichero` y `Alivio`), `mantenerAbiertas` (R5), `tamanos()` e
     `imagen(pagina:escala:)` (solo la imagen, sin contar letras ni tinta).
   - Reglas activas: R1 sin trozos (por encima de ladoMaximo, 4096 px por lado, la imagen se estira), R2, R5 y R8. **R3 y R4,
-    en la 0.20** (al final, R3 llegó en la 0.22); trozos y miniaturas, y búsqueda (R6, R7), después.
+    en la 0.20** (al final, R3 llegó en la 0.22); trozos y miniaturas, y búsqueda (R6, R7), después. (Trozos, 0.27;
+    miniaturas, 0.28; falta la búsqueda.)
   - En el visor de prueba no están (contestan `codigo: "motor"` o no hacen nada, §6): buscar, miniaturas, seleccionar,
     copiar, marcas, recortar y guardar. Los enlaces del PDF no se siguen (F3).
   - Pruebas: `PruebasLectura.swift` (48 sin PDFium y 24 con él: T = 1271, 946 sin PDFium) y 8 comprobaciones nuevas en
@@ -372,7 +400,14 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     y el término medio, que le pareció «una opción solvente y sencilla»: grande solo en la página que se mira y pequeño en
     las demás (se le dijo [Probable] que con mucho zoom casi siempre se mira una sola página y el ahorro sería de las de
     alrededor, quizá poco). También se le explicó qué es la memoria apartada (borrador que PDFium suelta y el Mac no recoge
-    en el acto; 240–370 MB de los 768 al minuto).
+    en el acto; 240–370 MB de los 768 al minuto). Preguntó (16:41) si es preocupante, si merece la pena y qué implicaría
+    reducirla. Respuesta: en el Mac no frena nada por sí misma ([Probable]: el Mac la recupera si otra app la necesita;
+    Apple se quedó con 1,1 GB sin nada abierto en la 0.15); ayuda algo (reutilizarla: 55 frente a 70 ms en la 23, §9,
+    «Resultado de la 0.24»); en el iPad [Suposición] podría importar (cierra lo que pasa de su límite). Opciones para los
+    retoques, en este orden: (1) pedir al Mac que la recoja antes (`MallocSpaceEfficient=1` [Suposición]; precio [Probable]
+    ~3 ms por página a zoom normal y ~15 ms con mucho zoom), medido junto con la comparación con Apple en la misma lectura;
+    (2) menos borrador en PDFium (fondo pequeño o por franjas); (3) que él revise la meta del minuto para el Mac (comparar
+    con Apple en vez de 500 MB fijos).
     Además, cuando llegue el retoque de las páginas en blanco (abajo), explicarle bien qué hace y qué implica antes de
     tocar nada (usuario, 16:21: «necesitaré, no obstante, que me expliques bien las implicaciones que tiene y qué es lo
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
@@ -400,6 +435,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | Miniaturas en el visor propio (0.28); R1 deja la versión pequeña | Lo siguiente de F2 tras la 0.27 (orden acordado a las 15:25: pequeña, miniaturas, búsqueda). Usuario (16:21): «Perfecto. Vamos con ello». Como las del de Apple (150 × 196, una columna, la actual marcada y seguida, clic para ir) y con la versión pequeña de la 0.26 como imagen; para que la miniatura no desaparezca al llegar la buena, R1 ya no tira la pequeña (0,45 MB; sale por LRU) |
 | 10/12/2026 | Trozos y pequeñas por delante, juntos (0.27) | El usuario (15:47) prefirió hacer ya los trozos (antes «no por ahora») y las pequeñas por adelantado, en una versión: «más sencillo dejarlo hecho ahora». Sin detector de parada (lo rechazó: «podría fallar»): el orden de la cola basta. Cloud: los trozos salen iguales que la página entera en el PDF del motor y en la página 23 de De Grauwe; en la 17, distintos en los trazos que hay sobre el escaneado (§9, «Trozos») |
 | 10/12/2026 | Versión pequeña primero (0.26) y orden de F2: pequeña, miniaturas, búsqueda; trozos, no por ahora | El usuario notó páginas en blanco al bajar deprisa (15:19) y preguntó si arreglarlo no gastaría mucha memoria: ~0,45 MB por página pequeña frente a ~15 MB de la buena. Aprobado a las 15:25: «Intentémoslo, de acuerdo»; miniaturas, «Cierto»; búsqueda, «Perfecto»; trozos (nitidez con mucho zoom: por encima de ~2,4 en pantalla ×2 la página se estira), «Esto no es necesario, realmente está muy bien la nitidez» |
 | 10/12/2026 | Retoques y prueba final, al final: se sigue construyendo en prueba | Usuario (15:19), ante la 0.26 propuesta (R3 a 120 s antes de la sesión de la puerta 2): «No, déjalo por ahora apuntado. Vamos a seguir construyendo en prueba y dejamos los retoques finales para cuando esté todo hecho. Sino las pruebas me consumirán mucho tiempo innecesariamente». La sesión de la puerta 2, la memoria (huella al minuto de parar, §9, «Resultado de la 0.25») y los 120 s de R3 van al final (F5). Riesgo, dicho al usuario: la puerta 2 servía para decidir a tiempo si seguir con el visor propio; con la 0.25 (ni un atasco), [Probable] pequeño. Las pruebas de cada versión, cortas |
@@ -442,6 +478,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; desde la 0.26, `ColaDibujos` (lo que falta pedir al motor, en orden); sin AppKit ni PDFium | 0.19 |
+| `app/mac/Visor/Miniaturas.swift` | `DisposicionMiniaturas` (pura: dónde va cada miniatura en el panel, celdas, zonas y clics), `LienzoMiniaturas` (las pinta, la actual marcada) y `VistaMiniaturas` (desplazamiento, seguir la actual, renovar el lienzo, PDF soltados) | 0.28 |
 | `app/mac/Visor/Trozos.swift` | `Trozos`: la cuadrícula de trozos de una página a la escala de la pantalla (1024 px, desde arriba a la izquierda), su rectángulo y los que tocan una zona; sin AppKit ni PDFium | 0.27 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
@@ -728,6 +765,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1353 desde la 0.28: 7 más en `probarMiniaturas` (A4, apaisada y cuadrada en 279 pt: 139 × 196 en x = 70, 150 × 106
+  y 150 × 150 en x = 65, celdas seguidas, 559 pt en total; las que tocan una zona; en qué celda cae un clic; panel de 100
+  pt y sin páginas; `ordenDibujos` con miniaturas, sin repetir; `sobranAlLlegar`: la buena no tira la pequeña ni los
+  trozos, la pequeña no tira nada, un trozo tira el mismo trozo a otra escala). Sin PDFium, T = 1019.
 - T = 1346 desde la 0.27: 3 más en `probarTrozos` (cuadrícula de 595 × 842 pt a 4: 3 × 4 trozos, el último de 332 ×
   296 px; los que tocan una zona; lo que se sale se recorta), 1 en `probarAyudasMesaLectura` (`ordenDibujos` con lejos y
   trozos) y, con PDFium, 2 en `probarTrozosMotor` (la página 1 del PDF del motor a 3, 1200 × 900 px: los trozos 1 y 2,
@@ -902,7 +943,7 @@ Términos:
 
 | Regla | Contrato | Rastro en la línea `memoria` (R8) |
 | --- | --- | --- |
-| R1 Cupo | 256 MiB (268 435 456 B) para todas las imágenes de todos los documentos: páginas, mosaicos y miniaturas (las fotos de R3 van aparte). Protegidas: las que están en pantalla en la pestaña a la vista (páginas y miniaturas visibles); nunca salen, aunque solas pasen del cupo. Si una nueva no cabe, salen las no protegidas que llevan más tiempo sin mostrarse (LRU por última vez en pantalla). Adelanto, solo en la pestaña a la vista y después de lo visible: una altura de vista arriba y otra abajo, a la escala actual. Zoom: la imagen de la escala anterior se muestra estirada hasta que llega la nueva, y entonces se suelta; durante un pellizco, desde la 0.19.3, las visibles se piden al zoom del momento como mucho cada 0,15 s, sin adelanto. Página de más de 16 777 216 px a la escala (≈ 290 % en A4 con pantalla ×2): mosaicos (tamaño por fijar en F2), solo de lo visible y del adelanto, sobre una imagen de fondo de la página entera de ≤ 2 Mpx | `cupo U/256 MB (N imágenes, P protegidas)` en cada línea; `cupo pasado por lo protegido` si ocurre |
+| R1 Cupo | 256 MiB (268 435 456 B) para todas las imágenes de todos los documentos: páginas, mosaicos y miniaturas (las fotos de R3 van aparte). Protegidas: las que están en pantalla en la pestaña a la vista (páginas y miniaturas visibles); nunca salen, aunque solas pasen del cupo. Si una nueva no cabe, salen las no protegidas que llevan más tiempo sin mostrarse (LRU por última vez en pantalla). Adelanto, solo en la pestaña a la vista y después de lo visible: una altura de vista arriba y otra abajo, a la escala actual. Zoom: la imagen de la escala anterior se muestra estirada hasta que llega la nueva, y entonces se suelta (desde la 0.28, salvo la versión pequeña, que es también la miniatura: sale por LRU); durante un pellizco, desde la 0.19.3, las visibles se piden al zoom del momento como mucho cada 0,15 s, sin adelanto. Página de más de 16 777 216 px a la escala (≈ 290 % en A4 con pantalla ×2): mosaicos (tamaño por fijar en F2), solo de lo visible y del adelanto, sobre una imagen de fondo de la página entera de ≤ 2 Mpx | `cupo U/256 MB (N imágenes, P protegidas)` en cada línea; `cupo pasado por lo protegido` si ocurre |
 | R2 Reciclar | Con 100 páginas leídas, en la cola y entre dos trabajos (no espera a que el usuario pare: en un desplazamiento largo no pararía): cerrar las páginas abiertas (R5), `FPDF_CloseDocument`, `FPDF_LoadDocument` del mismo camino, cuenta a cero. Solo si tamaño y fecha de modificación del fichero son los de la apertura y la reapertura da el mismo número de páginas; si no, no se recicla (se apunta) y el documento sigue así hasta cerrarse o vaciarse (R3) | `reciclar doc=N: huella A → B MB` / `reciclado omitido doc=N: motivo` |
 | R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s (desde la 0.22, hecho; en las versiones de prueba, 5 s, pedido por el usuario: §1). Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N (I imágenes fuera del cupo; foto de P páginas, K KB)` / `volver pestaña doc=N (T ms hasta la página nítida)`; además, `lectura volver doc=N: reabierta en T ms[; el fichero cambió…]` |
 | R4 Avisos | (Desde la 0.23, hecho; el menú Pruebas los finge.) `DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])`. `.warning`: soltar del cupo todo lo no protegido, R2 en todos los documentos (mismas condiciones) y `malloc_zone_pressure_relief(nil, 0)`. `.critical`: además, R3 inmediato en las pestañas que no están a la vista, y soltar letras (R6) y textos (R7) salvo los de la pestaña a la vista | `aviso` / `aviso grave`, con la huella antes y después |
@@ -1568,6 +1609,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac: pendiente |
 | 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac (16:00): 1346/1346; probada 16:01–16:06: trozos bien; a 24 páginas/s, un 60 % menos de páginas en blanco por página; atascos al alejar el zoom desde 8 (§9) |
 | 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac (15:35): 1340/1340; probada 15:36–15:39: a 9 páginas/s casi sin páginas en blanco; a 30, aún muchas; 0 atascos (§9) |
 | 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac (12:03): 1337/1337; probada 12:05–12:07: el propio, 0 atascos bajando 137 páginas en 4,8 s; Apple, 1 bajando 131 en 11,9 s (§9) |

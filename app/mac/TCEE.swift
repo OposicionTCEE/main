@@ -85,6 +85,8 @@
 // cambia en este comentario.
 // 0.27: en el visor de prueba, trozos nítidos con mucho zoom (Visor/Trozos.swift) y las pequeñas, con más antelación
 // (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.28: en el visor de prueba, las miniaturas del panel lateral (Visor/Miniaturas.swift; VISOR.md §1); aquí, solo su color de
+// fondo, el papel de la Mesa, como el de la vista de lectura.
 import Cocoa
 import Security
 import WebKit
@@ -4177,6 +4179,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         ventana.contentView = contenedor
         puente.mesa.colocar(en: contenedor, web: web, ventana: ventana)
         puente.lectura.vista.desplazamiento.backgroundColor = EstiloMesa.papel   // el visor de prueba (0.19), oculto hasta que se use
+        puente.lectura.miniaturas.fondo = EstiloMesa.papel                       // y sus miniaturas (0.28), en el panel lateral
         puente.lectura.colocar(en: contenedor, web: web)
         ventana.initialFirstResponder = web   // el teclado, para la página (ya no es ella la vista de la ventana, sino su contenedor)
         if !ventana.setFrameUsingName("TCEE.ventana") { ventana.center() }
