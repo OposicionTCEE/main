@@ -359,9 +359,15 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     me comentaste que segmentando la página conseguiríamos reducir el consumo de memoria, ¿por qué no ha sucedido así?»;
     lo había dicho la pestaña «Memoria del visor» del Plan: «con zoom alto solo se dibuja el trozo que se ve»). Respuesta
     (16:3x): [Probable] unas cuatro páginas de 47 MB a la vez en el pico de las 16:03:39 (vivas 62, 351 MB; cupo 254 con 47
-    imágenes); con fondo de ≤ 2 Mpx, unos 150 MB menos (en uso, de 413 a ~260); contrapartida [Probable]: durante el
-    pellizco (sin trozos) y mientras llegan los de una zona nueva, el fondo se estira ~8 veces en vez de ~3. Pendiente de
-    su decisión: 0.29 justo después de las miniaturas, o retoques del final.
+    imágenes); contrapartida [Probable]: durante el pellizco (sin trozos) y mientras llegan los de una zona nueva, el fondo
+    se estira ~8 veces en vez de ~3. El ahorro que se le dio (unos 150 MB; en uso, de 413 a ~260) estaba inflado y se le
+    corrigió a las 16:3x: el cupo estuvo lleno (251–254 de 256 MB) en todo lo hecho a zoom 8, y lo que no ocupe el fondo lo
+    ocupan trozos ya vistos (LRU); [Probable] solo bajaría lo vivo fuera del cupo (lo que la vista retiene un momento: 15
+    imágenes, ~97 MB, a las 16:03:39) y [Suposición] parte de lo apartado de PDFium, que es lo que hizo fallar la huella al
+    minuto (768 MB). Se le explicó para no informáticos: el fondo es lo que se ve mientras no hay trozos; se elige su
+    tamaño, no «trozos o pellizco»; hay términos medios (grande solo en la página que se mira). Antes de decidir: medir en la
+    nube el malloc de paso de PDFium con fondo de 47 MB frente a 8 MB y trozos a zoom 8 (como en la 0.24, `/tmp/medir024`).
+    Propuesto (16:3x): dejarlo para los retoques del final, con esa medida hecha; pendiente de su respuesta.
     Además, cuando llegue el retoque de las páginas en blanco (abajo), explicarle bien qué hace y qué implica antes de
     tocar nada (usuario, 16:21: «necesitaré, no obstante, que me expliques bien las implicaciones que tiene y qué es lo
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
