@@ -2,7 +2,8 @@
 // letras desde la 0.17; enlaces, índice y búsqueda (con Busqueda.swift) desde la 0.18; desde la 0.19, la memoria de F2
 // (VISOR.md §9, «Memoria»): páginas leídas y reciclado (R2), páginas abiertas solo las visibles (R5) y la imagen ligera de
 // una página para la vista de lectura. Desde la 0.24, la memoria de esas imágenes se pide directamente al sistema
-// (`MemoriaPagina`) y vuelve a él en cuanto se suelta la imagen.
+// (`MemoriaPagina`) y vuelve a él en cuanto se suelta la imagen. Desde la 0.32, esas imágenes pueden salir con las letras
+// más negras (`Grises`: los grises intermedios, más oscuros; el blanco y el negro, igual).
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
@@ -227,6 +228,40 @@ enum ImagenesVivas {
         candado.lock()
         defer { candado.unlock() }
         return (cuantas, bytes)
+    }
+}
+
+/// Letras más negras (0.32; VISOR.md §9, «Nitidez» y «Letras más negras»): una tabla que oscurece los grises intermedios de
+/// lo que dibuja PDFium, `g' = 255 · (g/255)^γ`, la misma para azul, verde y rojo; el blanco (255) y el negro (0) no cambian.
+/// En la nube, γ ≈ 1,5–1,6 dejaba los bordes de las letras como los de Apple (9/12/2026); toca también los grises de figuras
+/// y fotos. Se aplica en la memoria de la imagen, antes de hacer el CGImage, en la cola del motor.
+enum Grises {
+    static let gammaNegras = 1.5
+    static let negras = tabla(gamma: gammaNegras)
+
+    /// La tabla de 256 valores para `gamma` (1: la identidad)
+    static func tabla(gamma: Double) -> [UInt8] {
+        return (0..<256).map { i in UInt8(max(0, min(255, (255 * pow(Double(i) / 255, gamma)).rounded()))) }
+    }
+
+    /// Pasa por `tabla` los tres colores de cada píxel de un mapa BGRA (`fila` bytes por fila); el alfa no se toca. Con las
+    /// páginas opacas (fondo blanco, alfa 255), lo mismo con alfa premultiplicado que sin él.
+    static func aplicar(_ tabla: [UInt8], a memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int) {
+        guard tabla.count == 256, ancho > 0, alto > 0 else { return }
+        tabla.withUnsafeBufferPointer { t in
+            guard let tb = t.baseAddress else { return }
+            for y in 0..<alto {
+                let linea = (memoria + y * fila).assumingMemoryBound(to: UInt8.self)
+                var i = 0
+                let fin = ancho * 4
+                while i < fin {
+                    linea[i] = tb[Int(linea[i])]
+                    linea[i + 1] = tb[Int(linea[i + 1])]
+                    linea[i + 2] = tb[Int(linea[i + 2])]
+                    i += 4
+                }
+            }
+        }
     }
 }
 
@@ -758,8 +793,9 @@ final class DocumentoPDFium {
     }
 
     /// La página dibujada para la vista de lectura (0.19): solo la imagen, sin contar letras ni medir la tinta, con fondo
-    /// blanco y las anotaciones. `escala` en píxeles por punto; como mucho, ladoMaximo píxeles por lado.
-    func imagen(pagina: Int, escala: Double) -> Result<CGImage, FalloMotor> {
+    /// blanco y las anotaciones. `escala` en píxeles por punto; como mucho, ladoMaximo píxeles por lado. Desde la 0.32, con
+    /// `grises` (una tabla de `Grises`), los grises pasan por ella.
+    func imagen(pagina: Int, escala: Double, grises: [UInt8]? = nil) -> Result<CGImage, FalloMotor> {
         enCola()
         #if canImport(CPDFium)
         return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
@@ -780,6 +816,7 @@ final class DocumentoPDFium {
             }
             FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)                // el mapa de PDFium no es dueño de la memoria: no la suelta
+            if let g = grises { Grises.aplicar(g, a: memoria, ancho: m.ancho, alto: m.alto, fila: fila) }
             guard let img = MotorPDFium.imagen(sinCopia: memoria, ancho: m.ancho, alto: m.alto, fila: fila) else {
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))   // la memoria ya se soltó
             }
@@ -793,8 +830,9 @@ final class DocumentoPDFium {
     /// Un trozo de una página a `escala` (0.27): el rectángulo `trozo` de `Trozos` en la página entera a esa escala, sin el
     /// tope de ladoMaximo (la página entera no cabría). PDFium dibuja la página entera desplazada (origen negativo) en un mapa
     /// del tamaño del trozo y recorta el resto, como pypdfium2 al recortar; en la nube, los trozos salen iguales que la misma
-    /// parte de la página entera (VISOR.md §9, «Trozos»). La memoria, como en `imagen(pagina:escala:)`.
-    func imagen(pagina: Int, escala: Double, trozo: Int) -> Result<CGImage, FalloMotor> {
+    /// parte de la página entera (VISOR.md §9, «Trozos»). La memoria y, desde la 0.32, `grises`, como en
+    /// `imagen(pagina:escala:)`.
+    func imagen(pagina: Int, escala: Double, trozo: Int, grises: [UInt8]? = nil) -> Result<CGImage, FalloMotor> {
         enCola()
         #if canImport(CPDFium)
         return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
@@ -814,6 +852,7 @@ final class DocumentoPDFium {
             FPDF_RenderPageBitmap(mapa, pag, Int32(-r.x), Int32(-r.y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
                                   0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)
+            if let g = grises { Grises.aplicar(g, a: memoria, ancho: r.ancho, alto: r.alto, fila: fila) }
             guard let img = MotorPDFium.imagen(sinCopia: memoria, ancho: r.ancho, alto: r.alto, fila: fila) else {
                 return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
             }

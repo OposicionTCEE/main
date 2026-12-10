@@ -96,6 +96,9 @@
 // 0.31: la app arranca con MallocSpaceEfficient=1 (Info.plist, LSEnvironment), que hace que malloc devuelva en el acto al
 // sistema la memoria soltada (VISOR.md §9, «Memoria apartada: medida en el Mac»); MesaMac apunta al crearse si lo tiene
 // (Medidas.lineaMalloc).
+// 0.32: en el visor de prueba, libros en disco (LibrosEnDisco.swift: las versiones pequeñas y el texto de los tres últimos
+// libros puestos en pantalla), preparados en los ratos libres del motor, y las letras más negras, que elige Ajustes › Mesa:
+// mesaReiniciar {motor, letras} (VISOR.md §1).
 import Cocoa
 import Security
 import WebKit
@@ -4104,11 +4107,18 @@ final class Puente: NSObject, WKScriptMessageHandler {
             // el motor para esta carga de la página (0.19): el de Apple o el de prueba con PDFium, si la app lo trae
             let pide = (cuerpo["motor"] as? String) == "pdfium"
             pdfium = pide && MotorPDFium.disponible
+            // 0.32: las letras del visor de prueba, más negras o como las dibuja PDFium (Ajustes › Mesa)
+            lectura.letrasNegras = (cuerpo["letras"] as? String) == "negras"
             _ = lectura.reiniciar()
             var r = mesa.reiniciar()
             r["motor"] = pdfium ? "pdfium" : "apple"
+            r["letras"] = lectura.letrasNegras ? "negras" : "pdfium"
             if pide && !pdfium { r["aviso"] = "Esta app se fabricó sin PDFium: la Mesa sigue con el visor de Apple." }
-            RegistroMesa.anotar("motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")")
+            var lineaMotor = "motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")"
+            if pdfium {
+                lineaMotor += lectura.letrasNegras ? "; letras más negras (γ \(Grises.gammaNegras))" : "; letras como las dibuja PDFium"
+            }
+            RegistroMesa.anotar(lineaMotor)
             contestar(id, r)
         case "mesaElegir":
             mesa.elegir(en: web?.window) { r in self.contestar(id, r) }

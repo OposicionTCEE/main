@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.31, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.32, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1561,3 +1561,16 @@ después.
   Probada por el usuario (10/12/2026, instalada a las 22:20, 1366 de 1366; prueba de 22:22 a 22:24): «Todo
   aparentemente igual». Según el registro, la app arrancó con el ajuste y, al minuto de parar, ocupaba 352 MB (en la 0.27,
   768): la meta de 500 se cumple; ningún atasco en la prueba.
+  **0.32 (11/12/2026, de prueba)**, tres cambios a la vez, como pidió el usuario: (1) al poner un libro en pantalla, el
+  visor de prueba lo prepara en los ratos libres (cuando no hay nada que dibujar y no se desplaza ni se hace zoom): lee su
+  texto, para que la primera búsqueda sea rápida, y guarda en disco sus versiones borrosas y su texto, solo de los tres
+  últimos libros puestos en pantalla; al volver a abrirlo, las borrosas llegan del disco; (2) letras más negras, como las
+  del visor de Apple, con un interruptor en Ajustes › Mesa › Letras («Más negras», por defecto, o «Como las dibuja
+  PDFium»; se aplica al recargar); (3) la instalación ya no mide la memoria apartada (tarda lo de antes).
+  **Por comprobar (0.32)**, unos 4 minutos: (1) la tarea dice «Pruebas del visor: 1374 de 1374 aciertan (…)»; (2) en
+  Ajustes › Mesa, Motor «PDFium (de prueba)» y Letras «Más negras»; (3) abrir De Grauwe y dejarlo quieto 20 segundos;
+  (4) buscar «inflation»; (5) bajar muy deprisa hasta el final y volver arriba; (6) cerrar la pestaña del libro, abrirlo
+  otra vez y, nada más abrirlo, bajar muy deprisa hasta el final; (7) mirar la página 1, elegir Letras «Como las dibuja
+  PDFium» y «Recargar ahora», mirar la página 1 otra vez y dejar elegidas las que se prefieran. Decir a Claude la hora,
+  qué letras prefiere y si en (6) vio menos páginas en blanco que en (5). Un fallo sería que la app se quedara parada,
+  que la búsqueda no encontrara lo de antes o versiones borrosas que se vieran mal (manchas o colores raros).

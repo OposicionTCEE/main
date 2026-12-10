@@ -628,6 +628,7 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-vacia');
     let r = await ultimo(p, 'mesaReiniciar');
     comprobar(r && r.motor === 'apple', `por defecto, la Mesa pide el visor de Apple: ${JSON.stringify(r)}`);
+    comprobar(r && r.letras === 'negras', `0.32: por defecto, las letras más negras: ${JSON.stringify(r)}`);
     await p.evaluate(() => window.Ajustes.abrir('mesa'));
     await p.waitForSelector('[data-aj-motor="pdfium"]');
     comprobar((await p.getAttribute('[data-aj-motor="apple"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el motor elegido es el de Apple');
@@ -652,6 +653,10 @@ const errores = [], fallos = [];
     await p.waitForSelector('[data-aj-motor="pdfium"][aria-pressed="true"]');
     comprobar(/Ahora la Mesa usa el de prueba con PDFium/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
       'Ajustes › Mesa: dice que la Mesa ya usa el de prueba');
+    await p.click('[data-aj-letras="pdfium"]');
+    await p.waitForSelector('[data-aj-recargar]');
+    comprobar((await p.evaluate(() => localStorage.getItem('tcee.mesaLetras'))) === '"pdfium"' && /con las letras más negras/.test(await p.textContent('.aj-nota')),
+      '0.32: Ajustes › Mesa › Letras se guarda en este Mac y se aplica al recargar');
     await p.screenshot({ path: path.join(salida, 'ajustes-motor.png') });
     await ctx.close();
   }

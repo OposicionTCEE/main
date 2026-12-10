@@ -9,6 +9,8 @@
 // Desde la 0.29, las ayudas de la búsqueda: el primer hallazgo desde una página, pasar al siguiente y páginas sin letras.
 // Desde la 0.30, qué se pide al motor con una buena ya en camino (solo una pequeña) y la cola que guarda lo que se salta.
 // Desde la 0.31, la línea del registro que dice si la app arrancó con MallocSpaceEfficient=1.
+// Desde la 0.32, las letras más negras (la tabla y su paso por un mapa BGRA), el orden de la preparación, los libros en disco
+// (huella, pequeñas, texto y recorte, en una carpeta temporal) y las pequeñas del disco en la línea de la racha.
 
 import Foundation
 import CoreGraphics
@@ -30,6 +32,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarBuscarLectura(&r)
     probarDespacho(&r)
     probarLineaMalloc(&r)
+    probarLibrosEnDisco(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -828,4 +831,76 @@ private func probarLineaMalloc(_ r: inout ResultadoPruebas) {
     let otro = Medidas.lineaMalloc(["MallocSpaceEfficient": "0"])
     r.comprobar(puesto.contains("=1 puesto al arrancar") && sin.contains("como viene") && otro.contains("no lo activa"),
                 "0.31: la línea de malloc dice si el ajuste está puesto: «\(puesto)», «\(sin)», «\(otro)»")
+}
+
+/// 0.32: las letras más negras, el orden de la preparación, los libros en disco y la línea de la racha con las del disco
+private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
+    // las letras más negras: el blanco y el negro igual, los grises más oscuros; solo los tres colores, no el alfa
+    let t = Grises.negras
+    var crece = true
+    for i in 1..<256 where t[i] < t[i - 1] { crece = false }
+    r.comprobar(t[0] == 0 && t[255] == 255 && t[128] == 91 && t[200] == 177 && crece && Grises.tabla(gamma: 1)[77] == 77,
+                "0.32: γ 1,5 deja 128 en 91 y 200 en 177; 0 y 255, igual: \(t[128]), \(t[200])")
+    var pixeles: [UInt8] = [128, 128, 128, 255, 255, 0, 200, 255]
+    pixeles.withUnsafeMutableBytes { b in Grises.aplicar(t, a: b.baseAddress!, ancho: 2, alto: 1, fila: 8) }
+    r.comprobar(pixeles == [91, 91, 91, 255, 255, 0, 177, 255], "0.32: en un mapa BGRA, solo cambian los colores: \(pixeles)")
+    // el orden de la preparación: desde la página que se lee hacia delante y luego hacia atrás
+    r.comprobar(MesaLectura.ordenPreparar(paginas: 5, desde: 3) == [3, 4, 5, 2, 1]
+                && MesaLectura.ordenPreparar(paginas: 5, desde: 9) == [5, 4, 3, 2, 1]
+                && MesaLectura.ordenPreparar(paginas: 3, desde: 1) == [1, 2, 3] && MesaLectura.ordenPreparar(paginas: 0, desde: 1).isEmpty,
+                "0.32: el orden de la preparación")
+    // los libros en disco, en una carpeta temporal que se borra al acabar
+    let fm = FileManager.default
+    let raiz = fm.temporaryDirectory.appendingPathComponent("tcee-pruebas-libros-\(UUID().uuidString)", isDirectory: true)
+    defer { try? fm.removeItem(at: raiz) }
+    try? fm.createDirectory(at: raiz, withIntermediateDirectories: true)
+    let abc = raiz.appendingPathComponent("abc.txt")
+    try? Data("abc".utf8).write(to: abc)
+    r.comprobar(LibrosEnDisco.huella(de: abc) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "0.32: la huella es el SHA-256 del fichero")
+    let h = String(repeating: "a", count: 64)
+    let libro = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400, negras: true), raiz: raiz)
+    var leida: CGImage? = nil
+    if let ctx = CGContext(data: nil, width: 30, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                           space: CGColorSpaceCreateDeviceRGB(),
+                           bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) {
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 30, height: 40))
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 5, y: 5, width: 10, height: 10))
+        if let img = ctx.makeImage(), LibrosEnDisco.guardarPequena(img, en: libro.urlPequena(7)) {
+            leida = LibrosEnDisco.leerPequena(libro.urlPequena(7))
+        }
+    }
+    let otraVez = LibrosEnDisco.preparar(huella: h, variante: "pequenas-400-negras", raiz: raiz)
+    r.comprobar(libro.pequenas.isEmpty && leida?.width == 30 && leida?.height == 40 && otraVez.pequenas == [7]
+                && libro.urlPequena(7).lastPathComponent == "0007.jpg"
+                && libro.urlPequena(7).deletingLastPathComponent().lastPathComponent == "pequenas-400-negras",
+                "0.32: una pequeña se guarda en JPEG, se lee y se encuentra al volver: \(String(describing: leida?.width))")
+    let hola: [Unicode.Scalar] = Array("hola".unicodeScalars)
+    let guardado = LibrosEnDisco.guardarTexto([1: hola, 3: Array("x".unicodeScalars)], paginas: 3, en: libro.urlTexto)
+    let texto = LibrosEnDisco.leerTexto(libro.urlTexto, paginas: 3)
+    r.comprobar(guardado && texto?[1] == hola && texto?[2] == [] && texto?.count == 3
+                && LibrosEnDisco.leerTexto(libro.urlTexto, paginas: 4) == nil
+                && LibrosEnDisco.preparar(huella: h, variante: "pequenas-400-negras", raiz: raiz).tieneTexto,
+                "0.32: el texto plegado se guarda y se lee, solo con las mismas páginas")
+    // el recorte: quedan los tres usados más recientemente
+    let ahora = Date()
+    for (i, nombre) in ["b", "c", "d", "e"].enumerated() {
+        LibrosEnDisco.marcarUso(raiz.appendingPathComponent(String(repeating: nombre, count: 64), isDirectory: true),
+                                fecha: ahora.addingTimeInterval(Double(i - 10)))
+    }
+    LibrosEnDisco.marcarUso(libro.carpeta, fecha: ahora)
+    let fuera = Set(LibrosEnDisco.recortar(raiz: raiz, maximo: 3))
+    let quedan = Set(((try? fm.contentsOfDirectory(atPath: raiz.path)) ?? []).filter { $0.count == 64 })
+    r.comprobar(fuera == [String(repeating: "b", count: 64), String(repeating: "c", count: 64)]
+                && quedan == [h, String(repeating: "d", count: 64), String(repeating: "e", count: 64)]
+                && LibrosEnDisco.cuenta(raiz: raiz).libros == 3,
+                "0.32: el recorte deja los tres libros usados más recientemente: fuera \(fuera.map { $0.prefix(1) })")
+    // la línea de la racha, con las pequeñas que llegaron del disco
+    let racha = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
+                                       pintado: [], enBlanco: 0, pequenas: 9, buenas: 1, trozos: 0, zoom: 1, pellizco: false,
+                                       delDisco: 7)
+    r.comprobar(racha.contains("imágenes llegadas: pequeñas 9 (del disco 7), buenas 1, trozos 0"),
+                "0.32: la racha dice cuántas pequeñas llegaron del disco: «\(racha)»")
 }

@@ -46,6 +46,14 @@
 // 0.30, de esas dos, como mucho una que no sea pequeña (`buenasEnVueloMaximo`, `siguienteParaPedir`): una pequeña nueva
 // espera como mucho a la buena que se está dibujando, no a dos; y las pequeñas se piden seis pantallas por delante (antes, tres).
 //
+// Libros en disco y preparación (0.32; VISOR.md §9, «Libros en disco»): al ponerse en pantalla, cada libro tiene su huella y
+// su carpeta en disco (LibrosEnDisco.swift; solo los tres últimos). En los ratos libres del motor (nada que dibujar ni en
+// camino, sin desplazar ni hacer zoom, sin búsqueda), la pestaña a la vista se prepara página a página, desde la que se lee
+// hacia delante y luego hacia atrás: su texto plegado (R7), para que la primera búsqueda no lo lea, y su versión pequeña, al
+// disco. Las pequeñas que ya están en disco se leen de allí, fuera de la cola del motor (`enDisco`), y las que dibuja el
+// motor también se guardan. Con las letras más negras (Ajustes › Mesa, `letrasNegras`), el motor oscurece los grises
+// (Grises.negras) y las pequeñas van a otra carpeta.
+//
 // Fluidez (0.25, de prueba: se quita en F5): cada racha de desplazamiento o de zoom deja una línea «medida desplazar doc=N
 // (visor propio)» con la misma regla que la del visor de Apple (0.15; `SesionDesplazamiento`), los atascos del hilo principal
 // mientras dura (`VigiaAtascos`, igual que en el de Apple), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo
@@ -127,6 +135,33 @@ final class MesaLectura: NSObject {
         }
     }
 
+    /// 0.32: la preparación de una pestaña en los ratos libres del motor: el orden de sus páginas, por dónde va y lo que lleva
+    /// hecho, para la línea «lectura preparada»
+    fileprivate final class Preparacion {
+        let generacion: Int
+        let orden: [Int]
+        let inicio: Double              // ms (Medidas.ahora)
+        let textoDelDisco: Int
+        let pequenasAlEmpezar: Int
+        var siguiente = 0
+        var enMarcha = false
+        var esperando = false
+        var acabada = false
+        var msMotor: Double = 0
+        var textos = 0                  // páginas cuyo texto se ha leído ahora de PDFium
+        var pequenas = 0                // pequeñas dibujadas ahora para el disco
+        var fallos = 0
+        var pausas = 0                  // veces que ha tenido que esperar (dibujos, desplazamiento, zoom, búsqueda)
+
+        init(generacion: Int, orden: [Int], inicio: Double, textoDelDisco: Int, pequenasAlEmpezar: Int) {
+            self.generacion = generacion
+            self.orden = orden
+            self.inicio = inicio
+            self.textoDelDisco = textoDelDisco
+            self.pequenasAlEmpezar = pequenasAlEmpezar
+        }
+    }
+
     /// Un documento abierto en una pestaña
     private final class Pestana {
         let n: Int
@@ -144,9 +179,16 @@ final class MesaLectura: NSObject {
         var fotos: [Int: CGImage] = [:]     // página → copia pequeña de lo que se veía al dejar de estar a la vista
         var reabriendo = false
         var volviendoDesde: Double?         // ms (Medidas.ahora) desde que volvió vaciada, hasta que se ve nítida
-        // 0.29, R7: el texto plegado (Busqueda.plegado) de cada página ya recorrida al buscar
+        // 0.29, R7: el texto plegado (Busqueda.plegado) de cada página ya recorrida al buscar (desde la 0.32, también el
+        // preparado en los ratos libres o leído del disco)
         var plegados: [Int: [Unicode.Scalar]] = [:]
         var bytesPlegados: Int { plegados.values.reduce(0) { $0 + $1.count * 4 } }
+        // 0.32: el libro en disco (nil hasta saber la huella del fichero), si se está calculando, las páginas de texto que
+        // llegaron del disco y la preparación en los ratos libres
+        var libro: LibroEnDisco?
+        var calculandoHuella = false
+        var textoDelDisco = 0
+        var preparacion: Preparacion?
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -167,6 +209,11 @@ final class MesaLectura: NSObject {
     private var actual: Int?
     private var contador = 0
     private var enCamino: [ClaveImagen: Int] = [:]  // lo pedido al motor y aún no llegado, con la generación de su pestaña
+    private var enDisco: [ClaveImagen: Int] = [:]   // 0.32: pequeñas que se están leyendo del disco, con la generación
+    /// 0.32: las letras más negras (Grises.negras), según Ajustes › Mesa; las pone el puente antes de `reiniciar`
+    var letrasNegras = false
+    /// 0.32: dónde están los libros en disco
+    var raizDisco = LibrosEnDisco.raizPorDefecto
     private var cola = ColaDibujos()                // 0.26: lo que falta pedir, en orden (se pide de `enVueloMaximo` en vez)
     // 0.27: hacia dónde se va (1, bajando; −1, subiendo; 0, aún no se sabe) y el borde de arriba de lo que se veía
     private var direccion = 0
@@ -226,6 +273,7 @@ final class MesaLectura: NSObject {
     private var pequenasEnRacha = 0
     private var buenasEnRacha = 0
     private var trozosEnRacha = 0               // 0.27
+    private var delDiscoEnRacha = 0             // 0.32: de las pequeñas, las que llegaron del disco
 
     override init() {
         super.init()
@@ -289,6 +337,7 @@ final class MesaLectura: NSObject {
         aLaVista = nil
         abiertasPedidas = nil
         enCamino = [:]
+        enDisco = [:]
         deseadas.poner([])
         cola.poner([])
         vaciado.olvidarTodo()
@@ -492,6 +541,8 @@ final class MesaLectura: NSObject {
         anotar(linea)
         actualizarALaVista()
         pedirDibujos()
+        // 0.32: su libro en disco (la primera vez, con su huella) y la marca de que se ha puesto en pantalla
+        if t.libro == nil { adjuntarLibro(t) } else { usarLibro(t) }
         return ["ok": true, "pagina": t.pagina, "paginas": t.paginas]
     }
 
@@ -505,6 +556,8 @@ final class MesaLectura: NSObject {
         if aLaVista == n { aLaVista = nil }
         programarVaciado()
         enCamino = enCamino.filter { $0.key.doc != n }
+        enDisco = enDisco.filter { $0.key.doc != n }      // 0.32
+        t.preparacion = nil
         t.fotos = [:]
         let fuera = cupo.soltar(doc: n)
         if let d = t.documento { MotorPDFium.compartido.en { d.cerrar() } }
@@ -722,6 +775,7 @@ final class MesaLectura: NSObject {
         if encontrados.count >= MesaLectura.maximoHallados { linea += "; parada en \(MesaLectura.maximoHallados)" }
         anotar(linea + ")")
         b.listo(["ok": true, "n": encontrados.count, "i": encontradoActual])
+        seguirPreparando()      // 0.32: el motor vuelve a estar libre
     }
 
     /// Lleva a la vista el hallazgo actual: si su primer recuadro ya se ve entero, no se mueve; si no, lo deja a un tercio
@@ -1039,12 +1093,22 @@ final class MesaLectura: NSObject {
     /// documento abierto: las demás sobran.
     private func despachar() {
         guard let t = pestanaActual(), let documento = t.documento else { return }
-        while let k = MesaLectura.siguienteParaPedir(
-                &cola, enCamino: Array(enCamino.keys),
-                sobra: { k in k.doc != t.n || self.cupo.valor(k) != nil || self.enCamino[k] != nil },
-                esPequena: { k in self.esVersionPequena(k) }) {
+        let sobra: (ClaveImagen) -> Bool = { k in
+            k.doc != t.n || self.cupo.valor(k) != nil || self.enCamino[k] != nil || self.enDisco[k] != nil
+        }
+        // 0.32: las pequeñas que ya están en disco no esperan al motor: se leen de allí, aparte y sin hueco que esperar
+        if let libro = t.libro, !libro.pequenas.isEmpty {
+            while let k = cola.siguiente(sobra: sobra, vale: { k in
+                k.trozo == 0 && libro.pequenas.contains(k.pagina) && self.esVersionPequena(k)
+            }) {
+                leerDelDisco(k, libro, t.generacion)
+            }
+        }
+        while let k = MesaLectura.siguienteParaPedir(&cola, enCamino: Array(enCamino.keys), sobra: sobra,
+                                                     esPequena: { k in self.esVersionPequena(k) }) {
             encolar(k, documento, t.generacion)
         }
+        seguirPreparando()      // 0.32: si no queda nada que dibujar, un paso de la preparación
     }
 
     /// 0.30: lo siguiente que se pide al motor de `cola`, con `enCamino` ya pedidas: nada si ya van `enVueloMaximo`; si ya va
@@ -1073,13 +1137,14 @@ final class MesaLectura: NSObject {
         enCamino[k] = generacion
         let queridas = deseadas
         let umbral = MesaLectura.umbralReciclado
+        let tabla = grisesElegidos      // 0.32
         MotorPDFium.compartido.en { [weak self] in
             var imagen: CGImage? = nil
             var fallo: String? = nil
             if queridas.contiene(k) {
                 let escala = Double(k.escala) / 1000
-                let hecha = k.trozo > 0 ? d.imagen(pagina: k.pagina, escala: escala, trozo: k.trozo)
-                                        : d.imagen(pagina: k.pagina, escala: escala)
+                let hecha = k.trozo > 0 ? d.imagen(pagina: k.pagina, escala: escala, trozo: k.trozo, grises: tabla)
+                                        : d.imagen(pagina: k.pagina, escala: escala, grises: tabla)
                 switch hecha {
                 case .success(let img): imagen = img
                 case .failure(let f): fallo = f.description
@@ -1097,8 +1162,8 @@ final class MesaLectura: NSObject {
         }
     }
 
-    private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?) {
-        if enCamino[k] == generacion { enCamino.removeValue(forKey: k) }
+    private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?, delDisco: Bool = false) {
+        if !delDisco, enCamino[k] == generacion { enCamino.removeValue(forKey: k) }
         defer { despachar() }       // 0.26: lo siguiente de la cola
         // R3: de una pestaña cerrada, vaciada o reabierta después de pedirla, no vale
         guard let t = pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
@@ -1113,6 +1178,11 @@ final class MesaLectura: NSObject {
         dibujadas += 1
         if racha != nil {
             if esPequena { pequenasEnRacha += 1 } else if k.trozo > 0 { trozosEnRacha += 1 } else { buenasEnRacha += 1 }
+            if delDisco { delDiscoEnRacha += 1 }
+        }
+        // 0.32: la pequeña que ha dibujado el motor, también al disco
+        if esPequena, !delDisco, let libro = t.libro, !libro.pequenas.contains(k.pagina) {
+            guardarPequena(img, libro, k.pagina)
         }
         cupo.poner(k, img, coste: img.bytesPerRow * img.height)
         // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran, salvo la pequeña (0.28)
@@ -1181,6 +1251,7 @@ final class MesaLectura: NSObject {
             pequenasEnRacha = 0
             buenasEnRacha = 0
             trozosEnRacha = 0
+            delDiscoEnRacha = 0
             vigia.empezar(ahora: ms)
         } else {
             racha?.anotar(ms: ms, pagina: pagina)
@@ -1201,8 +1272,9 @@ final class MesaLectura: NSObject {
         racha = nil
         anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, enBlanco: enBlancoEnRacha,
                                       pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha, zoom: zoomRacha,
-                                      pellizco: pellizcoEnRacha))
+                                      pellizco: pellizcoEnRacha, delDisco: delDiscoEnRacha))
         pintadoEnRacha = []
+        seguirPreparando()      // 0.32: quieto otra vez
     }
 
     /// Cada pintado del lienzo (0.25, de prueba): si hay racha, cuenta para su línea
@@ -1217,12 +1289,14 @@ final class MesaLectura: NSObject {
 
     /// La línea de una racha del visor propio (0.25): la del visor de Apple (`SesionDesplazamiento.resumen` y los atascos,
     /// `VigiaAtascos.resumen`), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo pellizco; desde la 0.26,
-    /// también las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron; desde la 0.27, también los trozos
+    /// también las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron; desde la 0.27, también los
+    /// trozos; desde la 0.32, de las pequeñas, cuántas llegaron del disco (si alguna)
     static func lineaRacha(doc n: Int, _ s: SesionDesplazamiento, atascos: String, pintado: [Double], enBlanco: Int,
-                           pequenas: Int, buenas: Int, trozos: Int, zoom: CGFloat, pellizco: Bool) -> String {
+                           pequenas: Int, buenas: Int, trozos: Int, zoom: CGFloat, pellizco: Bool, delDisco: Int = 0) -> String {
         var linea = "medida desplazar doc=\(n) (visor propio): \(s.resumen); \(atascos)"
         linea += "; pintar el lienzo \(Medidas.resumen(pintado)); páginas pintadas en blanco \(enBlanco)"
-        linea += "; imágenes llegadas: pequeñas \(pequenas), buenas \(buenas), trozos \(trozos)"
+        linea += "; imágenes llegadas: pequeñas \(pequenas)" + (delDisco > 0 ? " (del disco \(delDisco))" : "")
+        linea += ", buenas \(buenas), trozos \(trozos)"
         linea += String(format: "; zoom %.2f", Double(zoom))
         if pellizco { linea += "; con pellizco" }
         return linea
@@ -1243,6 +1317,268 @@ final class MesaLectura: NSObject {
         t.posicion = t.disposicion.posicion(arriba: zona.minY + DisposicionPaginas.hueco / 2)
         if zona.width > 0 { t.centroX = zona.midX }     // 0.23.1: también a lo ancho (con la vista sin tamaño, no)
         t.zoom = vista.zoom
+    }
+
+    // MARK: - Libros en disco y preparación en los ratos libres (0.32)
+
+    /// La tabla de las letras más negras, si están elegidas
+    private var grisesElegidos: [UInt8]? { letrasNegras ? Grises.negras : nil }
+
+    /// El orden en que se prepara un libro: desde la página `desde` hasta el final y luego hacia atrás hasta la primera. Sin
+    /// estado, para probarlo.
+    static func ordenPreparar(paginas n: Int, desde p: Int) -> [Int] {
+        guard n > 0 else { return [] }
+        let d = min(max(1, p), n)
+        return Array(d...n) + Array((1..<d).reversed())
+    }
+
+    /// La huella del fichero (en LibrosEnDisco.colaEscribir) y su libro en disco: lo que ya hay y su marca de uso, con el
+    /// recorte a los últimos `LibrosEnDisco.maximo`. Sigue en `libroListo`.
+    private func adjuntarLibro(_ t: Pestana) {
+        guard t.libro == nil, !t.calculandoHuella else { return }
+        t.calculandoHuella = true
+        let n = t.n
+        let url = t.url
+        let raiz = raizDisco
+        let variante = LibrosEnDisco.variante(lado: MesaLectura.ladoPequeno, negras: letrasNegras)
+        let t0 = Medidas.ahora()
+        LibrosEnDisco.colaEscribir.async { [weak self] in
+            let huella = LibrosEnDisco.huella(de: url)
+            let t1 = Medidas.ahora()
+            var libro: LibroEnDisco? = nil
+            var fuera: [String] = []
+            var cuenta: (libros: Int, bytes: Int64) = (0, 0)
+            if let h = huella {
+                let l = LibrosEnDisco.preparar(huella: h, variante: variante, raiz: raiz)
+                libro = l
+                fuera = LibrosEnDisco.recortar(raiz: raiz).filter { $0 != h }
+                cuenta = LibrosEnDisco.cuenta(raiz: raiz)
+            }
+            DispatchQueue.main.async { self?.libroListo(n, libro, fuera, cuenta, msHuella: t1 - t0) }
+        }
+    }
+
+    private func libroListo(_ n: Int, _ libro: LibroEnDisco?, _ fuera: [String], _ cuenta: (libros: Int, bytes: Int64),
+                            msHuella: Double) {
+        olvidarLibros(fuera)
+        guard let t = pestanas[n] else { return }
+        t.calculandoHuella = false
+        guard let libro = libro else {
+            anotar("lectura disco doc=\(n): no se ha podido leer «\(t.url.lastPathComponent)» para su huella; sin disco")
+            return
+        }
+        t.libro = libro
+        var linea = "lectura disco doc=\(n): huella \(libro.huella.prefix(12)) en \(Medidas.ms(msHuella))"
+        linea += "; ya en disco: texto \(libro.tieneTexto ? "sí" : "no"), pequeñas \(libro.pequenas.count) de \(t.paginas)"
+        linea += letrasNegras ? " (letras más negras)" : " (letras como las dibuja PDFium)"
+        linea += "; libros en disco \(cuenta.libros), " + String(format: "%.1f", Double(cuenta.bytes) / 1_048_576) + " MB"
+        if !fuera.isEmpty { linea += "; borrados \(fuera.count) que no se habían puesto en pantalla hace poco" }
+        anotar(linea)
+        cargarTextoYPreparar(t)
+    }
+
+    /// Libros borrados del disco por el recorte: las pestañas que los tenían, sin libro (al volver a ponerse en pantalla, se
+    /// les busca otra vez)
+    private func olvidarLibros(_ fuera: [String]) {
+        guard !fuera.isEmpty else { return }
+        for t in pestanas.values {
+            guard let l = t.libro, fuera.contains(l.huella) else { continue }
+            l.olvidarTodo()
+            t.libro = nil
+            t.preparacion = nil
+        }
+    }
+
+    /// El libro de una pestaña se ha puesto en pantalla: su marca de uso y el recorte, en LibrosEnDisco.colaEscribir
+    private func usarLibro(_ t: Pestana) {
+        guard let libro = t.libro else { return }
+        let raiz = raizDisco
+        LibrosEnDisco.colaEscribir.async { [weak self] in
+            LibrosEnDisco.marcarUso(libro.carpeta)
+            let fuera = LibrosEnDisco.recortar(raiz: raiz).filter { $0 != libro.huella }
+            guard !fuera.isEmpty else { return }
+            DispatchQueue.main.async { self?.olvidarLibros(fuera) }
+        }
+        cargarTextoYPreparar(t)
+    }
+
+    /// Si hay texto en disco y a la pestaña le falta, se lee (en LibrosEnDisco.colaLeer); después, la preparación
+    private func cargarTextoYPreparar(_ t: Pestana) {
+        guard let libro = t.libro, t.documento != nil else { return }
+        if let p = t.preparacion, p.generacion == t.generacion { return }     // ya está (o acabó)
+        guard libro.tieneTexto, t.plegados.count < t.paginas else {
+            iniciarPreparacion(t)
+            return
+        }
+        let n = t.n
+        let generacion = t.generacion
+        let url = libro.urlTexto
+        let paginas = t.paginas
+        LibrosEnDisco.colaLeer.async { [weak self] in
+            let leido = LibrosEnDisco.leerTexto(url, paginas: paginas)
+            DispatchQueue.main.async {
+                guard let self = self, let t = self.pestanas[n], t.generacion == generacion, t.documento != nil else { return }
+                if let l = leido {
+                    for (k, pl) in l where t.plegados[k] == nil { t.plegados[k] = pl }
+                    t.textoDelDisco = l.count
+                } else {
+                    t.libro?.tieneTexto = false
+                }
+                self.iniciarPreparacion(t)
+            }
+        }
+    }
+
+    private func iniciarPreparacion(_ t: Pestana) {
+        guard let libro = t.libro, t.documento != nil else { return }
+        if let p = t.preparacion, p.generacion == t.generacion { return }
+        t.preparacion = Preparacion(generacion: t.generacion, orden: MesaLectura.ordenPreparar(paginas: t.paginas, desde: t.pagina),
+                                    inicio: Medidas.ahora(), textoDelDisco: t.textoDelDisco,
+                                    pequenasAlEmpezar: libro.pequenas.count)
+        seguirPreparando()
+    }
+
+    /// El paso siguiente de la preparación de la pestaña a la vista, si el motor está libre: nada que dibujar ni en camino
+    /// (tampoco del disco), sin desplazar ni hacer zoom y sin búsqueda. Una página cada vez: su texto, si falta, y su versión
+    /// pequeña, si no está en disco (la guarda LibrosEnDisco.colaEscribir); al acabar el paso, vuelve a mirar. Si no está
+    /// libre, espera: la llaman otra vez `despachar` (al acabar de dibujar), `cerrarRacha` y `acabarBusqueda`.
+    private func seguirPreparando() {
+        guard let n = aLaVista, let t = pestanas[n], let d = t.documento, let libro = t.libro,
+              let prep = t.preparacion, prep.generacion == t.generacion, !prep.acabada, !prep.enMarcha else { return }
+        guard racha == nil, !pellizcando, busqueda == nil, enCamino.isEmpty, enDisco.isEmpty else {
+            if !prep.esperando {
+                prep.esperando = true
+                prep.pausas += 1
+            }
+            return
+        }
+        prep.esperando = false
+        while prep.siguiente < prep.orden.count {
+            let q = prep.orden[prep.siguiente]
+            if t.plegados[q] == nil || !libro.pequenas.contains(q) { break }
+            prep.siguiente += 1
+        }
+        guard prep.siguiente < prep.orden.count else {
+            acabarPreparacion(t, prep)
+            return
+        }
+        let p = prep.orden[prep.siguiente]
+        let faltaTexto = t.plegados[p] == nil
+        let faltaPequena = !libro.pequenas.contains(p)
+        let escala = Double(escalaPequenaDe(t, p)) / 1000
+        let tabla = grisesElegidos
+        let url = libro.urlPequena(p)
+        let generacion = t.generacion
+        let umbral = MesaLectura.umbralReciclado
+        prep.enMarcha = true
+        MotorPDFium.compartido.en { [weak self] in
+            let t0 = Medidas.ahora()
+            var escalares: [Unicode.Scalar]? = nil
+            if faltaTexto, case .success(let tp) = d.texto(pagina: p) { escalares = Busqueda.plegado(tp.letras).escalares }
+            var img: CGImage? = nil
+            if faltaPequena, case .success(let i) = d.imagen(pagina: p, escala: escala, grises: tabla) { img = i }
+            let ms = Medidas.ahora() - t0
+            var antes: Double? = nil
+            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
+            let reciclado = d.reciclarSiToca(umbral: umbral)
+            var despues: Double? = nil
+            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            if let i = img {
+                LibrosEnDisco.colaEscribir.async {
+                    let bien = LibrosEnDisco.guardarPequena(i, en: url)
+                    DispatchQueue.main.async { if bien { libro.pequenas.insert(p) } }
+                }
+            }
+            let hecha = img != nil
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let r = reciclado { self.anotarReciclado(n, r, antes, despues) }
+                self.pasoPreparado(n, generacion, p, escalares, faltaTexto: faltaTexto, conPequena: hecha, ms: ms)
+            }
+        }
+    }
+
+    private func pasoPreparado(_ n: Int, _ generacion: Int, _ p: Int, _ escalares: [Unicode.Scalar]?, faltaTexto: Bool,
+                               conPequena: Bool, ms: Double) {
+        guard let t = pestanas[n], t.generacion == generacion, let prep = t.preparacion, prep.generacion == generacion else {
+            return
+        }
+        prep.enMarcha = false
+        prep.msMotor += ms
+        if let e = escalares {
+            if t.plegados[p] == nil { t.plegados[p] = e }
+            prep.textos += 1
+        } else if faltaTexto {
+            prep.fallos += 1        // la búsqueda lo intentará otra vez
+        }
+        if conPequena { prep.pequenas += 1 }
+        prep.siguiente += 1
+        seguirPreparando()
+    }
+
+    /// Una pequeña que ha dibujado el motor para la vista, también al disco (en LibrosEnDisco.colaEscribir)
+    private func guardarPequena(_ img: CGImage, _ libro: LibroEnDisco, _ p: Int) {
+        let url = libro.urlPequena(p)
+        LibrosEnDisco.colaEscribir.async {
+            let bien = LibrosEnDisco.guardarPequena(img, en: url)
+            DispatchQueue.main.async { if bien { libro.pequenas.insert(p) } }
+        }
+    }
+
+    /// Preparado todo: el texto al disco, si no estaba y está completo, y la línea «lectura preparada» con lo que ocupa
+    private func acabarPreparacion(_ t: Pestana, _ prep: Preparacion) {
+        prep.acabada = true
+        guard let libro = t.libro else { return }
+        let n = t.n
+        let paginas = t.paginas
+        var completo = true
+        for p in 1...max(1, paginas) where t.plegados[p] == nil { completo = false; break }
+        let guardarTexto = completo && !libro.tieneTexto
+        let plegados = guardarTexto ? t.plegados : [:]
+        let raiz = raizDisco
+        var linea = "lectura preparada doc=\(n): \(paginas) páginas en "
+        linea += String(format: "%.1f s", (Medidas.ahora() - prep.inicio) / 1000)
+        linea += " (motor " + String(format: "%.1f s", prep.msMotor / 1000) + ")"
+        linea += "; texto: del disco \(prep.textoDelDisco), leído ahora \(prep.textos)"
+        if prep.fallos > 0 { linea += ", sin poder leer \(prep.fallos)" }
+        linea += "; pequeñas: ya en disco \(prep.pequenasAlEmpezar), dibujadas ahora \(prep.pequenas)"
+        linea += "; pausas \(prep.pausas)"
+        let cabeza = linea
+        LibrosEnDisco.colaEscribir.async { [weak self] in
+            var bien = false
+            if guardarTexto { bien = LibrosEnDisco.guardarTexto(plegados, paginas: paginas, en: libro.urlTexto) }
+            let suyo = LibrosEnDisco.tamano(libro.carpeta)
+            let cuenta = LibrosEnDisco.cuenta(raiz: raiz)
+            DispatchQueue.main.async {
+                if bien { libro.tieneTexto = true }
+                var l = cabeza
+                if guardarTexto { l += bien ? "; texto guardado" : "; el texto no se pudo guardar" }
+                l += "; en disco " + String(format: "%.1f", Double(suyo) / 1_048_576) + " MB"
+                l += " (libros en disco \(cuenta.libros), " + String(format: "%.1f", Double(cuenta.bytes) / 1_048_576) + " MB)"
+                self?.anotar(l)
+            }
+        }
+    }
+
+    /// Una pequeña que está en disco: se lee en LibrosEnDisco.colaLeer, fuera de la cola del motor, y llega como las demás
+    private func leerDelDisco(_ k: ClaveImagen, _ libro: LibroEnDisco, _ generacion: Int) {
+        enDisco[k] = generacion
+        let url = libro.urlPequena(k.pagina)
+        LibrosEnDisco.colaLeer.async { [weak self] in
+            let img = LibrosEnDisco.leerPequena(url)
+            DispatchQueue.main.async { self?.llegoDelDisco(k, generacion, img, libro) }
+        }
+    }
+
+    private func llegoDelDisco(_ k: ClaveImagen, _ generacion: Int, _ img: CGImage?, _ libro: LibroEnDisco) {
+        if enDisco[k] == generacion { enDisco.removeValue(forKey: k) }
+        guard let img = img else {
+            // no estaba o no se pudo leer: fuera de la lista, y la dibujará el motor
+            libro.pequenas.remove(k.pagina)
+            pedirDibujos()
+            return
+        }
+        llego(k, generacion, img, nil, delDisco: true)
     }
 
     // MARK: - R3: vaciar las pestañas que no están a la vista (0.22)
@@ -1357,6 +1693,9 @@ final class MesaLectura: NSObject {
         t.documento = nil
         t.generacion += 1
         t.plegados = [:]        // 0.29, R7
+        t.textoDelDisco = 0
+        t.preparacion = nil     // 0.32: al reabrirla, otra (lo hecho ya está en disco)
+        enDisco = enDisco.filter { $0.key.doc != n }
         if abiertasPedidas?.doc == n { abiertasPedidas = nil }
         if actual == n {
             deseadas.poner([])
@@ -1462,8 +1801,14 @@ final class MesaLectura: NSObject {
         var linea = "lectura volver doc=\(n): reabierta en \(Medidas.ms(ms))"
         if cambio { linea += otraDisposicion ? "; el fichero cambió, ahora con \(t.paginas) páginas" : "; el fichero cambió" }
         anotar(linea)
+        // 0.32: si el fichero cambió, es otro libro en disco (otra huella); si no, su texto del disco y la preparación
+        if cambio {
+            t.libro = nil
+            t.preparacion = nil
+        }
         if aLaVista == n {
             pedirDibujos()
+            if t.libro == nil { adjuntarLibro(t) } else { cargarTextoYPreparar(t) }
         } else {
             // dejó de estar a la vista mientras se reabría: vuelve a contar (si ya contaba, sigue)
             vaciado.dejaDeVerse(n, ahora: segundos())
