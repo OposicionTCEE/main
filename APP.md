@@ -1520,3 +1520,5 @@ después.
   (0.28.1)**, corto: que la tarea dice «Pruebas del visor: 1355 de 1355 aciertan (…)»; con el panel en Miniaturas, bajar y
   subir por el libro mirando si la marcada queda en medio, y pulsar alguna para ver que el panel no se mueve. Decir a Claude
   la hora y lo que se note.
+  Probada por el usuario (10/12/2026, instalada a las 16:59, 1355 de 1355; prueba de 16:59 a 17:01): «Todo lo implementado
+  funciona perfecto y se ve natural»; al pulsar una miniatura que se veía a medias al pie del panel, se quedó medio fuera.
