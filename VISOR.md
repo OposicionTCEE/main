@@ -367,7 +367,12 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     minuto (768 MB). Se le explicó para no informáticos: el fondo es lo que se ve mientras no hay trozos; se elige su
     tamaño, no «trozos o pellizco»; hay términos medios (grande solo en la página que se mira). Antes de decidir: medir en la
     nube el malloc de paso de PDFium con fondo de 47 MB frente a 8 MB y trozos a zoom 8 (como en la 0.24, `/tmp/medir024`).
-    Propuesto (16:3x): dejarlo para los retoques del final, con esa medida hecha; pendiente de su respuesta.
+    Propuesto (16:3x) y aceptado (16:37, «Bien, comprendo que lo mejor es dejarlo para los retoques, ¿no?»): va a los
+    retoques del final, medido antes en la nube. Opciones que medir: fondo grande (como ahora), fondo de ≤ 2 Mpx en todas,
+    y el término medio, que le pareció «una opción solvente y sencilla»: grande solo en la página que se mira y pequeño en
+    las demás (se le dijo [Probable] que con mucho zoom casi siempre se mira una sola página y el ahorro sería de las de
+    alrededor, quizá poco). También se le explicó qué es la memoria apartada (borrador que PDFium suelta y el Mac no recoge
+    en el acto; 240–370 MB de los 768 al minuto).
     Además, cuando llegue el retoque de las páginas en blanco (abajo), explicarle bien qué hace y qué implica antes de
     tocar nada (usuario, 16:21: «necesitaré, no obstante, que me expliques bien las implicaciones que tiene y qué es lo
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
