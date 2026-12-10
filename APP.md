@@ -1429,3 +1429,6 @@ después.
   (Temas, por ejemplo) diez segundos y volver a la Mesa: como en 1; 4) si se quiere, con un tema abierto en la Mesa,
   pasar a otra pestaña, recompilar ese tema y volver: su versión nueva. Decir a Claude la hora; un fallo sería ver una
   pestaña en blanco, en otra página o con otro zoom al volver, o una espera larga.
+  Probada por el usuario (10/12/2026, 10:05–10:10): 1325 de 1325. R3 funciona: cada pestaña se vació a los 5 s de dejar de
+  verse y, al volver, estuvo nítida en menos de una décima de segundo. Pero la pestaña que se miraba, vaciada con la app en
+  otra sección, dejó unos 125 MB sin soltar (`VISOR.md` §9, «R3: resultado de la 0.22»).

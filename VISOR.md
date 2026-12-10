@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.22, R3: vaciar las pestañas que no están a la vista** (10/12/2026, sin probar aún en el Mac; aprobada por el
+- **0.22, R3: vaciar las pestañas que no están a la vista** (10/12/2026; instalada y probada en el Mac a las 10:05–10:10,
+  1325 de 1325: §9, «R3: resultado de la 0.22»; aprobada por el
   usuario a la 01:02, «Sí, vamos. Reduzcamos el tiempo para soltar memoria a 5 segundos en las versiones de prueba,
   ¿comprendes? luego lo aumentamos»). Se le dijo antes de empezar que con 5 s la vuelta a una pestaña parecerá peor de lo
   que será (foto borrosa un instante cada vez) y que la prueba de fluidez de la puerta 2 va con los 120 s. Un solo cambio:
@@ -753,6 +754,32 @@ Términos:
   las páginas nuevas.
 - Si deja de verse mientras se reabre, vuelve a contar al acabar. Si se cierra mientras tanto, lo reabierto se cierra.
 
+**R3: resultado de la 0.22** (10/12/2026, 10:06–10:10; libro de De Grauwe, doc=1, y KOF, doc=2; pantalla ×2):
+
+| Hora | Qué | Detalle |
+| --- | --- | --- |
+| 10:08:02 | vaciar doc=1 | 0,5 s después de abrir el KOF: [Probable] llevaba sin verse desde que la Mesa enseñó la pestaña vacía de abrir (~10:07:57; `mostrar(0)` no deja línea) |
+| 10:08:08 | volver doc=1 | reabierta en 44,5 ms; nítida en 70,9 ms (zoom 1,24) |
+| 10:08:13 | vaciar doc=2 | 5,1 s después; 4 imágenes fuera; malloc en uso 129 → 50 |
+| 10:08:19 | volver doc=2 | 5,3 ms; 18,7 ms |
+| 10:08:22 | doc=1 antes de 5 s | sin vaciar, como debe |
+| 10:08:27 | vaciar doc=2 | 0 imágenes fuera (ya las había echado del cupo la lectura del libro: 783 MB de huella en ese momento) |
+| 10:08:38 | volver doc=2 | 5,5 ms; 32,0 ms (zoom 3,28) |
+| 10:08:43 | vaciar doc=1 | 10 imágenes fuera; foto de 2 páginas, 1022 KB; en uso 322 → 149 |
+| 10:09:02 | Mesa fuera | `marco activa=false` (otra sección) con doc=2 a la vista |
+| 10:09:08 | vaciar doc=2 | 8 imágenes fuera (cupo 127 → 0), PDFium sin documentos, **en uso 149 → 145** |
+| 10:09:29 | volver a la Mesa | 5,9 ms; 44,1 ms |
+| 10:10:02–10:10:32 | quieto | huella 284, **en uso 162 con cupo 32**: ~130 MB de más |
+
+- R3 hace lo que debe: vacía a los 5 s (también la pestaña a la vista al irse a otra sección), no vacía si se vuelve antes,
+  reabre en 5–45 ms y deja la página nítida en 19–71 ms; las fotos, ≤ 1 MiB.
+- **Hallazgo**: al vaciar la pestaña actual con la Mesa oculta, sus imágenes no se liberan (en uso baja 4 MB con el cupo a 0
+  y sin documentos en PDFium) y un minuto después de volver siguen ocupando ~125 MB. Al vaciar una pestaña que no es la
+  actual, sí se liberan (las dos veces). [Suposición] Las retiene AppKit: la vista oculta conserva lo último que se dibujó
+  en ella (con lo que se prepara arriba y abajo al desplazar) y, como no se vuelve a dibujar entera, esas imágenes siguen
+  vivas; al cambiar de pestaña, `vista.poner` lo redibuja todo y se sueltan. Para saberlo, contar las imágenes vivas
+  (reservadas por el motor y aún no soltadas) en la línea `memoria desglose` (0.22.1, solo medida, propuesta al usuario).
+
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
 `memoria desglose`) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
@@ -1116,7 +1143,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac (10:05): 1325/1325; R3 funciona (vacía a los 5 s; al volver, reabierta en 5–45 ms y nítida en 19–71 ms); la pestaña actual vaciada con la Mesa oculta deja ~125 MB sin soltar (§9, «R3: resultado de la 0.22») |
 | 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
 | 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |
 | 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac (15:10): 1289/1289; «Todo perfecto»; 15 y 8 peticiones durante los pellizcos |
