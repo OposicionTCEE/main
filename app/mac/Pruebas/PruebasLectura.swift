@@ -1,6 +1,7 @@
 // Pruebas de la lectura del visor propio (0.19, F2; VISOR.md §8 y §9, «Memoria»): el cupo de imágenes (R1) y la disposición de
 // las páginas, sin PDFium; con él, las páginas leídas y el reciclado (R2), las páginas abiertas (R5) y la imagen ligera de una
-// página, con el PDF de prueba del motor (CasosMotor.swift). Desde la 0.19.1, el encaje en píxeles enteros (I12).
+// página, con el PDF de prueba del motor (CasosMotor.swift). Desde la 0.19.1, el encaje en píxeles enteros (I12). Desde la
+// 0.22, R3: las cuentas de las pestañas que no están a la vista y sus fotos, sin PDFium; con él, cerrar y volver a abrir.
 
 import Foundation
 import CoreGraphics
@@ -11,7 +12,10 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarEncaje(&r)
     probarImagenSinCopia(&r)
     probarAyudasMesaLectura(&r)
+    probarVaciado(&r)
+    probarFoto(&r)
     probarReciclado(&r)
+    probarReabrir(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -215,6 +219,90 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
     r.comprobar(!conjunto.contiene(1), "ConjuntoSeguro: poner sustituye")
 }
 
+/// R3 (0.22): las cuentas de las pestañas que no están a la vista, con un reloj de mentira (en segundos), y dónde se queda
+/// la posición al reabrir
+private func probarVaciado(_ r: inout ResultadoPruebas) {
+    r.comprobar(VaciadoPestanas.esperaProduccion == 120, "R3: en producción, 120 s sin estar a la vista")
+    r.comprobar(MesaLectura.esperaVaciar == 5, "R3: en las versiones de prueba, 5 s (en F5 vuelve a 120: VISOR.md §1)")
+
+    let v = VaciadoPestanas(espera: 5)
+    r.comprobar(v.siguiente(ahora: 0) == nil && v.tocaVaciar(ahora: 1000).isEmpty, "R3: sin pestañas contando, nada que vaciar")
+    v.dejaDeVerse(1, ahora: 10)
+    v.dejaDeVerse(1, ahora: 12)
+    let falta11 = v.siguiente(ahora: 11) ?? -1
+    r.comprobar(falta11 == 4, "R3: la cuenta empieza al dejar de verse y no vuelve a empezar (faltan \(falta11) s)")
+    r.comprobar(v.tocaVaciar(ahora: 14.9).isEmpty, "R3: antes de la espera, nada")
+    v.dejaDeVerse(2, ahora: 13)
+    let a15 = v.tocaVaciar(ahora: 15)
+    r.comprobar(a15 == [1], "R3: a los 5 s justos, la 1 (\(a15))")
+    r.comprobar(!v.cuenta(1) && v.cuenta(2), "R3: la vaciada deja de contar y la otra sigue")
+    let falta15 = v.siguiente(ahora: 15) ?? -1
+    r.comprobar(falta15 == 3, "R3: a la 2 le faltan 3 s (\(falta15))")
+    v.vuelve(2)
+    r.comprobar(v.tocaVaciar(ahora: 100).isEmpty && v.siguiente(ahora: 100) == nil, "R3: si vuelve antes, no se vacía")
+    v.dejaDeVerse(4, ahora: 2)
+    v.dejaDeVerse(3, ahora: 0)
+    let a7 = v.tocaVaciar(ahora: 7)
+    r.comprobar(a7 == [3, 4], "R3: varias a la vez, en orden (\(a7))")
+    v.dejaDeVerse(5, ahora: 0)
+    let falta9 = v.siguiente(ahora: 9) ?? -1
+    r.comprobar(falta9 == 0, "R3: pasada la hora, no falta nada (\(falta9))")
+    v.olvidarTodo()
+    r.comprobar(v.siguiente(ahora: 9) == nil && !v.cuenta(5), "R3: al reiniciar la Mesa, ninguna cuenta")
+
+    let misma = MesaLectura.posicionReabierta((pagina: 3, fraccion: 0.25), paginas: 5)
+    r.comprobar(misma.pagina == 3 && misma.fraccion == 0.25, "R3: al reabrir, la misma página y el mismo punto")
+    let ultima = MesaLectura.posicionReabierta((pagina: 7, fraccion: 0.25), paginas: 5)
+    r.comprobar(ultima.pagina == 5 && ultima.fraccion == 0, "R3: si ya no tiene esa página, el principio de la última")
+    let sinPaginas = MesaLectura.posicionReabierta((pagina: 2, fraccion: 0.5), paginas: 0)
+    r.comprobar(sinPaginas.pagina == 1 && sinPaginas.fraccion == 0, "R3: sin páginas, la 1")
+}
+
+/// Una imagen de un solo color, como las del motor (BGRA de 32 bits en orden pequeño, opaca)
+private func imagenLisa(ancho: Int, alto: Int) -> CGImage? {
+    var bytes = [UInt8](repeating: 255, count: ancho * alto * 4)
+    for i in stride(from: 0, to: bytes.count, by: 4) {
+        bytes[i] = 40           // azul
+        bytes[i + 1] = 80       // verde
+        bytes[i + 2] = 200      // rojo
+    }
+    return MotorPDFium.imagen(bytes, ancho: ancho, alto: alto, fila: ancho * 4)
+}
+
+/// Los cuatro bytes del primer píxel de una imagen
+private func primerPixel(_ img: CGImage) -> [UInt8] {
+    guard let cf = img.dataProvider?.data else { return [] }
+    let datos = cf as Data
+    guard datos.count >= 4 else { return [] }
+    return [UInt8](datos.prefix(4))
+}
+
+/// R3 (0.22): la foto de una pestaña cabe en lo que le toca, conserva la forma y los colores, y no agranda
+private func probarFoto(_ r: inout ResultadoPruebas) {
+    guard let grande = imagenLisa(ancho: 1000, alto: 1400) else {
+        r.comprobar(false, "R3: no se pudo hacer la imagen de prueba de la foto")
+        return
+    }
+    let foto = FotoPestana.reducir(grande, bytes: FotoPestana.maximo)
+    let bytes = foto.map { FotoPestana.bytes($0) } ?? 0
+    r.comprobar(foto != nil && bytes <= FotoPestana.maximo, "R3: la foto de una página de 5,6 MB cabe en 1 MiB (\(bytes) bytes)")
+    let w = foto?.width ?? 0
+    let h = foto?.height ?? 0
+    r.comprobar(w >= 400 && h >= 560, "R3: sin quedarse más pequeña de lo que cabe (\(w) × \(h))")
+    r.comprobar(h > 0 && abs(Double(w) / Double(max(1, h)) - 1000.0 / 1400.0) < 0.01, "R3: con la misma forma (\(w) × \(h))")
+    let tercio = FotoPestana.reducir(grande, bytes: FotoPestana.maximo / 3).map { FotoPestana.bytes($0) } ?? 0
+    r.comprobar(tercio > 0 && tercio <= FotoPestana.maximo / 3,
+                "R3: con tres páginas a la vista, cada foto en su tercio (\(tercio) bytes)")
+    let pequena = imagenLisa(ancho: 100, alto: 140).flatMap { FotoPestana.reducir($0, bytes: FotoPestana.maximo) }
+    r.comprobar(pequena?.width == 100 && pequena?.height == 140, "R3: una imagen que ya cabe se queda como está")
+    r.comprobar(FotoPestana.reducir(grande, bytes: 0) == nil, "R3: sin bytes, no hay foto")
+    let original = primerPixel(grande)
+    let reducido = foto.map { primerPixel($0) } ?? []
+    let parecidos = original.count == 4 && reducido.count == 4
+        && zip(original, reducido).allSatisfy { par in abs(Int(par.0) - Int(par.1)) <= 2 }
+    r.comprobar(parecidos, "R3: la foto conserva los colores (\(original) → \(reducido))")
+}
+
 /// Los mismos píxeles en dos imágenes (los bytes de sus mapas)
 private func mismosPixeles(_ a: CGImage, _ b: CGImage) -> Bool {
     guard a.width == b.width, a.height == b.height, a.bytesPerRow == b.bytesPerRow,
@@ -338,4 +426,64 @@ private func probarReciclado(_ r: inout ResultadoPruebas) {
     motor.esperando { doc.cerrar() }
     let alFinal = motor.esperando { motor.documentosAbiertos }
     r.comprobar(alFinal == base, "cerrar con una página abierta deja los documentos como antes (\(alFinal) y antes \(base))")
+}
+
+/// R3 (0.22), con PDFium: vaciar una pestaña es cerrar su documento; al volver se abre otra vez el fichero y, si cambió
+/// mientras tanto, el nuevo (con el PDF del motor, de tres páginas, cambiado por el de las pruebas de PDFium, de dos)
+private func probarReabrir(_ r: inout ResultadoPruebas) {
+    guard MotorPDFium.disponible else { return }
+    let motor = MotorPDFium.compartido
+    guard let tres = Data(base64Encoded: pdfMotorBase64), let dos = Data(base64Encoded: pdfPruebaBase64) else {
+        r.comprobar(false, "R3: los PDF de prueba no se pueden leer del base64")
+        return
+    }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("tcee-prueba-reabrir-\(getpid()).pdf")
+    do {
+        try tres.write(to: url)
+    } catch {
+        r.comprobar(false, "R3: no se pudo escribir el PDF de prueba")
+        return
+    }
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let base = motor.esperando { motor.documentosAbiertos }
+    guard case .success(let primero) = motor.esperando({ motor.abrir(url) }) else {
+        r.comprobar(false, "R3: no abre el PDF de prueba")
+        return
+    }
+    let huella = HuellaFichero.de(url)
+    let antes = motor.esperando { primero.tamanos() }
+    motor.esperando { primero.cerrar() }
+    let vaciada = motor.esperando { motor.documentosAbiertos }
+    r.comprobar(vaciada == base, "R3: vaciada, su documento ya no está abierto en PDFium (\(vaciada) y antes \(base))")
+
+    guard case .success(let segundo) = motor.esperando({ motor.abrir(url) }) else {
+        r.comprobar(false, "R3: no se reabre el PDF de prueba")
+        return
+    }
+    let despues = motor.esperando { segundo.tamanos() }
+    r.comprobar(segundo.paginas == paginasPDFMotor && antes == despues,
+                "R3: al volver, el mismo documento (\(segundo.paginas) páginas)")
+    r.comprobar(HuellaFichero.de(url) == huella, "R3: sin tocar el fichero, la misma huella")
+    motor.esperando { segundo.cerrar() }
+
+    // el fichero cambia mientras la pestaña está vaciada
+    do {
+        try dos.write(to: url)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: url.path)
+    } catch {
+        r.comprobar(false, "R3: no se pudo cambiar el PDF de prueba")
+        return
+    }
+    r.comprobar(HuellaFichero.de(url) != huella, "R3: el cambio del fichero se ve en su huella")
+    guard case .success(let tercero) = motor.esperando({ motor.abrir(url) }) else {
+        r.comprobar(false, "R3: no se abre el PDF de prueba cambiado")
+        return
+    }
+    r.comprobar(tercero.paginas == 2, "R3: con el fichero cambiado, se abre el nuevo (\(tercero.paginas) páginas)")
+    let pos = MesaLectura.posicionReabierta((pagina: 3, fraccion: 0.5), paginas: tercero.paginas)
+    r.comprobar(pos.pagina == 2 && pos.fraccion == 0, "R3: la página 3 ya no está: el principio de la última")
+    motor.esperando { tercero.cerrar() }
+    let alFinal = motor.esperando { motor.documentosAbiertos }
+    r.comprobar(alFinal == base, "R3: al final, los documentos abiertos como antes (\(alFinal) y antes \(base))")
 }

@@ -68,6 +68,8 @@
 // (VISOR.md §9). Este fichero solo cambia en este comentario.
 // 0.21: cada página del visor de prueba pide su memoria una sola vez (PDFium dibuja en la de la imagen, sin copia).
 // Este fichero solo cambia en este comentario.
+// 0.22: R3 en el visor de prueba: las pestañas que no están a la vista se vacían (5 s en las versiones de prueba, 120 s en
+// F5) y al volver se ve su foto hasta que llega la página (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

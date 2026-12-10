@@ -4,7 +4,14 @@
 // visor de prueba aún no están (búsqueda y miniaturas, más adelante en F2; seleccionar y marcar, F3 y F4).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo, sin trozos todavía), R2 (reciclar a las 100 páginas leídas, en el motor),
-// R5 (abiertas solo las páginas visibles) y R8 (las líneas «memoria» del registro). R3 y R4, más adelante.
+// R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R5
+// (abiertas solo las páginas visibles) y R8 (las líneas «memoria» del registro). R4, más adelante.
+//
+// R3 (0.22): la pestaña a la vista es la activa con la Mesa en pantalla (`aLaVista`). La que deja de verse hace su foto
+// (FotoPestana, Vaciado.swift) y empieza a contar (VaciadoPestanas); a su hora, se vacía: su documento se cierra en PDFium
+// (`documento` = nil) y sus imágenes salen del cupo. Al volver, la foto se ve al instante, el documento se reabre (si el
+// fichero cambió, el nuevo; si ya no tiene esa página, la última) y la foto se va cuando llega cada página. Lo que llega del
+// motor lleva la `generacion` de la pestaña: lo de un documento ya cerrado no se usa.
 //
 // Nitidez (0.19.1, I12): la vista va en píxeles enteros de la ventana y, junto a cada línea «memoria», una línea «nitidez» dice
 // cómo cayeron las páginas en los píxeles (de prueba, como las de memoria: se quita en F5).
@@ -45,18 +52,27 @@ final class MesaLectura: NSObject {
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
     static let pausaPellizco: TimeInterval = 0.15   // 0.19.3: durante un pellizco, pedir imágenes como mucho cada 0,15 s
+    /// R3: segundos seguidos sin estar a la vista para vaciar una pestaña. De prueba, 5 s (0.22, pedido por el usuario el
+    /// 10/12/2026); en F5, VaciadoPestanas.esperaProduccion (120 s)
+    static let esperaVaciar: TimeInterval = VaciadoPestanas.esperaPrueba
     let cupo = CupoImagenes<CGImage>(limite: MesaLectura.limiteCupo)
 
     /// Un documento abierto en una pestaña
     private final class Pestana {
         let n: Int
         let url: URL
-        let documento: DocumentoPDFium      // solo se usa en la cola del motor (I9)
-        let paginas: Int
-        let disposicion: DisposicionPaginas
+        var documento: DocumentoPDFium?     // solo se usa en la cola del motor (I9); nil: vaciada (R3) o reabriéndose
+        var paginas: Int
+        var disposicion: DisposicionPaginas
         var posicion: (pagina: Int, fraccion: CGFloat) = (1, 0)
         var zoom: CGFloat = 0               // 0: ajustar al ancho al mostrarla
         var pagina = 1
+        // R3 (0.22)
+        var huella: HuellaFichero?          // el fichero al abrirlo o reabrirlo
+        var generacion = 0                  // sube al vaciar y al reabrir: lo que llega del documento de antes no vale
+        var fotos: [Int: CGImage] = [:]     // página → copia pequeña de lo que se veía al dejar de estar a la vista
+        var reabriendo = false
+        var volviendoDesde: Double?         // ms (Medidas.ahora) desde que volvió vaciada, hasta que se ve nítida
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -65,12 +81,23 @@ final class MesaLectura: NSObject {
             self.paginas = paginas
             self.disposicion = disposicion
         }
+
+        var bytesFotos: Int {
+            var total = 0
+            for f in fotos.values { total += FotoPestana.bytes(f) }
+            return total
+        }
     }
 
     private var pestanas: [Int: Pestana] = [:]
     private var actual: Int?
     private var contador = 0
-    private var enCamino = Set<ClaveImagen>()
+    private var enCamino: [ClaveImagen: Int] = [:]  // lo pedido al motor y aún no llegado, con la generación de su pestaña
+    // R3 (0.22): la pestaña a la vista (la activa, con la Mesa en pantalla y un documento), las cuentas y la próxima hora
+    private var aLaVista: Int?
+    private let vaciado = VaciadoPestanas(espera: MesaLectura.esperaVaciar)
+    private var pedidoVaciar: DispatchWorkItem?
+    private var horaVaciar: TimeInterval?           // para cuándo está programado pedidoVaciar (segundos del reloj de R3)
     private let deseadas = ConjuntoSeguro<ClaveImagen>()
     private var abiertasPedidas: (doc: Int, paginas: Set<Int>)?
     private var pellizcando = false
@@ -136,13 +163,18 @@ final class MesaLectura: NSObject {
         let todas = Array(pestanas.values)
         pestanas = [:]
         actual = nil
+        aLaVista = nil
         abiertasPedidas = nil
-        enCamino = []
+        enCamino = [:]
         deseadas.poner([])
+        vaciado.olvidarTodo()
+        pedidoVaciar?.cancel()
+        pedidoVaciar = nil
+        horaVaciar = nil
         for t in todas {
             cupo.soltar(doc: t.n)
-            let d = t.documento
-            MotorPDFium.compartido.en { d.cerrar() }
+            t.fotos = [:]
+            if let d = t.documento { MotorPDFium.compartido.en { d.cerrar() } }
         }
         cupo.proteger([])
         vista.poner(DisposicionPaginas(tamanos: []))
@@ -158,6 +190,13 @@ final class MesaLectura: NSObject {
         func num(_ k: String) -> CGFloat { CGFloat((c[k] as? NSNumber)?.doubleValue ?? 0) }
         let activa = (c["activa"] as? Bool) ?? false
         let hueco = NSRect(x: num("x"), y: num("y"), width: num("ancho"), height: num("alto"))
+        // R3: si la pestaña a la vista deja de verse, su foto, antes de tocar el sitio de la vista (con la Mesa fuera de la
+        // pantalla, el hueco mide 0 y ya no se sabría qué páginas se veían)
+        if let a = aLaVista, !(activa && ((c["visible"] as? Bool) ?? false) && actual == a) {
+            dejarDeVer(a)
+            aLaVista = nil
+            programarVaciado()
+        }
         if let contenedor = contenedor {
             let r = NSRect(x: hueco.minX, y: contenedor.bounds.height - hueco.maxY, width: hueco.width, height: hueco.height)
             // 0.19.1 (nitidez): en píxeles enteros de la ventana (la página web puede dar medios puntos)
@@ -185,6 +224,7 @@ final class MesaLectura: NSObject {
         }
         vista.isHidden = !activa
         vista.hayDocumento = conDocumento
+        actualizarALaVista()
         if activa && conDocumento { pedirDibujos() }
         return ["ok": true]
     }
@@ -216,6 +256,7 @@ final class MesaLectura: NSObject {
                 if case .success(let es) = d.indice() { indice = es.map { MesaLectura.entrada($0) } }
                 if case .success(let t) = d.tieneTexto() { conTexto = t }
             }
+            let huella = HuellaFichero.de(fichero)      // R3: para saber, al reabrirlo, si el fichero cambió
             let t1 = Medidas.ahora()
             DispatchQueue.main.async {
                 guard let d = abierto, error.isEmpty else {
@@ -227,6 +268,7 @@ final class MesaLectura: NSObject {
                 let n = self.contador
                 let t = Pestana(n: n, url: fichero, documento: d, paginas: d.paginas,
                                 disposicion: DisposicionPaginas(tamanos: tamanos))
+                t.huella = huella
                 self.pestanas[n] = t
                 var linea = "lectura abrir doc=\(n) páginas=\(t.paginas) texto=\(conTexto ? "sí" : "no")"
                 linea += " índice=\(indice.count) en \(Medidas.ms(t1 - t0)) «\(fichero.lastPathComponent)»"
@@ -241,11 +283,20 @@ final class MesaLectura: NSObject {
 
     /// Pone a la vista un documento abierto (al cambiar de pestaña), donde se dejó y con su zoom. 0: ninguno (pestaña vacía)
     func mostrar(_ n: Int) -> [String: Any] {
+        if n != 0 && pestanas[n] == nil {
+            return ["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."]
+        }
         guardarPosicion()
-        if let a = actual, a != n, let anterior = pestanas[a] {
+        if let a = actual, a != n {
+            // R3: la que deja de verse hace su foto antes de que la vista cambie de documento
+            if aLaVista == a {
+                dejarDeVer(a)
+                aLaVista = nil
+            }
             // R5: el que deja de verse no se queda con páginas abiertas
-            let d = anterior.documento
-            MotorPDFium.compartido.en { d.mantenerAbiertas([]) }
+            if let anterior = pestanas[a], let d = anterior.documento {
+                MotorPDFium.compartido.en { d.mantenerAbiertas([]) }
+            }
         }
         abiertasPedidas = nil
         if n == 0 {
@@ -254,6 +305,7 @@ final class MesaLectura: NSObject {
             deseadas.poner([])
             vista.poner(DisposicionPaginas(tamanos: []))
             vista.hayDocumento = false
+            actualizarALaVista()
             return ["ok": true, "pagina": 0, "paginas": 0]
         }
         guard let t = pestanas[n] else {
@@ -267,7 +319,10 @@ final class MesaLectura: NSObject {
         vista.desplazamiento.magnification = t.zoom > 0 ? t.zoom : vista.zoomAlAncho
         vista.irA(y: t.disposicion.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
         vista.lienzo.needsDisplay = true
-        anotar("lectura mostrar doc=\(n) página \(t.pagina) zoom \(String(format: "%.2f", Double(vista.zoom)))")
+        var linea = "lectura mostrar doc=\(n) página \(t.pagina) zoom \(String(format: "%.2f", Double(vista.zoom)))"
+        if t.documento == nil { linea += " (vaciada: se ve la foto y se reabre)" }
+        anotar(linea)
+        actualizarALaVista()
         pedirDibujos()
         return ["ok": true, "pagina": t.pagina, "paginas": t.paginas]
     }
@@ -275,9 +330,14 @@ final class MesaLectura: NSObject {
     /// Cierra un documento: fuera sus imágenes del cupo y su documento de PDFium
     func cerrar(_ n: Int) -> [String: Any] {
         guard let t = pestanas.removeValue(forKey: n) else { return ["ok": true] }
+        // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
+        vaciado.vuelve(n)
+        if aLaVista == n { aLaVista = nil }
+        programarVaciado()
+        enCamino = enCamino.filter { $0.key.doc != n }
+        t.fotos = [:]
         let fuera = cupo.soltar(doc: n)
-        let d = t.documento
-        MotorPDFium.compartido.en { d.cerrar() }
+        if let d = t.documento { MotorPDFium.compartido.en { d.cerrar() } }
         if actual == n {
             actual = nil
             abiertasPedidas = nil
@@ -384,15 +444,25 @@ final class MesaLectura: NSObject {
     }
 
     private func imagenPara(_ p: Int) -> CGImage? {
-        guard let t = pestanaActual(), let k = claveMostrada(t, p) else { return nil }
-        cupo.usar(k)
-        return cupo.valor(k)
+        guard let t = pestanaActual() else { return nil }
+        if let k = claveMostrada(t, p) {
+            cupo.usar(k)
+            return cupo.valor(k)
+        }
+        return t.fotos[p]       // R3: mientras llega la página, la foto de cuando dejó de verse (se estira)
     }
 
     /// Lo que se ve y una pantalla arriba y otra abajo: protege lo visible (R1), dice al motor qué páginas deja abiertas (R5)
-    /// y pide las imágenes que faltan, primero las visibles. Durante un pellizco (0.19.3), solo lo que se ve.
+    /// y pide las imágenes que faltan, primero las visibles. Durante un pellizco (0.19.3), solo lo que se ve. Con la pestaña
+    /// vaciada o reabriéndose (R3), nada: lo pide `reabierto`.
     private func pedirDibujos(conAdelanto: Bool = true) {
         guard let t = pestanaActual(), !vista.isHidden, vista.hayDocumento else { return }
+        guard let documento = t.documento else {
+            // R3: vaciada o reabriéndose: nada que pedir ni que proteger hasta que se reabra
+            cupo.proteger([])
+            deseadas.poner([])
+            return
+        }
         let zona = vista.zonaVisible
         guard zona.width > 0, zona.height > 0 else { return }
         let visibles = t.disposicion.paginas(en: zona)
@@ -411,22 +481,22 @@ final class MesaLectura: NSObject {
                 protegidas.insert(k)
                 if let mostrada = claveMostrada(t, p) { protegidas.insert(mostrada) }
             }
-            if cupo.valor(k) == nil && !enCamino.contains(k) { faltan.append(k) }
+            if cupo.valor(k) == nil && enCamino[k] == nil { faltan.append(k) }
         }
         cupo.proteger(protegidas)
         deseadas.poner(queridas)
         let abiertas = Set(visibles)
         if abiertasPedidas == nil || abiertasPedidas?.doc != t.n || abiertasPedidas?.paginas != abiertas {
             abiertasPedidas = (doc: t.n, paginas: abiertas)
-            let d = t.documento
-            MotorPDFium.compartido.en { d.mantenerAbiertas(abiertas) }
+            MotorPDFium.compartido.en { documento.mantenerAbiertas(abiertas) }
         }
-        for k in faltan { encolar(k, t.documento) }
+        for k in faltan { encolar(k, documento, t.generacion) }
     }
 
-    /// Pide al motor la imagen de una página; después mira si toca reciclar (R2)
-    private func encolar(_ k: ClaveImagen, _ d: DocumentoPDFium) {
-        enCamino.insert(k)
+    /// Pide al motor la imagen de una página; después mira si toca reciclar (R2). `generacion`: la de la pestaña al pedirla
+    /// (R3: si se vacía o se reabre antes de que llegue, no se usa)
+    private func encolar(_ k: ClaveImagen, _ d: DocumentoPDFium, _ generacion: Int) {
+        enCamino[k] = generacion
         let queridas = deseadas
         let umbral = MesaLectura.umbralReciclado
         MotorPDFium.compartido.en { [weak self] in
@@ -444,15 +514,16 @@ final class MesaLectura: NSObject {
             var despues: Double? = nil
             if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
             DispatchQueue.main.async {
-                self?.llego(k, imagen, fallo)
+                self?.llego(k, generacion, imagen, fallo)
                 if let r = reciclado { self?.anotarReciclado(k.doc, r, antes, despues) }
             }
         }
     }
 
-    private func llego(_ k: ClaveImagen, _ imagen: CGImage?, _ fallo: String?) {
-        enCamino.remove(k)
-        guard let t = pestanas[k.doc] else { return }
+    private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?) {
+        if enCamino[k] == generacion { enCamino.removeValue(forKey: k) }
+        // R3: de una pestaña cerrada, vaciada o reabierta después de pedirla, no vale
+        guard let t = pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
         if let f = fallo {
             anotar("lectura dibujo doc=\(k.doc) página \(k.pagina): \(f)")
             return
@@ -464,9 +535,11 @@ final class MesaLectura: NSObject {
         for vieja in cupo.claves(doc: k.doc, pagina: k.pagina) where vieja != k && vieja.trozo == k.trozo {
             cupo.quitar(vieja)
         }
+        t.fotos.removeValue(forKey: k.pagina)       // R3: con la página dibujada, su foto ya no hace falta
         cambios = true
         // con su borde y el píxel que puede pasar el sitio encajado (Encaje.sitio)
         if actual == k.doc { vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina).insetBy(dx: -3, dy: -3)) }
+        comprobarVuelta(t)
     }
 
     private func movido() {
@@ -513,6 +586,225 @@ final class MesaLectura: NSObject {
         guard let t = pestanaActual() else { return }
         t.posicion = t.disposicion.posicion(arriba: vista.zonaVisible.minY + DisposicionPaginas.hueco / 2)
         t.zoom = vista.zoom
+    }
+
+    // MARK: - R3: vaciar las pestañas que no están a la vista (0.22)
+
+    /// Segundos de un reloj que solo avanza, para las cuentas de R3
+    private func segundos() -> TimeInterval {
+        return ProcessInfo.processInfo.systemUptime
+    }
+
+    /// Mira cuál es ahora la pestaña a la vista (la activa, con la Mesa en pantalla y un documento) y, si cambió, hace lo que
+    /// toca: la que deja de verse, su foto y su cuenta; la que vuelve, fuera la cuenta y, si estaba vaciada, reabrirla.
+    /// `mostrar` y `marco` tratan antes la que deja de verse, cuando la vista aún enseña sus páginas.
+    private func actualizarALaVista() {
+        let nueva: Int? = (!vista.isHidden && vista.hayDocumento) ? actual : nil
+        if nueva != aLaVista {
+            if let vieja = aLaVista { dejarDeVer(vieja) }
+            aLaVista = nueva
+            if let n = nueva { volverA(n) }
+        }
+        // las demás con documento cuentan, aunque nunca se hayan visto (abiertas con la Mesa fuera de la pantalla); a las que
+        // ya contaban no les cambia la hora
+        let ahora = segundos()
+        for (n, t) in pestanas where n != aLaVista && t.documento != nil { vaciado.dejaDeVerse(n, ahora: ahora) }
+        programarVaciado()
+    }
+
+    /// La pestaña `n` deja de estar a la vista: su foto (de lo que enseña la vista, si es la suya), sus páginas abiertas
+    /// cerradas (R5) y su cuenta empieza
+    private func dejarDeVer(_ n: Int) {
+        guard let t = pestanas[n] else { return }
+        if actual == n {
+            guardarPosicion()
+            hacerFoto(t)
+        }
+        t.volviendoDesde = nil
+        if let d = t.documento {
+            MotorPDFium.compartido.en { d.mantenerAbiertas([]) }
+            if abiertasPedidas?.doc == n { abiertasPedidas = nil }
+        }
+        vaciado.dejaDeVerse(n, ahora: segundos())
+    }
+
+    /// La pestaña `n` vuelve a estar a la vista: deja de contar; si se vació, se reabre y la foto se ve mientras tanto; si
+    /// no, la foto se tira (sus imágenes siguen en el cupo)
+    private func volverA(_ n: Int) {
+        guard let t = pestanas[n] else { return }
+        vaciado.vuelve(n)
+        if t.documento == nil {
+            t.volviendoDesde = Medidas.ahora()
+            reabrir(t)
+        } else {
+            t.fotos = [:]
+        }
+    }
+
+    /// La foto de la pestaña que se ve: de cada página visible, su imagen reducida para que entre todas ocupen como mucho
+    /// FotoPestana.maximo. Si una página aún no tenía imagen, se queda la foto que tuviera de antes.
+    private func hacerFoto(_ t: Pestana) {
+        let visibles = t.disposicion.paginas(en: vista.zonaVisible)
+        guard !visibles.isEmpty else { return }
+        let porPagina = FotoPestana.maximo / visibles.count
+        var nuevas: [Int: CGImage] = [:]
+        for p in visibles {
+            if let k = claveMostrada(t, p), let img = cupo.valor(k), let foto = FotoPestana.reducir(img, bytes: porPagina) {
+                nuevas[p] = foto
+            } else if let vieja = t.fotos[p] {
+                nuevas[p] = vieja
+            }
+        }
+        t.fotos = nuevas
+    }
+
+    /// Deja programada la próxima vez que le toca a alguna pestaña (o nada, si no cuenta ninguna). Si ya estaba programada
+    /// para esa hora, no la toca (`marco` llega muchas veces seguidas)
+    private func programarVaciado() {
+        let ahora = segundos()
+        guard let falta = vaciado.siguiente(ahora: ahora) else {
+            pedidoVaciar?.cancel()
+            pedidoVaciar = nil
+            horaVaciar = nil
+            return
+        }
+        let hora = ahora + falta
+        if pedidoVaciar != nil, let h = horaVaciar, abs(h - hora) < 0.001 { return }
+        pedidoVaciar?.cancel()
+        horaVaciar = hora
+        let trabajo = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.pedidoVaciar = nil
+            self.horaVaciar = nil
+            for n in self.vaciado.tocaVaciar(ahora: self.segundos()) { self.vaciar(n) }
+            self.programarVaciado()
+        }
+        pedidoVaciar = trabajo
+        // un poco después de la hora justa, para que al llegar ya le toque (si aún no, se vuelve a programar)
+        DispatchQueue.main.asyncAfter(deadline: .now() + falta + 0.05, execute: trabajo)
+    }
+
+    /// Vacía una pestaña que lleva `esperaVaciar` sin estar a la vista: cierra su documento en PDFium (antes, sus páginas
+    /// abiertas) y suelta sus imágenes; se queda con la foto, la página, el punto y el zoom
+    private func vaciar(_ n: Int) {
+        guard let t = pestanas[n], aLaVista != n, let d = t.documento else { return }
+        t.documento = nil
+        t.generacion += 1
+        if abiertasPedidas?.doc == n { abiertasPedidas = nil }
+        if actual == n {
+            deseadas.poner([])
+            cupo.proteger([])
+        }
+        enCamino = enCamino.filter { $0.key.doc != n }
+        let fuera = cupo.soltar(doc: n)
+        MotorPDFium.compartido.en { d.cerrar() }
+        cambios = true
+        let kb = (t.bytesFotos + 1023) / 1024
+        registrar("vaciar pestaña doc=\(n) (\(fuera) imágenes fuera del cupo; foto de \(t.fotos.count) páginas, \(kb) KB)")
+    }
+
+    /// Vuelve a abrir el documento de una pestaña vaciada (en la cola del motor) y sigue en `reabierto`
+    private func reabrir(_ t: Pestana) {
+        guard !t.reabriendo else { return }
+        t.reabriendo = true
+        let n = t.n
+        let url = t.url
+        let t0 = Medidas.ahora()
+        MotorPDFium.compartido.abrir(url) { resultado in
+            // en la cola del motor
+            var nuevo: DocumentoPDFium? = nil
+            var tamanos: [CGSize] = []
+            var error = ""
+            switch resultado {
+            case .failure(let fallo):
+                error = fallo.description
+            case .success(let d):
+                switch d.tamanos() {
+                case .success(let ts):
+                    nuevo = d
+                    tamanos = ts
+                case .failure(let fallo):
+                    error = fallo.description
+                    d.cerrar()
+                }
+            }
+            let huella = HuellaFichero.de(url)
+            let t1 = Medidas.ahora()
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else {
+                    if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
+                    return
+                }
+                self.reabierto(n, nuevo, tamanos, huella, error, t1 - t0)
+            }
+        }
+    }
+
+    /// Ya reabierto (o no se pudo): si el fichero cambió, la disposición nueva, la posición dentro de ella y fuera la foto,
+    /// que era de lo de antes; después, pedir lo que se ve
+    private func reabierto(_ n: Int, _ nuevo: DocumentoPDFium?, _ tamanos: [CGSize], _ huella: HuellaFichero?, _ error: String,
+                           _ ms: Double) {
+        guard let t = pestanas[n], t.documento == nil else {
+            // se cerró mientras se reabría (o ya tenía documento): este sobra
+            if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
+            return
+        }
+        t.reabriendo = false
+        guard let d = nuevo else {
+            t.volviendoDesde = nil
+            anotar("lectura volver doc=\(n): no se ha podido reabrir «\(t.url.lastPathComponent)» (\(error)); se queda la foto")
+            return
+        }
+        let nueva = DisposicionPaginas(tamanos: tamanos)
+        let otraDisposicion = nueva.marcos != t.disposicion.marcos
+        let cambio = otraDisposicion || huella == nil || huella != t.huella
+        if actual == n { guardarPosicion() }
+        t.documento = d
+        t.generacion += 1
+        t.huella = huella
+        if cambio {
+            t.fotos = [:]
+            if actual == n { vista.lienzo.needsDisplay = true }    // la foto era del fichero de antes: fuera de la pantalla
+        }
+        if otraDisposicion {
+            t.disposicion = nueva
+            t.paginas = d.paginas
+            t.posicion = MesaLectura.posicionReabierta(t.posicion, paginas: d.paginas)
+            t.pagina = t.posicion.pagina
+            if actual == n {
+                vista.poner(nueva)
+                vista.irA(y: nueva.altura(de: t.posicion) - DisposicionPaginas.hueco / 2)
+            }
+            avisar(["tipo": "pagina", "doc": n, "pagina": t.pagina, "paginas": t.paginas])
+        }
+        var linea = "lectura volver doc=\(n): reabierta en \(Medidas.ms(ms))"
+        if cambio { linea += otraDisposicion ? "; el fichero cambió, ahora con \(t.paginas) páginas" : "; el fichero cambió" }
+        anotar(linea)
+        if aLaVista == n {
+            pedirDibujos()
+        } else {
+            // dejó de estar a la vista mientras se reabría: vuelve a contar (si ya contaba, sigue)
+            vaciado.dejaDeVerse(n, ahora: segundos())
+            programarVaciado()
+        }
+    }
+
+    /// Si la pestaña volvió vaciada y ya se ven nítidas todas sus páginas visibles: fuera la foto y al registro el tiempo
+    private func comprobarVuelta(_ t: Pestana) {
+        guard let desde = t.volviendoDesde, aLaVista == t.n else { return }
+        for p in t.disposicion.paginas(en: vista.zonaVisible) {
+            if cupo.valor(ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))) == nil { return }
+        }
+        t.volviendoDesde = nil
+        t.fotos = [:]
+        registrar("volver pestaña doc=\(t.n) (\(Medidas.ms(Medidas.ahora() - desde)) hasta la página nítida)")
+    }
+
+    /// R3: dónde queda una posición al reabrir un documento que ahora tiene `paginas` páginas: la misma o, si ya no tiene esa
+    /// página, el principio de la última
+    static func posicionReabierta(_ p: (pagina: Int, fraccion: CGFloat), paginas: Int) -> (pagina: Int, fraccion: CGFloat) {
+        if p.pagina > paginas { return (max(1, paginas), 0) }
+        return (max(1, p.pagina), p.fraccion)
     }
 
     // MARK: - Nitidez (0.19.1, I12; de prueba: se quita en F5 con las líneas «memoria» y «medida»)
@@ -565,8 +857,15 @@ final class MesaLectura: NSObject {
     private func registrar(_ evento: String) {
         escribirNitidez()
         let lista = pestanas.values.sorted { $0.n < $1.n }
-        let docs = lista.map { $0.documento }
-        let numeros = lista.map { $0.n }
+        var docs: [DocumentoPDFium] = []
+        var numeros: [Int] = []
+        for t in lista {
+            if let d = t.documento {
+                docs.append(d)
+                numeros.append(t.n)
+            }
+        }
+        let vaciadas = lista.count - docs.count     // R3: sin documento en PDFium (vaciadas o reabriéndose)
         MotorPDFium.compartido.en { [weak self] in
             var leidas: [Int] = []
             var abiertas = 0
@@ -574,11 +873,11 @@ final class MesaLectura: NSObject {
                 leidas.append(d.paginasLeidas)
                 abiertas += d.paginasAbiertas
             }
-            DispatchQueue.main.async { self?.escribir(evento, numeros, leidas, abiertas) }
+            DispatchQueue.main.async { self?.escribir(evento, numeros, leidas, abiertas, vaciadas) }
         }
     }
 
-    private func escribir(_ evento: String, _ numeros: [Int], _ leidas: [Int], _ abiertas: Int) {
+    private func escribir(_ evento: String, _ numeros: [Int], _ leidas: [Int], _ abiertas: Int, _ vaciadas: Int) {
         let huella = Medidas.memoriaMB().map { String(format: "%.0f MB", $0) } ?? "¿?"
         let usado = String(format: "%.0f", Double(cupo.usado) / 1_048_576)
         var cuentas: [String] = []
@@ -588,6 +887,7 @@ final class MesaLectura: NSObject {
         if cupo.pasado > 0 { linea += "; lo protegido no cupo \(cupo.pasado) veces" }
         let leidasTexto = cuentas.isEmpty ? "-" : cuentas.joined(separator: ", ")
         linea += "; pdfium \(numeros.count) docs (leídas \(leidasTexto)); páginas abiertas \(abiertas)"
+        linea += "; vaciadas \(vaciadas)"
         anotar(linea)
         escribirDesglose()
     }

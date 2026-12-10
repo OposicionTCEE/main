@@ -4,8 +4,34 @@ Para agentes. Recoge qué hay, dónde está, por qué, qué no se puede romper, 
 guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por comprobar») y en el documento del Plan (pestaña
 «Visor propio», con fases, puertas y estado). Se actualiza en el mismo commit que el código que describe.
 
-## 1. Estado (9/12/2026)
+## 1. Estado (10/12/2026)
 
+- **0.22, R3: vaciar las pestañas que no están a la vista** (10/12/2026, sin probar aún en el Mac; aprobada por el
+  usuario a la 01:02, «Sí, vamos. Reduzcamos el tiempo para soltar memoria a 5 segundos en las versiones de prueba,
+  ¿comprendes? luego lo aumentamos»). Se le dijo antes de empezar que con 5 s la vuelta a una pestaña parecerá peor de lo
+  que será (foto borrosa un instante cada vez) y que la prueba de fluidez de la puerta 2 va con los 120 s. Un solo cambio:
+  - `Visor/Vaciado.swift` (nuevo, sin AppKit ni PDFium): `VaciadoPestanas` (las cuentas: desde cuándo no se ve cada
+    pestaña, cuáles tocan, cuánto falta para la siguiente) y `FotoPestana.reducir` (la imagen de una página, reducida para
+    caber en su parte de 1 MiB; ancho múltiplo de 16 píxeles, alto por la forma; si ya cabe, la misma).
+  - `MesaLectura`: `aLaVista` (la activa con la Mesa en pantalla y documento), `dejarDeVer` (posición, foto de las páginas
+    visibles sacada del cupo, R5, la cuenta), `volverA` (fuera la cuenta; vaciada: reabrir y la foto mientras tanto; si
+    no, la foto se tira), `vaciar` (documento cerrado en PDFium, imágenes fuera del cupo, `generacion` + 1), `reabrir` y
+    `reabierto` (en la cola: abrir y `tamanos()`; en el hilo principal: si cambió el fichero o la disposición, la nueva,
+    la posición con `posicionReabierta`, fuera la foto y el aviso `pagina` con las páginas nuevas), `comprobarVuelta` (con
+    todas las visibles nítidas, fuera la foto y la línea `volver pestaña`). Lo que llega del motor trae la generación de
+    su pestaña (`enCamino` es ahora clave → generación): lo de un documento ya cerrado no se usa. Las pestañas que nunca
+    se han visto (abiertas con la Mesa fuera de la pantalla) cuentan también. Sin documento, `pedirDibujos` no pide ni
+    protege nada. La línea `memoria` lleva `vaciadas V`.
+  - Espera: `MesaLectura.esperaVaciar` = `VaciadoPestanas.esperaPrueba` (5 s). **En F5, `esperaProduccion` (120 s)**, con
+    su prueba en `probarVaciado`.
+  - Pruebas: 22 más sin PDFium (`probarVaciado` 15, `probarFoto` 7) y 7 con él (`probarReabrir`: cerrar es vaciar, reabrir
+    da el mismo documento y, con el fichero cambiado, el nuevo). T = 1325 (993 sin PDFium), contadas con un script.
+  - No se puede probar en la nube (AppKit): el usuario, en el Mac, con la guía de `APP.md` §21, «Por comprobar (0.22)»;
+    el registro dice `memoria vaciar pestaña doc=N (…)`, `lectura volver doc=N: reabierta en T ms` y `memoria volver
+    pestaña doc=N (T ms hasta la página nítida)`.
+  - Límites conocidos: si el PDF se mueve o se borra mientras su pestaña está vaciada, al volver no se puede reabrir (se
+    queda la foto y lo dice el registro; el visor de Apple guarda el documento entero y no tiene ese problema). Si el
+    fichero cambió, el índice de la pestaña no se pone al día (el contrato no tiene aviso para eso).
 - **0.21, una reserva de memoria por página** (9/12/2026; probada en el Mac a las 20:25, prueba a las 20:26–20:29: §9,
   «Memoria: resultado de la 0.21»; aprobada por el usuario a las 20:16,
   «Bien. Probemos el resultado», con la meta de memoria nueva de §9). Un solo cambio, sin nada visible:
@@ -112,7 +138,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Motor: páginas leídas y `reciclarSiToca` (R2, con `HuellaFichero` y `Alivio`), `mantenerAbiertas` (R5), `tamanos()` e
     `imagen(pagina:escala:)` (solo la imagen, sin contar letras ni tinta).
   - Reglas activas: R1 sin trozos (por encima de ladoMaximo, 4096 px por lado, la imagen se estira), R2, R5 y R8. **R3 y R4,
-    en la 0.20**; trozos y miniaturas, y búsqueda (R6, R7), después.
+    en la 0.20** (al final, R3 llegó en la 0.22); trozos y miniaturas, y búsqueda (R6, R7), después.
   - En el visor de prueba no están (contestan `codigo: "motor"` o no hacen nada, §6): buscar, miniaturas, seleccionar,
     copiar, marcas, recortar y guardar. Los enlaces del PDF no se siguen (F3).
   - Pruebas: `PruebasLectura.swift` (48 sin PDFium y 24 con él: T = 1271, 946 sin PDFium) y 8 comprobaciones nuevas en
@@ -194,7 +220,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     `pdfium` y la imagen `~/.tcee/pdfium/ultima-pagina-1.png` que deja `probarPDFium` al abrir cada PDF, y el modo de
     medida. Usuario (9/12/2026, 12:06): «Deberemos quitarlo al acabar, no lo olvides, pues así nos aseguraremos de que sea
     una APP en producción». Apuntado también en la fila de F5 del Plan. Las pruebas al instalar no corren dentro de la
-    app: confirmar con él en F5 si se quedan.
+    app: confirmar con él en F5 si se quedan. Desde la 0.22, también la espera de R3: `MesaLectura.esperaVaciar` vuelve a
+    `VaciadoPestanas.esperaProduccion` (120 s; usuario, 10/12/2026: «Reduzcamos el tiempo para soltar memoria a 5
+    segundos en las versiones de prueba… luego lo aumentamos»), con la prueba de `probarVaciado` que lo comprueba. La
+    prueba de fluidez de la puerta 2 se hace ya con los 120 s.
 - **Abierto:**
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
@@ -219,6 +248,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | R3 (0.22) con 5 s de espera en las versiones de prueba; 120 s en F5 | Usuario (01:02): «Reduzcamos el tiempo para soltar memoria a 5 segundos en las versiones de prueba, ¿comprendes? luego lo aumentamos». Avisado: con 5 s la vuelta a una pestaña parecerá peor de lo que será, y la prueba de fluidez de la puerta 2 va con 120 s |
 | 9/12/2026 | Una reserva de memoria por página (0.21) y meta de memoria por la memoria en uso y la huella al minuto de parar | Diagnóstico de la 0.20: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB. Se le explicaron al usuario las alternativas (dejarlo; reutilizar las hojas; dibujar menos al bajar muy deprisa). Aprobado («Bien. Probemos el resultado», 20:16) |
 | 9/12/2026 | Medir antes de arreglar la memoria (0.20) | Lo que sobra al bajar deprisa (§9) tiene tres sospechosos y ninguna medida que los separe. Aprobado por el usuario («De acuerdo», 15:24), que pide valorar después si merece la pena tanto rigor |
 | 9/12/2026 | Pellizco (0.19.3): pedir las páginas visibles al zoom del momento durante el gesto, como mucho cada 0,15 s | Con la 0.19.2 la página quieta salía nítida y el usuario notó «mucho más brusca» la transición mientras mantenía el pellizco: hasta levantar los dedos se veía la imagen anterior estirada. Aprobado por el usuario («Vamos con ello», 15:05) |
@@ -253,10 +283,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
 | `scripts/visor/medidas_registro.py` | Resume las líneas «medida …» de `mesa.log` (con `--desde` y `--hasta`) | 0.15 |
 | `app/mac/Visor/Cupo.swift` | `ClaveImagen` y `CupoImagenes<Valor>` (R1): cupo en bytes, protegidas y LRU; sin AppKit ni PDFium | 0.19 |
+| `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
 | `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla) | 0.19 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez` y desde la 0.19.3 las peticiones durante el pellizco) y `ConjuntoSeguro` | 0.19 |
-| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro` | 0.19 |
+| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado) | 0.19 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
@@ -537,6 +568,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1325 desde la 0.22 (contadas con un script): en `PruebasLectura.swift`, 22 más sin PDFium (`probarVaciado` 15:
+  las dos esperas, las cuentas con un reloj de mentira y `posicionReabierta`; `probarFoto` 7: cabe en 1 MiB y en un
+  tercio, forma, no agranda, sin bytes no hay, colores) y 7 con él (`probarReabrir`). Sin PDFium, T = 993. Lo de AppKit
+  (`aLaVista`, la foto en pantalla, el temporizador, reabrir de verdad) se comprueba en el Mac con el registro.
 - 0.19.3, sin pruebas nuevas: el pellizco depende de AppKit (`willStartLiveMagnify`, los cambios de `bounds`) y del reloj;
   se comprueba en el Mac, a ojo y con «peticiones durante el pellizco» de la línea `nitidez`.
 - Después de los fallos, desde la 0.17, la línea `Corpus del usuario (solo informa; no cuenta para instalar): A de T
@@ -688,12 +723,28 @@ Términos:
 | --- | --- | --- |
 | R1 Cupo | 256 MiB (268 435 456 B) para todas las imágenes de todos los documentos: páginas, mosaicos y miniaturas (las fotos de R3 van aparte). Protegidas: las que están en pantalla en la pestaña a la vista (páginas y miniaturas visibles); nunca salen, aunque solas pasen del cupo. Si una nueva no cabe, salen las no protegidas que llevan más tiempo sin mostrarse (LRU por última vez en pantalla). Adelanto, solo en la pestaña a la vista y después de lo visible: una altura de vista arriba y otra abajo, a la escala actual. Zoom: la imagen de la escala anterior se muestra estirada hasta que llega la nueva, y entonces se suelta; durante un pellizco, desde la 0.19.3, las visibles se piden al zoom del momento como mucho cada 0,15 s, sin adelanto. Página de más de 16 777 216 px a la escala (≈ 290 % en A4 con pantalla ×2): mosaicos (tamaño por fijar en F2), solo de lo visible y del adelanto, sobre una imagen de fondo de la página entera de ≤ 2 Mpx | `cupo U/256 MB (N imágenes, P protegidas)` en cada línea; `cupo pasado por lo protegido` si ocurre |
 | R2 Reciclar | Con 100 páginas leídas, en la cola y entre dos trabajos (no espera a que el usuario pare: en un desplazamiento largo no pararía): cerrar las páginas abiertas (R5), `FPDF_CloseDocument`, `FPDF_LoadDocument` del mismo camino, cuenta a cero. Solo si tamaño y fecha de modificación del fichero son los de la apertura y la reapertura da el mismo número de páginas; si no, no se recicla (se apunta) y el documento sigue así hasta cerrarse o vaciarse (R3) | `reciclar doc=N: huella A → B MB` / `reciclado omitido doc=N: motivo` |
-| R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s. Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N` / `volver pestaña doc=N: T ms hasta la página nítida` |
+| R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s (desde la 0.22, hecho; en las versiones de prueba, 5 s, pedido por el usuario: §1). Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N (I imágenes fuera del cupo; foto de P páginas, K KB)` / `volver pestaña doc=N (T ms hasta la página nítida)`; además, `lectura volver doc=N: reabierta en T ms[; el fichero cambió…]` |
 | R4 Avisos | `DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])`. `.warning`: soltar del cupo todo lo no protegido, R2 en todos los documentos (mismas condiciones) y `malloc_zone_pressure_relief(nil, 0)`. `.critical`: además, R3 inmediato en las pestañas que no están a la vista, y soltar letras (R6) y textos (R7) salvo los de la pestaña a la vista | `aviso` / `aviso grave`, con la huella antes y después |
 | R5 Páginas abiertas | Entre trabajos solo quedan abiertas (`FPDF_PAGE`, y su `FPDF_TEXTPAGE` si hace falta) las páginas visibles de la pestaña a la vista, guardadas en su `DocumentoPDFium` y usadas solo en la cola, como hace Chrome. Las demás se cargan y se cierran dentro de cada trabajo. Antes de reciclar, vaciar o cerrar, se cierran todas | `pdfium D docs (páginas abiertas …)` |
 | R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar | `letras L págs.` |
 | R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar | `texto T KB` |
 | R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió; desde la 0.20, dos más con todo quieto: `periodica, quieto`). Huella = `phys_footprint` (como `Medidas`). Desde la 0.20, tras cada una, `memoria desglose: huella H MB = anónima A (malloc en uso U, malloc retenida R, fuera de malloc F) + resto S (gráficos y cachés); cupo C; imágenes llegadas desde la línea anterior N, en camino E; alivio encontrado|no encontrado`. Solo para probar: se quita en F5 (§1) | — |
+
+**R3 tal como está hecho (0.22)**:
+- *A la vista* = `!vista.isHidden && vista.hayDocumento` con esa pestaña como `actual`: la Mesa en pantalla (`activa`) y
+  un documento visible (`visible`). Pasar a otra sección de la app, o a otra pestaña, es dejar de verla.
+- La foto se hace antes de que la vista cambie: en `mostrar`, antes de poner el otro documento, y en `marco`, antes de
+  mover la vista (fuera de la Mesa el hueco mide 0 y ya no se sabría qué páginas se veían). Sale de las imágenes del cupo
+  (la mejor de cada página visible), sin PDFium; si una página aún no tenía imagen, se queda la foto que tuviera. Entre
+  todas, 1 MiB como mucho (cada página, su parte). En el lienzo, una página sin imagen en el cupo pinta su foto estirada.
+- Cada llegada de una página quita su foto; cuando todas las visibles están a la escala buena, fuera el resto y la línea
+  `volver pestaña`.
+- Un solo temporizador para todas (`pedidoVaciar`, a la hora de la primera que toca, 50 ms después); no se reprograma si
+  la hora no cambia (`marco` llega muchas veces).
+- Si al reabrir el fichero cambió (huella distinta o tamaños de página distintos), fuera la foto; si cambió la
+  disposición, la nueva, la misma posición o el principio de la última página si ya no existe, y el aviso `pagina` con
+  las páginas nuevas.
+- Si deja de verse mientras se reabre, vuelve a contar al acabar. Si se cierra mientras tanto, lo reabierto se cierra.
 
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
@@ -1058,6 +1109,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 9/12/2026 | 0.21 | Una reserva de memoria por página: `MotorPDFium.imagen(sinCopia:)` y `imagen(pagina:escala:)` sin `[UInt8]` ni copia; meta de memoria nueva (§9). Pruebas: 3 más (T = 1296) | Nube: sintaxis (tree-sitter). Mac (20:25): 1296/1296; lectura más alta 776 → 487 MB, con imágenes un tercio más pequeñas; al soltarlo todo 343 → 96 MB (§9, «Memoria: resultado de la 0.21») |
 | 9/12/2026 | 0.20 | Medir la memoria: `Medidas.desglose()` y la línea `memoria desglose` (malloc en uso y retenida, fuera de malloc, resto), imágenes llegadas y en camino, `Alivio.disponible`, dos líneas periódicas más con todo quieto. Pruebas: 4 más (T = 1293) | Nube: sintaxis (tree-sitter). Mac (16:05): 1293/1293; diagnóstico: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB |
 | 9/12/2026 | 0.19.3 | Pellizco: durante el gesto, las páginas visibles se piden al zoom del momento como mucho cada 0,15 s (`pedirDuranteElPellizco`); Q en la línea `nitidez`. Sin pruebas nuevas (T = 1289) | Nube: sintaxis (tree-sitter). Mac (15:10): 1289/1289; «Todo perfecto»; 15 y 8 peticiones durante los pellizcos |

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.21, 8-9/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.22, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.21): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.22): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1413,3 +1413,19 @@ después.
   1296 aciertan (…; motor probado con PDFium)»; después, la misma prueba que con la 0.20 (bajar deprisa unas cien
   páginas del libro de De Grauwe, un pellizco, un minuto quieto, y el visor de Apple y vuelta), con la hora. Claude
   compara las líneas «memoria desglose» con las de la 0.20.
+  Probada por el usuario (9/12/2026, 20:25–20:29): 1296 de 1296. Con la app recién abierta, el visor de prueba llegó a
+  487 MB (con la 0.20, 776, aunque con las páginas más grandes en pantalla) y, al cerrarlo, la app volvió a 96 MB (antes,
+  343): cumple la meta de memoria en esa prueba, por 15 MB. El visor de Apple dejó ocupados unos 750 MB después de usarlo
+  (`VISOR.md` §9, «Memoria: resultado de la 0.21»).
+  **0.22 (10/12/2026, de prueba)**: R3 en el visor de prueba. Una pestaña que lleva un rato sin estar a la vista (porque
+  hay otra pestaña delante o porque la app está en otra sección) suelta su documento y sus páginas y se queda con una foto
+  pequeña de lo que enseñaba; al volver, la foto se ve al instante y la página nítida llega enseguida, en el mismo sitio y
+  con el mismo zoom. Si el PDF cambió mientras tanto (un tema recompilado), se ve el nuevo. El rato es de 5 s en las
+  versiones de prueba, a petición del usuario (10/12/2026, «luego lo aumentamos»), y de 2 minutos al terminar (F5).
+  **Por comprobar (0.22)**: que la tarea dice «Pruebas del visor: 1325 de 1325 aciertan (…; motor probado con PDFium)»;
+  después, con el visor de prueba y dos PDF abiertos (el libro de De Grauwe y otro): 1) mirar una página del libro, pasar a
+  la otra pestaña, contar diez segundos y volver: la misma página, un instante algo borrosa y enseguida nítida, en el
+  mismo sitio y con el mismo zoom; 2) lo mismo volviendo antes de 5 s: nada que notar; 3) ir a otra sección de la app
+  (Temas, por ejemplo) diez segundos y volver a la Mesa: como en 1; 4) si se quiere, con un tema abierto en la Mesa,
+  pasar a otra pestaña, recompilar ese tema y volver: su versión nueva. Decir a Claude la hora; un fallo sería ver una
+  pestaña en blanco, en otra página o con otro zoom al volver, o una espera larga.
