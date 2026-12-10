@@ -91,6 +91,20 @@ enum Medidas {
         let p95 = percentil(o, 95) ?? 0
         return "n=\(o.count), p50 \(ms(p50)), p95 \(ms(p95)), peor \(ms(o[o.count - 1]))"
     }
+
+    /// 0.31: la línea del registro que dice si la app arrancó con el ajuste de malloc que devuelve en el acto al sistema la
+    /// memoria soltada (`MallocSpaceEfficient=1`; lo pone Info.plist con `LSEnvironment`; VISOR.md §9, «Memoria apartada:
+    /// medida en el Mac»). malloc lo lee al arrancar el proceso y solo con «1»; si falta, la app no se abrió con macOS
+    /// (Dock, Finder, `open` o la tarea de instalar), sino, por ejemplo, lanzando el programa directamente.
+    static func lineaMalloc(_ entorno: [String: String]) -> String {
+        guard let valor = entorno["MallocSpaceEfficient"] else {
+            return "memoria malloc: sin MallocSpaceEfficient, como viene (la app no se abrió desde el Dock, el Finder o open)"
+        }
+        if valor == "1" {
+            return "memoria malloc: MallocSpaceEfficient=1 puesto al arrancar (Info.plist, LSEnvironment)"
+        }
+        return "memoria malloc: MallocSpaceEfficient=\(valor), no lo activa (malloc solo lo activa con 1)"
+    }
 }
 
 /// Una racha de desplazamiento o de zoom: los cambios de la parte visible del documento, hasta que pasan 600 ms sin ninguno.

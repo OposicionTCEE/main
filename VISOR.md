@@ -6,6 +6,24 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.31, la app arranca con `MallocSpaceEfficient=1`** (10/12/2026; por instalar). Propuesto tras la medida de la 0.30
+  (§9, «Memoria apartada: medida en el Mac»: con él, el motor deja apartados 5 MB en vez de 37 y sube a 53 en vez de 157
+  dibujando, sin tardar más) y aprobado por el usuario a las 22:16: «Genial. Vamos.».
+  - `app/mac/Info.plist`: `LSEnvironment` con `MallocSpaceEfficient` = «1». macOS lo pone en el entorno de la app al
+    abrirla desde el Dock, el Finder, `open` o la tarea de instalar (que además la registra con `lsregister -f`), y malloc
+    lo lee al arrancar el proceso. [Probable] Lanzando el programa directamente (sin LaunchServices), no estaría.
+  - MesaMac, al crearse, apunta en `mesa.log` si lo tiene: `memoria malloc: MallocSpaceEfficient=1 puesto al arrancar
+    (Info.plist, LSEnvironment)`, o «sin MallocSpaceEfficient, como viene» (`Medidas.lineaMalloc`). [Probable] Que esté en
+    el entorno no prueba que malloc lo aplique: lo dirán las líneas `memoria` de la prueba.
+  - Qué cambia con él (código de libmalloc, §1, 0.30): con xzone malloc, sin devolución diferida, sin caché de lo grande ni
+    de lo enorme y sin lotes por hilo; sin xzone, además, madvise agresivo. Vale para todo el proceso de la app (AppKit,
+    Swift, PDFium); no para los procesos de WebKit, que no heredan su entorno [Probable]. [Suposición] Si algo se nota más
+    lento, sería en momentos de pedir y soltar mucha memoria seguida: la medida del instalador no lo vio (61,0 frente a
+    62,3 ms por página).
+  - Pruebas: 1 más (`probarLineaMalloc`): T = 1366 (1032 sin PDFium). Instalador simulado: 12 casos, y en los que dejan la
+    app nueva comprueba que Info.plist pone el ajuste (detecta un «0» metido a propósito).
+  - El paso 2c del instalador (la medida) se queda en esta versión; se quita cuando la 0.31 confirme el ajuste en la app
+    (o en F5).
 - **0.30, las páginas en blanco al bajar deprisa y la memoria apartada, medida en el Mac** (10/12/2026; instalada en el Mac
   a las 17:49, 1365 de 1365 y el corpus 3190 de 3190, y probada de 17:51 a 17:53: «Se ven páginas en blanco, no sé si más
   o menos. Pero se ven. Por lo demás, todo funciona como antes»; además, «parece que el scroll hacia abajo con el trackpad
@@ -528,6 +546,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | La app arranca con `MallocSpaceEfficient=1` (0.31; Info.plist, `LSEnvironment`) | Medido en el Mac al instalar la 0.30: el motor deja apartados 5 MB en vez de 37 (y 53 en vez de 157 dibujando), sin tardar más por página; `MallocLargeCache=0` se queda a medio camino. Es la memoria que hacía fallar la huella al minuto (0.27: 768 MB; 0.28: 710). Propuesto al usuario con su precio ([Probable] ninguno que se note) y aprobado (22:16): «Genial. Vamos.» |
 | 10/12/2026 | Medir la memoria apartada en el Mac al instalar (0.30), con malloc como viene y con dos ajustes | En la nube (Linux, glibc) no se puede medir lo que hace el malloc del Mac, y lo apartado es lo que hizo fallar la huella al minuto (0.27: 768 MB; 0.28: 710). Si un ajuste lo quita, se podría poner a la app (Info.plist, `LSEnvironment`) [Probable]; se decide con el usuario a la vista de las cifras. Aprobado con la 0.30 (17:34, «Sí»): «no te pide nada y no cambia la app» |
 | 10/12/2026 | Una sola buena en camino a la vez; las pequeñas, seis pantallas por delante (0.30) | Retoques del final, punto 2. El fondo de los trozos sigue grande por ahora: el término medio, descartado (usuario, 17:32: «De acuerdo, no volveremos a mencionarlo»); el pequeño, que no arregla solo la huella al minuto (§9), se decide tras la medida del Mac. Explicado al usuario antes de tocar nada, como pidió (16:21): no deja de dibujar las nítidas al bajar; solo no pide dos a la vez. Aprobado (17:34): «Sí» |
 | 10/12/2026 | R3 vuelve a 120 s al final de todo (F5), no antes de la puerta 2 | Usuario (17:26), sobre el punto 4 de los retoques: «Esto no lo haremos hasta que acabemos todo el trabajo, es un retoque menor y solo me haría gastar más tiempo». La sesión de la puerta 2 se hace, pues, con 5 s (cambia lo dicho en la fila del 10/12 sobre la puerta 2 «con los 120 s»): con un solo libro no cambia nada; con varias pestañas, la memoria sale algo mejor que en producción [Probable] |
@@ -560,7 +579,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/MedidaApartada.swift` | `medirApartada`: 80 páginas dibujadas y soltadas, el documento cerrado y la huella a los 3 s, en una línea (§9, «Memoria apartada: medida en el Mac»). De prueba: se quita al decidir o en F5 | 0.30 |
 | `app/mac/Pruebas/PruebasCoordenadas.swift` | Pruebas de `GeometriaPagina` contra PDFium y de ida y vuelta | 0.14 |
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
-| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
+| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9); desde la 0.31, `lineaMalloc` (si la app arrancó con `MallocSpaceEfficient=1`) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
 | `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; desde la 0.29, `buscar(_:en:plegado:)` y `cuenta` (para el texto guardado, R7); sin PDFium | 0.18 |
@@ -593,7 +612,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan; desde la 0.30, paso 2c, la memoria apartada (tres medidas; solo informa) | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 12 casos, 6 de PDFium con un paquete falso y, desde la 0.30, 2 de la memoria apartada | 0.14 |
 | `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0). Desde la 0.23, el menú Pruebas (fingir los avisos de memoria; de prueba, en F5 fuera); desde la 0.25, los atascos en `medida desplazar` (`vigia`) | 0.8 |
-| `app/mac/Info.plist` | Desde la 0.16, `LSMinimumSystemVersion` 13.0 y `TCEEPDFium` (`__PDFIUM__`: versión, o «no: motivo») | 0.2 |
+| `app/mac/Info.plist` | Desde la 0.16, `LSMinimumSystemVersion` 13.0 y `TCEEPDFium` (`__PDFIUM__`: versión, o «no: motivo»); desde la 0.31, `LSEnvironment` con `MallocSpaceEfficient` = «1» | 0.2 |
 | `~/.tcee/medir-visor` (Mac) | Si existe, modo de medida: las páginas de los documentos que se abren son `PaginaMedida`. Apartado como `medir-visor.apagado` (no se puede borrar); para medir otra vez, se le quita `.apagado` | 0.15 |
 | `app/ui/js/mesa.js` | La página de la Mesa: el otro lado del contrato | 0.8 |
 | `~/.tcee/corpus/` (Mac, fuera de git) | 15 PDF, `corpus.json` (id, origen, sha256, páginas…), `seleccion.json` (casos) y, desde la 0.17, `motor.json` (lo que da PDFium en la nube con esos PDF; lleva letras de ellos) | F0 |
@@ -867,6 +886,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1366 desde la 0.31: 1 más en `probarLineaMalloc` (la línea dice «=1 puesto al arrancar», «como viene» sin él y
+  «no lo activa» con otro valor). Sin PDFium, T = 1032.
 - T = 1365 desde la 0.30: 3 más en `probarDespacho` (las constantes: 2 en camino, 1 buena, 6 pantallas; la cola da la
   primera que vale, quita lo que sobra y guarda lo saltado; paso a paso B5, P7, nada, B6, P8, y con un trozo en camino,
   solo una pequeña). Sin PDFium, T = 1031. Con `--apartada <pdf> <ajuste>`, el programa no prueba nada: imprime una línea
@@ -1249,7 +1270,8 @@ Resultado en el Mac (10/12/2026, 17:49, instalación de la 0.30; macOS 26.5.2, A
   necesariamente fuera de malloc.
 - [Probable] En la app pasaría lo mismo con su borrador (más grande: zoom alto, pellizco). Para ponérselo: `LSEnvironment`
   en Info.plist (macOS lo pone al abrir la app desde el Dock, el Finder o `open`; malloc lo lee al arrancar) y una línea en
-  `mesa.log` al arrancar que diga si está puesto. Propuesto al usuario como 0.31 (17:5x).
+  `mesa.log` al arrancar que diga si está puesto. Propuesto al usuario como 0.31 (17:5x) y aprobado a las 22:16; hecho en
+la 0.31 (§1).
 
 **Resultado de la 0.30** (10/12/2026, 17:51–17:53; De Grauwe con el visor propio, recién abierta la app). El usuario:
 «Se ven páginas en blanco, no sé si más o menos. Pero se ven. Por lo demás, todo funciona como antes»; y «parece que el
@@ -1815,6 +1837,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.31 | La app arranca con `MallocSpaceEfficient=1` (Info.plist, `LSEnvironment`); `Medidas.lineaMalloc` y su línea en `mesa.log` al crearse MesaMac. Pruebas: 1 más (T = 1366) | Nube: sintaxis (tree-sitter); Info.plist válido (plistlib); instalador simulado 12/12 (y detecta el ajuste a «0») |
 | 10/12/2026 | 0.30 | Páginas en blanco: una sola buena en camino a la vez (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`; `ColaDibujos.siguiente(sobra:vale:)`) y `pantallasLejos` 6. Memoria apartada: `Pruebas/MedidaApartada.swift` (`--apartada`) y el paso 2c del instalador (tres medidas). Pruebas: 3 más (T = 1365) | Nube: sintaxis (tree-sitter); instalador simulado 12/12 (y detecta una medida sin su ajuste). Mac (17:49): 1365/1365; memoria apartada 37 / 25 / 5 MB (como viene / `MallocLargeCache=0` / `MallocSpaceEfficient=1`); probada 17:51–17:53: [Probable] un 30–60 % menos de páginas en blanco en tres de cuatro rachas; «Se ven páginas en blanco» |
 | 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac (17:18): 1362/1362; probada 17:19–17:22: «inflation», 364 en 1,4 s (la segunda vez, 0,29 s); «Mundell», 17 en 73 ms; un atasco de 272 ms al acabar la primera |
 | 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |

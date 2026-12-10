@@ -4,7 +4,8 @@
 # app. Desde la 0.16, PDFium (VISOR.md §10) con un paquete falso hecho aquí: ya sacado, solo el paquete, descargado, paquete con
 # la suma mal y sin red, Mac sin chip de Apple, con PDFium no compila la app, con PDFium fallan las pruebas. Desde la 0.30, la
 # medida de la memoria apartada (VISOR.md §9): con PDFium y el libro del corpus, tres medidas con sus ajustes de malloc; sin
-# el libro, ninguna; si la medida falla, se instala igual.
+# el libro, ninguna; si la medida falla, se instala igual. Desde la 0.31, que la app nueva lleve MallocSpaceEfficient=1 en
+# Info.plist (LSEnvironment).
 # Comprueba el código de salida, si la app «anterior» sigue instalada, qué se pasa a swiftc (la app sin Pruebas/; las pruebas
 # sin TCEE.swift; con PDFium, el módulo CPDFium, -lpdfium y el rpath de cada uno), si la app lleva la biblioteca y sus licencias
 # y lo que dice Info.plist de PDFium. No compila Swift de verdad: eso solo se ve en el Mac (VISOR.md §8 y §11).
@@ -136,6 +137,12 @@ caso() {
     [ -e "$A/Contents/Frameworks/libpdfium.dylib" ] && motivo="$motivo la app lleva libpdfium.dylib;"
     grep -q "<string>no: " "$A/Contents/Info.plist" || motivo="$motivo Info.plist no dice por qué no hay PDFium;"
     grep -q "Aviso: la app se fabrica sin PDFium" "$SIM/salida.txt" || motivo="$motivo no avisa de que va sin PDFium;"
+  fi
+  # 0.31: la app nueva arranca con MallocSpaceEfficient=1 (Info.plist, LSEnvironment), con PDFium o sin él
+  if [ "$quedo" = "nueva" ]; then
+    tr -d ' \t\n' < "$A/Contents/Info.plist" \
+      | grep -q '<key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>' \
+      || motivo="$motivo Info.plist no pone MallocSpaceEfficient=1;"
   fi
   # 0.30: la memoria apartada, solo con PDFium y el libro; tres medidas, cada una con su ajuste de malloc
   if [ "$quedo" = "nueva" ] && [ "$pdfium" = "con" ] && [ -n "$libro" ]; then

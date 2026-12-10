@@ -8,6 +8,7 @@
 // la 0.28.1, dónde queda en medio la de la página que se lee; desde la 0.28.2, lo justo para ver entera la pulsada.
 // Desde la 0.29, las ayudas de la búsqueda: el primer hallazgo desde una página, pasar al siguiente y páginas sin letras.
 // Desde la 0.30, qué se pide al motor con una buena ya en camino (solo una pequeña) y la cola que guarda lo que se salta.
+// Desde la 0.31, la línea del registro que dice si la app arrancó con MallocSpaceEfficient=1.
 
 import Foundation
 import CoreGraphics
@@ -28,6 +29,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarMiniaturas(&r)
     probarBuscarLectura(&r)
     probarDespacho(&r)
+    probarLineaMalloc(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -817,4 +819,13 @@ private func probarDespacho(_ r: inout ResultadoPruebas) {
                                                    esPequena: { $0.trozo == 0 && $0.escala == 475 })
     r.comprobar(pedidas == ["B5", "P7", "-", "B6", "P8"] && trasTrozo == pequena(1),
                 "0.30: con una buena o un trozo en camino, solo una pequeña: \(pedidas), \(String(describing: trasTrozo))")
+}
+
+/// 0.31: la línea del registro dice si la app arrancó con el ajuste de malloc (Info.plist lo pone con LSEnvironment)
+private func probarLineaMalloc(_ r: inout ResultadoPruebas) {
+    let puesto = Medidas.lineaMalloc(["MallocSpaceEfficient": "1", "HOME": "/Users/x"])
+    let sin = Medidas.lineaMalloc(["HOME": "/Users/x"])
+    let otro = Medidas.lineaMalloc(["MallocSpaceEfficient": "0"])
+    r.comprobar(puesto.contains("=1 puesto al arrancar") && sin.contains("como viene") && otro.contains("no lo activa"),
+                "0.31: la línea de malloc dice si el ajuste está puesto: «\(puesto)», «\(sin)», «\(otro)»")
 }

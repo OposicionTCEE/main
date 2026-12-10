@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.30, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.31, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1552,3 +1552,9 @@ después.
   hacia abajo con el trackpad reaccionaba menos, sin saber si por el gesto. Según el registro, algo menos de páginas en
   blanco en tres de cuatro bajadas y ningún atasco bajando sin pellizco. La medida de la memoria: con el ajuste
   `MallocSpaceEfficient=1`, el motor deja apartados 5 MB en vez de 37, sin ir más lento.
+  **0.31 (10/12/2026, de prueba)**: la app se abre con un ajuste del Mac que le hace devolver en el acto la memoria que
+  suelta (`MallocSpaceEfficient=1`, en su Info.plist); en la instalación de la 0.30, con él, el motor dejaba apartados 5 MB
+  en vez de 37, sin ir más lento. Al abrirse, la app apunta en su registro si lo tiene.
+  **Por comprobar (0.31)**, corto: que la tarea dice «Pruebas del visor: 1366 de 1366 aciertan (…)»; con el visor de
+  prueba y el libro de De Grauwe, bajar muy deprisa de principio a fin una vez y, después, dejar la app quieta un minuto
+  y pico sin tocarla. Decir a Claude la hora. Un fallo sería que la app fuera más lenta o se quedara parada.

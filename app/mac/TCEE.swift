@@ -93,6 +93,9 @@
 // mesaSiguiente pasa al hallazgo siguiente o al anterior.
 // 0.30: en el visor de prueba, una sola página nítida a la vez en el motor y las pequeñas más por delante; y el instalador
 // mide la memoria apartada (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.31: la app arranca con MallocSpaceEfficient=1 (Info.plist, LSEnvironment), que hace que malloc devuelva en el acto al
+// sistema la memoria soltada (VISOR.md §9, «Memoria apartada: medida en el Mac»); MesaMac apunta al crearse si lo tiene
+// (Medidas.lineaMalloc).
 import Cocoa
 import Security
 import WebKit
@@ -2110,6 +2113,8 @@ final class VistaMesa: NSView {
         } else {
             RegistroMesa.anotar("detectores de datos: este macOS no tiene el interruptor (macOS \(versionMac))")
         }
+        // 0.31: si malloc arrancó con MallocSpaceEfficient=1, que Info.plist pone con LSEnvironment (VISOR.md §9)
+        RegistroMesa.anotar(Medidas.lineaMalloc(ProcessInfo.processInfo.environment))
         menuMarca.isHidden = true
         tarjeta.isHidden = true
         addSubview(miniaturas)
