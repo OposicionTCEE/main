@@ -1457,3 +1457,6 @@ después.
   después, con el visor de prueba, el libro de De Grauwe y otro PDF: 1) mirando el libro, ⌃⌥⌘M: la página que se ve sigue
   igual; 2) ⌃⌥⇧⌘M: sigue igual; 3) pasar a la otra pestaña: su foto y enseguida la página nítida. Decir a Claude la hora. Un
   fallo sería que la app se cerrara o se atascara, o que la página a la vista se quedara en blanco.
+  Probada por el usuario (10/12/2026, 10:55–10:59): 1326 de 1326; no notó nada al fingir los avisos (lo correcto). La
+  memoria de la app solo bajó con el primer aviso (536 → 257 MB): la vista retiene lo que dibujó y lo soltado se queda un
+  rato en el asignador del Mac (`VISOR.md` §9, «R4: resultado de la 0.23»).

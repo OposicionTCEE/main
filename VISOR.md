@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.23, R4: los avisos de memoria de macOS** (10/12/2026, sin probar aún en el Mac; aprobada por el usuario a las 10:49,
+- **0.23, R4: los avisos de memoria de macOS** (10/12/2026; instalada y probada en el Mac a las 10:55–10:59, 1326 de 1326:
+  §9, «R4: resultado de la 0.23»; aprobada por el usuario a las 10:49,
   «Bien», a «¿Preparo la 0.23 con R4 y ese atajo de prueba?»). `MesaLectura.escucharAvisos()` (desde `colocar`):
   `DispatchSource.makeMemoryPressureSource([.warning, .critical], queue: .main)`. `avisoMemoria(grave:fingido:)`: normal,
   `cupo.soltarNoProtegidas()`, R2 en todos los documentos abiertos con `reciclarSiToca(umbral: 1)` (mismas comprobaciones,
@@ -854,6 +855,30 @@ Términos:
   frente a 76; huella 84 MB frente a 339), y al volver tampoco sobran (vivas = cupo). La página a la que se vuelve no la
   dice el registro; el usuario no vio nada raro.
 
+**R4: resultado de la 0.23** (10/12/2026, 10:57–10:59; libro de De Grauwe a la vista; el KOF, ya vaciado por R3 al abrir el
+libro; dos avisos fingidos de cada clase, bajando por el libro entre medias):
+
+| Hora | Aviso | Fuera del cupo | Reciclados | Huella antes → después | Vivas (en el cupo) | Fuera de malloc |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10:57:23 | normal | 19 | 1 | 536 → 257 | 12 (2) | 0 |
+| 10:57:38 | normal | 11 | 1 | 381 → 381 | 18 (1) | 25 |
+| 10:57:55 | grave (0 pestañas que vaciar) | 25 | 1 | 667 → 667 | 13 (1) | 403 |
+| 10:58:11 | grave | 25 | 1 | 669 → 669 | 8 (1) | 454 |
+| 10:58:51 | quieto | | | 669 | 9 (3) | 445 |
+| 10:59:21 | quieto | | | 534 | 9 (3) | 310 |
+
+- Hace lo que debe [Seguro]: la página a la vista no cambia (el usuario no notó nada), no se cierra ni se atasca, suelta el
+  cupo salvo lo protegido y recicla el documento abierto. El vaciado grave no llegó a actuar: la otra pestaña ya estaba
+  vaciada (R3 con 5 s).
+- Pero la huella solo bajó con el primer aviso. Dos causas: (1) [Seguro] la vista sigue reteniendo lo que dibujó (6 a 17
+  imágenes vivas fuera del cupo, 59–177 MB), como en la 0.22.1; (2) [Seguro] `Alivio.devolver()`
+  (`malloc_zone_pressure_relief`) devuelve 0 MB siempre en este Mac (21 líneas «devueltos al sistema 0 MB» desde la 0.19 y
+  ninguna con más), y lo soltado se queda como «fuera de malloc» (hasta 454 MB), que el Mac va recogiendo solo (310 MB a
+  los 70 s). [Probable] Con un aviso de verdad, el propio asignador del Mac lo soltaría: el aviso fingido no se lo dice.
+- Ideas, sin proponer aún: con un aviso, redibujar el lienzo entero (como al cambiar de documento) para que la vista suelte
+  lo que retiene; y reservar las imágenes de página fuera de malloc (`mmap`/`munmap`), para que lo soltado vuelva al Mac en
+  el acto y no quede como «fuera de malloc».
+
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
 `memoria desglose`) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
@@ -1217,7 +1242,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |
 | 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:40): 1326/1326; funciona: tras vaciar con la Mesa oculta, 0 imágenes vivas (antes 6) y en uso 12 MB (antes 76) (§9, «Lienzo nuevo: resultado de la 0.22.2») |
 | 10/12/2026 | 0.22.1 | Solo medida: `ImagenesVivas` (Motor.swift) y `imágenes vivas N (X MB), en el cupo C` en `memoria desglose`. Pruebas: 1 más (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:27): 1326/1326; la vista retiene las imágenes que dibujó hasta redibujarse entera (6 tras vaciar con la Mesa oculta; 5 un minuto después de volver; 0 al cambiar de documento: §9) |
 | 10/12/2026 | 0.22 | R3: `Visor/Vaciado.swift` (`VaciadoPestanas`, `FotoPestana`); en `MesaLectura`, pestaña a la vista, foto, vaciar, reabrir (con el fichero cambiado, el nuevo), generación de cada pestaña y `vaciadas` en la línea `memoria`. Espera de prueba, 5 s. Pruebas: 29 más (T = 1325) | Nube: sintaxis (tree-sitter). Mac (10:05): 1325/1325; R3 funciona (vacía a los 5 s; al volver, reabierta en 5–45 ms y nítida en 19–71 ms); la pestaña actual vaciada con la Mesa oculta deja ~125 MB sin soltar (§9, «R3: resultado de la 0.22») |
