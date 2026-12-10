@@ -1047,11 +1047,13 @@ está reconocido, se ve perfectamente».
   con sus cachés vacías). Retoques posibles (anotados para el final): una sola buena en camino a la vez, para que una
   pequeña nunca espere detrás de dos, y las pequeñas más lejos (son de 0,5–0,9 MB). Ninguno detecta la velocidad.
 - [Seguro] Atascos al alejar el zoom con el pellizco desde 8 (9, 8 y 10, de hasta 123,5 ms), no al acercarlo; el usuario
-  no los nota. [Probable] Al alejar, llegan las imágenes de la escala nueva y R1 quita a la vez las de zoom 8 (páginas de
-  unos 45 MB): cada `munmap` va en el hilo principal (0.24), y a unos 3,5 ms por 10 MB (medido en la nube) tres o cuatro
-  juntas dan los ~53 ms de media por atasco. Encaja con que no haya atascos al acercar, al moverse a zoom 8 (se sueltan
-  trozos de 4 MB) ni bajando deprisa a 1,29 (de una en una, de 13,4 MB). No es el pintado: pintar el lienzo no pasó de
-  0,8 ms. Retoque posible (anotado para el final): soltar la memoria en segundo plano.
+  no los nota (de media, ~53 ms cada uno). [Suposición] La causa no se sabe: las dos sospechas no cuadran con lo medido.
+  Soltar la memoria: al alejar, R1 quita las páginas de zoom 8 (unos 45 MB cada una) en el hilo principal, pero `munmap`
+  es barato (medido en la nube, `/tmp/medir027b/munmap.c`: 0,9 ms por 47 MB, 0,23 por 13,4 MB; lo caro, 13,2 ms por 47
+  MB, es estrenar la memoria, que se hace en el hilo del motor). Pintar: pintar el lienzo no pasó de 0,8 ms. Quedan
+  AppKit o Core Animation al cambiar el tamaño del documento a cada paso del pellizco, u otra parte nuestra del hilo
+  principal. Para saberlo (retoque del final): medir cada parte nuestra del hilo principal durante el pellizco y, si
+  ninguna da los ~50 ms, es de AppKit.
 - [Seguro] Por qué las páginas con texto reconocido se ven perfectas a zoom 8 y las otras no: en De Grauwe, las páginas
   1–214 llevan el texto como letras visibles (modo 0, unas 375–615 por página; el OCR redibujó las letras) sobre un fondo
   escaneado a 150 ppp; las 215–257 son solo una imagen escaneada a ~290 ppp, sin letras. A zoom 8 en pantalla ×2 harían
