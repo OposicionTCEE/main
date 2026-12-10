@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.28.2, la miniatura pulsada a medias se enseña entera** (10/12/2026, sin probar aún en el Mac). El caso que dejó la
+- **0.28.2, la miniatura pulsada a medias se enseña entera** (10/12/2026; instalada en el Mac a las 17:05, 1357 de 1357
+  y el corpus 3190 de 3190, y probada a las 17:06–17:07: «Todo perfecto»; clics a las páginas 4, 74, 97, 96, 99 y 97). El caso que dejó la
   0.28.1 (la 213, pulsada a medias al pie del panel, se quedó medio fuera). Propuesto (17:02): al pulsar, si se ve entera,
   el panel no se mueve; si se ve a medias, lo justo para enseñarla entera, como Vista Previa. Aprobado (17:03): «Genial.
   Implementalo». `VistaMiniaturas.mostrarEntera` con `origenParaVerEntera` (pura: la celda con `margenEntera` = 4 puntos
@@ -1651,7 +1652,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac: pendiente |
+| 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |
 | 10/12/2026 | 0.28.1 | La miniatura que se lee, en medio del panel: `VistaMiniaturas.centrar` y `origenCentrado` (sustituyen a `asegurarVisible`); `irDesdeMiniatura` en MesaLectura (al pulsar una, el panel no se mueve). Pruebas: 2 más (T = 1355) | Nube: sintaxis (tree-sitter). Mac (16:59): 1355/1355; probada 16:59–17:01: funciona y se ve natural; al pulsar una miniatura que se ve a medias, queda a medias |
 | 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac (16:46): 1353/1353; probada 16:47–16:51: el panel sigue a la página y los clics van; la marcada no queda en medio (§9) |
 | 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac (16:00): 1346/1346; probada 16:01–16:06: trozos bien; a 24 páginas/s, un 60 % menos de páginas en blanco por página; atascos al alejar el zoom desde 8 (§9) |

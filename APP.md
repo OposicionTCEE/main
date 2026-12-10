@@ -1526,3 +1526,4 @@ después.
   entera; si se ve entera, no se mueve. **Por comprobar (0.28.2)**, corto: que la tarea dice «Pruebas del visor: 1357 de
   1357 aciertan (…)»; con el panel en Miniaturas, pulsar una miniatura que se vea a medias (arriba o abajo) y otra que se
   vea entera. Decir a Claude la hora y lo que se note.
+  Probada por el usuario (10/12/2026, instalada a las 17:05, 1357 de 1357; prueba a las 17:06): «Todo perfecto».
