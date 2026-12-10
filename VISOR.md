@@ -353,6 +353,18 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
     como Apple, pero toca también figuras y fotos); que dibuje el motor de Apple y PDFium solo dé las letras (D11).
+  - Trozos sin el ahorro de memoria de R1 (0.27): R1 pide, con trozos, una imagen de fondo de la página entera de ≤ 2 Mpx
+    (~8 MB); la 0.27 la deja a `ladoMaximo` (4096 px de lado: 47,4 MB en A4) y pinta los trozos encima, así que con mucho
+    zoom gasta más, no menos. No se apuntó al hacerla. El usuario preguntó por qué no bajó la memoria (16:26: «Precisamente
+    me comentaste que segmentando la página conseguiríamos reducir el consumo de memoria, ¿por qué no ha sucedido así?»;
+    lo había dicho la pestaña «Memoria del visor» del Plan: «con zoom alto solo se dibuja el trozo que se ve»). Respuesta
+    (16:3x): [Probable] unas cuatro páginas de 47 MB a la vez en el pico de las 16:03:39 (vivas 62, 351 MB; cupo 254 con 47
+    imágenes); con fondo de ≤ 2 Mpx, unos 150 MB menos (en uso, de 413 a ~260); contrapartida [Probable]: durante el
+    pellizco (sin trozos) y mientras llegan los de una zona nueva, el fondo se estira ~8 veces en vez de ~3. Pendiente de
+    su decisión: 0.29 justo después de las miniaturas, o retoques del final.
+    Además, cuando llegue el retoque de las páginas en blanco (abajo), explicarle bien qué hace y qué implica antes de
+    tocar nada (usuario, 16:21: «necesitaré, no obstante, que me expliques bien las implicaciones que tiene y qué es lo
+    que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
   - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
     buena en camino a la vez y las pequeñas más lejos; (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
     no los nota): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
