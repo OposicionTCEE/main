@@ -550,6 +550,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | El fondo de los trozos se queda grande; a la puerta 2 sin versión de atascos | Tras la 0.31 (huella al minuto 352 MB, 0 atascos): el fondo pequeño ya no hace falta para la memoria y solo adelantaría los trozos en páginas pesadas, a cambio de verse más borroso; los atascos que quedan (alejar desde zoom 8, final de la primera búsqueda) no los notó el usuario, así que se miran a propósito en la sesión de la puerta 2 y se arreglan solo si se notan. Usuario (22:34): «Sí. Genial.». La medida del instalador (paso 2c) se quita en la próxima versión que toque la app |
 | 10/12/2026 | La app arranca con `MallocSpaceEfficient=1` (0.31; Info.plist, `LSEnvironment`) | Medido en el Mac al instalar la 0.30: el motor deja apartados 5 MB en vez de 37 (y 53 en vez de 157 dibujando), sin tardar más por página; `MallocLargeCache=0` se queda a medio camino. Es la memoria que hacía fallar la huella al minuto (0.27: 768 MB; 0.28: 710). Propuesto al usuario con su precio ([Probable] ninguno que se note) y aprobado (22:16): «Genial. Vamos.» |
 | 10/12/2026 | Medir la memoria apartada en el Mac al instalar (0.30), con malloc como viene y con dos ajustes | En la nube (Linux, glibc) no se puede medir lo que hace el malloc del Mac, y lo apartado es lo que hizo fallar la huella al minuto (0.27: 768 MB; 0.28: 710). Si un ajuste lo quita, se podría poner a la app (Info.plist, `LSEnvironment`) [Probable]; se decide con el usuario a la vista de las cifras. Aprobado con la 0.30 (17:34, «Sí»): «no te pide nada y no cambia la app» |
 | 10/12/2026 | Una sola buena en camino a la vez; las pequeñas, seis pantallas por delante (0.30) | Retoques del final, punto 2. El fondo de los trozos sigue grande por ahora: el término medio, descartado (usuario, 17:32: «De acuerdo, no volveremos a mencionarlo»); el pequeño, que no arregla solo la huella al minuto (§9), se decide tras la medida del Mac. Explicado al usuario antes de tocar nada, como pidió (16:21): no deja de dibujar las nítidas al bajar; solo no pide dos a la vez. Aprobado (17:34): «Sí» |
@@ -1276,6 +1277,19 @@ Resultado en el Mac (10/12/2026, 17:49, instalación de la 0.30; macOS 26.5.2, A
   en Info.plist (macOS lo pone al abrir la app desde el Dock, el Finder o `open`; malloc lo lee al arrancar) y una línea en
   `mesa.log` al arrancar que diga si está puesto. Propuesto al usuario como 0.31 (17:5x) y aprobado a las 22:16; hecho en
 la 0.31 (§1).
+
+**Sesión de la puerta 2: la guía** (dada al usuario el 10/12/2026 a las 22:3x, con la 0.31 instalada y R3 a 5 s, como
+se acordó). Dos sesiones, cada una con la app recién abierta (⌘Q y abrirla): primero el visor de prueba (PDFium), luego el
+de Apple (Ajustes › Mesa › Motor del visor, y ⌘Q). En las dos, con De Grauwe y sin tocar el zoom con el que se abre:
+leer unas páginas despacio (letras), bajar muy deprisa hasta el final y volver arriba (páginas en blanco, a ojo; atascos,
+`VigiaAtascos`), ampliar al máximo en una página de texto y alejar deprisa hasta ver varias páginas (atascos al alejar
+desde 8), y buscar «inflation», la primera búsqueda de la sesión (el atasco de 272 ms de la 0.29). Solo con el de prueba:
+un minuto y pico quieto (huella al minuto, líneas `memoria periodica, quieto`), cerrar la pestaña y esperar 10 s (en uso a
+menos de 100 MB de antes de abrir: línea `memoria` al cerrar) y abrir y cerrar el libro 20 veces seguidas (sin crecer). La
+huella al minuto de Apple no se mide de nuevo (no tiene línea periódica): se compara con lo medido (0.19: 741 MB [Probable],
+y 1128 MB 1 s tras cerrar todo en la 0.15). Al final, el usuario vuelve al visor de prueba y dice las dos horas y, de cada
+visor, páginas en blanco, tirones al alejar o al buscar y cómo ve las letras (la diferencia del motor: dejarla, oscurecer
+los grises intermedios o, si no basta, el plan B de D11).
 
 **Resultado de la 0.31** (10/12/2026, 22:22–22:24; De Grauwe con el visor propio, recién abierta la app). El usuario:
 «Todo aparentemente igual»; «Ya ha pasado el minuto» (22:24).
