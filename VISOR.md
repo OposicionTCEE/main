@@ -15,8 +15,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   `MotorPDFium.imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`, que ya no admite memoria de
   `UnsafeMutableRawPointer.allocate`. Al soltar la imagen, su memoria deja de contar en la huella en ese momento, sin
   depender de malloc (§9, «Lo soltado en la 0.23.1»). Precio esperado: cada imagen estrena memoria (fallos de página y el
-  borrado del sistema) en vez de reutilizar la apartada; [Suposición] ~1 ms por cada 10 MB, que se ve en «hasta la página
-  nítida» (`volver pestaña`). Cambia `memoria desglose`: `anónima A (en uso E = malloc M + páginas P; malloc retenida R;
+  borrado del sistema) en vez de reutilizar la apartada; [Suposición] ~1 ms por cada 10 MB (medido después en la nube: ~3,5 ms por
+  cada 10 MB), que se ve en «hasta la página nítida» (`volver pestaña`). Cambia `memoria desglose`: `anónima A (en uso E = malloc M + páginas P; malloc retenida R;
   fuera de malloc F)`, con P = las imágenes vivas (`ImagenesVivas`, que ya no están en malloc) y F sin ellas
   (`Medidas.desglose(paginas:)`, `Desglose.paginas` y `enUso`); la meta de la puerta 2 se mide con E. Pruebas: 5 más
   (`probarImagenSinCopia`: con una imagen de 64 MB la huella sube y malloc no, y al soltarla baja en el acto; 12 imágenes
@@ -967,8 +967,8 @@ malloc + páginas):
   en la 23; tocar 45 MB nuevos, 16 ms. Scripts de un uso en `/tmp/medir024` (no en git).
 - [Probable] Lo apartado que queda es la memoria de trabajo de PDFium (y la del pellizco, que redibuja la página a varios
   zooms), soltada a malloc, que la guarda como antes guardaba nuestras imágenes. Los 302 y 363 ms son de la página (la 17
-  pesa unas cuatro veces la 23), no de la 0.24; su precio, ~15 ms por imagen de 45 MB [Probable en el Mac], ~1 ms a zoom
-  normal: el usuario no lo nota.
+  pesa unas cuatro veces la 23), no de la 0.24; su precio, ~15 ms por imagen de 45 MB [Probable en el Mac], ~3 ms a zoom
+  normal (10 MB): el usuario no lo nota.
 - R4 recibió un aviso de verdad a las 11:39:45, aún con la 0.23.1 (mientras se fabricaba la 0.24): nada que soltar (136 MB).
 - Quitar ese apartado exigiría que PDFium trabaje con menos memoria (dibujar las páginas pesadas por bandas) o fabricar
   PDFium con otro asignador: más trabajo y más riesgo. Propuesto al usuario cerrar aquí la memoria y medir la fluidez del
