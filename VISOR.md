@@ -1291,6 +1291,38 @@ y 1128 MB 1 s tras cerrar todo en la 0.15). Al final, el usuario vuelve al visor
 visor, páginas en blanco, tirones al alejar o al buscar y cómo ve las letras (la diferencia del motor: dejarla, oscurecer
 los grises intermedios o, si no basta, el plan B de D11).
 
+**Resultado de la sesión de la puerta 2** (10/12/2026, con la 0.31; el usuario reinstaló a las 22:40, sin necesidad:
+1366/1366 y la medida del paso 2c, 72 / 22 / 5 MB). Visor propio de 22:42 a 22:45 (el usuario: «Empecé a las 22:43»;
+hizo el paso 4 antes del 3 y cerró el libro siete veces, no veinte); Apple de 22:45:37 a 22:48:18. El usuario: «Hay
+algunos tirones pero no son sustanciales. También hay páginas en blanco»; del de Apple, «llega a un zoom muy superior al
+nuestro, busca más rápido y no tiene hojas en blanco. Pero tampoco veo un problema en estas cuestiones, teniendo en cuenta
+lo que hemos ganado». De las letras no dijo nada.
+
+| Medida | Visor propio | Apple |
+| --- | --- | --- |
+| Abrir De Grauwe: primera vista | 59,3 ms la primera vez; 35–38 ms las siguientes | 180,1 ms la primera vez; 108–128 ms las siguientes |
+| Bajar y subir (sin pellizco) | 1→257 en 31,0 s y 257→1 en 11,7 s: 0 atascos (peor 15,8 ms); 0,85 y 0,65 en blanco por página | 0 atascos (peor 9,7 ms); sin páginas en blanco (a ojo) |
+| Alejar el zoom con pellizco | Desde 8 a 0,57: 8 atascos (348,7 ms parado, peor 146,3); a 0,10: 6 (peor 35,6) y 7 (540,8 parado, peor 228,9); a 0,28: 5 (888,2 parado, peor 354,9); a 0,14: 13 (856,7 parado, peor 279,0). Hacia 3,9 y 0,47: 0 | 0 atascos en todas sus rachas (peor 6,2 ms) |
+| Zoom máximo | 8 | «muy superior» (a ojo) |
+| Primera búsqueda («inflation») | 364 hallazgos en 71 páginas en 1360 ms (texto de las 257 páginas leído de PDFium) | «más rápida» (a ojo; no se apunta) |
+| Memoria en uso, como mucho | 335 MB (22:43:35; páginas 252 + malloc 83) | — |
+| Huella quieto con el libro abierto | 311–319 MB a los 10–40 s de parar (22:44:05–22:44:35) | — (no tiene línea periódica) |
+| Huella 1 s después de cerrar el libro | 57 MB (antes de abrirlo, 44); tras cada uno de 7 abrir y cerrar: 59–60 MB, sin crecer | 315–326 MB tras cada uno de 10 abrir y cerrar, sin crecer y sin bajar |
+
+- [Seguro] Gana en memoria (al cerrar vuelve a 57–60 MB; Apple se queda en 315–326) y al abrir (3–5 veces antes); empata
+  bajando y subiendo (0 atascos). Pierde al alejar mucho el zoom (paradas de hasta 0,35 s, Apple ninguna), en páginas en
+  blanco a mucha velocidad, en la primera búsqueda (1,4 s; la segunda va en 0,3 s, §9, 0.29) y en zoom máximo (8).
+- [Seguro] Las paradas al alejar salen al llegar a zooms muy pequeños (0,10–0,6: decenas de páginas a la vista); hacia
+  3,9 o 0,47 no las hubo. [Suposición] Causa sin medir: el cambio de tamaño del lienzo tras el pellizco o las muchas
+  imágenes que llegan a la vez (98 buenas en una racha de 2,4 s).
+- Metas de memoria de la puerta 2: en uso ≤ 500 en todo momento ✓ (335); huella al minuto ≤ 500 ✓ [Probable: 319 a los
+  40 s, quieta; el libro se cerró a los 52 s]; ≤ Apple ✓ [Probable: Apple, 315–326 incluso con el libro cerrado]; al
+  cerrar, en uso a menos de 100 MB de antes en 1 s ✓ (15 frente a 22); 20 aperturas sin crecer: 7, sin crecer ✓ [Probable].
+- Propuesto al usuario (22:5x): dar la puerta 2 por pasada, como él la ve, con cuatro retoques para F5 (las paradas al
+  alejar mucho el zoom, primero medidas; leer el texto en segundo plano al abrir para la primera búsqueda; subir el zoom
+  máximo si hace falta; las páginas en blanco a mucha velocidad, límite del motor), y las letras como están si no notó
+  diferencia. Lo siguiente, antes de F3: el texto de las páginas escaneadas (§1, «Páginas sin texto»).
+
 **Resultado de la 0.31** (10/12/2026, 22:22–22:24; De Grauwe con el visor propio, recién abierta la app). El usuario:
 «Todo aparentemente igual»; «Ya ha pasado el minuto» (22:24).
 
