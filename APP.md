@@ -1512,3 +1512,6 @@ después.
   visor de prueba y el libro de De Grauwe, abrir el panel lateral en Miniaturas, recorrerlo, pulsar alguna miniatura y
   bajar por el libro mirando si el panel sigue a la página. Decir a Claude la hora y lo que se note. Un fallo sería una
   miniatura que no llega nunca, un clic que no lleva a su página o que la app se cierre.
+  Probada por el usuario (10/12/2026, instalada a las 16:46, 1353 de 1353; prueba de 16:47 a 16:51, con vídeo): «Todo va
+  muy bien, el panel sigue a la página»; la miniatura marcada no queda en medio, que sería lo ideal (`VISOR.md` §9,
+  «Resultado de la 0.28»).

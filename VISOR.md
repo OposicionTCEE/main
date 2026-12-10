@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.28, las miniaturas del panel lateral en el visor propio** (10/12/2026, sin probar aún en el Mac). Lo siguiente de F2,
+- **0.28, las miniaturas del panel lateral en el visor propio** (10/12/2026; instalada en el Mac a las 16:46, 1353 de 1353,
+  y probada de 16:47 a 16:51: §9, «Resultado de la 0.28»). Lo siguiente de F2,
   aprobado por el usuario (16:21: «Perfecto. Vamos con ello») tal como se le propuso: una columna, la página que se lee
   marcada y el panel siguiéndola, un clic lleva a su página; las imágenes, las versiones pequeñas, solo las que se ven en
   el panel. Un solo cambio.
@@ -1084,6 +1085,21 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
 
+**Resultado de la 0.28** (10/12/2026, 16:47–16:51; De Grauwe con el visor propio; vídeo del usuario de 17 s, 16:50). El
+usuario: «Todo va muy bien, el panel sigue a la página», pero la miniatura marcada no queda en medio, «lo que sería lo
+ideal»: en el vídeo, bajando se queda pegada al borde de abajo y subiendo al de arriba (es lo que hace `scrollToVisible`,
+desplazar lo justo, como Vista Previa).
+- [Seguro] Instalada a las 16:46: 1353 de 1353. Panel abierto y cerrado varias veces (`se ven` con 279, 238 y 4 pt: la
+  página manda el ancho mientras el panel se abre, y las miniaturas se recolocan); clics que llevan a las páginas 241, 43,
+  202 y 144. Ningún `lectura dibujo` con fallo.
+- [Seguro] Bajando deprisa: 0,72 pintados en blanco por página (234→58, 16:49:14) y 0,63 (144→21, 16:50:19), como en la 0.27.
+- [Seguro] Atascos: con pellizco, como en la 0.27 (16:48:26: 2, peor 128 ms; 16:48:46, bajando 43→203 con pellizco y el
+  panel cerrado: 10, peor 65 ms); sin pellizco y con el panel abierto, 3 (peor 61 ms) bajando 234→58. [Suposición] El panel
+  siguiendo a la página a esa velocidad; en la 0.27, sin panel, 0. Para los retoques del final, con lo demás de fluidez.
+- [Seguro] Memoria: en uso, como mucho 327 MB (16:49:30); un minuto después de parar, huella 710 MB (16:51:00 y 16:51:30;
+  fuera de malloc 229, retenida 151): lo de siempre (retoques). Vivas fuera del cupo, 35 imágenes (17 MB) [Probable: las
+  versiones pequeñas que retiene el panel de lo que pintó].
+
 **Resultado de la 0.27** (10/12/2026, 16:01–16:06; De Grauwe con el visor propio, recién abierta la app; captura del
 usuario a zoom 8 en una página con texto, nítida). El usuario: «No hay atascos y se ve bien y nítido muy rápido»; «Aún
 quedan páginas en blanco cuando se mueve muy rápido»; con zoom, «no parece haber saltos»; «en las páginas donde el texto
@@ -1609,7 +1625,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac: pendiente |
+| 10/12/2026 | 0.28 | Miniaturas: `Visor/Miniaturas.swift` (nuevo: `DisposicionMiniaturas`, `LienzoMiniaturas`, `VistaMiniaturas`); en MesaLectura, `miniaturas`, `colocarMiniaturas` (lado del marco), `claveMiniatura`, `imagenMiniatura`, `elegirMiniatura`, `ordenDibujos(miniaturas:)`; R1 sin tirar la pequeña (`sobranAlLlegar`, `escalaPequenaDe`; fuera `pequenasPedidas`). TCEE.swift, el fondo; mesa.js y `ver_mesa.js`. Pruebas: 7 más (T = 1353) | Nube: sintaxis (tree-sitter); `ver_mesa.js`, todo bien. Mac (16:46): 1353/1353; probada 16:47–16:51: el panel sigue a la página y los clics van; la marcada no queda en medio (§9) |
 | 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac (16:00): 1346/1346; probada 16:01–16:06: trozos bien; a 24 páginas/s, un 60 % menos de páginas en blanco por página; atascos al alejar el zoom desde 8 (§9) |
 | 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac (15:35): 1340/1340; probada 15:36–15:39: a 9 páginas/s casi sin páginas en blanco; a 30, aún muchas; 0 atascos (§9) |
 | 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac (12:03): 1337/1337; probada 12:05–12:07: el propio, 0 atascos bajando 137 páginas en 4,8 s; Apple, 1 bajando 131 en 11,9 s (§9) |
