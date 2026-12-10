@@ -1503,3 +1503,6 @@ después.
   alguna página, ampliar mucho y moverse por ella. Decir a Claude la hora, si quedan páginas en blanco y si con mucho zoom
   se ve nítido o se nota alguna raya o salto entre partes de la página. Un fallo sería que se viera peor que antes o que
   la app se cerrara.
+  Probada por el usuario (10/12/2026, instalada a las 16:00, 1346 de 1346; prueba de 16:01 a 16:06): sin atascos, nítido
+  y rápido; con zoom, sin saltos; bajando muy deprisa aún queda alguna página en blanco (`VISOR.md` §9, «Resultado de la
+  0.27»).

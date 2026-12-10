@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.27, trozos con mucho zoom y pequeñas por delante** (10/12/2026, sin probar aún en el Mac). El usuario (15:47), tras
+- **0.27, trozos con mucho zoom y pequeñas por delante** (10/12/2026; instalada en el Mac a las 16:00, 1346 de 1346, y
+  probada de 16:01 a 16:06: §9, «Resultado de la 0.27»). El usuario (15:47), tras
   la 0.26: «Vamos con ambos arreglos, más sencillo dejarlo hecho ahora. Creo que podríamos implementar a la vez la
   segmentación de la página con mucho zoom (su primera versión si necesitamos luego corregirla) y el arreglo que has
   comentado de pedir por adelantado miniaturas, para impedir que haya páginas en blanco». No quiso nada que detecte que se
@@ -1015,6 +1016,39 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
   nueva llega en memoria sin estrenar (fallos de página) en vez de reutilizar la apartada; [Suposición] unos ms por
   imagen grande. Se compara con «hasta la página nítida» de esta tabla (100–105 ms).
 
+**Resultado de la 0.27** (10/12/2026, 16:01–16:06; De Grauwe con el visor propio, recién abierta la app; captura del
+usuario a zoom 8 en una página con texto, nítida). El usuario: «No hay atascos y se ve bien y nítido muy rápido»; «Aún
+quedan páginas en blanco cuando se mueve muy rápido»; con zoom, «no parece haber saltos»; «en las páginas donde el texto
+está reconocido, se ve perfectamente».
+
+| Hora | Racha | Atascos | Páginas pintadas en blanco | Pequeñas / buenas / trozos |
+| --- | --- | --- | --- | --- |
+| 16:02:23 | bajar deprisa: 1→228 en 9,6 s (24 páginas/s), zoom 1,29 | 0 | 182 (0,8 por página) | 221 / 81 / 0 |
+| 16:02:31 | ampliar a 8 con el pellizco en la 228 | 0 | 0 | 0 / 6 / 59 |
+| 16:02:39 | moverse a zoom 8 | 0 | 0 | 0 / 1 / 16 |
+| 16:02:58 | subir 228→30 y alejar con el pellizco hasta 1,12 | **9 (parado 570 ms, peor 104,5)** | 230 | 217 / 81 / 4 |
+| 16:03:09–26 | ampliar a 8 en la 17 y moverse | 0 | 0 | 4 / 3 / 49 |
+| 16:03:56 | 17→242 y alejar hasta 0,61 | **8 (parado 609 ms, peor 123,5)** | 216 | 250 / 91 / 99 |
+| 16:05:37 | 242→17 a 0,61 (29 páginas/s) | 0 | 162 | 97 / 80 / 0 |
+| 16:05:45 | ampliar a 8 en la 17 | 0 | 0 | 0 / 3 / 42 |
+| 16:06:07 | alejar con el pellizco hasta 1,14 | **10 (parado 530 ms, peor 88,0)** | 0 | 3 / 6 / 9 |
+
+- [Seguro] Los trozos funcionan: a zoom 8, unos 170 llegados, sin páginas en blanco ni atascos al moverse; el usuario no
+  ve saltos. Ningún `lectura dibujo` con fallo.
+- [Seguro] Páginas en blanco bajando muy deprisa: 0,8 pintados en blanco por página pasada (0.26: 1,9 a 30 páginas/s), es
+  decir, un 60 % menos, pero siguen. [Probable] Por qué: mientras el motor dibuja buenas (unos 50 ms cada una a zoom 1,29),
+  las pequeñas que entran por delante esperan, y con los dos sitios del motor ocupados por buenas, llegan tarde. Medido en
+  la nube: la pequeña de una página de este libro, 13,5 ms de mediana (400 px; 10,5 a 200 px): hay que leer entero el
+  fondo escaneado. Retoque posible (propuesto): guardar uno de los dos sitios para las pequeñas y pedirlas más lejos.
+- [Seguro] Atascos al alejar el zoom con el pellizco desde 8 (9, 8 y 10, de hasta 123,5 ms), no al acercarlo; el usuario
+  no los nota. [Probable] Al alejar, el cupo (lleno de trozos de 4 MB y páginas de 45 MB) suelta muchas imágenes a la vez
+  y cada `munmap` va en el hilo principal (0.24); [Suposición] también pesa pintar las páginas de 45 MB muy reducidas
+  durante el pellizco. Retoque posible (propuesto): soltar la memoria en segundo plano.
+- [Seguro] Por qué las páginas con texto reconocido se ven perfectas a zoom 8 y las otras no: en De Grauwe, las páginas
+  1–214 llevan el texto como letras visibles (modo 0, unas 375–615 por página; el OCR redibujó las letras) sobre un fondo
+  escaneado a 150 ppp; las 215–257 son solo una imagen escaneada a ~290 ppp, sin letras. A zoom 8 en pantalla ×2 harían
+  falta ~1150 ppp: esas se ven borrosas con cualquier visor [Probable para el de Apple].
+
 **Trozos: comprobado en la nube antes de la 0.27** (10/12/2026; pypdfium2 con PDFium 8193; scripts de un uso en
 `/tmp/medir027`, no en git). La página entera a una escala que cabe (sin tope) frente a la misma página en trozos de 1024
 px con `FPDF_RenderPageBitmap` de origen negativo:
@@ -1497,7 +1531,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac: pendiente |
+| 10/12/2026 | 0.27 | Trozos: `Visor/Trozos.swift` (nuevo), `DocumentoPDFium.imagen(pagina:escala:trozo:)`, `escalaPantalla`/`trozosVisibles`/`trozosPara` (MesaLectura), `LienzoLectura.trozosDe`; `claveMostrada` sin trozos. Pequeñas por delante: `pantallasLejos`, `direccion`, `ordenDibujos(lejos:trozos:)`. Racha: `trozos T`. Pruebas: 6 más (T = 1346) | Nube: sintaxis (tree-sitter); trozos comparados con pypdfium2 (§9). Mac (16:00): 1346/1346; probada 16:01–16:06: trozos bien; a 24 páginas/s, un 60 % menos de páginas en blanco por página; atascos al alejar el zoom desde 8 (§9) |
 | 10/12/2026 | 0.26 | Versión pequeña primero: `ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar` y `pequenasPedidas` (MesaLectura), `ColaDibujos` (Cupo.swift), `alPintarEnBlanco` (Lectura.swift) y las cuentas nuevas de la racha. Pruebas: 3 más (T = 1340) | Nube: sintaxis (tree-sitter). Mac (15:35): 1340/1340; probada 15:36–15:39: a 9 páginas/s casi sin páginas en blanco; a 30, aún muchas; 0 atascos (§9) |
 | 10/12/2026 | 0.25 | `VigiaAtascos` (Medidas.swift) en las rachas de los dos visores: `MesaMac` (TCEE.swift) y, en el propio, `anotarRacha`/`cerrarRacha`/`lineaRacha` (MesaLectura) y `LienzoLectura.alPintar`. Pruebas: 4 más (T = 1337) | Nube: sintaxis (tree-sitter). Mac (12:03): 1337/1337; probada 12:05–12:07: el propio, 0 atascos bajando 137 páginas en 4,8 s; Apple, 1 bajando 131 en 11,9 s (§9) |
 | 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac (11:39): 1333/1333; probada 11:40–11:45: las páginas devuelven su memoria en el acto; queda un apartado de ~180 MB que es memoria de trabajo de PDFium (§9) |
