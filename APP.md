@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.23.1, 8-10/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.24, 8-10/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1259,7 +1259,7 @@ después.
   recuerda en este Mac (almacenamiento de la página) qué documentos estaban abiertos, el panel de la izquierda (abierto o no y su pestaña), el color y el modo
   del Resaltador, el tamaño de la letra del texto y los últimos temas de los mensajes. Abre únicamente PDF (epub, Word y páginas
   web, más adelante).
-- **Instalar.** Cambia `app/mac/` (0.23.1): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
+- **Instalar.** Cambia `app/mac/` (0.24): hace falta la tarea *Instalar o actualizar la app TCEE*. El Swift se escribió sin
   compilador (aquí solo se comprobó su sintaxis con tree-sitter): si no compila, el registro está en `app/.instalacion.log`.
   Desde la 0.14, antes de tocar la app instalada, compila y corre las pruebas del visor (`app/mac/Pruebas/`); si no compilan o
   fallan, no instala y se queda la versión anterior (`VISOR.md` §8). Desde la 0.16 enlaza PDFium (`VISOR.md` §10): si no lo
@@ -1467,3 +1467,11 @@ después.
   sección diez segundos y volver: en los dos casos, la misma página, la misma altura, el mismo lado y el mismo zoom. Decir a
   Claude la hora.
   Instalada a las 11:08 (1328 de 1328) y probada por el usuario de 11:09 a 11:11 (10/12/2026): «Funciona perfectamente».
+  **0.24 (10/12/2026, de prueba)**: el visor de prueba pide la memoria de cada página directamente al sistema, sin pasar por
+  el almacén común de memoria (malloc), y al soltar la página vuelve al Mac en el acto; antes, el almacén a veces la apartaba
+  un rato y la app seguía contándola (hasta 336 MB en la prueba de la 0.23.1). El resto de la app sigue igual. **Por comprobar
+  (0.24)**: que la tarea dice «Pruebas del visor: 1333 de 1333 aciertan (…)»; después, la misma prueba que con la 0.23.1:
+  con el visor de prueba, el libro de De Grauwe y otro PDF; en el libro, ampliar mucho y bajar unas páginas; pasar al otro
+  PDF unos segundos y volver al libro; irse a otra sección diez segundos y volver; y dejarlo un minuto quieto. Decir a Claude
+  la hora y si las páginas tardan más en verse nítidas. Un fallo sería que tardaran más, que alguna se quedara en blanco o
+  que la app se cerrara.

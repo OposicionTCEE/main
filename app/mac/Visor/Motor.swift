@@ -1,7 +1,8 @@
 // Motor del visor propio de la Mesa: la única puerta a PDFium (main/VISOR.md §4, invariante I1). Desde la 0.16; documentos y
 // letras desde la 0.17; enlaces, índice y búsqueda (con Busqueda.swift) desde la 0.18; desde la 0.19, la memoria de F2
 // (VISOR.md §9, «Memoria»): páginas leídas y reciclado (R2), páginas abiertas solo las visibles (R5) y la imagen ligera de
-// una página para la vista de lectura.
+// una página para la vista de lectura. Desde la 0.24, la memoria de esas imágenes se pide directamente al sistema
+// (`MemoriaPagina`) y vuelve a él en cuanto se suelta la imagen.
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
@@ -181,6 +182,24 @@ enum FalloMotor: Error, Equatable, CustomStringConvertible {
     }
 }
 
+/// La memoria de las imágenes de página (0.24): se pide directamente al sistema (`mmap`) y se le devuelve en el acto al
+/// soltar la imagen (`munmap`), sin pasar por malloc, que a veces guardaba lo soltado un rato y lo seguía contando en la huella
+/// (VISOR.md §9, «Lo soltado en la 0.23.1»). Llega alineada a página y a ceros: el sistema la borra antes de darla.
+enum MemoriaPagina {
+    /// `bytes` de memoria nueva, o nil si el sistema no la da. Se devuelve con `soltar`, con los mismos `bytes`.
+    static func reservar(_ bytes: Int) -> UnsafeMutableRawPointer? {
+        guard let memoria = mmap(nil, max(bytes, 1), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0),
+              memoria != UnsafeMutableRawPointer(bitPattern: -1)      // MAP_FAILED
+        else { return nil }
+        return memoria
+    }
+
+    /// Devuelve al sistema la memoria de `reservar`: deja de contar en la huella en ese mismo momento.
+    static func soltar(_ memoria: UnsafeMutableRawPointer, _ bytes: Int) {
+        munmap(memoria, max(bytes, 1))
+    }
+}
+
 /// 0.22.1 (medida; en F5, fuera con las líneas `memoria desglose`): las imágenes de página hechas sin copia
 /// (`MotorPDFium.imagen(sinCopia:)`) cuya memoria aún no se ha soltado, porque alguien sigue teniendo la imagen: el cupo, la
 /// vista o el propio macOS. Si hay más vivas que en el cupo, las demás las retiene otro (VISOR.md §9, «R3: resultado de la
@@ -337,19 +356,20 @@ final class MotorPDFium {
                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
-    /// Como la anterior, pero sin copiar (0.21): la imagen se queda con `memoria` (reservada con
-    /// `UnsafeMutableRawPointer.allocate`, `fila` × `alto` bytes) y CoreGraphics la suelta cuando nadie usa ya la imagen.
-    /// Así cada página pide su memoria una sola vez (VISOR.md §9, «Memoria: diagnóstico de la 0.20»). Si no se puede hacer
-    /// la imagen, la memoria se suelta igual y devuelve nil: quien llama no debe tocarla después.
+    /// Como la anterior, pero sin copiar (0.21): la imagen se queda con `memoria` (`fila` × `alto` bytes de
+    /// `MemoriaPagina.reservar`; hasta la 0.23.1, de `UnsafeMutableRawPointer.allocate`) y, cuando nadie usa ya la imagen,
+    /// CoreGraphics la suelta y vuelve al sistema (0.24). Así cada página pide su memoria una sola vez (VISOR.md §9,
+    /// «Memoria: diagnóstico de la 0.20») y la devuelve en el acto. Si no se puede hacer la imagen, la memoria se suelta
+    /// igual y devuelve nil: quien llama no debe tocarla después.
     static func imagen(sinCopia memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int) -> CGImage? {
         let tam = fila * alto
         guard let proveedor = CGDataProvider(dataInfo: nil, data: memoria, size: tam,
                                              releaseData: { _, datos, tamano in
-                                                 UnsafeMutableRawPointer(mutating: datos).deallocate()
+                                                 MemoriaPagina.soltar(UnsafeMutableRawPointer(mutating: datos), tamano)
                                                  ImagenesVivas.restar(tamano)
                                              })
         else {
-            memoria.deallocate()
+            MemoriaPagina.soltar(memoria, tam)
             return nil
         }
         ImagenesVivas.sumar(tam)        // 0.22.1: desde aquí, la memoria es del proveedor hasta que lo suelte quien lo tenga
@@ -747,12 +767,15 @@ final class DocumentoPDFium {
             let m = MotorPDFium.medidasMapa(tamano, escala: escala)
             let fila = m.ancho * 4
             // 0.21: una sola reserva por página. PDFium dibuja directamente en la memoria que será la de la imagen (antes,
-            // en un [UInt8] puesto a ceros, que luego se copiaba), en blanco desde el principio, como FillRect
+            // en un [UInt8] puesto a ceros, que luego se copiaba), en blanco desde el principio, como FillRect. Desde la
+            // 0.24, esa memoria viene directamente del sistema (MemoriaPagina) y vuelve a él al soltar la imagen
             let bytes = fila * m.alto
-            let memoria = UnsafeMutableRawPointer.allocate(byteCount: bytes, alignment: 16)
+            guard let memoria = MemoriaPagina.reservar(bytes) else {
+                return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))
+            }
             memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytes)
             guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), memoria, Int32(fila)) else {
-                memoria.deallocate()
+                MemoriaPagina.soltar(memoria, bytes)
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))
             }
             FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))

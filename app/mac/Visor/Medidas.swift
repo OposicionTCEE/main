@@ -33,22 +33,29 @@ enum Medidas {
 
     /// Cómo se reparte la huella, en MB (0.20, para la línea «memoria desglose» del registro; de prueba, se quita en F5).
     /// La huella es sobre todo memoria anónima (`internal` más `compressed`: la que la app pide sin fichero detrás), y de
-    /// ella, la de malloc (en uso, o soltada y aún no devuelta al sistema); lo demás de la huella, sobre todo memoria de
-    /// gráficos que el sistema apunta a la app (lo que pinta Core Animation) y memoria «purgable» de cachés.
+    /// ella, la de malloc (en uso, o soltada y aún no devuelta al sistema) y, desde la 0.24, la de las imágenes de página,
+    /// que se pide al sistema sin pasar por malloc; lo demás de la huella, sobre todo memoria de gráficos que el sistema
+    /// apunta a la app (lo que pinta Core Animation) y memoria «purgable» de cachés.
     struct Desglose {
         var huella: Double
         var anonima: Double
         var mallocEnUso: Double
         var mallocReservada: Double
+        /// Las imágenes de página aún vivas (0.24: fuera de malloc). Lo dice quien llama: Medidas no las cuenta.
+        var paginas: Double = 0
+        /// Lo que la app usa de verdad: malloc en uso y las imágenes de página (la meta de la puerta 2, VISOR.md §9)
+        var enUso: Double { mallocEnUso + paginas }
         /// Lo que malloc tiene soltado y aún no ha devuelto al sistema
         var mallocRetenida: Double { max(0, mallocReservada - mallocEnUso) }
-        /// Memoria anónima que no lleva malloc (reservas directas de CoreGraphics, Core Animation u otras bibliotecas)
-        var anonimaFueraDeMalloc: Double { max(0, anonima - mallocReservada) }
+        /// Memoria anónima que no lleva malloc ni son imágenes de página (reservas directas de CoreGraphics, Core
+        /// Animation u otras bibliotecas)
+        var anonimaFueraDeMalloc: Double { max(0, anonima - mallocReservada - paginas) }
         /// Lo demás de la huella: gráficos (IOSurface) y cachés purgables, sobre todo
         var resto: Double { max(0, huella - anonima) }
     }
 
-    static func desglose() -> Desglose? {
+    /// `paginas`: los bytes de las imágenes de página vivas (`ImagenesVivas`), que desde la 0.24 están fuera de malloc.
+    static func desglose(paginas: Int = 0) -> Desglose? {
         guard let info = infoVM() else { return nil }
         var estadistica = malloc_statistics_t()
         malloc_zone_statistics(nil, &estadistica)      // nil: todas las zonas de malloc
@@ -56,7 +63,8 @@ enum Medidas {
         return Desglose(huella: Double(info.phys_footprint) / mb,
                         anonima: Double(info.internal + info.compressed) / mb,
                         mallocEnUso: Double(estadistica.size_in_use) / mb,
-                        mallocReservada: Double(estadistica.size_allocated) / mb)
+                        mallocReservada: Double(estadistica.size_allocated) / mb,
+                        paginas: Double(paginas) / mb)
     }
 
     /// Percentil p (de 0 a 100) de unos valores ya ordenados, con interpolación lineal entre los dos vecinos (como numpy).

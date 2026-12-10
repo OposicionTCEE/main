@@ -85,4 +85,11 @@ func probarMedidas(_ r: inout ResultadoPruebas) {
         let otra = Medidas.memoriaMB() ?? -1
         r.comprobar(abs(otra - d.huella) < 128, "desglose: la huella es la de memoriaMB (\(d.huella) y \(otra), sin el bloque)")
     }
+
+    // 0.24: las imágenes de página van fuera de malloc; el desglose las cuenta en uso y no como «fuera de malloc»
+    let ejemplo = Medidas.Desglose(huella: 300, anonima: 250, mallocEnUso: 100, mallocReservada: 120, paginas: 64)
+    r.comprobar(ejemplo.enUso == 164 && ejemplo.mallocRetenida == 20 && ejemplo.anonimaFueraDeMalloc == 66
+                && ejemplo.resto == 50,
+                "desglose 0.24: en uso \(ejemplo.enUso), retenida \(ejemplo.mallocRetenida), " +
+                "fuera de malloc \(ejemplo.anonimaFueraDeMalloc), resto \(ejemplo.resto)")
 }

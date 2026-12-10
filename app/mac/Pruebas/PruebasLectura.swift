@@ -2,6 +2,7 @@
 // las páginas, sin PDFium; con él, las páginas leídas y el reciclado (R2), las páginas abiertas (R5) y la imagen ligera de una
 // página, con el PDF de prueba del motor (CasosMotor.swift). Desde la 0.19.1, el encaje en píxeles enteros (I12). Desde la
 // 0.22, R3: las cuentas de las pestañas que no están a la vista y sus fotos, sin PDFium; con él, cerrar y volver a abrir.
+// Desde la 0.24, la memoria de las imágenes de página: fuera de malloc y de vuelta al sistema en cuanto se sueltan.
 
 import Foundation
 import CoreGraphics
@@ -108,7 +109,8 @@ private func probarDisposicion(_ r: inout ResultadoPruebas) {
     r.comprobar(pv.pagina == 1 && pv.fraccion == 0, "disposición vacía: posición (1, 0)")
 }
 
-/// Memoria (0.21): la imagen sin copia enseña la memoria que se le da y la suelta cuando nadie la usa ya
+/// Memoria (0.21): la imagen sin copia enseña la memoria que se le da y la suelta cuando nadie la usa ya. Desde la 0.24, esa
+/// memoria es de `MemoriaPagina`: no pasa por malloc y, al soltar la imagen, vuelve al sistema en el acto.
 private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
     // 0.22.1: la cuenta de imágenes vivas sube con la imagen y baja al soltarla (hasta tres intentos, por si en medio otro
     // hilo soltara una imagen de antes y movería la cuenta)
@@ -116,7 +118,7 @@ private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
     for _ in 0..<3 where !cuentaExacta {
         let vivasAntes = ImagenesVivas.ahora()
         var vivasDurante = vivasAntes
-        let memoriaPrueba = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16)
+        guard let memoriaPrueba = MemoriaPagina.reservar(64) else { break }
         memoriaPrueba.initializeMemory(as: UInt8.self, repeating: 0xFF, count: 64)
         if let imagenPrueba = MotorPDFium.imagen(sinCopia: memoriaPrueba, ancho: 4, alto: 4, fila: 16) {
             withExtendedLifetime(imagenPrueba) { vivasDurante = ImagenesVivas.ahora() }
@@ -128,25 +130,61 @@ private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
     r.comprobar(cuentaExacta, "0.22.1: una imagen sin copia cuenta como viva mientras existe y deja de contar al soltarla")
 
     let bytes: [UInt8] = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255]
-    let memoria = UnsafeMutableRawPointer.allocate(byteCount: bytes.count, alignment: 16)
-    bytes.withUnsafeBytes { memoria.copyMemory(from: $0.baseAddress!, byteCount: bytes.count) }
-    let img = MotorPDFium.imagen(sinCopia: memoria, ancho: 2, alto: 2, fila: 8)
+    var img: CGImage? = nil
+    if let memoria = MemoriaPagina.reservar(bytes.count) {
+        bytes.withUnsafeBytes { memoria.copyMemory(from: $0.baseAddress!, byteCount: bytes.count) }
+        img = MotorPDFium.imagen(sinCopia: memoria, ancho: 2, alto: 2, fila: 8)
+    }
     r.comprobar(img?.width == 2 && img?.height == 2 && img?.shouldInterpolate == true, "0.21: imagen sin copia de 2 × 2")
     let leidos: [UInt8] = img?.dataProvider?.data.map { [UInt8]($0 as Data) } ?? []
     r.comprobar(leidos == bytes, "0.21: la imagen sin copia enseña la misma memoria (\(leidos.prefix(4)))")
+    img = nil
 
-    // doce imágenes de 16 MB hechas y soltadas: malloc vuelve a lo de antes, porque la memoria se va con la imagen
-    let antes = Medidas.desglose()?.mallocEnUso ?? 0
+    // 0.24: con una imagen de 64 MB escrita, la huella sube y malloc no; al soltarla, la huella baja en ese mismo momento
+    // (hasta tres intentos, por si en medio otro hilo moviera la huella)
+    let ladoGrande = 4096                           // 4096 × 4096 × 4 bytes = 64 MB
+    let bytesGrande = ladoGrande * 4 * ladoGrande
+    var sube = 0.0, enMalloc = 0.0, baja = 0.0
+    var devuelta = false
+    for _ in 0..<3 where !devuelta {
+        guard let sinImagen = Medidas.desglose() else { break }
+        var durante: Medidas.Desglose? = nil
+        autoreleasepool {
+            guard let memoria = MemoriaPagina.reservar(bytesGrande) else { return }
+            memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytesGrande)   // escrita: así cuenta en la huella
+            if let imagen = MotorPDFium.imagen(sinCopia: memoria, ancho: ladoGrande, alto: ladoGrande, fila: ladoGrande * 4) {
+                withExtendedLifetime(imagen) { durante = Medidas.desglose() }
+            }
+        }
+        guard let d = durante, let trasSoltar = Medidas.desglose() else { break }
+        sube = d.huella - sinImagen.huella
+        enMalloc = d.mallocEnUso - sinImagen.mallocEnUso
+        baja = d.huella - trasSoltar.huella
+        devuelta = sube >= 48 && enMalloc < 8 && baja >= 48
+    }
+    r.comprobar(sube >= 48, "0.24: una imagen de página de 64 MB, escrita, sube la huella (\(Int(sube)) MB)")
+    r.comprobar(enMalloc < 8, "0.24: su memoria no pasa por malloc (malloc en uso, \(Int(enMalloc)) MB más)")
+    r.comprobar(baja >= 48, "0.24: al soltar la imagen, la huella baja en el acto (\(Int(baja)) MB)")
+
+    // doce imágenes de 16 MB hechas y soltadas: malloc vuelve a lo de antes, porque la memoria se va con la imagen (0.21), y
+    // la huella también, porque vuelve al sistema y no se queda apartada (0.24)
+    let antes = Medidas.desglose()
     for _ in 0..<12 {
         let lado = 2048
-        let grande = UnsafeMutableRawPointer.allocate(byteCount: lado * 4 * lado, alignment: 16)
+        guard let grande = MemoriaPagina.reservar(lado * 4 * lado) else { break }
         grande.initializeMemory(as: UInt8.self, repeating: 0xFF, count: lado * 4 * lado)
         let i = MotorPDFium.imagen(sinCopia: grande, ancho: lado, alto: lado, fila: lado * 4)
         if i?.width != lado { break }
     }
-    let despues = Medidas.desglose()?.mallocEnUso ?? 0
-    r.comprobar(despues - antes < 32,
-                "0.21: 12 imágenes sin copia de 16 MB, ya soltadas: malloc en uso \(Int(antes)) → \(Int(despues)) MB")
+    let despues = Medidas.desglose()
+    let mallocAntes = antes?.mallocEnUso ?? 0
+    let mallocDespues = despues?.mallocEnUso ?? 0
+    r.comprobar(mallocDespues - mallocAntes < 32,
+                "0.21: 12 imágenes sin copia de 16 MB, ya soltadas: malloc en uso \(Int(mallocAntes)) → \(Int(mallocDespues)) MB")
+    let huellaAntes = antes?.huella ?? 0
+    let huellaDespues = despues?.huella ?? 0
+    r.comprobar(antes != nil && despues != nil && huellaDespues - huellaAntes < 32,
+                "0.24: y la huella no se queda con ellas: \(Int(huellaAntes)) → \(Int(huellaDespues)) MB")
 }
 
 /// Nitidez (0.19.1, I12): Encaje lleva las páginas y lo desplazado a píxeles enteros, sin salirse del documento

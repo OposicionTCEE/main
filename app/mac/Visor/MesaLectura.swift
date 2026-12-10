@@ -985,19 +985,21 @@ final class MesaLectura: NSObject {
     }
 
     /// Línea «memoria desglose» (0.20, de prueba: se quita en F5), justo después de cada línea «memoria»: en qué se va la
-    /// huella (VISOR.md §9, «Memoria: lo que sobra»). El cupo son nuestras imágenes, que están en malloc; PDFium también
-    /// reserva con malloc. Si lo que sobra está en «malloc retenida», es memoria ya soltada que el Mac no ha recogido; en
-    /// «fuera de malloc» o en «resto», son copias o cachés del sistema (CoreGraphics, Core Animation).
+    /// huella (VISOR.md §9, «Memoria: lo que sobra»). Desde la 0.24, «en uso» = malloc en uso (PDFium y la app) + las
+    /// imágenes de página vivas, que van fuera de malloc (el cupo y las que retenga otro). Si lo que sobra está en «malloc
+    /// retenida», es memoria ya soltada que el Mac no ha recogido; en «fuera de malloc» (sin las páginas) o en «resto», son
+    /// copias o cachés del sistema (CoreGraphics, Core Animation) o lo soltado que el asignador aún aparta.
     private func escribirDesglose() {
-        guard let d = Medidas.desglose() else { return }
-        func mb(_ x: Double) -> String { String(format: "%.0f", x) }
-        var linea = "memoria desglose: huella " + mb(d.huella) + " MB = anónima " + mb(d.anonima)
-        linea += " (malloc en uso " + mb(d.mallocEnUso) + ", malloc retenida " + mb(d.mallocRetenida)
-        linea += ", fuera de malloc " + mb(d.anonimaFueraDeMalloc) + ") + resto " + mb(d.resto) + " (gráficos y cachés)"
-        linea += "; cupo " + mb(Double(cupo.usado) / 1_048_576)
         // 0.22.1: las imágenes de página que aún tienen su memoria, y cuántas de ellas están en el cupo; las demás las retiene
         // otro (la vista, macOS) o están de camino entre el motor y el cupo
         let vivas = ImagenesVivas.ahora()
+        guard let d = Medidas.desglose(paginas: vivas.bytes) else { return }
+        func mb(_ x: Double) -> String { String(format: "%.0f", x) }
+        var linea = "memoria desglose: huella " + mb(d.huella) + " MB = anónima " + mb(d.anonima)
+        linea += " (en uso " + mb(d.enUso) + " = malloc " + mb(d.mallocEnUso) + " + páginas " + mb(d.paginas)
+        linea += "; malloc retenida " + mb(d.mallocRetenida)
+        linea += "; fuera de malloc " + mb(d.anonimaFueraDeMalloc) + ") + resto " + mb(d.resto) + " (gráficos y cachés)"
+        linea += "; cupo " + mb(Double(cupo.usado) / 1_048_576)
         linea += "; imágenes vivas \(vivas.cuantas) (" + mb(Double(vivas.bytes) / 1_048_576) + " MB), en el cupo \(cupo.cuenta)"
         linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
         linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")

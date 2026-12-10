@@ -6,6 +6,20 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
+- **0.24, la memoria de las páginas, directamente del sistema** (10/12/2026, sin probar aún en el Mac; aprobada por el
+  usuario a las 11:31, «Podemos, entonces, intentar ahorrarnos el intermediario y ver cómo funcionaría con la comunicación
+  directa. […] Vamos con ello», tras explicarle con una comparación, el bedel que se queda un rato en su mesa los cuadernos
+  devueltos, que malloc aparta lo soltado; el bedel se queda para todo lo demás de la app). `MemoriaPagina` (Motor.swift):
+  `reservar` con `mmap` (anónima y privada; alineada a página y a ceros) y `soltar` con `munmap`. La usan
+  `MotorPDFium.imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`, que ya no admite memoria de
+  `UnsafeMutableRawPointer.allocate`. Al soltar la imagen, su memoria deja de contar en la huella en ese momento, sin
+  depender de malloc (§9, «Lo soltado en la 0.23.1»). Precio esperado: cada imagen estrena memoria (fallos de página y el
+  borrado del sistema) en vez de reutilizar la apartada; [Suposición] ~1 ms por cada 10 MB, que se ve en «hasta la página
+  nítida» (`volver pestaña`). Cambia `memoria desglose`: `anónima A (en uso E = malloc M + páginas P; malloc retenida R;
+  fuera de malloc F)`, con P = las imágenes vivas (`ImagenesVivas`, que ya no están en malloc) y F sin ellas
+  (`Medidas.desglose(paginas:)`, `Desglose.paginas` y `enUso`); la meta de la puerta 2 se mide con E. Pruebas: 5 más
+  (`probarImagenSinCopia`: con una imagen de 64 MB la huella sube y malloc no, y al soltarla baja en el acto; 12 imágenes
+  de 16 MB no dejan huella; `PruebasMedidas`: la cuenta del desglose): T = 1333 (1001 sin PDFium).
 - **0.23.1, la posición a lo ancho de cada pestaña** (10/12/2026; instalada en el Mac a las 11:08, 1328 de 1328, y probada de 11:09 a 11:11;
   el usuario, 11:11: «Genial. Funciona perfectamente»; aprobada por el usuario a las
   10:59: «Sí, si esto no suma mucha memoria sería ideal»: un número por pestaña). `Pestana.centroX` (el centro a lo ancho de
@@ -272,7 +286,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     `VaciadoPestanas.esperaProduccion` (120 s; usuario, 10/12/2026: «Reduzcamos el tiempo para soltar memoria a 5
     segundos en las versiones de prueba… luego lo aumentamos»), con la prueba de `probarVaciado` que lo comprueba. La
     prueba de fluidez de la puerta 2 se hace ya con los 120 s. Desde la 0.23, también el menú Pruebas de `TCEE.swift` (fingir
-    los avisos de memoria) y `avisoMemoria(fingido:)`.
+    los avisos de memoria) y `avisoMemoria(fingido:)`. `ImagenesVivas` (0.22.1) se va con `memoria desglose`, y con ellas
+    `Medidas.desglose(paginas:)`; `MemoriaPagina` (0.24) se queda: no es de prueba.
 - **Abierto:**
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
@@ -297,6 +312,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 10/12/2026 | Imágenes de página con `mmap`/`munmap`, fuera de malloc (0.24) | Prueba de la 0.23.1: el mismo gesto (vaciar una pestaña) devolvió la memoria en el acto una vez (660 → 212 MB) y la dejó apartada otra (336 MB «fuera de malloc», huella 516); `malloc_zone_pressure_relief` devuelve 0 siempre. Con `munmap` vuelve siempre en el acto; precio, estrenar memoria en cada imagen. El resto de la app sigue con malloc (muchas reservas pequeñas, donde reutilizar compensa). Aprobado por el usuario (11:31, «Vamos con ello») |
 | 10/12/2026 | R3 (0.22) con 5 s de espera en las versiones de prueba; 120 s en F5 | Usuario (01:02): «Reduzcamos el tiempo para soltar memoria a 5 segundos en las versiones de prueba, ¿comprendes? luego lo aumentamos». Avisado: con 5 s la vuelta a una pestaña parecerá peor de lo que será, y la prueba de fluidez de la puerta 2 va con 120 s |
 | 9/12/2026 | Una reserva de memoria por página (0.21) y meta de memoria por la memoria en uso y la huella al minuto de parar | Diagnóstico de la 0.20: lo que sobra es memoria soltada que malloc guarda; en uso, como mucho 415 MB. Se le explicaron al usuario las alternativas (dejarlo; reutilizar las hojas; dibujar menos al bajar muy deprisa). Aprobado («Bien. Probemos el resultado», 20:16) |
 | 9/12/2026 | Medir antes de arreglar la memoria (0.20) | Lo que sobra al bajar deprisa (§9) tiene tres sospechosos y ninguna medida que los separe. Aprobado por el usuario («De acuerdo», 15:24), que pide valorar después si merece la pena tanto rigor |
@@ -314,9 +330,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/Pruebas.swift` | Ejecutable de pruebas (`@main PruebasVisor`, `ResultadoPruebas`); contrato de salida en §8 | 0.14 |
 | `app/mac/Pruebas/PruebasCoordenadas.swift` | Pruebas de `GeometriaPagina` contra PDFium y de ida y vuelta | 0.14 |
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
-| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
+| `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
-| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium` | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; sin PDFium | 0.18 |
 | `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
 | `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
@@ -617,6 +633,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1333 desde la 0.24: 4 más en `probarImagenSinCopia` (con una imagen de 64 MB de `MemoriaPagina`, la huella sube al
+  menos 48 MB y malloc en uso menos de 8, y al soltarla la huella baja al menos 48 en el acto, hasta tres intentos; 12
+  imágenes de 16 MB hechas y soltadas: la huella, menos de 32 MB por encima) y 1 en `PruebasMedidas.swift` (la cuenta de
+  `Desglose` con páginas). Las de antes de `imagen(sinCopia:)` reservan ya con `MemoriaPagina`. Sin PDFium, T = 1001.
 - T = 1328 desde la 0.23.1: 2 más en `probarAncho` (`VistaLectura.origenX`). Sin PDFium, T = 996.
 - 0.23, sin pruebas nuevas (R4 es AppKit y Dispatch; se comprueba en el Mac con el menú Pruebas): T = 1326.
 - 0.22.2, sin pruebas nuevas (el lienzo nuevo es AppKit; se comprueba en el Mac con el contador de imágenes vivas): T = 1326.
@@ -782,7 +802,7 @@ Términos:
 | R5 Páginas abiertas | Entre trabajos solo quedan abiertas (`FPDF_PAGE`, y su `FPDF_TEXTPAGE` si hace falta) las páginas visibles de la pestaña a la vista, guardadas en su `DocumentoPDFium` y usadas solo en la cola, como hace Chrome. Las demás se cargan y se cierran dentro de cada trabajo. Antes de reciclar, vaciar o cerrar, se cierran todas | `pdfium D docs (páginas abiertas …)` |
 | R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar | `letras L págs.` |
 | R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar | `texto T KB` |
-| R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió; desde la 0.20, dos más con todo quieto: `periodica, quieto`). Huella = `phys_footprint` (como `Medidas`). Desde la 0.20, tras cada una, `memoria desglose: huella H MB = anónima A (malloc en uso U, malloc retenida R, fuera de malloc F) + resto S (gráficos y cachés); cupo C; imágenes llegadas desde la línea anterior N, en camino E; alivio encontrado|no encontrado`. Solo para probar: se quita en F5 (§1) | — |
+| R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió; desde la 0.20, dos más con todo quieto: `periodica, quieto`). Huella = `phys_footprint` (como `Medidas`). Desde la 0.20, tras cada una, `memoria desglose: huella H MB = anónima A (malloc en uso U, malloc retenida R, fuera de malloc F) + resto S (gráficos y cachés); cupo C; imágenes llegadas desde la línea anterior N, en camino E; alivio encontrado|no encontrado`. Desde la 0.24, `anónima A (en uso E = malloc M + páginas P; malloc retenida R; fuera de malloc F)`: las imágenes de página (P, las vivas) ya no están en malloc, y F no las cuenta. Solo para probar: se quita en F5 (§1) | — |
 
 **R3 tal como está hecho (0.22)**:
 - *A la vista* = `!vista.isHidden && vista.hayDocumento` con esa pestaña como `actual`: la Mesa en pantalla (`activa`) y
@@ -918,7 +938,7 @@ mismo gesto, vaciar una pestaña, dos veces en 11 s):
 
 **Meta de la puerta 2** (memoria; cambiada el 9/12/2026 a las 20:16 con el usuario, «Bien. Probemos el resultado», tras el
 diagnóstico de la 0.20): leer `libro-degrauwe` de principio a fin con la memoria en uso (malloc en uso de la línea
-`memoria desglose`) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
+`memoria desglose`; desde la 0.24, su «en uso», malloc + páginas) ≤ 500 MB en todo momento y la huella ≤ 500 MB al minuto de parar; la huella al minuto, ≤ la de Apple
 con la misma lectura; al cerrarlo, la memoria en uso, a menos de 100 MB de la de antes de abrirlo en 1 s, y la huella, al
 minuto; 20 aperturas y cierres seguidos sin crecer. Se mide con las líneas R8 en la sesión de la puerta 2, sin pruebas
 aparte (prometido al usuario). Antes era la huella en todo momento ≤ 500 MB y a 1 s del cierre: la huella cuenta también
@@ -1279,6 +1299,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 10/12/2026 | 0.24 | `MemoriaPagina` (`mmap`/`munmap`) para las imágenes de página: `imagen(pagina:escala:)` y el `releaseData` de `imagen(sinCopia:)`; `Medidas.desglose(paginas:)`, `Desglose.paginas`/`enUso` y `memoria desglose` con «en uso = malloc + páginas». Pruebas: 5 más (T = 1333) | Nube: sintaxis (tree-sitter). Mac: pendiente |
 | 10/12/2026 | 0.23.1 | Posición a lo ancho de cada pestaña: `Pestana.centroX`, `VistaLectura.irA(y:centroX:)` y `origenX`. Pruebas: 2 más (T = 1328) | Nube: sintaxis (tree-sitter). Mac (11:08): 1328/1328; probada 11:09–11:11: funciona (usuario); lo soltado, unas veces vuelve en el acto y otras no (§9) |
 | 10/12/2026 | 0.23 | R4: `escucharAvisos` y `avisoMemoria` en `MesaLectura`; menú Pruebas en `TCEE.swift` (⌃⌥⌘M, ⌃⌥⇧⌘M). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:55): 1326/1326; hace lo que debe, pero la huella solo bajó con el primer aviso: la vista retiene lo dibujado y lo soltado se queda en el asignador (§9, «R4: resultado de la 0.23») |
 | 10/12/2026 | 0.22.2 | `VistaLectura.renovarLienzo()`; `MesaLectura.vaciar` lo llama si la pestaña es la actual (Mesa oculta) y `volverA` coloca el lienzo nuevo (`lienzoRenovado`). Sin pruebas nuevas (T = 1326) | Nube: sintaxis (tree-sitter). Mac (10:40): 1326/1326; funciona: tras vaciar con la Mesa oculta, 0 imágenes vivas (antes 6) y en uso 12 MB (antes 76) (§9, «Lienzo nuevo: resultado de la 0.22.2») |
