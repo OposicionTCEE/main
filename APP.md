@@ -1547,3 +1547,8 @@ después.
   líneas «Memoria apartada (…)»; con el visor de prueba y el libro de De Grauwe, bajar muy deprisa de principio a fin una
   vez, mirando si quedan páginas en blanco. Decir a Claude la hora y lo que se note. Un fallo sería ver más páginas en
   blanco que antes, que las nítidas tardaran mucho más en llegar al parar o que la app se quedara parada.
+  Probada por el usuario (10/12/2026, instalada a las 17:49, 1365 de 1365; prueba de 17:51 a 17:53): «Se ven páginas en
+  blanco, no sé si más o menos. Pero se ven. Por lo demás, todo funciona como antes»; le pareció que el desplazamiento
+  hacia abajo con el trackpad reaccionaba menos, sin saber si por el gesto. Según el registro, algo menos de páginas en
+  blanco en tres de cuatro bajadas y ningún atasco bajando sin pellizco. La medida de la memoria: con el ajuste
+  `MallocSpaceEfficient=1`, el motor deja apartados 5 MB en vez de 37, sin ir más lento.

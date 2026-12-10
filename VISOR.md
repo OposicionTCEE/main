@@ -6,7 +6,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (10/12/2026)
 
-- **0.30, las páginas en blanco al bajar deprisa y la memoria apartada, medida en el Mac** (10/12/2026; por instalar).
+- **0.30, las páginas en blanco al bajar deprisa y la memoria apartada, medida en el Mac** (10/12/2026; instalada en el Mac
+  a las 17:49, 1365 de 1365 y el corpus 3190 de 3190, y probada de 17:51 a 17:53: «Se ven páginas en blanco, no sé si más
+  o menos. Pero se ven. Por lo demás, todo funciona como antes»; además, «parece que el scroll hacia abajo con el trackpad
+  reacciona menos, pero no sé si es por […] la forma en la que lo desplazo o porque se queda atascada»). Resultados en §9,
+  «Resultado de la 0.30» y «Memoria apartada: medida en el Mac»: [Probable] un 30–60 % menos de páginas pintadas en blanco
+  por página en tres de cuatro rachas parecidas a las de la 0.27–0.28, no en la cuarta; con `MallocSpaceEfficient=1`, el
+  motor deja apartados 5 MB en vez de 37 (y sube a 53 en vez de 157 dibujando), sin tardar más.
   Retoques del final, puntos 1 (las medidas de la nube, hechas a las 17:2x: §9, «El fondo de los trozos») y 2 (las páginas
   en blanco); explicado al usuario a las 17:32 («En la bandeja nunca habría más de una página nítida. El segundo hueco
   quedaría libre para las versiones pequeñas… seis pantallas por delante en vez de tres»), con la medida de la memoria en
@@ -498,7 +504,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     tocar nada (usuario, 16:21: «necesitaré, no obstante, que me expliques bien las implicaciones que tiene y qué es lo
     que se estaría haciendo»); lo había entendido como no dibujar las nítidas hasta parar, y se le corrigió.
   - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
-    buena en camino a la vez y las pequeñas más lejos (hecho en la 0.30, por probar); (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
+    buena en camino a la vez y las pequeñas más lejos (hecho en la 0.30: [Probable] un 30–60 % menos en tres de cuatro
+    rachas; quedan, sobre todo en las de solo foto, donde ni la pequeña da abasto, §9); (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
     no los nota) y el de 272 ms al acabar la primera búsqueda (0.29): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
     detector de parada, 15:47).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
@@ -1222,7 +1229,51 @@ nuevo (malloc lee sus ajustes al arrancar): malloc como viene, `MallocLargeCache
 dibujando, D con el documento abierto, C al cerrarlo y F a los 3 s: apartados F − A MB (malloc en uso U, retenida R, fuera
 de malloc X)`. Qué mirar: si con algún ajuste «apartados» baja mucho, y a qué precio en ms por página (memoria nueva en
 vez de reutilizada: en la nube, 70 frente a 55 ms en la 23 con 45 MB, §9, «Resultado de la 0.24»). Lo que no mide: lo que
-retiene AppKit, las imágenes vivas de la app ni el pellizco; es solo el borrador de PDFium. Resultados: (por instalar).
+retiene AppKit, las imágenes vivas de la app ni el pellizco; es solo el borrador de PDFium.
+
+Resultado en el Mac (10/12/2026, 17:49, instalación de la 0.30; macOS 26.5.2, Apple Silicon; una medida de cada):
+
+| Ajuste | Huella antes | Hasta, dibujando | Al cerrar | A los 3 s (apartados) | Por página |
+| --- | --- | --- | --- | --- | --- |
+| malloc como viene | 2 MB | 157 | 73 | 39 (37) | 62,3 ms |
+| `MallocLargeCache=0` | 2 | 81 | 27 | 27 (25) | 59,4 ms |
+| `MallocSpaceEfficient=1` | 2 | 53 | 7 | 7 (5) | 61,0 ms |
+
+- [Seguro] Con `MallocSpaceEfficient=1` el borrador de PDFium vuelve al sistema casi entero y en el acto: lo apartado
+  baja de 37 a 5 MB y el pico dibujando, de 157 a 53, sin tardar más por página (61,0 frente a 62,3 ms; una medida de
+  cada una, ± unos ms). `MallocLargeCache=0` se queda a medio camino.
+- [Seguro] En los tres casos, malloc dice tener «retenidos» 108–120 MB y «fuera de malloc» 0, con la huella en 7–39: la
+  cuenta de lo reservado de malloc (`malloc_zone_statistics`) incluye memoria que ya no ocupa la huella. [Probable] Por eso
+  el reparto «retenida / fuera de malloc» de las líneas `memoria desglose` no vale con este malloc (xzone): solo valen la
+  huella, malloc en uso y las páginas; los «160–230 MB fuera de malloc» de antes eran huella sin explicar, no
+  necesariamente fuera de malloc.
+- [Probable] En la app pasaría lo mismo con su borrador (más grande: zoom alto, pellizco). Para ponérselo: `LSEnvironment`
+  en Info.plist (macOS lo pone al abrir la app desde el Dock, el Finder o `open`; malloc lo lee al arrancar) y una línea en
+  `mesa.log` al arrancar que diga si está puesto. Propuesto al usuario como 0.31 (17:5x).
+
+**Resultado de la 0.30** (10/12/2026, 17:51–17:53; De Grauwe con el visor propio, recién abierta la app). El usuario:
+«Se ven páginas en blanco, no sé si más o menos. Pero se ven. Por lo demás, todo funciona como antes»; y «parece que el
+scroll hacia abajo con el trackpad reacciona menos», sin saber si por el gesto o por atascos.
+
+| Hora | Racha | Páginas/s | Atascos | En blanco por página | Pequeñas / buenas | Zoom |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17:51:29 | 1→233 en 10,3 s, con pellizco | 22,5 | 2 (peor 52 ms) | 0,61 (142) | 219 / 88 | 0,72 |
+| 17:51:42 | 233→38 en 12,0 s | 16,2 | 0 | 0,73 (142) | 197 / 109 | 0,72 |
+| 17:51:52 | 38→251 en 9,3 s, con pellizco | 22,9 | 0 | 0,54 (114) | 185 / 56 | 1,37 |
+| 17:52:02 | 251→95 en 8,1 s, con pellizco | 19,3 | 4 (peor 95 ms) | 0,47 (74) | 107 / 68 | 1,31 |
+
+- [Probable] Algo menos de páginas en blanco, no la mitad segura. Frente a rachas parecidas de antes: 0,54 frente a 0,80
+  (0.27, 16:02:22: 1→228 a 23,6 páginas/s y zoom 1,29); 0,61 frente a 1,03 (0.28, 16:48:46: 43→203 a 23,2, zoom 0,76,
+  con pellizco); 0,47 frente a 1,16 (0.27, 16:02:57: 228→30 a 15,7, zoom 1,12, con pellizco); pero 0,73 frente a 0,63
+  (0.28, 16:50:19: 144→21 a 28,0, zoom 0,76). La cuenta es de pintados, no de páginas: bajando más despacio, una página
+  en blanco se pinta más veces, así que solo se comparan rachas a velocidad parecida.
+- [Seguro] Lo que mueve la página no se paró bajando sin pellizco (0 atascos) y con pellizco, como antes (2 y 4; en la
+  0.27–0.28, 8–10). [Probable] La sensación de que el desplazamiento «reacciona menos» no viene de la 0.30: no añade
+  trabajo al hilo principal (decidir qué se pide son unos microsegundos). [Suposición] Puede ser el gesto, un atasco justo
+  al empezar uno (los dos de las 17:51:29, con pellizco) o el Mac corto de memoria: macOS avisó a las 17:52:41 (abajo).
+- [Seguro] Memoria: huella hasta 699 MB (17:51:58), en uso como mucho 358 (17:51:45); 13 s después de parar, 398 (cupo
+  250). A las 17:52:41, un aviso de memoria de verdad de macOS (no fingido): R4 soltó 126 imágenes del cupo y la huella
+  bajó de 398 a 159; a los 73 s de parar, 117 MB. Siete reciclados (R2) en 33 s; en dos, la huella bajó (592 → 411).
 
 **Resultado de la 0.28** (10/12/2026, 16:47–16:51; De Grauwe con el visor propio; vídeo del usuario de 17 s, 16:50). El
 usuario: «Todo va muy bien, el panel sigue a la página», pero la miniatura marcada no queda en medio, «lo que sería lo
@@ -1764,7 +1815,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
-| 10/12/2026 | 0.30 | Páginas en blanco: una sola buena en camino a la vez (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`; `ColaDibujos.siguiente(sobra:vale:)`) y `pantallasLejos` 6. Memoria apartada: `Pruebas/MedidaApartada.swift` (`--apartada`) y el paso 2c del instalador (tres medidas). Pruebas: 3 más (T = 1365) | Nube: sintaxis (tree-sitter); instalador simulado 12/12 (y detecta una medida sin su ajuste) |
+| 10/12/2026 | 0.30 | Páginas en blanco: una sola buena en camino a la vez (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`; `ColaDibujos.siguiente(sobra:vale:)`) y `pantallasLejos` 6. Memoria apartada: `Pruebas/MedidaApartada.swift` (`--apartada`) y el paso 2c del instalador (tres medidas). Pruebas: 3 más (T = 1365) | Nube: sintaxis (tree-sitter); instalador simulado 12/12 (y detecta una medida sin su ajuste). Mac (17:49): 1365/1365; memoria apartada 37 / 25 / 5 MB (como viene / `MallocLargeCache=0` / `MallocSpaceEfficient=1`); probada 17:51–17:53: [Probable] un 30–60 % menos de páginas en blanco en tres de cuatro rachas; «Se ven páginas en blanco» |
 | 10/12/2026 | 0.29 | La búsqueda en el visor propio: `buscar(_:listo:)` por tandas en la cola del motor, `siguienteHallado`, lo hallado en el lienzo (`hallazgosDe`), R7 (`Pestana.plegados`, `texto T KB` en la línea `memoria`); `Busqueda.buscar(_:en:plegado:)` y `cuenta`; el puente contesta `mesaBuscar` al acabar; mesa.js, «Buscando…». Pruebas: 5 más (T = 1362) | Nube: sintaxis (tree-sitter); `ver_mesa.js`; el port de Python sobre De Grauwe. Mac (17:18): 1362/1362; probada 17:19–17:22: «inflation», 364 en 1,4 s (la segunda vez, 0,29 s); «Mundell», 17 en 73 ms; un atasco de 272 ms al acabar la primera |
 | 10/12/2026 | 0.28.2 | Al pulsar una miniatura a medias, el panel se mueve lo justo para enseñarla entera: `VistaMiniaturas.mostrarEntera` y `origenParaVerEntera`, desde `elegirMiniatura`. Pruebas: 2 más (T = 1357) | Nube: sintaxis (tree-sitter). Mac (17:05): 1357/1357; probada 17:06–17:07: «Todo perfecto» |
 | 10/12/2026 | 0.28.1 | La miniatura que se lee, en medio del panel: `VistaMiniaturas.centrar` y `origenCentrado` (sustituyen a `asegurarVisible`); `irDesdeMiniatura` en MesaLectura (al pulsar una, el panel no se mueve). Pruebas: 2 más (T = 1355) | Nube: sintaxis (tree-sitter). Mac (16:59): 1355/1355; probada 16:59–17:01: funciona y se ve natural; al pulsar una miniatura que se ve a medias, queda a medias |
