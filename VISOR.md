@@ -353,6 +353,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Diferencia del motor frente a Apple (letras de PDFium menos negras, §9, «Nitidez»): se decide en la puerta 2 con el
     usuario (acordado el 9/12, 15:08). Opciones: dejarlo; oscurecer solo los grises intermedios de lo que dibuja PDFium (γ ≈ 1,5 en la nube lo deja
     como Apple, pero toca también figuras y fotos); que dibuje el motor de Apple y PDFium solo dé las letras (D11).
+  - Retoques del final (0.27, §9, «Resultado de la 0.27»): (1) páginas en blanco bajando a 24–30 páginas/s: una sola
+    buena en camino a la vez y las pequeñas más lejos; (2) atascos al alejar el zoom desde 8 (~53 ms cada uno; el usuario
+    no los nota): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
+    detector de parada, 15:47).
   - Páginas sin texto, antes de F3. Propuesta: reconocerlas con Vision (`VNRecognizeTextRequest`) en segundo plano al
     mostrarlas, con caché en disco por sha256 del fichero y página, y usar esas palabras como letras de la página. La otra
     vía es que el usuario les pase el OCR de Acrobat, que cambia sus PDF.
