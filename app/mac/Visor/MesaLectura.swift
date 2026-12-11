@@ -60,7 +60,7 @@
 // pellizco, para comparar los dos visores en la puerta 2. Desde la 0.33 (también de prueba), las vueltas largas del hilo
 // principal durante la racha (`VigiaVueltas`: en qué parte de la vuelta se va el tiempo, lo nuestro de cada parte y qué
 // páginas se pintaron estiradas), cada una con su línea «lectura vuelta larga», y, en la línea de la racha y en la de la
-// memoria, lo que AppKit tiene preparado del lienzo fuera de lo visible y las imágenes del motor vivas fuera del cupo.
+// memoria, las imágenes del motor vivas fuera del cupo (el lienzo preparado de la 0.33 salía vacío y se quitó en la 0.34).
 //
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
@@ -1291,7 +1291,7 @@ final class MesaLectura: NSObject {
         anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, enBlanco: enBlancoEnRacha,
                                       pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha, zoom: zoomRacha,
                                       pellizco: pellizcoEnRacha, delDisco: delDiscoEnRacha,
-                                      extra: [vueltas.resumen, lineaPreparado(), lineaFueraDelCupo()]))
+                                      extra: [vueltas.resumen, lineaFueraDelCupo()]))
         pintadoEnRacha = []
         seguirPreparando()      // 0.32: quieto otra vez
     }
@@ -1311,7 +1311,7 @@ final class MesaLectura: NSObject {
     /// `VigiaAtascos.resumen`), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo pellizco; desde la 0.26,
     /// también las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron; desde la 0.27, también los
     /// trozos; desde la 0.32, de las pequeñas, cuántas llegaron del disco (si alguna); desde la 0.33, al final, `extra` (las
-    /// vueltas largas, el lienzo preparado y las imágenes vivas fuera del cupo)
+    /// vueltas largas y las imágenes vivas fuera del cupo; el lienzo preparado de la 0.33 se quitó en la 0.34: salía vacío)
     static func lineaRacha(doc n: Int, _ s: SesionDesplazamiento, atascos: String, pintado: [Double], enBlanco: Int,
                            pequenas: Int, buenas: Int, trozos: Int, zoom: CGFloat, pellizco: Bool, delDisco: Int = 0,
                            extra: [String] = []) -> String {
@@ -1337,21 +1337,6 @@ final class MesaLectura: NSObject {
     private func vueltaLarga(_ v: VigiaVueltas.Vuelta) {
         guard vueltas.tocaLinea() else { return }
         anotar(VigiaVueltas.linea(doc: rachaDoc, v, pellizco: pellizcando || pellizcoEnRacha, zoom: vista.zoom))
-    }
-
-    /// 0.33 (de prueba): lo que AppKit tiene preparado del lienzo fuera de lo que se ve, para desplazar sin esperar
-    /// (`preparedContentRect`), en pantallas arriba y abajo, y las páginas que toca. Lo pintado ahí retiene sus imágenes
-    /// aunque salgan del cupo (VISOR.md §9, «Las imágenes vivas»).
-    private func lineaPreparado() -> String {
-        guard let t = pestanaActual() else { return "" }
-        let zona = vista.zonaVisible
-        let preparado = vista.lienzo.preparedContentRect
-        guard zona.height > 0 else { return "" }
-        let arriba = max(0, zona.minY - preparado.minY) / zona.height
-        let abajo = max(0, preparado.maxY - zona.maxY) / zona.height
-        let paginas = t.disposicion.paginas(en: preparado).count
-        return String(format: "lienzo preparado: %.1f pantallas arriba y %.1f abajo", Double(arriba), Double(abajo))
-            + ", \(paginas) páginas"
     }
 
     /// 0.33 (de prueba): las imágenes del motor vivas que no están en el cupo (las retiene otro, sobre todo la vista, o van
@@ -1965,7 +1950,7 @@ final class MesaLectura: NSObject {
     // MARK: - Nitidez (0.19.1, I12; de prueba: se quita en F5 con las líneas «memoria» y «medida»)
 
     private func medido(_ m: MedidaNitidez) {
-        vueltas.anotarPagina(ancho: m.ancho, alto: m.alto, exacta: m.exacta)     // 0.33
+        vueltas.anotarPagina(ancho: m.ancho, alto: m.alto, exacta: m.exacta, encogida: m.encogida)     // 0.33, 0.34
         if m.exacta {
             pintadasExactas += 1
             peorAntes = max(peorAntes, m.desvioAntes)
@@ -2069,8 +2054,6 @@ final class MesaLectura: NSObject {
         linea += "; imágenes vivas \(vivas.cuantas) (" + mb(Double(vivas.bytes) / 1_048_576) + " MB), en el cupo \(cupo.cuenta)"
         linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
         linea += "; " + lineaFueraDelCupo()      // 0.33
-        let preparado = lineaPreparado()
-        if !preparado.isEmpty { linea += "; " + preparado }
         linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")
         anotar(linea)
         dibujadas = 0

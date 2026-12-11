@@ -12,7 +12,8 @@
 // Desde la 0.32, el orden de la preparación, los libros en disco (huella, pequeñas, texto y recorte, en una carpeta temporal)
 // y las pequeñas del disco en la línea de la racha (las dos de las letras más negras se fueron con ellas en la 0.33).
 // Desde la 0.33, la carpeta vieja de las pequeñas negras se borra sola, y las vueltas largas del hilo principal (VigiaVueltas:
-// las cuentas con un reloj de prueba, sin el bucle de verdad) y sus líneas del registro.
+// las cuentas con un reloj de prueba, sin el bucle de verdad) y sus líneas del registro. Desde la 0.34, el suavizado con
+// que se pinta cada página (ninguno, bajo al encoger, alto al agrandar).
 
 import Foundation
 import CoreGraphics
@@ -36,6 +37,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarLineaMalloc(&r)
     probarLibrosEnDisco(&r)
     probarVueltas(&r)
+    probarSuavizado(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -931,7 +933,7 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
     v.anotarLlegada()
     v.antesDeDormir(0, 2010)
     v.anotarDibujo(0.5)
-    v.anotarPagina(ancho: 2895, alto: 4096, exacta: false)
+    v.anotarPagina(ancho: 2895, alto: 4096, exacta: false, encogida: true)
     v.anotarPagina(ancho: 1667, alto: 2358, exacta: true)
     v.antesDeDormir(1, 2013)
     v.antesDeDormir(2, 2303)
@@ -941,7 +943,8 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
                 && l?.coreAnimation == 290 && l?.despues == 9,
                 "0.33: una vuelta larga se parte en atender, antes de Core Animation, Core Animation y después: \(String(describing: l))")
     r.comprobar(l?.nuestro == 4 && l?.dibujo == 0.5 && l?.llegadas == 1 && l?.paginas == 2 && l?.estiradas == 1
-                && l?.pixelesEstirados == 2895 * 4096 && l?.mayorAncho == 2895 && l?.mayorAlto == 4096,
+                && l?.pixelesEstirados == 2895 * 4096 && l?.mayorAncho == 2895 && l?.mayorAlto == 4096
+                && l?.suavizadoBajo == 1,
                 "0.33: la vuelta larga lleva lo nuestro, lo pintado y la mayor estirada")
     // sin racha no cuenta; sin despertar antes, tampoco; sin las marcas de en medio, todo es atender
     v.activa = false
@@ -956,7 +959,7 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
                 "0.33: sin racha o sin despertar no cuenta; sin marcas, todo es atender: \(largas.count), \(v.largas)")
     let linea = VigiaVueltas.linea(doc: 1, largas[0], pellizco: true, zoom: 1.62)
     r.comprobar(linea.hasPrefix("lectura vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 10.0 ms (nuestro 4.0 ms, llegaron 1 nítidas)")
-                && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096)"),
+                && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096; con suavizado bajo 1)"),
                 "0.33: la línea de una vuelta larga: «\(linea)»")
     r.comprobar(v.resumen == "vueltas largas (> 50 ms): 2, parado 412.0 ms, la peor 312.0 ms (atender 10.0, antes de Core Animation 3.0, Core Animation 290.0, después 9.0)",
                 "0.33: el resumen para la racha: «\(v.resumen)»")
@@ -979,4 +982,20 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
     r.comprobar(suma.cuantas == 2 && suma.bytes == 40
                 && racha.hasSuffix("; con pellizco; vueltas largas (> 50 ms): 0, parado 0.0 ms; lienzo preparado: x"),
                 "0.33: la suma del cupo y la línea de la racha con lo de más: \(suma), «\(racha)»")
+}
+
+/// 0.34: el suavizado con que se pinta la imagen de una página: ninguno si cae píxel a píxel; el bajo si hay que encogerla
+/// (como la de 4096 px a zoom 1,74 o la de 3529 px a zoom 0,52, en la prueba de la 0.33); el alto si hay que agrandarla o
+/// cabe casi igual (solo se aparta del píxel entero)
+private func probarSuavizado(_ r: inout ResultadoPruebas) {
+    let s = LienzoLectura.suavizado
+    let exacta = s(true, CGSize(width: 1298, height: 1836), CGSize(width: 1298, height: 1836))
+    let encoge = s(false, CGSize(width: 2895, height: 4096), CGSize(width: 2071, height: 2930))
+    let encogeMucho = s(false, CGSize(width: 2494, height: 3529), CGSize(width: 619, height: 876))
+    let agranda = s(false, CGSize(width: 283, height: 400), CGSize(width: 1298, height: 1836))
+    let casiIgual = s(false, CGSize(width: 1298, height: 1836), CGSize(width: 1298.4, height: 1836.3))
+    let volteado = s(false, CGSize(width: 2895, height: 4096), CGSize(width: 2071, height: -2930))
+    r.comprobar(exacta == CGInterpolationQuality.none && encoge == .low && encogeMucho == .low && agranda == .high
+                && casiIgual == .high && volteado == .low,
+                "0.34: el suavizado: ninguno si es exacta, bajo al encoger, alto al agrandar o casi igual")
 }

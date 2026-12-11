@@ -102,6 +102,8 @@
 // 0.33: fuera las letras más negras (a petición del usuario): mesaReiniciar vuelve a ser {motor} y la línea «motor de la
 // Mesa», la de antes. En el visor de prueba, la medida de las vueltas largas del hilo principal (VigiaVueltas, en
 // Medidas.swift) y del lienzo que AppKit tiene preparado (VISOR.md §1); aquí, nada más.
+// 0.34: en el visor de prueba, las páginas que hay que encoger se pintan con el suavizado bajo (LienzoLectura.suavizado), y
+// fuera la medida del lienzo preparado (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

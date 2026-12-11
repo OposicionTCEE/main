@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.33, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.34, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1588,3 +1588,15 @@ después.
   visor de prueba y De Grauwe, bajar muy deprisa hasta la página 160 y volver arriba; (3) ampliar al máximo con el
   pellizco y alejar hasta ver la página entera, tres veces; (4) alejar hasta ver muchas páginas. Decir a Claude la hora.
   Un fallo sería que la app se quedara parada o que algo se viera distinto que en la 0.32 (salvo las letras).
+  Probada por el usuario (11/12/2026, instalada a las 09:28, 1380 de 1380; prueba de 09:30 a 09:33). Según el registro, las
+  enganchadas al alejar no son de nuestro código ni de las imágenes que llegan: el Mac encoge imágenes enormes con el
+  suavizado más fino mientras se pellizca (de 0,1 a 0,33 s cada vez). La memoria, por debajo de la meta (296 MB en uso),
+  aunque con menos zoom que en la 0.32.
+  **0.34 (11/12/2026, de prueba)**, aprobada por el usuario a las 09:42: las páginas que hay que encoger (solo mientras se
+  hace zoom y hasta que llega la nítida) se pintan con un suavizado más barato; las que se agrandan, como siempre. Se
+  quita una medida que no servía.
+  **Por comprobar (0.34)**, un minuto: (1) la tarea dice «Pruebas del visor: 1381 de 1381 aciertan (…)»; (2) con el
+  visor de prueba y De Grauwe, pulsar ⌘+ una vez, bajar muy deprisa hasta la página 160 y volver arriba; (3) ampliar al
+  máximo con el pellizco y alejar hasta ver la página entera, tres veces; (4) alejar hasta ver muchas páginas. Decir a
+  Claude la hora y si al alejar se engancha menos. Un fallo sería que la app se quedara parada o que, ya quieta, alguna
+  página se quedara con las letras dentadas.

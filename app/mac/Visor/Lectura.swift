@@ -6,7 +6,9 @@
 // buena de una página se pinta píxel a píxel, sin suavizar (Encaje, en Disposicion.swift). En la 0.19 las páginas caían entre
 // píxeles y se pedía suavizado (aunque la imagen decía que no; no se sabe cuál mandaba), y se veía algo más borrosa que con el
 // visor de Apple. La 0.19.1 sacaba la escala de `ctm`, que no lleva el zoom (daba 1): nada se pintaba píxel a píxel. Desde la
-// 0.19.2, el encaje se hace en los píxeles del contexto (`convertToDeviceSpace`).
+// 0.19.2, el encaje se hace en los píxeles del contexto (`convertToDeviceSpace`). Desde la 0.34, la imagen que no cae
+// píxel a píxel y hay que encoger (durante un zoom, hasta que llega la exacta) se pinta con el suavizado bajo, que cuesta
+// lo que su sitio; con el alto costaba lo que la imagen, y alejar con pellizco se enganchaba (`LienzoLectura.suavizado`).
 
 import AppKit
 
@@ -64,6 +66,8 @@ struct MedidaNitidez {
     /// 0.33: la imagen pintada, en píxeles (para las vueltas largas: VigiaVueltas.anotarPagina)
     var ancho = 0
     var alto = 0
+    /// 0.34: se encogió con el suavizado bajo (LienzoLectura.suavizado)
+    var encogida = false
 }
 
 /// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
@@ -90,6 +94,19 @@ final class LienzoLectura: NSView {
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
+
+    /// 0.34: el suavizado con el que se pinta la imagen de una página. Ninguno si cae píxel a píxel (I12). Si hay que
+    /// encogerla (tiene más píxeles que su sitio: solo durante un zoom y hasta que llega la exacta), el bajo, que cuesta lo
+    /// que su sitio y no lo que la imagen: con el alto, cada repintado al alejar con pellizco tardaba hasta 0,33 s en el
+    /// hilo principal (VISOR.md §9, «Resultado de la 0.33»). Si hay que agrandarla, el alto, como siempre. `sitio`, en
+    /// píxeles del contexto. Sin estado, para probarlo.
+    static func suavizado(exacta: Bool, imagen: CGSize, sitio: CGSize) -> CGInterpolationQuality {
+        if exacta { return CGInterpolationQuality.none }
+        let ancho = abs(sitio.width)
+        let alto = abs(sitio.height)
+        if imagen.width > ancho * 1.01 || imagen.height > alto * 1.01 { return .low }
+        return .high
+    }
 
     override func draw(_ zona: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -124,7 +141,10 @@ final class LienzoLectura: NSView {
             if let imagen = img {
                 // el lienzo está volteado: la imagen se endereza alrededor de su sitio
                 ctx.saveGState()
-                ctx.interpolationQuality = exacta ? CGInterpolationQuality.none : CGInterpolationQuality.high
+                let suavizado = LienzoLectura.suavizado(exacta: exacta,
+                                                        imagen: CGSize(width: imagen.width, height: imagen.height),
+                                                        sitio: sitioPx.size)
+                ctx.interpolationQuality = suavizado
                 ctx.translateBy(x: sitio.minX, y: sitio.maxY)
                 ctx.scaleBy(x: 1, y: -1)
                 ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
@@ -134,7 +154,8 @@ final class LienzoLectura: NSView {
                                       exacta: exacta,
                                       desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
                                       desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
-                                      desvioLienzo: desvioLienzo, ancho: imagen.width, alto: imagen.height))
+                                      desvioLienzo: desvioLienzo, ancho: imagen.width, alto: imagen.height,
+                                      encogida: suavizado == .low))
             } else if trozos == nil {
                 alPintarEnBlanco()
             }
