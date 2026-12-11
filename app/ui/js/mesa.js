@@ -36,14 +36,15 @@ window.PantallaMesa = (() => {
     return v === 'pdfium' ? 'pdfium' : 'apple';
   };
   let motorActivo = 'apple';
-  // 0.37: el lienzo del visor de prueba: 'ahora' (el de siempre) o 'capas' (por capas, de prueba). Igual que el motor: se elige
-  // en Ajustes › Mesa y se aplica al cargar la página (mesaReiniciar {motor, lienzo})
+  // 0.37: el lienzo del visor de prueba: 'capas' (por capas) o 'ahora' (el que pinta todas las páginas con el procesador).
+  // Igual que el motor: se elige en Ajustes › Mesa y se aplica al cargar la página (mesaReiniciar {motor, lienzo}). Desde la
+  // 0.39, por capas es el de siempre; el de antes ('ahora'), de reserva hasta F5
   const lienzoElegido = () => {
-    let v = 'ahora';
-    try { v = JSON.parse(localStorage.getItem('tcee.mesaLienzo') || '"ahora"'); } catch { v = 'ahora'; }
-    return v === 'capas' ? 'capas' : 'ahora';
+    let v = 'capas';
+    try { v = JSON.parse(localStorage.getItem('tcee.mesaLienzo') || '"capas"'); } catch { v = 'capas'; }
+    return v === 'ahora' ? 'ahora' : 'capas';
   };
-  let lienzoActivo = 'ahora';
+  let lienzoActivo = 'capas';
   const LUPA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ASPA = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAS = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -1552,7 +1553,7 @@ window.PantallaMesa = (() => {
   if (nativo()) {
     window.Nativo.pedir('mesaReiniciar', { motor: motorElegido(), lienzo: lienzoElegido() }).then((r) => {
       motorActivo = r && r.motor === 'pdfium' ? 'pdfium' : 'apple';
-      lienzoActivo = r && r.lienzo === 'capas' ? 'capas' : 'ahora';
+      lienzoActivo = r && r.lienzo === 'ahora' ? 'ahora' : 'capas';
       if (r && r.aviso) decir(r.aviso);
       if (window.Ajustes && window.Ajustes.visible('mesa')) window.Ajustes.repintar('mesa');
     }).catch(() => {});
@@ -1566,20 +1567,20 @@ window.PantallaMesa = (() => {
     const lienzo = lienzoElegido();
     const pendiente = nativo() && (elegido !== motorActivo || (motorActivo === 'pdfium' && lienzo !== lienzoActivo));
     let ahora = motorActivo === 'pdfium' ? 'el de prueba con PDFium' : 'el de Apple';
-    if (motorActivo === 'pdfium') ahora += lienzoActivo === 'capas' ? ', con el lienzo por capas' : ', con el lienzo de ahora';
+    if (motorActivo === 'pdfium') ahora += lienzoActivo === 'capas' ? ', con el lienzo por capas' : ', con el lienzo de antes';
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
       fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página); para seleccionar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
-      fila('Lienzo', 'Solo con el motor PDFium. El de ahora pinta todas las páginas con el procesador. Por capas (de prueba): cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla.',
-        segmentos('data-aj-lienzo', [['ahora', 'El de ahora'], ['capas', 'Por capas (de prueba)']], lienzo, 'Lienzo del visor de prueba')),
+      fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
+        segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),
     ], nota);
     cont.addEventListener('click', (ev) => {
       const b = ev.target.closest && ev.target.closest('[data-aj-motor], [data-aj-lienzo], [data-aj-recargar]');
       if (!b) return;
       if (b.hasAttribute('data-aj-recargar')) { location.reload(); return; }
-      if (b.hasAttribute('data-aj-lienzo')) guardado().poner('mesaLienzo', b.dataset.ajLienzo === 'capas' ? 'capas' : 'ahora');
+      if (b.hasAttribute('data-aj-lienzo')) guardado().poner('mesaLienzo', b.dataset.ajLienzo === 'ahora' ? 'ahora' : 'capas');
       else guardado().poner('mesaMotor', b.dataset.ajMotor === 'pdfium' ? 'pdfium' : 'apple');
       window.Ajustes.repintar('mesa');
     });

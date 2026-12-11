@@ -619,7 +619,7 @@ const errores = [], fallos = [];
         if (!m || m.op !== 'mesaReiniciar') return antes(m);
         window.__mesa.push(JSON.parse(JSON.stringify(m)));
         setTimeout(() => window.Nativo.respuesta({ ok: true, motor: m.motor === 'pdfium' ? 'pdfium' : 'apple',
-          lienzo: m.lienzo === 'capas' ? 'capas' : 'ahora', id: m.id }), 5);
+          lienzo: m.lienzo === 'ahora' ? 'ahora' : 'capas', id: m.id }), 5);
         return undefined;
       };
     });
@@ -630,7 +630,7 @@ const errores = [], fallos = [];
     let r = await ultimo(p, 'mesaReiniciar');
     comprobar(r && r.motor === 'apple', `por defecto, la Mesa pide el visor de Apple: ${JSON.stringify(r)}`);
     comprobar(r && !('letras' in r), `0.33: la Mesa ya no pide letras (se quitaron las más negras): ${JSON.stringify(r)}`);
-    comprobar(r && r.lienzo === 'ahora', `0.37: por defecto, la Mesa pide el lienzo de ahora: ${JSON.stringify(r)}`);
+    comprobar(r && r.lienzo === 'capas', `0.39: por defecto, la Mesa pide el lienzo por capas: ${JSON.stringify(r)}`);
     await p.evaluate(() => window.Ajustes.abrir('mesa'));
     await p.waitForSelector('[data-aj-motor="pdfium"]');
     comprobar((await p.getAttribute('[data-aj-motor="apple"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el motor elegido es el de Apple');
@@ -654,24 +654,36 @@ const errores = [], fallos = [];
       `con el visor de prueba (0.28), las miniaturas también las pone la envoltura en el panel: ${JSON.stringify(mm)}`);
     await p.evaluate(() => window.Ajustes.abrir('mesa'));
     await p.waitForSelector('[data-aj-motor="pdfium"][aria-pressed="true"]');
-    comprobar(/Ahora la Mesa usa el de prueba con PDFium, con el lienzo de ahora/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
-      'Ajustes › Mesa: dice que la Mesa ya usa el de prueba, con el lienzo de ahora');
+    comprobar(/Ahora la Mesa usa el de prueba con PDFium, con el lienzo por capas/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
+      'Ajustes › Mesa: dice que la Mesa ya usa el de prueba, con el lienzo por capas (0.39: el de siempre)');
     await p.screenshot({ path: path.join(salida, 'ajustes-motor.png') });
-    // 0.37: el lienzo por capas, igual que el motor: se guarda en este Mac y se aplica al recargar (mesaReiniciar {lienzo})
-    comprobar((await p.getAttribute('[data-aj-lienzo="ahora"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el lienzo elegido es el de ahora');
-    await p.click('[data-aj-lienzo="capas"]');
+    // 0.37: el lienzo, igual que el motor: se guarda en este Mac y se aplica al recargar (mesaReiniciar {lienzo}). Desde la
+    // 0.39, por capas es el de siempre y el de antes queda de reserva
+    comprobar((await p.getAttribute('[data-aj-lienzo="capas"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el lienzo elegido es por capas (0.39)');
+    comprobar(/Por capas/.test(await p.textContent('[data-aj-lienzo="capas"]')) && /de reserva/.test(await p.textContent('[data-aj-lienzo="ahora"]')),
+      'Ajustes › Mesa: «Por capas» y «El de antes (de reserva)»');
+    await p.click('[data-aj-lienzo="ahora"]');
     await p.waitForSelector('[data-aj-recargar]');
-    comprobar((await p.evaluate(() => localStorage.getItem('tcee.mesaLienzo'))) === '"capas"', 'Ajustes › Mesa: elegir el lienzo por capas se guarda en este Mac');
+    comprobar((await p.evaluate(() => localStorage.getItem('tcee.mesaLienzo'))) === '"ahora"', 'Ajustes › Mesa: elegir el de antes se guarda en este Mac');
     await Promise.all([p.waitForNavigation(), p.click('[data-aj-recargar]')]);
     await p.waitForSelector('.mesa-pestana, .mesa-vacia');      // el documento abierto antes vuelve solo
     await espera(p);
     r = await ultimo(p, 'mesaReiniciar');
-    comprobar(r && r.motor === 'pdfium' && r.lienzo === 'capas', `tras recargar, la Mesa pide el lienzo por capas: ${JSON.stringify(r)}`);
+    comprobar(r && r.motor === 'pdfium' && r.lienzo === 'ahora', `tras recargar, la Mesa pide el lienzo de antes: ${JSON.stringify(r)}`);
     await p.evaluate(() => window.Ajustes.abrir('mesa'));
-    await p.waitForSelector('[data-aj-lienzo="capas"][aria-pressed="true"]');
-    comprobar(/con el lienzo por capas/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
-      'Ajustes › Mesa: dice que la Mesa ya usa el lienzo por capas');
+    await p.waitForSelector('[data-aj-lienzo="ahora"][aria-pressed="true"]');
+    comprobar(/con el lienzo de antes/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
+      'Ajustes › Mesa: dice que la Mesa usa el lienzo de antes');
     await p.screenshot({ path: path.join(salida, 'ajustes-lienzo.png') });
+    // y vuelta a por capas, el de siempre
+    await p.click('[data-aj-lienzo="capas"]');
+    await p.waitForSelector('[data-aj-recargar]');
+    await Promise.all([p.waitForNavigation(), p.click('[data-aj-recargar]')]);
+    await p.waitForSelector('.mesa-pestana, .mesa-vacia');
+    await espera(p);
+    r = await ultimo(p, 'mesaReiniciar');
+    comprobar(r && r.lienzo === 'capas' && (await p.evaluate(() => localStorage.getItem('tcee.mesaLienzo'))) === '"capas"',
+      `y de vuelta, por capas: ${JSON.stringify(r)}`);
     await ctx.close();
   }
 

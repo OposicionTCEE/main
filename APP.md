@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.38, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.39, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1668,3 +1668,9 @@ después.
   parones al alejar, pero casi cada página nítida que llega al desplazar hace llegar tarde un fotograma (308 frente a 8):
   el Mac tarda unos 19 ms en preparar cada página para la tarjeta gráfica, no nuestro código. El resaltado de la búsqueda,
   bien (14:11: «Respecto a la búsqueda, todo bien»).
+  **0.39 (11/12/2026)**: el lienzo por capas pasa a ser el de siempre del visor de prueba (aprobado a las 14:23). En Ajustes
+  › Mesa › Lienzo, «Por capas» y «El de antes (de reserva)», que queda hasta acabar las pruebas (F5). La prueba fija sigue
+  midiendo los dos.
+  **Por comprobar (0.39)**: (1) la tarea dice «Pruebas del visor: 1394 de 1394 aciertan (…)»; (2) la prueba fija sale dos
+  veces seguidas y se cierra sola; (3) en Ajustes › Mesa › Lienzo, «Por capas» elegido y la nota «con el lienzo por
+  capas». Decir a Claude «hecho» y, si algo se ve raro, qué.

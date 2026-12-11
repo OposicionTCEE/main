@@ -116,6 +116,8 @@
 // (mesaReiniciar {motor, lienzo}); la prueba fija mide los dos lienzos, uno detrás de otro (lanzarPruebaFija).
 // 0.38: en el lienzo por capas, los trozos del zoom alto y lo hallado; en el visor de prueba, la medida de las vueltas de más
 // de un fotograma (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.39: el lienzo por capas es el de siempre: mesaReiniciar sin `lienzo` (o con cualquier otro) lo usa; el de antes, solo
+// con `lienzo: "ahora"`, de reserva hasta F5 (MesaLectura.lienzoPorCapas).
 import Cocoa
 import Security
 import WebKit
@@ -4124,8 +4126,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
             // el motor para esta carga de la página (0.19): el de Apple o el de prueba con PDFium, si la app lo trae
             let pide = (cuerpo["motor"] as? String) == "pdfium"
             pdfium = pide && MotorPDFium.disponible
-            // 0.37: el lienzo del visor de prueba, el de ahora o por capas (de prueba)
-            let capas = (cuerpo["lienzo"] as? String) == "capas"
+            // 0.37: el lienzo del visor de prueba; desde la 0.39, por capas salvo que se pida el de antes ("ahora")
+            let capas = MesaLectura.lienzoPorCapas(cuerpo["lienzo"] as? String)
             lectura.ponerLienzo(porCapas: capas)
             _ = lectura.reiniciar()
             var r = mesa.reiniciar()
@@ -4133,7 +4135,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
             r["lienzo"] = capas ? "capas" : "ahora"
             if pide && !pdfium { r["aviso"] = "Esta app se fabricó sin PDFium: la Mesa sigue con el visor de Apple." }
             var linea = "motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")"
-            if pdfium { linea += capas ? "; lienzo por capas (de prueba)" : "; lienzo de ahora" }
+            if pdfium { linea += capas ? "; lienzo por capas" : "; lienzo de antes (de reserva)" }
             RegistroMesa.anotar(linea)
             contestar(id, r)
         case "mesaElegir":

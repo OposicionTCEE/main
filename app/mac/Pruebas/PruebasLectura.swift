@@ -1159,7 +1159,8 @@ private func probarImagenQueCabe(_ r: inout ResultadoPruebas) {
 
 /// 0.37: el lienzo por capas: las páginas con vista son las que tocan lo que se ve y media pantalla más arriba y abajo, y es
 /// un LienzoLectura (MesaLectura le pone y le pide lo mismo; si no lo fuera, no compilaría). Sin crear vistas: lo de AppKit
-/// se ve en el Mac, con la prueba fija. Desde la 0.38, dónde van los trozos y los hallazgos
+/// se ve en el Mac, con la prueba fija. Desde la 0.38, dónde van los trozos y los hallazgos; desde la 0.39, que es el de
+/// siempre
 private func probarLienzoCapas(_ r: inout ResultadoPruebas) {
     let z = LienzoCapas.zona(visible: CGRect(x: 0, y: 1000, width: 800, height: 600))
     let tipo: LienzoLectura.Type = LienzoCapas.self
@@ -1174,4 +1175,8 @@ private func probarLienzoCapas(_ r: inout ResultadoPruebas) {
     r.comprobar(t == CGRect(x: 522, y: 276, width: 256, height: 256) && h == CGRect(x: 72, y: 1000, width: 40, height: 12)
                 && LienzoCapas.reservaHallazgosMaxima > 0 && VistaHallazgo.opacidad > 0 && VistaHallazgo.opacidad < 1,
                 "0.38: dónde van un trozo y un hallazgo en el lienzo por capas: \(t), \(h)")
+    // 0.39: por capas es el de siempre; el de antes, solo si la página lo pide ("ahora")
+    r.comprobar(MesaLectura.lienzoPorCapas(nil) && MesaLectura.lienzoPorCapas("capas") && MesaLectura.lienzoPorCapas("")
+                && !MesaLectura.lienzoPorCapas("ahora"),
+                "0.39: el lienzo por capas, por defecto; el de antes, solo si se pide")
 }

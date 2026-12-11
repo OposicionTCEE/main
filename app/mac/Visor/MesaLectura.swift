@@ -368,14 +368,20 @@ final class MesaLectura: NSObject {
         miniaturas.removeFromSuperview()
     }
 
-    /// 0.37: el lienzo por capas (LienzoCapas) o el de ahora. Lo pide el puente al cargar la página (mesaReiniciar
-    /// {lienzo}) y la prueba fija para cada pasada. La vista cambia su lienzo por uno nuevo del tipo pedido y, si había un
-    /// documento a la vista, se vuelve a poner (como al cambiar de pestaña).
+    /// 0.39: qué lienzo pide la página (`lienzo` de mesaReiniciar): por capas, el de siempre, salvo que pida el de antes
+    /// ("ahora", de reserva hasta F5). Sin estado, para probarlo.
+    static func lienzoPorCapas(_ pedido: String?) -> Bool {
+        return pedido != "ahora"
+    }
+
+    /// 0.37: el lienzo por capas (LienzoCapas) o el de ahora (desde la 0.39, el de antes, de reserva). Lo pide el puente al
+    /// cargar la página (mesaReiniciar {lienzo}) y la prueba fija para cada pasada. La vista cambia su lienzo por uno nuevo
+    /// del tipo pedido y, si había un documento a la vista, se vuelve a poner (como al cambiar de pestaña).
     func ponerLienzo(porCapas: Bool) {
         vista.porCapas = porCapas
         guard (vista.lienzo is LienzoCapas) != porCapas else { return }
         vista.renovarLienzo()
-        anotar("lectura lienzo: " + (porCapas ? "por capas (de prueba)" : "el de ahora"))
+        anotar("lectura lienzo: " + (porCapas ? "por capas" : "el de antes (de reserva)"))
         if let n = actual { _ = mostrar(n) }
     }
 
