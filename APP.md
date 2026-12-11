@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.37, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.38, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1651,3 +1651,15 @@ después.
   veces seguidas (primero «lienzo de ahora» y después «lienzo por capas» en el título de la ventana) y se cierra sola; (3)
   si se quiere, en Ajustes › Mesa elegir «Por capas (de prueba)», recargar y mirar un PDF: las páginas deben verse derechas
   y en orden. Decir a Claude «hecho» y, si algo se ve raro, qué.
+  Probada (11/12/2026, 13:10–13:13, en la Retina): con el lienzo por capas, 124 MB menos en uso y ningún parón al alejar
+  desde el zoom máximo; más fotogramas que llegan un poco tarde al desplazar (57 frente a 8), que a ojo no se notan: el
+  usuario lo probó a mano («parece que va muy fino»; páginas en orden, ningún tirón, nada raro).
+  **0.38 (11/12/2026, de prueba)**: en el lienzo por capas, los trozos nítidos del zoom alto y el resaltado de lo buscado
+  (un amarillo transparente, algo más claro que en el lienzo de ahora: la letra se ve un poco tintada; el de ahora lo
+  mezcla con la página y la letra sigue negra, pero hacerlo igual aquí obligaría a dibujar toda la ventana dentro de la
+  app). Además, la prueba fija mide dónde se van los fotogramas que llegan tarde, para arreglarlos antes de que el lienzo
+  por capas sea el de siempre (0.39).
+  **Por comprobar (0.38)**: (1) la tarea dice «Pruebas del visor: 1393 de 1393 aciertan (…)»; (2) la prueba fija sale dos
+  veces seguidas y se cierra sola; (3) con «Por capas (de prueba)» en Ajustes › Mesa, en un PDF: ampliar mucho (con el
+  pellizco) y, al soltar, la letra debe verse nítida, sin costuras entre trozos; buscar una palabra: los hallazgos se ven
+  en amarillo, el actual en naranja, y se lee la letra debajo. Decir a Claude «hecho» y, si algo se ve raro, qué.

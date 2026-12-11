@@ -114,6 +114,8 @@
 // (VISOR.md §1). Este fichero solo cambia en este comentario.
 // 0.37: el lienzo por capas del visor de prueba (Visor/LienzoCapas.swift), que se elige en Ajustes › Mesa › Lienzo
 // (mesaReiniciar {motor, lienzo}); la prueba fija mide los dos lienzos, uno detrás de otro (lanzarPruebaFija).
+// 0.38: en el lienzo por capas, los trozos del zoom alto y lo hallado; en el visor de prueba, la medida de las vueltas de más
+// de un fotograma (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

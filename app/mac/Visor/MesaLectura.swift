@@ -340,6 +340,13 @@ final class MesaLectura: NSObject {
         let trozos: Int
         let retenidoMax: Int
         let pellizco: Bool
+        /// 0.38: las vueltas de más de un fotograma y sus partes (en ms)
+        var lentas = 0
+        var lentasAtender: Double = 0
+        var lentasNuestro: Double = 0
+        var lentasDibujo: Double = 0
+        var lentasCA: Double = 0
+        var lentasOtras: Double = 0
     }
 
     /// 0.36 (de prueba): deja de escuchar y de medir, sin documentos y fuera de su contenedor. La prueba fija crea un
@@ -1379,13 +1386,17 @@ final class MesaLectura: NSObject {
         anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, enBlanco: enBlancoEnRacha,
                                       pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha, zoom: zoomRacha,
                                       pellizco: pellizcoEnRacha, delDisco: delDiscoEnRacha,
-                                      extra: [vueltas.resumen, lineaFueraDelCupo(), lineaRetenido()]))
+                                      extra: [vueltas.resumen, vueltas.resumenLentas, lineaFueraDelCupo(), lineaRetenido()]))
         // 0.36: para la prueba fija
         alCerrarRacha?(ResumenRacha(atascos: vigia.atascos, parado: vigia.parado, peorAtasco: vigia.peor,
                                     vueltasLargas: vueltas.largas, paradoVueltas: vueltas.parado,
                                     peorVuelta: vueltas.peor?.total ?? 0, enBlanco: enBlancoEnRacha,
                                     pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha,
-                                    retenidoMax: maxFueraEnRacha, pellizco: pellizcoEnRacha))
+                                    retenidoMax: maxFueraEnRacha, pellizco: pellizcoEnRacha,
+                                    lentas: vueltas.lentas, lentasAtender: vueltas.partesLentas.atender,
+                                    lentasNuestro: vueltas.partesLentas.nuestro, lentasDibujo: vueltas.partesLentas.dibujo,
+                                    lentasCA: vueltas.partesLentas.coreAnimation,
+                                    lentasOtras: vueltas.partesLentas.antesCA + vueltas.partesLentas.despues))
         pintadoEnRacha = []
         seguirPreparando()      // 0.32: quieto otra vez
     }

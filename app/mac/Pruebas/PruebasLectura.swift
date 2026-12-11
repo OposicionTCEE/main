@@ -18,7 +18,8 @@
 // su plan, las cuentas de cada instante, lo medido por fases y sus líneas (sin panel ni PDFium); desde la 0.36.1, calentar
 // antes de medir y la pantalla de la prueba; desde la 0.36.2, el panel que cabe en la pantalla y la imagen que mejor cabe en
 // una página (`mejorQueCabe`). Desde la 0.37, el lienzo por capas: la zona con vistas de página y su subclase (lo de AppKit se
-// ve en el Mac, con la prueba fija).
+// ve en el Mac, con la prueba fija). Desde la 0.38, las vueltas de más de un fotograma (VigiaVueltas.lentas) y su paso a la
+// prueba fija.
 
 import Foundation
 import CoreGraphics
@@ -966,6 +967,19 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
     r.comprobar(largas.count == 2 && v.largas == 2 && largas[1].atender == 100 && largas[1].coreAnimation == 0
                 && largas[1].paginas == 0 && v.peor?.total == 312,
                 "0.33: sin racha o sin despertar no cuenta; sin marcas, todo es atender: \(largas.count), \(v.largas)")
+    // 0.38: una de 20 ms (más de un fotograma, no larga): cuenta entre las de más de un fotograma, con sus partes
+    v.despertar(7000)
+    v.anotarNuestro(2)
+    v.antesDeDormir(0, 7015)
+    v.antesDeDormir(1, 7016)
+    v.antesDeDormir(2, 7019)
+    v.antesDeDormir(3, 7020)
+    let pl = v.partesLentas
+    r.comprobar(v.lentas == 3 && v.largas == 2 && pl.total == 432 && pl.atender == 125 && pl.nuestro == 6 && pl.antesCA == 4
+                && pl.coreAnimation == 293 && pl.despues == 10
+                && pl.dibujo == 0.5
+                && v.resumenLentas == "vueltas de más de un fotograma (> 16.7 ms): 3 (432.0 ms: atender 125.0 ms, nuestro 6.0 ms, pintar el lienzo 0.5 ms, antes de Core Animation 4.0 ms, Core Animation 293.0 ms, después 10.0 ms)",
+                "0.38: las vueltas de más de un fotograma y sus partes: «\(v.resumenLentas)»")
     let linea = VigiaVueltas.linea(doc: 1, largas[0], pellizco: true, zoom: 1.62)
     r.comprobar(linea.hasPrefix("lectura vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 10.0 ms (nuestro 4.0 ms, llegaron 1 nítidas)")
                 && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096; con suavizado bajo 1; usados tras recortar 11.9 Mpx)"),
@@ -977,7 +991,8 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
     for _ in 0..<(VigiaVueltas.maximoLineas + 5) where v.tocaLinea() { conLinea += 1 }
     v.empezar()
     r.comprobar(conLinea == VigiaVueltas.maximoLineas && v.tocaLinea() && v.largas == 0 && v.parado == 0 && v.peor == nil
-                && v.resumen == "vueltas largas (> 50 ms): 0, parado 0.0 ms",
+                && v.resumen == "vueltas largas (> 50 ms): 0, parado 0.0 ms" && v.lentas == 0
+                && v.resumenLentas == "vueltas de más de un fotograma (> 16.7 ms): 0",
                 "0.33: \(VigiaVueltas.maximoLineas) líneas por racha y una racha nueva empieza a cero: \(conLinea)")
     // la suma del cupo (las imágenes del motor que hay en él) y la línea de la racha con lo de más
     let cupo = CupoImagenes<Int>(limite: 1000)
@@ -1090,12 +1105,18 @@ private func probarPruebaFija(_ r: inout ResultadoPruebas) {
     var f = MedidaFase(nombre: "alejar")
     f.sumar(racha(1, 2, 120, 0))
     f.sumar(racha(0, 1, 80, 3))
+    f.sumar(MesaLectura.ResumenRacha(atascos: 0, parado: 0, peorAtasco: 0, vueltasLargas: 0, paradoVueltas: 0, peorVuelta: 0,
+                                     enBlanco: 0, pequenas: 0, buenas: 0, trozos: 0, retenidoMax: 0, pellizco: false,
+                                     lentas: 4, lentasAtender: 50, lentasNuestro: 2, lentasDibujo: 1, lentasCA: 20,
+                                     lentasOtras: 6))
     f.memoria(huella: 300, enUso: 200, retenido: 50)
     f.memoria(huella: 250, enUso: 260, retenido: 10)
     f.segundos = 7.5
     f.procesador = 3.3
-    r.comprobar(f.rachas == 2 && f.atascos == 1 && f.vueltasLargas == 3 && f.peorVuelta == 120 && f.enBlanco == 3
-                && f.buenas == 6 && f.huellaMax == 300 && f.enUsoMax == 260 && f.retenidoMax == 50,
+    r.comprobar(f.rachas == 3 && f.atascos == 1 && f.vueltasLargas == 3 && f.peorVuelta == 120 && f.enBlanco == 3
+                && f.buenas == 6 && f.huellaMax == 300 && f.enUsoMax == 260 && f.retenidoMax == 50
+                && f.lentas == 4 && f.lentasAtender == 50 && f.lentasNuestro == 2 && f.lentasDibujo == 1 && f.lentasCA == 20
+                && f.lentasOtras == 6,
                 "0.36: lo medido en una fase suma las rachas y se queda con lo más alto de la memoria: \(f)")
     var res = ResultadoPrueba(version: "0.36", lienzo: "de ahora", fecha: "2026-12-11T12-00-00")
     var b = MedidaFase(nombre: "bajar")
@@ -1112,7 +1133,9 @@ private func probarPruebaFija(_ r: inout ResultadoPruebas) {
     r.comprobar(lineas.count == 3 && lineas[0].hasPrefix("prueba fija · bajar: ")
                 && resumen.hasPrefix("prueba fija 0.36 (lienzo de ahora): no válida (el panel no se vio 3.0 s)")
                 && resumen.contains("procesador 7.8 s") && resumen.contains("en uso máx +260 MB (al empezar 180)")
-                && resumen.contains("alejar: vueltas largas 3") && vuelta == res,
+                && resumen.contains("alejar: vueltas largas 3") && resumen.contains("vueltas de más de un fotograma 4")
+                && lineas[1].contains("vueltas de más de un fotograma 4 (atender 50.0 ms, nuestro 2.0 ms, pintar el lienzo 1.0 ms, Core Animation 20.0 ms, lo demás 6.0 ms)")
+                && vuelta == res,
                 "0.36: el resumen de la prueba fija y su JSON: \(resumen)")
 }
 
@@ -1136,11 +1159,19 @@ private func probarImagenQueCabe(_ r: inout ResultadoPruebas) {
 
 /// 0.37: el lienzo por capas: las páginas con vista son las que tocan lo que se ve y media pantalla más arriba y abajo, y es
 /// un LienzoLectura (MesaLectura le pone y le pide lo mismo; si no lo fuera, no compilaría). Sin crear vistas: lo de AppKit
-/// se ve en el Mac, con la prueba fija
+/// se ve en el Mac, con la prueba fija. Desde la 0.38, dónde van los trozos y los hallazgos
 private func probarLienzoCapas(_ r: inout ResultadoPruebas) {
     let z = LienzoCapas.zona(visible: CGRect(x: 0, y: 1000, width: 800, height: 600))
     let tipo: LienzoLectura.Type = LienzoCapas.self
     r.comprobar(z == CGRect(x: 0, y: 700, width: 800, height: 1200)
                 && ObjectIdentifier(tipo) == ObjectIdentifier(LienzoCapas.self) && LienzoCapas.reservaMaxima > 0,
                 "0.37: el lienzo por capas: la zona con vistas \(z)")
+    // 0.38: un trozo de 512 px que empieza en el píxel (1024, 512) de una página de 2448 px de ancho a ×2 (sitio de 1224 pt
+    // en x 10, y 20): medio punto por píxel. Un hallazgo, en puntos desde la esquina de su página
+    let sitioPagina = CGRect(x: 10, y: 20, width: 1224, height: 1584)
+    let t = LienzoCapas.sitioTrozo(sitioPagina, ancho: 2448, CGRect(x: 1024, y: 512, width: 512, height: 512))
+    let h = LienzoCapas.sitioHallazgo(CGRect(x: 0, y: 900, width: 612, height: 792), CGRect(x: 72, y: 100, width: 40, height: 12))
+    r.comprobar(t == CGRect(x: 522, y: 276, width: 256, height: 256) && h == CGRect(x: 72, y: 1000, width: 40, height: 12)
+                && LienzoCapas.reservaHallazgosMaxima > 0 && VistaHallazgo.opacidad > 0 && VistaHallazgo.opacidad < 1,
+                "0.38: dónde van un trozo y un hallazgo en el lienzo por capas: \(t), \(h)")
 }

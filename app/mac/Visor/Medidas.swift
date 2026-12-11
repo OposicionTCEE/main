@@ -214,6 +214,7 @@ final class VigiaAtascos {
 /// (mientras hay una racha de desplazamiento o de zoom). Solo en el hilo principal. De prueba: se quita en F5.
 final class VigiaVueltas {
     static let umbral: Double = 50                  // ms: tres fotogramas a 60 Hz
+    static let fotograma: Double = 1000.0 / 60      // 0.38: una vuelta de más de un fotograma retrasa lo que se ve
     static let ordenCoreAnimation: CFIndex = 2_000_000
     static let maximoLineas = 30                    // vueltas largas con línea propia por racha; las demás, solo en la cuenta
 
@@ -242,6 +243,10 @@ final class VigiaVueltas {
     private(set) var parado: Double = 0             // la suma de lo que duraron las vueltas largas, en ms
     private(set) var peor: Vuelta?
     private(set) var conLinea = 0                   // las que han tenido línea propia desde `empezar`
+    /// 0.38: las vueltas de más de un fotograma de la racha (también las largas) y la suma de sus partes, para ver dónde se va
+    /// el tiempo cuando la pantalla llega tarde sin llegar a ser una vuelta larga (el lienzo por capas, al desplazar)
+    private(set) var lentas = 0
+    private(set) var partesLentas = Vuelta()
     private var actual = Vuelta()
     private var despierto: Double?
     private var marcas: [Double?] = [nil, nil, nil]
@@ -282,6 +287,8 @@ final class VigiaVueltas {
         parado = 0
         peor = nil
         conLinea = 0
+        lentas = 0
+        partesLentas = Vuelta()
         activa = true
     }
 
@@ -310,6 +317,16 @@ final class VigiaVueltas {
         v.antesCA = m1 - m0
         v.coreAnimation = m2 - m1
         v.despues = ms - m2
+        if v.total > VigiaVueltas.fotograma {       // 0.38
+            lentas += 1
+            partesLentas.total += v.total
+            partesLentas.atender += v.atender
+            partesLentas.nuestro += v.nuestro
+            partesLentas.dibujo += v.dibujo
+            partesLentas.antesCA += v.antesCA
+            partesLentas.coreAnimation += v.coreAnimation
+            partesLentas.despues += v.despues
+        }
         guard v.total > VigiaVueltas.umbral else { return }
         largas += 1
         parado += v.total
@@ -365,6 +382,20 @@ final class VigiaVueltas {
             l += ", Core Animation " + String(format: "%.1f", p.coreAnimation)
             l += ", después " + String(format: "%.1f", p.despues) + ")"
         }
+        return l
+    }
+
+    /// 0.38: para la línea de la racha: «vueltas de más de un fotograma (> 16.7 ms): 3 (432.0 ms: atender 125.0 ms, nuestro
+    /// 6.0 ms, pintar el lienzo 0.5 ms, antes de Core Animation 4.0 ms, Core Animation 293.0 ms, después 10.0 ms)». Lo
+    /// nuestro va dentro de atender; pintar el lienzo, donde caiga (el de ahora pinta con Core Animation; el de capas se pone
+    /// al día al atender)
+    var resumenLentas: String {
+        var l = "vueltas de más de un fotograma (> 16.7 ms): \(lentas)"
+        guard lentas > 0 else { return l }
+        let p = partesLentas
+        l += " (" + Medidas.ms(p.total) + ": atender " + Medidas.ms(p.atender) + ", nuestro " + Medidas.ms(p.nuestro)
+        l += ", pintar el lienzo " + Medidas.ms(p.dibujo) + ", antes de Core Animation " + Medidas.ms(p.antesCA) + ", Core Animation " + Medidas.ms(p.coreAnimation)
+        l += ", después " + Medidas.ms(p.despues) + ")"
         return l
     }
 

@@ -1572,7 +1572,7 @@ window.PantallaMesa = (() => {
     cont.innerHTML = grupo('Visor', [
       fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página); para seleccionar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
-      fila('Lienzo', 'Solo con el motor PDFium. El de ahora pinta todas las páginas con el procesador. Por capas (de prueba): cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla; aún sin los trozos nítidos del zoom alto ni el resaltado de lo buscado.',
+      fila('Lienzo', 'Solo con el motor PDFium. El de ahora pinta todas las páginas con el procesador. Por capas (de prueba): cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla.',
         segmentos('data-aj-lienzo', [['ahora', 'El de ahora'], ['capas', 'Por capas (de prueba)']], lienzo, 'Lienzo del visor de prueba')),
     ], nota);
     cont.addEventListener('click', (ev) => {

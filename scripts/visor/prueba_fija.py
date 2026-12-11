@@ -64,6 +64,7 @@ def filas(d, con_fases):
         ("alejar: vueltas largas", str(al.get("vueltasLargas", 0))),
         ("alejar: peor vuelta (ms)", f"{al.get('peorVuelta', 0):.0f}"),
         ("atascos", str(total(d, "atascos"))),
+        ("vueltas de más de un fotograma", str(total(d, "lentas"))),
         ("páginas en blanco", str(total(d, "enBlanco"))),
         ("quieto: huella / en uso (MB)", f"{d.get('quietoHuella', 0):.0f} / {d.get('quietoEnUso', 0):.0f}"),
         ("cerrado: huella / en uso (MB)", f"{d.get('cerradoHuella', 0):.0f} / {d.get('cerradoEnUso', 0):.0f}"),
@@ -77,6 +78,9 @@ def filas(d, con_fases):
             r.append((f"{n}: en uso / retenido máx (MB)", f"+{f.get('enUsoMax', 0):.0f} / {f.get('retenidoMax', 0):.0f}"))
             r.append((f"{n}: vueltas largas, peor (ms)", f"{f.get('vueltasLargas', 0)}, {f.get('peorVuelta', 0):.0f}"))
             r.append((f"{n}: atascos, en blanco", f"{f.get('atascos', 0)}, {f.get('enBlanco', 0)}"))
+            r.append((f"{n}: >1 fotograma: n (atender/nuestro/lienzo/CA/resto ms)",
+                      f"{f.get('lentas', 0)} ({f.get('lentasAtender', 0):.0f}/{f.get('lentasNuestro', 0):.0f}/"
+                      f"{f.get('lentasDibujo', 0):.0f}/{f.get('lentasCA', 0):.0f}/{f.get('lentasOtras', 0):.0f})"))
     return r
 
 

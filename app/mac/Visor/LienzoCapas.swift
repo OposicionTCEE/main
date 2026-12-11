@@ -12,18 +12,27 @@
 // a mano. Cada página cae en píxeles enteros de la pantalla (I12) con Encaje.sitio, como en el lienzo de ahora.
 //
 // Es una subclase de LienzoLectura: MesaLectura le pone lo mismo (imagenDe, alMedir, alPintar, alPintarEnBlanco) y le pide
-// lo mismo (needsDisplay al llegar una imagen o acabar un pellizco); VistaLectura la avisa al desplazar (`actualizar`). Lo
-// que aún no hace (0.38): los trozos del zoom alto (se ve la página entera estirada) y lo hallado al buscar. De prueba: se
+// lo mismo (needsDisplay al llegar una imagen o acabar un pellizco); VistaLectura la avisa al desplazar (`actualizar`).
+// Desde la 0.38, también los trozos del zoom alto (vistas como las de página, sin papel ni borde, encima de su página y
+// píxel a píxel, como en el lienzo de ahora) y lo hallado al buscar (VistaHallazgo: un recuadro de color transparente por
+// hallazgo, encima de todo). El lienzo de ahora multiplica el color con la página (la letra sigue negra); aquí no: con un
+// filtro de Core Image en una capa, AppKit dejaría de dibujar la ventana en el servidor de ventanas y la dibujaría dentro
+// de la app (documentación de NSView.layerUsesCoreImageFilters), justo lo que este lienzo quiere evitar. De prueba: se
 // elige en Ajustes › Mesa › Lienzo; el de ahora queda de reserva hasta F5. No depende de TCEE.swift (I2).
 
 import AppKit
 
 /// Una página del lienzo por capas: su capa enseña la imagen (estirada o encogida por la tarjeta gráfica al tamaño de la
-/// vista) sobre papel blanco, con un borde gris fino
+/// vista) sobre papel blanco, con un borde gris fino. Desde la 0.38, también un trozo del zoom alto (`esTrozo`: sin papel ni
+/// borde, encima de su página)
 final class VistaPagina: NSView {
     /// La imagen que enseña; nil: la página en blanco
     var imagen: CGImage? {
         didSet { if imagen !== oldValue { needsDisplay = true } }
+    }
+    /// 0.38: un trozo, no una página
+    var esTrozo = false {
+        didSet { if esTrozo != oldValue { needsDisplay = true } }
     }
     static let colorBorde = NSColor(calibratedWhite: 0, alpha: 0.14).cgColor
 
@@ -38,16 +47,16 @@ final class VistaPagina: NSView {
     }
 
     override var wantsUpdateLayer: Bool { true }
-    override var isOpaque: Bool { true }
+    override var isOpaque: Bool { !esTrozo }
 
     /// Lo que se pulsa o se suelta encima es del lienzo, como en el de ahora
     override func hitTest(_ punto: NSPoint) -> NSView? { nil }
 
     override func updateLayer() {
         guard let capa = layer else { return }
-        capa.backgroundColor = NSColor.white.cgColor
+        capa.backgroundColor = esTrozo ? nil : NSColor.white.cgColor
         capa.borderColor = VistaPagina.colorBorde
-        capa.borderWidth = 0.75
+        capa.borderWidth = esTrozo ? 0 : 0.75
         capa.contentsGravity = .resize
         capa.minificationFilter = .linear
         capa.magnificationFilter = .linear
@@ -61,13 +70,77 @@ final class VistaPagina: NSView {
     }
 }
 
+/// 0.38: un hallazgo de la búsqueda, encima de su página y de sus trozos: solo un color de fondo transparente en su capa
+/// (el del rotulador; el del hallazgo actual, naranja). Sin imagen: no gasta memoria y lo dibuja el servidor de ventanas.
+final class VistaHallazgo: NSView {
+    /// Lo que deja ver de lo de debajo: la letra se lee, algo tintada (el lienzo de ahora multiplica: VistaHallazgo no)
+    static let opacidad: CGFloat = 0.4
+    var actual = false {
+        didSet { if actual != oldValue { needsDisplay = true } }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        needsDisplay = true
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ punto: NSPoint) -> NSView? { nil }
+
+    override func updateLayer() {
+        let color = actual ? LienzoLectura.colorHallazgoActual : LienzoLectura.colorHallazgo
+        layer?.backgroundColor = color.copy(alpha: VistaHallazgo.opacidad) ?? color
+    }
+}
+
+/// 0.38: qué hallazgo enseña una vista de hallazgo: su página y su número en ella
+struct ClaveHallazgo: Hashable {
+    let pagina: Int
+    let indice: Int
+}
+
+/// 0.38: qué trozo de qué página enseña una vista de trozo (a la escala de la página en píxeles: `ancho`)
+struct ClaveVistaTrozo: Hashable {
+    let pagina: Int
+    let ancho: Int
+    let x: Int
+    let y: Int
+}
+
 final class LienzoCapas: LienzoLectura {
     private var vistas: [Int: VistaPagina] = [:]
+    private var vistasTrozos: [ClaveVistaTrozo: VistaPagina] = [:]     // 0.38
+    private var vistasHallazgos: [ClaveHallazgo: VistaHallazgo] = [:]  // 0.38
     private var reserva: [VistaPagina] = []
+    private var reservaHallazgos: [VistaHallazgo] = []
     private var enBlanco = Set<Int>()
     private var pendiente = false
     /// Cuántas vistas de página vacías se guardan para volver a usarlas
     static let reservaMaxima = 24
+    /// 0.38: y cuántas de hallazgo
+    static let reservaHallazgosMaxima = 64
+
+    /// 0.38: dónde va un trozo en el lienzo: `sitioPagina`, el sitio de la página entera a la escala de los trozos (`ancho`
+    /// píxeles de ancho); `r`, el trozo en píxeles de esa página entera, desde su esquina de arriba a la izquierda (el lienzo
+    /// está volteado). Como en el lienzo de ahora. Sin estado, para probarlo.
+    static func sitioTrozo(_ sitioPagina: CGRect, ancho: Int, _ r: CGRect) -> CGRect {
+        let porPixel = sitioPagina.width / CGFloat(max(1, ancho))
+        return CGRect(x: sitioPagina.minX + r.minX * porPixel, y: sitioPagina.minY + r.minY * porPixel,
+                      width: r.width * porPixel, height: r.height * porPixel)
+    }
+
+    /// 0.38: dónde va un hallazgo en el lienzo: `r`, en puntos desde la esquina de arriba a la izquierda de la página de
+    /// marco `marco` (sin encajar, como en el lienzo de ahora). Sin estado, para probarlo.
+    static func sitioHallazgo(_ marco: CGRect, _ r: CGRect) -> CGRect {
+        return CGRect(x: marco.minX + r.minX, y: marco.minY + r.minY, width: r.width, height: r.height)
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -121,6 +194,8 @@ final class LienzoCapas: LienzoLectura {
         let paginas = disposicion.paginas(en: LienzoCapas.zona(visible: visible))
         let quedan = Set(paginas)
         for (p, v) in vistas where !quedan.contains(p) { soltar(p, v) }
+        var trozosQueridos = Set<ClaveVistaTrozo>()        // 0.38
+        var hallazgosQueridos = Set<ClaveHallazgo>()
         let pantalla = window?.backingScaleFactor ?? 2
         let escala = (enclosingScrollView?.magnification ?? 1) * pantalla
         for p in paginas {
@@ -133,6 +208,7 @@ final class LienzoCapas: LienzoLectura {
             }
             let img = imagenDe(p)
             let tam = img.map { CGSize(width: $0.width, height: $0.height) }
+            let trozos = trozosDe(p)                        // 0.38
             // I12: la página empieza en un píxel entero y, con la imagen de esta escala, mide lo que la imagen
             let (sitio, exacta) = Encaje.sitio(disposicion.marco(p), escala: escala, imagen: tam)
             if v.frame != sitio { v.frame = sitio }
@@ -146,18 +222,84 @@ final class LienzoCapas: LienzoLectura {
                                           desvioAntes: 0, desvioPagina: 0, desvioLienzo: 0, ancho: i.width, alto: i.height,
                                           encogida: encogida, usados: 0))
                 }
-            } else if sitio.intersects(visible), !enBlanco.contains(p) {
+            } else if sitio.intersects(visible), !enBlanco.contains(p), trozos == nil {
                 // cada vez que una página se ve en blanco (no en cada puesta al día mientras sigue así)
                 enBlanco.insert(p)
                 alPintarEnBlanco()
             }
+            // 0.38: los trozos, encima de su página, solo si caen píxel a píxel con la escala de ahora (durante un pellizco
+            // no: se ve la página entera estirada), como en el lienzo de ahora
+            if let tz = trozos {
+                let (sitioTrozos, exactos) = Encaje.sitio(disposicion.marco(p), escala: escala,
+                                                          imagen: CGSize(width: tz.ancho, height: tz.alto))
+                if exactos {
+                    for (imagenTrozo, r) in tz.trozos {
+                        let k = ClaveVistaTrozo(pagina: p, ancho: tz.ancho, x: Int(r.minX), y: Int(r.minY))
+                        trozosQueridos.insert(k)
+                        let t: VistaPagina
+                        if let ya = vistasTrozos[k] {
+                            t = ya
+                        } else {
+                            t = tomarTrozo(encimaDe: v)
+                            vistasTrozos[k] = t
+                        }
+                        let u = LienzoCapas.sitioTrozo(sitioTrozos, ancho: tz.ancho, r)
+                        if t.frame != u { t.frame = u }
+                        t.imagen = imagenTrozo
+                    }
+                }
+            }
+            // 0.38: lo hallado, encima de todo (las vistas nuevas de trozo van justo encima de su página: debajo de estas)
+            let hallados = hallazgosDe(p)
+            if !hallados.isEmpty {
+                let m = disposicion.marco(p)
+                for (i, (r, esActual)) in hallados.enumerated() {
+                    let k = ClaveHallazgo(pagina: p, indice: i)
+                    hallazgosQueridos.insert(k)
+                    let h: VistaHallazgo
+                    if let ya = vistasHallazgos[k] {
+                        h = ya
+                    } else {
+                        h = reservaHallazgos.popLast() ?? VistaHallazgo(frame: .zero)
+                        addSubview(h)
+                        vistasHallazgos[k] = h
+                    }
+                    let u = LienzoCapas.sitioHallazgo(m, r)
+                    if h.frame != u { h.frame = u }
+                    h.actual = esActual
+                }
+            }
         }
+        for (k, t) in vistasTrozos where !trozosQueridos.contains(k) { soltarTrozo(k, t) }
+        for (k, h) in vistasHallazgos where !hallazgosQueridos.contains(k) { soltarHallazgo(k, h) }
     }
 
     private func tomar() -> VistaPagina {
         let v = reserva.popLast() ?? VistaPagina(frame: .zero)
+        v.esTrozo = false
         addSubview(v)
         return v
+    }
+
+    /// 0.38: una vista para un trozo, justo encima de la de su página (debajo de lo hallado)
+    private func tomarTrozo(encimaDe pagina: VistaPagina) -> VistaPagina {
+        let t = reserva.popLast() ?? VistaPagina(frame: .zero)
+        t.esTrozo = true
+        addSubview(t, positioned: .above, relativeTo: pagina)
+        return t
+    }
+
+    private func soltarTrozo(_ k: ClaveVistaTrozo, _ t: VistaPagina) {
+        t.vaciar()
+        t.removeFromSuperview()
+        vistasTrozos[k] = nil
+        if reserva.count < LienzoCapas.reservaMaxima { reserva.append(t) }
+    }
+
+    private func soltarHallazgo(_ k: ClaveHallazgo, _ h: VistaHallazgo) {
+        h.removeFromSuperview()
+        vistasHallazgos[k] = nil
+        if reservaHallazgos.count < LienzoCapas.reservaHallazgosMaxima { reservaHallazgos.append(h) }
     }
 
     private func soltar(_ p: Int, _ v: VistaPagina) {
@@ -170,11 +312,14 @@ final class LienzoCapas: LienzoLectura {
 
     private func quitarTodas() {
         for (p, v) in vistas { soltar(p, v) }
+        for (k, t) in vistasTrozos { soltarTrozo(k, t) }       // 0.38
+        for (k, h) in vistasHallazgos { soltarHallazgo(k, h) }
         enBlanco.removeAll()
     }
 
-    /// Para la prueba fija y el registro: cuántas vistas de página hay ahora y cuántas con imagen
-    var cuentaVistas: (vistas: Int, conImagen: Int) {
-        return (vistas.count, vistas.values.filter { $0.imagen != nil }.count)
+    /// Para la prueba fija y el registro: cuántas vistas de página hay ahora y cuántas con imagen; desde la 0.38, también las
+    /// de trozo y las de lo hallado
+    var cuentaVistas: (vistas: Int, conImagen: Int, trozos: Int, hallazgos: Int) {
+        return (vistas.count, vistas.values.filter { $0.imagen != nil }.count, vistasTrozos.count, vistasHallazgos.count)
     }
 }

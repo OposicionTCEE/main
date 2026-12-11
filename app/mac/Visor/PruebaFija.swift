@@ -125,6 +125,14 @@ struct MedidaFase: Codable, Equatable {
     var pequenas = 0
     var buenas = 0
     var trozos = 0
+    /// 0.38: las vueltas de más de un fotograma y dónde se fue su tiempo (ms): atender (de ello, lo nuestro), pintar el
+    /// lienzo, Core Animation y lo demás (antes y después de Core Animation)
+    var lentas = 0
+    var lentasAtender: Double = 0
+    var lentasNuestro: Double = 0
+    var lentasDibujo: Double = 0
+    var lentasCA: Double = 0
+    var lentasOtras: Double = 0
 
     init(nombre: String) {
         self.nombre = nombre
@@ -142,6 +150,12 @@ struct MedidaFase: Codable, Equatable {
         pequenas += r.pequenas
         buenas += r.buenas
         trozos += r.trozos
+        lentas += r.lentas                  // 0.38
+        lentasAtender += r.lentasAtender
+        lentasNuestro += r.lentasNuestro
+        lentasDibujo += r.lentasDibujo
+        lentasCA += r.lentasCA
+        lentasOtras += r.lentasOtras
     }
 
     /// Una muestra de la memoria (cada 0,2 s)
@@ -188,6 +202,7 @@ struct ResultadoPrueba: Codable, Equatable {
     var huellaMax: Double { fases.map { $0.huellaMax }.max() ?? 0 }
     var retenidoMax: Double { fases.map { $0.retenidoMax }.max() ?? 0 }
     var atascos: Int { fases.reduce(0) { $0 + $1.atascos } }
+    var lentas: Int { fases.reduce(0) { $0 + $1.lentas } }     // 0.38
     var enBlanco: Int { fases.reduce(0) { $0 + $1.enBlanco } }
     var alejar: MedidaFase { fases.first { $0.nombre == "alejar" } ?? MedidaFase(nombre: "alejar") }
 
@@ -206,6 +221,10 @@ struct ResultadoPrueba: Codable, Equatable {
             s += "; rachas \(f.rachas): atascos \(f.atascos) (parado " + Medidas.ms(f.parado) + ", peor " + Medidas.ms(f.peorAtasco)
             s += "), vueltas largas \(f.vueltasLargas) (peor " + Medidas.ms(f.peorVuelta) + "), en blanco \(f.enBlanco)"
             s += "; llegaron pequeñas \(f.pequenas), buenas \(f.buenas), trozos \(f.trozos)"
+            s += "; vueltas de más de un fotograma \(f.lentas) (atender " + Medidas.ms(f.lentasAtender)
+            s += ", nuestro " + Medidas.ms(f.lentasNuestro) + ", pintar el lienzo " + Medidas.ms(f.lentasDibujo)
+            s += ", Core Animation " + Medidas.ms(f.lentasCA)
+            s += ", lo demás " + Medidas.ms(f.lentasOtras) + ")"
             l.append(s)
         }
         var r = "prueba fija \(version) (lienzo \(lienzo)): " + (valida ? "válida" : "no válida (\(motivo))")
@@ -214,7 +233,7 @@ struct ResultadoPrueba: Codable, Equatable {
         r += ", huella máx +" + ResultadoPrueba.mb(huellaMax) + " (al empezar " + ResultadoPrueba.mb(baseHuella) + ")"
         r += ", retenido máx " + ResultadoPrueba.mb(retenidoMax)
         r += "; alejar: vueltas largas \(alejar.vueltasLargas), peor " + Medidas.ms(alejar.peorVuelta)
-        r += "; atascos \(atascos), en blanco \(enBlanco)"
+        r += "; atascos \(atascos), vueltas de más de un fotograma \(lentas), en blanco \(enBlanco)"
         r += "; al acabar, quieto: huella " + ResultadoPrueba.mb(quietoHuella) + " MB, en uso " + ResultadoPrueba.mb(quietoEnUso)
         r += "; cerrado: huella " + ResultadoPrueba.mb(cerradoHuella) + " MB, en uso " + ResultadoPrueba.mb(cerradoEnUso)
         r += "; pantalla ×" + String(format: "%.0f", pantalla) + (nombrePantalla.isEmpty ? "" : " (\(nombrePantalla))")
@@ -558,7 +577,7 @@ final class PruebaFija: NSObject {
         resultado.quietoEnUso = PruebaFija.enUso()
         if let capas = lectura.vista.lienzo as? LienzoCapas {      // 0.37: que el lienzo por capas tenía sus vistas
             let c = capas.cuentaVistas
-            anotar("prueba fija: al acabar, vistas de página \(c.vistas), con imagen \(c.conImagen)")
+            anotar("prueba fija: al acabar, vistas de página \(c.vistas), con imagen \(c.conImagen), de trozo \(c.trozos)")
         }
         _ = lectura.cerrar(doc)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
