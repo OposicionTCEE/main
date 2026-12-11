@@ -12,7 +12,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   palabras partidas unidas sin guion; 0.43, cabeceras, números de página y pies fuera al copiar entre páginas (opción C),
   notas al pie al final y el ajuste para copiarlo todo; 0.44, doble y triple clic, ⇧ + clic y desplazar al arrastrar fuera
   del borde; 0.45, enlaces. Puerta 3: pruebas de selección al 100 % y su visto bueno con sus facturas.
-- **0.40, seleccionar arrastrando** (11/12/2026; por instalar):
+- **0.40, seleccionar arrastrando** (11/12/2026; aprobada a las 15:45, «vamos»; instalada a las 22:21, 1528 de 1528, el
+  corpus 4822 de 4822 y la selección en el corpus 28 de 28; probada a mano de 22:26 a 22:29: «Selecciona perfectamente»;
+  la prueba fija, de 22:23:15 a 22:26:22, válida: §9, «Resultado de la 0.40»):
   - La regla v0 (§7) pasa a la app: `Visor/Seleccion.swift` (`LetraDePagina`, `SeleccionTexto`, `Seleccion`,
     `LetrasRecientes`), copia de `scripts/visor/seleccion_regla.py`, que es la que usa ya `seleccion.py`. La letra de cada
     punto se calcula en el hilo principal (`Seleccion.letraEn`, una copia de `CPDF_TextPage::GetIndexAtPos` en `Float`; la
@@ -45,14 +47,21 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Pruebas: `Pruebas/PruebasSeleccion.swift` (orden y tramos; la letra de los 80 puntos de `CasosMotor.swift` y la regla v0
     con 7 puntos de su página 1; lo que se pinta con 3 tramos de esa página, lo mismo que `seleccion_regla.py`, y 13 casos
     hechos a mano; R6; con PDFium, una rejilla de unos 15 000 puntos del PDF de prueba frente a
-    `FPDFText_GetCharIndexAtPos`): T = 1528 (1192 sin PDFium) [Probable: contado a mano]. Corpus, solo informa: los puntos
+    `FPDFText_GetCharIndexAtPos`): T = 1528 (1192 sin PDFium), lo que dio el Mac. Corpus, solo informa: los puntos
     de cada muestra también con la copia y los 28 casos de `seleccion.json` con la regla de la app
     (`probarSeleccionCorpus`). Nube: `seleccion.py` 28/28; sintaxis; instalador simulado 11/11; `ver_mesa.js`, «Todo bien».
   - Casos nuevos en `seleccion.json` (11/12/2026): `kof-tabla6-fila` (6 trozos, uno por celda), `kof-tabla6-errores` (5),
     `kof-tabla6-cabecera` (9: «Interpersonal», «Informational» y «Cultural» casi se tocan), `kof-prosa-justificada` (4: tres
     renglones y el final de la palabra partida) y `jie-prosa-estirada` (1); y `trozos` en 6 de los de antes.
-  - Por comprobar en el Mac: que compile; las pruebas; arrastrar en un párrafo, en una fila de la factura, de una página a
-    otra y hacia atrás; que se vea bien el color; un clic lo quita; ⌘C lo dice; la línea `lectura seleccionar`.
+  - Probada a mano (22:26–22:29; 18 líneas `lectura seleccionar`, en De Grauwe, también de la página 1 a la 2, y en la
+    factura de Leroy, la misma que `factura-leroy` del corpus). Dos cosas del usuario (22:29):
+    - Al llegar al borde arrastrando, la página tiene que desplazarse, «y cada vez más rápido» (estaba en la 0.44;
+      propuesto adelantarlo a la 0.42, solo).
+    - Columnas, «en algunas partes funciona bien la columna, en otras no» (tres capturas): el bloque de la dirección
+      (letras 341–476, 6 recuadros) salía solo porque el PDF guarda cada bloque entero; de «N°» al «1» de la primera fila
+      de la tabla (890–1087) cogió la cabecera entera, 22 recuadros: es la regla de columnas de la 0.41 (decisión 6), y el
+      caso, `leroy-columna-n`, para sus pruebas. De «Número NIF:» a la columna de la derecha (552–810, la llegada a 22 pt
+      del «5» de «25») cogió los dos lados por renglones: lo que manda la decisión 6 al cruzar el hueco.
 - **Lienzo por capas antes de F3 (camino B)** (decidido por el usuario el 11/12/2026 a las 11:05: «recomiendas entonces
   construirlo nosotros. Me parece razonable, lo apruebo»; pide el trabajo bien separado de lo hecho, para arreglar fallos
   deprisa, explicado y probado por Claude en lo posible). Por qué: lo que queda (la memoria máxima bajando deprisa y las
@@ -1277,7 +1286,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1528 desde la 0.40 [Probable: contado a mano]: 134 más en `PruebasSeleccion.swift` (orden, tramos y página cercana
+- T = 1528 desde la 0.40 (contado a mano y confirmado al instalar): 134 más en `PruebasSeleccion.swift` (orden, tramos y página cercana
   16; la letra de un punto 92: los 80 de `CasosMotor.swift`, la regla v0 con 7 y 5 más; lo que se pinta 16; R6 8; con
   PDFium, 2: la rejilla de puntos frente al motor y que se compararon más de 1000). Sin PDFium, T = 1192.
 - T = 1394 desde la 0.39: 1 más en `probarLienzoCapas` (`MesaLectura.lienzoPorCapas`: sin valor, `capas` o vacío, por
@@ -1804,6 +1813,26 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la 0.40** (11/12/2026; instalada a las 22:21, 1528 de 1528; la prueba fija con los dos lienzos seguidos, en
+la Retina, ×2, válidas las dos: el de antes de 22:23:15 a 22:24:47 y el por capas de 22:24:50 a 22:26:22). Sin nada
+seleccionado, la 0.40 no añade trabajo al desplazar (`ponerSeleccion(en:)` sale en vacío y `movido` no entra), pero:
+
+| | De antes 0.39 → 0.40 | Por capas 0.39 → 0.40 |
+| --- | --- | --- |
+| Procesador de la app | 24,1 → 28,4 s | 25,0 → 31,2 s |
+| Procesador del Mac | 58,6 → 110,4 s | 62,5 → 82,8 s |
+| En uso / huella / retenido máx | 502 / 918 / 180 → 509 / 916 / 165 MB | 412 / 610 / 15 → 410 / 638 / 45 MB |
+| Alejar: vueltas largas, peor | 7, 227 → 10, 329 ms | 0 → 0 |
+| Atascos | 9 → 13 | 79 → 316 |
+| Vueltas de más de un fotograma (tiempo al atender, bajar + subir) | 8 → 12 | 288 → 322 (4913 → 6955 ms) |
+| Páginas en blanco | 9 → 21 | 2 → 0 |
+
+- [Seguro] La memoria, igual. [Probable] El resto no es de la 0.40: el procesador de la app sube lo mismo en los dos
+  lienzos (+18 y +25 %, y +27 y +30 % al bajar), y en el de antes la 0.40 no cambia nada al desplazar; cada vuelta lenta
+  tarda más, pero hay casi las mismas. Cuadra con un Mac más lento ese rato (más calor tras compilar, o con la batería:
+  el MacBook Air no tiene ventilador) y con otra cosa en marcha (quieto, 8,3 s de procesador del Mac frente a 1,0). Se
+  mira en la prueba fija de la 0.41; si los atascos siguen cerca de 300, se busca la causa.
 
 **Resultado de la 0.39** (11/12/2026; instalada a las 14:46, 1394 de 1394; la prueba fija con los dos lienzos seguidos, en
 la Retina, ×2, válidas las dos: el de antes de 14:46:26 a 14:47:58 y el por capas de 14:48:01 a 14:49:33; el Mac, más
@@ -2793,6 +2822,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 11/12/2026 | 0.40 (probada) | Mac, 22:21–22:29: 1528 de 1528; corpus 4822 de 4822 y selección 28 de 28; a mano, «Selecciona perfectamente»; pedidos: desplazar al llegar al borde, cada vez más rápido, y las columnas de la tabla (0.41). Prueba fija: §9, «Resultado de la 0.40» | — |
 | 11/12/2026 | 0.40 | Seleccionar arrastrando (F3): `Visor/Seleccion.swift` (regla v0, `letraEn` como `GetIndexAtPos`, lo pintado partido en los huecos con 1 y 3 veces el alto, `LetrasRecientes`: R6); el ratón en `LienzoLectura` (`alRaton`) y lo seleccionado en los dos lienzos (`seleccionDe`, `seleccionCambiada`; `VistaSeleccion` en el de capas); `MesaLectura` (pulsar, arrastrar, soltar, recuadros de la zona, letras pedidas al motor, la línea `lectura seleccionar`, `letras` en la línea `memoria`); puente: `mesaCopiar` lo dice con algo seleccionado y `mesaSeleccion` lo quita; Ajustes › Mesa, el texto del motor. `seleccion_regla.py` y `seleccion.py` con ella; 5 casos nuevos en `seleccion.json` y `trozos`. Pruebas: T = 1528 [Probable] | Nube: copia de `GetIndexAtPos` en Python frente a PDFium, 45 900 puntos, 0 distintos; `seleccion.py` 28/28; sintaxis (tree-sitter); instalador simulado 11/11; `ver_mesa.js`, «Todo bien» |
 | 11/12/2026 | 0.39 | El lienzo por capas, el de siempre: `MesaLectura.lienzoPorCapas` (en `mesaReiniciar`, sin `lienzo`, por capas); `mesa.js`, `tcee.mesaLienzo` sin guardar vale `capas`; Ajustes › Mesa › Lienzo, «Por capas» y «El de antes (de reserva)»; las líneas `motor de la Mesa` y `lectura lienzo`. Pruebas: T = 1394 | Nube: sintaxis (tree-sitter); instalador simulado 11/11; `ver_mesa.js`, «Todo bien» |
 | 11/12/2026 | 0.38 | Lienzo por capas: los trozos (`VistaPagina.esTrozo`, `ClaveVistaTrozo`, `sitioTrozo`, `soltarTrozo`) y lo hallado (`VistaHallazgo`, transparente, sin filtros de Core Image; `ClaveHallazgo`, `sitioHallazgo`); `cuentaVistas` con trozos y hallazgos. Medida: `VigiaVueltas` con las vueltas de más de un fotograma (`fotograma`, `lentas`, `partesLentas`, `resumenLentas`), en la línea de la racha, en `ResumenRacha`, en `MedidaFase`/`ResultadoPrueba` y en `prueba_fija.py`. Ajustes › Mesa: fuera «aún sin trozos ni resaltado». Pruebas: T = 1393 | Nube: sintaxis (tree-sitter); instalador simulado 11/11; `ver_mesa.js` |

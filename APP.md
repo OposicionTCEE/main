@@ -1681,7 +1681,6 @@ después.
   donde hay un hueco grande (en una tabla, cada celda aparte; en un párrafo, cada renglón entero). Un clic sin arrastrar lo
   quita. Aún no se copia (llega en la 0.42): ⌘C con algo seleccionado lo dice. Si el arrastre llega al borde, aún no
   desplaza (0.44).
-  **Por comprobar (0.40)**: (1) la tarea dice «Pruebas del visor: 1528 de 1528 aciertan (…)» (o muy cerca: la cuenta se
-  hizo a mano) y, más abajo, «Selección en el corpus … 28 de 28»; (2) en un PDF con el visor de prueba: arrastrar por un
-  párrafo, por una fila de una factura o de una tabla, hacia atrás y de una página a la siguiente; (3) un clic sin arrastrar
-  lo quita; (4) ⌘C con algo seleccionado dice que aún no se copia. Decir a Claude «hecho» y, si algo se ve raro, qué.
+  Probada (11/12/2026, 22:21–22:29; 1528 de 1528 y la selección en el corpus, 28 de 28): «Selecciona perfectamente».
+  Pedidos: al llegar al borde arrastrando, que la página se desplace y cada vez más rápido; y en la tabla de la factura,
+  arrastrar hacia abajo por la columna «N°» cogió toda la cabecera (la regla de columnas, en la 0.41).
