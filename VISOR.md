@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (11/12/2026)
 
-- **0.34, encoger con el suavizado bajo** (11/12/2026; por instalar). Aprobada por el usuario a las 09:42 («si»), tras el
+- **0.34, encoger con el suavizado bajo** (11/12/2026; instalada en el Mac a las 09:50, 1381 de 1381 y el corpus 3190 de
+  3190, y probada de 09:52 a 09:53: §9, «Resultado de la 0.34»; el usuario: «Todo bien, mejor que antes»). Aprobada por el usuario a las 09:42 («si»), tras el
   resultado de la 0.33 (§9): las enganchadas al alejar con pellizco eran el Mac encogiendo imágenes enormes con el suavizado
   más fino. Un cambio: `LienzoLectura.suavizado` elige ninguno si la página cae píxel a píxel (I12), el bajo si hay que
   encogerla (más píxeles que su sitio: solo durante un zoom y hasta que llega la exacta) y el alto si hay que agrandarla.
@@ -1419,6 +1420,35 @@ Qué se espera [Probable] y qué decide cada caso, para la 0.34:
   pequeño y aun así hay muchas fuera, las retiene otro: se mira quién.
 Qué mirar en la prueba (un minuto, De Grauwe en el visor de prueba): bajar muy deprisa hasta la página 160 y volver arriba;
 ampliar al máximo y alejar hasta ver la página entera, tres veces; alejar hasta ver muchas páginas.
+
+**Resultado de la 0.34** (11/12/2026; instalada a las 09:50, 1381 de 1381, el corpus 3190 de 3190; prueba de 09:52 a 09:53,
+De Grauwe abierto a zoom 1,14 y, tras ⌘+, 1,43). El usuario (09:53): «Todo bien, mejor que antes».
+
+| Racha | Atascos | Vueltas largas | Lo de más |
+| --- | --- | --- | --- |
+| 1→257 en 15,1 s (zoom 1,43) | 0 (peor 14,1 ms) | 0 | 1 en blanco; pequeñas 256 del disco, buenas 180 |
+| 257→86 en 6,8 s | 0 | 0 | 0 en blanco; fuera del cupo 6 (93 MB) |
+| 86→2 en 7,0 s | 0 | 0 | 0 en blanco |
+| Pellizco hasta 0,10 (1,6 s) | 2 (57,4 ms parado, peor 28,8) | 0 | buenas 53 |
+| Pellizco hasta 8 | 0 | 0 | trozos 24 |
+| De 8 a 1,72 y 0,37 (1,2 s) | 9 (705,8 parado, peor 166,7) | 3: 236,4 (6 dibujos, 71,1 Mpx), 58,4 (2, 23,7) y 473,1 ms (22, 260,8) | todas las estiradas, de 2895×4096 y con el suavizado bajo |
+| Pellizco hasta 0,10 | 1 (30,4) | 0 | buenas 56 |
+| Pellizcos hasta 0,85 (10,7 s) | 5 (135,4 parado, peor 30,9) | 1: 107,3 ms (6 dibujos de 2895×4096, 71,1 Mpx) | trozos 89 |
+
+- [Seguro] Al alejar desde zooms normales, mucho mejor: hasta 0,10 sin vueltas largas y como mucho 29–30 ms (0.33: 93 y
+  332 ms). Desde el zoom máximo, no: las vueltas largas siguen cuando hay en pantalla imágenes de 4096 px (las de zoom 8),
+  ahora todas con el suavizado bajo: 1,5–3,3 ms por megapíxel dibujado (0.33, con el alto: 4–16).
+- [Seguro] Cada dibujo de una página cuenta su imagen entera: en una vuelta se dibujaron 22 páginas de 2895×4096 (260,8
+  Mpx). [Probable] AppKit pinta el lienzo por partes y en cada parte se dibuja la imagen entera recortada por la parte, y
+  CoreGraphics procesa la imagen entera en cada dibujo encogido (el tiempo sube con los dibujos, no con lo que se ve; los
+  dibujos exactos, al desplazar, no cuestan). Lo siguiente para esto: dibujar solo el trozo de la imagen que cae en lo que se
+  pinta (`CGImage.cropping`), sin cambiar lo que se ve.
+- [Seguro] Memoria a zoom 1,43, bajando deprisa: huella hasta 926 MB (reciclado de las 09:52:19: 926 → 830) y un aviso de
+  macOS a las 09:52:22 (huella antes 604): R4 soltó 44 imágenes y quedaron 14 fuera del cupo (218 MB) que retenía la vista
+  (en uso 250 = páginas 234 + malloc 16). Otro aviso, a las 09:47:14, con la 0.33 quieta en 185 MB (instalando: el Mac iba
+  justo). [Probable] Lo mismo que en la 0.32 (zoom 1,40): las imágenes que la vista retiene van fuera del cupo y se suman a
+  él. Lo siguiente para esto: que el cupo cuente lo que la vista retiene (si hay F MB fuera, el cupo guarda como mucho 256 − F).
+- Páginas en blanco: 1 en 257 páginas bajando y 0 subiendo, a 17 páginas/s.
 
 **Resultado de la 0.33** (11/12/2026; instalada a las 09:28, 1380 de 1380, el corpus 3190 de 3190; el usuario empezó a
 las 09:30, De Grauwe en el visor de prueba, abierto a zoom 1,09). Al abrir: `borrada la carpeta vieja pequenas-400-negras
