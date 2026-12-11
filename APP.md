@@ -1674,3 +1674,5 @@ después.
   **Por comprobar (0.39)**: (1) la tarea dice «Pruebas del visor: 1394 de 1394 aciertan (…)»; (2) la prueba fija sale dos
   veces seguidas y se cierra sola; (3) en Ajustes › Mesa › Lienzo, «Por capas» elegido y la nota «con el lienzo por
   capas». Decir a Claude «hecho» y, si algo se ve raro, qué.
+  Probada (11/12/2026, 14:46–14:49; 1394 de 1394): la Mesa abre con el lienzo por capas sin elegirlo; en la prueba fija,
+  610 MB de huella como mucho (918 el de antes) y ningún parón al alejar.

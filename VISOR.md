@@ -22,7 +22,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 - **0.39, el lienzo por capas es el de siempre** (11/12/2026; paso 4 del camino B, aprobado por el usuario a las 14:23:
   «Sí. Vamos con ello»; antes, a las 14:16, sobre la 0.38: «Por mi no hay problema»; gana en memoria, en lo retenido, en
   los parones al alejar y en páginas en blanco, y pierde un 6 % de procesador y en fotogramas tardíos, que el usuario no
-  nota: §9, «Resultado de la 0.38»).
+  nota: §9, «Resultado de la 0.38»; instalada a las 14:46, 1394 de 1394; la Mesa abrió con el lienzo por capas sin
+  elegirlo; la prueba fija, de 14:46:26 a 14:49:33, válida: §9, «Resultado de la 0.39». Con ella acaba el camino B).
   - Sin `lienzo` en `mesaReiniciar` (o con cualquier valor que no sea `ahora`), el puente pone el lienzo por capas
     (`MesaLectura.lienzoPorCapas`); el de antes, solo con `lienzo: "ahora"` (§6). En la página, `tcee.mesaLienzo` sin
     guardar vale `capas`.
@@ -1661,6 +1662,27 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la 0.39** (11/12/2026; instalada a las 14:46, 1394 de 1394; la prueba fija con los dos lienzos seguidos, en
+la Retina, ×2, válidas las dos: el de antes de 14:46:26 a 14:47:58 y el por capas de 14:48:01 a 14:49:33; el Mac, más
+tranquilo que en la 0.38: 59 y 63 s de procesador del Mac, frente a 171 y 197).
+
+| | De antes | Por capas | Meta |
+| --- | --- | --- | --- |
+| Procesador de la app | 24,1 s | 25,0 s | menos que el de antes: no (+4 %) |
+| En uso máx | 502 MB | 412 MB | ≤ 400: no, por poco |
+| Huella máx | 918 MB | 610 MB | — |
+| Retenido máx | 180 MB | 15 MB | ≈ 0: casi |
+| Alejar: vueltas largas, peor | 7, 227 ms | 0 | ninguna > 50 ms: sí |
+| Atascos | 9 | 79 | — (no se notan: §9, «Resultado de la 0.38») |
+| Vueltas de más de un fotograma | 8 | 288 | — |
+| Páginas en blanco | 9 | 2 | sin empeorar: sí |
+| Al acabar, quieto: huella / en uso | 269 / 250 MB | 301 / 233 MB | — |
+
+- [Seguro] Lo mismo que en la 0.38, con la menor huella hasta ahora (610 MB). [Probable] Con el Mac más tranquilo, los
+  atascos bajan (111 → 79) y las vueltas de más de un fotograma casi no (308 → 288): estas van con cada página que llega;
+  aquellos dependen de la carga del Mac, como se vio en la 0.38.
+- El camino B queda cerrado: el lienzo por capas es el de siempre. Siguiente, F3 (selección y copia).
 
 **Resultado de la 0.38** (11/12/2026; instalada a las 13:52, 1393 de 1393; la prueba fija con los dos lienzos seguidos, en
 la Retina del MacBook Air, ×2, válidas las dos: el de ahora de 13:53:06 a 13:54:38 y el por capas de 13:54:41 a 13:56:12; el
