@@ -6,10 +6,15 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (11/12/2026)
 
-- **0.32, libros en disco, la primera búsqueda rápida y las letras más negras** (11/12/2026; por instalar). Las tres a la
+- **0.32, libros en disco, la primera búsqueda rápida y las letras más negras** (11/12/2026; instalada en el Mac a las
+  00:57, 1374 de 1374 y el corpus 3190 de 3190, y probada de 00:58 a 01:02: §9, «Resultado de la 0.32»). Las tres a la
   vez, como pidió el usuario (00:38: «Aplica las tres modificaciones a la vez. Diseña la prueba para que sea rápida y
   podamos ver sus resultados fácilmente, manteniendo perfectamente el trackrecord de lo que sucede con los parámetros que
   nos importan»).
+  - Resultado [Seguro]: la primera búsqueda, en 0,5 s (antes 1,4); con las pequeñas en disco, casi ninguna página en
+    blanco; la preparación, 22,1 s la primera vez (7,5 s de motor) y 0,5–1,7 s al volver. El usuario descarta las letras
+    más negras (01:02, §2) y nota las enganchadas al alejar con pellizco desde zoom alto (no son nuevas). Bajando deprisa
+    con las pequeñas del disco, en uso hasta 583 MB: falla la meta de la puerta 2 (≤ 500 en todo momento).
   - Libros en disco (`Visor/LibrosEnDisco.swift`): al ponerse en pantalla, cada libro tiene huella (SHA-256 del fichero,
     en `LibrosEnDisco.colaEscribir`) y carpeta en `~/.tcee/visor/libros/<huella>/`, con sus pequeñas en JPEG (calidad
     0,8; una carpeta por forma de dibujar: `pequenas-400` y `pequenas-400-negras`) y su texto plegado (`texto-v1.json`).
@@ -560,7 +565,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     antemano en los ratos libres y guardarlas en disco: medido en la nube el 11/12 con De Grauwe, las 257 en 4,6 s de motor
     (17,9 ms cada una), 116 MB sin comprimir y 6,8 MB en JPEG de calidad 80, 26 KB por página; [Probable] unos 500 MB para
     las 19.600 páginas de la biblioteca contadas el 7/12, con un tope; el usuario lo preguntó a las 00:18); (2) atascos al alejar el zoom desde 8 (53–76 ms de media cada uno; el usuario
-    no los nota) y el de 272 ms al acabar la primera búsqueda (0.29): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
+    no los notaba; tras la 0.32, sí: «Noto que hay enganchadas en los pellizcos hacia afuera», 01:02) y el de 272 ms al acabar la primera búsqueda (0.29): primero medir qué parte del hilo principal los da. Ninguno detecta la velocidad (el usuario rechazó un
     detector de parada, 15:47).
   - Páginas sin texto: **no se reconocen en el visor** (usuario, 11/12/2026, 00:17, ante la propuesta de hacerlo con
     Vision antes de F3: «nosotros planteamos incorporar al visor una herramienta avanzada de OCR, como dijimos; por lo que
@@ -588,6 +593,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Accesibilidad con VoiceOver: ninguna | Usuario: «Esto, si es para nosotros, no lo necesitamos. Lo puedes descartar si es una prestación para el usuario». El visor propio no expone su texto a la accesibilidad de macOS (PDFKit sí lo hacía): VoiceOver, «Leer en voz alta» y las herramientas que leen la pantalla por accesibilidad no verán el texto; para revisar, capturas |
 | 9/12/2026 | Reglas de memoria R1–R8 (§9, «Memoria») | Medido en la nube: PDFium retiene por documento hasta `FPDF_CloseDocument` (249 MB con `libro-degrauwe`) y reabrir cuesta 0–2 ms; otros visores en la pestaña «Memoria del visor» del Plan. Aprobadas por el usuario: B2, B4, C1, E y F (11:34–12:06); A2 y D (12:32, «Vale. Vamos a probarlo»). R2 recicla entre dos trabajos y no «en un momento quieto», como decía la propuesta: en un desplazamiento largo no lo habría (se le explicó) |
 | 9/12/2026 | Nitidez (0.19.1): encajar en píxeles enteros sin dejar el aumento de NSScrollView (I12) | La 0.19 se vio algo más borrosa que Apple en una pantalla sin Retina. Encajar es un cambio pequeño y la línea `nitidez` dirá si basta; si la escala al pintar no es la de las imágenes, o sigue borrosa con todo encajado, zoom por disposición (el lienzo en puntos de la pantalla, sin aumento). Aprobado por el usuario («Si», 14:07) |
+| 11/12/2026 | Fuera las letras más negras: como las dibuja PDFium | Usuario (01:02), tras probar la 0.32 y cambiar tres veces el interruptor: «Olvidamos las letras más negras. Dejamos como las dibuja Chromium y ya está». Se quitan del todo (propuesto como 0.33): `Grises`, el ajuste Mesa › Letras y la carpeta `pequenas-400-negras` de cada libro, que borraría la propia app al abrirlo |
 | 11/12/2026 | La 0.32 con los tres cambios a la vez (búsqueda, letras y libros en disco), con una prueba corta | Usuario (00:38): «Aplica las tres modificaciones a la vez. Diseña la prueba para que sea rápida y podamos ver sus resultados fácilmente, manteniendo perfectamente el trackrecord de lo que sucede con los parámetros que nos importan». Las letras más negras, por defecto (lo notó: «las letras las noté más nítidas en Apple»), con el interruptor para comparar; la prueba, en APP.md §21, «Por comprobar (0.32)» |
 | 11/12/2026 | Puerta 2 pasada; lo siguiente, 0.32 (búsqueda), 0.33 (letras) y 0.34 (versiones pequeñas y texto en disco), y después F3 | Usuario (22:49, tras la sesión): «tampoco veo un problema en estas cuestiones, teniendo en cuenta lo que hemos ganado»; (00:16) de las páginas en blanco, «No pasa nada entonces»; (00:33) «creo que estamos alineados». Sus reglas para la 0.34 (00:33): empezar a preparar las versiones pequeñas «incluso al abrir el PDF […] siempre y cuando no entorpezca la experiencia y se pueda siempre hacer sin "molestar"»; en disco, «mantener únicamente las últimas dos o tres leídas (puestas en pantalla)»; y el texto, con la misma norma. Las letras: «sería como elevar el contraste» (γ: sube el contraste de los grises intermedios; blanco y negro no cambian) |
 | 11/12/2026 | El OCR, herramienta de la Mesa con tres alcances; guardarlo aparte, a estudiar con la Mesa completa | Usuario (00:33): «NO quiero que se puedan hacer únicamente por lotes […] debe aparecer como una herramienta más que ofrece la mesa y debe ofrecer la posibilidad de hacerlo por lotes (entre los PDFs abiertos actualmente en la mesa), en el PDF que está en pantalla cuando se llama el gadget, o incluso sobre un conjunto de páginas, únicamente, del PDF que está en pantalla»; y (00:38) «No dije todos, dije una selección»: por lotes, entre los PDF abiertos que se elijan; y del texto aparte, sin tocar el PDF: «mantén en memoria que existe esta opción […] y cuando tengamos TODA la mesa completa podemos (y debemos) abordarla». Plan (Tab 1), fase 7, al día |
@@ -1352,6 +1358,54 @@ huella al minuto de Apple no se mide de nuevo (no tiene línea periódica): se c
 y 1128 MB 1 s tras cerrar todo en la 0.15). Al final, el usuario vuelve al visor de prueba y dice las dos horas y, de cada
 visor, páginas en blanco, tirones al alejar o al buscar y cómo ve las letras (la diferencia del motor: dejarla, oscurecer
 los grises intermedios o, si no basta, el plan B de D11).
+
+**Resultado de la 0.32** (11/12/2026; instalada en el Mac a las 00:57, 1374 de 1374 y el corpus 3190 de 3190; probada
+de 00:58 a 01:02 con De Grauwe, la primera vez sin nada en disco; el usuario pasó del visor de Apple al de prueba a las
+00:58:13 y cambió tres veces el interruptor de las letras, doc=4–6). El usuario (01:02): «1. Noto que hay enganchadas en
+los pellizcos hacia afuera. 2. Olvidamos las letras más negras. Dejamos como las dibuja Chromium y ya está. 3. No parece
+haber páginas en blanco -> Eso bien 4. La búsqueda funciona rápido -> Bien.»
+
+| Medida | Antes (0.31 y puerta 2) | 0.32 |
+| --- | --- | --- |
+| Primera búsqueda de la sesión | 1360 ms («inflation»; el texto, leído de PDFium) | 494 ms («infla», 364 hallazgos; con el texto preparado solo se cargan en PDFium las 71 páginas con hallazgos); la segunda, 267 ms («inflation») |
+| Huella del fichero (SHA-256 de 68,6 MB) | — | 214,9 ms la primera vez; 64–107 ms las siguientes |
+| Preparar el libro, la primera vez | — | 257 páginas en 22,1 s (motor 7,5 s: 29 ms por página, texto y pequeña; 4 pausas); 11,3 MB en disco |
+| Volver a abrirlo | — | texto y 257 pequeñas del disco; preparación en 0,5–1,7 s (10,2 s abierto mientras se bajaba deprisa), motor 0 s |
+| Páginas en blanco bajando y subiendo | 0,85 y 0,65 por página (puerta 2, a 8 y 22 páginas/s); 0,77 (0.31, a 32 páginas/s) | Con las pequeñas en disco: 1→161 en 9,7 s (16,5 páginas/s) y 161→1 en 23,9 s, 1 cada una (la de antes de la primera imagen al abrir); 1→24 y 25→1, 0. Recién preparado y con el cupo vaciado por el aviso de macOS de las 00:59:22: 6 en 18,1 s (465 pequeñas del disco) |
+| Atascos bajando y subiendo | 0 (peor 15,8 ms) | 1 (23,2 ms) y 1 (17,2 ms); en las demás, 0 |
+| Atascos con pellizco | Alejando hasta zooms muy pequeños (0,10–0,57): 5–13 por racha, 349–889 ms parado, peor 146–355; hacia 3,9 y 0,47, 0 | Alejando desde zoom alto hasta 1,3–1,6: 1 (294,4 ms), 16 (3831,5 ms parado en 8,7 s, peor 358,8), 22 (3336,4 ms en 14,1 s, peor 332,5) y 2 (272,3 ms, peor 209,6). Acercando (hasta 3,3–8, cinco rachas) y alejando poco (4,69 → 2,10; 1,31 → 1,01): 0 |
+| En uso, como mucho | 335 MB (puerta 2; meta ≤ 500 en todo momento) | **583 MB** (01:00:06, bajando deprisa del disco: malloc 57 + páginas 526, con el cupo en 250) |
+| Huella, como mucho | 534 MB (0.31) | 704 MB (01:00:20, justo antes del segundo aviso de macOS) |
+| Avisos de memoria de macOS | ninguno | 2: 00:59:22 (huella 321 MB) y 01:00:20 (704 MB); R4 soltó 49 y 43 imágenes |
+| Huella quieto con el libro abierto | 311–319 MB (puerta 2); 352 al minuto (0.31) | 243 MB (01:02:06, a los 26 s de parar) |
+| Huella 1 s después de cerrar | 57–60 MB | 59 y 66 MB |
+| Disco | — | 11,3 MB por libro; 21,0 MB con las dos formas de dibujar las letras |
+
+- [Seguro] La búsqueda y las páginas en blanco, como se buscaba: la primera búsqueda, de 1360 a 494 ms (y 267 la
+  segunda); con las pequeñas en disco, una página en blanco por bajada larga (la del primer pintado al abrir), frente a
+  0,65–0,85 por página en la puerta 2.
+- [Seguro] La preparación no estorbó lo medido: se paró 4 veces, y los atascos salieron en los pellizcos hacia afuera
+  igual mientras preparaba (00:58:21–00:58:29) que después (00:59:00–00:59:14). Sus 29 ms de motor por página cuadran
+  con la nube (25–45).
+- [Seguro] Las enganchadas al alejar no son nuevas (puerta 2, arriba) y no vienen de la memoria: las de las
+  00:58:21–00:58:29 fueron con la huella por debajo de 260 MB. Salen al alejar desde zoom alto hasta 1,3–1,6; acercando
+  o alejando poco, ninguna. [Probable] Van con las buenas que llegan mientras tanto (3, 20, 82 y 6 en las cuatro rachas
+  con atascos; 1–4 en las demás): por encima de zoom 2,43 la buena es la de `ladoMaximo` (4096 px, 47,4 MB en A4), con
+  la misma clave, y no se pide otra; por debajo, cada 0,15 s (`pausaPellizco`) llega una nueva, y cada una (y la de
+  4096 px mientras sigue) se pinta encogida y no exacta, con `interpolationQuality = .high`. [Suposición] Lo que cuesta
+  no está en `LienzoLectura.draw` (pintar el lienzo: peor 0,2 ms en esas rachas), sino en lo que AppKit y Core Animation
+  hacen después en el hilo principal con lo pintado (rasterizarlo y mandarlo a la pantalla), lo mismo que hace que la
+  vista retenga las imágenes (§9, «Las imágenes vivas»). Sin medir.
+- [Seguro] Memoria: falla la meta de la puerta 2 «en uso ≤ 500 en todo momento»: 583 MB a las 01:00:06, con unos 290 MB
+  de páginas vivas fuera del cupo (526 de páginas con el cupo en 250: unas 18 buenas de 15,7 MB). R4 atendió los dos
+  avisos, pero lo retenido fuera del cupo no se suelta (tras el de las 01:00:20, huella 521 y páginas 391). [Probable]
+  Con las pequeñas del disco el motor solo dibuja buenas y llegan casi el doble por segundo (129 en 9,7 s, 13 por
+  segundo; 0.31: 50 en 7,0 s, 7 por segundo), y la vista retiene las que ha pintado. [Suposición] El Mac iba justo de
+  memoria por otras apps: el primer aviso llegó con 321 MB. Quieto y al cerrar, bien (243 y 59–66 MB).
+- Propuesto al usuario (01:1x): 0.33, quitar las letras más negras y medir, sin cambiar nada a la vista, las vueltas
+  largas del hilo principal (cuánto se va en atender eventos y avisos, cuánto en pintar y mandar a la pantalla, lo
+  nuestro de cada parte y qué imágenes se pintaron estiradas) y cuánto lienzo tiene AppKit preparado fuera de lo
+  visible; el arreglo de las dos cosas, en la 0.34, con lo medido.
 
 **Resultado de la sesión de la puerta 2** (10/12/2026, con la 0.31; el usuario reinstaló a las 22:40, sin necesidad:
 1366/1366 y la medida del paso 2c, 72 / 22 / 5 MB). Visor propio de 22:42 a 22:45 (el usuario: «Empecé a las 22:43»;
