@@ -22,7 +22,13 @@ Formato de un caso (seleccion.json: {"casos": [...]}):
   - espera: el texto que debe quedar seleccionado; se compara con los blancos (espacios, saltos de línea) juntados en
     un solo espacio, salvo con "exacto": true.
   - estado "conocido": un fallo ya sabido que una fase posterior tiene que arreglar; sale aparte y no hace fallar.
+  - trozos (desde la 0.40, opcional): cuántos recuadros se pintan de lo seleccionado, sumando todas las páginas
+    (seleccion_regla.cajas: partido en los huecos grandes).
 Sale con 1 si algún caso falla (sin contar los conocidos) y con 2 si falta algo (un PDF, una palabra).
+
+Desde la 0.40, la letra de cada punto y lo que se pinta salen de seleccion_regla.py, la copia en Python de lo que hace la
+app (app/mac/Visor/Seleccion.swift), sin preguntar a PDFium: la letra de un punto es la misma que da
+FPDFText_GetCharIndexAtPos (comprobado), y el texto, el mismo que FPDFText_GetText.
 """
 import argparse
 import ctypes
@@ -36,11 +42,15 @@ from importlib import metadata
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-# Regla de selección vigente. v0 = lo que hace PDFium por sí solo: la letra que hay bajo el punto con una tolerancia
-# creciente y, si no hay ninguna (un margen, un hueco), la letra más cercana; del primer punto al segundo en el orden
-# de lectura de PDFium. La regla definitiva se fija en la fase F3 con estos casos (VISOR.md §7).
-REGLA = 'v0'
-TOLERANCIAS = (5.0, 10.0, 20.0)   # puntos
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # seleccion_regla.py, de esta misma carpeta
+import seleccion_regla  # noqa: E402
+
+# Regla de selección vigente. v0 = la letra que hay bajo el punto con una tolerancia creciente (como PDFium) y, si no hay
+# ninguna (un margen, un hueco), la letra más cercana; del primer punto al segundo en el orden de lectura de PDFium.
+# Desde la 0.40, pintada partida en los huecos grandes (seleccion_regla.cajas). F3 cambia la regla en la 0.41 (columnas,
+# VISOR.md §7).
+REGLA = 'v0 (0.40: pintada partida en los huecos)'
+TOLERANCIAS = seleccion_regla.TOLERANCIAS
 
 
 class Pagina:
@@ -53,6 +63,19 @@ class Pagina:
         self.n = self.tp.count_chars()
         self.letras = [chr(pdfium_c.FPDFText_GetUnicode(self.tp.raw, i)) for i in range(self.n)]
         self.cajas = [self.tp.get_charbox(i) for i in range(self.n)]
+        # 0.40: las letras como LetraPDF (seleccion_regla), con las cajas en (x, y, ancho, alto)
+        raw = self.tp.raw
+        self.letras_regla = []
+        for i in range(self.n):
+            iz, ab, de, ar = self.cajas[i]
+            r = pdfium_c.FS_RECTF()
+            hol = (0.0, 0.0, 0.0, 0.0)
+            if pdfium_c.FPDFText_GetLooseCharBox(raw, i, ctypes.byref(r)):
+                hol = _entre(r.left, r.bottom, r.right, r.top)
+            self.letras_regla.append(dict(
+                codigo=pdfium_c.FPDFText_GetUnicode(raw, i), caja=_entre(iz, ab, de, ar), holgada=hol,
+                generada=pdfium_c.FPDFText_IsGenerated(raw, i) == 1, guion=pdfium_c.FPDFText_IsHyphen(raw, i) == 1,
+                angulo=pdfium_c.FPDFText_GetCharAngle(raw, i)))
 
     def palabras(self):
         """Tramos de letras sin blancos, en el orden de PDFium: (primer índice, último índice, texto). Una palabra partida
@@ -68,21 +91,16 @@ class Pagina:
         return res
 
     def indice(self, x, y):
-        """La letra que toca un punto, según la regla, y cómo se ha encontrado."""
-        for t in TOLERANCIAS:
-            i = self.tp.get_index(x, y, t, t)
-            if i is not None and i >= 0:
-                return i, 'debajo' if t == TOLERANCIAS[0] else f'a menos de {t:g} pt'
-        mejor = None
-        for i, (iz, ab, de, ar) in enumerate(self.cajas):
-            if self.letras[i].isspace():
-                continue
-            d = math.hypot(max(iz - x, 0, x - de), max(ab - y, 0, y - ar))
-            if mejor is None or d < mejor[0]:
-                mejor = (d, i)
-        if mejor is None:
+        """La letra que toca un punto, según la regla, y cómo se ha encontrado (seleccion_regla.letra, como la app)."""
+        r = seleccion_regla.letra(self.letras_regla, x, y)
+        if r is None:
             return -1, 'página sin texto'
-        return mejor[1], f'la más cercana, a {mejor[0]:.0f} pt'
+        return r
+
+
+def _entre(x0, y0, x1, y1):
+    """El recuadro (x, y, ancho, alto) con dos esquinas opuestas, como GeometriaPagina.entre."""
+    return (min(x0, x1), min(y0, y1), abs(x0 - x1), abs(y0 - y1))
 
 
 def centro(caja):
@@ -181,9 +199,9 @@ def dibujar(doc, caso, p0, p1, tramos, carpeta):
         for kk, lo, n in tramos:
             if kk != k:
                 continue
-            for j in range(pag.tp.count_rects(lo, n)):
-                iz, ab, de, ar = pag.tp.get_rect(j)
-                (x0, y0), (x1, y1) = a_imagen(iz, ar), a_imagen(de, ab)
+            # 0.40: lo que pinta la app (seleccion_regla.cajas), no los recuadros de PDFium (FPDFText_GetRect)
+            for x, y, an, al in seleccion_regla.cajas(pag.letras_regla, lo, lo + n - 1):
+                (x0, y0), (x1, y1) = a_imagen(x, y + al), a_imagen(x + an, y)
                 lapiz.rectangle([min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)], fill=(40, 110, 255, 70))
         for kk, p, color in ((k0, p0, (0, 160, 0, 255)), (k1, p1, (220, 0, 0, 255))):
             if kk == k:
@@ -268,7 +286,11 @@ def main():
             p0, p1 = punto(doc.pagina(k0), desde), punto(doc.pagina(k1), hasta)
             texto, tramos, como = seleccionar(doc, k0, p0, k1, p1)
             igual = (texto == c['espera']) if c.get('exacto') else (junta(texto) == junta(c['espera']))
-            r.update(acierta=igual, sale=texto, espera=c['espera'], como=como)
+            # 0.40: cuántos recuadros se pintan, si el caso lo dice
+            trozos = sum(len(seleccion_regla.cajas(doc.pagina(k).letras_regla, lo, lo + n - 1)) for k, lo, n in tramos)
+            if 'trozos' in c and trozos != c['trozos']:
+                igual = False
+            r.update(acierta=igual, sale=texto, espera=c['espera'], como=como, trozos=trozos)
             if a.ver:
                 dibujar(doc, c, p0, p1, tramos, a.ver)
         except Falta as e:
@@ -292,6 +314,9 @@ def main():
                 linea += f"  FALTA: {r['falta']}"
             elif not r['acierta']:
                 linea += f"\n      espera: {junta(r['espera'])[:220]}\n      sale:   {junta(r['sale'])[:220]}\n      puntos: {r['como'][0]} → {r['como'][1]}"
+                linea += f"\n      trozos pintados: {r['trozos']}"
+            else:
+                linea += f"  ({r['trozos']} trozos pintados)"
             print(linea)
         print(f'Resultado: {aciertos} aciertos, {len(fallos)} fallos, {len(conocidos)} fallos conocidos')
     if any(r.get('falta') for r in resultados) or malos:

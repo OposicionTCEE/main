@@ -1571,7 +1571,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página); para seleccionar o marcar, el de Apple.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página) y, desde la 0.40, selecciona texto arrastrando, aún sin copiar; para copiar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
       fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
         segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),

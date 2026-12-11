@@ -9,7 +9,9 @@
 // la 0.16 la primera línea dice también si el motor se probó con PDFium o si el programa se fabricó sin él. Desde la 0.17,
 // después de los fallos, la comparación con el corpus del usuario (PruebasCorpus.swift), que solo informa: no cambia el
 // código de salida. Desde la 0.30, con `--apartada <pdf> <ajuste>` no prueba nada: solo mide la memoria apartada
-// (MedidaApartada.swift, de prueba), que el instalador pide después de las pruebas.
+// (MedidaApartada.swift, de prueba), que el instalador pide después de las pruebas. Desde la 0.40, la selección
+// (PruebasSeleccion.swift) y, tras la comparación con el corpus, los casos de selección del usuario (seleccion.json), que
+// también solo informan.
 
 import Foundation
 
@@ -41,11 +43,13 @@ struct PruebasVisor {
         probarPDFium(&r)
         probarMotor(&r)
         probarLectura(&r)
+        probarSeleccion(&r)     // 0.40
         let motor = MotorPDFium.disponible ? "motor probado con PDFium" : "sin PDFium: el motor no se prueba"
         print("Pruebas del visor: \(r.aciertos) de \(r.total) aciertan (casos de \(origenCasosCoordenadas); \(motor))")
         for f in r.fallos.prefix(30) { print("  ✘ \(f)") }
         if r.fallos.count > 30 { print("  … y \(r.fallos.count - 30) fallos más") }
         for linea in probarCorpus() { print(linea) }
+        for linea in probarSeleccionCorpus() { print(linea) }      // 0.40
         exit(r.fallos.isEmpty ? 0 : 1)
     }
 }

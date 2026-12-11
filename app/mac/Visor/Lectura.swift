@@ -13,6 +13,8 @@
 // por partes y CoreGraphics procesaba la imagen entera en cada una (VISOR.md §9, «Resultado de la 0.34»).
 // Desde la 0.37, el lienzo por capas (LienzoCapas.swift) es una subclase de LienzoLectura (que deja de ser `final`); la vista
 // lo usa si se lo piden (`porCapas`, al renovar el lienzo) y le avisa al desplazar o hacer zoom. Nada más cambia aquí.
+// Desde la 0.40 (F3), el ratón: el lienzo cuenta a MesaLectura cuándo se pulsa, se arrastra y se suelta (`alRaton`), y pinta
+// lo seleccionado que le da (`seleccionDe`), encima de la página, multiplicando, como lo hallado.
 
 import AppKit
 
@@ -77,6 +79,13 @@ struct MedidaNitidez {
     var usados = 0
 }
 
+/// 0.40: lo que cuenta el lienzo del ratón (el botón izquierdo)
+enum GestoRaton {
+    case pulsar
+    case arrastrar
+    case soltar
+}
+
 /// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
 /// el papel y la mejor imagen que haya (la de la escala buena, píxel a píxel; mientras llega, otra estirada); sin ninguna, la
 /// página en blanco.
@@ -98,9 +107,38 @@ class LienzoLectura: NSView {
     var hallazgosDe: (Int) -> [(CGRect, Bool)] = { _ in [] }
     static let colorHallazgo = CGColor(srgbRed: 1, green: 0.87, blue: 0.3, alpha: 1)
     static let colorHallazgoActual = CGColor(srgbRed: 1, green: 0.62, blue: 0.2, alpha: 1)
+    /// 0.40: lo seleccionado en una página, cada recuadro en la página vista (puntos desde su esquina de arriba a la
+    /// izquierda), como lo hallado
+    var seleccionDe: (Int) -> [CGRect] = { _ in [] }
+    /// 0.40: el ratón sobre el lienzo: pulsar, arrastrar y soltar el botón izquierdo, con el punto en puntos del lienzo
+    var alRaton: (GestoRaton, CGPoint, NSEvent) -> Void = { _, _, _ in }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
+
+    // 0.40: el ratón, a MesaLectura (el teclado sigue en la página web: el lienzo no se lo queda)
+    override func mouseDown(with evento: NSEvent) {
+        alRaton(.pulsar, convert(evento.locationInWindow, from: nil), evento)
+    }
+
+    override func mouseDragged(with evento: NSEvent) {
+        alRaton(.arrastrar, convert(evento.locationInWindow, from: nil), evento)
+    }
+
+    override func mouseUp(with evento: NSEvent) {
+        alRaton(.soltar, convert(evento.locationInWindow, from: nil), evento)
+    }
+
+    /// 0.40: lo seleccionado cambió en esas páginas: se repintan (el lienzo por capas, en cambio, pone al día sus vistas)
+    func seleccionCambiada(_ paginas: Set<Int>) {
+        for p in paginas { setNeedsDisplay(disposicion.marco(p).insetBy(dx: -3, dy: -3)) }
+    }
+
+    /// 0.40: el color de lo seleccionado en este lienzo, que multiplica: el de selección del Mac, opaco
+    static func colorSeleccion() -> CGColor {
+        return NSColor.selectedTextBackgroundColor.usingColorSpace(.sRGB)?.cgColor
+            ?? CGColor(srgbRed: 0.7, green: 0.84, blue: 1, alpha: 1)
+    }
 
     /// 0.34: el suavizado con el que se pinta la imagen de una página. Ninguno si cae píxel a píxel (I12). Si hay que
     /// encogerla (tiene más píxeles que su sitio: solo durante un zoom y hasta que llega la exacta), el bajo, que cuesta lo
@@ -242,6 +280,17 @@ class LienzoLectura: NSView {
                 }
                 ctx.restoreGState()
             }
+            // 0.40: lo seleccionado, encima, también multiplicando (la letra sigue negra)
+            let seleccionados = seleccionDe(p)
+            if !seleccionados.isEmpty {
+                ctx.saveGState()
+                ctx.setBlendMode(.multiply)
+                ctx.setFillColor(LienzoLectura.colorSeleccion())
+                for r in seleccionados {
+                    ctx.fill(CGRect(x: m.minX + r.minX, y: m.minY + r.minY, width: r.width, height: r.height))
+                }
+                ctx.restoreGState()
+            }
         }
     }
 }
@@ -356,6 +405,8 @@ final class VistaLectura: NSView {
         nuevo.alPintarEnBlanco = lienzo.alPintarEnBlanco
         nuevo.trozosDe = lienzo.trozosDe
         nuevo.hallazgosDe = lienzo.hallazgosDe
+        nuevo.seleccionDe = lienzo.seleccionDe      // 0.40
+        nuevo.alRaton = lienzo.alRaton
         lienzo = nuevo
         desplazamiento.documentView = nuevo
     }

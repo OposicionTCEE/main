@@ -7,6 +7,10 @@
 //
 // Con fuentes sin incrustar, PDFium usa en la nube su sustituta y en el Mac quizá otra (VISOR.md §10): las cajas de esas
 // letras no se comparan, y las diferencias de esas páginas dicen cuántas letras tienen la fuente sin incrustar.
+//
+// Desde la 0.40, los puntos de cada muestra también con la copia de FPDFText_GetCharIndexAtPos de la selección
+// (Seleccion.letraEn, con las letras del Mac) y, aparte, los casos de selección del usuario (seleccion.json, los de
+// scripts/visor/seleccion.py) con la regla de la app: `probarSeleccionCorpus`, que también solo informa.
 
 import Foundation
 import CoreGraphics
@@ -214,11 +218,13 @@ func probarCorpus() -> [String] {
 
         for m in d.muestras {
             let n = "\(d.id) p\(m.pagina)" + (m.sin_incrustar > 0 ? " (\(m.sin_incrustar) letras con la fuente sin incrustar)" : "")
+            var letrasMuestra: [LetraPDF] = []      // 0.40: para la copia de la selección
             switch motor.esperando({ doc.texto(pagina: m.pagina) }) {
             case .failure(let fallo):
                 r.comprobar(false, "\(n): \(fallo)")
                 continue
             case .success(let texto):
+                letrasMuestra = texto.letras
                 let g = texto.geometria
                 r.comprobar(cerca(g.caja, recuadro(m.caja), 0.01) && g.giro == m.giro,
                             "\(n): caja \(g.caja) y giro \(g.giro), no \(m.caja) y \(m.giro)")
@@ -275,6 +281,12 @@ func probarCorpus() -> [String] {
                     }
                 }
             }
+            // 0.40: los mismos puntos con la copia de la selección, que no pregunta a PDFium
+            for p in m.puntos {
+                let i = Seleccion.letraEn(CGPoint(x: p.x, y: p.y), letras: letrasMuestra, tolerancia: CGFloat(p.t))
+                r.comprobar((i ?? -1) == p.letra,
+                            "\(n): con la copia de la selección, el punto (\(p.x), \(p.y)) ±\(p.t) toca la letra \(i ?? -1), no \(p.letra)")
+            }
         }
         motor.esperando { doc.cerrar() }
     }
@@ -288,5 +300,178 @@ func probarCorpus() -> [String] {
     var lineas = [cabecera]
     for f in r.fallos.prefix(15) { lineas.append("  ≠ \(f)") }
     if r.fallos.count > 15 { lineas.append("  … y \(r.fallos.count - 15) diferencias más") }
+    return lineas
+}
+
+// MARK: - Selección (0.40)
+
+/// El texto como lo compara seleccion.py (junta): sin la marca del guion de fin de renglón (U+FFFE, con el salto que la siga)
+/// ni la letra 0, y con los blancos juntos en un espacio
+func juntaSeleccion(_ s: String) -> String {
+    let t = s.replacingOccurrences(of: "\u{FFFE}\r\n", with: "").replacingOccurrences(of: "\u{FFFE}", with: "")
+        .replacingOccurrences(of: "\u{0}", with: "")
+    return t.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+}
+
+/// Las palabras de una página como seleccion.py (Pagina.palabras): tramos de letras sin blancos ni la letra 0, en el orden
+/// de PDFium, con su primera y su última letra; su texto, sin el guion de fin de renglón (la palabra partida va entera)
+private func palabrasCaso(_ letras: [LetraPDF]) -> [(a: Int, b: Int, texto: String)] {
+    var res: [(a: Int, b: Int, texto: String)] = []
+    var inicio: Int? = nil
+    for i in 0...letras.count {
+        var separa = true
+        if i < letras.count {
+            separa = letras[i].codigo == 0 || Seleccion.esBlanco(letras[i])
+        }
+        if separa {
+            if let a = inicio {
+                var v = String.UnicodeScalarView()
+                for j in a..<i where letras[j].codigo != 2 {
+                    if let e = letras[j].escalar { v.append(e) }
+                }
+                res.append((a: a, b: i - 1, texto: String(v)))
+                inicio = nil
+            }
+        } else if inicio == nil {
+            inicio = i
+        }
+    }
+    return res
+}
+
+private func centroCaja(_ c: CGRect) -> CGPoint {
+    return CGPoint(x: c.midX, y: c.midY)
+}
+
+/// El punto de un extremo de un caso de seleccion.json, como seleccion.py (punto): [x, y] o una palabra ({palabra, n (la
+/// enésima) o cerca [x, y] (la más cercana), borde: inicio, fin o centro}); nil si no está la palabra
+private func puntoCaso(_ ancla: Any?, _ t: TextoPagina) -> CGPoint? {
+    if let xy = ancla as? [Any], xy.count == 2, let x = (xy[0] as? NSNumber)?.doubleValue, let y = (xy[1] as? NSNumber)?.doubleValue {
+        return CGPoint(x: x, y: y)
+    }
+    guard let d = ancla as? [String: Any], let palabra = d["palabra"] as? String else { return nil }
+    let hallados = palabrasCaso(t.letras).filter { $0.texto == palabra }
+    guard !hallados.isEmpty else { return nil }
+    var elegida = hallados[0]
+    if let cerca = d["cerca"] as? [Any], cerca.count == 2,
+       let cx = (cerca[0] as? NSNumber)?.doubleValue, let cy = (cerca[1] as? NSNumber)?.doubleValue {
+        func distancia(_ h: (a: Int, b: Int, texto: String)) -> Double {
+            let c = centroCaja(t.letras[h.a].caja)
+            return hypot(Double(c.x) - cx, Double(c.y) - cy)
+        }
+        for h in hallados where distancia(h) < distancia(elegida) { elegida = h }
+    } else {
+        let n = (d["n"] as? NSNumber)?.intValue ?? 1
+        guard n >= 1, n <= hallados.count else { return nil }
+        elegida = hallados[n - 1]
+    }
+    switch d["borde"] as? String ?? "inicio" {
+    case "inicio":
+        return centroCaja(t.letras[elegida.a].caja)
+    case "fin":
+        return centroCaja(t.letras[elegida.b].caja)
+    default:
+        let cajas = t.letras[elegida.a...elegida.b].map { $0.caja }
+        let x0 = cajas.map { $0.minX }.min() ?? 0
+        let x1 = cajas.map { $0.maxX }.max() ?? 0
+        let y0 = cajas.map { $0.minY }.min() ?? 0
+        let y1 = cajas.map { $0.maxY }.max() ?? 0
+        return CGPoint(x: (x0 + x1) / 2, y: (y0 + y1) / 2)
+    }
+}
+
+/// 0.40: los casos de selección del usuario (~/.tcee/corpus/seleccion.json) con la regla de la app (Seleccion.swift) y las
+/// letras del motor del Mac: lo que queda seleccionado (comparado como seleccion.py) y, si el caso lo dice, cuántos recuadros
+/// se pintan. Solo informa; sin seleccion.json o sin PDFium, nada.
+func probarSeleccionCorpus() -> [String] {
+    let carpeta = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/corpus")
+    guard MotorPDFium.disponible,
+          let datosCasos = try? Data(contentsOf: carpeta.appendingPathComponent("seleccion.json")),
+          let datosCorpus = try? Data(contentsOf: carpeta.appendingPathComponent("corpus.json")) else { return [] }
+    guard let jc = (try? JSONSerialization.jsonObject(with: datosCasos)) as? [String: Any],
+          let casos = jc["casos"] as? [[String: Any]],
+          let jd = (try? JSONSerialization.jsonObject(with: datosCorpus)) as? [String: Any],
+          let documentos = jd["documentos"] as? [[String: Any]] else {
+        return ["Selección en el corpus: no se pueden leer seleccion.json o corpus.json"]
+    }
+    var ficheros: [String: String] = [:]
+    for d in documentos {
+        if let id = d["id"] as? String, let f = d["fichero"] as? String { ficheros[id] = f }
+    }
+    let t0 = Medidas.ahora()
+    let motor = MotorPDFium.compartido
+    var abiertos: [String: DocumentoPDFium] = [:]
+    var textos: [String: TextoPagina] = [:]
+    var aciertos = 0
+    var conocidos = 0
+    var mal: [String] = []
+    var faltan: [String] = []
+    for c in casos {
+        let id = c["id"] as? String ?? "?"
+        let conocido = (c["estado"] as? String) == "conocido"
+        guard let docId = c["doc"] as? String, let fichero = ficheros[docId] else {
+            faltan.append("\(id) (documento)")
+            continue
+        }
+        var abierto = abiertos[docId]
+        if abierto == nil, case .success(let d) = motor.esperando({ motor.abrir(carpeta.appendingPathComponent(fichero)) }) {
+            abierto = d
+            abiertos[docId] = d
+        }
+        guard let doc = abierto else {
+            faltan.append("\(id) (no se abre \(fichero))")
+            continue
+        }
+        func pagina(_ k: Int) -> TextoPagina? {
+            let clave = "\(docId):\(k)"
+            if let t = textos[clave] { return t }
+            guard case .success(let t) = motor.esperando({ doc.texto(pagina: k) }) else { return nil }
+            textos[clave] = t
+            return t
+        }
+        let pg = (c["pagina"] as? NSNumber)?.intValue ?? 1
+        func paginaDe(_ a: Any?) -> Int { ((a as? [String: Any])?["pagina"] as? NSNumber)?.intValue ?? pg }
+        let k0 = paginaDe(c["desde"])
+        let k1 = paginaDe(c["hasta"])
+        guard let ta = pagina(k0), let tb = pagina(k1), let p0 = puntoCaso(c["desde"], ta), let p1 = puntoCaso(c["hasta"], tb) else {
+            faltan.append("\(id) (página o palabra)")
+            continue
+        }
+        guard let a = Seleccion.letra(en: p0, letras: ta.letras), let b = Seleccion.letra(en: p1, letras: tb.letras) else {
+            if conocido { conocidos += 1 } else { mal.append("\(id): ninguna letra en los puntos") }
+            continue
+        }
+        let s = SeleccionTexto(ancla: LetraDePagina(pagina: k0, indice: a.indice), foco: LetraDePagina(pagina: k1, indice: b.indice))
+        var partes: [String] = []
+        var trozos = 0
+        for k in s.paginas {
+            guard let t = pagina(k), let tramo = s.tramo(pagina: k, cuantas: t.letras.count) else { continue }
+            partes.append(Seleccion.texto(t.letras, desde: tramo.lowerBound, hasta: tramo.upperBound))
+            trozos += Seleccion.cajas(t.letras, desde: tramo.lowerBound, hasta: tramo.upperBound).count
+        }
+        let sale = partes.joined(separator: "\n")
+        let espera = c["espera"] as? String ?? ""
+        let exacto = (c["exacto"] as? Bool) == true
+        var bien = exacto ? (sale == espera) : (juntaSeleccion(sale) == juntaSeleccion(espera))
+        let trozosEsperados = (c["trozos"] as? NSNumber)?.intValue
+        if let tz = trozosEsperados, tz != trozos { bien = false }
+        if bien {
+            aciertos += 1
+        } else if conocido {
+            conocidos += 1
+        } else {
+            var linea = "\(id): sale «\(String(juntaSeleccion(sale).prefix(120)))», espera «\(String(juntaSeleccion(espera).prefix(120)))»"
+            linea += "; \(trozos) recuadros" + (trozosEsperados.map { " (espera \($0))" } ?? "")
+            mal.append(linea)
+        }
+    }
+    for d in abiertos.values { motor.esperando { d.cerrar() } }
+    var cabecera = "Selección en el corpus (solo informa; regla de la 0.40): \(aciertos) de \(casos.count) casos aciertan"
+    if conocidos > 0 { cabecera += "; \(conocidos) fallos conocidos" }
+    if !faltan.isEmpty { cabecera += "; sin probar: " + faltan.joined(separator: ", ") }
+    cabecera += String(format: "; %.1f s", (Medidas.ahora() - t0) / 1000)
+    var lineas = [cabecera]
+    for m in mal.prefix(10) { lineas.append("  ✘ " + m) }
+    if mal.count > 10 { lineas.append("  … y \(mal.count - 10) más") }
     return lineas
 }

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.39, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.40, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1676,3 +1676,12 @@ después.
   capas». Decir a Claude «hecho» y, si algo se ve raro, qué.
   Probada (11/12/2026, 14:46–14:49; 1394 de 1394): la Mesa abre con el lienzo por capas sin elegirlo; en la prueba fija,
   610 MB de huella como mucho (918 el de antes) y ningún parón al alejar.
+  **0.40 (11/12/2026, de prueba; empieza F3)**: en el visor de prueba se selecciona texto arrastrando el ratón, también de
+  una página a otra si se ven las dos y hacia atrás; lo seleccionado se ve en el azul de las selecciones del Mac, partido
+  donde hay un hueco grande (en una tabla, cada celda aparte; en un párrafo, cada renglón entero). Un clic sin arrastrar lo
+  quita. Aún no se copia (llega en la 0.42): ⌘C con algo seleccionado lo dice. Si el arrastre llega al borde, aún no
+  desplaza (0.44).
+  **Por comprobar (0.40)**: (1) la tarea dice «Pruebas del visor: 1528 de 1528 aciertan (…)» (o muy cerca: la cuenta se
+  hizo a mano) y, más abajo, «Selección en el corpus … 28 de 28»; (2) en un PDF con el visor de prueba: arrastrar por un
+  párrafo, por una fila de una factura o de una tabla, hacia atrás y de una página a la siguiente; (3) un clic sin arrastrar
+  lo quita; (4) ⌘C con algo seleccionado dice que aún no se copia. Decir a Claude «hecho» y, si algo se ve raro, qué.

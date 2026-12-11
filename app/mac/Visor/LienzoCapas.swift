@@ -19,6 +19,8 @@
 // filtro de Core Image en una capa, AppKit dejaría de dibujar la ventana en el servidor de ventanas y la dibujaría dentro
 // de la app (documentación de NSView.layerUsesCoreImageFilters), justo lo que este lienzo quiere evitar. De prueba: se
 // elige en Ajustes › Mesa › Lienzo; el de ahora queda de reserva hasta F5. No depende de TCEE.swift (I2).
+// Desde la 0.40 (F3), lo seleccionado: una VistaSeleccion por recuadro (el color de acento del Mac, transparente, como lo
+// hallado), encima de todo; mientras se arrastra, MesaLectura avisa con `seleccionCambiada` y solo se ponen al día esas.
 
 import AppKit
 
@@ -100,6 +102,38 @@ final class VistaHallazgo: NSView {
     }
 }
 
+/// 0.40: un recuadro de lo seleccionado, encima de todo: el color de acento del Mac (el de las selecciones), transparente.
+/// Como VistaHallazgo, sin imagen ni filtros: lo dibuja el servidor de ventanas. Con el azul, el papel queda como el de una
+/// selección de Vista Previa y la letra, casi negra (un azul oscuro).
+final class VistaSeleccion: NSView {
+    static let opacidad: CGFloat = 0.3
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        needsDisplay = true
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ punto: NSPoint) -> NSView? { nil }
+
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(VistaSeleccion.opacidad).cgColor
+    }
+}
+
+/// 0.40: qué recuadro de lo seleccionado enseña una vista de selección: su página y su número en ella
+struct ClaveSeleccion: Hashable {
+    let pagina: Int
+    let indice: Int
+}
+
 /// 0.38: qué hallazgo enseña una vista de hallazgo: su página y su número en ella
 struct ClaveHallazgo: Hashable {
     let pagina: Int
@@ -118,14 +152,18 @@ final class LienzoCapas: LienzoLectura {
     private var vistas: [Int: VistaPagina] = [:]
     private var vistasTrozos: [ClaveVistaTrozo: VistaPagina] = [:]     // 0.38
     private var vistasHallazgos: [ClaveHallazgo: VistaHallazgo] = [:]  // 0.38
+    private var vistasSeleccion: [ClaveSeleccion: VistaSeleccion] = [:]    // 0.40
     private var reserva: [VistaPagina] = []
     private var reservaHallazgos: [VistaHallazgo] = []
+    private var reservaSeleccion: [VistaSeleccion] = []
     private var enBlanco = Set<Int>()
     private var pendiente = false
     /// Cuántas vistas de página vacías se guardan para volver a usarlas
     static let reservaMaxima = 24
     /// 0.38: y cuántas de hallazgo
     static let reservaHallazgosMaxima = 64
+    /// 0.40: y cuántas de selección (una página entera seleccionada son unos 50 renglones)
+    static let reservaSeleccionMaxima = 160
 
     /// 0.38: dónde va un trozo en el lienzo: `sitioPagina`, el sitio de la página entera a la escala de los trozos (`ancho`
     /// píxeles de ancho); `r`, el trozo en píxeles de esa página entera, desde su esquina de arriba a la izquierda (el lienzo
@@ -194,6 +232,7 @@ final class LienzoCapas: LienzoLectura {
         let paginas = disposicion.paginas(en: LienzoCapas.zona(visible: visible))
         let quedan = Set(paginas)
         for (p, v) in vistas where !quedan.contains(p) { soltar(p, v) }
+        defer { ponerSeleccion(en: paginas) }      // 0.40: lo seleccionado, encima de todo
         var trozosQueridos = Set<ClaveVistaTrozo>()        // 0.38
         var hallazgosQueridos = Set<ClaveHallazgo>()
         let pantalla = window?.backingScaleFactor ?? 2
@@ -274,6 +313,45 @@ final class LienzoCapas: LienzoLectura {
         for (k, h) in vistasHallazgos where !hallazgosQueridos.contains(k) { soltarHallazgo(k, h) }
     }
 
+    /// 0.40: lo seleccionado cambió (al arrastrar): solo las vistas de selección de las páginas de la zona, sin tocar las de
+    /// página
+    override func seleccionCambiada(_ paginas: Set<Int>) {
+        let visible = visibleRect
+        guard visible.width > 0, visible.height > 0, !disposicion.marcos.isEmpty else { return }
+        ponerSeleccion(en: disposicion.paginas(en: LienzoCapas.zona(visible: visible)))
+    }
+
+    /// 0.40: una vista por recuadro seleccionado de las páginas de la zona (`seleccionDe`), encima de todo; fuera las demás
+    private func ponerSeleccion(en paginas: [Int]) {
+        var queridas = Set<ClaveSeleccion>()
+        for p in paginas {
+            let recuadros = seleccionDe(p)
+            if recuadros.isEmpty { continue }
+            let m = disposicion.marco(p)
+            for (i, r) in recuadros.enumerated() {
+                let k = ClaveSeleccion(pagina: p, indice: i)
+                queridas.insert(k)
+                let v: VistaSeleccion
+                if let ya = vistasSeleccion[k] {
+                    v = ya
+                } else {
+                    v = reservaSeleccion.popLast() ?? VistaSeleccion(frame: .zero)
+                    addSubview(v)
+                    vistasSeleccion[k] = v
+                }
+                let u = LienzoCapas.sitioHallazgo(m, r)
+                if v.frame != u { v.frame = u }
+            }
+        }
+        for (k, v) in vistasSeleccion where !queridas.contains(k) { soltarSeleccion(k, v) }
+    }
+
+    private func soltarSeleccion(_ k: ClaveSeleccion, _ v: VistaSeleccion) {
+        v.removeFromSuperview()
+        vistasSeleccion[k] = nil
+        if reservaSeleccion.count < LienzoCapas.reservaSeleccionMaxima { reservaSeleccion.append(v) }
+    }
+
     private func tomar() -> VistaPagina {
         let v = reserva.popLast() ?? VistaPagina(frame: .zero)
         v.esTrozo = false
@@ -314,6 +392,7 @@ final class LienzoCapas: LienzoLectura {
         for (p, v) in vistas { soltar(p, v) }
         for (k, t) in vistasTrozos { soltarTrozo(k, t) }       // 0.38
         for (k, h) in vistasHallazgos { soltarHallazgo(k, h) }
+        for (k, v) in vistasSeleccion { soltarSeleccion(k, v) }      // 0.40
         enBlanco.removeAll()
     }
 

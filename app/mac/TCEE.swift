@@ -4121,7 +4121,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaZoom":
             contestar(id, pdfium ? lectura.zoom(cuerpo) : mesa.zoom(cuerpo))
         case "mesaCopiar":
-            contestar(id, pdfium ? ["ok": true, "n": 0] : mesa.copiar())
+            // 0.40: con el visor de prueba, copiar llega en la 0.42 (con algo seleccionado lo dice; sin nada, {n: 0})
+            contestar(id, pdfium ? lectura.copiar() : mesa.copiar())
         case "mesaReiniciar":
             // el motor para esta carga de la página (0.19): el de Apple o el de prueba con PDFium, si la app lo trae
             let pide = (cuerpo["motor"] as? String) == "pdfium"
@@ -4152,7 +4153,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaHerramienta":
             contestar(id, pdfium ? ["ok": true] : mesa.ponerHerramienta(cuerpo))
         case "mesaSeleccion":
-            contestar(id, pdfium ? ["ok": true] : mesa.quitarSeleccion())
+            contestar(id, pdfium ? lectura.quitarSeleccion() : mesa.quitarSeleccion())     // 0.40: también en el de prueba
         case "mesaRecortar":
             contestar(id, pdfium ? lectura.noDisponible("Recortar") : mesa.recortar(cuerpo))
         case "mesaPortapapeles":
