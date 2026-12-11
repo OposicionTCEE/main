@@ -6,8 +6,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (11/12/2026)
 
-- **0.35, el cupo cuenta lo que retiene la vista y las páginas encogidas se dibujan por trozos** (11/12/2026; por
-  instalar). Los dos cambios a la vez, como pidió el usuario (10:08: «Implementa los dos cambios»), tras el resultado de la
+- **0.35, el cupo cuenta lo que retiene la vista y las páginas encogidas se dibujan por trozos** (11/12/2026; instalada
+  a las 10:25, 1384 de 1384, y probada de 10:27 a 10:28: §9, «Resultado de la 0.35»; el usuario: «Parece funcionar
+  bien»; el registro: el recorte ayuda, el cupo ajustado a lo retenido no: vació el cupo y salieron páginas en blanco). Los dos cambios a la vez, como pidió el usuario (10:08: «Implementa los dos cambios»), tras el resultado de la
   0.34 (§9).
   - R1 con lo retenido: al llegar cada imagen (`llego`), si lo retenido fuera del cupo (`fueraDelCupo`: las imágenes del
     motor vivas que no están en él) más el cupo pasa del límite, el cupo se ajusta al límite menos lo retenido
@@ -1440,6 +1441,42 @@ Qué se espera [Probable] y qué decide cada caso, para la 0.34:
   pequeño y aun así hay muchas fuera, las retiene otro: se mira quién.
 Qué mirar en la prueba (un minuto, De Grauwe en el visor de prueba): bajar muy deprisa hasta la página 160 y volver arriba;
 ampliar al máximo y alejar hasta ver la página entera, tres veces; alejar hasta ver muchas páginas.
+
+**Resultado de la 0.35** (11/12/2026; instalada a las 10:25, 1384 de 1384, el corpus 3190 de 3190; prueba de 10:27 a 10:28,
+De Grauwe abierto a zoom 1,34 y, tras ⌘+, 1,67). El usuario (10:28): «Parece funcionar bien».
+
+| Racha | Atascos | Vueltas largas | Lo de más |
+| --- | --- | --- | --- |
+| Abrir (zoom 1,34) | 2 (306 ms parado, peor 273,2) | 1: 291,1 ms, todo en atender (nuestro 0,2; 2 pequeñas estiradas, 0,2 Mpx) | [Suposición] el primer pintado tras abrir la app |
+| 1→254 en 29,5 s (zoom 1,67) | 0 (peor 14,9 ms) | 0 | **747 en blanco**; pequeñas 2662 del disco, buenas 227; retenido como mucho 725 MB; sacadas del cupo por ello 2855; sin adelanto 407 veces |
+| 254→1 en 0,3 s | 0 | 0 | 0 en blanco |
+| Pellizcos hacia 0,22, 0,10 y 5,27 | 0–1 (22,1 ms) | 0 | retenido como mucho 1–35 MB |
+| De zoom alto a 1,01 (8,2 s) | 6 (266,7 parado, peor 90,2) | 3: 93,1 (1 dibujo de 2895×4096, usados tras recortar 4,4 Mpx), 109,9 (5,0 Mpx) y 71,9 ms (4 dibujos, 18,8 Mpx) | retenido 134 MB; sacadas 32 |
+| Pellizcos hacia 7,40, 0,10 y 7,62 | 0 | 0 | buenas 86 y trozos 80 en el de 0,10 |
+| De 7,62 a 1,02 (2,3 s) | 2 (169,9 parado, peor 106,5) | 1: 178,9 ms (4 dibujos, 47,4 Mpx; usados tras recortar 18,4) | — |
+
+Memoria (`memoria desglose`): 10:27:26, a media bajada: huella 740 MB, en uso 643 (malloc 110 + páginas 533) con el cupo
+en 22 MB (2 imágenes) y **24 imágenes del motor (512 MB) vivas fuera del cupo**; sacadas del cupo por lo retenido 1094
+desde la línea anterior (llegadas 1108). 10:27:56: retenido 0, cupo 209 MB (111 imágenes), en uso 310. 10:28:26: en uso
+343, cupo 253, retenido 0. Ningún aviso de macOS.
+
+- [Seguro] El cupo ajustado a lo retenido (R1 con lo retenido) sale mal: la vista llegó a retener 725 MB de páginas (unas
+  35 buenas de 21 MB a zoom 1,67) que el cupo no puede soltar; para dejarles sitio, el cupo se quedó casi vacío y echó
+  también las pequeñas que acababan de llegar del disco: 2662 lecturas del disco para 254 páginas (0.34: 256 para 257) y
+  747 páginas pintadas en blanco (0.34: 1). La huella no bajó de lo visto (740 MB, a media bajada). [Probable] Sin la regla
+  habrían sido unos 230 MB más (el cupo lleno), pero sin páginas en blanco.
+- [Seguro] Lo retenido no lo suelta nada nuestro y desaparece en cuanto la vista se repinta entera: a los 30 s ya no había
+  nada (10:27:56), y tras cada pellizco (que repinta el lienzo entero, `zoomAcabado`) se quedó en 1–35 MB; bajando sin
+  pellizco, sin repintado entero, llegó a 725. Lo mismo que se vio en la 0.22.1 («se sueltan todas en cuanto la vista se
+  redibuja entera»).
+- [Seguro] El recorte ayuda: al alejar desde el zoom alto, la peor vuelta pasa de 473,1 ms (0.34) a 178,9, y lo procesado
+  baja a un tercio o menos (47,4 → 18,4 Mpx). Siguen vueltas de 72–179 ms. [Probable] Hay un coste por dibujo que no baja
+  con el recorte: una sola página de 4096 px recortada a 4,4 Mpx tardó 93 ms.
+- Al abrir, una vuelta de 291 ms con casi nada que pintar (0.34: un atasco de 42 ms). [Suposición] Lo primero que se pinta
+  tras abrir la app; se mira en la siguiente prueba.
+- Propuesto al usuario (10:3x) como 0.36: quitar el ajuste del cupo a lo retenido (vuelve el cupo de 256 MB de la 0.34) y,
+  en su lugar, cuando la vista retenga más de 192 MB, repintar el lienzo entero (como mucho una vez por segundo) para que la
+  suelte; el recorte se queda.
 
 **Resultado de la 0.34** (11/12/2026; instalada a las 09:50, 1381 de 1381, el corpus 3190 de 3190; prueba de 09:52 a 09:53,
 De Grauwe abierto a zoom 1,14 y, tras ⌘+, 1,43). El usuario (09:53): «Todo bien, mejor que antes».
