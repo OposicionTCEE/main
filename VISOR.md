@@ -21,7 +21,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   segundos de procesador que el lienzo de ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar lo demás.
 - **0.37, el lienzo por capas, con páginas enteras, tras un interruptor** (11/12/2026; paso 2 del camino B, como se aprobó a
   las 11:05; la 0.36.2, probada a las 12:49, quitó el parón de 1,7 s pero no los de 0,1–0,2 s al pellizcar ni la memoria: §9,
-  «Resultado de la 0.36.2»).
+  «Resultado de la 0.36.2»; instalada a las 13:09, compiló a la primera, 1391 de 1391; la prueba fija con los dos lienzos, de
+  13:10:43 a 13:13:50, válida: §9, «Resultado de la 0.37»).
   - `Visor/LienzoCapas.swift` (fichero nuevo; el lienzo de ahora no cambia): `LienzoCapas`, subclase de `LienzoLectura`
     (que deja de ser `final`), y `VistaPagina`. Cada página que toca lo que se ve, y media pantalla más arriba y abajo
     (`LienzoCapas.zona`), es una vista de AppKit con la imagen de la página como contenido de su capa (`wantsUpdateLayer`,
@@ -1590,6 +1591,35 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la 0.37** (11/12/2026; instalada a las 13:09, compiló a la primera, 1391 de 1391 y el corpus 3190 de 3190;
+la prueba fija con los dos lienzos seguidos, en la Retina del MacBook Air, ×2, válidas las dos: el de ahora de 13:10:43 a
+13:12:15 y el por capas de 13:12:18 a 13:13:50; el usuario siguió trabajando y no vio nada raro).
+
+| | De ahora | Por capas | Meta |
+| --- | --- | --- | --- |
+| Procesador de la app | 22,9 s | 24,3 s | menos que el de ahora: no (+6 %) |
+| En uso máx | 520 MB | 396 MB | ≤ 400: sí, justo |
+| Huella máx | 893 MB | 647 MB | — |
+| Retenido máx | 180 MB | 45 MB (bajando 15, subiendo 0) | ≈ 0: casi |
+| Alejar: vueltas largas, peor | 6, 250 ms | 0 | ninguna > 50 ms: sí |
+| Atascos | 8 | 57 (bajar 26, subir 14, acercar 11, alejar 6) | sin empeorar: no |
+| Páginas en blanco | 10 | 2 | sin empeorar: sí |
+| Al acabar, quieto: huella / en uso | 314 / 249 MB | 304 / 233 MB | — |
+
+- [Seguro] El lienzo por capas gana en memoria (124 MB menos en uso y 246 MB menos de huella) y en lo retenido por la vista
+  (45 MB como mucho, frente a 180), y al alejar desde el zoom máximo no hay ninguna vuelta larga (el de ahora, 6, hasta 250
+  ms). Las vistas de página existen y tienen imagen (al acabar, `vistas de página 2, con imagen 2`).
+- [Seguro] Pero desplaza algo peor: bajando, 26 atascos (482,9 ms parados, el peor de 21,6 ms) y subiendo 14 (el peor, 18,0
+  ms), frente a ninguno con el de ahora: fotogramas que llegan un poco tarde, no parones. Lo nuestro es barato (`pintar el
+  lienzo`, que con capas es `actualizar`: p95 0,1 ms, peor 0,3 ms), así que el tiempo se va en AppKit o Core Animation.
+  [Probable] Al dar a una vista de página una imagen nueva, Core Animation la copia a su propia memoria (en `memoria
+  desglose`, «fuera de malloc» llegó a 120 MB bajando, que con el lienzo de ahora es 0) y lo hace en el hilo principal: una
+  imagen buena a ×2 son 15,7 MB. Por confirmar con una medida del tiempo de cada vuelta por fases (no solo las largas).
+- Al acercar con el pellizco, 3 vueltas de 51–55 ms a zoom 2,6–2,8 sin nada nuestro ni pintado. [Suposición] lo mismo.
+- El procesador de la app, parecido (+1,4 s en 80 s); el del Mac no sirve aquí (el usuario trabajaba en otras cosas).
+- Siguiente (0.38, ya aprobada en el plan): los trozos del zoom alto y lo hallado, en capas, y medir dónde se van esos
+  fotogramas tardíos para arreglarlos antes de poner el lienzo por capas por defecto (0.39).
 
 **Resultado de la 0.36.2** (11/12/2026; instalada a las 12:48, 1390 de 1390 y el corpus 3190 de 3190; la prueba, sola, de
 12:49:32 a 12:51:04 en la «Pantalla Retina integrada», ×2, la única, válida; el usuario siguió trabajando: procesador del
