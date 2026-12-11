@@ -106,6 +106,9 @@
 // fuera la medida del lienzo preparado (VISOR.md §1). Este fichero solo cambia en este comentario.
 // 0.35: en el visor de prueba, el cupo cuenta lo que retiene la vista (R1) y las páginas que se encogen se dibujan solo por
 // el trozo que se pinta (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.36: fuera la regla de la 0.35 en el cupo (el recorte se queda) y la prueba fija del visor (Visor/PruebaFija.swift):
+// sola al abrirse tras cada instalación, si el instalador dejó ~/.tcee/visor/prueba-fija-pendiente, y en Pruebas › Prueba
+// fija del visor (lanzarPruebaFija; VISOR.md §9, «Prueba fija»).
 import Cocoa
 import Security
 import WebKit
@@ -4216,6 +4219,27 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         NSApp.mainMenu = Delegado.menu()
         if let inicio = URL(string: "tcee://tcee/app/index.html") { web.load(URLRequest(url: inicio)) }
         NSApp.activate(ignoringOtherApps: true)
+        // 0.36, de prueba (en F5, fuera): la prueba fija del visor, sola tras cada instalación (el instalador deja la marca)
+        if PruebaFija.tomarPendiente() {
+            RegistroMesa.anotar("prueba fija: pendiente tras la instalación; empieza en 6 s")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.lanzarPruebaFija() }
+        }
+    }
+
+    /// 0.36, de prueba (en F5, fuera): la prueba fija del visor (Visor/PruebaFija.swift; VISOR.md §9, «Prueba fija»), en su
+    /// panel y con un MesaLectura suyo; una cada vez
+    private var pruebaFija: PruebaFija?
+
+    @objc func lanzarPruebaFija(_ emisor: Any? = nil) {
+        guard pruebaFija == nil else {
+            RegistroMesa.anotar("prueba fija: ya hay una en marcha")
+            return
+        }
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "¿?"
+        let prueba = PruebaFija(version: version) { texto in RegistroMesa.anotar(texto) }
+        pruebaFija = prueba
+        RegistroMesa.anotar("prueba fija \(version): empieza (lienzo de ahora)")
+        prueba.empezar { [weak self] in self?.pruebaFija = nil }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
@@ -4317,11 +4341,14 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
             elemento("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
             elemento("Cerrar", #selector(NSWindow.performClose(_:)), "w"),
         ])
-        // 0.23, de prueba (en F5, fuera): fingir los avisos de memoria de macOS para probar R4 en el visor de prueba
+        // 0.23, de prueba (en F5, fuera): fingir los avisos de memoria de macOS para probar R4 en el visor de prueba; 0.36, la
+        // prueba fija del visor
         submenu("Pruebas", [
             elemento("Fingir aviso de memoria", #selector(Delegado.fingirAvisoMemoria(_:)), "m", [.command, .option, .control]),
             elemento("Fingir aviso grave de memoria", #selector(Delegado.fingirAvisoGrave(_:)), "m",
                      [.command, .option, .control, .shift]),
+            NSMenuItem.separator(),
+            elemento("Prueba fija del visor", #selector(Delegado.lanzarPruebaFija(_:)), ""),
         ])
         return principal
     }

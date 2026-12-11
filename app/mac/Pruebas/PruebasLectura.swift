@@ -13,8 +13,9 @@
 // y las pequeñas del disco en la línea de la racha (las dos de las letras más negras se fueron con ellas en la 0.33).
 // Desde la 0.33, la carpeta vieja de las pequeñas negras se borra sola, y las vueltas largas del hilo principal (VigiaVueltas:
 // las cuentas con un reloj de prueba, sin el bucle de verdad) y sus líneas del registro. Desde la 0.34, el suavizado con
-// que se pinta cada página (ninguno, bajo al encoger, alto al agrandar). Desde la 0.35, R1 con lo retenido (el cupo se ajusta
-// a menos y, con el presupuesto apretado, alrededor solo las pequeñas) y el trozo de la imagen que cae en lo que se pinta.
+// que se pinta cada página (ninguno, bajo al encoger, alto al agrandar). Desde la 0.35, el trozo de la imagen que cae en lo
+// que se pinta (R1 con lo retenido, de la 0.35, se quitó en la 0.36 con su prueba). Desde la 0.36, la prueba fija del visor:
+// su plan, las cuentas de cada instante, lo medido por fases y sus líneas (sin panel ni PDFium).
 
 import Foundation
 import CoreGraphics
@@ -39,8 +40,8 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarLibrosEnDisco(&r)
     probarVueltas(&r)
     probarSuavizado(&r)
-    probarRetenido(&r)
     probarRecorte(&r)
+    probarPruebaFija(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -1003,30 +1004,6 @@ private func probarSuavizado(_ r: inout ResultadoPruebas) {
                 "0.34: el suavizado: ninguno si es exacta, bajo al encoger, alto al agrandar o casi igual")
 }
 
-/// 0.35: R1 con lo retenido: el cupo se ajusta a menos que su límite sin sacar lo protegido ni la recién llegada (y sin
-/// apuntarlo como «lo protegido no cupo»); con lo retenido por encima de la mitad del límite, las de alrededor pasan a pedir
-/// solo su pequeña
-private func probarRetenido(_ r: inout ResultadoPruebas) {
-    let c = CupoImagenes<Int>(limite: 100)
-    c.poner(clave(1, 1), 1, coste: 30)
-    c.poner(clave(1, 2), 2, coste: 30)
-    c.poner(clave(1, 3), 3, coste: 30)
-    c.proteger([clave(1, 1)])
-    let fuera = c.ajustar(a: 40, salvo: clave(1, 3))
-    let nada = c.ajustar(a: 100)
-    let otra = c.ajustar(a: 30)
-    r.comprobar(fuera == [clave(1, 2)] && nada.isEmpty && otra == [clave(1, 3)] && c.usado == 30 && c.pasado == 0
-                && c.valor(clave(1, 1)) == 1,
-                "0.35: el cupo se ajusta a menos sin sacar lo protegido ni la recién llegada: \(fuera), \(otra), \(c.usado)")
-    let mb = 1_048_576
-    let tranquilo = MesaLectura.repartoAdelanto(adelanto: [4, 5], lejos: [6, 7], fueraBytes: 100 * mb, limite: 256 * mb)
-    let apretado = MesaLectura.repartoAdelanto(adelanto: [4, 5], lejos: [5, 6, 7], fueraBytes: 200 * mb, limite: 256 * mb)
-    let sinAdelanto = MesaLectura.repartoAdelanto(adelanto: [], lejos: [6], fueraBytes: 200 * mb, limite: 256 * mb)
-    r.comprobar(tranquilo.adelanto == [4, 5] && tranquilo.lejos == [6, 7] && apretado.adelanto.isEmpty
-                && apretado.lejos == [4, 5, 6, 7] && sinAdelanto.adelanto.isEmpty && sinAdelanto.lejos == [6],
-                "0.35: con lo retenido por encima de la mitad, alrededor solo las pequeñas: \(apretado)")
-}
-
 /// 0.35: el trozo de la imagen que cae en lo que se pinta, con 4 píxeles de margen, y dónde va (a la misma escala); entera
 /// si lo pintado abarca casi toda la página o no la toca
 private func probarRecorte(_ r: inout ResultadoPruebas) {
@@ -1046,4 +1023,67 @@ private func probarRecorte(_ r: inout ResultadoPruebas) {
                 && lejos?.destino == CGRect(x: 59, y: 1099, width: 32, height: 22)
                 && toda == nil && fuera == nil,
                 "0.35: el trozo que cae en lo que se pinta: \(String(describing: medio)), \(String(describing: lejos))")
+}
+
+/// 0.36: la prueba fija: el plan (las fases en orden, tres pellizcos de cada clase, entre 75 y 100 s, y baja hasta 0,6), el
+/// procesador del Mac entre dos lecturas, las cuentas de cada instante (el desplazamiento, recto; el zoom, igual de deprisa
+/// en cada duplicación; las dos, sin pasarse del final), lo medido por fases y el resumen (su línea y el JSON de ida y vuelta)
+private func probarPruebaFija(_ r: inout ResultadoPruebas) {
+    let pasos = PlanPrueba.pasos()
+    let total = pasos.reduce(0) { $0 + $1.segundos }
+    var orden: [String] = []
+    for p in pasos where orden.last != p.fase { orden.append(p.fase) }
+    let pellizcos = pasos.filter { if case .pellizco = $0.accion { return true } else { return false } }
+    let alejar = pellizcos.filter { $0.fase == "alejar" }
+    r.comprobar(total >= 75 && total <= 100 && pellizcos.count == 9 && alejar.count == 3
+                && alejar.allSatisfy { $0.accion == .pellizco(desde: PlanPrueba.zoomMaximo, hasta: PlanPrueba.zoomMinimo) }
+                && orden == ["bajar", "subir"] + Array(repeating: ["acercar", "alejar", "volver"], count: 3).flatMap { $0 }
+                    + ["quieto"]
+                && pasos.first?.accion == .desplazar(desde: 0, hasta: PlanPrueba.bajarHasta) && PlanPrueba.bajarHasta == 0.6,
+                "0.36: el plan de la prueba fija: \(total) s, \(pellizcos.count) pellizcos, fases \(orden)")
+    let a = PruebaFija.TicsMac(usuario: UInt32.max - 49, sistema: 10, nice: 0)
+    let b2 = PruebaFija.TicsMac(usuario: 50, sistema: 110, nice: 100)
+    let mac = PruebaFija.segundosMac(desde: a, hasta: b2, ticsPorSegundo: 100)
+    r.comprobar(mac == 3, "0.36: los segundos de procesador del Mac, también si el contador da la vuelta: \(mac)")
+    let medio = PlanPrueba.fraccion(t: 8.5, desde: 0, hasta: 1, segundos: 17)
+    let pasado = PlanPrueba.fraccion(t: 30, desde: 1, hasta: 0, segundos: 17)
+    let antes = PlanPrueba.fraccion(t: -1, desde: 0, hasta: 1, segundos: 17)
+    let z0 = PlanPrueba.zoomEn(t: 0, desde: 8, hasta: 0.1, segundos: 2.5)
+    let zMedio = PlanPrueba.zoomEn(t: 1.25, desde: 8, hasta: 0.1, segundos: 2.5)
+    let zFin = PlanPrueba.zoomEn(t: 9, desde: 8, hasta: 0.1, segundos: 2.5)
+    r.comprobar(abs(medio - 0.5) < 1e-9 && pasado == 0 && antes == 0 && abs(z0 - 8) < 1e-9
+                && abs(zMedio - (8 * 0.1).squareRoot()) < 1e-9 && abs(zFin - 0.1) < 1e-9,
+                "0.36: las cuentas de cada instante: \(medio), \(pasado), \(zMedio), \(zFin)")
+    func racha(_ atascos: Int, _ vueltas: Int, _ peor: Double, _ blanco: Int) -> MesaLectura.ResumenRacha {
+        return MesaLectura.ResumenRacha(atascos: atascos, parado: Double(atascos) * 20, peorAtasco: 20 + Double(atascos),
+                                        vueltasLargas: vueltas, paradoVueltas: peor, peorVuelta: peor, enBlanco: blanco,
+                                        pequenas: 2, buenas: 3, trozos: 0, retenidoMax: 0, pellizco: vueltas > 0)
+    }
+    var f = MedidaFase(nombre: "alejar")
+    f.sumar(racha(1, 2, 120, 0))
+    f.sumar(racha(0, 1, 80, 3))
+    f.memoria(huella: 300, enUso: 200, retenido: 50)
+    f.memoria(huella: 250, enUso: 260, retenido: 10)
+    f.segundos = 7.5
+    f.procesador = 3.3
+    r.comprobar(f.rachas == 2 && f.atascos == 1 && f.vueltasLargas == 3 && f.peorVuelta == 120 && f.enBlanco == 3
+                && f.buenas == 6 && f.huellaMax == 300 && f.enUsoMax == 260 && f.retenidoMax == 50,
+                "0.36: lo medido en una fase suma las rachas y se queda con lo más alto de la memoria: \(f)")
+    var res = ResultadoPrueba(version: "0.36", lienzo: "de ahora", fecha: "2026-12-11T12-00-00")
+    var b = MedidaFase(nombre: "bajar")
+    b.procesador = 4.5
+    b.memoria(huella: 100, enUso: 120, retenido: 0)
+    res.fases = [b, f]
+    res.baseEnUso = 180
+    res.valida = false
+    res.motivo = "el panel no se vio 3.0 s"
+    let lineas = res.lineas()
+    let resumen = lineas.last ?? ""
+    let datos = try? JSONEncoder().encode(res)
+    let vuelta = datos.flatMap { try? JSONDecoder().decode(ResultadoPrueba.self, from: $0) }
+    r.comprobar(lineas.count == 3 && lineas[0].hasPrefix("prueba fija · bajar: ")
+                && resumen.hasPrefix("prueba fija 0.36 (lienzo de ahora): no válida (el panel no se vio 3.0 s)")
+                && resumen.contains("procesador 7.8 s") && resumen.contains("en uso máx +260 MB (al empezar 180)")
+                && resumen.contains("alejar: vueltas largas 3") && vuelta == res,
+                "0.36: el resumen de la prueba fija y su JSON: \(resumen)")
 }

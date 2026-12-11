@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.35, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.36, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1611,3 +1611,17 @@ después.
   máximo con el pellizco y alejar hasta ver la página entera, tres veces; (4) alejar hasta ver muchas páginas. Decir a
   Claude la hora. Un fallo sería que la app se quedara parada, rayas o cortes en las páginas mientras se aleja, o más
   páginas borrosas que antes al bajar deprisa.
+  Probada por el usuario (11/12/2026, instalada a las 10:25, 1384 de 1384; prueba de 10:27 a 10:28): «Parece funcionar
+  bien». Según el registro: el recorte ayuda (al alejar desde el zoom máximo, de 0,47 s a 0,18 s); el límite que cuenta lo
+  retenido, no: vació el límite y salieron 747 páginas en blanco sin bajar la memoria. A las 11:05 el usuario aprobó
+  rehacer el lienzo por capas (`VISOR.md` §1, camino B).
+  **0.36 (11/12/2026, de prueba)**, punto de partida del lienzo por capas: (1) fuera la regla de la 0.35 en el límite de
+  imágenes (vuelve el de la 0.34; el recorte se queda); (2) la prueba fija del visor: tras cada instalación, la app la hace
+  sola a los 6 s de abrirse, en una ventana suya arriba a la derecha que no se queda con el teclado (unos 2 minutos: el
+  mismo libro, el mismo zoom y los mismos movimientos cada vez), y deja los números en `~/.tcee/mesa.log` y en
+  `~/.tcee/visor/pruebas/`; también en Pruebas › Prueba fija del visor (`VISOR.md` §9, «Prueba fija»).
+  **Por comprobar (0.36)**: (1) la tarea dice «Pruebas del visor: 1387 de 1387 aciertan (…)» y avisa de la prueba fija;
+  (2) a los pocos segundos de abrirse la app sale la ventana de la prueba arriba a la derecha y se cierra sola en unos 2
+  minutos. Mientras tanto se puede seguir trabajando en otras apps; solo no hay que moverla ni taparla. Decir a Claude
+  cuándo se cerró: Claude lee los números del registro. Un fallo sería que la ventana no saliera, que no se cerrara sola o
+  que la app se quedara parada.

@@ -1,10 +1,11 @@
 #!/bin/bash
 # Prueba de scripts/instalar_app.sh sin Mac (en la nube): un Mac simulado con comandos falsos (swiftc, xcrun, codesign, curl,
-# uname, xattr…) y diez casos. Desde la 0.14: todo bien; fallan las pruebas del visor; no compilan las pruebas; no compila la
+# uname, xattr…) y once casos. Desde la 0.14: todo bien; fallan las pruebas del visor; no compilan las pruebas; no compila la
 # app. Desde la 0.16, PDFium (VISOR.md §10) con un paquete falso hecho aquí: ya sacado, solo el paquete, descargado, paquete con
 # la suma mal y sin red, Mac sin chip de Apple, con PDFium no compila la app, con PDFium fallan las pruebas. Desde la 0.31, que la
 # app nueva lleve MallocSpaceEfficient=1 en Info.plist (LSEnvironment). La medida de la memoria apartada (0.30–0.31) ya no se hace
-# al instalar desde la 0.32: ninguna línea «Memoria apartada».
+# al instalar desde la 0.32: ninguna línea «Memoria apartada». Desde la 0.36, la prueba fija del visor: el instalador la deja
+# pendiente (~/.tcee/visor/prueba-fija-pendiente) solo si la app nueva lleva PDFium y está el libro del corpus (caso nuevo: sin él).
 # Comprueba el código de salida, si la app «anterior» sigue instalada, qué se pasa a swiftc (la app sin Pruebas/; las pruebas
 # sin TCEE.swift; con PDFium, el módulo CPDFium, -lpdfium y el rpath de cada uno), si la app lleva la biblioteca y sus licencias
 # y lo que dice Info.plist de PDFium. No compila Swift de verdad: eso solo se ve en el Mac (VISOR.md §8 y §11).
@@ -93,6 +94,8 @@ caso() {
   rm -rf "$SIM/home/Applications" "$SIM/home/.tcee" "$SIM/llamadas.txt" "$SIM/descargas.txt"
   mkdir -p "$SIM/home/Applications/TCEE.app" "$DIRPDF"; echo anterior > "$SIM/home/Applications/TCEE.app/marca"
   mkdir -p "$SIM/home/.tcee/corpus"; echo "pdf falso" > "$SIM/home/.tcee/corpus/libro-degrauwe.pdf"
+  local sin_libro=""
+  case " $* " in *" SIM_SIN_LIBRO=1 "*) sin_libro=1; rm -f "$SIM/home/.tcee/corpus/libro-degrauwe.pdf" ;; esac
   case "$preparar" in
     sacado) tar -xzf "$SIM/pdfium-mac-arm64.tgz" -C "$DIRPDF" ;;
     paquete) cp "$SIM/pdfium-mac-arm64.tgz" "$DIRPDF/" ;;
@@ -135,6 +138,15 @@ caso() {
   fi
   # 0.32: ya no se mide la memoria apartada al instalar
   if grep -q "Memoria apartada" "$SIM/salida.txt"; then motivo="$motivo aún mide la memoria apartada;"; fi
+  # 0.36: la prueba fija queda pendiente solo si la app nueva lleva PDFium y está el libro del corpus
+  local marca="$SIM/home/.tcee/visor/prueba-fija-pendiente"
+  if [ "$quedo" = "nueva" ] && [ "$pdfium" = "con" ] && [ -z "$sin_libro" ]; then
+    [ -f "$marca" ] || motivo="$motivo no dejó pendiente la prueba fija;"
+    grep -q "prueba fija del visor" "$SIM/salida.txt" || motivo="$motivo no avisa de la prueba fija;"
+  else
+    [ -e "$marca" ] && motivo="$motivo dejó pendiente la prueba fija sin hacer falta;"
+    grep -q "prueba fija del visor" "$SIM/salida.txt" && motivo="$motivo avisa de una prueba fija que no hará;"
+  fi
   case "$preparar" in
     nada) grep -q "pdfium-mac-arm64.tgz" "$SIM/descargas.txt" 2>/dev/null || motivo="$motivo no descargó el paquete;" ;;
     sacado) [ -f "$SIM/descargas.txt" ] && motivo="$motivo descargó sin hacer falta;" ;;
@@ -143,6 +155,7 @@ caso() {
 }
 
 caso "todo bien (PDFium ya sacado)" 0 nueva con sacado
+caso "todo bien sin el libro del corpus: sin prueba fija" 0 nueva con sacado SIM_SIN_LIBRO=1
 caso "solo el paquete de PDFium: lo saca" 0 nueva con paquete
 caso "sin PDFium en el Mac: lo descarga" 0 nueva con nada
 caso "paquete con la suma mal y sin red: sin PDFium" 0 nueva sin malo SIM_SIN_RED=1

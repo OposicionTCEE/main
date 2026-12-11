@@ -265,6 +265,17 @@ final class VigiaVueltas {
         for o in observadores { CFRunLoopAddObserver(bucle, o, CFRunLoopMode.commonModes) }
     }
 
+    /// 0.36: quita los observadores del bucle principal (el MesaLectura de la prueba fija, al retirarse)
+    func desinstalar() {
+        let bucle = CFRunLoopGetMain()
+        for o in observadores {
+            CFRunLoopRemoveObserver(bucle, o, CFRunLoopMode.commonModes)
+            CFRunLoopObserverInvalidate(o)
+        }
+        observadores = []
+        activa = false
+    }
+
     /// Una racha nueva: cuentas a cero y a contar
     func empezar() {
         largas = 0

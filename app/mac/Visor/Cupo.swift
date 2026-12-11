@@ -2,9 +2,9 @@
 //
 // Todas las imágenes ya pintadas de todos los documentos (páginas y, más adelante en F2, trozos y miniaturas) comparten un
 // límite de bytes. Lo que está en pantalla en la pestaña a la vista se protege y nunca sale; cuando una imagen nueva no
-// cabe, salen las demás empezando por la que lleva más tiempo sin mostrarse. Desde la 0.35, lo que la vista retiene fuera
-// del cupo cuenta en el límite: MesaLectura le pide que guarde como mucho el límite menos eso (`ajustar`). Sin AppKit ni
-// PDFium: el valor es genérico, para probarlo en PruebasLectura.swift con números. Se usa solo en el hilo principal.
+// cabe, salen las demás empezando por la que lleva más tiempo sin mostrarse (la 0.35 lo ajustaba además a lo que retiene la
+// vista, `ajustar`; la 0.36 lo quitó). Sin AppKit ni PDFium: el valor es genérico, para probarlo en PruebasLectura.swift
+// con números. Se usa solo en el hilo principal.
 
 import Foundation
 
@@ -171,30 +171,7 @@ final class CupoImagenes<Valor> {
         return entradas.keys.filter { $0.doc == doc && $0.pagina == pagina }
     }
 
-    /// 0.35 (R1 con lo retenido): saca, como al poner, las que llevan más tiempo sin mostrarse hasta que lo guardado quepa en
-    /// `objetivo` bytes, sin contar las protegidas ni `salvo` (la que acaba de llegar); si solo queda eso, para (sin
-    /// apuntarlo en `pasado`, que es del límite de siempre). Devuelve las claves que han salido.
-    @discardableResult
-    func ajustar(a objetivo: Int, salvo: ClaveImagen? = nil) -> [ClaveImagen] {
-        var fuera: [ClaveImagen] = []
-        while usado > objetivo {
-            var candidata: ClaveImagen? = nil
-            var masVieja = UInt64.max
-            for (k, e) in entradas {
-                if k == salvo || protegidas.contains(k) { continue }
-                if e.uso < masVieja {
-                    masVieja = e.uso
-                    candidata = k
-                }
-            }
-            guard let k = candidata, let e = entradas.removeValue(forKey: k) else { break }
-            usado -= e.coste
-            fuera.append(k)
-        }
-        return fuera
-    }
-
-    /// 0.33: cuántas imágenes guardadas cumplen `incluir` y lo que cuestan; desde la 0.35, también para R1 (lo retenido)
+    /// 0.33: cuántas imágenes guardadas cumplen `incluir` y lo que cuestan (para medir lo retenido fuera del cupo)
     func suma(_ incluir: (ClaveImagen) -> Bool) -> (cuantas: Int, bytes: Int) {
         var n = 0
         var b = 0
