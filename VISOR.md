@@ -648,6 +648,16 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Los «tirones» de la 0.15 mezclan las pausas del usuario con los atascos y no sirven para la puerta 2. Faltan dos medidas,
     iguales para los dos motores: atascos del hilo principal y tiempo en blanco (§9).
 - **Encargos del usuario para su momento** (9/12/2026; sacarlos sin esperar a que pregunte):
+  - Superficies (`IOSurface`) para el lienzo por capas, apuntadas para más adelante (11/12/2026, 14:16; usuario: «Si
+    mejorara de alguna forma el rendimiento de memoria o CPU, me parece bien. Sino, creo que es trabajo que podemos dejar
+    (si quieres apuntado para más adelante)»). Para F5, o antes si la memoria aprieta. La que vale es la que ahorra: el
+    motor dibuja cada página y cada trozo directamente en una `IOSurface` (en `imagen(pagina:escala:)` y `…trozo:`, en vez
+    de `MemoriaPagina`), y la capa la enseña tal cual (`contents` = la superficie), sin la copia ni la conversión de Core
+    Animation al entregarla (§9, «Resultado de la 0.38»). Preparar aparte una copia en superficie no ahorra nada: solo
+    cambia el trabajo de sitio. Ahorro esperado [Probable]: la copia que Core Animation guarda de cada página a la vista
+    (decenas de MB; hasta unos 120 MB bajando muy deprisa) y unos 19 ms por página a zoom 1,4 en el hilo principal (casi
+    nada leyendo a ritmo normal). Para que la superficie corresponda a su imagen, guardarla con la clave del cupo
+    (`superficies[clave]`, referencia débil), no por la identidad de la `CGImage`.
   - F3: las letras que PDFium añade por su cuenta (espacios y saltos de renglón «generados», `FPDFText_IsGenerated`) no
     deben estorbar al copiar ni al seleccionar. Desde la 0.17 el motor las marca (`LetraPDF.generada`); falta decidir en F3
     qué hace con ellas la selección y qué se copia. PDFKit también añade las suyas, y no las mismas (§10). Usuario:
@@ -1670,10 +1680,12 @@ usuario siguió trabajando).
 - Memoria: el lienzo por capas sigue ganando (410 MB en uso frente a 556; 22 MB retenidos frente a 225) y roza la meta de
   400. El de ahora, sin cambios de código, salió peor que en la 0.37 al alejar (41 páginas en blanco y una vuelta de 454 ms):
   variación entre pasadas con el Mac ocupado.
-- Siguiente, propuesto al usuario (pendiente de aprobar): que cada página llegue a su capa como `IOSurface` (memoria que la
-  tarjeta gráfica y el servidor de ventanas leen tal cual, con su espacio de color), preparada fuera del hilo principal:
-  Core Animation no tendría que copiarla ni convertirla al entregarla. La prueba fija, con tres pasadas: el de ahora, por
-  capas con superficies y por capas sin ellas (como la 0.38), para compararlas en la misma sesión.
+- Prueba a mano del usuario (14:14, lienzo por capas, zoom 3,9–4,7, de la página 1 a la 50): unas diez vueltas largas de
+  50–75 ms, todas en `atender` y con lo nuestro a cero, y no notó «nada diferente»; solo algo borroso al desplazar (la
+  versión pequeña mientras llega la nítida, como en el de ahora), que da por normal.
+- Decidido (14:16): los fotogramas tardíos no se arreglan ahora. Las superficies (`IOSurface`) que los quitarían quedan
+  apuntadas para más adelante (§1, «Encargos del usuario para su momento»): el usuario solo las quiere si ahorran memoria o
+  procesador, y la variante que ahorra toca el motor para un ahorro pequeño en uso normal.
 
 **Resultado de la 0.37** (11/12/2026; instalada a las 13:09, compiló a la primera, 1391 de 1391 y el corpus 3190 de 3190;
 la prueba fija con los dos lienzos seguidos, en la Retina del MacBook Air, ×2, válidas las dos: el de ahora de 13:10:43 a
