@@ -669,6 +669,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Borrar la pestaña «F3: decisiones» del Plan (sub-pestaña de «Visor propio», fichero `2976848e-3e30`) cuando todas
     las decisiones de F3 estén tomadas (11/12/2026, 14:58: «Acuérdate que luego debemos borrar esta pestaña, por ocupar
     espacio innecesario, una vez todas las decisiones estén tomadas»). Antes, pasar lo decidido aquí (§7) y al Plan.
+    **Hecho el 11/12/2026 (15:4x)**, con lo decidido en §7 y en el Plan.
   - Antes de cada decisión, buscar cómo lo han resuelto otros (herramientas de código abierto, Acrobat, Vista Previa)
     y llevárselo (11/12/2026, 15:00: «lo mismo puede aplicar al resto de decisiones, te ayudará saber cómo otros han
     resuelto las dificultades a las que nos podamos enfrentar»).
@@ -1055,6 +1056,11 @@ acabar, §1):
   probada en la tabla 1 del KOF (p. 3, de «Financial Globalisation, de facto» a «17.2»). Otros: Acrobat, Alt para una
   columna (y le confunden los guiones en patentes a dos columnas); Vista Previa, dentro de la columna y ⌥; Zotero
   (pdf.js), quejas de selecciones que cruzan columnas y columnas guardadas al revés; Evince, fallo 325189 desde 2005.
+- Cerrado (15:41): (6) acordada: «Genial. Me parece muy buena implementación, acabo de verlo»; la regla de columnas
+  vale para todo, tablas incluidas (el usuario adjuntó las imágenes de columna, huecos y arrastre vertical: «se alinean
+  perfectamente con lo que estoy diciendo»); la consecuencia de quitar el recuadro, aceptada («Sin problema»); (5)
+  «Bien». Todas las decisiones de F3 tomadas: la pestaña «F3: decisiones» se borra (encargo del §1) y lo decidido queda
+  aquí y en «Decisiones abiertas» de la pestaña «Visor propio» del Plan.
 - Por decidir (hasta las 15:34): (4) el recuadro (explicado: qué es, por qué sale hoy, para qué sirve, implicaciones; propuesta: solo sin
   letra a menos de un renglón, ⌥ lo fuerza, siempre en páginas sin texto hasta el OCR); (5) cabeceras, números de
   página y notas al pie al copiar entre páginas: opciones A (todo), B (solo artefactos etiquetados), C (B y detección
