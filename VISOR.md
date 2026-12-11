@@ -6,7 +6,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (11/12/2026)
 
-- **0.33, fuera las letras más negras y la medida de las enganchadas y de la memoria retenida** (11/12/2026; por instalar).
+- **0.33, fuera las letras más negras y la medida de las enganchadas y de la memoria retenida** (11/12/2026; instalada en
+  el Mac a las 09:28, 1380 de 1380 y el corpus 3190 de 3190, y probada de 09:31 a 09:33: §9, «Resultado de la 0.33»).
   Aprobada por el usuario a las 09:11 («Bien, apruebo estas dos cosas. Vamos con ello»), tras el resultado de la 0.32 (§9).
   - Letras: como las dibuja PDFium (usuario, 01:02). Fuera `Grises` y `grises:` (Motor.swift), `letrasNegras` (MesaLectura),
     el ajuste Mesa › Letras (`mesa.js`, como en la 0.31) y `letras` en `mesaReiniciar` (§6). Las pequeñas, en una sola
@@ -1404,6 +1405,53 @@ Qué se espera [Probable] y qué decide cada caso, para la 0.34:
   pequeño y aun así hay muchas fuera, las retiene otro: se mira quién.
 Qué mirar en la prueba (un minuto, De Grauwe en el visor de prueba): bajar muy deprisa hasta la página 160 y volver arriba;
 ampliar al máximo y alejar hasta ver la página entera, tres veces; alejar hasta ver muchas páginas.
+
+**Resultado de la 0.33** (11/12/2026; instalada a las 09:28, 1380 de 1380, el corpus 3190 de 3190; el usuario empezó a
+las 09:30, De Grauwe en el visor de prueba, abierto a zoom 1,09). Al abrir: `borrada la carpeta vieja pequenas-400-negras
+(10.7 MB)`; texto y 257 pequeñas del disco, preparado en 0,7 s sin motor. Línea del motor, sin letras.
+
+| Racha | Atascos | Vueltas largas | Lo de más |
+| --- | --- | --- | --- |
+| 1→168 en 10,4 s (zoom 1,09) | 0 (peor 11,0 ms) | 0 | 0 en blanco; pequeñas 172 del disco, buenas 144; fuera del cupo 0 |
+| 168→184 en 1,0 s | 1 (89,2 ms) | 0 | fuera del cupo 8 (73 MB) |
+| 184→1 en 12,1 s | 0 (peor 8,4) | 0 | 7 en blanco; pequeñas 293 del disco, buenas 158; fuera del cupo 14 (127 MB) |
+| Pellizco hasta 8 | 0 | 0 | trozos 21 |
+| Pellizco hasta 0,10 (2,9 s) | 6 (417,9 ms parado, peor 156,8) | 2: 332,3 y 92,9 ms | buenas 46 |
+| Pellizco 0,10 → … → 0,10 (7,2 s) | 8 (756,6 ms parado, peor 261,7) | 4: 267,6, 119,6, 246,9 y 95,2 ms | buenas 70, trozos 18 |
+| Pellizco hasta 1,50 | 0 | 0 | buenas 15 |
+
+Las seis vueltas largas, una a una (zoom al acabarla; páginas estiradas en ella: megapíxeles de las imágenes y la mayor):
+
+| Vuelta | Zoom | Atender (nuestro) | Core Animation y demás | Pintar el lienzo | Llegaron | Estiradas |
+| --- | --- | --- | --- | --- | --- | --- |
+| 332,3 ms | 0,52 | 332,3 (0,1) | 0,0 | 0,4 ms, 6 páginas | 0 | 6: 40,0 Mpx, la mayor 2494×3529 |
+| 92,9 | 0,52 | 92,9 (0,1) | 0,0 | 0,1, 4 | 0 | 4: 22,4 Mpx, 2494×3529 |
+| 267,6 | 1,74 | 267,6 (0,1) | 0,0 | 0,2, 2 | 0 | 2: 23,7 Mpx, 2895×4096 |
+| 119,6 | 1,74 | 119,6 (0,0) | 0,0 | 0,1, 1 | 0 | 1: 11,9 Mpx, 2895×4096 |
+| 246,9 | 0,38 | 246,9 (0,0) | 0,0 | 0,1, 4 | 0 | 4: 33,6 Mpx, 2895×4096 |
+| 95,2 | 0,42 | 95,2 (1,0) | 0,0 | 0,0, 1 | 1 | 1: 6,1 Mpx, 2075×2936 |
+
+- [Seguro] Todo el tiempo de las enganchadas está en `atender` (lo que hace AppKit con el gesto del pellizco, que pinta en
+  el acto), no en Core Animation (0,0) ni en nuestro código (≤ 1 ms) ni en `LienzoLectura.draw` (≤ 0,4 ms). En cada vuelta
+  larga se pintaron páginas con imágenes grandes encogidas, con `interpolationQuality = .high`: de 6 a 40 megapíxeles.
+- [Seguro] No van con las imágenes que llegan: en 5 de las 6 no llegó ninguna nítida. Lo dicho en el resultado de la 0.32
+  ([Probable] «van con las buenas que llegan») era incompleto: van con lo que AppKit repinta mientras se aleja.
+- [Probable] El coste es encoger con el suavizado más fino imágenes mucho mayores que su sitio, que CoreGraphics hace después
+  de `draw` (lo pintado se graba y se dibuja luego: por eso `draw` tarda tan poco) y en el hilo principal: crece con los
+  megapíxeles (40 → 0,33 s; 34 → 0,25; 6 → 0,1), aunque no en la misma proporción (22,4 → 0,09). Desplazando a zoom fijo
+  las páginas caen píxel a píxel (`.none`) y no hay atascos: lo caro es encoger, no pintar. Incluso a zoom 1,74 (la de
+  4096 px encogida solo 1,4 veces) costó 0,12–0,27 s.
+- [Seguro] El lienzo preparado no sirve: `preparedContentRect` sale vacío (0 páginas; «223,2 pantallas arriba» es la
+  distancia al origen), así que AppKit no dice tener nada preparado. Las imágenes del motor vivas fuera del cupo: 8 (73 MB)
+  y 14 (127 MB) al acabar las bajadas y 0 en las líneas siguientes. [Probable] Son lo último que pintó la vista, que AppKit
+  guarda hasta repintar (§9, «Las imágenes vivas»), y duran poco.
+- [Seguro] Memoria: en uso como mucho 296 MB en las líneas `memoria` (09:31:46), huella hasta unos 490 MB (reciclados de
+  las 09:31:42–59) y ningún aviso de macOS. No se compara con la 0.32: allí el zoom era 1,40 y cada buena, un 70 % mayor
+  (15,7 MB frente a 9,5).
+- Propuesto al usuario (09:4x) como 0.34: las imágenes que hay que encoger (más grandes que su sitio; solo pasa durante un
+  zoom y hasta que llega la exacta) se pintan con el suavizado bajo (`.low`), y las que se estiran hacia arriba siguen con
+  el alto; fuera la línea del lienzo preparado; la prueba, igual y además bajando deprisa a zoom ≈ 1,36 (⌘+ una vez) para
+  comparar la memoria con la 0.32.
 
 **Resultado de la 0.32** (11/12/2026; instalada en el Mac a las 00:57, 1374 de 1374 y el corpus 3190 de 3190; probada
 de 00:58 a 01:02 con De Grauwe, la primera vez sin nada en disco; el usuario pasó del visor de Apple al de prueba a las
