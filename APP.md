@@ -1689,3 +1689,5 @@ después.
   como antes. Cómo probarla: en la factura, de «N°» al «1» de la primera fila (solo «N°» y «1»); bajando por las
   etiquetas del bloque de datos (solo las etiquetas); de «Número NIF:» a la columna de la derecha (filas enteras); y en
   un párrafo, como siempre. Decir a Claude «hecho» y, si algo se ve raro, qué.
+  Probada (12/12/2026, 00:36–00:43; 1553 de 1553 y la selección en el corpus, 35 de 35): en la factura, bajar por la
+  columna «Cantidad» coge solo esa columna; hacia la derecha, filas enteras; en la prosa y entre páginas, como antes.
