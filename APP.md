@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.34, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.35, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1600,3 +1600,14 @@ después.
   máximo con el pellizco y alejar hasta ver la página entera, tres veces; (4) alejar hasta ver muchas páginas. Decir a
   Claude la hora y si al alejar se engancha menos. Un fallo sería que la app se quedara parada o que, ya quieta, alguna
   página se quedara con las letras dentadas.
+  Probada por el usuario (11/12/2026, instalada a las 09:50, 1381 de 1381; prueba de 09:52 a 09:53): «Todo bien, mejor que
+  antes». Según el registro: al alejar desde zooms normales ya no se engancha; desde el zoom máximo, todavía (hasta 0,47 s);
+  bajando deprisa a zoom 1,43, la app llegó a 926 MB y macOS avisó de falta de memoria.
+  **0.35 (11/12/2026, de prueba)**, los dos cambios a la vez, como pidió el usuario a las 10:08: (1) el límite de 256 MB
+  de imágenes cuenta también las que retiene la pantalla del Mac (si retiene mucho, el visor guarda menos y deja de
+  preparar páginas nítidas por delante); (2) al encoger una página se usa solo el trozo de su imagen que se está pintando.
+  **Por comprobar (0.35)**, un minuto: (1) la tarea dice «Pruebas del visor: 1384 de 1384 aciertan (…)»; (2) con el
+  visor de prueba y De Grauwe, pulsar ⌘+ una vez, bajar muy deprisa hasta la página 160 y volver arriba; (3) ampliar al
+  máximo con el pellizco y alejar hasta ver la página entera, tres veces; (4) alejar hasta ver muchas páginas. Decir a
+  Claude la hora. Un fallo sería que la app se quedara parada, rayas o cortes en las páginas mientras se aleja, o más
+  páginas borrosas que antes al bajar deprisa.

@@ -104,6 +104,8 @@
 // Medidas.swift) y del lienzo que AppKit tiene preparado (VISOR.md §1); aquí, nada más.
 // 0.34: en el visor de prueba, las páginas que hay que encoger se pintan con el suavizado bajo (LienzoLectura.suavizado), y
 // fuera la medida del lienzo preparado (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.35: en el visor de prueba, el cupo cuenta lo que retiene la vista (R1) y las páginas que se encogen se dibujan solo por
+// el trozo que se pinta (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

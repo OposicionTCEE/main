@@ -13,7 +13,8 @@
 // y las pequeñas del disco en la línea de la racha (las dos de las letras más negras se fueron con ellas en la 0.33).
 // Desde la 0.33, la carpeta vieja de las pequeñas negras se borra sola, y las vueltas largas del hilo principal (VigiaVueltas:
 // las cuentas con un reloj de prueba, sin el bucle de verdad) y sus líneas del registro. Desde la 0.34, el suavizado con
-// que se pinta cada página (ninguno, bajo al encoger, alto al agrandar).
+// que se pinta cada página (ninguno, bajo al encoger, alto al agrandar). Desde la 0.35, R1 con lo retenido (el cupo se ajusta
+// a menos y, con el presupuesto apretado, alrededor solo las pequeñas) y el trozo de la imagen que cae en lo que se pinta.
 
 import Foundation
 import CoreGraphics
@@ -38,6 +39,8 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarLibrosEnDisco(&r)
     probarVueltas(&r)
     probarSuavizado(&r)
+    probarRetenido(&r)
+    probarRecorte(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -944,7 +947,7 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
                 "0.33: una vuelta larga se parte en atender, antes de Core Animation, Core Animation y después: \(String(describing: l))")
     r.comprobar(l?.nuestro == 4 && l?.dibujo == 0.5 && l?.llegadas == 1 && l?.paginas == 2 && l?.estiradas == 1
                 && l?.pixelesEstirados == 2895 * 4096 && l?.mayorAncho == 2895 && l?.mayorAlto == 4096
-                && l?.suavizadoBajo == 1,
+                && l?.suavizadoBajo == 1 && l?.pixelesUsados == 2895 * 4096,
                 "0.33: la vuelta larga lleva lo nuestro, lo pintado y la mayor estirada")
     // sin racha no cuenta; sin despertar antes, tampoco; sin las marcas de en medio, todo es atender
     v.activa = false
@@ -959,7 +962,7 @@ private func probarVueltas(_ r: inout ResultadoPruebas) {
                 "0.33: sin racha o sin despertar no cuenta; sin marcas, todo es atender: \(largas.count), \(v.largas)")
     let linea = VigiaVueltas.linea(doc: 1, largas[0], pellizco: true, zoom: 1.62)
     r.comprobar(linea.hasPrefix("lectura vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 10.0 ms (nuestro 4.0 ms, llegaron 1 nítidas)")
-                && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096; con suavizado bajo 1)"),
+                && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096; con suavizado bajo 1; usados tras recortar 11.9 Mpx)"),
                 "0.33: la línea de una vuelta larga: «\(linea)»")
     r.comprobar(v.resumen == "vueltas largas (> 50 ms): 2, parado 412.0 ms, la peor 312.0 ms (atender 10.0, antes de Core Animation 3.0, Core Animation 290.0, después 9.0)",
                 "0.33: el resumen para la racha: «\(v.resumen)»")
@@ -998,4 +1001,49 @@ private func probarSuavizado(_ r: inout ResultadoPruebas) {
     r.comprobar(exacta == CGInterpolationQuality.none && encoge == .low && encogeMucho == .low && agranda == .high
                 && casiIgual == .high && volteado == .low,
                 "0.34: el suavizado: ninguno si es exacta, bajo al encoger, alto al agrandar o casi igual")
+}
+
+/// 0.35: R1 con lo retenido: el cupo se ajusta a menos que su límite sin sacar lo protegido ni la recién llegada (y sin
+/// apuntarlo como «lo protegido no cupo»); con lo retenido por encima de la mitad del límite, las de alrededor pasan a pedir
+/// solo su pequeña
+private func probarRetenido(_ r: inout ResultadoPruebas) {
+    let c = CupoImagenes<Int>(limite: 100)
+    c.poner(clave(1, 1), 1, coste: 30)
+    c.poner(clave(1, 2), 2, coste: 30)
+    c.poner(clave(1, 3), 3, coste: 30)
+    c.proteger([clave(1, 1)])
+    let fuera = c.ajustar(a: 40, salvo: clave(1, 3))
+    let nada = c.ajustar(a: 100)
+    let otra = c.ajustar(a: 30)
+    r.comprobar(fuera == [clave(1, 2)] && nada.isEmpty && otra == [clave(1, 3)] && c.usado == 30 && c.pasado == 0
+                && c.valor(clave(1, 1)) == 1,
+                "0.35: el cupo se ajusta a menos sin sacar lo protegido ni la recién llegada: \(fuera), \(otra), \(c.usado)")
+    let mb = 1_048_576
+    let tranquilo = MesaLectura.repartoAdelanto(adelanto: [4, 5], lejos: [6, 7], fueraBytes: 100 * mb, limite: 256 * mb)
+    let apretado = MesaLectura.repartoAdelanto(adelanto: [4, 5], lejos: [5, 6, 7], fueraBytes: 200 * mb, limite: 256 * mb)
+    let sinAdelanto = MesaLectura.repartoAdelanto(adelanto: [], lejos: [6], fueraBytes: 200 * mb, limite: 256 * mb)
+    r.comprobar(tranquilo.adelanto == [4, 5] && tranquilo.lejos == [6, 7] && apretado.adelanto.isEmpty
+                && apretado.lejos == [4, 5, 6, 7] && sinAdelanto.adelanto.isEmpty && sinAdelanto.lejos == [6],
+                "0.35: con lo retenido por encima de la mitad, alrededor solo las pequeñas: \(apretado)")
+}
+
+/// 0.35: el trozo de la imagen que cae en lo que se pinta, con 4 píxeles de margen, y dónde va (a la misma escala); entera
+/// si lo pintado abarca casi toda la página o no la toca
+private func probarRecorte(_ r: inout ResultadoPruebas) {
+    let imagen = CGSize(width: 400, height: 800)
+    let sitio = CGRect(x: 0, y: 0, width: 100, height: 200)
+    let arriba = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: 0, y: 0, width: 100, height: 50), imagen: imagen)
+    let medio = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: 10, y: 100, width: 30, height: 20), imagen: imagen)
+    let lejos = LienzoLectura.recorte(sitio: sitio.offsetBy(dx: 50, dy: 1000),
+                                      pintado: CGRect(x: 60, y: 1100, width: 30, height: 20), imagen: imagen)
+    let toda = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: -10, y: -10, width: 200, height: 400), imagen: imagen)
+    let fuera = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: 300, y: 300, width: 10, height: 10), imagen: imagen)
+    r.comprobar(arriba?.fuente == CGRect(x: 0, y: 0, width: 400, height: 204)
+                && arriba?.destino == CGRect(x: 0, y: 0, width: 100, height: 51)
+                && medio?.fuente == CGRect(x: 36, y: 396, width: 128, height: 88)
+                && medio?.destino == CGRect(x: 9, y: 99, width: 32, height: 22)
+                && lejos?.fuente == CGRect(x: 36, y: 396, width: 128, height: 88)
+                && lejos?.destino == CGRect(x: 59, y: 1099, width: 32, height: 22)
+                && toda == nil && fuera == nil,
+                "0.35: el trozo que cae en lo que se pinta: \(String(describing: medio)), \(String(describing: lejos))")
 }

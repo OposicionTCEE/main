@@ -232,6 +232,7 @@ final class VigiaVueltas {
         var mayorAncho = 0
         var mayorAlto = 0
         var suavizadoBajo = 0           // 0.34: de las estiradas, las encogidas con el suavizado bajo
+        var pixelesUsados = 0           // 0.35: de las estiradas, los píxeles usados de verdad (lo recortado)
     }
 
     var activa = false
@@ -310,12 +311,14 @@ final class VigiaVueltas {
     func anotarLlegada() { actual.llegadas += 1 }
 
     /// Una página pintada con una imagen de `ancho` × `alto` píxeles; `exacta`, si cayó píxel a píxel; `encogida`, desde la
-    /// 0.34, si se encogió con el suavizado bajo
-    func anotarPagina(ancho: Int, alto: Int, exacta: Bool, encogida: Bool = false) {
+    /// 0.34, si se encogió con el suavizado bajo; `usados`, desde la 0.35, los píxeles de la imagen usados de verdad (nil: la
+    /// imagen entera)
+    func anotarPagina(ancho: Int, alto: Int, exacta: Bool, encogida: Bool = false, usados: Int? = nil) {
         actual.paginas += 1
         guard !exacta else { return }
         actual.estiradas += 1
         if encogida { actual.suavizadoBajo += 1 }
+        actual.pixelesUsados += usados ?? ancho * alto
         actual.pixelesEstirados += ancho * alto
         if ancho * alto > actual.mayorAncho * actual.mayorAlto {
             actual.mayorAncho = ancho
@@ -325,7 +328,7 @@ final class VigiaVueltas {
 
     /// La línea de una vuelta larga: «vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 8.0 ms (nuestro 5.0 ms,
     /// llegaron 2 nítidas), antes de Core Animation 3.0 ms, Core Animation 290.0 ms, después 11.0 ms; pintar el lienzo 0.4 ms:
-    /// 3 páginas, 2 estiradas (12.3 Mpx, la mayor 2895×4096; con suavizado bajo 2)»
+    /// 3 páginas, 2 estiradas (12.3 Mpx, la mayor 2895×4096; con suavizado bajo 2; usados tras recortar 3.1 Mpx)»
     static func linea(doc n: Int, _ v: Vuelta, pellizco: Bool, zoom: CGFloat) -> String {
         var l = "lectura vuelta larga doc=\(n): \(Medidas.ms(v.total)) ("
         l += (pellizco ? "con pellizco, " : "") + String(format: "zoom %.2f", Double(zoom)) + "): "
@@ -335,7 +338,8 @@ final class VigiaVueltas {
         l += ", \(v.estiradas) estiradas"
         if v.estiradas > 0 {
             l += " (" + String(format: "%.1f", Double(v.pixelesEstirados) / 1_000_000) + " Mpx, la mayor \(v.mayorAncho)×\(v.mayorAlto)"
-            l += "; con suavizado bajo \(v.suavizadoBajo))"
+            l += "; con suavizado bajo \(v.suavizadoBajo)"
+            l += "; usados tras recortar " + String(format: "%.1f", Double(v.pixelesUsados) / 1_000_000) + " Mpx)"
         }
         return l
     }

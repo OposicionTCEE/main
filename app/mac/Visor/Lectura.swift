@@ -9,6 +9,8 @@
 // 0.19.2, el encaje se hace en los píxeles del contexto (`convertToDeviceSpace`). Desde la 0.34, la imagen que no cae
 // píxel a píxel y hay que encoger (durante un zoom, hasta que llega la exacta) se pinta con el suavizado bajo, que cuesta
 // lo que su sitio; con el alto costaba lo que la imagen, y alejar con pellizco se enganchaba (`LienzoLectura.suavizado`).
+// Desde la 0.35, esa imagen se recorta a lo que cae en lo que se pinta (`LienzoLectura.recorte`): AppKit pinta el lienzo
+// por partes y CoreGraphics procesaba la imagen entera en cada una (VISOR.md §9, «Resultado de la 0.34»).
 
 import AppKit
 
@@ -68,6 +70,9 @@ struct MedidaNitidez {
     var alto = 0
     /// 0.34: se encogió con el suavizado bajo (LienzoLectura.suavizado)
     var encogida = false
+    /// 0.35: los píxeles de la imagen que se usaron de verdad (lo recortado; la imagen entera si no se recortó; 0 si no se
+    /// dibujó por no caer en lo que se pintaba)
+    var usados = 0
 }
 
 /// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
@@ -108,6 +113,28 @@ final class LienzoLectura: NSView {
         return .high
     }
 
+    /// 0.35: el trozo de la imagen de una página que cae en lo que se pinta (`pintado`, en puntos del lienzo), con `margen`
+    /// píxeles más por cada lado para el suavizado, y dónde va en el lienzo; nil si conviene dibujar la imagen entera (lo que
+    /// se pinta abarca casi toda la página, o no toca la página). `sitio`: donde va la página entera; `imagen`: su tamaño en
+    /// píxeles. La fila 0 de la imagen es la de arriba del sitio (el lienzo está volteado), como en `CGImage.cropping`. El
+    /// trozo se pinta con la misma escala que la imagen entera: se ven los mismos píxeles. Sin estado, para probarlo.
+    static func recorte(sitio: CGRect, pintado: CGRect, imagen: CGSize, margen: CGFloat = 4) -> (fuente: CGRect, destino: CGRect)? {
+        guard sitio.width > 0, sitio.height > 0, imagen.width > 0, imagen.height > 0 else { return nil }
+        let v = sitio.intersection(pintado)
+        guard !v.isNull, v.width > 0, v.height > 0 else { return nil }
+        if v.width * v.height >= 0.9 * sitio.width * sitio.height { return nil }
+        let sx = imagen.width / sitio.width
+        let sy = imagen.height / sitio.height
+        let x0 = max(0, ((v.minX - sitio.minX) * sx).rounded(.down) - margen)
+        let x1 = min(imagen.width, ((v.maxX - sitio.minX) * sx).rounded(.up) + margen)
+        let y0 = max(0, ((v.minY - sitio.minY) * sy).rounded(.down) - margen)
+        let y1 = min(imagen.height, ((v.maxY - sitio.minY) * sy).rounded(.up) + margen)
+        guard x1 > x0, y1 > y0 else { return nil }
+        let fuente = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        let destino = CGRect(x: sitio.minX + x0 / sx, y: sitio.minY + y0 / sy, width: (x1 - x0) / sx, height: (y1 - y0) / sy)
+        return (fuente, destino)
+    }
+
     override func draw(_ zona: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let inicio = Medidas.ahora()
@@ -124,6 +151,10 @@ final class LienzoLectura: NSView {
         let esperada = (enclosingScrollView?.magnification ?? 1) * pantalla
         let enVentana = convert(NSPoint.zero, to: nil)
         let desvioLienzo = max(Encaje.desvio(enVentana.x * pantalla), Encaje.desvio(enVentana.y * pantalla))
+        // 0.35: lo que se pinta de verdad en esta llamada (AppKit pinta el lienzo por partes): la zona dentro del recorte
+        let clip = ctx.boundingBoxOfClipPath
+        let enClip = zona.intersection(clip)
+        let pintado = (enClip.isNull || enClip.isEmpty) ? zona : enClip
         // un poco más que la zona: el sitio encajado de una página puede pasar de su marco hasta un píxel
         for p in disposicion.paginas(en: zona.insetBy(dx: -2, dy: -2)) {
             let m = disposicion.marco(p)
@@ -145,9 +176,27 @@ final class LienzoLectura: NSView {
                                                         imagen: CGSize(width: imagen.width, height: imagen.height),
                                                         sitio: sitioPx.size)
                 ctx.interpolationQuality = suavizado
-                ctx.translateBy(x: sitio.minX, y: sitio.maxY)
-                ctx.scaleBy(x: 1, y: -1)
-                ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
+                var usados = imagen.width * imagen.height
+                if exacta {
+                    // píxel a píxel (I12): entera, como siempre (no cuesta)
+                    ctx.translateBy(x: sitio.minX, y: sitio.maxY)
+                    ctx.scaleBy(x: 1, y: -1)
+                    ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
+                } else if !sitio.intersects(pintado) {
+                    usados = 0      // 0.35: no cae en lo que se pinta: nada que dibujar
+                } else if let r = LienzoLectura.recorte(sitio: sitio, pintado: pintado,
+                                                        imagen: CGSize(width: imagen.width, height: imagen.height)),
+                          let trozo = imagen.cropping(to: r.fuente) {
+                    // 0.35: solo el trozo que cae en lo que se pinta, a la misma escala
+                    ctx.translateBy(x: r.destino.minX, y: r.destino.maxY)
+                    ctx.scaleBy(x: 1, y: -1)
+                    ctx.draw(trozo, in: CGRect(x: 0, y: 0, width: r.destino.width, height: r.destino.height))
+                    usados = trozo.width * trozo.height
+                } else {
+                    ctx.translateBy(x: sitio.minX, y: sitio.maxY)
+                    ctx.scaleBy(x: 1, y: -1)
+                    ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
+                }
                 ctx.restoreGState()
                 let despues = ctx.convertToDeviceSpace(sitio)
                 alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, escalaCTM: escalaCTM, esperada: esperada,
@@ -155,7 +204,7 @@ final class LienzoLectura: NSView {
                                       desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
                                       desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
                                       desvioLienzo: desvioLienzo, ancho: imagen.width, alto: imagen.height,
-                                      encogida: suavizado == .low))
+                                      encogida: suavizado == .low, usados: usados))
             } else if trozos == nil {
                 alPintarEnBlanco()
             }

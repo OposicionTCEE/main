@@ -62,6 +62,12 @@
 // páginas se pintaron estiradas), cada una con su línea «lectura vuelta larga», y, en la línea de la racha y en la de la
 // memoria, las imágenes del motor vivas fuera del cupo (el lienzo preparado de la 0.33 salía vacío y se quitó en la 0.34).
 //
+// R1 con lo retenido (0.35; VISOR.md §9, «Resultado de la 0.34»): la vista retiene las imágenes que pintó aunque salgan del
+// cupo, y bajando deprisa eso se sumaba al límite (hasta 218 MB más, con aviso de macOS). Ahora cuenta en él: al llegar
+// cada imagen, el cupo guarda como mucho el límite menos lo retenido (`ajustarCupo`), y con lo retenido por encima de la
+// mitad del límite no se adelantan buenas alrededor de lo visible, solo sus pequeñas (`repartoAdelanto`): se sacarían al
+// llegar.
+//
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
 
@@ -279,6 +285,12 @@ final class MesaLectura: NSObject {
     // motor: para contar las imágenes del motor vivas fuera del cupo)
     private let vueltas = VigiaVueltas()
     private var delDiscoEnCupo = Set<ClaveImagen>()
+    // 0.35 (de prueba, para el registro): en la racha, lo más que hubo retenido fuera del cupo, las que se sacaron del cupo
+    // por ello y las veces que no se adelantaron buenas; desde la última línea de memoria, las sacadas
+    private var maxFueraEnRacha = 0
+    private var sacadasEnRacha = 0
+    private var sinAdelantoEnRacha = 0
+    private var sacadasDesdeLinea = 0
 
     override init() {
         super.init()
@@ -1047,6 +1059,14 @@ final class MesaLectura: NSObject {
                 }
             }
         }
+        // 0.35 (R1 con lo retenido): con lo retenido por encima de la mitad del límite, alrededor solo las pequeñas
+        if !adelanto.isEmpty {
+            let reparto = MesaLectura.repartoAdelanto(adelanto: adelanto, lejos: lejos, fueraBytes: fueraDelCupo().bytes,
+                                                      limite: MesaLectura.limiteCupo)
+            if reparto.adelanto.isEmpty && racha != nil { sinAdelantoEnRacha += 1 }
+            adelanto = reparto.adelanto
+            lejos = reparto.lejos
+        }
         var protegidas = Set<ClaveImagen>()
         var queridas = Set<ClaveImagen>()
         // 0.27: con más zoom del que cabe en la página entera, los trozos de lo que se ve (no durante un pellizco)
@@ -1205,6 +1225,7 @@ final class MesaLectura: NSObject {
         for vieja in MesaLectura.sobranAlLlegar(k, cupo.claves(doc: k.doc, pagina: k.pagina), pequena: pequena) {
             cupo.quitar(vieja)
         }
+        ajustarCupo(salvo: k)                       // 0.35: R1 con lo retenido
         t.fotos.removeValue(forKey: k.pagina)       // R3: con la página dibujada, su foto ya no hace falta
         cambios = true
         if actual == k.doc {
@@ -1270,6 +1291,9 @@ final class MesaLectura: NSObject {
             delDiscoEnRacha = 0
             vigia.empezar(ahora: ms)
             vueltas.empezar()       // 0.33
+            maxFueraEnRacha = 0     // 0.35
+            sacadasEnRacha = 0
+            sinAdelantoEnRacha = 0
         } else {
             racha?.anotar(ms: ms, pagina: pagina)
         }
@@ -1291,7 +1315,7 @@ final class MesaLectura: NSObject {
         anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, enBlanco: enBlancoEnRacha,
                                       pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha, zoom: zoomRacha,
                                       pellizco: pellizcoEnRacha, delDisco: delDiscoEnRacha,
-                                      extra: [vueltas.resumen, lineaFueraDelCupo()]))
+                                      extra: [vueltas.resumen, lineaFueraDelCupo(), lineaRetenido()]))
         pintadoEnRacha = []
         seguirPreparando()      // 0.32: quieto otra vez
     }
@@ -1343,11 +1367,41 @@ final class MesaLectura: NSObject {
     /// de camino): las vivas menos las del motor que hay en el cupo (las del disco no son del motor)
     private func lineaFueraDelCupo() -> String {
         delDiscoEnCupo = delDiscoEnCupo.filter { cupo.valor($0) != nil }
+        let f = fueraDelCupo()
+        return "imágenes del motor vivas fuera del cupo \(f.cuantas) (" + String(format: "%.0f", Double(f.bytes) / 1_048_576) + " MB)"
+    }
+
+    /// 0.33–0.35: las imágenes del motor vivas que no están en el cupo, en número y bytes: las vivas menos las del motor que
+    /// hay en el cupo (las del disco no son del motor: `delDiscoEnCupo`; una clave vieja ahí no estorba, porque solo cuentan
+    /// las que están en el cupo). Son las que retiene la vista y las que van de camino.
+    private func fueraDelCupo() -> (cuantas: Int, bytes: Int) {
         let vivas = ImagenesVivas.ahora()
         let enCupo = cupo.suma { !self.delDiscoEnCupo.contains($0) }
-        let n = max(0, vivas.cuantas - enCupo.cuantas)
-        let bytes = max(0, vivas.bytes - enCupo.bytes)
-        return "imágenes del motor vivas fuera del cupo \(n) (" + String(format: "%.0f", Double(bytes) / 1_048_576) + " MB)"
+        return (max(0, vivas.cuantas - enCupo.cuantas), max(0, vivas.bytes - enCupo.bytes))
+    }
+
+    /// 0.35 (R1 con lo retenido): lo que la vista retiene fuera del cupo cuenta en el límite: el cupo guarda como mucho el
+    /// límite menos eso, sin sacar lo protegido ni `salvo` (la que acaba de llegar)
+    private func ajustarCupo(salvo k: ClaveImagen?) {
+        let fuera = fueraDelCupo().bytes
+        if racha != nil { maxFueraEnRacha = max(maxFueraEnRacha, fuera) }
+        guard fuera > 0, cupo.usado + fuera > MesaLectura.limiteCupo else { return }
+        let sacadas = cupo.ajustar(a: max(0, MesaLectura.limiteCupo - fuera), salvo: k)
+        sacadasDesdeLinea += sacadas.count
+        if racha != nil { sacadasEnRacha += sacadas.count }
+    }
+
+    /// 0.35: con lo retenido fuera del cupo por encima de la mitad del límite, las páginas de alrededor solo piden su
+    /// pequeña, como las de lejos: sus buenas se sacarían del cupo al llegar y se volverían a pedir. Sin estado, para probarlo.
+    static func repartoAdelanto(adelanto: [Int], lejos: [Int], fueraBytes: Int, limite: Int) -> (adelanto: [Int], lejos: [Int]) {
+        guard !adelanto.isEmpty, fueraBytes > limite / 2 else { return (adelanto, lejos) }
+        return ([], adelanto + lejos.filter { !adelanto.contains($0) })
+    }
+
+    /// 0.35 (de prueba): para la línea de la racha, lo más que hubo retenido fuera del cupo y lo que se hizo por ello
+    private func lineaRetenido() -> String {
+        return "retenido fuera del cupo, como mucho " + String(format: "%.0f", Double(maxFueraEnRacha) / 1_048_576)
+            + " MB; sacadas del cupo por ello \(sacadasEnRacha); sin adelanto \(sinAdelantoEnRacha) veces"
     }
 
     private func zoomAcabado() {
@@ -1950,7 +2004,7 @@ final class MesaLectura: NSObject {
     // MARK: - Nitidez (0.19.1, I12; de prueba: se quita en F5 con las líneas «memoria» y «medida»)
 
     private func medido(_ m: MedidaNitidez) {
-        vueltas.anotarPagina(ancho: m.ancho, alto: m.alto, exacta: m.exacta, encogida: m.encogida)     // 0.33, 0.34
+        vueltas.anotarPagina(ancho: m.ancho, alto: m.alto, exacta: m.exacta, encogida: m.encogida, usados: m.usados)
         if m.exacta {
             pintadasExactas += 1
             peorAntes = max(peorAntes, m.desvioAntes)
@@ -2054,6 +2108,8 @@ final class MesaLectura: NSObject {
         linea += "; imágenes vivas \(vivas.cuantas) (" + mb(Double(vivas.bytes) / 1_048_576) + " MB), en el cupo \(cupo.cuenta)"
         linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
         linea += "; " + lineaFueraDelCupo()      // 0.33
+        linea += "; sacadas del cupo por lo retenido \(sacadasDesdeLinea)"     // 0.35
+        sacadasDesdeLinea = 0
         linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")
         anotar(linea)
         dibujadas = 0
