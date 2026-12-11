@@ -1042,7 +1042,20 @@ acabar, §1):
   respetarse al copiar: propuesto un tabulador entre partes separadas por un hueco grande (por confirmar); (3) al copiar,
   los renglones de un párrafo se juntan y la palabra partida a final de renglón se une sin guion (`LetraPDF.guion`,
   `FPDFText_IsHyphen`; riesgo: guiones de verdad a final de renglón, «well-known»).
-- Por decidir: (4) el recuadro (explicado: qué es, por qué sale hoy, para qué sirve, implicaciones; propuesta: solo sin
+- Decidido después (15:34): (1) aplazado: «por ahora nos da igual copiar tablas tal y como están. Lo podemos dejar
+  apuntado para más adelante»; el tabulador al copiar de (2), aplazado con ello; (4) descartado: «olvidamos
+  completamente esta funcionalidad, precisamente nosotros tenemos una herramienta de selección alternativa, que ya copia
+  al portapapeles el área identificada» (Recortar): en F3 no hay recuadro ni con ⌥, y en las páginas sin texto (De
+  Grauwe, pp. 215–257) Seleccionar y Resaltar no harán nada hasta el OCR (fase 7); (5) acordada la C: «Me parece
+  razonable, acordado». Nueva (6), por decidir: arrastrar en vertical fuera de las tablas sin coger todo seguido. En su
+  artículo a dos columnas PDFium da el texto columna a columna (p. 2: 43 renglones de la izquierda y después 40 de la
+  derecha) y la regla v0 ya se queda en la columna; el problema sale cuando el PDF guarda partes lado a lado fila a fila
+  (en su corpus, solo tablas, fórmulas y rótulos de gráficos). Propuesta: la regla de columnas de la (1), sin tecla
+  (arrastre que baja sin cruzar un hueco grande: solo las columnas por las que pasa; si cruza, el orden del texto),
+  probada en la tabla 1 del KOF (p. 3, de «Financial Globalisation, de facto» a «17.2»). Otros: Acrobat, Alt para una
+  columna (y le confunden los guiones en patentes a dos columnas); Vista Previa, dentro de la columna y ⌥; Zotero
+  (pdf.js), quejas de selecciones que cruzan columnas y columnas guardadas al revés; Evince, fallo 325189 desde 2005.
+- Por decidir (hasta las 15:34): (4) el recuadro (explicado: qué es, por qué sale hoy, para qué sirve, implicaciones; propuesta: solo sin
   letra a menos de un renglón, ⌥ lo fuerza, siempre en páginas sin texto hasta el OCR); (5) cabeceras, números de
   página y notas al pie al copiar entre páginas: opciones A (todo), B (solo artefactos etiquetados), C (B y detección
   propia prudente: solo entre páginas, franjas de arriba y abajo, repetido en páginas vecinas o alternas salvo números,
