@@ -67,7 +67,8 @@ def filas(d, con_fases):
         ("páginas en blanco", str(total(d, "enBlanco"))),
         ("quieto: huella / en uso (MB)", f"{d.get('quietoHuella', 0):.0f} / {d.get('quietoEnUso', 0):.0f}"),
         ("cerrado: huella / en uso (MB)", f"{d.get('cerradoHuella', 0):.0f} / {d.get('cerradoEnUso', 0):.0f}"),
-        ("pantalla, preparado", f"×{d.get('pantalla', 0):.0f}, {'sí' if d.get('preparado') else 'no'}"),
+        ("pantalla, preparado", f"×{d.get('pantalla', 0):.0f}" + (f" ({d['nombrePantalla']})" if d.get("nombrePantalla") else "")
+         + f", {'sí' if d.get('preparado') else 'no'}"),
     ]
     if con_fases:
         for f in d.get("fases", []):

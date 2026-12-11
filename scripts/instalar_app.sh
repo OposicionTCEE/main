@@ -303,12 +303,13 @@ echo "✅ TCEE $VERSION está en $DESTINO y se abre ahora."
 echo "   Para tenerla en el Dock: con la app abierta, clic derecho en su icono del Dock › Opciones › Mantener en el Dock."
 echo "   Cuando cambien sus pantallas no hace falta repetir esta tarea: basta con volver a abrirla o pulsar ⌘R."
 
-# 5) La prueba fija del visor (desde la 0.36; main/VISOR.md §9, «Prueba fija»): la app la hace sola al abrirse, una vez, si
+# 5) La prueba fija del visor (desde la 0.36; main/VISOR.md §9, «Prueba fija»): la app la hace sola al abrirse (a los 15 s desde la 0.36.1), una vez, si
 #    trae PDFium y está el libro del corpus. La marca la quita la app al empezar.
 if [ -n "$PDFIUM_LISTO" ] && [ -f "$HOME/.tcee/corpus/libro-degrauwe.pdf" ]; then
   mkdir -p "$HOME/.tcee/visor" && : > "$HOME/.tcee/visor/prueba-fija-pendiente"
   echo ""
-  echo "   Al abrirse, la app hace sola la prueba fija del visor (unos 2 minutos), en una ventana suya arriba a la derecha."
+  echo "   A los 15 s de abrirse, la app hace sola la prueba fija del visor (unos 2 minutos), en una ventana suya arriba a la"
+  echo "   derecha de la pantalla más nítida (la Retina, si tienes otra conectada)."
   echo "   Puedes seguir trabajando en otras apps mientras tanto; solo no muevas ni tapes esa ventana. Se cierra sola."
 fi
 open "$DESTINO/TCEE.app"

@@ -1625,3 +1625,11 @@ después.
   minutos. Mientras tanto se puede seguir trabajando en otras apps; solo no hay que moverla ni taparla. Decir a Claude
   cuándo se cerró: Claude lee los números del registro. Un fallo sería que la ventana no saliera, que no se cerrara sola o
   que la app se quedara parada.
+  Probada por el usuario (11/12/2026, instalada a las 11:59, 1387 de 1387; la prueba, sola, de 12:00 a 12:01, sin que el
+  usuario dejara de trabajar): salió bien, pero en la pantalla que no es Retina, más ligera que la de leer; aun así, bajando
+  deprisa, la memoria en uso pasó de la meta (430 MB de 400).
+  **0.36.1 (11/12/2026, de prueba)**, arreglo de la prueba: la ventana sale siempre en la pantalla más nítida, la prueba
+  apunta en qué pantalla se hizo, calienta unos segundos antes de medir y empieza a los 15 s de abrirse la app.
+  **Por comprobar (0.36.1)**: (1) la tarea dice «Pruebas del visor: 1388 de 1388 aciertan (…)»; (2) a los 15 s de abrirse
+  la app, la ventana de la prueba sale arriba a la derecha de la pantalla Retina y se cierra sola en unos 2 minutos; se
+  puede seguir trabajando en otras apps. Decir a Claude «hecho» al cerrarse.

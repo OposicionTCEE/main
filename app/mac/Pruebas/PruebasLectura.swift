@@ -15,7 +15,8 @@
 // las cuentas con un reloj de prueba, sin el bucle de verdad) y sus líneas del registro. Desde la 0.34, el suavizado con
 // que se pinta cada página (ninguno, bajo al encoger, alto al agrandar). Desde la 0.35, el trozo de la imagen que cae en lo
 // que se pinta (R1 con lo retenido, de la 0.35, se quitó en la 0.36 con su prueba). Desde la 0.36, la prueba fija del visor:
-// su plan, las cuentas de cada instante, lo medido por fases y sus líneas (sin panel ni PDFium).
+// su plan, las cuentas de cada instante, lo medido por fases y sus líneas (sin panel ni PDFium); desde la 0.36.1, calentar
+// antes de medir y la pantalla de la prueba.
 
 import Foundation
 import CoreGraphics
@@ -1025,7 +1026,8 @@ private func probarRecorte(_ r: inout ResultadoPruebas) {
                 "0.35: el trozo que cae en lo que se pinta: \(String(describing: medio)), \(String(describing: lejos))")
 }
 
-/// 0.36: la prueba fija: el plan (las fases en orden, tres pellizcos de cada clase, entre 75 y 100 s, y baja hasta 0,6), el
+/// 0.36: la prueba fija: el plan (las fases en orden, tres pellizcos de cada clase, entre 75 y 100 s, y baja hasta 0,6; desde la
+/// 0.36.1, antes, calentar sin medir), la pantalla (0.36.1: la más nítida; entre ellas, la de la app), el
 /// procesador del Mac entre dos lecturas, las cuentas de cada instante (el desplazamiento, recto; el zoom, igual de deprisa
 /// en cada duplicación; las dos, sin pasarse del final), lo medido por fases y el resumen (su línea y el JSON de ida y vuelta)
 private func probarPruebaFija(_ r: inout ResultadoPruebas) {
@@ -1034,13 +1036,25 @@ private func probarPruebaFija(_ r: inout ResultadoPruebas) {
     var orden: [String] = []
     for p in pasos where orden.last != p.fase { orden.append(p.fase) }
     let pellizcos = pasos.filter { if case .pellizco = $0.accion { return true } else { return false } }
+    let medidos = pellizcos.filter { $0.fase != PlanPrueba.calentar }
     let alejar = pellizcos.filter { $0.fase == "alejar" }
-    r.comprobar(total >= 75 && total <= 100 && pellizcos.count == 9 && alejar.count == 3
-                && alejar.allSatisfy { $0.accion == .pellizco(desde: PlanPrueba.zoomMaximo, hasta: PlanPrueba.zoomMinimo) }
-                && orden == ["bajar", "subir"] + Array(repeating: ["acercar", "alejar", "volver"], count: 3).flatMap { $0 }
-                    + ["quieto"]
-                && pasos.first?.accion == .desplazar(desde: 0, hasta: PlanPrueba.bajarHasta) && PlanPrueba.bajarHasta == 0.6,
-                "0.36: el plan de la prueba fija: \(total) s, \(pellizcos.count) pellizcos, fases \(orden)")
+    let calentar = pasos.prefix { $0.fase == PlanPrueba.calentar }
+    var esperado = [PlanPrueba.calentar, "bajar", "subir"]
+    for _ in 0..<3 { esperado += ["acercar", "alejar", "volver"] }
+    esperado.append("quieto")
+    let bajar = pasos.first { $0.fase == "bajar" }
+    let tiempos = total >= 75 && total <= 100 && medidos.count == 9 && alejar.count == 3
+    let alejarBien = alejar.allSatisfy { $0.accion == .pellizco(desde: PlanPrueba.zoomMaximo, hasta: PlanPrueba.zoomMinimo) }
+    let bajarBien = bajar?.accion == .desplazar(desde: 0, hasta: PlanPrueba.bajarHasta) && PlanPrueba.bajarHasta == 0.6
+    let calentarBien = calentar.count == 5 && calentar.last?.accion == .esperar
+    r.comprobar(tiempos && alejarBien && orden == esperado && bajarBien && calentarBien,
+                "0.36: el plan de la prueba fija (0.36.1: calentar antes, sin medir): \(total) s, \(medidos.count) pellizcos medidos, fases \(orden)")
+    let dos = PruebaFija.elegirPantalla(escalas: [1, 2], deLaApp: 0)
+    let laDeLaApp = PruebaFija.elegirPantalla(escalas: [2, 1, 2], deLaApp: 2)
+    let primera = PruebaFija.elegirPantalla(escalas: [2, 2], deLaApp: nil)
+    let ninguna = PruebaFija.elegirPantalla(escalas: [], deLaApp: 0)
+    r.comprobar(dos == 1 && laDeLaApp == 2 && primera == 0 && ninguna == nil,
+                "0.36.1: la pantalla de la prueba, la más nítida y, entre ellas, la de la app: \(String(describing: dos)), \(String(describing: laDeLaApp))")
     let a = PruebaFija.TicsMac(usuario: UInt32.max - 49, sistema: 10, nice: 0)
     let b2 = PruebaFija.TicsMac(usuario: 50, sistema: 110, nice: 100)
     let mac = PruebaFija.segundosMac(desde: a, hasta: b2, ticsPorSegundo: 100)

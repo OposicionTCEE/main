@@ -12,6 +12,11 @@
 // No vale (y lo dice) si el panel deja de verse más de 1 s (tapado, en otro escritorio) o si el libro no acabó de prepararse
 // antes de empezar: la preparación se haría a ratos durante la prueba y los números no serían comparables.
 //
+// Desde la 0.36.1, en la pantalla más nítida (la primera, de la 0.36, cayó en una de 1 píxel por punto, más ligera que la
+// de leer, y dijo ×2 por medir antes de que el panel cambiara de pantalla): el panel se crea ya en ella, la escala se mide
+// al empezar los pasos y, antes de medir, unos segundos de calentamiento (bajar un poco, volver y un pellizco corto) para
+// que lo que solo cuesta la primera vez no caiga en las fases. La app la lanza a los 15 s de abrirse.
+//
 // Los pellizcos son de mentira: cambian el aumento como lo haría el gesto y avisan al visor de que empieza y acaba, pero
 // AppKit no sabe que hay un gesto (con el dedo puede ahorrarse algún repintado). Sirven para comparar, no como cifra
 // absoluta del gesto. Lo que no depende de AppKit (el plan, las cuentas de cada instante, lo medido y su línea) va aparte,
@@ -35,6 +40,8 @@ enum PlanPrueba {
     static let esperaPreparacion: Double = 40
     /// Las fases, en el orden de las líneas del registro
     static let fases = ["bajar", "subir", "acercar", "alejar", "volver", "quieto"]
+    /// 0.36.1: los pasos de calentar llevan esta fase, que no se mide
+    static let calentar = ""
 
     enum Accion: Equatable {
         case esperar
@@ -52,6 +59,12 @@ enum PlanPrueba {
 
     static func pasos() -> [Paso] {
         var p: [Paso] = [
+            // 0.36.1: calentar, sin medir
+            Paso(fase: calentar, segundos: 1.5, accion: .desplazar(desde: 0, hasta: 0.04)),
+            Paso(fase: calentar, segundos: 1.5, accion: .desplazar(desde: 0.04, hasta: 0)),
+            Paso(fase: calentar, segundos: 1, accion: .pellizco(desde: zoom, hasta: 3)),
+            Paso(fase: calentar, segundos: 1, accion: .pellizco(desde: 3, hasta: zoom)),
+            Paso(fase: calentar, segundos: 2, accion: .esperar),
             Paso(fase: "bajar", segundos: segundosBajar, accion: .desplazar(desde: 0, hasta: bajarHasta)),
             Paso(fase: "bajar", segundos: pausa, accion: .esperar),
             Paso(fase: "subir", segundos: segundosBajar, accion: .desplazar(desde: bajarHasta, hasta: 0)),
@@ -140,7 +153,8 @@ struct ResultadoPrueba: Codable, Equatable {
     var valida = true
     var motivo = ""
     var zoom = Double(PlanPrueba.zoom)
-    var pantalla: Double = 0        // píxeles por punto de la pantalla del panel
+    var pantalla: Double = 0        // píxeles por punto de la pantalla del panel (0.36.1: medidos al empezar los pasos)
+    var nombrePantalla = ""         // 0.36.1
     var preparado = false           // si el libro acabó de prepararse antes de empezar
     var esperaInicial: Double = 0   // segundos desde que se abrió el libro hasta empezar
     var baseHuella: Double = 0
@@ -193,7 +207,8 @@ struct ResultadoPrueba: Codable, Equatable {
         r += "; atascos \(atascos), en blanco \(enBlanco)"
         r += "; al acabar, quieto: huella " + ResultadoPrueba.mb(quietoHuella) + " MB, en uso " + ResultadoPrueba.mb(quietoEnUso)
         r += "; cerrado: huella " + ResultadoPrueba.mb(cerradoHuella) + " MB, en uso " + ResultadoPrueba.mb(cerradoEnUso)
-        r += "; pantalla ×" + String(format: "%.0f", pantalla) + ", libro preparado " + (preparado ? "sí" : "no")
+        r += "; pantalla ×" + String(format: "%.0f", pantalla) + (nombrePantalla.isEmpty ? "" : " (\(nombrePantalla))")
+        r += ", libro preparado " + (preparado ? "sí" : "no")
         r += " (espera " + String(format: "%.1f s", esperaInicial) + ")"
         l.append(r)
         return l
@@ -249,6 +264,23 @@ final class PruebaFija: NSObject {
     static func segundosMac(desde a: TicsMac, hasta b: TicsMac, ticsPorSegundo: Int = sysconf(_SC_CLK_TCK)) -> Double {
         let tics = Double(b.usuario &- a.usuario) + Double(b.sistema &- a.sistema) + Double(b.nice &- a.nice)
         return tics / Double(max(1, ticsPorSegundo))
+    }
+
+    /// 0.36.1: cuál de las pantallas, por sus píxeles por punto: la más nítida y, si hay varias, la de la app (`deLaApp`, su
+    /// índice). Sin AppKit, para probarlo.
+    static func elegirPantalla(escalas: [CGFloat], deLaApp: Int?) -> Int? {
+        guard let mejor = escalas.max() else { return nil }
+        if let a = deLaApp, a >= 0, a < escalas.count, escalas[a] == mejor { return a }
+        return escalas.firstIndex(of: mejor)
+    }
+
+    /// 0.36.1: la pantalla de la prueba: la más nítida (donde se lee) y, entre ellas, la de la ventana de la app
+    static func pantallaDePrueba() -> NSScreen? {
+        let pantallas = NSScreen.screens
+        let ventana = NSApp.windows.first { $0.isVisible && !($0 is NSPanel) }
+        let deLaApp = ventana?.screen.flatMap { s in pantallas.firstIndex { $0 == s } }
+        guard let i = elegirPantalla(escalas: pantallas.map { $0.backingScaleFactor }, deLaApp: deLaApp) else { return nil }
+        return pantallas[i]
     }
 
     /// La memoria en uso de la app (malloc y las imágenes de página), en MB
@@ -329,11 +361,16 @@ final class PruebaFija: NSObject {
         }
     }
 
-    /// El panel: flotante, en todos los escritorios, sin quedarse con el teclado; arriba a la derecha de la pantalla
+    /// El panel: flotante, en todos los escritorios, sin quedarse con el teclado; arriba a la derecha de la pantalla más
+    /// nítida, creado ya ahí (0.36.1: sin cambiar de pantalla después, que obliga a pedir otra vez todas las imágenes)
     private func crearPanel() {
         let marco = NSRect(x: 0, y: 0, width: PlanPrueba.ancho, height: PlanPrueba.alto)
-        let p = NSPanel(contentRect: marco, styleMask: [.titled, .nonactivatingPanel, .utilityWindow],
-                        backing: .buffered, defer: false)
+        let estilo: NSWindow.StyleMask = [.titled, .nonactivatingPanel, .utilityWindow]
+        let zona = PruebaFija.pantallaDePrueba()?.visibleFrame ?? NSScreen.main?.visibleFrame ?? marco
+        let alto = NSWindow.frameRect(forContentRect: marco, styleMask: estilo).height
+        let sitio = NSRect(x: zona.maxX - PlanPrueba.ancho - 16, y: zona.maxY - 16 - alto,
+                           width: PlanPrueba.ancho, height: PlanPrueba.alto)
+        let p = NSPanel(contentRect: sitio, styleMask: estilo, backing: .buffered, defer: false)
         p.title = "Prueba fija del visor: acaba sola en unos 2 minutos; no la muevas ni la tapes"
         p.level = .floating
         p.hidesOnDeactivate = false
@@ -347,11 +384,7 @@ final class PruebaFija: NSObject {
         p.contentView = contenedor
         lectura.vista.desplazamiento.backgroundColor = NSColor(white: 0.93, alpha: 1)
         lectura.colocar(en: contenedor, web: fondo)
-        if let pantalla = NSScreen.main?.visibleFrame {
-            p.setFrameTopLeftPoint(NSPoint(x: pantalla.maxX - p.frame.width - 16, y: pantalla.maxY - 16))
-        }
         p.orderFrontRegardless()
-        resultado.pantalla = Double(p.backingScaleFactor)
         panel = p
     }
 
@@ -371,7 +404,13 @@ final class PruebaFija: NSObject {
         guard !acabada, !empezada else { return }
         empezada = true
         resultado.esperaInicial = (Medidas.ahora() - abierto) / 1000
-        anotar("prueba fija: empiezan los pasos (zoom \(PlanPrueba.zoom), ventana \(Int(PlanPrueba.ancho))×\(Int(PlanPrueba.alto)))")
+        // 0.36.1: la escala, ya con el panel en su pantalla
+        resultado.pantalla = Double(panel?.backingScaleFactor ?? 0)
+        resultado.nombrePantalla = panel?.screen?.localizedName ?? ""
+        var linea = "prueba fija: empiezan los pasos (zoom \(PlanPrueba.zoom), ventana \(Int(PlanPrueba.ancho))×\(Int(PlanPrueba.alto))"
+        linea += ", pantalla ×" + String(format: "%.0f", resultado.pantalla) + " «\(resultado.nombrePantalla)»"
+        linea += " de \(NSScreen.screens.count); calentar antes de medir)"
+        anotar(linea)
         pasos = PlanPrueba.pasos()
         indice = -1
         siguientePaso()

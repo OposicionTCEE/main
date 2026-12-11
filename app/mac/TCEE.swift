@@ -109,6 +109,7 @@
 // 0.36: fuera la regla de la 0.35 en el cupo (el recorte se queda) y la prueba fija del visor (Visor/PruebaFija.swift):
 // sola al abrirse tras cada instalación, si el instalador dejó ~/.tcee/visor/prueba-fija-pendiente, y en Pruebas › Prueba
 // fija del visor (lanzarPruebaFija; VISOR.md §9, «Prueba fija»).
+// 0.36.1: la prueba fija, a los 15 s de abrirse (antes, 6) y en la pantalla más nítida (Visor/PruebaFija.swift).
 import Cocoa
 import Security
 import WebKit
@@ -4219,10 +4220,11 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         NSApp.mainMenu = Delegado.menu()
         if let inicio = URL(string: "tcee://tcee/app/index.html") { web.load(URLRequest(url: inicio)) }
         NSApp.activate(ignoringOtherApps: true)
-        // 0.36, de prueba (en F5, fuera): la prueba fija del visor, sola tras cada instalación (el instalador deja la marca)
+        // 0.36, de prueba (en F5, fuera): la prueba fija del visor, sola tras cada instalación (el instalador deja la marca);
+        // desde la 0.36.1, a los 15 s, con lo del arranque de la app ya hecho
         if PruebaFija.tomarPendiente() {
-            RegistroMesa.anotar("prueba fija: pendiente tras la instalación; empieza en 6 s")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.lanzarPruebaFija() }
+            RegistroMesa.anotar("prueba fija: pendiente tras la instalación; empieza en 15 s")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.lanzarPruebaFija() }
         }
     }
 

@@ -19,9 +19,22 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   fija mide los dos; 0.38, trozos, lo hallado y la versión pequeña en capas; 0.39, por defecto si gana y el usuario lo da
   por bueno (el de ahora, de reserva hasta F5). Metas en la prueba fija: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos
   segundos de procesador que el lienzo de ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar lo demás.
+- **0.36.1, la prueba fija en la pantalla de leer** (11/12/2026; arreglo de la prueba de la 0.36, el visor no cambia). La
+  primera prueba fija (§9, «Resultado de la primera prueba fija») cayó en una pantalla de 1 píxel por punto, más ligera que
+  la de leer (×2), y su resumen dijo «×2» por leer la escala antes de que el panel cambiara de pantalla. Ahora:
+  - El panel se crea ya en la pantalla más nítida (`PruebaFija.elegirPantalla`: la de más píxeles por punto y, entre ellas,
+    la de la ventana de la app), arriba a la derecha, sin cambiar de pantalla después.
+  - La escala y el nombre de la pantalla se miden al empezar los pasos (`pantalla ×N (nombre)` en el resumen y en el JSON,
+    `nombrePantalla`).
+  - Antes de medir, 7 s de calentar (fase `""`, sin medir: bajar un poco y volver, un pellizco de 1,4 a 3 y vuelta, 2 s
+    quieto), para que lo que solo cuesta la primera vez no caiga en las fases; la app la lanza a los 15 s de abrirse (antes,
+    6), con lo del arranque ya hecho.
+  - Pruebas: 1 más en `probarPruebaFija` (la pantalla elegida) y el plan con calentar: T = 1388 (1054 sin PDFium).
 - **0.36, punto de partida del lienzo por capas: fuera la regla de la 0.35 y la prueba fija automática** (11/12/2026;
   aprobada por el usuario a las 11:11: «Bien. Vamos con ello», con las pruebas automáticas en lo posible y sin dejar de
-  trabajar mientras tanto). Primer paso del camino B (arriba); el lienzo no cambia.
+  trabajar mientras tanto; instalada a las 11:59, 1387 de 1387 y el corpus 3190 de 3190, y la prueba fija hecha sola de
+  12:00:21 a 12:01:46, válida, pero en la pantalla ×1: §9, «Resultado de la primera prueba fija»). Primer paso del camino
+  B (arriba); el lienzo no cambia.
   - Fuera R1 con lo retenido (`CupoImagenes.ajustar`, `ajustarCupo`, `repartoAdelanto` y sus cuentas): el cupo vuelve a
     ser el de la 0.34 (256 MB, sin mirar lo que retiene la vista). Se quedan el recorte de la 0.35 y la medida de lo
     retenido en la racha (`anotarRetenido`, `retenido fuera del cupo, como mucho R MB`, ya sin «sacadas» ni «sin adelanto»).
@@ -728,7 +741,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/LibrosEnDisco.swift` | Libros en disco (0.32): `LibroEnDisco` (lo que hay de un libro: pequeñas y texto) y `LibrosEnDisco` (huella SHA-256, carpetas, uso y recorte a 3, JPEG de las pequeñas, texto plegado en JSON, colas de leer y escribir); sin AppKit ni PDFium; desde la 0.33, una sola forma de dibujar (`variante(lado:)`) y `borrarOtrasVariantes` (la carpeta vieja de las negras) | 0.32 |
 | `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`); desde la 0.32, libros en disco y preparación en los ratos libres (`adjuntarLibro`, `seguirPreparando`, `leerDelDisco`, `enDisco`, `ordenPreparar`) y `letrasNegras`; desde la 0.33, sin `letrasNegras`, y las vueltas largas (`vueltas`, `medirNuestro`, `vueltaLarga`), `lineaPreparado` y `lineaFueraDelCupo` (`delDiscoEnCupo`), de prueba; `lineaPreparado`, de la 0.33, se quitó en la 0.34; desde la 0.35, R1 con lo retenido (`fueraDelCupo`, `ajustarCupo`, `repartoAdelanto`, `lineaRetenido`), que la 0.36 quitó salvo la medida (`fueraDelCupo`, `anotarRetenido`, `lineaRetenido`); desde la 0.36, para la prueba fija, `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba` | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado); desde la 0.33, `probarVueltas` y, en `probarLibrosEnDisco`, la carpeta vieja de las negras (fuera las dos pruebas de `Grises`); desde la 0.34, `probarSuavizado`; desde la 0.35, `probarRecorte` (`probarRetenido`, de la 0.35, se quitó en la 0.36); desde la 0.36, `probarPruebaFija` | 0.19 |
-| `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`). De prueba: en F5, fuera | 0.36 |
+| `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado; desde la 0.36.1, calentar antes de medir, fase `calentar`), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`; desde la 0.36.1, `elegirPantalla` y `pantallaDePrueba`: la más nítida). De prueba: en F5, fuera | 0.36 |
 | `scripts/visor/prueba_fija.py` | Compara los resultados de la prueba fija, una columna por prueba (`--ultimas N`, `--fases`); solo lee | 0.36 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
@@ -1017,6 +1030,9 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1388 desde la 0.36.1: 1 más en `probarPruebaFija` (la pantalla: la más nítida, entre ellas la de la app, la primera
+  si no es ninguna de ellas, ninguna sin pantallas) y el plan con calentar (5 pasos sin fase antes de bajar, 86,5 s, 9
+  pellizcos medidos). Sin PDFium, T = 1054.
 - T = 1387 desde la 0.36: fuera las 2 de `probarRetenido` (con la regla de la 0.35) y 5 en `probarPruebaFija` (el plan:
   fases en orden, 9 pellizcos, 3 de 8 a 0,1, 79,5 s y bajar hasta 0,6; el procesador del Mac, también con el contador de
   32 bits dando la vuelta; el desplazamiento y el zoom de cada instante, sin pasarse; lo medido en una fase con dos rachas
@@ -1485,14 +1501,16 @@ ampliar al máximo y alejar hasta ver la página entera, tres veces; alejar hast
 **Prueba fija** (desde la 0.36; `Visor/PruebaFija.swift`). Para comparar versiones (y, desde la 0.37, los dos lienzos)
 con números comparables: hasta la 0.35 cada prueba era a mano y distinta (zoom 1,09, 1,40, 1,43, 1,67; bajar más o menos
 deprisa), y no se podía decir si una versión mejoraba el conjunto.
-- Cuándo: sola, a los 6 s de abrirse la app tras cada instalación con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf` (el
+- Cuándo: sola, a los 15 s de abrirse la app (6 s en la 0.36) tras cada instalación con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf` (el
   instalador deja `~/.tcee/visor/prueba-fija-pendiente` y la app la quita al mirarla: una por instalación); y cuando se
   quiera, en Pruebas › Prueba fija del visor. Una cada vez.
 - Dónde: un panel propio (`NSPanel`, `.nonactivatingPanel`, nivel flotante, en todos los escritorios) de 1000 × 720 pt
-  arriba a la derecha de la pantalla principal, con su propio `MesaLectura` (el de la Mesa no se toca). No se queda con el
+  arriba a la derecha de la pantalla más nítida (desde la 0.36.1; en la 0.36, `NSScreen.main`, que fue una ×1), creado ya
+  en ella, con su propio `MesaLectura` (el de la Mesa no se toca). No se queda con el
   teclado: el usuario sigue trabajando en otras apps; solo no debe moverlo ni taparlo. Durante la prueba, la app pide al
   sistema que no la duerma (`beginActivity`, `.userInitiated` y `.latencyCritical`).
-- Qué hace (`PlanPrueba.pasos`, unos 80 s, más la espera a que el libro esté preparado y 2 s al cerrar): abre De Grauwe,
+- Qué hace (`PlanPrueba.pasos`, unos 80 s medidos y, desde la 0.36.1, 7 s antes de calentar, sin medir: bajar un poco y
+  volver, un pellizco de 1,4 a 3 y vuelta, 2 s quieto; más la espera a que el libro esté preparado y 2 s al cerrar): abre De Grauwe,
   espera a que acabe la preparación (`alAcabarPreparacion`; como mucho 40 s) y 2 s más; a zoom 1,4, baja de arriba hasta
   0,6 de lo que se puede bajar (la página ~154) en 17 s, unas 9 páginas por segundo (lo que bajó el usuario deprisa en la
   prueba de la 0.35: 8,6), y sube igual, con 2,5 s quieto tras cada uno; después, tres veces, el pellizco de 1,4 a 8 en
@@ -1519,6 +1537,38 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la primera prueba fija (0.36)** (11/12/2026; instalada a las 11:59, 1387 de 1387 y el corpus 3190 de 3190;
+la prueba, sola, de 12:00:21 a 12:01:46, válida; el libro, preparado en 0,5 s con todo del disco; el usuario siguió
+trabajando en otras apps).
+
+| Fase | Procesador app (Mac) | En uso máx | Huella máx | Retenido máx | Atascos | Vueltas largas | En blanco |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bajar 1→155 en 17 s (+2,5 s) | 7,3 s (26,9) | +414 MB | +630 MB | 135 MB | 1 (176 ms) | 1 (195,5 ms) | 0 |
+| Subir | 6,2 s (21,1) | +352 | +376 | 4 | 1 (19 ms) | 0 | 0 |
+| Acercar 1,4→8 (×3) | 2,7 s (10,9) | +368 | +429 | 11 | 0 | 0 | 0 |
+| Alejar 8→0,1 (×3) | 4,0 s (20,3) | +298 | +444 | 30 | 4 (150 ms, peor 43) | 0 | 0 |
+| Volver 0,1→1,4 (×3) | 2,5 s (14,3) | +266 | +260 | 10 | 0 | 0 | 0 |
+| Quieto 6 s | 0,1 s (4,3) | +250 | +250 | 6 | 0 | 0 | 0 |
+
+Al empezar: en uso 16 MB, huella 25. Al acabar, quieto: en uso 266, huella 274; cerrado (2 s): en uso 40, huella 47.
+Total: procesador de la app 22,9 s en 80 s medidos (29 % de un núcleo de media; bajando, 37 %), del Mac 97,8 s.
+
+- [Seguro] La prueba cayó en una pantalla de 1 píxel por punto: sus líneas `nitidez` dicen `pantalla ×1` (las de todas
+  las pruebas del usuario, `×2`) y el cupo guardó 83 páginas en 255 MB (unos 3 MB cada una: ×1). El resumen dijo «×2»
+  porque la escala se leyó al crear el panel, aún en la pantalla principal, antes de moverlo a la de `NSScreen.main`; al
+  cambiar de pantalla, las primeras imágenes, pedidas a ×2 (1666 × 2358), se pintaron encogidas hasta llegar las de ×1.
+  Con ×1, cada página nítida tiene la cuarta parte de píxeles: la prueba sale más ligera que leyendo, y alejar desde 8 no
+  da vueltas largas (a ×2, en la 0.35, 179 ms). Arreglado en la 0.36.1.
+- [Seguro] Aun a ×1, el lienzo de ahora no cumple la meta de memoria: en uso hasta 430 MB (meta: 400) y huella hasta 655
+  MB bajando, con 135 MB de páginas retenidas por la vista; subiendo, en cambio, casi nada retenido (4 MB). Al cerrar el
+  libro se suelta todo (40 MB en uso).
+- Una vuelta larga de 195,5 ms a los 5 s de bajar, toda en atender, sin apenas nada nuestro (0,3 ms) ni pintado (0,1 ms;
+  4 páginas encogidas de las pedidas a ×2: 8,1 Mpx, 2,4 tras recortar): [Suposición] algo que solo cuesta la primera vez
+  (el panel recién cambiado de pantalla, el primer desplazamiento) o el arranque de la app, 14 s antes. La 0.35 tuvo una
+  parecida al abrir (291 ms). Por eso la 0.36.1 calienta antes de medir y empieza a los 15 s; si sigue, se mira con más
+  detalle.
+- `prueba_fija.py` en el Mac (por el puente) da la misma tabla a partir del JSON.
 
 **Resultado de la 0.35** (11/12/2026; instalada a las 10:25, 1384 de 1384, el corpus 3190 de 3190; prueba de 10:27 a 10:28,
 De Grauwe abierto a zoom 1,34 y, tras ⌘+, 1,67). El usuario (10:28): «Parece funcionar bien».
@@ -2300,6 +2350,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 11/12/2026 | 0.36.1 | Prueba fija: el panel, creado ya en la pantalla más nítida (`elegirPantalla`, `pantallaDePrueba`); la escala y el nombre de la pantalla, medidos al empezar los pasos (`nombrePantalla`); 7 s de calentar antes de medir (fase `calentar`, sin medir); la app la lanza a los 15 s. `prueba_fija.py` enseña el nombre de la pantalla. Pruebas: T = 1388 | Nube: sintaxis (tree-sitter); instalador simulado 11/11 |
 | 11/12/2026 | 0.36 | Fuera R1 con lo retenido (`CupoImagenes.ajustar`, `ajustarCupo`, `repartoAdelanto`, las cuentas de sacadas y sin adelanto); se quedan el recorte y la medida de lo retenido (`anotarRetenido`). Prueba fija: `Visor/PruebaFija.swift` (`PlanPrueba`, `MedidaFase`, `ResultadoPrueba`, `PruebaFija`), en `MesaLectura` `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`, `VigiaVueltas.desinstalar`; en `TCEE.swift`, Pruebas › Prueba fija del visor y la prueba sola tras instalar; el instalador deja la marca (paso 5); `scripts/visor/prueba_fija.py`. Pruebas: T = 1387 | Nube: sintaxis (tree-sitter); instalador simulado 11/11 (y detecta la marca sin crear o creada sin hacer falta); `prueba_fija.py` con resultados de mentira |
 | 11/12/2026 | 0.35 | R1 con lo retenido: `CupoImagenes.ajustar`, `fueraDelCupo`, `ajustarCupo` (en `llego`), `repartoAdelanto` (en `pedirDibujos`) y `lineaRetenido`; recorte de las imágenes no exactas: `LienzoLectura.recorte` + `CGImage.cropping` en `draw` (`pintado`: la zona dentro del recorte del contexto), `MedidaNitidez.usados` y `Vuelta.pixelesUsados`. Pruebas: 3 más (T = 1384) | Nube: sintaxis (tree-sitter) |
 | 11/12/2026 | 0.34 | `LienzoLectura.suavizado`: ninguno si es exacta, bajo al encoger, alto al agrandar (antes, alto siempre que no fuera exacta); `MedidaNitidez.encogida` y `VigiaVueltas.Vuelta.suavizadoBajo` (`con suavizado bajo S` en la línea de la vuelta larga); fuera `lineaPreparado`. Pruebas: 1 más (T = 1381) | Nube: sintaxis (tree-sitter) |
