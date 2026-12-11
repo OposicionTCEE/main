@@ -1446,7 +1446,7 @@ Las seis vueltas largas, una a una (zoom al acabarla; páginas estiradas en ella
   y 14 (127 MB) al acabar las bajadas y 0 en las líneas siguientes. [Probable] Son lo último que pintó la vista, que AppKit
   guarda hasta repintar (§9, «Las imágenes vivas»), y duran poco.
 - [Seguro] Memoria: en uso como mucho 296 MB en las líneas `memoria` (09:31:46), huella hasta unos 490 MB (reciclados de
-  las 09:31:42–59) y ningún aviso de macOS. No se compara con la 0.32: allí el zoom era 1,40 y cada buena, un 70 % mayor
+  las 09:31:42–59) y ningún aviso de macOS. No se compara con la 0.32: allí el zoom era 1,40 y cada buena, un 65 % mayor
   (15,7 MB frente a 9,5).
 - Propuesto al usuario (09:4x) como 0.34: las imágenes que hay que encoger (más grandes que su sitio; solo pasa durante un
   zoom y hasta que llega la exacta) se pintan con el suavizado bajo (`.low`), y las que se estiran hacia arriba siguen con
