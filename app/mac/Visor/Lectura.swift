@@ -61,6 +61,9 @@ struct MedidaNitidez {
     var desvioPagina: CGFloat
     /// Lo mismo, del lienzo en la ventana (con lo desplazado)
     var desvioLienzo: CGFloat
+    /// 0.33: la imagen pintada, en píxeles (para las vueltas largas: VigiaVueltas.anotarPagina)
+    var ancho = 0
+    var alto = 0
 }
 
 /// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
@@ -131,7 +134,7 @@ final class LienzoLectura: NSView {
                                       exacta: exacta,
                                       desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
                                       desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
-                                      desvioLienzo: desvioLienzo))
+                                      desvioLienzo: desvioLienzo, ancho: imagen.width, alto: imagen.height))
             } else if trozos == nil {
                 alPintarEnBlanco()
             }

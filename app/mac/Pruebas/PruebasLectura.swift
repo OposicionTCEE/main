@@ -9,8 +9,10 @@
 // Desde la 0.29, las ayudas de la búsqueda: el primer hallazgo desde una página, pasar al siguiente y páginas sin letras.
 // Desde la 0.30, qué se pide al motor con una buena ya en camino (solo una pequeña) y la cola que guarda lo que se salta.
 // Desde la 0.31, la línea del registro que dice si la app arrancó con MallocSpaceEfficient=1.
-// Desde la 0.32, las letras más negras (la tabla y su paso por un mapa BGRA), el orden de la preparación, los libros en disco
-// (huella, pequeñas, texto y recorte, en una carpeta temporal) y las pequeñas del disco en la línea de la racha.
+// Desde la 0.32, el orden de la preparación, los libros en disco (huella, pequeñas, texto y recorte, en una carpeta temporal)
+// y las pequeñas del disco en la línea de la racha (las dos de las letras más negras se fueron con ellas en la 0.33).
+// Desde la 0.33, la carpeta vieja de las pequeñas negras se borra sola, y las vueltas largas del hilo principal (VigiaVueltas:
+// las cuentas con un reloj de prueba, sin el bucle de verdad) y sus líneas del registro.
 
 import Foundation
 import CoreGraphics
@@ -33,6 +35,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarDespacho(&r)
     probarLineaMalloc(&r)
     probarLibrosEnDisco(&r)
+    probarVueltas(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -833,17 +836,9 @@ private func probarLineaMalloc(_ r: inout ResultadoPruebas) {
                 "0.31: la línea de malloc dice si el ajuste está puesto: «\(puesto)», «\(sin)», «\(otro)»")
 }
 
-/// 0.32: las letras más negras, el orden de la preparación, los libros en disco y la línea de la racha con las del disco
+/// 0.32: el orden de la preparación, los libros en disco y la línea de la racha con las del disco; desde la 0.33, sin las
+/// letras más negras y con la carpeta vieja de sus pequeñas borrada al preparar el libro
 private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
-    // las letras más negras: el blanco y el negro igual, los grises más oscuros; solo los tres colores, no el alfa
-    let t = Grises.negras
-    var crece = true
-    for i in 1..<256 where t[i] < t[i - 1] { crece = false }
-    r.comprobar(t[0] == 0 && t[255] == 255 && t[128] == 91 && t[200] == 177 && crece && Grises.tabla(gamma: 1)[77] == 77,
-                "0.32: γ 1,5 deja 128 en 91 y 200 en 177; 0 y 255, igual: \(t[128]), \(t[200])")
-    var pixeles: [UInt8] = [128, 128, 128, 255, 255, 0, 200, 255]
-    pixeles.withUnsafeMutableBytes { b in Grises.aplicar(t, a: b.baseAddress!, ancho: 2, alto: 1, fila: 8) }
-    r.comprobar(pixeles == [91, 91, 91, 255, 255, 0, 177, 255], "0.32: en un mapa BGRA, solo cambian los colores: \(pixeles)")
     // el orden de la preparación: desde la página que se lee hacia delante y luego hacia atrás
     r.comprobar(MesaLectura.ordenPreparar(paginas: 5, desde: 3) == [3, 4, 5, 2, 1]
                 && MesaLectura.ordenPreparar(paginas: 5, desde: 9) == [5, 4, 3, 2, 1]
@@ -859,7 +854,7 @@ private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
     r.comprobar(LibrosEnDisco.huella(de: abc) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
                 "0.32: la huella es el SHA-256 del fichero")
     let h = String(repeating: "a", count: 64)
-    let libro = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400, negras: true), raiz: raiz)
+    let libro = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400), raiz: raiz)
     var leida: CGImage? = nil
     if let ctx = CGContext(data: nil, width: 30, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
                            space: CGColorSpaceCreateDeviceRGB(),
@@ -872,18 +867,28 @@ private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
             leida = LibrosEnDisco.leerPequena(libro.urlPequena(7))
         }
     }
-    let otraVez = LibrosEnDisco.preparar(huella: h, variante: "pequenas-400-negras", raiz: raiz)
+    let otraVez = LibrosEnDisco.preparar(huella: h, variante: "pequenas-400", raiz: raiz)
     r.comprobar(libro.pequenas.isEmpty && leida?.width == 30 && leida?.height == 40 && otraVez.pequenas == [7]
                 && libro.urlPequena(7).lastPathComponent == "0007.jpg"
-                && libro.urlPequena(7).deletingLastPathComponent().lastPathComponent == "pequenas-400-negras",
+                && libro.urlPequena(7).deletingLastPathComponent().lastPathComponent == "pequenas-400",
                 "0.32: una pequeña se guarda en JPEG, se lee y se encuentra al volver: \(String(describing: leida?.width))")
     let hola: [Unicode.Scalar] = Array("hola".unicodeScalars)
     let guardado = LibrosEnDisco.guardarTexto([1: hola, 3: Array("x".unicodeScalars)], paginas: 3, en: libro.urlTexto)
     let texto = LibrosEnDisco.leerTexto(libro.urlTexto, paginas: 3)
     r.comprobar(guardado && texto?[1] == hola && texto?[2] == [] && texto?.count == 3
                 && LibrosEnDisco.leerTexto(libro.urlTexto, paginas: 4) == nil
-                && LibrosEnDisco.preparar(huella: h, variante: "pequenas-400-negras", raiz: raiz).tieneTexto,
+                && LibrosEnDisco.preparar(huella: h, variante: "pequenas-400", raiz: raiz).tieneTexto,
                 "0.32: el texto plegado se guarda y se lee, solo con las mismas páginas")
+    // 0.33: la carpeta de las pequeñas con las letras más negras (0.32) se borra al preparar el libro; lo demás se queda
+    let negras = libro.carpeta.appendingPathComponent("pequenas-400-negras", isDirectory: true)
+    try? fm.createDirectory(at: negras, withIntermediateDirectories: true)
+    try? Data(repeating: 7, count: 1000).write(to: negras.appendingPathComponent("0001.jpg"))
+    let limpio = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400), raiz: raiz)
+    let sinNada = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400), raiz: raiz)
+    r.comprobar(limpio.otrasBorradas == ["pequenas-400-negras"] && limpio.bytesOtrasBorradas == 1000
+                && !fm.fileExists(atPath: negras.path) && limpio.pequenas == [7] && limpio.tieneTexto
+                && sinNada.otrasBorradas.isEmpty && LibrosEnDisco.variante(lado: 400) == "pequenas-400",
+                "0.33: la carpeta vieja de las negras se borra al preparar y nada más: \(limpio.otrasBorradas), \(limpio.bytesOtrasBorradas) B")
     // el recorte: quedan los tres usados más recientemente
     let ahora = Date()
     for (i, nombre) in ["b", "c", "d", "e"].enumerated() {
@@ -903,4 +908,75 @@ private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
                                        delDisco: 7)
     r.comprobar(racha.contains("imágenes llegadas: pequeñas 9 (del disco 7), buenas 1, trozos 0"),
                 "0.32: la racha dice cuántas pequeñas llegaron del disco: «\(racha)»")
+}
+
+/// 0.33: las vueltas largas del hilo principal, con un reloj de prueba (los observadores del bucle de verdad solo se ven en el
+/// Mac, en el registro): las partes de cada vuelta, lo nuestro, las páginas estiradas, que solo cuente con una racha, sus
+/// líneas, el tope de líneas por racha, la suma del cupo y la línea de la racha con lo de más
+private func probarVueltas(_ r: inout ResultadoPruebas) {
+    let v = VigiaVueltas()
+    var largas: [VigiaVueltas.Vuelta] = []
+    v.alAcabarLarga = { largas.append($0) }
+    v.empezar()
+    // una vuelta corta (12 ms): nada
+    v.despertar(1000)
+    v.antesDeDormir(0, 1005)
+    v.antesDeDormir(1, 1006)
+    v.antesDeDormir(2, 1010)
+    v.antesDeDormir(3, 1012)
+    // una larga (312 ms): 10 atendiendo (4 nuestros, llegó una nítida), 3 antes de Core Animation, 290 en Core Animation y 9
+    // después; se pintaron dos páginas, una estirada de 2895×4096 y otra píxel a píxel
+    v.despertar(2000)
+    v.anotarNuestro(4)
+    v.anotarLlegada()
+    v.antesDeDormir(0, 2010)
+    v.anotarDibujo(0.5)
+    v.anotarPagina(ancho: 2895, alto: 4096, exacta: false)
+    v.anotarPagina(ancho: 1667, alto: 2358, exacta: true)
+    v.antesDeDormir(1, 2013)
+    v.antesDeDormir(2, 2303)
+    v.antesDeDormir(3, 2312)
+    let l = largas.first
+    r.comprobar(largas.count == 1 && v.largas == 1 && v.parado == 312 && l?.total == 312 && l?.atender == 10 && l?.antesCA == 3
+                && l?.coreAnimation == 290 && l?.despues == 9,
+                "0.33: una vuelta larga se parte en atender, antes de Core Animation, Core Animation y después: \(String(describing: l))")
+    r.comprobar(l?.nuestro == 4 && l?.dibujo == 0.5 && l?.llegadas == 1 && l?.paginas == 2 && l?.estiradas == 1
+                && l?.pixelesEstirados == 2895 * 4096 && l?.mayorAncho == 2895 && l?.mayorAlto == 4096,
+                "0.33: la vuelta larga lleva lo nuestro, lo pintado y la mayor estirada")
+    // sin racha no cuenta; sin despertar antes, tampoco; sin las marcas de en medio, todo es atender
+    v.activa = false
+    v.despertar(3000)
+    v.antesDeDormir(3, 3400)
+    v.activa = true
+    v.antesDeDormir(3, 5000)
+    v.despertar(6000)
+    v.antesDeDormir(3, 6100)
+    r.comprobar(largas.count == 2 && v.largas == 2 && largas[1].atender == 100 && largas[1].coreAnimation == 0
+                && largas[1].paginas == 0 && v.peor?.total == 312,
+                "0.33: sin racha o sin despertar no cuenta; sin marcas, todo es atender: \(largas.count), \(v.largas)")
+    let linea = VigiaVueltas.linea(doc: 1, largas[0], pellizco: true, zoom: 1.62)
+    r.comprobar(linea.hasPrefix("lectura vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 10.0 ms (nuestro 4.0 ms, llegaron 1 nítidas)")
+                && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096)"),
+                "0.33: la línea de una vuelta larga: «\(linea)»")
+    r.comprobar(v.resumen == "vueltas largas (> 50 ms): 2, parado 412.0 ms, la peor 312.0 ms (atender 10.0, antes de Core Animation 3.0, Core Animation 290.0, después 9.0)",
+                "0.33: el resumen para la racha: «\(v.resumen)»")
+    // como mucho maximoLineas líneas por racha; empezar otra vez lo pone todo a cero
+    var conLinea = 0
+    for _ in 0..<(VigiaVueltas.maximoLineas + 5) where v.tocaLinea() { conLinea += 1 }
+    v.empezar()
+    r.comprobar(conLinea == VigiaVueltas.maximoLineas && v.tocaLinea() && v.largas == 0 && v.parado == 0 && v.peor == nil
+                && v.resumen == "vueltas largas (> 50 ms): 0, parado 0.0 ms",
+                "0.33: \(VigiaVueltas.maximoLineas) líneas por racha y una racha nueva empieza a cero: \(conLinea)")
+    // la suma del cupo (las imágenes del motor que hay en él) y la línea de la racha con lo de más
+    let cupo = CupoImagenes<Int>(limite: 1000)
+    cupo.poner(clave(1, 1), 1, coste: 10)
+    cupo.poner(clave(1, 2), 2, coste: 20)
+    cupo.poner(clave(1, 3), 3, coste: 30)
+    let suma = cupo.suma { $0.pagina != 2 }
+    let racha = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
+                                       pintado: [], enBlanco: 0, pequenas: 0, buenas: 0, trozos: 0, zoom: 1, pellizco: true,
+                                       extra: ["vueltas largas (> 50 ms): 0, parado 0.0 ms", "", "lienzo preparado: x"])
+    r.comprobar(suma.cuantas == 2 && suma.bytes == 40
+                && racha.hasSuffix("; con pellizco; vueltas largas (> 50 ms): 0, parado 0.0 ms; lienzo preparado: x"),
+                "0.33: la suma del cupo y la línea de la racha con lo de más: \(suma), «\(racha)»")
 }

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.32, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.33, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1574,3 +1574,17 @@ después.
   PDFium» y «Recargar ahora», mirar la página 1 otra vez y dejar elegidas las que se prefieran. Decir a Claude la hora,
   qué letras prefiere y si en (6) vio menos páginas en blanco que en (5). Un fallo sería que la app se quedara parada,
   que la búsqueda no encontrara lo de antes o versiones borrosas que se vieran mal (manchas o colores raros).
+  Probada por el usuario (11/12/2026, instalada a las 00:57, 1374 de 1374; prueba de 00:58 a 01:02): «Noto que hay
+  enganchadas en los pellizcos hacia afuera»; «Olvidamos las letras más negras. Dejamos como las dibuja Chromium y ya
+  está»; «No parece haber páginas en blanco»; «La búsqueda funciona rápido». Según el registro: la primera búsqueda, en
+  0,5 s (antes 1,4); casi ninguna página en blanco con las borrosas del disco; bajando muy deprisa, la memoria en uso
+  llegó a 583 MB (meta: 500) y macOS avisó dos veces; las enganchadas al alejar ya estaban en la puerta 2 (VISOR.md §9).
+  **0.33 (11/12/2026, de prueba)**, aprobada por el usuario a las 09:11: (1) fuera las letras más negras: el visor de
+  prueba dibuja las letras como PDFium y Ajustes › Mesa ya no tiene la fila Letras; la app borra sola las versiones
+  borrosas «negras» que guardó la 0.32; (2) sin cambiar nada a la vista, el registro mide en qué se va el tiempo cuando
+  la pantalla se queda parada más de 50 ms (lo nuestro, lo del Mac al pasarlo a la pantalla y qué páginas se pintaban
+  encogidas) y cuánto tiene el Mac preparado fuera de lo que se ve, que es lo que retiene memoria. El arreglo, en la 0.34.
+  **Por comprobar (0.33)**, un minuto: (1) la tarea dice «Pruebas del visor: 1380 de 1380 aciertan (…)»; (2) con el
+  visor de prueba y De Grauwe, bajar muy deprisa hasta la página 160 y volver arriba; (3) ampliar al máximo con el
+  pellizco y alejar hasta ver la página entera, tres veces; (4) alejar hasta ver muchas páginas. Decir a Claude la hora.
+  Un fallo sería que la app se quedara parada o que algo se viera distinto que en la 0.32 (salvo las letras).

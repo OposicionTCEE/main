@@ -6,6 +6,7 @@
 // Invariante I2: no depende de TCEE.swift ni de PDFKit; devuelve textos y quien los apunta en el registro es la app.
 
 import Foundation
+import CoreGraphics
 
 enum Medidas {
     /// Milisegundos desde que arrancó el Mac: el mismo reloj que NSEvent.timestamp y ProcessInfo.systemUptime, que no salta.
@@ -198,6 +199,161 @@ final class VigiaAtascos {
     /// «atascos (> 16.7 ms): 2, parado 60.0 ms, peor retraso 34.0 ms»
     var resumen: String {
         return "atascos (> 16.7 ms): \(atascos), parado \(Medidas.ms(parado)), peor retraso \(Medidas.ms(peor))"
+    }
+}
+
+/// Vueltas largas del hilo principal (0.33; VISOR.md §9, «Vueltas largas»), para saber en qué se van los atascos al alejar
+/// con pellizco. Cada vuelta del bucle principal va de despertarse (`.afterWaiting`) a volver a dormirse (`.beforeWaiting`).
+/// Justo antes de dormirse, AppKit pinta lo que haga falta y Core Animation manda lo pintado a la pantalla (su observador va
+/// con el orden 2 000 000). Con cuatro observadores de `.beforeWaiting` (el primero de todos, justo antes y justo después del
+/// de Core Animation y el último), cada vuelta se parte en: atender (eventos, temporizadores y lo que llega por la cola
+/// principal), antes de Core Animation, Core Animation y después. Lo nuestro lo apuntan quienes lo hacen: el tiempo de
+/// nuestro código al atender (`anotarNuestro`), el de pintar el lienzo (`anotarDibujo`), cada página pintada con su imagen
+/// (`anotarPagina`: estirada si no cae píxel a píxel) y las imágenes nítidas que llegan (`anotarLlegada`). Si el bucle no se
+/// duerme entre dos vueltas, la vuelta dura hasta que se duerma: ese rato la pantalla no cambia. Solo cuenta con `activa`
+/// (mientras hay una racha de desplazamiento o de zoom). Solo en el hilo principal. De prueba: se quita en F5.
+final class VigiaVueltas {
+    static let umbral: Double = 50                  // ms: tres fotogramas a 60 Hz
+    static let ordenCoreAnimation: CFIndex = 2_000_000
+    static let maximoLineas = 30                    // vueltas largas con línea propia por racha; las demás, solo en la cuenta
+
+    struct Vuelta: Equatable {
+        var total: Double = 0
+        var atender: Double = 0
+        var antesCA: Double = 0
+        var coreAnimation: Double = 0
+        var despues: Double = 0
+        var nuestro: Double = 0         // nuestro código al atender (llegadas, movimiento, pellizco)
+        var dibujo: Double = 0          // pintar el lienzo (LienzoLectura.draw)
+        var llegadas = 0                // imágenes nítidas (buenas y trozos) que llegaron
+        var paginas = 0                 // páginas pintadas con su imagen
+        var estiradas = 0               // de ellas, con la imagen estirada o encogida (no píxel a píxel)
+        var pixelesEstirados = 0
+        var mayorAncho = 0
+        var mayorAlto = 0
+    }
+
+    var activa = false
+    /// Cada vuelta larga, al acabar (con `activa`)
+    var alAcabarLarga: (Vuelta) -> Void = { _ in }
+    private(set) var largas = 0
+    private(set) var parado: Double = 0             // la suma de lo que duraron las vueltas largas, en ms
+    private(set) var peor: Vuelta?
+    private(set) var conLinea = 0                   // las que han tenido línea propia desde `empezar`
+    private var actual = Vuelta()
+    private var despierto: Double?
+    private var marcas: [Double?] = [nil, nil, nil]
+    private var observadores: [CFRunLoopObserver] = []
+
+    /// Pone los observadores en el bucle principal, en los modos comunes (también mientras se arrastra o se pellizca). Una vez.
+    func instalar() {
+        guard observadores.isEmpty else { return }
+        let bucle = CFRunLoopGetMain()
+        if let o = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, CFRunLoopActivity.afterWaiting.rawValue, true,
+                                                     CFIndex.min, { [weak self] _, _ in self?.despertar(Medidas.ahora()) }) {
+            observadores.append(o)
+        }
+        let ordenes: [CFIndex] = [CFIndex.min, VigiaVueltas.ordenCoreAnimation - 1, VigiaVueltas.ordenCoreAnimation + 1, CFIndex.max]
+        for (fase, orden) in ordenes.enumerated() {
+            if let o = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, true,
+                                                         orden, { [weak self] _, _ in self?.antesDeDormir(fase, Medidas.ahora()) }) {
+                observadores.append(o)
+            }
+        }
+        for o in observadores { CFRunLoopAddObserver(bucle, o, CFRunLoopMode.commonModes) }
+    }
+
+    /// Una racha nueva: cuentas a cero y a contar
+    func empezar() {
+        largas = 0
+        parado = 0
+        peor = nil
+        conLinea = 0
+        activa = true
+    }
+
+    /// Se ha despertado en el instante `ms` (ms de Medidas.ahora()): empieza una vuelta
+    func despertar(_ ms: Double) {
+        despierto = ms
+        actual = Vuelta()
+        marcas = [nil, nil, nil]
+    }
+
+    /// Un observador de `.beforeWaiting`: 0, el primero; 1, justo antes de Core Animation; 2, justo después; 3, el último,
+    /// que cierra la vuelta
+    func antesDeDormir(_ fase: Int, _ ms: Double) {
+        if fase < 3 {
+            if fase >= 0 { marcas[fase] = ms }
+            return
+        }
+        defer { despierto = nil }
+        guard let d = despierto, activa else { return }
+        let m0 = marcas[0] ?? ms
+        let m1 = marcas[1] ?? m0
+        let m2 = marcas[2] ?? m1
+        var v = actual
+        v.total = ms - d
+        v.atender = m0 - d
+        v.antesCA = m1 - m0
+        v.coreAnimation = m2 - m1
+        v.despues = ms - m2
+        guard v.total > VigiaVueltas.umbral else { return }
+        largas += 1
+        parado += v.total
+        if v.total > (peor?.total ?? 0) { peor = v }
+        alAcabarLarga(v)
+    }
+
+    func anotarNuestro(_ ms: Double) { actual.nuestro += ms }
+    func anotarDibujo(_ ms: Double) { actual.dibujo += ms }
+    func anotarLlegada() { actual.llegadas += 1 }
+
+    /// Una página pintada con una imagen de `ancho` × `alto` píxeles; `exacta`, si cayó píxel a píxel
+    func anotarPagina(ancho: Int, alto: Int, exacta: Bool) {
+        actual.paginas += 1
+        guard !exacta else { return }
+        actual.estiradas += 1
+        actual.pixelesEstirados += ancho * alto
+        if ancho * alto > actual.mayorAncho * actual.mayorAlto {
+            actual.mayorAncho = ancho
+            actual.mayorAlto = alto
+        }
+    }
+
+    /// La línea de una vuelta larga: «vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 8.0 ms (nuestro 5.0 ms,
+    /// llegaron 2 nítidas), antes de Core Animation 3.0 ms, Core Animation 290.0 ms, después 11.0 ms; pintar el lienzo 0.4 ms:
+    /// 3 páginas, 2 estiradas (12.3 Mpx, la mayor 2895×4096)»
+    static func linea(doc n: Int, _ v: Vuelta, pellizco: Bool, zoom: CGFloat) -> String {
+        var l = "lectura vuelta larga doc=\(n): \(Medidas.ms(v.total)) ("
+        l += (pellizco ? "con pellizco, " : "") + String(format: "zoom %.2f", Double(zoom)) + "): "
+        l += "atender \(Medidas.ms(v.atender)) (nuestro \(Medidas.ms(v.nuestro)), llegaron \(v.llegadas) nítidas)"
+        l += ", antes de Core Animation \(Medidas.ms(v.antesCA)), Core Animation \(Medidas.ms(v.coreAnimation))"
+        l += ", después \(Medidas.ms(v.despues)); pintar el lienzo \(Medidas.ms(v.dibujo)): \(v.paginas) páginas"
+        l += ", \(v.estiradas) estiradas"
+        if v.estiradas > 0 {
+            l += " (" + String(format: "%.1f", Double(v.pixelesEstirados) / 1_000_000) + " Mpx, la mayor \(v.mayorAncho)×\(v.mayorAlto))"
+        }
+        return l
+    }
+
+    /// Para la línea de la racha: «vueltas largas (> 50 ms): 3, parado 640.0 ms, la peor 312.0 ms (atender 8.0, antes de Core
+    /// Animation 3.0, Core Animation 290.0, después 11.0)»
+    var resumen: String {
+        var l = "vueltas largas (> 50 ms): \(largas), parado \(Medidas.ms(parado))"
+        if let p = peor {
+            l += ", la peor \(Medidas.ms(p.total)) (atender " + String(format: "%.1f", p.atender)
+            l += ", antes de Core Animation " + String(format: "%.1f", p.antesCA)
+            l += ", Core Animation " + String(format: "%.1f", p.coreAnimation)
+            l += ", después " + String(format: "%.1f", p.despues) + ")"
+        }
+        return l
+    }
+
+    /// Una vuelta larga más ha tenido línea propia; false si ya van `maximoLineas` en la racha
+    func tocaLinea() -> Bool {
+        guard conLinea < VigiaVueltas.maximoLineas else { return false }
+        conLinea += 1
+        return true
     }
 }
 

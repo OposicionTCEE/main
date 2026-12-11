@@ -7,10 +7,11 @@
 // quedan los `maximo` libros puestos en pantalla más recientemente (usuario, 11/12/2026: «mantener únicamente las últimas dos
 // o tres leídas (puestas en pantalla)»); los demás se borran: es la caché de la app, no los PDF del usuario.
 //
-// Dentro de cada libro: `uso` (su fecha dice cuándo se puso en pantalla por última vez), `texto-v1.json` y una carpeta de
-// pequeñas por cada forma de dibujar (`pequenas-400` y, con las letras más negras, `pequenas-400-negras`), con `NNNN.jpg` por
-// página. Escribir, borrar y la huella van por `colaEscribir`; leer, por `colaLeer`; `LibroEnDisco.pequenas` y
-// `tieneTexto`, solo en el hilo principal. Sin AppKit ni PDFium.
+// Dentro de cada libro: `uso` (su fecha dice cuándo se puso en pantalla por última vez), `texto-v1.json` y la carpeta de
+// las pequeñas (`pequenas-400`), con `NNNN.jpg` por página. La 0.32 tenía otra para las letras más negras
+// (`pequenas-400-negras`); desde la 0.33, `preparar` borra cualquier otra carpeta de pequeñas. Escribir, borrar y la
+// huella van por `colaEscribir`; leer, por `colaLeer`; `LibroEnDisco.pequenas` y `tieneTexto`, solo en el hilo
+// principal. Sin AppKit ni PDFium.
 
 import Foundation
 import CoreGraphics
@@ -25,6 +26,9 @@ final class LibroEnDisco {
     /// páginas con su versión pequeña en disco
     var pequenas: Set<Int>
     var tieneTexto: Bool
+    /// 0.33: las carpetas de pequeñas de otra forma de dibujar que borró `LibrosEnDisco.preparar` y lo que ocupaban
+    var otrasBorradas: [String] = []
+    var bytesOtrasBorradas: Int64 = 0
 
     init(huella: String, carpeta: URL, variante: String, pequenas: Set<Int>, tieneTexto: Bool) {
         self.huella = huella
@@ -61,9 +65,9 @@ enum LibrosEnDisco {
             .appendingPathComponent(".tcee/visor/libros", isDirectory: true)
     }
 
-    /// La carpeta de las pequeñas de una forma de dibujar: `pequenas-400` o `pequenas-400-negras` (lado de 400 px)
-    static func variante(lado: Double, negras: Bool) -> String {
-        return "pequenas-\(Int(lado))" + (negras ? "-negras" : "")
+    /// La carpeta de las pequeñas: `pequenas-400` (lado de 400 px). Hasta la 0.33 había otra con las letras más negras.
+    static func variante(lado: Double) -> String {
+        return "pequenas-\(Int(lado))"
     }
 
     static func nombrePequena(_ p: Int) -> String {
@@ -103,19 +107,43 @@ enum LibrosEnDisco {
 
     // MARK: - Abrir, usar y recortar (en colaEscribir)
 
-    /// Lo que hay en disco de un libro, con su carpeta (y la de sus pequeñas) creada y marcada como usada ahora
+    /// Lo que hay en disco de un libro, con su carpeta (y la de sus pequeñas) creada y marcada como usada ahora; desde la
+    /// 0.33, sin otras carpetas de pequeñas (`borrarOtrasVariantes`)
     static func preparar(huella: String, variante: String, raiz: URL) -> LibroEnDisco {
         let fm = FileManager.default
         let carpeta = raiz.appendingPathComponent(huella, isDirectory: true)
         let pequenasURL = carpeta.appendingPathComponent(variante, isDirectory: true)
         try? fm.createDirectory(at: pequenasURL, withIntermediateDirectories: true)
         marcarUso(carpeta)
+        let otras = borrarOtrasVariantes(carpeta: carpeta, variante: variante)
         var hay = Set<Int>()
         for nombre in (try? fm.contentsOfDirectory(atPath: pequenasURL.path)) ?? [] {
             if let p = paginaDe(nombre) { hay.insert(p) }
         }
         let texto = fm.fileExists(atPath: carpeta.appendingPathComponent(nombreTexto).path)
-        return LibroEnDisco(huella: huella, carpeta: carpeta, variante: variante, pequenas: hay, tieneTexto: texto)
+        let libro = LibroEnDisco(huella: huella, carpeta: carpeta, variante: variante, pequenas: hay, tieneTexto: texto)
+        libro.otrasBorradas = otras.nombres
+        libro.bytesOtrasBorradas = otras.bytes
+        return libro
+    }
+
+    /// 0.33: borra de la carpeta de un libro las carpetas de pequeñas que no son `variante` (la de las letras más negras de
+    /// la 0.32, `pequenas-400-negras`) y devuelve sus nombres, en orden, y lo que ocupaban. Solo las que empiezan por
+    /// `pequenas-`: nada más del libro.
+    @discardableResult
+    static func borrarOtrasVariantes(carpeta: URL, variante: String) -> (nombres: [String], bytes: Int64) {
+        let fm = FileManager.default
+        var nombres: [String] = []
+        var bytes: Int64 = 0
+        for n in (try? fm.contentsOfDirectory(atPath: carpeta.path)) ?? [] where n.hasPrefix("pequenas-") && n != variante {
+            let c = carpeta.appendingPathComponent(n, isDirectory: true)
+            let b = tamano(c)
+            if (try? fm.removeItem(at: c)) != nil {
+                nombres.append(n)
+                bytes += b
+            }
+        }
+        return (nombres.sorted(), bytes)
     }
 
     /// Pone la fecha de ahora en `uso` (el libro se ha puesto en pantalla); crea la carpeta si se había borrado

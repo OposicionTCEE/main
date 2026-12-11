@@ -36,14 +36,6 @@ window.PantallaMesa = (() => {
     return v === 'pdfium' ? 'pdfium' : 'apple';
   };
   let motorActivo = 'apple';
-  // 0.32 (VISOR.md §1): las letras del visor de prueba, 'negras' (más negras, como las del de Apple; por defecto) o 'pdfium'
-  // (como las dibuja PDFium). Se eligen en Ajustes › Mesa y se aplican al cargar la página, como el motor (mesaReiniciar)
-  const letrasElegidas = () => {
-    let v = 'negras';
-    try { v = JSON.parse(localStorage.getItem('tcee.mesaLetras') || '"negras"'); } catch { v = 'negras'; }
-    return v === 'pdfium' ? 'pdfium' : 'negras';
-  };
-  let letrasActivas = 'negras';
   const LUPA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ASPA = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAS = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -1550,38 +1542,30 @@ window.PantallaMesa = (() => {
   // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida;
   // desde la 0.19, también elige el visor (el de Apple o el de prueba con PDFium) y contesta cuál usa
   if (nativo()) {
-    window.Nativo.pedir('mesaReiniciar', { motor: motorElegido(), letras: letrasElegidas() }).then((r) => {
+    window.Nativo.pedir('mesaReiniciar', { motor: motorElegido() }).then((r) => {
       motorActivo = r && r.motor === 'pdfium' ? 'pdfium' : 'apple';
-      letrasActivas = r && r.letras === 'pdfium' ? 'pdfium' : 'negras';
       if (r && r.aviso) decir(r.aviso);
       if (window.Ajustes && window.Ajustes.visible('mesa')) window.Ajustes.repintar('mesa');
     }).catch(() => {});
   }
 
-  /** Ajustes › Mesa (0.19): qué visor usa la Mesa y, desde la 0.32, cómo dibuja las letras el de prueba. Se aplica al
-   *  recargar la app (⌘R) */
+  /** Ajustes › Mesa (0.19): qué visor usa la Mesa. Se aplica al recargar la app (⌘R) */
   function pintarAjustes(cont) {
     const { grupo, fila, segmentos } = window.Ajustes.piezas;
     const elegido = motorElegido();
-    const letras = letrasElegidas();
-    const pendiente = nativo() && (elegido !== motorActivo || (elegido === 'pdfium' && letras !== letrasActivas));
+    const pendiente = nativo() && elegido !== motorActivo;
     const ahora = motorActivo === 'pdfium' ? 'el de prueba con PDFium' : 'el de Apple';
-    let nota = `Ahora la Mesa usa ${ahora}`;
-    if (motorActivo === 'pdfium') nota += letrasActivas === 'negras' ? ', con las letras más negras' : ', con las letras como las dibuja PDFium';
-    nota += '.';
-    if (pendiente) nota += ' Lo elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
+    let nota = `Ahora la Mesa usa ${ahora}.`;
+    if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
       fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio de F2: de momento solo lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página); para seleccionar o marcar, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
-      fila('Letras', 'Solo en el de prueba. «Más negras» oscurece los grises del borde de las letras, como las del de Apple; también, un poco, los grises de figuras y fotos.',
-        segmentos('data-aj-letras', [['negras', 'Más negras'], ['pdfium', 'Como las dibuja PDFium']], letras, 'Letras del visor de prueba')),
     ], nota);
     cont.addEventListener('click', (ev) => {
-      const b = ev.target.closest && ev.target.closest('[data-aj-motor], [data-aj-letras], [data-aj-recargar]');
+      const b = ev.target.closest && ev.target.closest('[data-aj-motor], [data-aj-recargar]');
       if (!b) return;
       if (b.hasAttribute('data-aj-recargar')) { location.reload(); return; }
-      if (b.hasAttribute('data-aj-letras')) guardado().poner('mesaLetras', b.dataset.ajLetras === 'pdfium' ? 'pdfium' : 'negras');
-      else guardado().poner('mesaMotor', b.dataset.ajMotor === 'pdfium' ? 'pdfium' : 'apple');
+      guardado().poner('mesaMotor', b.dataset.ajMotor === 'pdfium' ? 'pdfium' : 'apple');
       window.Ajustes.repintar('mesa');
     });
   }

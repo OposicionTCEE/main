@@ -99,6 +99,9 @@
 // 0.32: en el visor de prueba, libros en disco (LibrosEnDisco.swift: las versiones pequeñas y el texto de los tres últimos
 // libros puestos en pantalla), preparados en los ratos libres del motor, y las letras más negras, que elige Ajustes › Mesa:
 // mesaReiniciar {motor, letras} (VISOR.md §1).
+// 0.33: fuera las letras más negras (a petición del usuario): mesaReiniciar vuelve a ser {motor} y la línea «motor de la
+// Mesa», la de antes. En el visor de prueba, la medida de las vueltas largas del hilo principal (VigiaVueltas, en
+// Medidas.swift) y del lienzo que AppKit tiene preparado (VISOR.md §1); aquí, nada más.
 import Cocoa
 import Security
 import WebKit
@@ -4107,18 +4110,11 @@ final class Puente: NSObject, WKScriptMessageHandler {
             // el motor para esta carga de la página (0.19): el de Apple o el de prueba con PDFium, si la app lo trae
             let pide = (cuerpo["motor"] as? String) == "pdfium"
             pdfium = pide && MotorPDFium.disponible
-            // 0.32: las letras del visor de prueba, más negras o como las dibuja PDFium (Ajustes › Mesa)
-            lectura.letrasNegras = (cuerpo["letras"] as? String) == "negras"
             _ = lectura.reiniciar()
             var r = mesa.reiniciar()
             r["motor"] = pdfium ? "pdfium" : "apple"
-            r["letras"] = lectura.letrasNegras ? "negras" : "pdfium"
             if pide && !pdfium { r["aviso"] = "Esta app se fabricó sin PDFium: la Mesa sigue con el visor de Apple." }
-            var lineaMotor = "motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")"
-            if pdfium {
-                lineaMotor += lectura.letrasNegras ? "; letras más negras (γ \(Grises.gammaNegras))" : "; letras como las dibuja PDFium"
-            }
-            RegistroMesa.anotar(lineaMotor)
+            RegistroMesa.anotar("motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")")
             contestar(id, r)
         case "mesaElegir":
             mesa.elegir(en: web?.window) { r in self.contestar(id, r) }
