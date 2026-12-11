@@ -17,7 +17,8 @@
 // que se pinta (R1 con lo retenido, de la 0.35, se quitó en la 0.36 con su prueba). Desde la 0.36, la prueba fija del visor:
 // su plan, las cuentas de cada instante, lo medido por fases y sus líneas (sin panel ni PDFium); desde la 0.36.1, calentar
 // antes de medir y la pantalla de la prueba; desde la 0.36.2, el panel que cabe en la pantalla y la imagen que mejor cabe en
-// una página (`mejorQueCabe`).
+// una página (`mejorQueCabe`). Desde la 0.37, el lienzo por capas: la zona con vistas de página y su subclase (lo de AppKit se
+// ve en el Mac, con la prueba fija).
 
 import Foundation
 import CoreGraphics
@@ -45,6 +46,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarRecorte(&r)
     probarPruebaFija(&r)
     probarImagenQueCabe(&r)
+    probarLienzoCapas(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -1130,4 +1132,15 @@ private func probarImagenQueCabe(_ r: inout ResultadoPruebas) {
     r.comprobar(alejar == 475 && soloGrande == nil && estirar == 100 && acercar == 2800 && volver == 4864 && justa == 2800
                 && nada == nil && pequenaSiempre == 475 && sinPequena == nil && MesaLectura.encogerMaximo == 4,
                 "0.36.2: la imagen que mejor cabe: \(String(describing: alejar)), \(String(describing: soloGrande)), \(String(describing: estirar)), \(String(describing: volver))")
+}
+
+/// 0.37: el lienzo por capas: las páginas con vista son las que tocan lo que se ve y media pantalla más arriba y abajo, y es
+/// un LienzoLectura (MesaLectura le pone y le pide lo mismo; si no lo fuera, no compilaría). Sin crear vistas: lo de AppKit
+/// se ve en el Mac, con la prueba fija
+private func probarLienzoCapas(_ r: inout ResultadoPruebas) {
+    let z = LienzoCapas.zona(visible: CGRect(x: 0, y: 1000, width: 800, height: 600))
+    let tipo: LienzoLectura.Type = LienzoCapas.self
+    r.comprobar(z == CGRect(x: 0, y: 700, width: 800, height: 1200)
+                && ObjectIdentifier(tipo) == ObjectIdentifier(LienzoCapas.self) && LienzoCapas.reservaMaxima > 0,
+                "0.37: el lienzo por capas: la zona con vistas \(z)")
 }

@@ -19,9 +19,34 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   fija mide los dos; 0.38, trozos, lo hallado y la versión pequeña en capas; 0.39, por defecto si gana y el usuario lo da
   por bueno (el de ahora, de reserva hasta F5). Metas en la prueba fija: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos
   segundos de procesador que el lienzo de ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar lo demás.
+- **0.37, el lienzo por capas, con páginas enteras, tras un interruptor** (11/12/2026; paso 2 del camino B, como se aprobó a
+  las 11:05; la 0.36.2, probada a las 12:49, quitó el parón de 1,7 s pero no los de 0,1–0,2 s al pellizcar ni la memoria: §9,
+  «Resultado de la 0.36.2»).
+  - `Visor/LienzoCapas.swift` (fichero nuevo; el lienzo de ahora no cambia): `LienzoCapas`, subclase de `LienzoLectura`
+    (que deja de ser `final`), y `VistaPagina`. Cada página que toca lo que se ve, y media pantalla más arriba y abajo
+    (`LienzoCapas.zona`), es una vista de AppKit con la imagen de la página como contenido de su capa (`wantsUpdateLayer`,
+    `contentsGravity` `.resize`, papel blanco y borde gris de 0,75 pt): el zoom lo hace la tarjeta gráfica y, al salir de
+    la zona, la vista se vacía (`vaciar`: también `layer.contents`) y se guarda para volver a usarla (hasta 24). Cada
+    página cae en píxeles enteros (`Encaje.sitio` con la escala de ahora: zoom × pantalla). Vistas de AppKit y no capas
+    sueltas para que AppKit las coloque en las coordenadas volteadas del lienzo y la imagen salga derecha sin depender de
+    cómo voltea Core Animation las capas añadidas a mano [Probable: no se ha podido ver sin un Mac].
+  - Se pone al día al desplazar o hacer zoom (`VistaLectura.movido` → `actualizar`) y cuando MesaLectura pide repintar
+    (`updateLayer`, que lo deja para la vuelta siguiente del bucle: no se añaden vistas mientras AppKit pinta). Las medidas,
+    como en el de ahora: `alPintar` (lo que tarda `actualizar`), `alPintarEnBlanco` (cada vez que una página se ve en
+    blanco) y `alMedir` (cuando una página recibe otra imagen; `usados` 0: no se procesa con el procesador).
+  - Aún sin (0.38): los trozos del zoom alto (se ve la página entera estirada, borrosa a zoom alto) y lo hallado al buscar.
+  - Interruptor: Ajustes › Mesa › Lienzo («El de ahora» / «Por capas (de prueba)», `tcee.mesaLienzo`), que se aplica al
+    recargar: `mesaReiniciar {motor, lienzo}` (§6) → `MesaLectura.ponerLienzo(porCapas:)` → `VistaLectura.porCapas` y
+    `renovarLienzo`. La línea `motor de la Mesa` dice el lienzo.
+  - Prueba fija: dos pasadas seguidas, el lienzo de ahora y el por capas (`lanzarPruebaFija` → `empezarPruebaFija`), cada
+    una con su panel, su `MesaLectura` y su JSON (`<fecha>-<versión>-ahora|capas.json`); unos 4 minutos. Con el lienzo por
+    capas, al acabar, la línea `vistas de página N, con imagen M`.
+  - Pruebas: 1 más (`probarLienzoCapas`: la zona y que es un `LienzoLectura`, sin crear vistas): T = 1391 (1057 sin
+    PDFium). `ver_mesa.js`: la Mesa pide el lienzo de ahora por defecto y el por capas tras elegirlo y recargar.
 - **0.36.2, la imagen que mejor cabe y la prueba bien colocada** (11/12/2026; tras la prueba fija a ×2 de las 12:38, §9,
   «Resultado de la 0.36.1 a ×2», que confirmó el camino B; requisito del lienzo por capas, que no debe subir a la tarjeta
-  gráfica imágenes de 4096 px para páginas de 80 puntos).
+  gráfica imágenes de 4096 px para páginas de 80 puntos; instalada a las 12:48, 1390 de 1390; la prueba, sola, de 12:49:32 a
+  12:51:04 en la Retina, válida: §9, «Resultado de la 0.36.2»).
   - De las imágenes que hay de una página, se pinta la que mejor cabe (`MesaLectura.mejorQueCabe`, en `claveMostrada`): la
     más pequeña que llega sin encogerla más de 4 veces (`encogerMaximo`; la versión pequeña vale siempre) y, si no, la más grande de las que no llegan;
     nunca una más de 4 veces más ancha que su sitio: la página se queda en blanco (o con su foto de R3) hasta que llega la
@@ -753,10 +778,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Trozos.swift` | `Trozos`: la cuadrícula de trozos de una página a la escala de la pantalla (1024 px, desde arriba a la izquierda), su rectángulo y los que tocan una zona; sin AppKit ni PDFium | 0.27 |
 | `app/mac/Visor/Vaciado.swift` | R3: `VaciadoPestanas` (cuándo toca vaciar cada pestaña; reloj de fuera) y `FotoPestana` (la foto de una página, reducida a su parte de 1 MiB); sin AppKit ni PDFium | 0.22 |
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
-| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel); desde la 0.29, `hallazgosDe` (lo hallado, encima, multiplicando); desde la 0.33, `MedidaNitidez` lleva también el tamaño de la imagen pintada; desde la 0.34, `LienzoLectura.suavizado` (ninguno, bajo al encoger, alto al agrandar) y `MedidaNitidez.encogida`; desde la 0.35, `LienzoLectura.recorte` (el trozo de la imagen que cae en lo que se pinta) y `MedidaNitidez.usados` | 0.19 |
+| `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel); desde la 0.29, `hallazgosDe` (lo hallado, encima, multiplicando); desde la 0.33, `MedidaNitidez` lleva también el tamaño de la imagen pintada; desde la 0.34, `LienzoLectura.suavizado` (ninguno, bajo al encoger, alto al agrandar) y `MedidaNitidez.encogida`; desde la 0.35, `LienzoLectura.recorte` (el trozo de la imagen que cae en lo que se pinta) y `MedidaNitidez.usados`; desde la 0.37, `LienzoLectura` deja de ser `final` (LienzoCapas es su subclase), `VistaLectura.porCapas` (qué lienzo crea `renovarLienzo`) y `movido` avisa al lienzo por capas | 0.19 |
 | `app/mac/Visor/LibrosEnDisco.swift` | Libros en disco (0.32): `LibroEnDisco` (lo que hay de un libro: pequeñas y texto) y `LibrosEnDisco` (huella SHA-256, carpetas, uso y recorte a 3, JPEG de las pequeñas, texto plegado en JSON, colas de leer y escribir); sin AppKit ni PDFium; desde la 0.33, una sola forma de dibujar (`variante(lado:)`) y `borrarOtrasVariantes` (la carpeta vieja de las negras) | 0.32 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`); desde la 0.32, libros en disco y preparación en los ratos libres (`adjuntarLibro`, `seguirPreparando`, `leerDelDisco`, `enDisco`, `ordenPreparar`) y `letrasNegras`; desde la 0.33, sin `letrasNegras`, y las vueltas largas (`vueltas`, `medirNuestro`, `vueltaLarga`), `lineaPreparado` y `lineaFueraDelCupo` (`delDiscoEnCupo`), de prueba; `lineaPreparado`, de la 0.33, se quitó en la 0.34; desde la 0.35, R1 con lo retenido (`fueraDelCupo`, `ajustarCupo`, `repartoAdelanto`, `lineaRetenido`), que la 0.36 quitó salvo la medida (`fueraDelCupo`, `anotarRetenido`, `lineaRetenido`); desde la 0.36, para la prueba fija, `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`; desde la 0.36.2, la imagen que mejor cabe (`mejorQueCabe`, `encogerMaximo`, en `claveMostrada`) | 0.19 |
-| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado); desde la 0.33, `probarVueltas` y, en `probarLibrosEnDisco`, la carpeta vieja de las negras (fuera las dos pruebas de `Grises`); desde la 0.34, `probarSuavizado`; desde la 0.35, `probarRecorte` (`probarRetenido`, de la 0.35, se quitó en la 0.36); desde la 0.36, `probarPruebaFija`; desde la 0.36.2, `probarImagenQueCabe` | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`); desde la 0.32, libros en disco y preparación en los ratos libres (`adjuntarLibro`, `seguirPreparando`, `leerDelDisco`, `enDisco`, `ordenPreparar`) y `letrasNegras`; desde la 0.33, sin `letrasNegras`, y las vueltas largas (`vueltas`, `medirNuestro`, `vueltaLarga`), `lineaPreparado` y `lineaFueraDelCupo` (`delDiscoEnCupo`), de prueba; `lineaPreparado`, de la 0.33, se quitó en la 0.34; desde la 0.35, R1 con lo retenido (`fueraDelCupo`, `ajustarCupo`, `repartoAdelanto`, `lineaRetenido`), que la 0.36 quitó salvo la medida (`fueraDelCupo`, `anotarRetenido`, `lineaRetenido`); desde la 0.36, para la prueba fija, `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`; desde la 0.36.2, la imagen que mejor cabe (`mejorQueCabe`, `encogerMaximo`, en `claveMostrada`); desde la 0.37, `ponerLienzo(porCapas:)` | 0.19 |
+| `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado); desde la 0.33, `probarVueltas` y, en `probarLibrosEnDisco`, la carpeta vieja de las negras (fuera las dos pruebas de `Grises`); desde la 0.34, `probarSuavizado`; desde la 0.35, `probarRecorte` (`probarRetenido`, de la 0.35, se quitó en la 0.36); desde la 0.36, `probarPruebaFija`; desde la 0.36.2, `probarImagenQueCabe`; desde la 0.37, `probarLienzoCapas` | 0.19 |
+| `app/mac/Visor/LienzoCapas.swift` | El lienzo por capas (§1, 0.37): `LienzoCapas` (subclase de `LienzoLectura`: una `VistaPagina` por página de la zona, colocada con `Encaje.sitio`; `actualizar`, `zona`, `cuentaVistas`) y `VistaPagina` (la imagen como contenido de su capa; `vaciar`). Se elige en Ajustes › Mesa › Lienzo | 0.37 |
 | `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado; desde la 0.36.1, calentar antes de medir, fase `calentar`), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`; desde la 0.36.1, `elegirPantalla` y `pantallaDePrueba`: la más nítida; desde la 0.36.2, `encajar` y `describir`, y el cambio de pantalla a media prueba). De prueba: en F5, fuera | 0.36 |
 | `scripts/visor/prueba_fija.py` | Compara los resultados de la prueba fija, una columna por prueba (`--ultimas N`, `--fases`); solo lee | 0.36 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
@@ -899,7 +925,9 @@ Las posiciones van de dos formas:
 **Desde la 0.19**, `mesaReiniciar` lleva `{motor: "apple" | "pdfium"}` (Ajustes › Mesa, guardado en la página como
 `tcee.mesaMotor`) y contesta además `{motor}` (el que usa: `apple` si la app se fabricó sin PDFium, con `aviso`). La
 0.32 añadió `{letras: "negras" | "pdfium"}` (Ajustes › Mesa › Letras, `tcee.mesaLetras`); la 0.33 lo quitó con las
-letras más negras (§2): vuelve a ser solo `{motor}`, y `tcee.mesaLetras`, si quedó en la página, no se lee. Con
+letras más negras (§2): vuelve a ser solo `{motor}`, y `tcee.mesaLetras`, si quedó en la página, no se lee. La 0.37
+añade `{lienzo: "ahora" | "capas"}` (Ajustes › Mesa › Lienzo, `tcee.mesaLienzo`; por defecto, `ahora`) y la respuesta lo
+repite (`lienzo`); el puente llama a `MesaLectura.ponerLienzo` antes de `reiniciar`. Con
 `pdfium`, el puente manda a `MesaLectura`: `mesaAbrir` (`marcas` vacía), `mesaMostrar`, `mesaCerrar`, `mesaMarco` (desde la
 0.28, también con el lado: las miniaturas), `mesaIr` (va a la página; la zona se ignora y no contesta `escala` ni
 `pantalla`), `mesaDesplazar`, `mesaZoom`, desde la 0.29 `mesaBuscar` (contesta al acabar de recorrer el documento, que en un
@@ -1046,6 +1074,9 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1391 desde la 0.37: 1 más, `probarLienzoCapas` (la zona con vistas de página: lo visible y media pantalla más arriba
+  y abajo; `LienzoCapas` es un `LienzoLectura`, comprobado al compilar). Sin crear vistas: crear vistas de AppKit en el
+  programa de pruebas, sin aplicación, no se había hecho nunca y podría parar la instalación. Sin PDFium, T = 1057.
 - T = 1390 desde la 0.36.2: 1 más en `probarPruebaFija` (`encajar`: cabe en 1920 × 1055; en 1133 × 700, más pequeño,
   897 × 646; en una pantalla a la izquierda, en coordenadas negativas) y 1 en `probarImagenQueCabe` (al alejar, la pequeña
   y no la de 4096 px; solo la grande, ninguna; con una más pequeña, esa, estirada; al acercar, la más grande; la justa;
@@ -1521,6 +1552,8 @@ ampliar al máximo y alejar hasta ver la página entera, tres veces; alejar hast
 **Prueba fija** (desde la 0.36; `Visor/PruebaFija.swift`). Para comparar versiones (y, desde la 0.37, los dos lienzos)
 con números comparables: hasta la 0.35 cada prueba era a mano y distinta (zoom 1,09, 1,40, 1,43, 1,67; bajar más o menos
 deprisa), y no se podía decir si una versión mejoraba el conjunto.
+- Desde la 0.37, dos pasadas seguidas: con el lienzo de ahora y con el lienzo por capas (`lienzo` en el resultado y en el
+  nombre del JSON). Cada una, igual que abajo.
 - Cuándo: sola, a los 15 s de abrirse la app (6 s en la 0.36) tras cada instalación con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf` (el
   instalador deja `~/.tcee/visor/prueba-fija-pendiente` y la app la quita al mirarla: una por instalación); y cuando se
   quiera, en Pruebas › Prueba fija del visor. Una cada vez.
@@ -1557,6 +1590,31 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la 0.36.2** (11/12/2026; instalada a las 12:48, 1390 de 1390 y el corpus 3190 de 3190; la prueba, sola, de
+12:49:32 a 12:51:04 en la «Pantalla Retina integrada», ×2, la única, válida; el usuario siguió trabajando: procesador del
+Mac 220,8 s).
+
+| | 0.36.1 a ×2 | 0.36.2 |
+| --- | --- | --- |
+| Procesador de la app | 23,9 s | 23,2 s |
+| En uso máx | 551 MB | 591 MB |
+| Huella máx | 985 MB | 945 MB |
+| Retenido máx | 195 MB | 270 MB |
+| Alejar: vueltas largas, peor | 3, 1739 ms | 6, 208 ms |
+| Atascos | 22 | 8 |
+| Páginas en blanco | 1 | 25 (al alejar) |
+| Bajar: vueltas largas | 2 (peor 582 ms) | 0 |
+
+- [Seguro] `mejorQueCabe` quita el parón de 1,7 s (la peor vuelta al alejar, 208 ms) y deja más páginas en blanco al
+  alejar (25), como se esperaba y el usuario acepta.
+- [Seguro] Quedan 6 vueltas de 114–208 ms al pellizcar entre zoom 0,9 y 1,8, todas en atender, con lo nuestro y lo
+  pintado en 0–1 ms: 2–4 páginas encogidas desde 2894 × 4096 (4,9–18,3 Mpx tras recortar). [Probable] Es AppKit volviendo
+  a pintar el lienzo a cada paso del pellizco: el coste no está en nuestras llamadas de dibujo (0,1 ms), sino en lo que AppKit
+  hace con el lienzo al cambiar el aumento. El lienzo por capas no repinta al cambiar el aumento.
+- [Seguro] La memoria sigue sin cumplir: en uso hasta 591 MB y 270 MB retenidos por la vista (subiendo). Lo de la 0.36.2 no
+  era para eso.
+- Las vueltas largas bajando de la 0.36.1 (582 y 87 ms) no salieron esta vez: [Suposición] eran algo de ese momento del Mac.
 
 **Resultado de la 0.36.1 a ×2** (11/12/2026; el usuario desconectó la ZOWIE y reinstaló la 0.36.1 a las 12:36; la prueba,
 sola, de 12:38:10 a 12:39:42, válida, en la «Pantalla Retina integrada» del MacBook Air, ×2, la única; el usuario siguió
@@ -2426,6 +2484,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 11/12/2026 | 0.37 | Lienzo por capas: `Visor/LienzoCapas.swift` (`LienzoCapas`, `VistaPagina`); `LienzoLectura` sin `final`, `VistaLectura.porCapas` y `movido` → `actualizar`; `MesaLectura.ponerLienzo`; `mesaReiniciar {motor, lienzo}` y la línea `motor de la Mesa`; Ajustes › Mesa › Lienzo (`mesa.js`, `tcee.mesaLienzo`); la prueba fija, con los dos lienzos (`empezarPruebaFija`; JSON `…-ahora|capas.json`). Pruebas: T = 1391 | Nube: sintaxis (tree-sitter); instalador simulado 11/11; `ver_mesa.js`, «Todo bien» |
 | 11/12/2026 | 0.36.2 | `MesaLectura.mejorQueCabe` y `encogerMaximo` (en `claveMostrada`; `sinNada` con lo que se puede pintar); prueba fija: `encajar`, `describir`, la línea de las pantallas y de dónde quedó el panel (y recolocarlo), `ancho`, `alto` y `cambioPantalla` en el resultado. Pruebas: T = 1390 | Nube: sintaxis (tree-sitter); instalador simulado 11/11 |
 | 11/12/2026 | 0.36.1 | Prueba fija: el panel, creado ya en la pantalla más nítida (`elegirPantalla`, `pantallaDePrueba`); la escala y el nombre de la pantalla, medidos al empezar los pasos (`nombrePantalla`); 7 s de calentar antes de medir (fase `calentar`, sin medir); la app la lanza a los 15 s. `prueba_fija.py` enseña el nombre de la pantalla. Pruebas: T = 1388 | Nube: sintaxis (tree-sitter); instalador simulado 11/11 |
 | 11/12/2026 | 0.36 | Fuera R1 con lo retenido (`CupoImagenes.ajustar`, `ajustarCupo`, `repartoAdelanto`, las cuentas de sacadas y sin adelanto); se quedan el recorte y la medida de lo retenido (`anotarRetenido`). Prueba fija: `Visor/PruebaFija.swift` (`PlanPrueba`, `MedidaFase`, `ResultadoPrueba`, `PruebaFija`), en `MesaLectura` `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`, `VigiaVueltas.desinstalar`; en `TCEE.swift`, Pruebas › Prueba fija del visor y la prueba sola tras instalar; el instalador deja la marca (paso 5); `scripts/visor/prueba_fija.py`. Pruebas: T = 1387 | Nube: sintaxis (tree-sitter); instalador simulado 11/11 (y detecta la marca sin crear o creada sin hacer falta); `prueba_fija.py` con resultados de mentira |

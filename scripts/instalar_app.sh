@@ -308,8 +308,9 @@ echo "   Cuando cambien sus pantallas no hace falta repetir esta tarea: basta co
 if [ -n "$PDFIUM_LISTO" ] && [ -f "$HOME/.tcee/corpus/libro-degrauwe.pdf" ]; then
   mkdir -p "$HOME/.tcee/visor" && : > "$HOME/.tcee/visor/prueba-fija-pendiente"
   echo ""
-  echo "   A los 15 s de abrirse, la app hace sola la prueba fija del visor (unos 2 minutos), en una ventana suya arriba a la"
-  echo "   derecha de la pantalla más nítida (la Retina, si tienes otra conectada)."
+  echo "   A los 15 s de abrirse, la app hace sola la prueba fija del visor (unos 4 minutos: primero con el lienzo de ahora y"
+  echo "   después con el lienzo por capas), en una ventana suya arriba a la derecha de la pantalla más nítida (la Retina, si"
+  echo "   tienes otra conectada)."
   echo "   Puedes seguir trabajando en otras apps mientras tanto; solo no muevas ni tapes esa ventana. Se cierra sola."
 fi
 open "$DESTINO/TCEE.app"

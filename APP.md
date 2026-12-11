@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.36, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.37, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1641,3 +1641,13 @@ después.
   prueba fija apunta las pantallas que hay y se coloca bien con dos.
   **Por comprobar (0.36.2)**: la tarea dice «Pruebas del visor: 1390 de 1390 aciertan (…)»; la prueba sale en la pantalla
   del MacBook aunque esté conectada la ZOWIE y se cierra sola. Decir a Claude «hecho».
+  Probada (11/12/2026, 12:49, en la Retina): el parón de 1,7 s al alejar desaparece (el peor, 0,2 s); quedan parones de 0,1–
+  0,2 s al pellizcar y la memoria sigue alta (591 MB en uso).
+  **0.37 (11/12/2026, de prueba)**: el lienzo por capas del visor de prueba, con páginas enteras: cada página es una capa que
+  amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. Se elige en Ajustes › Mesa › Lienzo
+  («El de ahora» / «Por capas (de prueba)»; se aplica al recargar); aún sin los trozos nítidos del zoom alto ni el resaltado
+  de lo buscado (0.38). La prueba fija mide los dos lienzos seguidos (unos 4 minutos).
+  **Por comprobar (0.37)**: (1) la tarea dice «Pruebas del visor: 1391 de 1391 aciertan (…)»; (2) la prueba fija sale dos
+  veces seguidas (primero «lienzo de ahora» y después «lienzo por capas» en el título de la ventana) y se cierra sola; (3)
+  si se quiere, en Ajustes › Mesa elegir «Por capas (de prueba)», recargar y mirar un PDF: las páginas deben verse derechas
+  y en orden. Decir a Claude «hecho» y, si algo se ve raro, qué.

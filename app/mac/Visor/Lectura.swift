@@ -11,6 +11,8 @@
 // lo que su sitio; con el alto costaba lo que la imagen, y alejar con pellizco se enganchaba (`LienzoLectura.suavizado`).
 // Desde la 0.35, esa imagen se recorta a lo que cae en lo que se pinta (`LienzoLectura.recorte`): AppKit pinta el lienzo
 // por partes y CoreGraphics procesaba la imagen entera en cada una (VISOR.md §9, «Resultado de la 0.34»).
+// Desde la 0.37, el lienzo por capas (LienzoCapas.swift) es una subclase de LienzoLectura (que deja de ser `final`); la vista
+// lo usa si se lo piden (`porCapas`, al renovar el lienzo) y le avisa al desplazar o hacer zoom. Nada más cambia aquí.
 
 import AppKit
 
@@ -78,7 +80,7 @@ struct MedidaNitidez {
 /// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
 /// el papel y la mejor imagen que haya (la de la escala buena, píxel a píxel; mientras llega, otra estirada); sin ninguna, la
 /// página en blanco.
-final class LienzoLectura: NSView {
+class LienzoLectura: NSView {
     var disposicion = DisposicionPaginas(tamanos: [])
     /// La imagen que pintar en una página (desde 1); la da MesaLectura, que la busca en el cupo
     var imagenDe: (Int) -> CGImage? = { _ in nil }
@@ -250,6 +252,8 @@ final class LienzoLectura: NSView {
 final class VistaLectura: NSView {
     let desplazamiento = NSScrollView()
     private(set) var lienzo = LienzoLectura(frame: .zero)  // 0.22.2: se cambia por uno nuevo con renovarLienzo
+    /// 0.37: el lienzo por capas (LienzoCapas) en vez del de ahora, desde el próximo renovarLienzo
+    var porCapas = false
     var alMoverse: () -> Void = {}
     var alEmpezarZoom: () -> Void = {}
     var alAcabarZoom: () -> Void = {}
@@ -316,7 +320,10 @@ final class VistaLectura: NSView {
         return true
     }
 
-    @objc private func movido(_ aviso: Notification) { alMoverse() }
+    @objc private func movido(_ aviso: Notification) {
+        (lienzo as? LienzoCapas)?.actualizar()      // 0.37: las vistas de página, al día con lo que se ve
+        alMoverse()
+    }
     @objc private func empiezaZoom(_ aviso: Notification) { alEmpezarZoom() }
     @objc private func acabaZoom(_ aviso: Notification) { alAcabarZoom() }
 
@@ -342,7 +349,7 @@ final class VistaLectura: NSView {
     /// imágenes vivas»): con el lienzo viejo se van. El nuevo saca las imágenes del mismo sitio y avisa al mismo al medir; se
     /// queda sin disposición: después hay que ponérsela (poner) y colocar el zoom y la posición.
     func renovarLienzo() {
-        let nuevo = LienzoLectura(frame: .zero)
+        let nuevo: LienzoLectura = porCapas ? LienzoCapas(frame: .zero) : LienzoLectura(frame: .zero)     // 0.37
         nuevo.imagenDe = lienzo.imagenDe
         nuevo.alMedir = lienzo.alMedir
         nuevo.alPintar = lienzo.alPintar

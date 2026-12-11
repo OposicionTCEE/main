@@ -112,6 +112,8 @@
 // 0.36.1: la prueba fija, a los 15 s de abrirse (antes, 6) y en la pantalla más nítida (Visor/PruebaFija.swift).
 // 0.36.2: en el visor de prueba, la imagen que mejor cabe en cada página, y la prueba fija, bien colocada con dos pantallas
 // (VISOR.md §1). Este fichero solo cambia en este comentario.
+// 0.37: el lienzo por capas del visor de prueba (Visor/LienzoCapas.swift), que se elige en Ajustes › Mesa › Lienzo
+// (mesaReiniciar {motor, lienzo}); la prueba fija mide los dos lienzos, uno detrás de otro (lanzarPruebaFija).
 import Cocoa
 import Security
 import WebKit
@@ -4120,11 +4122,17 @@ final class Puente: NSObject, WKScriptMessageHandler {
             // el motor para esta carga de la página (0.19): el de Apple o el de prueba con PDFium, si la app lo trae
             let pide = (cuerpo["motor"] as? String) == "pdfium"
             pdfium = pide && MotorPDFium.disponible
+            // 0.37: el lienzo del visor de prueba, el de ahora o por capas (de prueba)
+            let capas = (cuerpo["lienzo"] as? String) == "capas"
+            lectura.ponerLienzo(porCapas: capas)
             _ = lectura.reiniciar()
             var r = mesa.reiniciar()
             r["motor"] = pdfium ? "pdfium" : "apple"
+            r["lienzo"] = capas ? "capas" : "ahora"
             if pide && !pdfium { r["aviso"] = "Esta app se fabricó sin PDFium: la Mesa sigue con el visor de Apple." }
-            RegistroMesa.anotar("motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")")
+            var linea = "motor de la Mesa: \(pdfium ? "PDFium (visor de prueba)" : "Apple")"
+            if pdfium { linea += capas ? "; lienzo por capas (de prueba)" : "; lienzo de ahora" }
+            RegistroMesa.anotar(linea)
             contestar(id, r)
         case "mesaElegir":
             mesa.elegir(en: web?.window) { r in self.contestar(id, r) }
@@ -4240,10 +4248,25 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
             return
         }
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "¿?"
-        let prueba = PruebaFija(version: version) { texto in RegistroMesa.anotar(texto) }
+        // 0.37: los dos lienzos, uno detrás de otro, en la misma pasada
+        empezarPruebaFija(version: version, lienzos: [PruebaFija.lienzoDeAhora, PruebaFija.lienzoPorCapas])
+    }
+
+    private func empezarPruebaFija(version: String, lienzos: [String]) {
+        guard let lienzo = lienzos.first else { return }
+        let prueba = PruebaFija(version: version, lienzo: lienzo) { texto in RegistroMesa.anotar(texto) }
         pruebaFija = prueba
-        RegistroMesa.anotar("prueba fija \(version): empieza (lienzo de ahora)")
-        prueba.empezar { [weak self] in self?.pruebaFija = nil }
+        RegistroMesa.anotar("prueba fija \(version): empieza (lienzo \(lienzo))")
+        let resto = Array(lienzos.dropFirst())
+        prueba.empezar { [weak self] in
+            guard let self = self else { return }
+            self.pruebaFija = nil
+            guard !resto.isEmpty else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self = self, self.pruebaFija == nil else { return }
+                self.empezarPruebaFija(version: version, lienzos: resto)
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }

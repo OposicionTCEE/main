@@ -66,7 +66,8 @@
 // memoria, y la 0.36 lo quitó (VISOR.md §9, «Resultado de la 0.35»): lo retenido se sigue midiendo (lo más que hubo en
 // cada racha). Desde la 0.36, para la prueba fija (PruebaFija.swift): `alCerrarRacha`, `alAcabarPreparacion` y `retirar`.
 // Desde la 0.36.2, de las imágenes que hay de una página se pinta la que mejor cabe (`mejorQueCabe`), no la más grande: nunca
-// una que haya que encoger más de 4 veces (VISOR.md §9, «Resultado de la 0.36.1 a ×2»).
+// una que haya que encoger más de 4 veces (VISOR.md §9, «Resultado de la 0.36.1 a ×2»). Desde la 0.37, `ponerLienzo`: el
+// lienzo por capas (LienzoCapas.swift) o el de ahora.
 //
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
@@ -358,6 +359,17 @@ final class MesaLectura: NSObject {
         vigia.parar()
         vista.removeFromSuperview()
         miniaturas.removeFromSuperview()
+    }
+
+    /// 0.37: el lienzo por capas (LienzoCapas) o el de ahora. Lo pide el puente al cargar la página (mesaReiniciar
+    /// {lienzo}) y la prueba fija para cada pasada. La vista cambia su lienzo por uno nuevo del tipo pedido y, si había un
+    /// documento a la vista, se vuelve a poner (como al cambiar de pestaña).
+    func ponerLienzo(porCapas: Bool) {
+        vista.porCapas = porCapas
+        guard (vista.lienzo is LienzoCapas) != porCapas else { return }
+        vista.renovarLienzo()
+        anotar("lectura lienzo: " + (porCapas ? "por capas (de prueba)" : "el de ahora"))
+        if let n = actual { _ = mostrar(n) }
     }
 
     /// 0.36 (de prueba): lo que la prueba fija mide de este visor: las imágenes del motor vivas fuera de su cupo (en bytes;

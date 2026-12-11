@@ -21,6 +21,9 @@
 // pantallas que hay, la elegida y dónde quedó el panel (y lo recoloca si no quedó en ella), el panel se encoge si no cabe en
 // la pantalla (y lo dice el resultado: `ancho`, `alto`), y si el panel cambia de escala a media prueba, no vale.
 //
+// Desde la 0.37, una pasada por lienzo: la app lanza la del de ahora y, al acabar, la del lienzo por capas (LienzoCapas),
+// cada una con su panel, su MesaLectura y su resultado (`lienzo` en el JSON y en el nombre del fichero).
+//
 // Los pellizcos son de mentira: cambian el aumento como lo haría el gesto y avisan al visor de que empieza y acaba, pero
 // AppKit no sabe que hay un gesto (con el dedo puede ahorrarse algún repintado). Sirven para comparar, no como cifra
 // absoluta del gesto. Lo que no depende de AppKit (el plan, las cuentas de cada instante, lo medido y su línea) va aparte,
@@ -229,6 +232,9 @@ final class PruebaFija: NSObject {
     static var marca: URL { casa.appendingPathComponent(".tcee/visor/prueba-fija-pendiente") }
     static var libro: URL { casa.appendingPathComponent(".tcee/corpus/libro-degrauwe.pdf") }
     static var carpetaResultados: URL { casa.appendingPathComponent(".tcee/visor/pruebas", isDirectory: true) }
+    /// 0.37: los lienzos que se prueban (`lienzo` del resultado)
+    static let lienzoDeAhora = "de ahora"
+    static let lienzoPorCapas = "por capas"
 
     /// Si el instalador la dejó pendiente. La marca se quita al mirarla: una prueba por instalación.
     static func tomarPendiente() -> Bool {
@@ -342,7 +348,7 @@ final class PruebaFija: NSObject {
     private var empezada = false                // los pasos, una sola vez
     private var acabada = false
 
-    init(version: String, lienzo: String = "de ahora", anotar: @escaping (String) -> Void) {
+    init(version: String, lienzo: String = PruebaFija.lienzoDeAhora, anotar: @escaping (String) -> Void) {
         self.anotar = anotar
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -372,6 +378,7 @@ final class PruebaFija: NSObject {
         lectura.avisar = { _ in }
         lectura.alCerrarRacha = { [weak self] r in self?.sumarRacha(r) }
         lectura.alAcabarPreparacion = { [weak self] n in self?.preparado(n) }
+        lectura.ponerLienzo(porCapas: resultado.lienzo == PruebaFija.lienzoPorCapas)      // 0.37
         crearPanel()
         lectura.abrir(["ruta": PruebaFija.libro.path], raiz: URL(fileURLWithPath: "/")) { [weak self] r in
             guard let self = self else { return }
@@ -406,7 +413,7 @@ final class PruebaFija: NSObject {
         resultado.alto = Double(sitio.height)
         let marco = NSRect(origin: .zero, size: sitio.size)
         let p = NSPanel(contentRect: sitio, styleMask: estilo, backing: .buffered, defer: false)
-        p.title = "Prueba fija del visor: acaba sola en unos 2 minutos; no la muevas ni la tapes"
+        p.title = "Prueba fija del visor (lienzo \(resultado.lienzo)): acaba sola; no la muevas ni la tapes"
         p.level = .floating
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
@@ -549,6 +556,10 @@ final class PruebaFija: NSObject {
         reloj = nil
         resultado.quietoHuella = Medidas.memoriaMB() ?? 0
         resultado.quietoEnUso = PruebaFija.enUso()
+        if let capas = lectura.vista.lienzo as? LienzoCapas {      // 0.37: que el lienzo por capas tenía sus vistas
+            let c = capas.cuentaVistas
+            anotar("prueba fija: al acabar, vistas de página \(c.vistas), con imagen \(c.conImagen)")
+        }
         _ = lectura.cerrar(doc)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self = self else { return }
@@ -596,7 +607,8 @@ final class PruebaFija: NSObject {
     private func guardar() -> URL? {
         let fm = FileManager.default
         try? fm.createDirectory(at: PruebaFija.carpetaResultados, withIntermediateDirectories: true)
-        let url = PruebaFija.carpetaResultados.appendingPathComponent(resultado.fecha + "-" + resultado.version + ".json")
+        let lienzo = resultado.lienzo == PruebaFija.lienzoPorCapas ? "capas" : "ahora"      // 0.37
+        let url = PruebaFija.carpetaResultados.appendingPathComponent(resultado.fecha + "-" + resultado.version + "-" + lienzo + ".json")
         let codificador = JSONEncoder()
         codificador.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let datos = try? codificador.encode(resultado), (try? datos.write(to: url, options: .atomic)) != nil else {
