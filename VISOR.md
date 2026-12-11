@@ -38,7 +38,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     ventana dentro de la app y no en el servidor de ventanas [Seguro: documentación de `NSView.layerUsesCoreImageFilters`],
     justo lo que el lienzo por capas quiere evitar. Si el usuario prefiere el aspecto de antes: en cada hallazgo, pintar
     con el procesador lo que hay debajo (la página y sus trozos) multiplicado por el color, en una vista del tamaño del
-    recuadro.
+    recuadro. El usuario lo da por bueno (11/12/2026, 14:11: «Respecto a la búsqueda, todo bien»): se queda así.
   - La medida (de prueba; en F5, fuera): `VigiaVueltas` cuenta también las vueltas de más de un fotograma (> 16,7 ms,
     `fotograma`), no solo las largas, y suma sus partes (`lentas`, `partesLentas`): en la línea de la racha, `vueltas de más
     de un fotograma (> 16.7 ms): N (T ms: atender A ms, nuestro B ms, pintar el lienzo C ms, antes de Core Animation D ms,
