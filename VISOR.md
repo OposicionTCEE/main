@@ -19,7 +19,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   fija mide los dos; 0.38, trozos, lo hallado y la versión pequeña en capas; 0.39, por defecto si gana y el usuario lo da
   por bueno (el de ahora, de reserva hasta F5). Metas en la prueba fija: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos
   segundos de procesador que el lienzo de ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar lo demás.
-- **0.36.1, la prueba fija en la pantalla de leer** (11/12/2026; arreglo de la prueba de la 0.36, el visor no cambia). La
+- **0.36.1, la prueba fija en la pantalla de leer** (11/12/2026; arreglo de la prueba de la 0.36, el visor no cambia;
+  instalada a las 12:13, 1388 de 1388 y el corpus 3190 de 3190; la prueba, sola, de 12:14:49 a 12:16:21, válida, pero otra
+  vez a ×1, en la «ZOWIE XL LCD», una de 2 pantallas: §9, «Resultado de la 0.36.1»). La
   primera prueba fija (§9, «Resultado de la primera prueba fija») cayó en una pantalla de 1 píxel por punto, más ligera que
   la de leer (×2), y su resumen dijo «×2» por leer la escala antes de que el panel cambiara de pantalla. Ahora:
   - El panel se crea ya en la pantalla más nítida (`PruebaFija.elegirPantalla`: la de más píxeles por punto y, entre ellas,
@@ -1537,6 +1539,35 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la 0.36.1** (11/12/2026; instalada a las 12:13, 1388 de 1388 y el corpus 3190 de 3190; la prueba, sola, de
+12:14:49 a 12:16:21, válida, tras calentar; el libro, preparado en 0,5 s; el usuario siguió trabajando: el procesador del
+Mac, 154,5 s, frente a 97,8 en la primera).
+
+| Fase | Procesador app (Mac) | En uso máx | Huella máx | Retenido máx | Atascos | Vueltas largas | En blanco |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bajar 1→155 en 17 s (+2,5 s) | 6,6 s (56,2) | +337 MB | +387 MB | 4 MB | 0 | 0 | 0 |
+| Subir | 5,8 s (40,6) | +344 | +395 | 0 | 0 | 0 | 0 |
+| Acercar 1,4→8 (×3) | 2,6 s (21,0) | +318 | +383 | 22 | 0 | 0 | 0 |
+| Alejar 8→0,1 (×3) | 4,1 s (19,9) | +353 | +432 | 38 | 5 (163 ms, peor 43) | 0 | 0 |
+| Volver 0,1→1,4 (×3) | 2,5 s (13,7) | +268 | +261 | 8 | 0 | 0 | 0 |
+| Quieto 6 s | 0,1 s (3,1) | +244 | +253 | 4 | 0 | 0 | 0 |
+
+Al empezar: en uso 21 MB, huella 24. Al acabar, quieto: en uso 264, huella 272; cerrado: en uso 42, huella 44. Procesador
+de la app, 21,8 s en 80 s medidos.
+
+- [Seguro] Otra vez a ×1: «ZOWIE XL LCD», una de las 2 pantallas conectadas. `elegirPantalla` toma la de más píxeles por
+  punto, así que [Probable] las dos eran ×1 en ese momento; pero en la primera prueba (12:00) el panel, creado en la
+  pantalla principal, dijo ×2 antes de moverse, y las pruebas a mano de la mañana (09:30–10:28) fueron a ×2. El registro no
+  lo aclara: no apunta qué pantallas hay ni cuál se eligió. Preguntado al usuario (en qué pantalla salió y en cuál lee).
+- [Seguro] A ×1, el lienzo de ahora cumple en esta prueba las metas del camino B: en uso como mucho 374 MB (meta ≤ 400),
+  lo retenido como mucho 38 MB (al alejar; bajando, 4), ninguna vuelta larga (tampoco al alejar desde 8), ninguna página en
+  blanco; solo 5 atascos al alejar hasta 0,1 (peor 43 ms).
+- [Seguro] Lo alto de la primera prueba (430 MB en uso, 135 retenidos, una vuelta de 195 ms) venía del cambio de pantalla
+  (imágenes pedidas a ×2 y vueltas a pedir a ×1) y de no calentar: la cifra de partida a ×1 es esta.
+- [Probable] Lo que llevó al camino B (926 MB y avisos de macOS bajando deprisa; enganchadas de 0,18–0,47 s al alejar desde
+  8) se vio a ×2, con cuatro veces más píxeles por página. Si el usuario lee sobre todo en la ZOWIE, el lienzo por capas
+  arreglaría algo que allí no pasa; si lee en una pantalla Retina, la prueba tiene que hacerse con ella conectada.
 
 **Resultado de la primera prueba fija (0.36)** (11/12/2026; instalada a las 11:59, 1387 de 1387 y el corpus 3190 de 3190;
 la prueba, sola, de 12:00:21 a 12:01:46, válida; el libro, preparado en 0,5 s con todo del disco; el usuario siguió
