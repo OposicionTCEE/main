@@ -666,6 +666,12 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Los «tirones» de la 0.15 mezclan las pausas del usuario con los atascos y no sirven para la puerta 2. Faltan dos medidas,
     iguales para los dos motores: atascos del hilo principal y tiempo en blanco (§9).
 - **Encargos del usuario para su momento** (9/12/2026; sacarlos sin esperar a que pregunte):
+  - Borrar la pestaña «F3: decisiones» del Plan (sub-pestaña de «Visor propio», fichero `2976848e-3e30`) cuando todas
+    las decisiones de F3 estén tomadas (11/12/2026, 14:58: «Acuérdate que luego debemos borrar esta pestaña, por ocupar
+    espacio innecesario, una vez todas las decisiones estén tomadas»). Antes, pasar lo decidido aquí (§7) y al Plan.
+  - Antes de cada decisión, buscar cómo lo han resuelto otros (herramientas de código abierto, Acrobat, Vista Previa)
+    y llevárselo (11/12/2026, 15:00: «lo mismo puede aplicar al resto de decisiones, te ayudará saber cómo otros han
+    resuelto las dificultades a las que nos podamos enfrentar»).
   - Superficies (`IOSurface`) para el lienzo por capas, apuntadas para más adelante (11/12/2026, 14:16; usuario: «Si
     mejorara de alguna forma el rendimiento de memoria o CPU, me parece bien. Sino, creo que es trabajo que podemos dejar
     (si quieres apuntado para más adelante)»). Para F5, o antes si la memoria aprieta. La que vale es la que ahorra: el
@@ -1027,6 +1033,38 @@ nada. `mesaElegir` y
 Aciertos de la regla v0 con el corpus (8/12/2026, 23/23): filas, celdas y cabeceras de varios renglones de las facturas
 (también hacia atrás), teléfonos como texto, notas al pie del BdE, una letra griega de un tema, entre páginas, páginas
 giradas 90° y 270°, dos columnas, la palabra partida con guion y el texto reconocido de un escaneado.
+
+**Decisiones de F3** (11/12/2026; pestaña «F3: decisiones» del Plan, con imágenes de sus PDF y fuentes; se borra al
+acabar, §1):
+- Decidido (14:58): (1) tablas sin tecla: arrastrar en vertical dentro de una columna coge solo esa columna; si cruza
+  columnas, filas enteras («Me gusta la idea, más natural»); (2) la selección se pinta partida en los huecos grandes,
+  como pdfrx 2.4.5; el usuario añade que, como en Acrobat, la distancia marca columnas aunque no haya rayas y debe
+  respetarse al copiar: propuesto un tabulador entre partes separadas por un hueco grande (por confirmar); (3) al copiar,
+  los renglones de un párrafo se juntan y la palabra partida a final de renglón se une sin guion (`LetraPDF.guion`,
+  `FPDFText_IsHyphen`; riesgo: guiones de verdad a final de renglón, «well-known»).
+- Por decidir: (4) el recuadro (explicado: qué es, por qué sale hoy, para qué sirve, implicaciones; propuesta: solo sin
+  letra a menos de un renglón, ⌥ lo fuerza, siempre en páginas sin texto hasta el OCR); (5) cabeceras, números de
+  página y notas al pie al copiar entre páginas: opciones A (todo), B (solo artefactos etiquetados), C (B y detección
+  propia prudente: solo entre páginas, franjas de arriba y abajo, repetido en páginas vecinas o alternas salvo números,
+  lo quitado sin pintar, dentro si la selección empieza o acaba en ello, ajuste para copiarlo todo), D (modelo de IA,
+  descartado para el visor); recomendada C, con las notas al pie al final de lo copiado.
+- Otros (investigación del 11/12): Vista Previa, columna con ⌥ y Selección rectangular (imagen); Okular, Selección de
+  área (copiar, leer, guardar imagen) y de tabla (rectángulo + divisiones); Zotero, Seleccionar área (anotación con
+  imagen) y guiones de final de renglón quitados al resaltar; MuPDF, opción `dehyphenate`; pdf_oxide, une si la palabra
+  resultante es corriente. Cabeceras: PDF/UA (artefactos de paginación, art. 7.8), Unstructured rápido (5 % de arriba y
+  abajo), pdf2md (10 % y repetición en ≥ 3 páginas), asociación de páginas (Lin, HP 2002: comparar con las vecinas;
+  falla si sale pocas veces), GROBID (modelo: headnote, footnote, page), Docling (capa `furniture`, fuera al exportar),
+  MinerU (`abandon`: cabeceras, pies, números y notas), PyMuPDF4LLM (`header=False`, `footer=False`).
+- Medido en su corpus con el PDFium de la app (chromium/8193, en la nube): ninguno de `kof-tablas`, `dos-columnas-jie`,
+  `bde-swaps` y `tema-3A43` está etiquetado ni marca artefactos (0 de 81 404, 61 908, 60 840 y 50 207 letras); las
+  revistas alternan dos cabeceras con el número dentro (KOF: «# Gygli S. et al.» 16 páginas, «The KOF Globalisation Index
+  – revisited #» 15); el BdE lleva el número en el pie («BANCO DE ESPAÑA # DOCUMENTO OCASIONAL N.º #», 23 páginas) y
+  «Gráfico #» sale arriba en 3 páginas (falso positivo si se cambian los números por #); el tema, solo el número abajo.
+  Tabla 6 del KOF (p. 27): huecos entre palabras ~2,5 pt (espacios generados), entre columnas 7,4–49,2 pt; partir donde
+  el hueco pase de 0,65 veces la altura holgada de la letra (`FPDFText_GetLooseCharBox`; `FPDFText_GetFontSize` da 1 en
+  ese PDF, escalado por la matriz) separa bien las columnas de esa tabla. El orden del texto de PDFium no es de arriba
+  abajo (la cabecera sale después del cuerpo): para cabeceras y pies, por posición. Ejemplo de párrafo partido por la
+  cabecera: KOF pp. 8–9 («…propose to include variables that» / cabecera «… revisited 551» / «indicate a country’s…»).
 
 **Por fijar en F3**, con casos nuevos antes de tocar el código:
 - Doble clic, triple clic y ⇧ + clic.
