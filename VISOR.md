@@ -21,7 +21,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   segundos de procesador que el lienzo de ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar lo demás.
 - **0.38, trozos y lo hallado en el lienzo por capas, y la medida de los fotogramas tardíos** (11/12/2026; paso 3 del
   camino B, aprobado por el usuario a las 13:33: «Bien»; con la 0.37 probó el lienzo por capas a mano y no vio nada raro:
-  «parece que va muy fino», páginas «Todas en orden», «Ningún tirón aparente»).
+  «parece que va muy fino», páginas «Todas en orden», «Ningún tirón aparente»; instalada a las 13:52, 1393 de 1393; la
+  prueba fija con los dos lienzos, de 13:53:06 a 13:56:12, válida: §9, «Resultado de la 0.38»; el usuario probó a mano el
+  zoom alto con el lienzo por capas, a las 14:01: «Bien, parece que funciona»).
   - Trozos del zoom alto (`LienzoCapas.actualizar`): en cada página con trozos a la escala de ahora (`trozosDe`, como en el
     lienzo de ahora, y solo si caen píxel a píxel: con `Encaje.sitio` exacta; durante un pellizco no, y se ve la página
     entera estirada), una vista por trozo (`VistaPagina` con `esTrozo`: sin papel ni borde) justo encima de la de su página
@@ -1629,6 +1631,49 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Resultado de la 0.38** (11/12/2026; instalada a las 13:52, 1393 de 1393; la prueba fija con los dos lienzos seguidos, en
+la Retina del MacBook Air, ×2, válidas las dos: el de ahora de 13:53:06 a 13:54:38 y el por capas de 13:54:41 a 13:56:12; el
+usuario siguió trabajando).
+
+| | De ahora | Por capas | Meta |
+| --- | --- | --- | --- |
+| Procesador de la app | 23,3 s | 24,7 s | menos que el de ahora: no (+6 %) |
+| En uso máx | 556 MB | 410 MB | ≤ 400: no, por poco |
+| Huella máx | 949 MB | 700 MB | — |
+| Retenido máx | 225 MB | 22 MB | ≈ 0: casi |
+| Alejar: vueltas largas, peor | 7, 454 ms | 0 | ninguna > 50 ms: sí |
+| Atascos | 9 (alejar) | 111 (bajar 46, subir 45, acercar 12, alejar 7, volver 1) | sin empeorar: no |
+| Vueltas de más de un fotograma | 8 (alejar) | 308 (bajar 142, subir 138, acercar 12, alejar 11, volver 5) | — |
+| Páginas en blanco | 41 | 1 | sin empeorar: sí |
+| Al acabar, quieto: huella / en uso | 155 / 118 MB | 379 / 234 MB | — |
+
+- [Seguro] Con el lienzo por capas, bajando y subiendo, hay casi una vuelta de más de un fotograma por cada página nítida
+  que llega (bajar: 142 para 147 buenas; subir: 138 para 140), de 18,6 ms de media (2635 ms en 142), y todo su tiempo está
+  en `atender`, con lo nuestro casi a cero (`nuestro` 0,2 ms y `pintar el lienzo` 0,1 ms en total). Al alejar hasta 0,1,
+  con imágenes pequeñas, casi ninguna (11 para 133 buenas). Cada página nítida a zoom 1,4 son unos 8,5 MB (las vivas fuera
+  del cupo: 2 imágenes, 17 MB).
+- [Seguro] En la prueba fija, `antes de Core Animation` y `Core Animation` salen a 0 con los dos lienzos (también las 8
+  vueltas lentas del de ahora al alejar: 1326,8 ms en `atender`). [Probable] Como la prueba mueve la vista desde un reloj
+  (`scroll(to:)` y el aumento), AppKit pinta y entrega a Core Animation dentro de esa llamada, en `atender`; en la 0.33, con
+  pellizcos de verdad, el tiempo salía en `Core Animation`. En la prueba, pues, `atender` incluye el pintado de AppKit y la
+  entrega de Core Animation.
+- [Probable] La causa: al dar a una capa una imagen nueva (`contents` = CGImage), Core Animation la prepara para el
+  servidor de ventanas en el hilo principal (la copia a memoria compartida y, si el formato o el espacio de color no le
+  valen tal cual, la convierte: las nuestras son DeviceRGB, con filas del ancho justo); unos 19 ms por página, justo por
+  encima de los 16,7 ms de un fotograma: un fotograma tardío por página. Para una copia sola es mucho (8,5 MB en 19 ms), así
+  que probablemente hay conversión. Encaja con la memoria «fuera de malloc» de la 0.37 (hasta 120 MB bajando con capas). El
+  lienzo de ahora no tiene ese pico: pinta con el procesador solo la franja que aparece en cada fotograma.
+- [Probable] Los atascos, 57 en la 0.37 y 111 ahora con el mismo camino (a zoom 1,4 no hay trozos ni la prueba busca nada):
+  cada vuelta lenta dura unos 19 ms (bajar: 878 ms en 46 atascos), justo en el umbral de 16,7 ms, y cualquier carga del Mac
+  las pasa a un lado o al otro.
+- Memoria: el lienzo por capas sigue ganando (410 MB en uso frente a 556; 22 MB retenidos frente a 225) y roza la meta de
+  400. El de ahora, sin cambios de código, salió peor que en la 0.37 al alejar (41 páginas en blanco y una vuelta de 454 ms):
+  variación entre pasadas con el Mac ocupado.
+- Siguiente, propuesto al usuario (pendiente de aprobar): que cada página llegue a su capa como `IOSurface` (memoria que la
+  tarjeta gráfica y el servidor de ventanas leen tal cual, con su espacio de color), preparada fuera del hilo principal:
+  Core Animation no tendría que copiarla ni convertirla al entregarla. La prueba fija, con tres pasadas: el de ahora, por
+  capas con superficies y por capas sin ellas (como la 0.38), para compararlas en la misma sesión.
 
 **Resultado de la 0.37** (11/12/2026; instalada a las 13:09, compiló a la primera, 1391 de 1391 y el corpus 3190 de 3190;
 la prueba fija con los dos lienzos seguidos, en la Retina del MacBook Air, ×2, válidas las dos: el de ahora de 13:10:43 a

@@ -1663,3 +1663,7 @@ después.
   veces seguidas y se cierra sola; (3) con «Por capas (de prueba)» en Ajustes › Mesa, en un PDF: ampliar mucho (con el
   pellizco) y, al soltar, la letra debe verse nítida, sin costuras entre trozos; buscar una palabra: los hallazgos se ven
   en amarillo, el actual en naranja, y se lee la letra debajo. Decir a Claude «hecho» y, si algo se ve raro, qué.
+  Probada (11/12/2026, 13:53–13:56, en la Retina; 1393 de 1393): el zoom alto con el lienzo por capas, nítido («Bien,
+  parece que funciona»). En la prueba fija, el lienzo por capas sigue ganando en memoria (410 MB en uso frente a 556) y sin
+  parones al alejar, pero casi cada página nítida que llega al desplazar hace llegar tarde un fotograma (308 frente a 8):
+  el Mac tarda unos 19 ms en preparar cada página para la tarjeta gráfica, no nuestro código.
