@@ -110,6 +110,8 @@
 // sola al abrirse tras cada instalación, si el instalador dejó ~/.tcee/visor/prueba-fija-pendiente, y en Pruebas › Prueba
 // fija del visor (lanzarPruebaFija; VISOR.md §9, «Prueba fija»).
 // 0.36.1: la prueba fija, a los 15 s de abrirse (antes, 6) y en la pantalla más nítida (Visor/PruebaFija.swift).
+// 0.36.2: en el visor de prueba, la imagen que mejor cabe en cada página, y la prueba fija, bien colocada con dos pantallas
+// (VISOR.md §1). Este fichero solo cambia en este comentario.
 import Cocoa
 import Security
 import WebKit

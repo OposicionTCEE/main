@@ -17,6 +17,10 @@
 // al empezar los pasos y, antes de medir, unos segundos de calentamiento (bajar un poco, volver y un pellizco corto) para
 // que lo que solo cuesta la primera vez no caiga en las fases. La app la lanza a los 15 s de abrirse.
 //
+// Desde la 0.36.2: con dos pantallas, la de 12:14 cayó otra vez en la ×1 sin que el registro dijera por qué; ahora apunta las
+// pantallas que hay, la elegida y dónde quedó el panel (y lo recoloca si no quedó en ella), el panel se encoge si no cabe en
+// la pantalla (y lo dice el resultado: `ancho`, `alto`), y si el panel cambia de escala a media prueba, no vale.
+//
 // Los pellizcos son de mentira: cambian el aumento como lo haría el gesto y avisan al visor de que empieza y acaba, pero
 // AppKit no sabe que hay un gesto (con el dedo puede ahorrarse algún repintado). Sirven para comparar, no como cifra
 // absoluta del gesto. Lo que no depende de AppKit (el plan, las cuentas de cada instante, lo medido y su línea) va aparte,
@@ -155,6 +159,9 @@ struct ResultadoPrueba: Codable, Equatable {
     var zoom = Double(PlanPrueba.zoom)
     var pantalla: Double = 0        // píxeles por punto de la pantalla del panel (0.36.1: medidos al empezar los pasos)
     var nombrePantalla = ""         // 0.36.1
+    var ancho = Double(PlanPrueba.ancho)    // 0.36.2: el contenido del panel, en puntos (menos si no cabía)
+    var alto = Double(PlanPrueba.alto)
+    var cambioPantalla = false      // 0.36.2: el panel cambió de escala a media prueba
     var preparado = false           // si el libro acabó de prepararse antes de empezar
     var esperaInicial: Double = 0   // segundos desde que se abrió el libro hasta empezar
     var baseHuella: Double = 0
@@ -208,6 +215,7 @@ struct ResultadoPrueba: Codable, Equatable {
         r += "; al acabar, quieto: huella " + ResultadoPrueba.mb(quietoHuella) + " MB, en uso " + ResultadoPrueba.mb(quietoEnUso)
         r += "; cerrado: huella " + ResultadoPrueba.mb(cerradoHuella) + " MB, en uso " + ResultadoPrueba.mb(cerradoEnUso)
         r += "; pantalla ×" + String(format: "%.0f", pantalla) + (nombrePantalla.isEmpty ? "" : " (\(nombrePantalla))")
+        r += ", ventana " + String(format: "%.0f×%.0f", ancho, alto)
         r += ", libro preparado " + (preparado ? "sí" : "no")
         r += " (espera " + String(format: "%.1f s", esperaInicial) + ")"
         l.append(r)
@@ -274,6 +282,27 @@ final class PruebaFija: NSObject {
         return escalas.firstIndex(of: mejor)
     }
 
+    /// 0.36.2: dónde va el contenido del panel, en las coordenadas de todas las pantallas: arriba a la derecha de `zona` (lo
+    /// que se ve de la pantalla) y a `margen` de sus bordes, con la barra de título (`titulo`) dentro; si no cabe, más pequeño
+    /// y con la misma forma. Sin AppKit, para probarlo.
+    static func encajar(tamano: CGSize, titulo: CGFloat, en zona: CGRect, margen: CGFloat = 16) -> CGRect {
+        let anchoLibre = max(1, zona.width - 2 * margen)
+        let altoLibre = max(1, zona.height - 2 * margen - titulo)
+        let f = min(1, anchoLibre / tamano.width, altoLibre / tamano.height)
+        let w = (tamano.width * f).rounded(.down)
+        let h = (tamano.height * f).rounded(.down)
+        return CGRect(x: zona.maxX - margen - w, y: zona.maxY - margen - titulo - h, width: w, height: h)
+    }
+
+    /// 0.36.2: las pantallas que hay, para el registro: nombre, escala, tamaño en puntos y dónde está cada una
+    static func describir(_ pantallas: [NSScreen]) -> String {
+        return pantallas.map { s in
+            let f = s.frame
+            return "«\(s.localizedName)» ×" + String(format: "%.0f", s.backingScaleFactor)
+                + String(format: " %.0f×%.0f en (%.0f, %.0f)", f.width, f.height, f.minX, f.minY)
+        }.joined(separator: ", ")
+    }
+
     /// 0.36.1: la pantalla de la prueba: la más nítida (donde se lee) y, entre ellas, la de la ventana de la app
     static func pantallaDePrueba() -> NSScreen? {
         let pantallas = NSScreen.screens
@@ -307,6 +336,7 @@ final class PruebaFija: NSObject {
     private var abierto: Double = 0             // ms (Medidas.ahora): cuando se abrió el libro
     private static let cadaMuestra: Double = 0.2   // s
     private var fueraBase = 0
+    private var tamanoPanel = CGSize(width: PlanPrueba.ancho, height: PlanPrueba.alto)    // 0.36.2: el que cupo
     private var actividad: NSObjectProtocol?
     private var esperaPreparacion: DispatchWorkItem?
     private var empezada = false                // los pasos, una sola vez
@@ -352,7 +382,7 @@ final class PruebaFija: NSObject {
             self.doc = n
             self.abierto = Medidas.ahora()
             _ = self.lectura.marco(["activa": true, "visible": true, "x": 0, "y": 0,
-                                    "ancho": Double(PlanPrueba.ancho), "alto": Double(PlanPrueba.alto)])
+                                    "ancho": Double(self.tamanoPanel.width), "alto": Double(self.tamanoPanel.height)])
             self.lectura.vista.ponerZoom(PlanPrueba.zoom)
             self.lectura.vista.irA(y: 0)
             let espera = DispatchWorkItem { [weak self] in self?.arrancar() }
@@ -364,12 +394,17 @@ final class PruebaFija: NSObject {
     /// El panel: flotante, en todos los escritorios, sin quedarse con el teclado; arriba a la derecha de la pantalla más
     /// nítida, creado ya ahí (0.36.1: sin cambiar de pantalla después, que obliga a pedir otra vez todas las imágenes)
     private func crearPanel() {
-        let marco = NSRect(x: 0, y: 0, width: PlanPrueba.ancho, height: PlanPrueba.alto)
         let estilo: NSWindow.StyleMask = [.titled, .nonactivatingPanel, .utilityWindow]
-        let zona = PruebaFija.pantallaDePrueba()?.visibleFrame ?? NSScreen.main?.visibleFrame ?? marco
-        let alto = NSWindow.frameRect(forContentRect: marco, styleMask: estilo).height
-        let sitio = NSRect(x: zona.maxX - PlanPrueba.ancho - 16, y: zona.maxY - 16 - alto,
-                           width: PlanPrueba.ancho, height: PlanPrueba.alto)
+        let base = NSRect(x: 0, y: 0, width: PlanPrueba.ancho, height: PlanPrueba.alto)
+        let titulo = NSWindow.frameRect(forContentRect: base, styleMask: estilo).height - base.height
+        let elegida = PruebaFija.pantallaDePrueba() ?? NSScreen.main
+        let zona = elegida?.visibleFrame ?? base
+        // 0.36.2: si no cabe en la pantalla, más pequeño (con la misma forma)
+        let sitio = PruebaFija.encajar(tamano: base.size, titulo: titulo, en: zona)
+        tamanoPanel = sitio.size
+        resultado.ancho = Double(sitio.width)
+        resultado.alto = Double(sitio.height)
+        let marco = NSRect(origin: .zero, size: sitio.size)
         let p = NSPanel(contentRect: sitio, styleMask: estilo, backing: .buffered, defer: false)
         p.title = "Prueba fija del visor: acaba sola en unos 2 minutos; no la muevas ni la tapes"
         p.level = .floating
@@ -384,8 +419,22 @@ final class PruebaFija: NSObject {
         p.contentView = contenedor
         lectura.vista.desplazamiento.backgroundColor = NSColor(white: 0.93, alpha: 1)
         lectura.colocar(en: contenedor, web: fondo)
+        // 0.36.2: en su sitio, en las coordenadas de todas las pantallas, sin dudas sobre desde dónde se cuenta
+        let ventanaEntera = NSWindow.frameRect(forContentRect: sitio, styleMask: estilo)
+        p.setFrame(ventanaEntera, display: false)
         p.orderFrontRegardless()
         panel = p
+        // 0.36.2: las pantallas, la elegida y dónde quedó; si no quedó en la elegida, otra vez a su sitio
+        var linea = "prueba fija: pantallas " + PruebaFija.describir(NSScreen.screens)
+        linea += "; elegida «\(elegida?.localizedName ?? "ninguna")»; panel " + String(format: "%.0f×%.0f", sitio.width, sitio.height)
+        linea += String(format: " en (%.0f, %.0f)", ventanaEntera.minX, ventanaEntera.minY)
+        linea += "; quedó en «\(p.screen?.localizedName ?? "ninguna")» (×" + String(format: "%.0f", p.backingScaleFactor) + ")"
+        anotar(linea)
+        if let e = elegida, p.screen != e {
+            p.setFrame(ventanaEntera, display: true)
+            anotar("prueba fija: el panel no quedó en la pantalla elegida; recolocado: ahora en «\(p.screen?.localizedName ?? "ninguna")»"
+                   + String(format: " (marco %.0f, %.0f, %.0f×%.0f)", p.frame.minX, p.frame.minY, p.frame.width, p.frame.height))
+        }
     }
 
     /// El libro está preparado (texto y pequeñas en disco): a los 2 s, a empezar
@@ -407,7 +456,7 @@ final class PruebaFija: NSObject {
         // 0.36.1: la escala, ya con el panel en su pantalla
         resultado.pantalla = Double(panel?.backingScaleFactor ?? 0)
         resultado.nombrePantalla = panel?.screen?.localizedName ?? ""
-        var linea = "prueba fija: empiezan los pasos (zoom \(PlanPrueba.zoom), ventana \(Int(PlanPrueba.ancho))×\(Int(PlanPrueba.alto))"
+        var linea = "prueba fija: empiezan los pasos (zoom \(PlanPrueba.zoom), ventana \(Int(tamanoPanel.width))×\(Int(tamanoPanel.height))"
         linea += ", pantalla ×" + String(format: "%.0f", resultado.pantalla) + " «\(resultado.nombrePantalla)»"
         linea += " de \(NSScreen.screens.count); calentar antes de medir)"
         anotar(linea)
@@ -480,6 +529,11 @@ final class PruebaFija: NSObject {
 
     private func medir() {
         if let p = panel, !p.occlusionState.contains(.visible) { resultado.segundosTapado += PruebaFija.cadaMuestra }
+        // 0.36.2: si el panel cambia de escala a media prueba (otra pantalla), los números no se pueden comparar
+        if let p = panel, resultado.pantalla > 0, Double(p.backingScaleFactor) != resultado.pantalla, !resultado.cambioPantalla {
+            resultado.cambioPantalla = true
+            anotar("prueba fija: el panel pasó a ×" + String(format: "%.0f", p.backingScaleFactor) + " («\(p.screen?.localizedName ?? "ninguna")»)")
+        }
         guard !faseActual.isEmpty else { return }
         let huella = (Medidas.memoriaMB() ?? 0) - resultado.baseHuella
         let enUso = PruebaFija.enUso() - resultado.baseEnUso
@@ -516,6 +570,9 @@ final class PruebaFija: NSObject {
         if !motivo.isEmpty {
             resultado.valida = false
             resultado.motivo = motivo
+        } else if resultado.cambioPantalla {
+            resultado.valida = false
+            resultado.motivo = "el panel cambió de pantalla a media prueba"
         } else if !resultado.preparado {
             resultado.valida = false
             resultado.motivo = "el libro no acabó de prepararse en " + String(format: "%.0f s", PlanPrueba.esperaPreparacion)

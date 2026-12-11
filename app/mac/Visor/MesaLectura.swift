@@ -65,6 +65,8 @@
 // La 0.35 ajustaba el cupo a lo que la vista retiene fuera de él; vació el cupo y dejó páginas en blanco sin bajar la
 // memoria, y la 0.36 lo quitó (VISOR.md §9, «Resultado de la 0.35»): lo retenido se sigue midiendo (lo más que hubo en
 // cada racha). Desde la 0.36, para la prueba fija (PruebaFija.swift): `alCerrarRacha`, `alAcabarPreparacion` y `retirar`.
+// Desde la 0.36.2, de las imágenes que hay de una página se pinta la que mejor cabe (`mejorQueCabe`), no la más grande: nunca
+// una que haya que encoger más de 4 veces (VISOR.md §9, «Resultado de la 0.36.1 a ×2»).
 //
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
@@ -1022,10 +1024,32 @@ final class MesaLectura: NSObject {
     /// La mejor imagen que hay para una página de la pestaña a la vista: la de la escala buena o, mientras llega, la mayor de
     /// otra escala (se estira). Se marca como mostrada.
     private func claveMostrada(_ t: Pestana, _ p: Int) -> ClaveImagen? {
-        let buena = ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))
+        let necesaria = escalaPara(t, p)
+        let buena = ClaveImagen(doc: t.n, pagina: p, escala: necesaria)
         if cupo.valor(buena) != nil { return buena }
-        let otras = cupo.claves(doc: t.n, pagina: p).filter { $0.trozo == 0 }.sorted { $0.escala > $1.escala }
-        return otras.first
+        // 0.36.2: de las demás, la que mejor cabe (hasta la 0.36.1, la más grande)
+        let otras = cupo.claves(doc: t.n, pagina: p).filter { $0.trozo == 0 }
+        guard let e = MesaLectura.mejorQueCabe(otras.map { $0.escala }, necesaria: necesaria, pequena: escalaPequenaDe(t, p)) else {
+            return nil
+        }
+        return otras.first { $0.escala == e }
+    }
+
+    /// 0.36.2: cuántas veces, como mucho, se encoge la imagen de una página (de ancho): más, y sale más a cuenta dejarla en
+    /// blanco un momento (o con la foto de R3) hasta que llega la suya
+    static let encogerMaximo = 4
+
+    /// 0.36.2: de las imágenes que hay de una página (sus escalas, en milésimas), la que mejor cabe en la `necesaria`: la más
+    /// pequeña que llega sin tener que encogerla más de `encogerMaximo` veces (la versión pequeña, escala `pequena`, vale
+    /// siempre: cuesta poco) y, si no hay, la más grande de las que no llegan (se estira); nil si solo hay imágenes
+    /// demasiado grandes. Hasta la 0.36.1 se tomaba siempre la más grande, y
+    /// al alejar desde el zoom máximo se encogían imágenes de 4096 px a miniatura: 268 Mpx de una vez, un parón de 1,7 s en
+    /// la pantalla Retina (VISOR.md §9, «Resultado de la 0.36.1 a ×2»). El lienzo por capas lo necesita igual: subir a la
+    /// tarjeta gráfica una imagen de 47 MB para una página de 80 puntos. Sin estado, para probarlo.
+    static func mejorQueCabe(_ escalas: [Int], necesaria: Int, pequena: Int = 0) -> Int? {
+        let tope = max(necesaria * encogerMaximo, pequena)
+        if let e = escalas.filter({ $0 >= necesaria && $0 <= tope }).min() { return e }
+        return escalas.filter { $0 < necesaria }.max()
     }
 
     private func imagenPara(_ p: Int) -> CGImage? {
@@ -1139,7 +1163,7 @@ final class MesaLectura: NSObject {
             buena: { p in ClaveImagen(doc: t.n, pagina: p, escala: self.escalaPara(t, p)) },
             pequena: { p, k in self.clavePequena(t, p, buena: k) },
             falta: { k in self.cupo.valor(k) == nil },
-            sinNada: { p in self.cupo.claves(doc: t.n, pagina: p).isEmpty && t.fotos[p] == nil })
+            sinNada: { p in self.claveMostrada(t, p) == nil && t.fotos[p] == nil })     // 0.36.2: sin nada que se pueda pintar
         for k in orden { queridas.insert(k) }
         cupo.proteger(protegidas)
         deseadas.poner(queridas)

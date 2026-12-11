@@ -16,7 +16,8 @@
 // que se pinta cada página (ninguno, bajo al encoger, alto al agrandar). Desde la 0.35, el trozo de la imagen que cae en lo
 // que se pinta (R1 con lo retenido, de la 0.35, se quitó en la 0.36 con su prueba). Desde la 0.36, la prueba fija del visor:
 // su plan, las cuentas de cada instante, lo medido por fases y sus líneas (sin panel ni PDFium); desde la 0.36.1, calentar
-// antes de medir y la pantalla de la prueba.
+// antes de medir y la pantalla de la prueba; desde la 0.36.2, el panel que cabe en la pantalla y la imagen que mejor cabe en
+// una página (`mejorQueCabe`).
 
 import Foundation
 import CoreGraphics
@@ -43,6 +44,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarSuavizado(&r)
     probarRecorte(&r)
     probarPruebaFija(&r)
+    probarImagenQueCabe(&r)
 }
 
 private func clave(_ doc: Int, _ pagina: Int, _ escala: Int = 2000) -> ClaveImagen {
@@ -1053,6 +1055,16 @@ private func probarPruebaFija(_ r: inout ResultadoPruebas) {
     let laDeLaApp = PruebaFija.elegirPantalla(escalas: [2, 1, 2], deLaApp: 2)
     let primera = PruebaFija.elegirPantalla(escalas: [2, 2], deLaApp: nil)
     let ninguna = PruebaFija.elegirPantalla(escalas: [], deLaApp: 0)
+    let cabe = PruebaFija.encajar(tamano: CGSize(width: 1000, height: 720), titulo: 22,
+                                  en: CGRect(x: 0, y: 0, width: 1920, height: 1055))
+    let pequena = PruebaFija.encajar(tamano: CGSize(width: 1000, height: 720), titulo: 22,
+                                     en: CGRect(x: 0, y: 0, width: 1133, height: 700))
+    let izquierda = PruebaFija.encajar(tamano: CGSize(width: 1000, height: 720), titulo: 22,
+                                       en: CGRect(x: -1194, y: 100, width: 1194, height: 800))
+    r.comprobar(cabe == CGRect(x: 904, y: 297, width: 1000, height: 720)
+                && pequena == CGRect(x: 220, y: 16, width: 897, height: 646)
+                && izquierda == CGRect(x: -1016, y: 142, width: 1000, height: 720),
+                "0.36.2: el panel, arriba a la derecha y, si no cabe, más pequeño: \(cabe), \(pequena), \(izquierda)")
     r.comprobar(dos == 1 && laDeLaApp == 2 && primera == 0 && ninguna == nil,
                 "0.36.1: la pantalla de la prueba, la más nítida y, entre ellas, la de la app: \(String(describing: dos)), \(String(describing: laDeLaApp))")
     let a = PruebaFija.TicsMac(usuario: UInt32.max - 49, sistema: 10, nice: 0)
@@ -1100,4 +1112,22 @@ private func probarPruebaFija(_ r: inout ResultadoPruebas) {
                 && resumen.contains("procesador 7.8 s") && resumen.contains("en uso máx +260 MB (al empezar 180)")
                 && resumen.contains("alejar: vueltas largas 3") && vuelta == res,
                 "0.36: el resumen de la prueba fija y su JSON: \(resumen)")
+}
+
+/// 0.36.2: la imagen que mejor cabe en una página: la más pequeña que llega sin encogerla más de 4 veces (la pequeña al
+/// alejar mucho, no la de 4096 px; la versión pequeña vale siempre, también a ×1 y zoom 0,1); si solo hay más pequeñas, la
+/// más grande de ellas; si solo hay demasiado grandes, ninguna
+private func probarImagenQueCabe(_ r: inout ResultadoPruebas) {
+    let alejar = MesaLectura.mejorQueCabe([4864, 475], necesaria: 200)
+    let soloGrande = MesaLectura.mejorQueCabe([4864], necesaria: 200)
+    let estirar = MesaLectura.mejorQueCabe([4864, 100], necesaria: 200)
+    let acercar = MesaLectura.mejorQueCabe([2800, 475], necesaria: 4864)
+    let volver = MesaLectura.mejorQueCabe([4864, 475], necesaria: 2800)
+    let justa = MesaLectura.mejorQueCabe([2800, 475], necesaria: 2800)
+    let nada = MesaLectura.mejorQueCabe([], necesaria: 2800)
+    let pequenaSiempre = MesaLectura.mejorQueCabe([4864, 475], necesaria: 100, pequena: 475)
+    let sinPequena = MesaLectura.mejorQueCabe([4864, 475], necesaria: 100)
+    r.comprobar(alejar == 475 && soloGrande == nil && estirar == 100 && acercar == 2800 && volver == 4864 && justa == 2800
+                && nada == nil && pequenaSiempre == 475 && sinPequena == nil && MesaLectura.encogerMaximo == 4,
+                "0.36.2: la imagen que mejor cabe: \(String(describing: alejar)), \(String(describing: soloGrande)), \(String(describing: estirar)), \(String(describing: volver))")
 }

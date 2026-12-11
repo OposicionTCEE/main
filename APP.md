@@ -1633,3 +1633,11 @@ después.
   **Por comprobar (0.36.1)**: (1) la tarea dice «Pruebas del visor: 1388 de 1388 aciertan (…)»; (2) a los 15 s de abrirse
   la app, la ventana de la prueba sale arriba a la derecha de la pantalla Retina y se cierra sola en unos 2 minutos; se
   puede seguir trabajando en otras apps. Decir a Claude «hecho» al cerrarse.
+  Probada (11/12/2026): a las 12:14 salió otra vez en la ZOWIE, con la Retina del MacBook Air conectada; con la ZOWIE
+  desconectada (12:38), en la Retina: allí el visor de ahora no cumple ninguna meta (551 MB en uso, un parón de 1,7 s al
+  alejar desde el zoom máximo).
+  **0.36.2 (11/12/2026, de prueba)**: cada página se pinta con la imagen que mejor le cabe (al alejar mucho, la pequeña,
+  no la enorme del zoom máximo: debería quitar el parón de 1,7 s; alguna página puede verse en blanco un momento), y la
+  prueba fija apunta las pantallas que hay y se coloca bien con dos.
+  **Por comprobar (0.36.2)**: la tarea dice «Pruebas del visor: 1390 de 1390 aciertan (…)»; la prueba sale en la pantalla
+  del MacBook aunque esté conectada la ZOWIE y se cierra sola. Decir a Claude «hecho».
