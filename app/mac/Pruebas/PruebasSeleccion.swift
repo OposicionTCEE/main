@@ -1,7 +1,8 @@
 // Pruebas de la selección del visor propio (desde la 0.40; main/VISOR.md §7 y §8): Seleccion.swift con letras hechas a mano
 // y con las del PDF de prueba del motor (CasosMotor.swift: la letra de cada punto tiene que ser la que dio PDFium en la nube;
-// lo que se pinta, lo que da scripts/visor/seleccion_regla.py con esas mismas letras), LetrasRecientes (R6) y, con PDFium,
-// la letra de cada punto de una rejilla del PDF de prueba frente a la del propio motor (FPDFText_GetCharIndexAtPos).
+// lo que se pinta, lo que da scripts/visor/seleccion_regla.py con esas mismas letras), la regla de columnas (0.41) con una
+// tabla hecha a mano, LetrasRecientes (R6, con sus trozos desde la 0.41) y, con PDFium, la letra de cada punto de una
+// rejilla del PDF de prueba frente a la del propio motor (FPDFText_GetCharIndexAtPos).
 
 import Foundation
 import CoreGraphics
@@ -40,6 +41,7 @@ func probarSeleccion(_ r: inout ResultadoPruebas) {
     probarOrdenSeleccion(&r)
     probarLetraDePunto(&r)
     probarCajasSeleccion(&r)
+    probarColumnasSeleccion(&r)
     probarLetrasRecientes(&r)
     probarSeleccionConPDFium(&r)
 }
@@ -170,6 +172,94 @@ private func probarCajasSeleccion(_ r: inout ResultadoPruebas) {
                 "pintar: tramo vacío, nada; fuera de las letras, se recorta")
 }
 
+/// Una tabla hecha a mano, como la da PDFium: filas de palabras (renglonMano, con espacios generados) de 20 en 20 puntos hacia
+/// abajo desde la altura 100 y un salto de renglón generado («\r\n») entre dos filas
+private func tablaMano(_ filas: [[(String, CGFloat)]]) -> [LetraPDF] {
+    var res: [LetraPDF] = []
+    for (n, fila) in filas.enumerated() {
+        let y = 100 - CGFloat(n) * 20
+        if n > 0, let x = res.last?.caja.maxX {
+            res.append(letraMano("\r", x, y + 20, 0, generada: true))
+            res.append(letraMano("\n", x, y + 20, 0, generada: true))
+        }
+        res += renglonMano(fila, y: y, real: false)
+    }
+    return res
+}
+
+/// 0.41: la regla de columnas (decisión 6 de F3) con una tabla de tres filas y tres columnas: A en x 0, B en 60 y C en 120
+/// (palabras de dos letras de 5 puntos; entre columnas, 50 puntos de hueco). Letras: fila 0, A0 0-1, B0 3-4, C0 6-7; fila 1,
+/// A1 10-11, B1 13-14, C1 16-17; fila 2, A2 20-21, B2 23-24, C2 26-27 (entre medias, espacios y saltos generados).
+private func probarColumnasSeleccion(_ r: inout ResultadoPruebas) {
+    let l = tablaMano((0..<3).map { (f: Int) -> [(String, CGFloat)] in [("A\(f)", 0), ("B\(f)", 60), ("C\(f)", 120)] })
+    let tr = Seleccion.trozos(l)
+    r.comprobar(l.count == 28, "columnas: la tabla de prueba tiene \(l.count) letras, no 28")
+    r.comprobar(tr.map { $0.renglon } == [0, 0, 0, 1, 1, 1, 2, 2, 2] && tr.map { $0.primera } == [0, 3, 6, 10, 13, 16, 20, 23, 26]
+                && tr.map { $0.ultima } == [1, 4, 7, 11, 14, 17, 21, 24, 27],
+                "columnas: nueve trozos, tres por renglón (\(tr.map { "\($0.renglon):\($0.primera)-\($0.ultima)" }))")
+    r.comprobar(cerca(tr[1].caja, CGRect(x: 60, y: 97.5, width: 10, height: 12), 0.001), "columnas: la caja de B0, \(tr[1].caja)")
+    func sel(_ a: Int, _ b: Int, paginaFoco: Int = 1) -> (s: SeleccionTexto, p: SeleccionDePagina, texto: String) {
+        var s = SeleccionTexto(ancla: LetraDePagina(pagina: 1, indice: a), foco: LetraDePagina(pagina: paginaFoco, indice: b))
+        s.franja = Seleccion.franja(de: s, trozos: tr)
+        let tramo = s.desde.indice...s.hasta.indice
+        let p = Seleccion.pagina(letras: l, trozos: tr, tramo: tramo, franja: s.franja)
+        let texto = juntaSeleccion(Seleccion.texto(l, indices: Seleccion.seleccionadas(tramo: tramo, fuera: p.fuera, trozos: tr)))
+        return (s: s, p: p, texto: texto)
+    }
+    // hacia abajo por la columna B: solo esa columna (lo que falló en la 0.40 con la factura)
+    let b = sel(3, 24)
+    r.comprobar(b.s.franja == FranjaColumnas(inicio: 60, fin: 70, vertical: false), "columnas: la franja de B, \(String(describing: b.s.franja))")
+    r.comprobar(b.p.cajas.count == 3 && b.p.cajas.allSatisfy { $0.minX == 60 && $0.width == 10 } && b.p.fuera == [2, 3, 5, 6],
+                "columnas: por la B, solo la B (\(b.p.cajas), fuera \(b.p.fuera))")
+    r.comprobar(b.texto == "B0 B1 B2", "columnas: el texto de la B, «\(b.texto)»")
+    let atras = sel(24, 3)
+    r.comprobar(atras.s.franja == b.s.franja && atras.p == b.p && atras.texto == b.texto, "columnas: hacia arriba, lo mismo")
+    // empezar en el espacio de antes de B0 (una letra generada): su trozo es el siguiente, B0
+    let espacio = sel(2, 24)
+    r.comprobar(espacio.p.cajas.count == 3 && espacio.texto == "B0 B1 B2", "columnas: desde el espacio de antes de B0, la B («\(espacio.texto)»)")
+    // de punta a punta: filas enteras, como la regla v0
+    let todo = sel(0, 27)
+    r.comprobar(todo.p.cajas.count == 9 && todo.p.fuera.isEmpty && todo.texto == "A0 B0 C0 A1 B1 C1 A2 B2 C2",
+                "columnas: de A0 a C2, filas enteras («\(todo.texto)»)")
+    // en diagonal de B0 a C1: las columnas B y C, de la letra de salida a la de llegada
+    let diagonal = sel(3, 17)
+    r.comprobar(diagonal.p.cajas.count == 4 && diagonal.p.fuera == [3] && diagonal.texto == "B0 C0 B1 C1",
+                "columnas: en diagonal de B0 a C1, B y C («\(diagonal.texto)», fuera \(diagonal.p.fuera))")
+    // dentro de una celda y a lo largo de una fila: nada fuera
+    let celda = sel(3, 4)
+    r.comprobar(celda.p.cajas.count == 1 && celda.p.fuera.isEmpty && celda.texto == "B0", "columnas: dentro de una celda, la celda")
+    let fila = sel(0, 7)
+    r.comprobar(fila.p.cajas.count == 3 && fila.p.fuera.isEmpty && fila.texto == "A0 B0 C0", "columnas: una fila, entera")
+    // de una página a otra: sin franja (manda el orden del texto)
+    r.comprobar(sel(3, 4, paginaFoco: 2).s.franja == nil, "columnas: entre páginas, sin franja")
+    // sin partes lado a lado en lo seleccionado: aunque un renglón no toque la franja, se queda (prosa, títulos centrados)
+    let sueltos = renglonMano([("abc", 0)], y: 100, real: false) + renglonMano([("def", 100)], y: 80, real: false)
+        + renglonMano([("ghi", 0)], y: 60, real: false)
+    let ts = Seleccion.trozos(sueltos)
+    let fs = Seleccion.franja(de: SeleccionTexto(ancla: LetraDePagina(pagina: 1, indice: 0), foco: LetraDePagina(pagina: 1, indice: 8)), trozos: ts)
+    let ps = Seleccion.pagina(letras: sueltos, trozos: ts, tramo: 0...8, franja: fs)
+    r.comprobar(fs == FranjaColumnas(inicio: 0, fin: 15, vertical: false) && ps.cajas.count == 3 && ps.fuera.isEmpty,
+                "columnas: sin partes lado a lado, todo (\(String(describing: fs)), \(ps.cajas.count) recuadros, fuera \(ps.fuera))")
+    // el trozo de una letra que no es de ninguno
+    r.comprobar(Seleccion.trozoDe(tr, letra: 5, haciaDelante: true) == 2 && Seleccion.trozoDe(tr, letra: 5, haciaDelante: false) == 1,
+                "columnas: el espacio entre B0 y C0, C0 hacia delante y B0 hacia atrás")
+    r.comprobar(Seleccion.trozoDe(tr, letra: 8, haciaDelante: true) == 3 && Seleccion.trozoDe(tr, letra: 8, haciaDelante: false) == 2,
+                "columnas: el salto de renglón, A1 hacia delante y C0 hacia atrás")
+    r.comprobar(Seleccion.trozoDe(tr, letra: 99, haciaDelante: true) == 8 && Seleccion.trozoDe(tr, letra: -1, haciaDelante: false) == 0
+                && Seleccion.trozoDe([], letra: 0, haciaDelante: true) == nil,
+                "columnas: más allá de los trozos, el último o el primero; sin trozos, ninguno")
+    // texto girado: la franja va a lo alto; con trozos de los dos sentidos, no hay franja
+    let girado = TrozoPagina(renglon: 0, primera: 0, ultima: 1, caja: CGRect(x: 100, y: 10, width: 12, height: 20), vertical: true)
+    r.comprobar(Seleccion.toca(girado, FranjaColumnas(inicio: 0, fin: 15, vertical: true))
+                && !Seleccion.toca(girado, FranjaColumnas(inicio: 40, fin: 50, vertical: true))
+                && Seleccion.toca(girado, FranjaColumnas(inicio: 0, fin: 1, vertical: false)),
+                "columnas: con texto girado se mide a lo alto; en el otro sentido, se queda")
+    r.comprobar(Seleccion.franja(girado, tr[0]) == nil && Seleccion.franja(nil, tr[0]) == nil, "columnas: sin franja entre sentidos distintos")
+    // el texto de un conjunto de letras: en orden y sin las que no son de la página
+    r.comprobar(Seleccion.texto(l, indices: IndexSet([24, 23, 99])) == "B2" && Seleccion.texto(l, desde: 23, hasta: 24) == "B2",
+                "el texto de un conjunto de letras")
+}
+
 /// R6: las letras de las últimas páginas usadas, en total
 private func probarLetrasRecientes(_ r: inout ResultadoPruebas) {
     let g = GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 100, height: 100), giro: 0)
@@ -194,6 +284,18 @@ private func probarLetrasRecientes(_ r: inout ResultadoPruebas) {
     r.comprobar(lr.paginas == 0 && lr.bytes == 0, "R6: al cerrar o vaciar, fuera las de su documento")
     lr.poner(texto(5, 1), doc: 1)
     r.comprobar(lr.paginas == 1, "R6: después de soltar, se sigue guardando")
+    // 0.41: los trozos, la primera vez que se piden; se van con sus letras y cuentan en lo que ocupan
+    let tabla = TextoPagina(pagina: 6, geometria: g, letras: tablaMano([[("ab", 0), ("cd", 60)], [("ef", 0), ("gh", 60)]]))
+    lr.poner(tabla, doc: 1)
+    r.comprobar(lr.trozos(doc: 1, pagina: 7) == nil, "R6: sin letras, sin trozos")
+    let tt = lr.trozos(doc: 1, pagina: 6)
+    r.comprobar(tt?.count == 4 && lr.trozos(doc: 1, pagina: 6) == tt, "R6: los trozos de la página, \(tt?.count ?? -1)")
+    r.comprobar(lr.bytes == (1 + tabla.letras.count) * MemoryLayout<LetraPDF>.stride + 4 * MemoryLayout<TrozoPagina>.stride,
+                "R6: lo que ocupan, con los trozos, \(lr.bytes) bytes")
+    lr.poner(TextoPagina(pagina: 6, geometria: g, letras: tablaMano([[("ab", 0)]])), doc: 1)
+    r.comprobar(lr.trozos(doc: 1, pagina: 6)?.count == 1, "R6: letras nuevas de una página, trozos nuevos")
+    lr.soltar(doc: 1)
+    r.comprobar(lr.trozos(doc: 1, pagina: 6) == nil && lr.bytes == 0, "R6: al soltar, fuera también los trozos")
 }
 
 /// Con PDFium: la letra de cada punto de una rejilla de las páginas del PDF de prueba, con las letras que da el motor,

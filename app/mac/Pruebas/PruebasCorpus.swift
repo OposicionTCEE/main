@@ -382,7 +382,8 @@ private func puntoCaso(_ ancla: Any?, _ t: TextoPagina) -> CGPoint? {
 
 /// 0.40: los casos de selección del usuario (~/.tcee/corpus/seleccion.json) con la regla de la app (Seleccion.swift) y las
 /// letras del motor del Mac: lo que queda seleccionado (comparado como seleccion.py) y, si el caso lo dice, cuántos recuadros
-/// se pintan. Solo informa; sin seleccion.json o sin PDFium, nada.
+/// se pintan. Desde la 0.41, con la regla de columnas (la franja, dentro de una página). Solo informa; sin seleccion.json o
+/// sin PDFium, nada.
 func probarSeleccionCorpus() -> [String] {
     let carpeta = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/corpus")
     guard MotorPDFium.disponible,
@@ -441,13 +442,16 @@ func probarSeleccionCorpus() -> [String] {
             if conocido { conocidos += 1 } else { mal.append("\(id): ninguna letra en los puntos") }
             continue
         }
-        let s = SeleccionTexto(ancla: LetraDePagina(pagina: k0, indice: a.indice), foco: LetraDePagina(pagina: k1, indice: b.indice))
+        var s = SeleccionTexto(ancla: LetraDePagina(pagina: k0, indice: a.indice), foco: LetraDePagina(pagina: k1, indice: b.indice))
+        if s.desde.pagina == s.hasta.pagina { s.franja = Seleccion.franja(de: s, trozos: Seleccion.trozos(ta.letras)) }
         var partes: [String] = []
         var trozos = 0
         for k in s.paginas {
             guard let t = pagina(k), let tramo = s.tramo(pagina: k, cuantas: t.letras.count) else { continue }
-            partes.append(Seleccion.texto(t.letras, desde: tramo.lowerBound, hasta: tramo.upperBound))
-            trozos += Seleccion.cajas(t.letras, desde: tramo.lowerBound, hasta: tramo.upperBound).count
+            let tr = Seleccion.trozos(t.letras)
+            let sel = Seleccion.pagina(letras: t.letras, trozos: tr, tramo: tramo, franja: s.franja)
+            partes.append(Seleccion.texto(t.letras, indices: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr)))
+            trozos += sel.cajas.count
         }
         let sale = partes.joined(separator: "\n")
         let espera = c["espera"] as? String ?? ""
@@ -466,7 +470,7 @@ func probarSeleccionCorpus() -> [String] {
         }
     }
     for d in abiertos.values { motor.esperando { d.cerrar() } }
-    var cabecera = "Selección en el corpus (solo informa; regla de la 0.40): \(aciertos) de \(casos.count) casos aciertan"
+    var cabecera = "Selección en el corpus (solo informa; regla de la 0.41, con columnas): \(aciertos) de \(casos.count) casos aciertan"
     if conocidos > 0 { cabecera += "; \(conocidos) fallos conocidos" }
     if !faltan.isEmpty { cabecera += "; sin probar: " + faltan.joined(separator: ", ") }
     cabecera += String(format: "; %.1f s", (Medidas.ahora() - t0) / 1000)

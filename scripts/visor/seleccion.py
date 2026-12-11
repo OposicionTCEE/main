@@ -23,12 +23,13 @@ Formato de un caso (seleccion.json: {"casos": [...]}):
     un solo espacio, salvo con "exacto": true.
   - estado "conocido": un fallo ya sabido que una fase posterior tiene que arreglar; sale aparte y no hace fallar.
   - trozos (desde la 0.40, opcional): cuántos recuadros se pintan de lo seleccionado, sumando todas las páginas
-    (seleccion_regla.cajas: partido en los huecos grandes).
+    (partido en los huecos grandes; desde la 0.41, con la regla de columnas: seleccion_regla.seleccion_pagina).
 Sale con 1 si algún caso falla (sin contar los conocidos) y con 2 si falta algo (un PDF, una palabra).
 
 Desde la 0.40, la letra de cada punto y lo que se pinta salen de seleccion_regla.py, la copia en Python de lo que hace la
 app (app/mac/Visor/Seleccion.swift), sin preguntar a PDFium: la letra de un punto es la misma que da
-FPDFText_GetCharIndexAtPos (comprobado), y el texto, el mismo que FPDFText_GetText.
+FPDFText_GetCharIndexAtPos (comprobado), y el texto, el mismo que FPDFText_GetText. Desde la 0.41, el texto es el de las
+letras que quedan con la regla de columnas (seleccion_regla.seleccionadas): sin nada fuera, el de FPDFText_GetText.
 """
 import argparse
 import ctypes
@@ -47,9 +48,10 @@ import seleccion_regla  # noqa: E402
 
 # Regla de selección vigente. v0 = la letra que hay bajo el punto con una tolerancia creciente (como PDFium) y, si no hay
 # ninguna (un margen, un hueco), la letra más cercana; del primer punto al segundo en el orden de lectura de PDFium.
-# Desde la 0.40, pintada partida en los huecos grandes (seleccion_regla.cajas). F3 cambia la regla en la 0.41 (columnas,
-# VISOR.md §7).
-REGLA = 'v0 (0.40: pintada partida en los huecos)'
+# Desde la 0.40, pintada partida en los huecos grandes (seleccion_regla.cajas); desde la 0.41, con la regla de columnas
+# (seleccion_regla.franja y seleccion_pagina; VISOR.md §7): si en una página hay partes lado a lado, solo las de la franja
+# que va del trozo donde empieza lo seleccionado al trozo donde acaba.
+REGLA = '0.41: v0 con la regla de columnas (franja), pintada partida en los huecos'
 TOLERANCIAS = seleccion_regla.TOLERANCIAS
 
 
@@ -89,6 +91,17 @@ class Pagina:
             elif inicio is None:
                 inicio = i
         return res
+
+    def trozos(self):
+        """0.41: los trozos de toda la página (seleccion_regla.trozos_pagina), calculados una vez"""
+        if getattr(self, '_trozos', None) is None:
+            self._trozos = seleccion_regla.trozos_pagina(self.letras_regla)
+        return self._trozos
+
+    def letra_texto(self, i):
+        """El texto de una letra como FPDFText_GetText: el guion de fin de renglón, U+FFFE; la letra 0, U+0000"""
+        l = self.letras_regla[i]
+        return '\ufffe' if l['guion'] else chr(l['codigo'])
 
     def indice(self, x, y):
         """La letra que toca un punto, según la regla, y cómo se ha encontrado (seleccion_regla.letra, como la app)."""
@@ -153,11 +166,12 @@ def punto(pag, ancla):
 
 
 def seleccionar(doc, k0, p0, k1, p1):
-    """La selección de un arrastre: texto, tramos (página, primer índice, cuántas letras) y cómo se tocó cada punto."""
+    """La selección de un arrastre: texto, tramos (página, primer índice, cuántas letras), cómo se tocó cada punto y lo
+    que se pinta en cada página ({página: [cajas]}). Desde la 0.41, con la regla de columnas (seleccion_regla)."""
     pa, pb = doc.pagina(k0), doc.pagina(k1)
     (i0, como0), (i1, como1) = pa.indice(*p0), pb.indice(*p1)
     if i0 < 0 or i1 < 0:
-        return '', [], (como0, como1)
+        return '', [], (como0, como1), {}
     a, b = (k0, i0), (k1, i1)
     if b < a:
         a, b = b, a
@@ -168,8 +182,17 @@ def seleccionar(doc, k0, p0, k1, p1):
         hi = b[1] if k == b[0] else pag.n - 1
         if hi >= lo:
             tramos.append((k, lo, hi - lo + 1))
-    texto = '\n'.join(doc.pagina(k).tp.get_text_range(lo, n) for k, lo, n in tramos)
-    return texto, tramos, (como0, como1)
+    # la franja solo dentro de una página: pasar a otra es cruzar el hueco grande que hay entre las dos (VISOR.md §7)
+    franja = None
+    if a[0] == b[0]:
+        franja = seleccion_regla.franja_de(doc.pagina(a[0]).trozos(), a[1], b[1])
+    partes, pintado = [], {}
+    for k, lo, n in tramos:
+        pag = doc.pagina(k)
+        dentro, fuera = seleccion_regla.seleccion_pagina(pag.letras_regla, pag.trozos(), lo, lo + n - 1, franja)
+        pintado[k] = [caja for (_, _, _, caja) in dentro]
+        partes.append(''.join(pag.letra_texto(i) for i in seleccion_regla.seleccionadas(lo, lo + n - 1, fuera)))
+    return '\n'.join(partes), tramos, (como0, como1), pintado
 
 
 def junta(s):
@@ -179,7 +202,7 @@ def junta(s):
     return ' '.join(s.split())
 
 
-def dibujar(doc, caso, p0, p1, tramos, carpeta):
+def dibujar(doc, caso, p0, p1, tramos, carpeta, pintado):
     """Una imagen por página tocada: la página, la selección en azul y los dos puntos (verde el de salida, rojo el de llegada)."""
     from PIL import Image, ImageDraw
     os.makedirs(carpeta, exist_ok=True)
@@ -196,13 +219,10 @@ def dibujar(doc, caso, p0, p1, tramos, carpeta):
             pdfium_c.FPDF_PageToDevice(pag.p.raw, 0, 0, ancho, alto, 0, x, y, ctypes.byref(dx), ctypes.byref(dy))
             return dx.value, dy.value
 
-        for kk, lo, n in tramos:
-            if kk != k:
-                continue
-            # 0.40: lo que pinta la app (seleccion_regla.cajas), no los recuadros de PDFium (FPDFText_GetRect)
-            for x, y, an, al in seleccion_regla.cajas(pag.letras_regla, lo, lo + n - 1):
-                (x0, y0), (x1, y1) = a_imagen(x, y + al), a_imagen(x + an, y)
-                lapiz.rectangle([min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)], fill=(40, 110, 255, 70))
+        # 0.40: lo que pinta la app, no los recuadros de PDFium (FPDFText_GetRect); 0.41: con la regla de columnas
+        for x, y, an, al in pintado.get(k, []):
+            (x0, y0), (x1, y1) = a_imagen(x, y + al), a_imagen(x + an, y)
+            lapiz.rectangle([min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)], fill=(40, 110, 255, 70))
         for kk, p, color in ((k0, p0, (0, 160, 0, 255)), (k1, p1, (220, 0, 0, 255))):
             if kk == k:
                 x, y = a_imagen(*p)
@@ -284,15 +304,15 @@ def main():
             k1 = hasta.get('pagina', c['pagina']) if isinstance(hasta, dict) else c['pagina']
             c['_k0'], c['_k1'] = k0, k1
             p0, p1 = punto(doc.pagina(k0), desde), punto(doc.pagina(k1), hasta)
-            texto, tramos, como = seleccionar(doc, k0, p0, k1, p1)
+            texto, tramos, como, pintado = seleccionar(doc, k0, p0, k1, p1)
             igual = (texto == c['espera']) if c.get('exacto') else (junta(texto) == junta(c['espera']))
-            # 0.40: cuántos recuadros se pintan, si el caso lo dice
-            trozos = sum(len(seleccion_regla.cajas(doc.pagina(k).letras_regla, lo, lo + n - 1)) for k, lo, n in tramos)
+            # 0.40: cuántos recuadros se pintan, si el caso lo dice (0.41: con la regla de columnas)
+            trozos = sum(len(v) for v in pintado.values())
             if 'trozos' in c and trozos != c['trozos']:
                 igual = False
             r.update(acierta=igual, sale=texto, espera=c['espera'], como=como, trozos=trozos)
             if a.ver:
-                dibujar(doc, c, p0, p1, tramos, a.ver)
+                dibujar(doc, c, p0, p1, tramos, a.ver, pintado)
         except Falta as e:
             r.update(acierta=False, falta=str(e))
         resultados.append(r)

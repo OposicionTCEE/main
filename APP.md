@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.40, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.41, 8-11/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1679,8 +1679,13 @@ después.
   **0.40 (11/12/2026, de prueba; empieza F3)**: en el visor de prueba se selecciona texto arrastrando el ratón, también de
   una página a otra si se ven las dos y hacia atrás; lo seleccionado se ve en el azul de las selecciones del Mac, partido
   donde hay un hueco grande (en una tabla, cada celda aparte; en un párrafo, cada renglón entero). Un clic sin arrastrar lo
-  quita. Aún no se copia (llega en la 0.42): ⌘C con algo seleccionado lo dice. Si el arrastre llega al borde, aún no
-  desplaza (0.44).
+  quita. Aún no se copia (llega en la 0.43): ⌘C con algo seleccionado lo dice. Si el arrastre llega al borde, aún no
+  desplaza (0.42).
   Probada (11/12/2026, 22:21–22:29; 1528 de 1528 y la selección en el corpus, 28 de 28): «Selecciona perfectamente».
   Pedidos: al llegar al borde arrastrando, que la página se desplace y cada vez más rápido; y en la tabla de la factura,
   arrastrar hacia abajo por la columna «N°» cogió toda la cabecera (la regla de columnas, en la 0.41).
+  **0.41 (11/12/2026, de prueba)**: la regla de columnas. Arrastrar hacia abajo por una columna de una tabla coge solo esa
+  columna; de una columna a otra, las de en medio; de punta a punta, filas enteras. En la prosa y de una página a otra,
+  como antes. Cómo probarla: en la factura, de «N°» al «1» de la primera fila (solo «N°» y «1»); bajando por las
+  etiquetas del bloque de datos (solo las etiquetas); de «Número NIF:» a la columna de la derecha (filas enteras); y en
+  un párrafo, como siempre. Decir a Claude «hecho» y, si algo se ve raro, qué.

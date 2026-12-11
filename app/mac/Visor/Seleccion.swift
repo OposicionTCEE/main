@@ -10,11 +10,19 @@
 //     cola del motor: el arrastre no espera a que el motor acabe de dibujar.
 //   - Lo seleccionado: de la letra donde se pulsó a la de donde está el ratón, las dos dentro, en el orden del texto de
 //     PDFium, también de una página a otra (`SeleccionTexto`).
-//   - Lo que se pinta (`cajas`): decidido con el usuario el 11/12/2026, partido en los huecos grandes, como pdfrx 2.4.5:
-//     por renglones y cada renglón partido donde el hueco entre dos letras seguidas pasa de `hueco` veces el alto holgado
+//   - Lo que se pinta: decidido con el usuario el 11/12/2026, partido en los huecos grandes, como pdfrx 2.4.5: por
+//     renglones y cada renglón partido donde el hueco entre dos letras seguidas pasa de `hueco` veces el alto holgado
 //     mediano del renglón (`huecoConEspacio` si entre ellas hay un espacio de verdad del PDF). Los límites, de los huecos
-//     del corpus (VISOR.md §7).
-// En la 0.41, la regla de columnas (decisión 6 de F3). Sin AppKit ni PDFium: se prueba sin ellos (PruebasSeleccion.swift).
+//     del corpus (VISOR.md §7). Desde la 0.41, los trozos se calculan una vez por página con los renglones enteros
+//     (`trozos`; en la 0.40, con el tramo seleccionado: lo pintado cambiaba de forma al arrastrar en fórmulas y renglones
+//     en el límite) y de cada uno se pinta lo que cae dentro del tramo (`pagina`).
+//   - La regla de columnas (0.41; decisión 6 de F3, acordada con el usuario el 11/12/2026): dentro de una página, la franja
+//     va, a lo ancho del renglón, del trozo donde empieza lo seleccionado al trozo donde acaba (`franja`); si en la página
+//     hay partes lado a lado (un renglón con trozos dentro y fuera de la franja), solo quedan los trozos que la tocan
+//     (`pagina`): hacia abajo por una columna, esa columna; de una columna a otra, las de en medio; de punta a punta, filas
+//     enteras. Sin partes lado a lado (prosa, columnas guardadas una detrás de otra) y entre páginas (pasar a otra es
+//     cruzar el hueco grande que hay entre las dos), el orden del texto, como la regla v0.
+// Sin AppKit ni PDFium: se prueba sin ellos (PruebasSeleccion.swift).
 // `letraEn` traduce (no copia) la lógica de CPDF_TextPage::GetIndexAtPos de PDFium (BSD-3-Clause; su licencia va en la app,
 // Contents/Resources/PDFium/LICENSE; main/TERCEROS.md).
 
@@ -34,10 +42,12 @@ struct LetraDePagina: Hashable, Comparable {
 }
 
 /// Lo seleccionado: de la letra donde se pulsó (`ancla`) a la de donde está el ratón (`foco`), las dos dentro, en el orden
-/// del texto, en cualquier sentido y también de una página a otra.
+/// del texto, en cualquier sentido y también de una página a otra; si van en la misma página, con la franja de la regla de
+/// columnas (0.41; `Seleccion.franja(de:trozos:)`; nil: el orden del texto).
 struct SeleccionTexto: Equatable {
     var ancla: LetraDePagina
     var foco: LetraDePagina
+    var franja: FranjaColumnas? = nil
 
     var desde: LetraDePagina { min(ancla, foco) }
     var hasta: LetraDePagina { max(ancla, foco) }
@@ -53,6 +63,37 @@ struct SeleccionTexto: Equatable {
         let hi = min(cuantas - 1, b)
         return lo <= hi ? lo...hi : nil
     }
+}
+
+/// Un trozo de renglón (0.41): lo que se pinta de una vez. Su renglón (desde 0, en el orden del texto), sus letras primera y
+/// última que se pintan (índices en `TextoPagina.letras`; entre ellas, solo letras de ese renglón y blancos o generadas),
+/// la unión de las cajas holgadas de sus letras (espacio PDF) y si el renglón va girado 90° o 270°.
+struct TrozoPagina: Equatable {
+    let renglon: Int
+    let primera: Int
+    let ultima: Int
+    let caja: CGRect
+    let vertical: Bool
+
+    /// De dónde a dónde va a lo ancho del renglón: en x; en y si va girado
+    var eje: (inicio: CGFloat, fin: CGFloat) {
+        return vertical ? (inicio: caja.minY, fin: caja.maxY) : (inicio: caja.minX, fin: caja.maxX)
+    }
+}
+
+/// La franja de la regla de columnas (0.41): de dónde a dónde va, a lo ancho del renglón (en x; en y si va girado), en
+/// espacio PDF
+struct FranjaColumnas: Equatable {
+    let inicio: CGFloat
+    let fin: CGFloat
+    let vertical: Bool
+}
+
+/// Lo seleccionado de una página (0.41): lo que se pinta (un recuadro por trozo, en espacio PDF) y los trozos que la regla de
+/// columnas deja fuera (sus índices en los trozos de la página)
+struct SeleccionDePagina: Equatable {
+    var cajas: [CGRect]
+    var fuera: [Int]
 }
 
 enum Seleccion {
@@ -167,32 +208,34 @@ enum Seleccion {
         return false
     }
 
-    /// Lo que se pinta de las letras de `desde` a `hasta` (las dos dentro), en espacio PDF: un recuadro por trozo de renglón,
-    /// la unión de las cajas holgadas de sus letras. Un renglón se parte donde el hueco entre dos letras seguidas (medido
-    /// con sus cajas de dibujo, a lo largo del renglón) pasa de `hueco` veces el alto holgado mediano del renglón, o de
-    /// `huecoConEspacio` veces si entre ellas hay un espacio de verdad.
-    static func cajas(_ letras: [LetraPDF], desde: Int, hasta: Int) -> [CGRect] {
-        var res: [CGRect] = []
-        for r in renglones(letras, desde: desde, hasta: hasta) {
+    /// Los trozos de toda la página (0.41), en el orden del texto: sus renglones enteros, cada uno partido donde el hueco
+    /// entre dos letras seguidas (medido con sus cajas de dibujo, a lo largo del renglón) pasa de `hueco` veces el alto
+    /// holgado mediano del renglón, o de `huecoConEspacio` veces si entre ellas hay un espacio de verdad. Se calculan una vez
+    /// por página (LetrasRecientes.trozos).
+    static func trozos(_ letras: [LetraPDF]) -> [TrozoPagina] {
+        var res: [TrozoPagina] = []
+        for (n, r) in renglones(letras, desde: 0, hasta: letras.count - 1).enumerated() {
             let alto = mediana(r.indices.map { r.vertical ? letras[$0].cajaHolgada.width : letras[$0].cajaHolgada.height })
             var trozo = CGRect.null
+            var primera = -1
+            var ultima = -1
             var aMin: CGFloat = 0
             var aMax: CGFloat = 0
-            var anterior = -1
             for i in r.indices {
                 let l = letras[i]
                 let c = (l.caja.width > 0 || l.caja.height > 0) ? l.caja : l.cajaHolgada
                 let a0 = r.vertical ? c.minY : c.minX
                 let a1 = r.vertical ? c.maxY : c.maxX
                 if !trozo.isNull {
-                    let limite = (conEspacio(letras, anterior, i) ? huecoConEspacio : hueco) * alto
+                    let limite = (conEspacio(letras, ultima, i) ? huecoConEspacio : hueco) * alto
                     if max(0, a0 - aMax, aMin - a1) > limite {
-                        res.append(trozo)
+                        res.append(TrozoPagina(renglon: n, primera: primera, ultima: ultima, caja: trozo, vertical: r.vertical))
                         trozo = .null
                     }
                 }
                 if trozo.isNull {
                     trozo = l.cajaHolgada
+                    primera = i
                     aMin = a0
                     aMax = a1
                 } else {
@@ -200,11 +243,107 @@ enum Seleccion {
                     aMin = min(aMin, a0)
                     aMax = max(aMax, a1)
                 }
-                anterior = i
+                ultima = i
             }
-            if !trozo.isNull { res.append(trozo) }
+            if !trozo.isNull {
+                res.append(TrozoPagina(renglon: n, primera: primera, ultima: ultima, caja: trozo, vertical: r.vertical))
+            }
         }
         return res
+    }
+
+    /// El trozo de la letra `i` (su índice en `trozos`): el que la contiene; si es un blanco o una generada que queda entre dos
+    /// trozos, el siguiente en el orden del texto (`haciaDelante`: donde empieza lo seleccionado) o el anterior (donde acaba);
+    /// nil sin trozos
+    static func trozoDe(_ trozos: [TrozoPagina], letra i: Int, haciaDelante: Bool) -> Int? {
+        guard !trozos.isEmpty else { return nil }
+        if let k = trozos.firstIndex(where: { $0.primera <= i && i <= $0.ultima }) { return k }
+        if haciaDelante { return trozos.firstIndex(where: { $0.primera > i }) ?? trozos.count - 1 }
+        return trozos.lastIndex(where: { $0.ultima < i }) ?? 0
+    }
+
+    /// La franja de columnas de un trozo a otro (de dónde empieza lo seleccionado a dónde acaba): de lo que más a la
+    /// izquierda llega de los dos a lo que más a la derecha (arriba y abajo si van girados); nil si falta alguno o si uno va
+    /// girado y el otro no
+    static func franja(_ a: TrozoPagina?, _ b: TrozoPagina?) -> FranjaColumnas? {
+        guard let a = a, let b = b, a.vertical == b.vertical else { return nil }
+        return FranjaColumnas(inicio: min(a.eje.inicio, b.eje.inicio), fin: max(a.eje.fin, b.eje.fin), vertical: a.vertical)
+    }
+
+    /// La franja de lo seleccionado con los trozos de su página; nil si va de una página a otra: pasar a otra es cruzar el
+    /// hueco grande que hay entre las dos, y entonces manda el orden del texto (decisión 6 de F3)
+    static func franja(de s: SeleccionTexto, trozos: [TrozoPagina]) -> FranjaColumnas? {
+        guard s.desde.pagina == s.hasta.pagina else { return nil }
+        let a = trozoDe(trozos, letra: s.desde.indice, haciaDelante: true)
+        let b = trozoDe(trozos, letra: s.hasta.indice, haciaDelante: false)
+        return franja(a.map { trozos[$0] }, b.map { trozos[$0] })
+    }
+
+    /// Si un trozo toca la franja (los bordes cuentan); uno que va en el otro sentido no se puede comparar y se queda
+    static func toca(_ t: TrozoPagina, _ f: FranjaColumnas) -> Bool {
+        guard t.vertical == f.vertical else { return true }
+        return t.eje.fin >= f.inicio && t.eje.inicio <= f.fin
+    }
+
+    /// Lo seleccionado de una página: los trozos que tocan el tramo, cada uno pintado por lo que cae dentro (la unión de las
+    /// cajas holgadas de sus letras que se pintan). Con una franja y alguna parte lado a lado en la página (un renglón con
+    /// trozos dentro y fuera de ella), solo los que la tocan; los demás, en `fuera`.
+    static func pagina(letras: [LetraPDF], trozos: [TrozoPagina], tramo: ClosedRange<Int>, franja: FranjaColumnas?) -> SeleccionDePagina {
+        var dentro = trozos.indices.filter { trozos[$0].ultima >= tramo.lowerBound && trozos[$0].primera <= tramo.upperBound }
+        var fuera: [Int] = []
+        if let f = franja {
+            var tocan: [Int: (si: Bool, no: Bool)] = [:]
+            for k in dentro {
+                var v = tocan[trozos[k].renglon] ?? (si: false, no: false)
+                if toca(trozos[k], f) { v.si = true } else { v.no = true }
+                tocan[trozos[k].renglon] = v
+            }
+            if tocan.values.contains(where: { $0.si && $0.no }) {
+                fuera = dentro.filter { !toca(trozos[$0], f) }
+                dentro = dentro.filter { toca(trozos[$0], f) }
+            }
+        }
+        var cajas: [CGRect] = []
+        for k in dentro {
+            let t = trozos[k]
+            if let c = pintadas(letras, max(t.primera, tramo.lowerBound), min(t.ultima, tramo.upperBound)) { cajas.append(c) }
+        }
+        return SeleccionDePagina(cajas: cajas, fuera: fuera)
+    }
+
+    /// Las letras seleccionadas de una página: las del tramo menos las de los trozos que la regla de columnas deja fuera (los
+    /// blancos y las generadas de entre medias se quedan: sin nada fuera, el texto es el de PDFium)
+    static func seleccionadas(tramo: ClosedRange<Int>, fuera: [Int], trozos: [TrozoPagina]) -> IndexSet {
+        var s = IndexSet(integersIn: tramo)
+        for k in fuera where trozos.indices.contains(k) { s.remove(integersIn: trozos[k].primera...trozos[k].ultima) }
+        return s
+    }
+
+    /// La unión de las cajas holgadas de las letras que se pintan de `a` a `b` (ni blancos ni generadas, con caja); nil si
+    /// ninguna
+    private static func pintadas(_ letras: [LetraPDF], _ a: Int, _ b: Int) -> CGRect? {
+        let lo = max(0, a)
+        let hi = min(letras.count - 1, b)
+        guard lo <= hi else { return nil }
+        var caja = CGRect.null
+        for i in lo...hi {
+            let l = letras[i]
+            if l.generada || esBlanco(l) { continue }
+            let h = l.cajaHolgada
+            if h.width <= 0 && h.height <= 0 { continue }
+            caja = caja.union(h)
+        }
+        return caja.isNull ? nil : caja
+    }
+
+    /// Lo que se pinta de las letras de `desde` a `hasta` (las dos dentro; se recorta a las de la página) sin la regla de
+    /// columnas, en espacio PDF: un recuadro por trozo (`trozos`, `pagina`). Calcula los trozos de la página cada vez: para
+    /// las pruebas; la Mesa los guarda (LetrasRecientes.trozos).
+    static func cajas(_ letras: [LetraPDF], desde: Int, hasta: Int) -> [CGRect] {
+        let lo = max(0, desde)
+        let hi = min(letras.count - 1, hasta)
+        guard lo <= hi else { return [] }
+        return pagina(letras: letras, trozos: trozos(letras), tramo: lo...hi, franja: nil).cajas
     }
 
     /// El texto de las letras de `desde` a `hasta`, como FPDFText_GetText (comprobado en el corpus): la letra de cada una, el
@@ -213,8 +352,14 @@ enum Seleccion {
         let lo = max(0, desde)
         let hi = min(letras.count - 1, hasta)
         guard lo <= hi else { return "" }
+        return texto(letras, indices: IndexSet(integersIn: lo...hi))
+    }
+
+    /// Lo mismo con las letras de un conjunto (0.41: las seleccionadas con la regla de columnas), en orden; las que no son de
+    /// la página no cuentan
+    static func texto(_ letras: [LetraPDF], indices: IndexSet) -> String {
         var s = String.UnicodeScalarView()
-        for i in lo...hi {
+        for i in indices where i >= 0 && i < letras.count {
             let l = letras[i]
             if l.guion {
                 s.append("\u{FFFE}")
@@ -248,8 +393,9 @@ enum Seleccion {
 }
 
 /// R6 (VISOR.md §9, «Memoria»; desde la 0.40): las letras (TextoPagina) de las últimas páginas usadas, en total (no por
-/// documento): al pasar de `capacidad`, fuera la que hace más tiempo que no se usa. Solo en el hilo principal. Sin AppKit ni
-/// PDFium: se prueba sin ellos.
+/// documento): al pasar de `capacidad`, fuera la que hace más tiempo que no se usa. Desde la 0.41, también sus trozos
+/// (Seleccion.trozos), que se calculan la primera vez que se piden y se van con sus letras. Solo en el hilo principal. Sin
+/// AppKit ni PDFium: se prueba sin ellos.
 final class LetrasRecientes {
     struct Clave: Hashable {
         let doc: Int
@@ -258,6 +404,7 @@ final class LetrasRecientes {
 
     let capacidad: Int
     private var textos: [Clave: TextoPagina] = [:]
+    private var trozosHechos: [Clave: [TrozoPagina]] = [:]
     private var orden: [Clave] = []         // de la que hace más que no se usa a la última usada
 
     init(capacidad: Int = 10) {
@@ -272,14 +419,27 @@ final class LetrasRecientes {
         return t
     }
 
+    /// 0.41: los trozos de una página cuyas letras están (y pasa a ser la última usada); se calculan la primera vez
+    func trozos(doc: Int, pagina: Int) -> [TrozoPagina]? {
+        let k = Clave(doc: doc, pagina: pagina)
+        guard let t = textos[k] else { return nil }
+        usar(k)
+        if let hechos = trozosHechos[k] { return hechos }
+        let hechos = Seleccion.trozos(t.letras)
+        trozosHechos[k] = hechos
+        return hechos
+    }
+
     /// Guarda las letras de una página (la última usada); si pasa de la capacidad, fuera la que hace más que no se usa
     func poner(_ t: TextoPagina, doc: Int) {
         let k = Clave(doc: doc, pagina: t.pagina)
         textos[k] = t
+        trozosHechos.removeValue(forKey: k)
         usar(k)
         while orden.count > capacidad {
             let fuera = orden.removeFirst()
             textos.removeValue(forKey: fuera)
+            trozosHechos.removeValue(forKey: fuera)
         }
     }
 
@@ -287,18 +447,23 @@ final class LetrasRecientes {
     func soltar(doc: Int) {
         orden.removeAll { $0.doc == doc }
         textos = textos.filter { $0.key.doc != doc }
+        trozosHechos = trozosHechos.filter { $0.key.doc != doc }
     }
 
     /// Fuera todas, salvo las de un documento (R4, aviso grave: las de la pestaña a la vista se quedan)
     func soltarTodo(salvo doc: Int?) {
         orden.removeAll { $0.doc != doc }
         textos = textos.filter { $0.key.doc == doc }
+        trozosHechos = trozosHechos.filter { $0.key.doc == doc }
     }
 
     var paginas: Int { textos.count }
 
-    /// Lo que ocupan, aproximado: las letras por lo que mide cada una
-    var bytes: Int { textos.values.reduce(0) { $0 + $1.letras.count * MemoryLayout<LetraPDF>.stride } }
+    /// Lo que ocupan, aproximado: las letras y los trozos por lo que mide cada uno
+    var bytes: Int {
+        let letras = textos.values.reduce(0) { $0 + $1.letras.count * MemoryLayout<LetraPDF>.stride }
+        return letras + trozosHechos.values.reduce(0) { $0 + $1.count * MemoryLayout<TrozoPagina>.stride }
+    }
 
     private func usar(_ k: Clave) {
         if let i = orden.firstIndex(of: k) { orden.remove(at: i) }

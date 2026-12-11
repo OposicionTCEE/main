@@ -6,12 +6,42 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 
 ## 1. Estado (11/12/2026)
 
-- **F3, selección y copia: plan de versiones** (aprobado por el usuario el 11/12/2026 a las 15:45, «vamos»; decisiones de
-  F3 en §7). Una cosa por versión, así que más de las 1–2 que preveía el Plan: 0.40, seleccionar arrastrando (regla v0),
-  pintado partido en los huecos, sin copiar; 0.41, columnas (decisión 6); 0.42, ⌘C con los renglones juntos y las
-  palabras partidas unidas sin guion; 0.43, cabeceras, números de página y pies fuera al copiar entre páginas (opción C),
-  notas al pie al final y el ajuste para copiarlo todo; 0.44, doble y triple clic, ⇧ + clic y desplazar al arrastrar fuera
-  del borde; 0.45, enlaces. Puerta 3: pruebas de selección al 100 % y su visto bueno con sus facturas.
+- **F3, selección y copia: plan de versiones** (aprobado por el usuario el 11/12/2026 a las 15:45, «vamos»; cambiado a las
+  22:37, «Genial. Vamos.», para adelantar el desplazamiento al borde; decisiones de F3 en §7). Una cosa por versión, así que
+  más de las 1–2 que preveía el Plan: 0.40, seleccionar arrastrando (regla v0), pintado partido en los huecos, sin copiar;
+  0.41, columnas (decisión 6); 0.42, desplazar al llegar al borde arrastrando, cada vez más rápido (antes, mirar cómo
+  aceleran otros visores: por el tiempo en el borde o por lo que se pasa de él); 0.43, ⌘C con los renglones juntos y las
+  palabras partidas unidas sin guion; 0.44, cabeceras, números de página y pies fuera al copiar entre páginas (opción C),
+  notas al pie al final y el ajuste para copiarlo todo; 0.45, doble y triple clic y ⇧ + clic; 0.46, enlaces. Puerta 3:
+  pruebas de selección al 100 % y su visto bueno con sus facturas.
+- **0.41, la regla de columnas** (11/12/2026; aprobada a las 22:37, «Genial. Vamos.»; decisión 6 de F3; sin instalar aún):
+  - Dentro de una página, la franja va, a lo ancho del renglón, del trozo donde empieza lo seleccionado al trozo donde
+    acaba (los trozos de lo pintado, enteros). Si en lo seleccionado de la página hay partes lado a lado (un renglón con
+    trozos dentro y fuera de la franja), solo quedan los trozos que la tocan: hacia abajo por una columna, esa columna; de
+    una columna a otra, las de en medio (en diagonal, una escalera, de la letra de salida a la de llegada); de punta a
+    punta, filas enteras. Sin partes lado a lado (prosa, columnas guardadas una detrás de otra) y entre páginas, el orden
+    del texto, como la regla v0. §7, «Regla de columnas».
+  - Lo que falló en la 0.40 con su factura (de «N°» al «1» de la fila, toda la cabecera) da ahora «N°» y «1»; de «Número
+    NIF:» a la columna de la derecha sigue por filas (cruza el hueco). Las tres imágenes que aprobó (columna (2) de la
+    tabla 6 del KOF, la mitad izquierda de la tabla 1 y los huecos) salen igual con la regla de la app (en la nube, con su
+    copia en Python).
+  - Los trozos se calculan una vez por página, con sus renglones enteros (`Seleccion.trozos`; en la 0.40, con el tramo), y
+    se guardan con sus letras (R6, `LetrasRecientes.trozos`; cuentan en la línea `memoria`). Lo pintado ya no cambia de
+    forma al arrastrar: con la 0.40 salía distinto en 50 de 1440 tramos al azar del corpus, en fórmulas y en renglones en
+    el límite del hueco.
+  - Código: `Seleccion.swift` (`TrozoPagina`, `FranjaColumnas`, `SeleccionDePagina`, `SeleccionTexto.franja`; `trozos`,
+    `trozoDe`, `franja`, `toca`, `pagina`, `seleccionadas`, `texto(_:indices:)`; `cajas` queda para las pruebas, sin la
+    regla), `MesaLectura` (la franja en cada arrastre, `CajasSeleccion` con la franja y lo que queda fuera) y
+    `probarSeleccionCorpus`; en Python, `seleccion_regla.py` (`trozos_pagina`, `trozo_de`, `franja`, `franja_de`,
+    `seleccion_pagina`, `seleccionadas`) y `seleccion.py`. Ajustes › Mesa: «selecciona texto arrastrando (desde la 0.41, en
+    las tablas, solo las columnas por las que pasa)».
+  - Registro: la línea `lectura seleccionar` añade `; columnas de X a Y: N trozos fuera` cuando lo seleccionado va en una
+    página.
+  - Pruebas: `probarColumnasSeleccion` (una tabla de 3 × 3 hecha a mano, 20) y R6 con los trozos (5): T = 1553 previsto
+    (1217 sin PDFium). Corpus: 35 casos (7 nuevos: `leroy-columna-n`, `leroy-etiquetas`, `leroy-etiquetas-y-valores`,
+    `kof-tabla6-columna`, `kof-tabla6-columna-al-reves`, `kof-tabla6-dos-columnas` y `kof-tabla1-mitad`;
+    `obramat-tabla-vertical` cambia: ahora solo la columna de la descripción). Nube: `seleccion.py` 35/35; las pruebas
+    nuevas, simuladas con `seleccion_regla.py`; sintaxis.
 - **0.40, seleccionar arrastrando** (11/12/2026; aprobada a las 15:45, «vamos»; instalada a las 22:21, 1528 de 1528, el
   corpus 4822 de 4822 y la selección en el corpus 28 de 28; probada a mano de 22:26 a 22:29: «Selecciona perfectamente»;
   la prueba fija, de 22:23:15 a 22:26:22, válida: §9, «Resultado de la 0.40»):
@@ -26,8 +56,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     escaneado de 1981; con la nueva, 3 y 5, y son cabeceras y columnas de verdad): §7, «Huecos al pintar».
   - Ratón: el lienzo (`LienzoLectura.mouseDown/Dragged/Up` → `alRaton`) avisa a `MesaLectura`. Pulsar sobre una página
     empieza una pulsación; a los 3 puntos de pantalla es un arrastre; un clic sin arrastrar quita lo seleccionado, como en
-    Vista Previa. El foco es la página más cercana al ratón, sin salir de lo que se ve (desplazar al llegar al borde, en la
-    0.44). Con cualquier herramienta de la paleta (en el visor de prueba no se ve: es del de Apple). Sin aviso `seleccion` a
+    Vista Previa. El foco es la página más cercana al ratón, sin salir de lo que se ve (desplazar al llegar al borde: 0.42). Con cualquier herramienta de la paleta (en el visor de prueba no se ve: es del de Apple). Sin aviso `seleccion` a
     la página hasta F4 (su menú y las marcas): Esc no la quita, porque la página no sabe que la hay.
   - Pintado: en el lienzo por capas, una `VistaSeleccion` por recuadro (el color de acento del Mac al 30 %: con el azul, el
     papel queda como una selección de Vista Previa y la letra, azul muy oscuro); en el de antes, multiplicando el color de
@@ -56,7 +85,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Probada a mano (22:26–22:29; 18 líneas `lectura seleccionar`, en De Grauwe, también de la página 1 a la 2, y en la
     factura de Leroy, la misma que `factura-leroy` del corpus). Dos cosas del usuario (22:29):
     - Al llegar al borde arrastrando, la página tiene que desplazarse, «y cada vez más rápido» (estaba en la 0.44;
-      propuesto adelantarlo a la 0.42, solo).
+      adelantado a la 0.42, solo, con su visto bueno a las 22:37).
     - Columnas, «en algunas partes funciona bien la columna, en otras no» (tres capturas): el bloque de la dirección
       (letras 341–476, 6 recuadros) salía solo porque el PDF guarda cada bloque entero; de «N°» al «1» de la primera fila
       de la tabla (890–1087) cogió la cabecera entera, 22 recuadros: es la regla de columnas de la 0.41 (decisión 6), y el
@@ -886,9 +915,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
 | `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium`; la 0.32 añadió `Grises` (letras más negras) y `grises:` en `imagen`, y la 0.33 los quitó | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; desde la 0.29, `buscar(_:en:plegado:)` y `cuenta` (para el texto guardado, R7); sin PDFium | 0.18 |
-| `app/mac/Visor/Seleccion.swift` | La selección (§7): `LetraDePagina`, `SeleccionTexto` (ancla, foco, `tramo`), `Seleccion` (`letraEn`, copia de `GetIndexAtPos`; `letraCercana`; `letra`, la regla v0; `renglones`, `cajas`, lo que se pinta; `texto`, como `FPDFText_GetText`; `paginaCercana`, `dentro`) y `LetrasRecientes` (R6); sin AppKit ni PDFium | 0.40 |
-| `app/mac/Pruebas/PruebasSeleccion.swift` | Pruebas de `Seleccion.swift` (con letras hechas a mano y las de `CasosMotor.swift`) y, con PDFium, una rejilla de puntos del PDF de prueba frente al motor | 0.40 |
-| `scripts/visor/seleccion_regla.py` | La misma regla en Python (`letra_en`, `letra_cercana`, `letra`, `renglones`, `cajas`), sin PDFium: la usa `seleccion.py`; si cambia una regla en Swift, aquí también | 0.40 |
+| `app/mac/Visor/Seleccion.swift` | La selección (§7): `LetraDePagina`, `SeleccionTexto` (ancla, foco, `tramo`; desde la 0.41, `franja`), `Seleccion` (`letraEn`, copia de `GetIndexAtPos`; `letraCercana`; `letra`, la regla v0; `renglones`, `cajas`, lo que se pinta; `texto`, como `FPDFText_GetText`; `paginaCercana`, `dentro`; desde la 0.41, la regla de columnas: `TrozoPagina`, `FranjaColumnas`, `SeleccionDePagina`, `trozos`, `trozoDe`, `franja`, `toca`, `pagina`, `seleccionadas`, `texto(_:indices:)`; `cajas`, sin la regla, para las pruebas) y `LetrasRecientes` (R6; desde la 0.41, con los trozos); sin AppKit ni PDFium | 0.40 |
+| `app/mac/Pruebas/PruebasSeleccion.swift` | Pruebas de `Seleccion.swift` (con letras hechas a mano y las de `CasosMotor.swift`; desde la 0.41, `probarColumnasSeleccion`, una tabla de 3 × 3) y, con PDFium, una rejilla de puntos del PDF de prueba frente al motor | 0.40 |
+| `scripts/visor/seleccion_regla.py` | La misma regla en Python (`letra_en`, `letra_cercana`, `letra`, `renglones`, `cajas`; desde la 0.41, `trozos_pagina`, `trozo_de`, `franja`, `franja_de`, `seleccion_pagina`, `seleccionadas`), sin PDFium: la usa `seleccion.py`; si cambia una regla en Swift, aquí también | 0.40 |
 | `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
 | `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
 | `app/mac/Pruebas/PruebasPDFium.swift` | Pruebas del motor: sin PDFium (tinta, imagen, medidas) y con él (el PDF de prueba, errores, 16 dibujos a la vez) | 0.16 |
@@ -897,7 +926,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/PruebasMotor.swift` | Pruebas de `DocumentoPDFium` con el PDF de `CasosMotor.swift`: tamaños, geometría, cada letra, puntos, páginas que no existen, 16 hilos, cerrar y soltar | 0.17 |
 | `app/mac/Pruebas/CasosMotor.swift` | PDF de tres páginas con su propia fuente (Tipo 3) y lo que debe dar: generado, no editar a mano | 0.17 |
 | `scripts/visor/casos_motor.py` | Genera esos casos (el PDF se escribe ahí); `puntos_de_prueba` y `leer_pagina` los usa también `casos_corpus.py` | 0.17 |
-| `app/mac/Pruebas/PruebasCorpus.swift` | Compara el motor con `motor.json` en los PDF del corpus del Mac; solo informa, no cambia el código de salida. Desde la 0.40, los puntos también con `Seleccion.letraEn` y `probarSeleccionCorpus` (los casos de `seleccion.json` con la regla de la app) | 0.17 |
+| `app/mac/Pruebas/PruebasCorpus.swift` | Compara el motor con `motor.json` en los PDF del corpus del Mac; solo informa, no cambia el código de salida. Desde la 0.40, los puntos también con `Seleccion.letraEn` y `probarSeleccionCorpus` (los casos de `seleccion.json` con la regla de la app; desde la 0.41, con la de columnas) | 0.17 |
 | `scripts/visor/casos_corpus.py` | Genera `motor.json` con una copia del corpus (`PY -I … CARPETA --salida RUTA`); desde la 0.18, con índice, enlaces y búsquedas | 0.17 |
 | `scripts/visor/pdfium_nube.sh` | Entorno de la nube con pypdfium2 y el `libpdfium.so` de la versión de la app | 0.16 |
 | `app/mac/pdfium.conf` | Versión, URL, tamaños y sumas de los paquetes y bibliotecas de PDFium (Mac y Linux) | 0.16 |
@@ -909,7 +938,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Disposicion.swift` | `DisposicionPaginas`: la columna de páginas en puntos (márgenes, huecos), páginas de una zona, la actual, posición ↔ altura. Desde la 0.19.1, `Encaje` (I12): al píxel entero, sin salirse del documento, desvío y sitio de una página | 0.19 |
 | `app/mac/Visor/Lectura.swift` | `ClipCentrado` (centra y, desde la 0.19.1, encaja lo desplazado), `LienzoLectura` (pinta cada página con la imagen que le dan; desde la 0.19.1, píxel a píxel y `MedidaNitidez`) y `VistaLectura` (NSScrollView con aumento, ir a una altura, soltar ficheros, cambio de pantalla); desde la 0.22.2, `VistaLectura.renovarLienzo()` (un lienzo nuevo, sin nada dibujado, para soltar lo que AppKit retiene del viejo); desde la 0.25, `LienzoLectura.alPintar` (lo que tarda cada pintado); desde la 0.26, `alPintarEnBlanco`; desde la 0.27, `trozosDe` (los trozos, encima de la página, píxel a píxel); desde la 0.29, `hallazgosDe` (lo hallado, encima, multiplicando); desde la 0.33, `MedidaNitidez` lleva también el tamaño de la imagen pintada; desde la 0.34, `LienzoLectura.suavizado` (ninguno, bajo al encoger, alto al agrandar) y `MedidaNitidez.encogida`; desde la 0.35, `LienzoLectura.recorte` (el trozo de la imagen que cae en lo que se pinta) y `MedidaNitidez.usados`; desde la 0.37, `LienzoLectura` deja de ser `final` (LienzoCapas es su subclase), `VistaLectura.porCapas` (qué lienzo crea `renovarLienzo`) y `movido` avisa al lienzo por capas; desde la 0.40, el ratón (`GestoRaton`, `alRaton`, `mouseDown/Dragged/Up`), lo seleccionado (`seleccionDe`, pintado multiplicando con `colorSeleccion`) y `seleccionCambiada` | 0.19 |
 | `app/mac/Visor/LibrosEnDisco.swift` | Libros en disco (0.32): `LibroEnDisco` (lo que hay de un libro: pequeñas y texto) y `LibrosEnDisco` (huella SHA-256, carpetas, uso y recorte a 3, JPEG de las pequeñas, texto plegado en JSON, colas de leer y escribir); sin AppKit ni PDFium; desde la 0.33, una sola forma de dibujar (`variante(lado:)`) y `borrarOtrasVariantes` (la carpeta vieja de las negras) | 0.32 |
-| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`); desde la 0.32, libros en disco y preparación en los ratos libres (`adjuntarLibro`, `seguirPreparando`, `leerDelDisco`, `enDisco`, `ordenPreparar`) y `letrasNegras`; desde la 0.33, sin `letrasNegras`, y las vueltas largas (`vueltas`, `medirNuestro`, `vueltaLarga`), `lineaPreparado` y `lineaFueraDelCupo` (`delDiscoEnCupo`), de prueba; `lineaPreparado`, de la 0.33, se quitó en la 0.34; desde la 0.35, R1 con lo retenido (`fueraDelCupo`, `ajustarCupo`, `repartoAdelanto`, `lineaRetenido`), que la 0.36 quitó salvo la medida (`fueraDelCupo`, `anotarRetenido`, `lineaRetenido`); desde la 0.36, para la prueba fija, `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`; desde la 0.36.2, la imagen que mejor cabe (`mejorQueCabe`, `encogerMaximo`, en `claveMostrada`); desde la 0.37, `ponerLienzo(porCapas:)`; desde la 0.38, `ResumenRacha.lentas…` y `resumenLentas` en la línea de la racha; desde la 0.39, `lienzoPorCapas` (por capas, salvo que se pida el de antes); desde la 0.40, seleccionar (`raton`, `pulsar`, `arrastrar`, `soltarRaton`, `Arrastre`, `actualizarSeleccion`, `ponerSeleccion`, `borrarSeleccion`, `refrescarSeleccion`, `cajasSeleccion`, `recuadrosSeleccion`, `pedirLetras`, `anotarSeleccion`), R6 (`letrasRecientes`, `letrasPedidas`) y `copiar`/`quitarSeleccion` para el puente | 0.19 |
+| `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`); desde la 0.32, libros en disco y preparación en los ratos libres (`adjuntarLibro`, `seguirPreparando`, `leerDelDisco`, `enDisco`, `ordenPreparar`) y `letrasNegras`; desde la 0.33, sin `letrasNegras`, y las vueltas largas (`vueltas`, `medirNuestro`, `vueltaLarga`), `lineaPreparado` y `lineaFueraDelCupo` (`delDiscoEnCupo`), de prueba; `lineaPreparado`, de la 0.33, se quitó en la 0.34; desde la 0.35, R1 con lo retenido (`fueraDelCupo`, `ajustarCupo`, `repartoAdelanto`, `lineaRetenido`), que la 0.36 quitó salvo la medida (`fueraDelCupo`, `anotarRetenido`, `lineaRetenido`); desde la 0.36, para la prueba fija, `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`; desde la 0.36.2, la imagen que mejor cabe (`mejorQueCabe`, `encogerMaximo`, en `claveMostrada`); desde la 0.37, `ponerLienzo(porCapas:)`; desde la 0.38, `ResumenRacha.lentas…` y `resumenLentas` en la línea de la racha; desde la 0.39, `lienzoPorCapas` (por capas, salvo que se pida el de antes); desde la 0.40, seleccionar (`raton`, `pulsar`, `arrastrar`, `soltarRaton`, `Arrastre`, `actualizarSeleccion`, `ponerSeleccion`, `borrarSeleccion`, `refrescarSeleccion`, `cajasSeleccion`, `recuadrosSeleccion`, `pedirLetras`, `anotarSeleccion`), R6 (`letrasRecientes`, `letrasPedidas`) y `copiar`/`quitarSeleccion` para el puente; desde la 0.41, la franja de la regla de columnas en `actualizarSeleccion` y `CajasSeleccion` (con la franja y lo que queda fuera) | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado); desde la 0.33, `probarVueltas` y, en `probarLibrosEnDisco`, la carpeta vieja de las negras (fuera las dos pruebas de `Grises`); desde la 0.34, `probarSuavizado`; desde la 0.35, `probarRecorte` (`probarRetenido`, de la 0.35, se quitó en la 0.36); desde la 0.36, `probarPruebaFija`; desde la 0.36.2, `probarImagenQueCabe`; desde la 0.37, `probarLienzoCapas`; desde la 0.38, en `probarVueltas`, las de más de un fotograma, y en `probarLienzoCapas`, `sitioTrozo` y `sitioHallazgo`; desde la 0.39, en `probarLienzoCapas`, `lienzoPorCapas` | 0.19 |
 | `app/mac/Visor/LienzoCapas.swift` | El lienzo por capas (§1, 0.37): `LienzoCapas` (subclase de `LienzoLectura`: una `VistaPagina` por página de la zona, colocada con `Encaje.sitio`; `actualizar`, `zona`, `cuentaVistas`) y `VistaPagina` (la imagen como contenido de su capa; `vaciar`); desde la 0.38, los trozos (`VistaPagina.esTrozo`, `ClaveVistaTrozo`, `sitioTrozo`) y lo hallado (`VistaHallazgo`, `ClaveHallazgo`, `sitioHallazgo`); desde la 0.40, lo seleccionado (`VistaSeleccion`, `ClaveSeleccion`, `ponerSeleccion(en:)`, `seleccionCambiada`). Se elige en Ajustes › Mesa › Lienzo; desde la 0.39, el de siempre | 0.37 |
 | `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado; desde la 0.36.1, calentar antes de medir, fase `calentar`), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`; desde la 0.36.1, `elegirPantalla` y `pantallaDePrueba`: la más nítida; desde la 0.36.2, `encajar` y `describir`, y el cambio de pantalla a media prueba; desde la 0.38, las vueltas de más de un fotograma por fase, `MedidaFase.lentas…` y `ResultadoPrueba.lentas`). De prueba: en F5, fuera | 0.36 |
@@ -917,7 +946,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
-| `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7). Desde la 0.40, con `seleccion_regla.py` (la letra de cada punto y lo que se pinta, como la app; `--ver` dibuja eso) y `trozos` en los casos | F0 |
+| `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7). Desde la 0.40, con `seleccion_regla.py` (la letra de cada punto y lo que se pinta, como la app; `--ver` dibuja eso) y `trozos` en los casos; desde la 0.41, con la regla de columnas (el texto, de las letras que quedan) | F0 |
 | `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube) | 0.14 |
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan; desde la 0.30, paso 2c, la memoria apartada (tres medidas; solo informa; fuera desde la 0.32); desde la 0.36, paso 5, la marca de la prueba fija (con PDFium y el libro del corpus) | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 11 casos, 6 de PDFium con un paquete falso; desde la 0.36, la marca de la prueba fija en cada caso y uno sin el libro del corpus | 0.14 |
@@ -1118,6 +1147,10 @@ si en el hueco hay un espacio generado o ninguno; 3 veces si hay un espacio de v
 - pdfrx 2.4.5 (`pdf_text_formatter.dart`, leído el 11/12/2026, sin copiar código): no parte; estira el espacio generado
   como mucho 0,25 veces el alto del renglón (el de verdad, 1,5) y deja el resto del hueco sin pintar. Con espacios
   generados en la prosa, eso deja cortes entre casi todas las palabras (en el KOF, el 90 % de esos huecos pasa de 0,3).
+- Desde la 0.41, los trozos salen de los renglones enteros de la página, una vez (`Seleccion.trozos`), y de cada uno se
+  pinta lo que cae en el tramo (`Seleccion.pagina`). En la 0.40 se calculaban con el tramo, y en 50 de 1440 tramos al azar
+  del corpus salía distinto (en fórmulas, donde los renglones se juntan por sus cajas, y en renglones en el límite: la
+  mediana de un trozo de renglón no es la del renglón); con el PDF de prueba, igual en los 1169 tramos.
 
 Aciertos de la regla v0 con el corpus (8/12/2026, 23/23): filas, celdas y cabeceras de varios renglones de las facturas
 (también hacia atrás), teléfonos como texto, notas al pie del BdE, una letra griega de un tema, entre páginas, páginas
@@ -1174,9 +1207,38 @@ acabar, §1):
   abajo (la cabecera sale después del cuerpo): para cabeceras y pies, por posición. Ejemplo de párrafo partido por la
   cabecera: KOF pp. 8–9 («…propose to include variables that» / cabecera «… revisited 551» / «indicate a country’s…»).
 
+**Regla de columnas** (0.41; decisión 6 de F3, acordada el 11/12/2026 a las 15:41 y hecha con su visto bueno de las
+22:37). Lo acordado: «arrastre que baja sin cruzar un hueco grande: solo las columnas por las que pasa; si cruza, el orden
+del texto», para todo, tablas incluidas, sin tecla. Cómo se hizo:
+- La franja (`Seleccion.franja(de:trozos:)`): a lo ancho del renglón (x; y en texto girado), de lo que más a la izquierda
+  llega del trozo donde empieza lo seleccionado a lo que más a la derecha llega del trozo donde acaba. Una letra que no es
+  de ningún trozo (un espacio o un salto generado) cuenta con el trozo siguiente si es donde empieza y con el anterior si
+  es donde acaba (`trozoDe`).
+- Lo seleccionado de la página (`Seleccion.pagina`): los trozos que tocan el tramo; si alguno de sus renglones tiene trozos
+  que tocan la franja y trozos que no (partes lado a lado), fuera los que no la tocan. Tocar: solaparse a lo ancho, con
+  los bordes. Sin ese renglón, nada fuera: así no se pierden un título centrado, una fórmula o el final corto de un
+  párrafo cuando la franja es estrecha.
+- El texto (para copiar, 0.43, y para las pruebas): las letras del tramo menos las de los trozos que quedan fuera
+  (`seleccionadas`); con nada fuera, el de `FPDFText_GetText`.
+- Cruzar el hueco grande: al pasar de un lado al otro de un hueco entre columnas, la franja crece hasta cubrir los dos
+  lados y salen sus filas; de la primera columna a la última, filas enteras, que en una tabla guardada fila a fila es el
+  orden del texto. Pasar a otra página es cruzar el hueco que hay entre las dos: entre páginas no hay franja.
+- Por qué los trozos enteros y no las letras ni el centro de cada trozo (las imágenes que aprobó salieron de una
+  simulación con la franja de la letra de salida a la de llegada y el centro de cada trozo): con las letras, empezar en un
+  párrafo y bajar a una tabla cogería trozos de columnas en vez de filas enteras (la decisión 1: si cruza columnas, filas
+  enteras); con el centro, las etiquetas largas de una columna de etiquetas de largo distinto se saldrían de la franja; y
+  la franja no cambia mientras el ratón se mueve dentro de una celda. Con las tres imágenes, lo mismo.
+- Límite conocido: si dos columnas casi se tocan en un renglón, son un trozo y la franja se ensancha: en la cabecera de la
+  tabla 6 del KOF, «Interpersonal Informational Cultural» es un trozo, así que bajar desde «Interpersonal» coge las
+  columnas (3), (4) y (5).
+- Casos (`seleccion.json`, 11/12/2026): `leroy-columna-n` (de «N°» al «1»: «N° 1»), `leroy-etiquetas` (bajando por las
+  etiquetas: 6), `leroy-etiquetas-y-valores` (a la derecha: filas, 12), `kof-tabla6-columna` y su `-al-reves` (columna (2):
+  «0.0438** (0.0205) −6.186*** (0.884)»), `kof-tabla6-dos-columnas` (en diagonal: columnas (2) y (3), 8) y
+  `kof-tabla1-mitad` (la mitad izquierda de la tabla 1, 26); `obramat-tabla-vertical` pasa a la columna de la descripción.
+
 **Por fijar en F3**, con casos nuevos antes de tocar el código:
 - Doble clic, triple clic y ⇧ + clic.
-- Desplazar al arrastrar fuera del borde.
+- Desplazar al arrastrar fuera del borde (0.42).
 - Recuadro (propuesta del 9/12, sin depender de ⌥): automático solo si no hay ninguna letra real (ni reconocida) a menos de
   un renglón del punto, como en una figura; en el texto, en sus huecos y en las tablas, siempre selección de texto. ⌥ lo
   fuerza en cualquier sitio, pero no hace falta acordarse.
@@ -1208,7 +1270,8 @@ las complicaciones derivadas de recuadros, tablas y selecciones corridas en espa
   - Por decidir con el usuario en F3 (propuesta del 9/12, sin ⌥): arrastrar en vertical dentro de una columna coge solo esa
     columna (regla geométrica con las cajas de las letras); si el arrastre cruza columnas, filas enteras. Acrobat tiene un
     modo columna que se pone solo en algunos textos y se fuerza con Alt; Vista Previa lo deja en ⌥ («útil para copiar una
-    columna de una tabla»). Hasta decidirlo, estos arrastres no entran en `seleccion.json`.
+    columna de una tabla»). Hasta decidirlo, estos arrastres no entran en `seleccion.json`. Decidido el 11/12 (decisión 6)
+    y hecho en la 0.41 («Regla de columnas», arriba): los de la tabla 1 y la 6 ya están en `seleccion.json`.
 - **Páginas sin texto** (§1). Cuando haya OCR, casos con los resaltados de la conclusión de `libro-degrauwe` (p. 257).
 - **«Selecciones corridas en espacios largos».** Son el dibujo que tapa los huecos (arriba): en el vídeo «Tercero», las
   bandas seguidas de las tablas de las pp. 24 y 27 del KOF. El usuario lo ligó a otros visores: pdfrx (MIT) lo arregló en
@@ -1251,7 +1314,7 @@ siguen.
 | Capa | Dónde | Cómo | Último resultado |
 | --- | --- | --- | --- |
 | Entorno de PDFium | Nube | `bash scripts/visor/pdfium_nube.sh <pdfium-linux-x64.tgz> [/tmp/venv-pdfium]`: el Python de ese entorno (llamado `PY` abajo) tiene la versión de la app | 160.0.8193.0 (9/12/2026) |
-| Selección | Nube | Copiar el corpus del Mac (`device_stage_files` de `~/.tcee/corpus/*`) a una carpeta y `PY -I scripts/visor/seleccion.py --corpus DIR [--ver DIR2]`; con `--palabras DOC:PAG [texto]` para escribir casos | 23/23 con 160.0.8193.0 (9/12/2026); 28/28 con la regla de la app y los trozos pintados (0.40, 11/12/2026) |
+| Selección | Nube | Copiar el corpus del Mac (`device_stage_files` de `~/.tcee/corpus/*`) a una carpeta y `PY -I scripts/visor/seleccion.py --corpus DIR [--ver DIR2]`; con `--palabras DOC:PAG [texto]` para escribir casos | 23/23 con 160.0.8193.0 (9/12/2026); 28/28 con la regla de la app y los trozos pintados (0.40, 11/12/2026); 35/35 con la regla de columnas (0.41, 11/12/2026) |
 | Selección en el Mac | Mac | La línea «Selección en el corpus» de las pruebas al instalar (`probarSeleccionCorpus`, solo informa) | — |
 | Casos de coordenadas | Nube | `PY -I scripts/visor/casos_coordenadas.py`: sale con 1 y no escribe si las fórmulas no coinciden con PDFium | 224 + 96 + 32 + 10 coinciden; con la 8193, los mismos casos que con la 8149 |
 | Casos del motor | Nube | `PY -I scripts/visor/casos_pdfium.py [--ver DIR]`: se para si el PDFium no es el de `pdfium.conf` | 4 casos (2 páginas × 2 escalas) |
@@ -1286,6 +1349,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1553 desde la 0.41 [Probable: contado a mano]: 25 más en `PruebasSeleccion.swift` (la regla de columnas con una tabla
+  de 3 × 3 hecha a mano, 20; R6 con los trozos, 5). Sin PDFium, T = 1217.
 - T = 1528 desde la 0.40 (contado a mano y confirmado al instalar): 134 más en `PruebasSeleccion.swift` (orden, tramos y página cercana
   16; la letra de un punto 92: los 80 de `CasosMotor.swift`, la regla v0 con 7 y 5 más; lo que se pinta 16; R6 8; con
   PDFium, 2: la rejilla de puntos frente al motor y que se compararon más de 1000). Sin PDFium, T = 1192.
@@ -1522,7 +1587,7 @@ Términos:
 | R3 Vaciar | Al dejar de estar a la vista: foto de lo visible (~1 MB, escala reducida), fuera del cupo, y temporizador de 120 s (desde la 0.22, hecho; en las versiones de prueba, 5 s, pedido por el usuario: §1). Si vuelve antes, se cancela y la foto se tira. A los 120 s seguidos: R5, cerrar el documento en PDFium y soltar sus imágenes, sus letras (R6) y su texto (R7). Se conservan página, punto de la página, zoom, marcas y resultados de búsqueda. Al volver: foto al instante, reabrir, dibujar lo visible, soltar la foto. Si el fichero cambió, se abre el nuevo; si la página ya no existe, la última | `vaciar pestaña doc=N (I imágenes fuera del cupo; foto de P páginas, K KB)` / `volver pestaña doc=N (T ms hasta la página nítida)`; además, `lectura volver doc=N: reabierta en T ms[; el fichero cambió…]` |
 | R4 Avisos | (Desde la 0.23, hecho; el menú Pruebas los finge.) `DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])`. `.warning`: soltar del cupo todo lo no protegido, R2 en todos los documentos (mismas condiciones) y `malloc_zone_pressure_relief(nil, 0)`. `.critical`: además, R3 inmediato en las pestañas que no están a la vista, y soltar letras (R6) y textos (R7) salvo los de la pestaña a la vista | `aviso` / `aviso grave`, con la huella antes y después |
 | R5 Páginas abiertas | Entre trabajos solo quedan abiertas (`FPDF_PAGE`, y su `FPDF_TEXTPAGE` si hace falta) las páginas visibles de la pestaña a la vista, guardadas en su `DocumentoPDFium` y usadas solo en la cola, como hace Chrome. Las demás se cargan y se cierran dentro de cada trabajo. Antes de reciclar, vaciar o cerrar, se cierran todas | `pdfium D docs (páginas abiertas …)` |
-| R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar. (0.29: la búsqueda no las necesita, guarda los recuadros al buscar. Hecha en la 0.40: `LetrasRecientes`, para seleccionar; fuera las de un documento al cerrarlo o vaciarlo; con el aviso grave, solo las de la pestaña a la vista) | `letras L págs. (K KB)` |
+| R6 Letras | `TextoPagina` de las 10 últimas páginas usadas, en total (no por documento), LRU. En F2 las usa la búsqueda (recuadros de los hallazgos); desde F3, seleccionar y resaltar. (0.29: la búsqueda no las necesita, guarda los recuadros al buscar. Hecha en la 0.40: `LetrasRecientes`, para seleccionar; fuera las de un documento al cerrarlo o vaciarlo; con el aviso grave, solo las de la pestaña a la vista. Desde la 0.41, con sus trozos, que se calculan la primera vez que se piden y se van con sus letras) | `letras L págs. (K KB)` |
 | R7 Texto para buscar | La búsqueda recorre el documento una vez, en orden; apunta los hallazgos (página y recuadros) y, si hay un reciclado por el camino, sigue por donde iba. Por documento se guarda el texto plano de las páginas ya recorridas (`libro-degrauwe` entero: 0,62 MB) para la siguiente búsqueda. Se suelta al vaciar o cerrar. (Hecha en la 0.29: el texto plegado, `Pestana.plegados`; recorre de 4 en 4 páginas y R2 entre tandas. Desde la 0.32, se prepara en los ratos libres al poner el libro en pantalla y se guarda en disco con el libro, `texto-v1.json`: la primera búsqueda solo carga las páginas con hallazgos) | `texto T KB` |
 | R8 Registro | `memoria <evento>: huella H MB; cupo …; pdfium D docs (leídas a, b, …); vaciadas V; letras L págs.; texto T KB`. Eventos: `abrir`, `cerrar`, `reciclar`, `reciclado omitido`, `vaciar pestaña`, `volver pestaña`, `aviso`, `aviso grave` y `periodica` (cada 30 s con la Mesa a la vista, si algo cambió; desde la 0.20, dos más con todo quieto: `periodica, quieto`). Huella = `phys_footprint` (como `Medidas`). Desde la 0.20, tras cada una, `memoria desglose: huella H MB = anónima A (malloc en uso U, malloc retenida R, fuera de malloc F) + resto S (gráficos y cachés); cupo C; imágenes llegadas desde la línea anterior N, en camino E; alivio encontrado|no encontrado`. Desde la 0.24, `anónima A (en uso E = malloc M + páginas P; malloc retenida R; fuera de malloc F)`: las imágenes de página (P, las vivas) ya no están en malloc, y F no las cuenta. Solo para probar: se quita en F5 (§1) | — |
 
@@ -2822,6 +2887,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
 | 11/12/2026 | 0.40 (probada) | Mac, 22:21–22:29: 1528 de 1528; corpus 4822 de 4822 y selección 28 de 28; a mano, «Selecciona perfectamente»; pedidos: desplazar al llegar al borde, cada vez más rápido, y las columnas de la tabla (0.41). Prueba fija: §9, «Resultado de la 0.40» | — |
 | 11/12/2026 | 0.40 | Seleccionar arrastrando (F3): `Visor/Seleccion.swift` (regla v0, `letraEn` como `GetIndexAtPos`, lo pintado partido en los huecos con 1 y 3 veces el alto, `LetrasRecientes`: R6); el ratón en `LienzoLectura` (`alRaton`) y lo seleccionado en los dos lienzos (`seleccionDe`, `seleccionCambiada`; `VistaSeleccion` en el de capas); `MesaLectura` (pulsar, arrastrar, soltar, recuadros de la zona, letras pedidas al motor, la línea `lectura seleccionar`, `letras` en la línea `memoria`); puente: `mesaCopiar` lo dice con algo seleccionado y `mesaSeleccion` lo quita; Ajustes › Mesa, el texto del motor. `seleccion_regla.py` y `seleccion.py` con ella; 5 casos nuevos en `seleccion.json` y `trozos`. Pruebas: T = 1528 [Probable] | Nube: copia de `GetIndexAtPos` en Python frente a PDFium, 45 900 puntos, 0 distintos; `seleccion.py` 28/28; sintaxis (tree-sitter); instalador simulado 11/11; `ver_mesa.js`, «Todo bien» |
 | 11/12/2026 | 0.39 | El lienzo por capas, el de siempre: `MesaLectura.lienzoPorCapas` (en `mesaReiniciar`, sin `lienzo`, por capas); `mesa.js`, `tcee.mesaLienzo` sin guardar vale `capas`; Ajustes › Mesa › Lienzo, «Por capas» y «El de antes (de reserva)»; las líneas `motor de la Mesa` y `lectura lienzo`. Pruebas: T = 1394 | Nube: sintaxis (tree-sitter); instalador simulado 11/11; `ver_mesa.js`, «Todo bien» |

@@ -6,10 +6,11 @@
 // Seleccionar (0.40, F3): arrastrar con el ratón selecciona texto con la regla de Seleccion.swift, de una página a otra si
 // se ven las dos, y lo seleccionado se pinta partido en los huecos grandes. Un clic sin arrastrar lo quita. La letra de cada
 // punto se calcula en el hilo principal con las letras de su página, que se piden al motor la primera vez y se guardan las
-// de las 10 últimas páginas usadas (R6, `letrasRecientes`). Los recuadros se calculan solo para las páginas de la zona (lo
-// que se ve y media pantalla más arriba y abajo) y se guardan con su tramo: al desplazarse, solo los de las páginas nuevas.
-// Aún no se copia (0.42): mesaCopiar, con algo seleccionado, lo dice. El arrastre se queda en lo que se ve (desplazar al
-// llegar al borde, en la 0.44).
+// de las 10 últimas páginas usadas (R6, `letrasRecientes`), con sus trozos desde la 0.41. Los recuadros se calculan solo
+// para las páginas de la zona (lo que se ve y media pantalla más arriba y abajo) y se guardan con su tramo y su franja: al
+// desplazarse, solo los de las páginas nuevas. Desde la 0.41, la regla de columnas: dentro de una página, con partes lado a
+// lado, solo las columnas por las que pasa el arrastre (`SeleccionTexto.franja`). Aún no se copia (0.43): mesaCopiar, con
+// algo seleccionado, lo dice. El arrastre se queda en lo que se ve (desplazar al llegar al borde, en la 0.42).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
@@ -300,16 +301,25 @@ final class MesaLectura: NSObject {
     var alCerrarRacha: ((ResumenRacha) -> Void)?
     var alAcabarPreparacion: ((Int) -> Void)?
     // 0.40 (F3): lo seleccionado (de la pestaña `seleccionDoc`) y sus recuadros en la página vista de las páginas de la zona,
-    // con el tramo de letras y cuántas tiene la página (para saber sin sus letras si siguen valiendo); la pulsación en curso;
-    // las letras de las últimas páginas usadas (R6) y las que ya se han pedido al motor
+    // con el tramo de letras, la franja (0.41) y cuántas letras tiene la página (para saber sin sus letras si siguen
+    // valiendo) y cuántos trozos deja fuera la regla de columnas (para el registro); la pulsación en curso; las letras de las
+    // últimas páginas usadas (R6) y las que ya se han pedido al motor
     private var seleccion: SeleccionTexto?
     private var seleccionDoc = 0
-    private var cajasSeleccion: [Int: (tramo: ClosedRange<Int>, cuantas: Int, cajas: [CGRect])] = [:]
+    private var cajasSeleccion: [Int: CajasSeleccion] = [:]
     private var arrastre: Arrastre?
     private let letrasRecientes = LetrasRecientes(capacidad: MesaLectura.paginasConLetras)
     private var letrasPedidas = Set<LetrasRecientes.Clave>()
     /// R6: las páginas cuyas letras se guardan, en total
     static let paginasConLetras = 10
+    /// 0.40: lo seleccionado de una página, en la página vista, con lo que hace falta para saber si sigue valiendo
+    struct CajasSeleccion: Equatable {
+        let tramo: ClosedRange<Int>
+        let franja: FranjaColumnas?
+        let cuantas: Int
+        let cajas: [CGRect]
+        let fuera: Int
+    }
     /// 0.40: lo que hay que mover el ratón con el botón pulsado, en puntos de la pantalla, para que sea un arrastre
     static let umbralArrastre: CGFloat = 3
 
@@ -815,7 +825,7 @@ final class MesaLectura: NSObject {
                 "error": "\(que) aún no está en el visor de prueba (PDFium). Para usarlo, vuelve al visor de Apple en Ajustes › Mesa."]
     }
 
-    /// 0.40: mesaCopiar (⌘C). Copiar llega en la 0.42: con algo seleccionado en la pestaña a la vista, se dice; sin nada,
+    /// 0.40: mesaCopiar (⌘C). Copiar llega en la 0.43: con algo seleccionado en la pestaña a la vista, se dice; sin nada,
     /// como hasta ahora ({n: 0}: la página dice que no hay nada seleccionado)
     func copiar() -> [String: Any] {
         guard seleccion != nil, let n = actual, seleccionDoc == n else { return ["ok": true, "n": 0] }
@@ -852,7 +862,7 @@ final class MesaLectura: NSObject {
     }
 
     /// Arrastrar: cuando el ratón se ha movido `umbralArrastre` puntos de la pantalla, el foco es el punto de la página más
-    /// cercana (dentro de lo que se ve: el arrastre no desplaza hasta la 0.44) y lo seleccionado va de la letra del ancla a la
+    /// cercana (dentro de lo que se ve: el arrastre no desplaza hasta la 0.42) y lo seleccionado va de la letra del ancla a la
     /// del foco
     private func arrastrar(_ c0: CGPoint) {
         guard var a = arrastre, !a.suelto, let t = pestanaActual(), t.n == a.doc, t.generacion == a.generacion else { return }
@@ -884,8 +894,9 @@ final class MesaLectura: NSObject {
         actualizarSeleccion()
     }
 
-    /// Con las letras que haya: la del ancla (una vez) y la del foco; lo seleccionado, al lienzo. Si la página del foco aún no
-    /// tiene sus letras, se queda lo de antes hasta que lleguen. Con el botón ya suelto y todo resuelto, al registro.
+    /// Con las letras que haya: la del ancla (una vez) y la del foco; lo seleccionado, al lienzo, con su franja si las dos van
+    /// en la misma página (0.41, la regla de columnas). Si la página del foco aún no tiene sus letras, se queda lo de antes
+    /// hasta que lleguen. Con el botón ya suelto y todo resuelto, al registro.
     private func actualizarSeleccion() {
         guard var a = arrastre else { return }
         guard let t = pestanas[a.doc], t.generacion == a.generacion, t.documento != nil, actual == a.doc else {
@@ -906,7 +917,11 @@ final class MesaLectura: NSObject {
         if let ancla = a.ancla, let f = a.foco, let tp = letrasRecientes.letras(doc: a.doc, pagina: f.pagina) {
             a.focoListo = true
             if let r = Seleccion.letra(en: tp.geometria.aPDF(f.punto), letras: tp.letras) {
-                nueva = SeleccionTexto(ancla: ancla, foco: LetraDePagina(pagina: f.pagina, indice: r.indice))
+                var s = SeleccionTexto(ancla: ancla, foco: LetraDePagina(pagina: f.pagina, indice: r.indice))
+                if s.desde.pagina == s.hasta.pagina, let tr = letrasRecientes.trozos(doc: a.doc, pagina: f.pagina) {
+                    s.franja = Seleccion.franja(de: s, trozos: tr)
+                }
+                nueva = s
                 a.comoFoco = r.como
             }
         }
@@ -936,29 +951,29 @@ final class MesaLectura: NSObject {
         refrescarSeleccion()
     }
 
-    /// Los recuadros de lo seleccionado en las páginas de la zona que lo tocan: los que ya estaban, si su tramo no cambió; si
-    /// no, con las letras de la página (si no están, se piden y se calculan al llegar). Las páginas que cambian, al lienzo.
-    /// Con la pestaña vaciada o reabriéndose (R3), se queda lo que había hasta que vuelva (`reabierto` lo pone al día).
+    /// Los recuadros de lo seleccionado en las páginas de la zona que lo tocan: los que ya estaban, si su tramo y su franja no
+    /// cambiaron; si no, con las letras y los trozos de la página (si no están, se piden y se calculan al llegar). Las páginas
+    /// que cambian, al lienzo. Con la pestaña vaciada o reabriéndose (R3), se queda lo que había hasta que vuelva (`reabierto`
+    /// lo pone al día).
     private func refrescarSeleccion() {
         let antes = cajasSeleccion
-        var nuevas: [Int: (tramo: ClosedRange<Int>, cuantas: Int, cajas: [CGRect])] = [:]
+        var nuevas: [Int: CajasSeleccion] = [:]
         if let s = seleccion, let t = pestanas[seleccionDoc], actual == seleccionDoc {
             guard t.documento != nil else { return }
             let zona = LienzoCapas.zona(visible: vista.zonaVisible)
             for p in t.disposicion.paginas(en: zona) where s.paginas.contains(p) {
-                if let ya = antes[p], s.tramo(pagina: p, cuantas: ya.cuantas) == ya.tramo {
+                if let ya = antes[p], s.tramo(pagina: p, cuantas: ya.cuantas) == ya.tramo, ya.franja == s.franja {
                     nuevas[p] = ya
                     continue
                 }
-                guard let tp = letrasRecientes.letras(doc: t.n, pagina: p) else {
+                guard let tp = letrasRecientes.letras(doc: t.n, pagina: p), let tr = letrasRecientes.trozos(doc: t.n, pagina: p) else {
                     pedirLetras(t, p)
                     continue
                 }
                 guard let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
-                let cajas = Seleccion.cajas(tp.letras, desde: tramo.lowerBound, hasta: tramo.upperBound).map {
-                    tp.geometria.aVista($0)
-                }
-                nuevas[p] = (tramo: tramo, cuantas: tp.letras.count, cajas: cajas)
+                let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja)
+                nuevas[p] = CajasSeleccion(tramo: tramo, franja: s.franja, cuantas: tp.letras.count,
+                                           cajas: sel.cajas.map { tp.geometria.aVista($0) }, fuera: sel.fuera.count)
             }
         }
         cajasSeleccion = nuevas
@@ -1020,6 +1035,10 @@ final class MesaLectura: NSObject {
         let recuadros = cajasSeleccion.values.reduce(0) { $0 + $1.cajas.count }
         var linea = "lectura seleccionar doc=\(a.doc): de la letra \(s.desde.indice) de la página \(s.desde.pagina)"
         linea += " a la \(s.hasta.indice) de la página \(s.hasta.pagina); \(recuadros) recuadros en \(cajasSeleccion.count) páginas"
+        if let f = s.franja {      // 0.41: la regla de columnas, con lo que deja fuera
+            let fuera = cajasSeleccion.values.reduce(0) { $0 + $1.fuera }
+            linea += "; columnas de \(Int(f.inicio.rounded())) a \(Int(f.fin.rounded())): \(fuera) trozos fuera"
+        }
         linea += "; salida: \(a.comoAncla); llegada: \(a.comoFoco); \(ms) desde que se pulsó"
         anotar(linea)
     }
