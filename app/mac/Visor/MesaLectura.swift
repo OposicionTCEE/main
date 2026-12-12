@@ -10,7 +10,8 @@
 // para las páginas de la zona (lo que se ve y media pantalla más arriba y abajo) y se guardan con su tramo y su franja: al
 // desplazarse, solo los de las páginas nuevas. Desde la 0.41, la regla de columnas: dentro de una página, con partes lado a
 // lado, solo las columnas por las que pasa el arrastre (`SeleccionTexto.franja`). Aún no se copia (0.43): mesaCopiar, con
-// algo seleccionado, lo dice. El arrastre se queda en lo que se ve (desplazar al llegar al borde, en la 0.42).
+// algo seleccionado, lo dice. Desde la 0.42, al llegar al borde arrastrando, lo que se ve se desplaza, cada vez más deprisa
+// (AlBorde.swift: la cuenta; aquí, el reloj `relojBorde`, que mueve lo que se ve y con ello el foco).
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
@@ -306,6 +307,11 @@ final class MesaLectura: NSObject {
     // últimas páginas usadas (R6) y las que ya se han pedido al motor
     private var seleccion: SeleccionTexto?
     private var seleccionDoc = 0
+    // 0.42: desplazar al llegar al borde arrastrando: el ratón en lo que se ve (puntos de la pantalla desde su esquina de arriba
+    // a la izquierda), lo que va haciendo y su reloj (60 vueltas por segundo)
+    private var ratonEnVista: CGPoint?
+    private var enBorde: EnBorde?
+    private var relojBorde: Timer?
     private var cajasSeleccion: [Int: CajasSeleccion] = [:]
     private var arrastre: Arrastre?
     private let letrasRecientes = LetrasRecientes(capacidad: MesaLectura.paginasConLetras)
@@ -322,6 +328,30 @@ final class MesaLectura: NSObject {
     }
     /// 0.40: lo que hay que mover el ratón con el botón pulsado, en puntos de la pantalla, para que sea un arrastre
     static let umbralArrastre: CGFloat = 3
+
+    /// 0.42: el desplazamiento al llegar al borde en marcha: hacia dónde va en cada eje (+1 abajo o a la derecha, −1 arriba
+    /// o a la izquierda, 0 nada) y desde cuándo, la última vuelta del reloj, lo que quedó por mover por el encaje al píxel
+    /// (en puntos del lienzo) y, para el registro, cuándo empezó, lo desplazado (puntos de la pantalla), la velocidad más
+    /// alta, hacia dónde fue y la página de arriba al empezar
+    fileprivate struct EnBorde {
+        var sentidoX = 0
+        var sentidoY = 0
+        var desdeX = 0.0
+        var desdeY = 0.0
+        var ultimo: Double
+        var resto = CGPoint.zero
+        let t0: Double
+        var puntos: CGFloat = 0
+        var vMax: CGFloat = 0
+        var hacia = Set<String>()
+        let paginaDesde: Int
+
+        init(ahora: Double, paginaDesde: Int) {
+            ultimo = ahora
+            t0 = ahora
+            self.paginaDesde = paginaDesde
+        }
+    }
 
     /// 0.40: una pulsación del botón izquierdo sobre una página: dónde se pulsó (en el lienzo), la página y el punto del ancla
     /// (en la página vista) y, cuando están las letras de su página, su letra; si ya es un arrastre, el último sitio del ratón
@@ -861,10 +891,20 @@ final class MesaLectura: NSObject {
         pedirLetras(t, p)
     }
 
-    /// Arrastrar: cuando el ratón se ha movido `umbralArrastre` puntos de la pantalla, el foco es el punto de la página más
-    /// cercana (dentro de lo que se ve: el arrastre no desplaza hasta la 0.42) y lo seleccionado va de la letra del ancla a la
-    /// del foco
+    /// Arrastrar: el ratón, también en lo que se ve (0.42, para desplazar al llegar al borde: `mirarBorde`), y el foco
     private func arrastrar(_ c0: CGPoint) {
+        guard let a = arrastre, !a.suelto, let t = pestanaActual(), t.n == a.doc, t.generacion == a.generacion else { return }
+        let zona = vista.zonaVisible
+        let z = vista.zoom
+        ratonEnVista = CGPoint(x: (c0.x - zona.minX) * z, y: (c0.y - zona.minY) * z)
+        moverFoco(c0)
+        mirarBorde()
+    }
+
+    /// El foco: cuando el ratón se ha movido `umbralArrastre` puntos de la pantalla, el punto de la página más cercana, dentro
+    /// de lo que se ve, y lo seleccionado va de la letra del ancla a la del foco. Lo llaman el ratón y, desde la 0.42, el reloj
+    /// del borde, con el mismo sitio de la pantalla en lo que se ve después de desplazar.
+    private func moverFoco(_ c0: CGPoint) {
         guard var a = arrastre, !a.suelto, let t = pestanaActual(), t.n == a.doc, t.generacion == a.generacion else { return }
         let c = Seleccion.dentro(c0, de: vista.zonaVisible)
         if !a.empezado {
@@ -882,8 +922,9 @@ final class MesaLectura: NSObject {
     }
 
     /// Soltar: si no hubo arrastre, era un clic (lo seleccionado ya se quitó al pulsar); si lo hubo, se acaba en cuanto
-    /// estén las letras que falten (normalmente, ya)
+    /// estén las letras que falten (normalmente, ya). El desplazamiento al borde se para.
     private func soltarRaton() {
+        pararBorde()
         guard var a = arrastre else { return }
         guard a.empezado else {
             arrastre = nil
@@ -934,6 +975,104 @@ final class MesaLectura: NSObject {
         }
     }
 
+    // MARK: - Desplazar al llegar al borde (0.42)
+
+    /// Con el arrastre empezado y el ratón en la franja de un borde (o fuera), yendo hacia él (AlBorde.sentido), el reloj que
+    /// desplaza; si no, se para
+    private func mirarBorde() {
+        guard let a = arrastre, a.empezado, !a.suelto, let pos = ratonEnVista, let t = pestanaActual(), t.n == a.doc else {
+            pararBorde()
+            return
+        }
+        let zona = vista.zonaVisible
+        let z = vista.zoom
+        let lienzo = vista.lienzo.frame.size
+        let ancla = CGPoint(x: (a.inicio.x - zona.minX) * z, y: (a.inicio.y - zona.minY) * z)
+        let sx = AlBorde.sentido(pos: pos.x, largo: zona.width * z, ancla: ancla.x, enMarcha: enBorde?.sentidoX ?? 0,
+                                 puede: zona.width < lienzo.width - 0.5)
+        let sy = AlBorde.sentido(pos: pos.y, largo: zona.height * z, ancla: ancla.y, enMarcha: enBorde?.sentidoY ?? 0,
+                                 puede: zona.height < lienzo.height - 0.5)
+        guard sx.sentido != 0 || sy.sentido != 0 else {
+            pararBorde()
+            return
+        }
+        let ahora = Medidas.ahora()
+        var e = enBorde ?? EnBorde(ahora: ahora, paginaDesde: t.disposicion.actual(en: zona))
+        if e.sentidoX != sx.sentido {
+            e.sentidoX = sx.sentido
+            e.desdeX = ahora
+            e.resto.x = 0
+        }
+        if e.sentidoY != sy.sentido {
+            e.sentidoY = sy.sentido
+            e.desdeY = ahora
+            e.resto.y = 0
+        }
+        enBorde = e
+        if relojBorde == nil {
+            let reloj = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.vueltaBorde() }
+            RunLoop.main.add(reloj, forMode: .common)
+            relojBorde = reloj
+        }
+    }
+
+    /// Una vuelta del reloj del borde: desplaza lo que toca por el tiempo pasado (AlBorde.velocidad, con lo que quedó de la
+    /// vuelta anterior por el encaje al píxel) y lleva el foco al mismo sitio de la pantalla en lo que se ve ahora
+    private func vueltaBorde() {
+        guard var e = enBorde, let a = arrastre, a.empezado, !a.suelto, let t = pestanaActual(), t.n == a.doc,
+              t.generacion == a.generacion, t.documento != nil, let pos = ratonEnVista else {
+            pararBorde()
+            return
+        }
+        let ahora = Medidas.ahora()
+        let dt = CGFloat(min(0.05, max(0, ahora - e.ultimo)))
+        e.ultimo = ahora
+        let zona = vista.zonaVisible
+        let z = vista.zoom
+        guard z > 0 else { return }
+        var mover = e.resto
+        var v: CGFloat = 0
+        if e.sentidoX != 0, let h = AlBorde.hondura(pos: pos.x, largo: zona.width * z, alFinal: e.sentidoX > 0) {
+            let vx = AlBorde.velocidad(t: ahora - e.desdeX, hondura: h)
+            mover.x += CGFloat(e.sentidoX) * vx * dt / z
+            v = max(v, vx)
+            e.hacia.insert(e.sentidoX > 0 ? "a la derecha" : "a la izquierda")
+        }
+        if e.sentidoY != 0, let h = AlBorde.hondura(pos: pos.y, largo: zona.height * z, alFinal: e.sentidoY > 0) {
+            let vy = AlBorde.velocidad(t: ahora - e.desdeY, hondura: h)
+            mover.y += CGFloat(e.sentidoY) * vy * dt / z
+            v = max(v, vy)
+            e.hacia.insert(e.sentidoY > 0 ? "hacia abajo" : "hacia arriba")
+        }
+        vista.desplazarPor(dx: mover.x, dy: mover.y)
+        let nueva = vista.zonaVisible
+        let movido = CGPoint(x: nueva.minX - zona.minX, y: nueva.minY - zona.minY)
+        // lo que no se movió por el encaje al píxel, a la vuelta siguiente; si falta más de un píxel, se topó con el principio
+        // o el final y no se guarda
+        let pixel = 1 / max(0.0001, vista.pixelesPorPunto)
+        e.resto = CGPoint(x: abs(mover.x - movido.x) < pixel ? mover.x - movido.x : 0,
+                          y: abs(mover.y - movido.y) < pixel ? mover.y - movido.y : 0)
+        e.puntos += (abs(movido.x) + abs(movido.y)) * z
+        e.vMax = max(e.vMax, v)
+        enBorde = e
+        if movido != .zero { moverFoco(CGPoint(x: nueva.minX + pos.x / z, y: nueva.minY + pos.y / z)) }
+    }
+
+    /// Para el reloj del borde y, si desplazó algo, lo apunta: hacia dónde, cuánto rato, cuánto y lo más deprisa que fue
+    private func pararBorde() {
+        relojBorde?.invalidate()
+        relojBorde = nil
+        guard let e = enBorde else { return }
+        enBorde = nil
+        guard e.puntos > 0, let t = pestanaActual() else { return }
+        let hasta = t.disposicion.actual(en: vista.zonaVisible)
+        var linea = "lectura al borde doc=\(t.n): " + e.hacia.sorted().joined(separator: " y ")
+        linea += "; " + String(format: "%.1f s", Medidas.ahora() - e.t0)
+        linea += ", \(Int(e.puntos.rounded())) puntos de la pantalla, lo más deprisa \(Int(e.vMax.rounded())) por segundo"
+        linea += "; páginas \(e.paginaDesde)→\(hasta)"
+        anotar(linea)
+    }
+
     /// Lo seleccionado cambia: sus recuadros y el lienzo
     private func ponerSeleccion(_ s: SeleccionTexto, doc: Int) {
         guard s != seleccion || doc != seleccionDoc else { return }
@@ -943,8 +1082,9 @@ final class MesaLectura: NSObject {
         refrescarSeleccion()
     }
 
-    /// Fuera lo seleccionado (y la pulsación en curso)
+    /// Fuera lo seleccionado (y la pulsación en curso, con su desplazamiento al borde)
     private func borrarSeleccion() {
+        pararBorde()
         arrastre = nil
         guard seleccion != nil || !cajasSeleccion.isEmpty else { return }
         seleccion = nil

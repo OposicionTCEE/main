@@ -466,6 +466,18 @@ final class VistaLectura: NSView {
         irA(y: zonaVisible.minY + puntos / z)
     }
 
+    /// 0.42: mueve lo que se ve `dx`, `dy` puntos del lienzo, sin salirse (el encaje al píxel lo pone ClipCentrado); para
+    /// desplazar al llegar al borde arrastrando (MesaLectura)
+    func desplazarPor(dx: CGFloat, dy: CGFloat) {
+        let clip = desplazamiento.contentView
+        let o = clip.bounds.origin
+        let propuesto = NSRect(origin: NSPoint(x: o.x + dx, y: o.y + dy), size: clip.bounds.size)
+        let r = clip.constrainBoundsRect(propuesto)
+        guard r.origin != o else { return }
+        clip.scroll(to: r.origin)
+        desplazamiento.reflectScrolledClipView(clip)
+    }
+
     /// Alto de lo que se ve, en puntos de la pantalla
     var altoPantalla: CGFloat { desplazamiento.contentSize.height }
 }

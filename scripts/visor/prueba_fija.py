@@ -3,7 +3,8 @@
 
 La app deja cada resultado en ~/.tcee/visor/pruebas/<fecha>-<versión>.json (Visor/PruebaFija.swift). Este programa los
 pone en una tabla, una columna por prueba (la más reciente, a la derecha), con lo que decide si una versión o un lienzo
-es mejor: procesador, memoria, vueltas largas al alejar, atascos y páginas en blanco. Solo lee; sin bibliotecas de fuera.
+es mejor: procesador, memoria, vueltas largas al alejar, atascos y páginas en blanco; desde la 0.42, también cómo estaba el
+Mac (bajo consumo y calor). Solo lee; sin bibliotecas de fuera.
 
 Uso: python3 -I scripts/visor/prueba_fija.py [--carpeta DIR] [--ultimas N] [--fases]
 """
@@ -49,6 +50,15 @@ def maximo(d, clave):
     return max(valores) if valores else 0
 
 
+def mac(d):
+    """0.42: cómo estaba el Mac al empezar y al acabar (bajo consumo y calor); antes de la 0.42 no se apuntaba"""
+    if "calorAlEmpezar" not in d:
+        return "—"
+    si = lambda x: "sí" if x else "no"
+    return (f"{si(d.get('bajoConsumoAlEmpezar'))}→{si(d.get('bajoConsumoAlAcabar'))}, "
+            f"{d.get('calorAlEmpezar', '?')}→{d.get('calorAlAcabar', '?')}")
+
+
 def filas(d, con_fases):
     al = fase(d, "alejar")
     r = [
@@ -70,6 +80,7 @@ def filas(d, con_fases):
         ("cerrado: huella / en uso (MB)", f"{d.get('cerradoHuella', 0):.0f} / {d.get('cerradoEnUso', 0):.0f}"),
         ("pantalla, preparado", f"×{d.get('pantalla', 0):.0f}" + (f" ({d['nombrePantalla']})" if d.get("nombrePantalla") else "")
          + f", {'sí' if d.get('preparado') else 'no'}"),
+        ("Mac: bajo consumo, calor", mac(d)),
     ]
     if con_fases:
         for f in d.get("fases", []):

@@ -1,8 +1,9 @@
 // Pruebas de la selección del visor propio (desde la 0.40; main/VISOR.md §7 y §8): Seleccion.swift con letras hechas a mano
 // y con las del PDF de prueba del motor (CasosMotor.swift: la letra de cada punto tiene que ser la que dio PDFium en la nube;
 // lo que se pinta, lo que da scripts/visor/seleccion_regla.py con esas mismas letras), la regla de columnas (0.41) con una
-// tabla hecha a mano, LetrasRecientes (R6, con sus trozos desde la 0.41) y, con PDFium, la letra de cada punto de una
-// rejilla del PDF de prueba frente a la del propio motor (FPDFText_GetCharIndexAtPos).
+// tabla hecha a mano, LetrasRecientes (R6, con sus trozos desde la 0.41), la cuenta de desplazar al llegar al borde (0.42,
+// AlBorde.swift) y, con PDFium, la letra de cada punto de una rejilla del PDF de prueba frente a la del propio motor
+// (FPDFText_GetCharIndexAtPos).
 
 import Foundation
 import CoreGraphics
@@ -42,6 +43,7 @@ func probarSeleccion(_ r: inout ResultadoPruebas) {
     probarLetraDePunto(&r)
     probarCajasSeleccion(&r)
     probarColumnasSeleccion(&r)
+    probarAlBorde(&r)
     probarLetrasRecientes(&r)
     probarSeleccionConPDFium(&r)
 }
@@ -258,6 +260,36 @@ private func probarColumnasSeleccion(_ r: inout ResultadoPruebas) {
     // el texto de un conjunto de letras: en orden y sin las que no son de la página
     r.comprobar(Seleccion.texto(l, indices: IndexSet([24, 23, 99])) == "B2" && Seleccion.texto(l, desde: 23, hasta: 24) == "B2",
                 "el texto de un conjunto de letras")
+}
+
+/// 0.42: desplazar al llegar al borde (AlBorde): la franja, hacia dónde y la velocidad, con lo que se ve de 700 puntos de alto
+private func probarAlBorde(_ r: inout ResultadoPruebas) {
+    func h(_ pos: CGFloat, _ alFinal: Bool) -> CGFloat? { return AlBorde.hondura(pos: pos, largo: 700, alFinal: alFinal) }
+    r.comprobar(h(679, true) == nil && h(680, true) == nil && h(690, true) == 0.5 && h(700, true) == 1 && h(740, true) == 2,
+                "al borde: lo hondo abajo (\(String(describing: h(690, true))), \(String(describing: h(740, true))))")
+    r.comprobar(h(21, false) == nil && h(20, false) == nil && h(10, false) == 0.5 && h(0, false) == 1 && h(-40, false) == 2,
+                "al borde: lo hondo arriba")
+    r.comprobar(AlBorde.hondura(pos: 10, largo: 30, alFinal: false) == nil, "al borde: sin franjas si lo que se ve es muy pequeño")
+    let abajo = AlBorde.sentido(pos: 690, largo: 700, ancla: 600, enMarcha: 0, puede: true)
+    r.comprobar(abajo.sentido == 1 && abajo.hondura == 0.5, "al borde: hacia abajo, en la franja")
+    r.comprobar(AlBorde.sentido(pos: 690, largo: 700, ancla: 688, enMarcha: 0, puede: true).sentido == 0,
+                "al borde: en la franja sin ir hacia el borde (se pulsó ahí), nada")
+    r.comprobar(AlBorde.sentido(pos: 690, largo: 700, ancla: 695, enMarcha: 1, puede: true).sentido == 1,
+                "al borde: ya en marcha, sigue sin mirar dónde se pulsó")
+    let arriba = AlBorde.sentido(pos: -30, largo: 700, ancla: 300, enMarcha: 0, puede: true)
+    r.comprobar(arriba.sentido == -1 && arriba.hondura == 1.75, "al borde: fuera por arriba (\(arriba))")
+    r.comprobar(AlBorde.sentido(pos: 690, largo: 700, ancla: 600, enMarcha: 0, puede: false).sentido == 0,
+                "al borde: sin nada que desplazar en ese eje, nada")
+    r.comprobar(AlBorde.sentido(pos: 350, largo: 700, ancla: 100, enMarcha: 1, puede: true).sentido == 0,
+                "al borde: fuera de la franja, se para")
+    r.comprobar(AlBorde.velocidad(t: 0, hondura: 1) == 60 && AlBorde.velocidad(t: 0.6, hondura: 1) == 120
+                && AlBorde.velocidad(t: -1, hondura: 1) == 60,
+                "al borde: empieza despacio y en 0,6 s va al doble")
+    r.comprobar(abs(AlBorde.velocidad(t: 3, hondura: 1) - 1560) < 0.01 && AlBorde.velocidad(t: 60, hondura: 1) == 2400,
+                "al borde: cada vez más deprisa, hasta el máximo (\(AlBorde.velocidad(t: 3, hondura: 1)))")
+    r.comprobar(AlBorde.velocidad(t: 0, hondura: 0) == 30 && AlBorde.velocidad(t: 0, hondura: 2) == 120
+                && AlBorde.velocidad(t: 60, hondura: 10) == 6000,
+                "al borde: a medias en el borde de dentro de la franja, el doble fuera y el tope")
 }
 
 /// R6: las letras de las últimas páginas usadas, en total

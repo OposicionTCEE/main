@@ -118,6 +118,7 @@
 // de un fotograma (VISOR.md §1). Este fichero solo cambia en este comentario.
 // 0.39: el lienzo por capas es el de siempre: mesaReiniciar sin `lienzo` (o con cualquier otro) lo usa; el de antes, solo
 // con `lienzo: "ahora"`, de reserva hasta F5 (MesaLectura.lienzoPorCapas).
+// 0.42: la prueba fija, solo con el lienzo por capas (lanzarPruebaFija; lo pidió el usuario el 12/12/2026).
 import Cocoa
 import Security
 import WebKit
@@ -4253,8 +4254,9 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
             return
         }
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "¿?"
-        // 0.37: los dos lienzos, uno detrás de otro, en la misma pasada
-        empezarPruebaFija(version: version, lienzos: [PruebaFija.lienzoDeAhora, PruebaFija.lienzoPorCapas])
+        // 0.37: los dos lienzos, uno detrás de otro, en la misma pasada; desde la 0.42, a petición del usuario, solo el por
+        // capas, el de siempre (el de antes ya no decide nada y doblaba el rato)
+        empezarPruebaFija(version: version, lienzos: [PruebaFija.lienzoPorCapas])
     }
 
     private func empezarPruebaFija(version: String, lienzos: [String]) {

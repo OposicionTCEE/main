@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.41, 8-11/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.42, 8-12/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1691,3 +1691,10 @@ después.
   un párrafo, como siempre. Decir a Claude «hecho» y, si algo se ve raro, qué.
   Probada (12/12/2026, 00:36–00:43; 1553 de 1553 y la selección en el corpus, 35 de 35): en la factura, bajar por la
   columna «Cantidad» coge solo esa columna; hacia la derecha, filas enteras; en la prosa y entre páginas, como antes.
+  **0.42 (12/12/2026, de prueba)**: al seleccionar arrastrando, si el ratón llega junto al borde de arriba o de abajo de
+  lo que se ve (unos 20 puntos antes del borde) o se sale, la página se desplaza sola y la selección sigue creciendo, cada
+  vez más deprisa mientras sigas ahí, y más si sacas el ratón fuera. Al volver el ratón o soltarlo, se para. Seleccionar
+  algo pegado al borde sin ir hacia él no lo dispara. La prueba fija tras instalar dura ahora unos 2 minutos (solo el
+  lienzo por capas) y apunta si el Mac está en bajo consumo y lo caliente que está. Cómo probarla: en un libro, empezar a
+  seleccionar y llevar el ratón al borde de abajo y dejarlo quieto unos segundos; luego, al de arriba; y con zoom, a un
+  lado. Decir a Claude «hecho» y, si la velocidad no convence, si es lenta al principio o rápida después.

@@ -189,6 +189,11 @@ struct ResultadoPrueba: Codable, Equatable {
     var cerradoHuella: Double = 0
     var cerradoEnUso: Double = 0
     var segundosTapado: Double = 0
+    // 0.42: cómo estaba el Mac al empezar y al acabar (PruebaFija.estadoMac): el modo de bajo consumo y el calor
+    var bajoConsumoAlEmpezar = false
+    var bajoConsumoAlAcabar = false
+    var calorAlEmpezar = ""
+    var calorAlAcabar = ""
 
     init(version: String, lienzo: String, fecha: String) {
         self.version = version
@@ -240,6 +245,8 @@ struct ResultadoPrueba: Codable, Equatable {
         r += ", ventana " + String(format: "%.0f×%.0f", ancho, alto)
         r += ", libro preparado " + (preparado ? "sí" : "no")
         r += " (espera " + String(format: "%.1f s", esperaInicial) + ")"
+        r += "; Mac: bajo consumo " + (bajoConsumoAlEmpezar ? "sí" : "no") + " → " + (bajoConsumoAlAcabar ? "sí" : "no")
+        r += ", calor " + calorAlEmpezar + " → " + calorAlAcabar      // 0.42
         l.append(r)
         return l
     }
@@ -251,9 +258,24 @@ final class PruebaFija: NSObject {
     static var marca: URL { casa.appendingPathComponent(".tcee/visor/prueba-fija-pendiente") }
     static var libro: URL { casa.appendingPathComponent(".tcee/corpus/libro-degrauwe.pdf") }
     static var carpetaResultados: URL { casa.appendingPathComponent(".tcee/visor/pruebas", isDirectory: true) }
-    /// 0.37: los lienzos que se prueban (`lienzo` del resultado)
+    /// 0.37: los lienzos que se prueban (`lienzo` del resultado); desde la 0.42, solo el por capas (TCEE.swift)
     static let lienzoDeAhora = "de ahora"
     static let lienzoPorCapas = "por capas"
+
+    /// 0.42: cómo está el Mac, lo que más cambia lo que tarda el servidor de ventanas (VISOR.md §9, «Resultado de la
+    /// 0.41»): el modo de bajo consumo y el calor que dice macOS (normal, algo, mucho, crítico)
+    static func estadoMac() -> (bajoConsumo: Bool, calor: String) {
+        let p = ProcessInfo.processInfo
+        let calor: String
+        switch p.thermalState {
+        case .nominal: calor = "normal"
+        case .fair: calor = "algo"
+        case .serious: calor = "mucho"
+        case .critical: calor = "crítico"
+        @unknown default: calor = "¿?"
+        }
+        return (bajoConsumo: p.isLowPowerModeEnabled, calor: calor)
+    }
 
     /// Si el instalador la dejó pendiente. La marca se quita al mirarla: una prueba por instalación.
     static func tomarPendiente() -> Bool {
@@ -389,7 +411,10 @@ final class PruebaFija: NSObject {
         }
         actividad = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
                                                           reason: "Prueba fija del visor")
-        // lo que había al empezar, antes de abrir nada
+        // lo que había al empezar, antes de abrir nada (0.42: también cómo estaba el Mac)
+        let mac = PruebaFija.estadoMac()
+        resultado.bajoConsumoAlEmpezar = mac.bajoConsumo
+        resultado.calorAlEmpezar = mac.calor
         resultado.baseHuella = Medidas.memoriaMB() ?? 0
         resultado.baseEnUso = PruebaFija.enUso()
         fueraBase = lectura.memoriaParaPrueba().fuera
@@ -611,6 +636,9 @@ final class PruebaFija: NSObject {
             resultado.motivo = "el panel no se vio " + String(format: "%.1f s", resultado.segundosTapado)
         }
         resultado.fases = PlanPrueba.fases.compactMap { medidas[$0] }
+        let mac = PruebaFija.estadoMac()        // 0.42
+        resultado.bajoConsumoAlAcabar = mac.bajoConsumo
+        resultado.calorAlAcabar = mac.calor
         for l in resultado.lineas() { anotar(l) }
         if let url = guardar() { anotar("prueba fija: resultado en \(url.path)") }
         lectura.retirar()
