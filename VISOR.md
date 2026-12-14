@@ -19,7 +19,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1.
 - **0.45, cabeceras, pies y números de página fuera entre páginas** (14/12/2026; aprobada a las 23:06, «Bien, vamos con la
   siguiente», sin el ajuste para copiarlo todo, «No hace falta esto»; las notas al pie, en la 0.45.1; la regla y lo medido
-  en §7, «Cabeceras y pies (0.45)»; sin instalar aún):
+  en §7, «Cabeceras y pies (0.45)»; instalada a las 23:30, 1603 de 1603 a la primera; en el corpus del Mac, 35 de 35 y
+  «copiar: 19 de 19», con «tema-entre-paginas» ya sin el número de página; la prueba fija, la primera sin bajo consumo y
+  nueva referencia: 0 atascos, procesador de la app 21,1 s (0.44: 24,0), en uso máx 410 MB (igual), 2 páginas en blanco
+  al alejar (0.44: 0; [Probable] no viene de la 0.45, que no toca el dibujo); a las 23:34, aún sin probar a mano):
   - `Visor/Repetidos.swift` (nuevo; sin AppKit ni PDFium): `Repetidos.franjas` (los renglones enteros en el 10 % de arriba
     o de abajo de la caja de la página, sin rótulos de figuras y tablas, `esRotulo`, ni girados), `repetidos` (el mismo
     renglón en una página a 1 o 2 de distancia: misma franja, texto igual con las cifras como #, `mascara`, y ± 1 alto de
@@ -1594,7 +1597,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1603 desde la 0.45 [Probable: contado a mano]: 10 más en `PruebasRepetidos.swift` (8 sin PDFium y 2 con él) y 1 más
+- T = 1603 desde la 0.45 (contado a mano y confirmado al instalar): 10 más en `PruebasRepetidos.swift` (8 sin PDFium y 2 con él) y 1 más
   en `PruebasCopiar.swift` (de una página a otra, ahora 2). Sin PDFium, T = 1259.
 - T = 1592 desde la 0.44 (contado a mano y confirmado al instalar): 13 más en `PruebasCopiar.swift` (12 sin PDFium y 1 con
   él). Sin PDFium, T = 1250.
