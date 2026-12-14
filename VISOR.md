@@ -13,7 +13,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   aceleran otros visores: por el tiempo en el borde o por lo que se pasa de él); 0.43, ⌘C con los renglones juntos y las
   palabras partidas unidas sin guion; 0.44, cabeceras, números de página y pies fuera al copiar entre páginas (opción C),
   notas al pie al final y el ajuste para copiarlo todo; 0.45, doble y triple clic y ⇧ + clic; 0.46, enlaces. Puerta 3:
-  pruebas de selección al 100 % y su visto bueno con sus facturas.
+  pruebas de selección al 100 % y su visto bueno con sus facturas. Cambiado otra vez el 14/12/2026 a las 09:13 («Vamos»):
+  tras la 0.42, una versión para quitar los atascos del lienzo por capas (§9, «Resultado de la 0.41»), así que copiar pasa
+  a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47.
 - **0.42, desplazar al llegar al borde arrastrando** (12/12/2026; aprobada a las 11:02, «me parece bien esa forma de
   implementación», tras la investigación de §7, «Desplazar al llegar al borde»; sin instalar aún):
   - Al arrastrar, si el ratón entra en una franja de 20 puntos junto al borde de arriba o de abajo de lo que se ve (y de
@@ -1933,6 +1935,24 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
   entre los tres últimos libros en disco (0.32): si el usuario tenía otros tres, el más viejo se prepara de nuevo al abrirlo.
 - Metas del camino B (§1), en esta prueba: en uso ≤ 400 MB siempre y lo retenido ≈ 0; menos procesador que el lienzo de
   ahora; ninguna vuelta > 50 ms al alejar desde 8; sin empeorar atascos ni páginas en blanco.
+
+**Atascos del lienzo por capas: lo que hacen otros** (investigado el 14/12/2026, para la 0.43; el usuario dijo que se notan,
+sobre todo al alejar el zoom):
+- Apple (WWDC 2014, sesión 419, citada por Ben Stiglitz en Stack Overflow): si el formato de una imagen no es uno que la
+  tarjeta gráfica use tal cual, Core Animation la convierte con el procesador; y copia las imágenes con un proveedor de
+  datos propio o que no se pueden pasar tal cual a otro proceso. Esa preparación puede ir en la entrega de Core Animation,
+  en el hilo principal (`CA::Layer::prepare_commit`).
+- WebKit (error 175898, 2017, Tim Horton, de Apple): las miniaturas de Safari las copiaba Core Animation en la primera
+  entrega por tener filas mal alineadas; se arregló alineando las filas como pide IOSurface.
+- Chromium (`zero_copy_raster_buffer_provider.cc`, `ca_renderer_layer_tree.mm`), Firefox (error 1696688) y GTK 4 en macOS:
+  dibujan directamente en IOSurface (memoria que la tarjeta gráfica lee sin copiar) y la dan como `contents` de la capa,
+  marcada sRGB; el servidor de ventanas ajusta el color al de la pantalla con la tarjeta gráfica.
+- Las nuestras: BGRA premultiplicado en orden pequeño (el de Core Animation), DeviceRGB (en macOS se porta como sRGB,
+  según el error 681784 de GNOME) y filas del ancho justo, `ancho × 4` (`Motor.imagen(pagina:escala:)` y la de los trozos),
+  con un `CGDataProvider` sobre memoria de `mmap`. [Probable] Las filas sin alinear (y quizá DeviceRGB) hacen que Core
+  Animation copie y convierta cada página nítida en el hilo principal: los 19–25 ms de cada vuelta lenta.
+- Propuesta (pendiente de su visto bueno), de menos a más: 0.43, las filas alineadas (`IOSurfaceAlignProperty`) y sRGB,
+  y medir con la prueba fija; si no basta, después, el motor dibuja en IOSurface y la capa la usa sin copia.
 
 **Resultado de la 0.41** (12/12/2026; instalada a las 00:36, 1553 de 1553; la prueba fija con los dos lienzos seguidos, en
 la Retina, ×2, válidas las dos: el de antes de 00:38:39 y el por capas de 00:40:14). Sin nada seleccionado, la 0.41 tampoco
