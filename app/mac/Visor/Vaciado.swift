@@ -84,7 +84,7 @@ enum FotoPestana {
         let h = max(1, Int((Double(w) * Double(alto) / Double(ancho)).rounded(.down)))
         let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: orden) else { return nil }
+                                  space: MotorPDFium.espacioColor, bitmapInfo: orden) else { return nil }   // 0.43: sRGB
         ctx.interpolationQuality = .medium
         ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: w, height: h))
         return ctx.makeImage()

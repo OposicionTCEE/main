@@ -3,7 +3,10 @@
 // (VISOR.md §9, «Memoria»): páginas leídas y reciclado (R2), páginas abiertas solo las visibles (R5) y la imagen ligera de
 // una página para la vista de lectura. Desde la 0.24, la memoria de esas imágenes se pide directamente al sistema
 // (`MemoriaPagina`) y vuelve a él en cuanto se suelta la imagen. Las letras, como las dibuja PDFium: las más negras de la
-// 0.32 (`Grises`) se quitaron en la 0.33, a petición del usuario (VISOR.md §2).
+// 0.32 (`Grises`) se quitaron en la 0.33, a petición del usuario (VISOR.md §2). Desde la 0.43, las imágenes de página y de
+// los trozos tienen las filas alineadas como pide la memoria de la tarjeta gráfica (`filaAlineada`) y van en sRGB
+// (`espacioColor`): así Core Animation puede enseñarlas sin copiarlas ni convertirlas en el hilo principal (VISOR.md §9,
+// «Atascos del lienzo por capas: lo que hacen otros»).
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
@@ -21,6 +24,7 @@
 
 import Foundation
 import CoreGraphics
+import IOSurface
 #if canImport(CPDFium)
 import CPDFium
 #endif
@@ -346,6 +350,19 @@ final class MotorPDFium {
         return (Double(n) / total, caja)
     }
 
+    /// 0.43: los bytes de cada fila de una imagen de página de `ancho` píxeles, alineados como pide la memoria de la tarjeta
+    /// gráfica (`IOSurfaceAlignProperty`, como arregló WebKit las miniaturas que Core Animation copiaba por tener filas mal
+    /// alineadas). El relleno del final de cada fila queda en blanco y no se ve: CoreGraphics solo lee `ancho` píxeles.
+    static func filaAlineada(ancho: Int) -> Int {
+        let justa = max(1, ancho) * 4
+        let alineada = IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, justa)
+        return alineada >= justa ? alineada : justa
+    }
+
+    /// 0.43: el espacio de color de las imágenes del motor: sRGB, el de los PDF y el que marcan Chromium y Firefox. Hasta la
+    /// 0.42, DeviceRGB, que macOS porta como sRGB (los colores no cambian), pero sin nombre propio.
+    static let espacioColor: CGColorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
     /// Un CGImage de un mapa BGRA de PDFium: BGRA en memoria es ARGB de 32 bits en orden pequeño. Desde la 0.19.1, con
     /// shouldInterpolate: el suavizado lo decide quien la pinta (la vista de lectura: la imagen buena, sin suavizar; la que se
     /// estira mientras llega, suavizada).
@@ -353,7 +370,7 @@ final class MotorPDFium {
         guard let proveedor = CGDataProvider(data: Data(datos) as CFData) else { return nil }
         let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
-                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
+                       space: MotorPDFium.espacioColor, bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
@@ -376,7 +393,7 @@ final class MotorPDFium {
         ImagenesVivas.sumar(tam)        // 0.22.1: desde aquí, la memoria es del proveedor hasta que lo suelte quien lo tenga
         let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
-                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
+                       space: MotorPDFium.espacioColor, bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
@@ -766,7 +783,7 @@ final class DocumentoPDFium {
         return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
             let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
             let m = MotorPDFium.medidasMapa(tamano, escala: escala)
-            let fila = m.ancho * 4
+            let fila = MotorPDFium.filaAlineada(ancho: m.ancho)        // 0.43; antes, m.ancho * 4
             // 0.21: una sola reserva por página. PDFium dibuja directamente en la memoria que será la de la imagen (antes,
             // en un [UInt8] puesto a ceros, que luego se copiaba), en blanco desde el principio, como FillRect. Desde la
             // 0.24, esa memoria viene directamente del sistema (MemoriaPagina) y vuelve a él al soltar la imagen
@@ -802,7 +819,7 @@ final class DocumentoPDFium {
             let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
             let rejilla = Trozos(tamano: tamano, escala: escala)
             guard let r = rejilla.rect(trozo) else { return .failure(.mapaDeBits(ancho: 0, alto: 0)) }
-            let fila = r.ancho * 4
+            let fila = MotorPDFium.filaAlineada(ancho: r.ancho)        // 0.43; antes, r.ancho * 4
             let bytes = fila * r.alto
             guard let memoria = MemoriaPagina.reservar(bytes) else {
                 return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))

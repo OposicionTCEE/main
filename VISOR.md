@@ -16,8 +16,21 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   pruebas de selección al 100 % y su visto bueno con sus facturas. Cambiado otra vez el 14/12/2026 a las 09:13 («Vamos»):
   tras la 0.42, una versión para quitar los atascos del lienzo por capas (§9, «Resultado de la 0.41»), así que copiar pasa
   a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47.
+- **0.43, las páginas sin copia al enseñarlas** (14/12/2026; aprobada a las 09:30, «vamos», tras la investigación de §9,
+  «Atascos del lienzo por capas: lo que hacen otros»; sin instalar aún):
+  - Las imágenes de página y de los trozos del zoom alto tienen las filas alineadas como pide la memoria de la tarjeta
+    gráfica (`MotorPDFium.filaAlineada`, con `IOSurfaceAlignProperty`; antes, `ancho × 4` justos) y van en sRGB
+    (`MotorPDFium.espacioColor`; antes, DeviceRGB, que macOS porta igual); también la foto de R3 (`FotoPestana.reducir`).
+    El relleno de cada fila queda en blanco y no se ve; el cupo ya contaba `bytesPerRow × alto`.
+  - [Probable] Así Core Animation puede pasar cada página nítida al servidor de ventanas sin copiarla ni convertirla en el
+    hilo principal: las vueltas lentas de unos 20–25 ms por página (al bajar, 146 de 146 en la 0.42) deberían bajar a
+    casi ninguna. Si no basta, el paso siguiente es dibujar en IOSurface (§9).
+  - Se compara con la prueba fija de la 0.42 en el mismo estado del Mac (bajo consumo sí: 298 atascos).
+  - Pruebas: `mismosPixeles` compara fila a fila sin el relleno; 3 nuevas (filas alineadas y sRGB de la imagen ligera, y
+    filas alineadas de los trozos): T = 1568 previsto (1229 sin PDFium, sin cambio). Nube: sintaxis; instalador simulado.
 - **0.42, desplazar al llegar al borde arrastrando** (12/12/2026; aprobada a las 11:02, «me parece bien esa forma de
-  implementación», tras la investigación de §7, «Desplazar al llegar al borde»; sin instalar aún):
+  implementación», tras la investigación de §7, «Desplazar al llegar al borde»; instalada el 14/12 a las 09:22, 1565 de
+  1565; la prueba fija, §9, «Resultado de la 0.42»; el desplazamiento al borde, aún sin probar a mano):
   - Al arrastrar, si el ratón entra en una franja de 20 puntos junto al borde de arriba o de abajo de lo que se ve (y de
     los lados, si con el zoom hay algo que desplazar a lo ancho) yendo hacia él, o sale fuera, lo que se ve se desplaza y
     la selección sigue creciendo, también de una página a otra (§7, «Regla de columnas»: entre páginas, el orden del
@@ -942,7 +955,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CasosCoordenadas.swift` | Casos generados: no editar a mano | 0.14 |
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9); desde la 0.31, `lineaMalloc` (si la app arrancó con `MallocSpaceEfficient=1`); desde la 0.33, `VigiaVueltas` (vueltas largas del hilo principal con observadores del bucle: atender, antes de Core Animation, Core Animation y después; lo nuestro, lo pintado y lo estirado; su línea y su resumen); desde la 0.34, `Vuelta.suavizadoBajo`; desde la 0.35, `Vuelta.pixelesUsados`; desde la 0.36, `VigiaVueltas.desinstalar`; desde la 0.38, las vueltas de más de un fotograma (`fotograma`, `lentas`, `partesLentas`, `resumenLentas`) | 0.15 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift`, también el acumulador desde 2000 hilos | 0.15 |
-| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium`; la 0.32 añadió `Grises` (letras más negras) y `grises:` en `imagen`, y la 0.33 los quitó | 0.16 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium`; la 0.32 añadió `Grises` (letras más negras) y `grises:` en `imagen`, y la 0.33 los quitó; desde la 0.43, `filaAlineada` (filas alineadas como pide la memoria de la tarjeta gráfica) y `espacioColor` (sRGB) en las imágenes de página y de los trozos | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; desde la 0.29, `buscar(_:en:plegado:)` y `cuenta` (para el texto guardado, R7); sin PDFium | 0.18 |
 | `app/mac/Visor/Seleccion.swift` | La selección (§7): `LetraDePagina`, `SeleccionTexto` (ancla, foco, `tramo`; desde la 0.41, `franja`), `Seleccion` (`letraEn`, copia de `GetIndexAtPos`; `letraCercana`; `letra`, la regla v0; `renglones`, `cajas`, lo que se pinta; `texto`, como `FPDFText_GetText`; `paginaCercana`, `dentro`; desde la 0.41, la regla de columnas: `TrozoPagina`, `FranjaColumnas`, `SeleccionDePagina`, `trozos`, `trozoDe`, `franja`, `toca`, `pagina`, `seleccionadas`, `texto(_:indices:)`; `cajas`, sin la regla, para las pruebas) y `LetrasRecientes` (R6; desde la 0.41, con los trozos); sin AppKit ni PDFium | 0.40 |
 | `app/mac/Pruebas/PruebasSeleccion.swift` | Pruebas de `Seleccion.swift` (con letras hechas a mano y las de `CasosMotor.swift`; desde la 0.41, `probarColumnasSeleccion`, una tabla de 3 × 3) y, con PDFium, una rejilla de puntos del PDF de prueba frente al motor | 0.40 |
@@ -1402,8 +1415,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1565 desde la 0.42 [Probable: contado a mano]: 12 más en `PruebasSeleccion.swift` (`probarAlBorde`). Sin PDFium,
-  T = 1229.
+- T = 1568 desde la 0.43 [Probable: contado a mano]: 3 más en `PruebasLectura.swift` (filas alineadas y sRGB de la imagen
+  ligera; filas alineadas de los trozos), solo con PDFium. Sin PDFium, T = 1229.
+- T = 1565 desde la 0.42 (contado a mano y confirmado al instalar): 12 más en `PruebasSeleccion.swift` (`probarAlBorde`).
+  Sin PDFium, T = 1229.
 - T = 1553 desde la 0.41 (contado a mano y confirmado al instalar): 25 más en `PruebasSeleccion.swift` (la regla de
   columnas con una tabla de 3 × 3 hecha a mano, 20; R6 con los trozos, 5). Sin PDFium, T = 1217.
 - T = 1528 desde la 0.40 (contado a mano y confirmado al instalar): 134 más en `PruebasSeleccion.swift` (orden, tramos y página cercana
@@ -1951,8 +1966,23 @@ sobre todo al alejar el zoom):
   según el error 681784 de GNOME) y filas del ancho justo, `ancho × 4` (`Motor.imagen(pagina:escala:)` y la de los trozos),
   con un `CGDataProvider` sobre memoria de `mmap`. [Probable] Las filas sin alinear (y quizá DeviceRGB) hacen que Core
   Animation copie y convierta cada página nítida en el hilo principal: los 19–25 ms de cada vuelta lenta.
-- Propuesta (pendiente de su visto bueno), de menos a más: 0.43, las filas alineadas (`IOSurfaceAlignProperty`) y sRGB,
-  y medir con la prueba fija; si no basta, después, el motor dibuja en IOSurface y la capa la usa sin copia.
+- Propuesta, de menos a más: 0.43, las filas alineadas (`IOSurfaceAlignProperty`) y sRGB, y medir con la prueba fija; si
+  no basta, después, el motor dibuja en IOSurface y la capa la usa sin copia. Aprobada el 14/12 a las 09:30 («vamos»).
+- Memoria (lo preguntó el usuario): en el MacBook Air no hay memoria de la tarjeta gráfica aparte; el procesador y la
+  tarjeta gráfica comparten la misma. Hoy cada página nítida a la vista está dos veces: la nuestra y la copia que Core
+  Animation hace para el servidor de ventanas (la memoria «fuera de malloc» de la 0.37, hasta 120 MB bajando con capas).
+  [Probable] Sin copia, una sola: menos memoria. Con IOSurface, lo que se complica es la cuenta: esa memoria vuelve al
+  sistema cuando la sueltan la app y el servidor de ventanas, y el cupo, R3 y R4 tendrían que contarla de otra forma.
+
+**Resultado de la 0.42** (14/12/2026; instalada a las 09:22, 1565 de 1565; la prueba fija, una sola corrida, con el lienzo
+por capas, de 09:24:14 a 09:25:46, válida, en la Retina, ×2):
+- [Seguro] El Mac estaba en **modo de bajo consumo** al empezar y al acabar (`Mac: bajo consumo, calor: sí→sí,
+  normal→normal`), la primera vez que se apunta. Atascos 298 (0.41: 303, 312), vueltas de más de un fotograma 318: al
+  bajar, 146 vueltas lentas de 23,8 ms de media (3478 ms), todas en `atender`. En uso máx 399 MB, huella máx 643,
+  retenido 45; cerrado, 33 / 10 MB.
+- [Probable] El bajo consumo explica que cada vuelta lenta dure más que en la 0.39 (18,7 ms, con 79 atascos): con él, casi
+  todas pasan de los 16,7 ms. La causa de fondo sigue siendo la copia de cada página nítida; la 0.43 se mide en el mismo
+  estado del Mac.
 
 **Resultado de la 0.41** (12/12/2026; instalada a las 00:36, 1553 de 1553; la prueba fija con los dos lienzos seguidos, en
 la Retina, ×2, válidas las dos: el de antes de 00:38:39 y el por capas de 00:40:14). Sin nada seleccionado, la 0.41 tampoco
@@ -2995,6 +3025,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 14/12/2026 | 0.43 | Las páginas sin copia al enseñarlas (aprobado a las 09:30): filas alineadas (`MotorPDFium.filaAlineada`, `IOSurfaceAlignProperty`) y sRGB (`MotorPDFium.espacioColor`) en las imágenes de página y de los trozos, y sRGB en la foto de R3; `mismosPixeles` fila a fila. Pruebas: T = 1568 [Probable] | Nube: sintaxis (tree-sitter); instalador simulado |
+| 14/12/2026 | 0.42 (probada en parte) | Mac, 09:22: 1565 de 1565; prueba fija con bajo consumo (por primera vez apuntado): 298 atascos (§9, «Resultado de la 0.42»). El desplazamiento al borde, sin probar a mano todavía | — |
 | 12/12/2026 | 0.42 | Desplazar al llegar al borde arrastrando (aprobado a las 11:02): `AlBorde.swift` (franja de 20 puntos, solo yendo hacia el borde, velocidad que crece con el tiempo y con lo hondo), `MesaLectura` (`ratonEnVista`, `EnBorde`, `mirarBorde`, `vueltaBorde`, `pararBorde`, `moverFoco`; la línea `lectura al borde`), `VistaLectura.desplazarPor`. La prueba fija, una sola corrida (lienzo por capas) y con el bajo consumo y el calor del Mac (`estadoMac`); `prueba_fija.py`, su fila; el instalador, «unos 2 minutos». Pruebas: T = 1565 [Probable] | Nube: la cuenta simulada en Python; sintaxis (tree-sitter); instalador simulado; página de la Mesa |
 | 12/12/2026 | 0.41 (probada) | Mac, 00:36–00:43: 1553 de 1553; corpus 4822 de 4822 y selección 35 de 35; a mano, «Hecho.», sin pegas: en su factura, la columna «Cantidad» sola (21 trozos fuera), filas hacia la derecha, la cabecera entera a lo largo. Prueba fija: §9, «Resultado de la 0.41» (los atascos del lienzo por capas, 303) | — |
 | 11/12/2026 | 0.40 (probada) | Mac, 22:21–22:29: 1528 de 1528; corpus 4822 de 4822 y selección 28 de 28; a mano, «Selecciona perfectamente»; pedidos: desplazar al llegar al borde, cada vez más rápido, y las columnas de la tabla (0.41). Prueba fija: §9, «Resultado de la 0.40» | — |

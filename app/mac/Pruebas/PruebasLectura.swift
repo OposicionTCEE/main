@@ -23,6 +23,7 @@
 
 import Foundation
 import CoreGraphics
+import IOSurface
 
 func probarLectura(_ r: inout ResultadoPruebas) {
     probarCupo(&r)
@@ -499,6 +500,8 @@ private func probarTrozosMotor(_ r: inout ResultadoPruebas) {
     if case .success(let e) = entera, case .success(let t1) = primero, case .success(let t2) = segundo {
         r.comprobar(t1.width == 1024 && t1.height == 900 && mismaParte(t1, de: e, x: 0, y: 0),
                     "trozos: el 1 (\(t1.width) × \(t1.height)) es la misma parte de la página entera")
+        r.comprobar(t2.bytesPerRow == MotorPDFium.filaAlineada(ancho: t2.width) && t2.bytesPerRow >= t2.width * 4,
+                    "0.43: los trozos, con las filas alineadas (\(t2.bytesPerRow) bytes para \(t2.width) píxeles)")
         r.comprobar(t2.width == 176 && t2.height == 900 && mismaParte(t2, de: e, x: 1024, y: 0),
                     "trozos: el 2 (\(t2.width) × \(t2.height)) también")
     } else {
@@ -522,10 +525,21 @@ private func mismaParte(_ trozo: CGImage, de entera: CGImage, x: Int, y: Int) ->
     return true
 }
 
+/// Si dos imágenes del motor tienen los mismos píxeles, fila a fila (desde la 0.43, sin el relleno del final de cada fila:
+/// las del motor lo llevan y las de `dibujar`, no)
 private func mismosPixeles(_ a: CGImage, _ b: CGImage) -> Bool {
-    guard a.width == b.width, a.height == b.height, a.bytesPerRow == b.bytesPerRow,
+    guard a.width == b.width, a.height == b.height,
           let da = a.dataProvider?.data, let db = b.dataProvider?.data else { return false }
-    return (da as Data) == (db as Data)
+    let x = da as Data
+    let y = db as Data
+    let anchoBytes = a.width * 4
+    for fila in 0..<a.height {
+        let i = fila * a.bytesPerRow
+        let j = fila * b.bytesPerRow
+        guard i + anchoBytes <= x.count, j + anchoBytes <= y.count else { return false }
+        if x.subdata(in: i..<(i + anchoBytes)) != y.subdata(in: j..<(j + anchoBytes)) { return false }
+    }
+    return true
 }
 
 private func probarReciclado(_ r: inout ResultadoPruebas) {
@@ -606,6 +620,13 @@ private func probarReciclado(_ r: inout ResultadoPruebas) {
         r.comprobar(img.width == pd.ancho && img.height == pd.alto,
                     "imagen ligera: \(img.width)×\(img.height), como dibujar (\(pd.ancho)×\(pd.alto))")
         r.comprobar(mismosPixeles(img, otra), "imagen ligera: los mismos píxeles que dibujar")
+        // 0.43: filas alineadas como pide la memoria de la tarjeta gráfica, y en sRGB
+        let alineacion = max(1, IOSurfaceGetPropertyAlignment(kIOSurfaceBytesPerRow))
+        r.comprobar(img.bytesPerRow == MotorPDFium.filaAlineada(ancho: img.width) && img.bytesPerRow % alineacion == 0
+                    && img.bytesPerRow >= img.width * 4 && img.bytesPerRow < img.width * 4 + alineacion,
+                    "0.43: la imagen ligera, con las filas alineadas (\(img.bytesPerRow) bytes para \(img.width) píxeles; de \(alineacion) en \(alineacion))")
+        r.comprobar((img.colorSpace?.name as String?) == (CGColorSpace.sRGB as String),
+                    "0.43: la imagen ligera, en sRGB (\(String(describing: img.colorSpace?.name)))")
     } else {
         r.comprobar(false, "imagen ligera: no se pudo dibujar la página 2")
     }

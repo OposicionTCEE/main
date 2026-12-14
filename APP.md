@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.42, 8-12/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.43, 8-14/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1698,3 +1698,10 @@ después.
   lienzo por capas) y apunta si el Mac está en bajo consumo y lo caliente que está. Cómo probarla: en un libro, empezar a
   seleccionar y llevar el ratón al borde de abajo y dejarlo quieto unos segundos; luego, al de arriba; y con zoom, a un
   lado. Decir a Claude «hecho» y, si la velocidad no convence, si es lenta al principio o rápida después.
+  Instalada el 14/12/2026 a las 09:22 (1565 de 1565); la prueba fija se hizo con el Mac en bajo consumo (298 atascos). El
+  desplazamiento al borde, sin probar a mano todavía.
+  **0.43 (14/12/2026, de prueba)**: para quitar los atascos al bajar, subir y cambiar el zoom, las páginas se preparan como
+  las quiere la tarjeta gráfica (cada fila con su relleno y los colores en sRGB), y el Mac ya no tendría que copiarlas al
+  enseñarlas. A la vista, nada cambia (ni los colores). Cómo probarla: instalar con el Mac como en la prueba anterior (en
+  bajo consumo, para comparar), dejar que acabe la prueba fija y leer un rato bajando y alejando el zoom; probar también el
+  desplazamiento al borde de la 0.42. Decir a Claude «hecho» y si se notan los atascos.
