@@ -8,6 +8,7 @@
 
 import CoreGraphics
 import Foundation
+import IOSurface
 
 /// R3: cuándo toca vaciar cada pestaña. Los momentos, en segundos de un reloj que solo avanza (MesaLectura usa
 /// `ProcessInfo.systemUptime`). Solo en el hilo principal.
@@ -86,7 +87,11 @@ enum FotoPestana {
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                   space: MotorPDFium.espacioColor, bitmapInfo: orden) else { return nil }   // 0.43: sRGB
         ctx.interpolationQuality = .medium
+        // 0.43.2: si la imagen está en una IOSurface, se lee con ella bloqueada para leer, como pide Apple
+        let superficie = Superficies.de(imagen)
+        if let s = superficie { IOSurfaceLock(s, .readOnly, nil) }
         ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: w, height: h))
+        if let s = superficie { IOSurfaceUnlock(s, .readOnly, nil) }
         return ctx.makeImage()
     }
 

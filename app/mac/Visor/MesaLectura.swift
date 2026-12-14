@@ -1677,13 +1677,16 @@ final class MesaLectura: NSObject {
         enCamino[k] = generacion
         let queridas = deseadas
         let umbral = MesaLectura.umbralReciclado
+        // 0.43.2: con el lienzo por capas, las buenas y los trozos, en IOSurface (la capa la enseña sin copiarla); las
+        // versiones pequeñas no (cuestan poco de enseñar y van también al disco y a las miniaturas)
+        let enSuperficie = vista.lienzo is LienzoCapas && !esVersionPequena(k)
         MotorPDFium.compartido.en { [weak self] in
             var imagen: CGImage? = nil
             var fallo: String? = nil
             if queridas.contiene(k) {
                 let escala = Double(k.escala) / 1000
-                let hecha = k.trozo > 0 ? d.imagen(pagina: k.pagina, escala: escala, trozo: k.trozo)
-                                        : d.imagen(pagina: k.pagina, escala: escala)
+                let hecha = k.trozo > 0 ? d.imagen(pagina: k.pagina, escala: escala, trozo: k.trozo, enSuperficie: enSuperficie)
+                                        : d.imagen(pagina: k.pagina, escala: escala, enSuperficie: enSuperficie)
                 switch hecha {
                 case .success(let img): imagen = img
                 case .failure(let f): fallo = f.description
@@ -2618,6 +2621,8 @@ final class MesaLectura: NSObject {
         linea += "; fuera de malloc " + mb(d.anonimaFueraDeMalloc) + ") + resto " + mb(d.resto) + " (gráficos y cachés)"
         linea += "; cupo " + mb(Double(cupo.usado) / 1_048_576)
         linea += "; imágenes vivas \(vivas.cuantas) (" + mb(Double(vivas.bytes) / 1_048_576) + " MB), en el cupo \(cupo.cuenta)"
+        let sup = Superficies.ahora()       // 0.43.2: de ellas, en IOSurface
+        linea += "; en IOSurface \(sup.cuantas) (" + mb(Double(sup.bytes) / 1_048_576) + " MB)"
         linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
         linea += "; " + lineaFueraDelCupo()      // 0.33
         linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")

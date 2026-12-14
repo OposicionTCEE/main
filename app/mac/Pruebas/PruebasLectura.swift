@@ -19,7 +19,8 @@
 // antes de medir y la pantalla de la prueba; desde la 0.36.2, el panel que cabe en la pantalla y la imagen que mejor cabe en
 // una página (`mejorQueCabe`). Desde la 0.37, el lienzo por capas: la zona con vistas de página y su subclase (lo de AppKit se
 // ve en el Mac, con la prueba fija). Desde la 0.38, las vueltas de más de un fotograma (VigiaVueltas.lentas) y su paso a la
-// prueba fija.
+// prueba fija. Desde la 0.43.2, las IOSurface de las imágenes del motor (sin PDFium: la superficie, la imagen sobre ella, su
+// apunte, lo que se da a la capa y que todo se suelta con la imagen; con él, la página y un trozo dibujados en una).
 
 import Foundation
 import CoreGraphics
@@ -30,6 +31,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarDisposicion(&r)
     probarEncaje(&r)
     probarImagenSinCopia(&r)
+    probarSuperficies(&r)       // 0.43.2
     probarAyudasMesaLectura(&r)
     probarVaciado(&r)
     probarAncho(&r)
@@ -216,6 +218,64 @@ private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
     let huellaDespues = despues?.huella ?? 0
     r.comprobar(antes != nil && despues != nil && huellaDespues - huellaAntes < 32,
                 "0.24: y la huella no se queda con ellas: \(Int(huellaAntes)) → \(Int(huellaDespues)) MB")
+}
+
+/// 0.43.2: las IOSurface de las imágenes del motor, sin PDFium: una superficie nueva (BGRA, filas alineadas, color marcado),
+/// una imagen sobre ella con sus píxeles, apuntada en Superficies y contada entre las vivas, lo que se da a la capa y, al
+/// soltar la imagen, fuera del apunte y de la cuenta (hasta tres intentos, por si otro hilo soltara algo en medio)
+private func probarSuperficies(_ r: inout ResultadoPruebas) {
+    guard let s = SuperficiePagina.crear(ancho: 37, alto: 5) else {
+        r.comprobar(false, "0.43.2: el sistema no da una IOSurface de 37 × 5")
+        return
+    }
+    let fila = IOSurfaceGetBytesPerRow(s)
+    let alineacion = max(1, IOSurfaceGetPropertyAlignment(kIOSurfaceBytesPerRow))
+    r.comprobar(IOSurfaceGetWidth(s) == 37 && IOSurfaceGetHeight(s) == 5 && fila >= 37 * 4 && fila % alineacion == 0
+                && IOSurfaceGetPixelFormat(s) == SuperficiePagina.formato
+                && IOSurfaceCopyValue(s, SuperficiePagina.claveColor) != nil,
+                "0.43.2: una IOSurface de 37 × 5, BGRA, con las filas alineadas (\(fila) bytes) y su color marcado")
+    var pixeles: [UInt8] = []
+    var bien = false
+    var contada = false
+    var aLaCapa = false
+    var suelta = false
+    for _ in 0..<3 where !suelta {
+        let supAntes = Superficies.ahora()
+        let vivasAntes = ImagenesVivas.ahora()
+        autoreleasepool {
+            guard let nueva = SuperficiePagina.crear(ancho: 37, alto: 5) else { return }
+            let filaNueva = IOSurfaceGetBytesPerRow(nueva)
+            // un píxel de color arriba a la izquierda (BGRA: azul 0x11, verde 0x22, rojo 0x33) y el resto, blanco
+            IOSurfaceLock(nueva, [], nil)
+            let base = IOSurfaceGetBaseAddress(nueva)
+            base.initializeMemory(as: UInt8.self, repeating: 0xFF, count: filaNueva * 5)
+            base.storeBytes(of: 0x11, toByteOffset: 0, as: UInt8.self)
+            base.storeBytes(of: 0x22, toByteOffset: 1, as: UInt8.self)
+            base.storeBytes(of: 0x33, toByteOffset: 2, as: UInt8.self)
+            IOSurfaceUnlock(nueva, [], nil)
+            guard let img = MotorPDFium.imagen(superficie: nueva, ancho: 37, alto: 5) else { return }
+            let datos: Data? = img.dataProvider?.data.map { $0 as Data }
+            pixeles = datos.map { Array($0.prefix(4)) } ?? []
+            bien = img.width == 37 && img.height == 5 && img.bytesPerRow == filaNueva && pixeles == [0x11, 0x22, 0x33, 0xFF]
+            contada = Superficies.de(img) === nueva && Superficies.ahora().cuantas == supAntes.cuantas + 1
+                && ImagenesVivas.ahora().bytes == vivasAntes.bytes + IOSurfaceGetAllocSize(nueva)
+            let normal = MotorPDFium.imagen([UInt8](repeating: 0xFF, count: 16), ancho: 2, alto: 2, fila: 8)
+            aLaCapa = mismoObjeto(VistaPagina.contenido(para: img), nueva)
+                && normal.map { mismoObjeto(VistaPagina.contenido(para: $0), $0) } == true
+                && normal.map { Superficies.de($0) == nil } == true && VistaPagina.contenido(para: nil) == nil
+        }
+        suelta = Superficies.ahora().cuantas == supAntes.cuantas && ImagenesVivas.ahora().bytes == vivasAntes.bytes
+    }
+    r.comprobar(bien, "0.43.2: la imagen sobre la IOSurface, con sus píxeles (\(pixeles))")
+    r.comprobar(contada, "0.43.2: la imagen, apuntada con su superficie y contada entre las vivas")
+    r.comprobar(aLaCapa, "0.43.2: a la capa, la superficie; sin superficie, la imagen")
+    r.comprobar(suelta, "0.43.2: soltada la imagen, su superficie deja de estar apuntada y de contar")
+}
+
+/// 0.43.2: si lo que se da a una capa es justo ese objeto (la superficie o la imagen)
+private func mismoObjeto(_ a: Any?, _ b: AnyObject) -> Bool {
+    guard let a = a else { return false }
+    return (a as AnyObject) === b
 }
 
 /// Nitidez (0.19.1, I12): Encaje lleva las páginas y lo desplazado a píxeles enteros, sin salirse del documento
@@ -502,6 +562,13 @@ private func probarTrozosMotor(_ r: inout ResultadoPruebas) {
                     "trozos: el 1 (\(t1.width) × \(t1.height)) es la misma parte de la página entera")
         r.comprobar(t2.bytesPerRow == MotorPDFium.filaAlineada(ancho: t2.width) && t2.bytesPerRow >= t2.width * 4,
                     "0.43: los trozos, con las filas alineadas (\(t2.bytesPerRow) bytes para \(t2.width) píxeles)")
+        // 0.43.2: el mismo trozo en una IOSurface
+        if case .success(let t2s) = motor.esperando({ doc.imagen(pagina: 1, escala: 3, trozo: 2, enSuperficie: true) }) {
+            r.comprobar(Superficies.de(t2s) != nil && t2s.width == 176 && t2s.height == 900 && mismaParte(t2s, de: e, x: 1024, y: 0),
+                        "0.43.2: el trozo 2 en una IOSurface, la misma parte de la página entera")
+        } else {
+            r.comprobar(false, "0.43.2: no se pudo dibujar el trozo 2 en una IOSurface")
+        }
         r.comprobar(t2.width == 176 && t2.height == 900 && mismaParte(t2, de: e, x: 1024, y: 0),
                     "trozos: el 2 (\(t2.width) × \(t2.height)) también")
     } else {
@@ -627,6 +694,14 @@ private func probarReciclado(_ r: inout ResultadoPruebas) {
                     "0.43: la imagen ligera, con las filas alineadas (\(img.bytesPerRow) bytes para \(img.width) píxeles; de \(alineacion) en \(alineacion))")
         r.comprobar((img.colorSpace?.name as String?) == (CGColorSpace.sRGB as String),
                     "0.43: la imagen ligera, en sRGB (\(String(describing: img.colorSpace?.name)))")
+        // 0.43.2: la misma página en una IOSurface: los mismos píxeles, y apuntada con su superficie
+        if case .success(let enSup) = motor.esperando({ doc.imagen(pagina: 2, escala: 1.5, enSuperficie: true) }) {
+            let s = Superficies.de(enSup)
+            r.comprobar(s != nil && enSup.bytesPerRow == s.map { IOSurfaceGetBytesPerRow($0) } && mismosPixeles(img, enSup),
+                        "0.43.2: la página en una IOSurface, con los mismos píxeles que en memoria nuestra")
+        } else {
+            r.comprobar(false, "0.43.2: no se pudo dibujar la página 2 en una IOSurface")
+        }
     } else {
         r.comprobar(false, "imagen ligera: no se pudo dibujar la página 2")
     }

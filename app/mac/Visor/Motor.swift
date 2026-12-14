@@ -6,7 +6,9 @@
 // 0.32 (`Grises`) se quitaron en la 0.33, a petición del usuario (VISOR.md §2). Desde la 0.43, las imágenes de página y de
 // los trozos tienen las filas alineadas como pide la memoria de la tarjeta gráfica (`filaAlineada`) y van en sRGB
 // (`espacioColor`): así Core Animation puede enseñarlas sin copiarlas ni convertirlas en el hilo principal (VISOR.md §9,
-// «Atascos del lienzo por capas: lo que hacen otros»).
+// «Atascos del lienzo por capas: lo que hacen otros»). No bastó: desde la 0.43.2, con el lienzo por capas, las buenas y los
+// trozos se dibujan directamente en una IOSurface (`MapaMotor`, `SuperficiePagina`), que la capa enseña tal cual
+// (`Superficies`; VISOR.md §9, «IOSurface y la memoria: lo que hacen otros»).
 //
 // Todas las llamadas a FPDF_* van por `cola`, una DispatchQueue serie propia, porque PDFium no es seguro entre hilos. Nunca se
 // hace `sync` a esa cola desde ella misma ni desde el hilo principal en caminos de dibujo: solo las pruebas esperan
@@ -235,6 +237,149 @@ enum ImagenesVivas {
     }
 }
 
+/// 0.43.2: las IOSurface de las imágenes de página: memoria que el servidor de ventanas lee tal cual, sin que Core Animation
+/// copie ni convierta la imagen en el hilo principal (los atascos del lienzo por capas; VISOR.md §9, «IOSurface y la memoria:
+/// lo que hacen otros»). En el MacBook Air no es otra memoria: el procesador y la tarjeta gráfica comparten la misma.
+enum SuperficiePagina {
+    /// 'BGRA' en memoria, como los mapas de PDFium (FPDFBitmap_BGRA) y las imágenes del motor
+    static let formato: UInt32 = 0x42475241
+    /// La clave con que se marca el espacio de color de una superficie (como WebKit, con la lista de CGColorSpace)
+    static let claveColor = "IOSurfaceColorSpace" as CFString
+
+    /// Una superficie nueva de `ancho` × `alto` píxeles, con las filas alineadas como las pide (`MotorPDFium.filaAlineada`) y
+    /// marcada sRGB; nil si el sistema no la da (quien llama dibuja entonces en memoria nuestra, como antes)
+    static func crear(ancho: Int, alto: Int) -> IOSurfaceRef? {
+        guard ancho > 0, alto > 0 else { return nil }
+        let fila = MotorPDFium.filaAlineada(ancho: ancho)
+        let propiedades: [String: Any] = [
+            kIOSurfaceWidth as String: ancho,
+            kIOSurfaceHeight as String: alto,
+            kIOSurfaceBytesPerElement as String: 4,
+            kIOSurfaceBytesPerRow as String: fila,
+            kIOSurfaceAllocSize as String: IOSurfaceAlignProperty(kIOSurfaceAllocSize, fila * alto),
+            kIOSurfacePixelFormat as String: formato,
+        ]
+        guard let s = IOSurfaceCreate(propiedades as CFDictionary) else { return nil }
+        let color: CFTypeRef = MotorPDFium.espacioColor.copyPropertyList() ?? CGColorSpace.sRGB
+        IOSurfaceSetValue(s, claveColor, color)
+        return s
+    }
+}
+
+/// 0.43.2: quien tiene la superficie de una imagen del motor: el proveedor de datos de la imagen, que vive lo que ella. Al
+/// soltarse, la imagen deja de estar apuntada en `Superficies` y la superficie se suelta (si el servidor de ventanas aún la
+/// enseña, la suelta él al dejar de hacerlo). Cuenta en ImagenesVivas, como la memoria de `MemoriaPagina`.
+final class DuenoSuperficie {
+    let superficie: IOSurfaceRef
+    let bytes: Int
+    /// La imagen y su proveedor, para borrarla de `Superficies` al soltarse (los pone `Superficies.apuntar`)
+    var imagen: ObjectIdentifier?
+    var proveedor: ObjectIdentifier?
+
+    init(_ s: IOSurfaceRef) {
+        superficie = s
+        bytes = IOSurfaceGetAllocSize(s)
+        ImagenesVivas.sumar(bytes)
+    }
+
+    deinit {
+        ImagenesVivas.restar(bytes)
+        if let i = imagen, let p = proveedor { Superficies.borrar(i, proveedor: p) }
+    }
+}
+
+/// 0.43.2: de cada imagen del motor dibujada en una IOSurface, su superficie, para que el lienzo por capas se la dé a su capa
+/// en vez de la imagen (`VistaPagina.contenido`). Se busca por la imagen y se comprueba su proveedor de datos: una entrada
+/// solo vale para la imagen con la que se apuntó, aunque otra caiga después en la misma dirección de memoria. Se borra al
+/// soltarse la imagen (DuenoSuperficie). Desde cualquier hilo: con candado.
+enum Superficies {
+    private struct Apunte {
+        let proveedor: ObjectIdentifier
+        let superficie: IOSurfaceRef
+        let bytes: Int
+    }
+    private static let candado = NSLock()
+    private static var apuntes: [ObjectIdentifier: Apunte] = [:]
+
+    /// La superficie de una imagen, o nil si no se dibujó en una
+    static func de(_ imagen: CGImage) -> IOSurfaceRef? {
+        candado.lock()
+        let a = apuntes[ObjectIdentifier(imagen)]
+        candado.unlock()
+        guard let apunte = a, let p = imagen.dataProvider, ObjectIdentifier(p) == apunte.proveedor else { return nil }
+        return apunte.superficie
+    }
+
+    /// Las superficies apuntadas ahora, en número y bytes (para el registro)
+    static func ahora() -> (cuantas: Int, bytes: Int) {
+        candado.lock()
+        defer { candado.unlock() }
+        return (apuntes.count, apuntes.values.reduce(0) { $0 + $1.bytes })
+    }
+
+    fileprivate static func apuntar(_ imagen: CGImage, _ dueno: DuenoSuperficie) {
+        guard let p = imagen.dataProvider else { return }
+        let i = ObjectIdentifier(imagen)
+        let idp = ObjectIdentifier(p)
+        dueno.imagen = i
+        dueno.proveedor = idp
+        candado.lock()
+        apuntes[i] = Apunte(proveedor: idp, superficie: dueno.superficie, bytes: dueno.bytes)
+        candado.unlock()
+    }
+
+    fileprivate static func borrar(_ imagen: ObjectIdentifier, proveedor: ObjectIdentifier) {
+        candado.lock()
+        if apuntes[imagen]?.proveedor == proveedor { apuntes.removeValue(forKey: imagen) }
+        candado.unlock()
+    }
+}
+
+/// 0.43.2: el mapa de bits en el que dibuja el motor una página o un trozo: una IOSurface (`enSuperficie`, para el lienzo
+/// por capas) o memoria nuestra (`MemoriaPagina`, como desde la 0.24), en blanco y con las filas alineadas. Se acaba con
+/// `imagen()` (la imagen se queda con la memoria) o, si PDFium falla, con `soltar()`.
+struct MapaMotor {
+    let memoria: UnsafeMutableRawPointer
+    let fila: Int
+    let ancho: Int
+    let alto: Int
+    let superficie: IOSurfaceRef?
+
+    /// Un mapa nuevo; con `enSuperficie`, bloqueado para escribir hasta `imagen()` o `soltar()` (como pide Apple para
+    /// escribir con el procesador). Si el sistema no da la superficie, en memoria nuestra; nil si tampoco esa.
+    static func nuevo(ancho: Int, alto: Int, enSuperficie: Bool) -> MapaMotor? {
+        if enSuperficie, let s = SuperficiePagina.crear(ancho: ancho, alto: alto), IOSurfaceLock(s, [], nil) == 0 {
+            let fila = IOSurfaceGetBytesPerRow(s)
+            let base = IOSurfaceGetBaseAddress(s)
+            base.initializeMemory(as: UInt8.self, repeating: 0xFF, count: fila * alto)
+            return MapaMotor(memoria: base, fila: fila, ancho: ancho, alto: alto, superficie: s)
+        }
+        let fila = MotorPDFium.filaAlineada(ancho: ancho)        // 0.43
+        let bytes = fila * alto
+        guard let memoria = MemoriaPagina.reservar(bytes) else { return nil }
+        memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytes)
+        return MapaMotor(memoria: memoria, fila: fila, ancho: ancho, alto: alto, superficie: nil)
+    }
+
+    /// La imagen de lo dibujado, que se queda con la memoria; nil si no se puede hacer (la memoria ya se soltó)
+    func imagen() -> CGImage? {
+        if let s = superficie {
+            IOSurfaceUnlock(s, [], nil)
+            return MotorPDFium.imagen(superficie: s, ancho: ancho, alto: alto)
+        }
+        return MotorPDFium.imagen(sinCopia: memoria, ancho: ancho, alto: alto, fila: fila)
+    }
+
+    /// Sin imagen (PDFium no pudo): fuera la memoria (la superficie se suelta sola al no quedar nadie con ella)
+    func soltar() {
+        if let s = superficie {
+            IOSurfaceUnlock(s, [], nil)
+        } else {
+            MemoriaPagina.soltar(memoria, fila * alto)
+        }
+    }
+}
+
 final class MotorPDFium {
     static let compartido = MotorPDFium()
 
@@ -395,6 +540,32 @@ final class MotorPDFium {
         return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
                        space: MotorPDFium.espacioColor, bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,
                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// 0.43.2: como `imagen(sinCopia:)`, pero sobre una IOSurface ya dibujada y desbloqueada: la imagen se queda con la
+    /// superficie (a través de su DuenoSuperficie, que la suelta al soltarse la imagen) y queda apuntada en `Superficies`.
+    /// Con el procesador se lee como cualquier imagen (R3, las pruebas); el lienzo por capas da la superficie a su capa.
+    static func imagen(superficie s: IOSurfaceRef, ancho: Int, alto: Int) -> CGImage? {
+        let fila = IOSurfaceGetBytesPerRow(s)
+        let dueno = DuenoSuperficie(s)
+        let info = Unmanaged.passRetained(dueno).toOpaque()
+        guard let proveedor = CGDataProvider(dataInfo: info, data: UnsafeRawPointer(IOSurfaceGetBaseAddress(s)),
+                                             size: fila * alto,
+                                             releaseData: { info, _, _ in
+                                                 guard let info = info else { return }
+                                                 Unmanaged<DuenoSuperficie>.fromOpaque(info).release()
+                                             })
+        else {
+            Unmanaged<DuenoSuperficie>.fromOpaque(info).release()
+            return nil
+        }
+        let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let img = CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
+                                space: MotorPDFium.espacioColor, bitmapInfo: CGBitmapInfo(rawValue: orden),
+                                provider: proveedor, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }         // el proveedor se suelta solo y, con él, la superficie
+        Superficies.apuntar(img, dueno)
+        return img
     }
 
     /// Ancho y alto del mapa de bits de una página vista de `tamano` puntos a `escala`, sin pasar de ladoMaximo por lado,
@@ -776,29 +947,29 @@ final class DocumentoPDFium {
     }
 
     /// La página dibujada para la vista de lectura (0.19): solo la imagen, sin contar letras ni medir la tinta, con fondo
-    /// blanco y las anotaciones. `escala` en píxeles por punto; como mucho, ladoMaximo píxeles por lado.
-    func imagen(pagina: Int, escala: Double) -> Result<CGImage, FalloMotor> {
+    /// blanco y las anotaciones. `escala` en píxeles por punto; como mucho, ladoMaximo píxeles por lado. Desde la 0.43.2, con
+    /// `enSuperficie`, en una IOSurface (MapaMotor), para el lienzo por capas.
+    func imagen(pagina: Int, escala: Double, enSuperficie: Bool = false) -> Result<CGImage, FalloMotor> {
         enCola()
         #if canImport(CPDFium)
         return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
             let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
             let m = MotorPDFium.medidasMapa(tamano, escala: escala)
-            let fila = MotorPDFium.filaAlineada(ancho: m.ancho)        // 0.43; antes, m.ancho * 4
             // 0.21: una sola reserva por página. PDFium dibuja directamente en la memoria que será la de la imagen (antes,
             // en un [UInt8] puesto a ceros, que luego se copiaba), en blanco desde el principio, como FillRect. Desde la
-            // 0.24, esa memoria viene directamente del sistema (MemoriaPagina) y vuelve a él al soltar la imagen
-            let bytes = fila * m.alto
-            guard let memoria = MemoriaPagina.reservar(bytes) else {
+            // 0.24, esa memoria viene directamente del sistema (MemoriaPagina) y vuelve a él al soltar la imagen; desde la
+            // 0.43.2, con `enSuperficie`, es una IOSurface (MapaMotor)
+            guard let mapaMotor = MapaMotor.nuevo(ancho: m.ancho, alto: m.alto, enSuperficie: enSuperficie) else {
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))
             }
-            memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytes)
-            guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), memoria, Int32(fila)) else {
-                MemoriaPagina.soltar(memoria, bytes)
+            guard let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), mapaMotor.memoria,
+                                                 Int32(mapaMotor.fila)) else {
+                mapaMotor.soltar()
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))
             }
             FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)                // el mapa de PDFium no es dueño de la memoria: no la suelta
-            guard let img = MotorPDFium.imagen(sinCopia: memoria, ancho: m.ancho, alto: m.alto, fila: fila) else {
+            guard let img = mapaMotor.imagen() else {
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))   // la memoria ya se soltó
             }
             return .success(img)
@@ -811,28 +982,27 @@ final class DocumentoPDFium {
     /// Un trozo de una página a `escala` (0.27): el rectángulo `trozo` de `Trozos` en la página entera a esa escala, sin el
     /// tope de ladoMaximo (la página entera no cabría). PDFium dibuja la página entera desplazada (origen negativo) en un mapa
     /// del tamaño del trozo y recorta el resto, como pypdfium2 al recortar; en la nube, los trozos salen iguales que la misma
-    /// parte de la página entera (VISOR.md §9, «Trozos»). La memoria, como en `imagen(pagina:escala:)`.
-    func imagen(pagina: Int, escala: Double, trozo: Int) -> Result<CGImage, FalloMotor> {
+    /// parte de la página entera (VISOR.md §9, «Trozos»). La memoria, como en `imagen(pagina:escala:)`, también en una
+    /// IOSurface con `enSuperficie` (0.43.2).
+    func imagen(pagina: Int, escala: Double, trozo: Int, enSuperficie: Bool = false) -> Result<CGImage, FalloMotor> {
         enCola()
         #if canImport(CPDFium)
         return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
             let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
             let rejilla = Trozos(tamano: tamano, escala: escala)
             guard let r = rejilla.rect(trozo) else { return .failure(.mapaDeBits(ancho: 0, alto: 0)) }
-            let fila = MotorPDFium.filaAlineada(ancho: r.ancho)        // 0.43; antes, r.ancho * 4
-            let bytes = fila * r.alto
-            guard let memoria = MemoriaPagina.reservar(bytes) else {
+            guard let mapaMotor = MapaMotor.nuevo(ancho: r.ancho, alto: r.alto, enSuperficie: enSuperficie) else {
                 return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
             }
-            memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: bytes)
-            guard let mapa = FPDFBitmap_CreateEx(Int32(r.ancho), Int32(r.alto), Int32(FPDFBitmap_BGRA), memoria, Int32(fila)) else {
-                MemoriaPagina.soltar(memoria, bytes)
+            guard let mapa = FPDFBitmap_CreateEx(Int32(r.ancho), Int32(r.alto), Int32(FPDFBitmap_BGRA), mapaMotor.memoria,
+                                                 Int32(mapaMotor.fila)) else {
+                mapaMotor.soltar()
                 return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
             }
             FPDF_RenderPageBitmap(mapa, pag, Int32(-r.x), Int32(-r.y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
                                   0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)
-            guard let img = MotorPDFium.imagen(sinCopia: memoria, ancho: r.ancho, alto: r.alto, fila: fila) else {
+            guard let img = mapaMotor.imagen() else {
                 return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
             }
             return .success(img)

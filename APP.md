@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.43.1, 8-14/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.43.2, 8-14/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1711,4 +1711,9 @@ después.
   contaba en milésimas como si fueran segundos); ahora empieza despacio, unos dos o tres renglones por segundo, va al
   doble a los 0,6 s y llega a lo más deprisa hacia los 4 s. Cómo probarla: instalar, seleccionar arrastrando hacia abajo
   hasta el borde y quedarse ahí un rato; luego, sacar el ratón de la ventana. Decir a Claude «hecho» y si al principio
-  va bien de lento.
+  va bien de lento. Instalada el 14/12/2026 a las 09:50 (1572 de 1572); a mano, «ahora sí va bien».
+  **0.43.2 (14/12/2026, de prueba)**: contra los atascos, cada página nítida se dibuja directamente en memoria que el Mac
+  enseña sin copiar (IOSurface); a la vista, nada debería cambiar. Cómo probarla: instalar con el Mac como en las pruebas
+  anteriores (en bajo consumo), dejar que acabe la prueba fija y leer un rato bajando, subiendo y alejando el zoom. Mirar
+  que las páginas salen derechas y con sus colores de siempre (una página con color, si hay), y decir a Claude «hecho» y
+  si se notan los atascos.

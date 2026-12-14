@@ -21,6 +21,8 @@
 // elige en Ajustes › Mesa › Lienzo; el de ahora queda de reserva hasta F5. No depende de TCEE.swift (I2).
 // Desde la 0.40 (F3), lo seleccionado: una VistaSeleccion por recuadro (el color de acento del Mac, transparente, como lo
 // hallado), encima de todo; mientras se arrastra, MesaLectura avisa con `seleccionCambiada` y solo se ponen al día esas.
+// Desde la 0.43.2, si el motor dibujó la imagen en una IOSurface, la capa enseña la superficie tal cual
+// (`VistaPagina.contenido`): Core Animation ya no copia cada página nítida en el hilo principal al enseñarla.
 
 import AppKit
 
@@ -62,7 +64,16 @@ final class VistaPagina: NSView {
         capa.contentsGravity = .resize
         capa.minificationFilter = .linear
         capa.magnificationFilter = .linear
-        capa.contents = imagen
+        capa.contents = VistaPagina.contenido(para: imagen)        // 0.43.2
+    }
+
+    /// 0.43.2: lo que se da a la capa: la IOSurface en la que el motor dibujó la imagen (`Superficies`), que el servidor de
+    /// ventanas lee tal cual, o, si no la hay (las versiones pequeñas, las fotos de R3, las del disco), la imagen. Con la
+    /// imagen, Core Animation la copiaba en el hilo principal al enseñarla (VISOR.md §9). Sin estado, para probarlo.
+    static func contenido(para imagen: CGImage?) -> Any? {
+        guard let i = imagen else { return nil }
+        if let s = Superficies.de(i) { return s }
+        return i
     }
 
     /// Fuera del lienzo: sin imagen, también en la capa (que la suelte ya, sin esperar a otro repintado)
