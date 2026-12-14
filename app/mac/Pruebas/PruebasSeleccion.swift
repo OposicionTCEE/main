@@ -290,6 +290,24 @@ private func probarAlBorde(_ r: inout ResultadoPruebas) {
     r.comprobar(AlBorde.velocidad(t: 0, hondura: 0) == 30 && AlBorde.velocidad(t: 0, hondura: 2) == 120
                 && AlBorde.velocidad(t: 60, hondura: 10) == 6000,
                 "al borde: a medias en el borde de dentro de la franja, el doble fuera y el tope")
+    // 0.43.1: cada vuelta del reloj, con los instantes en milisegundos (los de Medidas.ahora()); en la 0.42 se pasaban como
+    // segundos y empezaba ya a lo más deprisa
+    let primera = AlBorde.paso(desdeMs: 5000, ultimoMs: 5000, ahoraMs: 5000 + 1000.0 / 60, hondura: 1)
+    r.comprobar(abs(primera.velocidad - 60) < 0.1 && abs(primera.puntos - 1) < 0.01,
+                "al borde: la primera vuelta del reloj, a 60 puntos por segundo, 1 punto (\(primera))")
+    let alDoble = AlBorde.paso(desdeMs: 0, ultimoMs: 600 - 1000.0 / 60, ahoraMs: 600, hondura: 1)
+    r.comprobar(abs(alDoble.velocidad - 120) < 0.01 && abs(alDoble.puntos - 2) < 0.01,
+                "al borde: a los 600 ms, el doble (\(alDoble))")
+    let trasParon = AlBorde.paso(desdeMs: 0, ultimoMs: 0, ahoraMs: 1000, hondura: 1)
+    r.comprobar(abs(trasParon.puntos - AlBorde.velocidad(t: 1, hondura: 1) * 0.05) < 0.01,
+                "al borde: tras un parón del hilo principal, como mucho 50 ms de golpe (\(trasParon.puntos))")
+    var primerSegundo: CGFloat = 0
+    for k in 1...60 {
+        primerSegundo += AlBorde.paso(desdeMs: 1000, ultimoMs: 1000 + Double(k - 1) * 1000 / 60,
+                                      ahoraMs: 1000 + Double(k) * 1000 / 60, hondura: 1).puntos
+    }
+    r.comprobar(primerSegundo > 105 && primerSegundo < 125,
+                "al borde: en el primer segundo, unos 117 puntos de la pantalla, unos 6 renglones (\(Int(primerSegundo)))")
 }
 
 /// R6: las letras de las últimas páginas usadas, en total

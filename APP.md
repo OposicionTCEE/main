@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.43, 8-14/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.43.1, 8-14/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1705,3 +1705,10 @@ después.
   enseñarlas. A la vista, nada cambia (ni los colores). Cómo probarla: instalar con el Mac como en la prueba anterior (en
   bajo consumo, para comparar), dejar que acabe la prueba fija y leer un rato bajando y alejando el zoom; probar también el
   desplazamiento al borde de la 0.42. Decir a Claude «hecho» y si se notan los atascos.
+  Instalada el 14/12/2026 a las 09:38 (1568 de 1568): no quita los atascos (312, los mismos que con la 0.42). El paso
+  siguiente, dibujar las páginas en IOSurface, está pendiente del visto bueno del usuario.
+  **0.43.1 (14/12/2026, de prueba)**: el desplazamiento al borde empezaba ya a lo más deprisa por un error (el reloj se
+  contaba en milésimas como si fueran segundos); ahora empieza despacio, unos dos o tres renglones por segundo, va al
+  doble a los 0,6 s y llega a lo más deprisa hacia los 4 s. Cómo probarla: instalar, seleccionar arrastrando hacia abajo
+  hasta el borde y quedarse ahí un rato; luego, sacar el ratón de la ventana. Decir a Claude «hecho» y si al principio
+  va bien de lento.

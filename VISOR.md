@@ -16,8 +16,22 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   pruebas de selección al 100 % y su visto bueno con sus facturas. Cambiado otra vez el 14/12/2026 a las 09:13 («Vamos»):
   tras la 0.42, una versión para quitar los atascos del lienzo por capas (§9, «Resultado de la 0.41»), así que copiar pasa
   a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47.
+- **0.43.1, el desplazamiento al borde empieza despacio de verdad** (14/12/2026; el usuario, a las 09:38: «Va
+  inmediatamente demasiado deprisa, que vaya más lento al principio»; sin instalar aún):
+  - [Seguro] Era un error de la 0.42: `Medidas.ahora()` da milisegundos y `MesaLectura.vueltaBorde` los usaba como
+    segundos. Así, la velocidad estaba en lo más alto desde la primera vuelta del reloj (2400 puntos por segundo, por la
+    hondura de 0,5 a 4) y cada vuelta contaba 50 ms (el tope) en vez de unos 17: unas tres veces lo que apuntaba. En el
+    registro, los «s» eran ms (§9, «Resultado de la 0.43»). Las pruebas de la 0.42 solo miraban `AlBorde.velocidad`, con
+    segundos, y no lo vieron.
+  - Ahora cada vuelta la cuenta `AlBorde.paso`, que recibe los instantes en milisegundos y los pasa a segundos; la línea
+    `lectura al borde`, en segundos. Los números aprobados no cambian: al empezar, de 30 a 60 puntos por segundo (de 1,5 a
+    3 renglones a zoom 1,4), el doble a los 0,6 s, unos 117 puntos en el primer segundo junto al borde y lo más deprisa a
+    los 3,7 s (2400; fuera, hasta 6000).
+  - Pruebas: 4 nuevas en `probarAlBorde` (la primera vuelta, a los 600 ms, tras un parón y el primer segundo entero): T =
+    1572 previsto. Nube: la cuenta simulada en Python (116,95 puntos en el primer segundo); sintaxis; instalador simulado.
 - **0.43, las páginas sin copia al enseñarlas** (14/12/2026; aprobada a las 09:30, «vamos», tras la investigación de §9,
-  «Atascos del lienzo por capas: lo que hacen otros»; sin instalar aún):
+  «Atascos del lienzo por capas: lo que hacen otros»; instalada a las 09:38, 1568 de 1568; no quita los atascos: §9,
+  «Resultado de la 0.43»):
   - Las imágenes de página y de los trozos del zoom alto tienen las filas alineadas como pide la memoria de la tarjeta
     gráfica (`MotorPDFium.filaAlineada`, con `IOSurfaceAlignProperty`; antes, `ancho × 4` justos) y van en sRGB
     (`MotorPDFium.espacioColor`; antes, DeviceRGB, que macOS porta igual); también la foto de R3 (`FotoPestana.reducir`).
@@ -983,7 +997,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/MesaLectura.swift` | `MesaLectura` (órdenes de lectura del puente con PDFium, pedir imágenes, R2 tras cada una, R5, R8, desde la 0.19.1 la línea `nitidez`, desde la 0.19.3 las peticiones durante el pellizco y desde la 0.22 R3: `aLaVista`, foto, vaciar, reabrir y la generación de cada pestaña) y `ConjuntoSeguro`; desde la 0.23, R4: `escucharAvisos` y `avisoMemoria`; desde la 0.25, las rachas del propio (`anotarRacha`, `cerrarRacha`, `lineaRacha`); desde la 0.26, la versión pequeña primero (`ladoPequeno`, `escalaPequena`, `clavePequena`, `ordenDibujos`, `despachar`, `pequenasPedidas`); desde la 0.27, los trozos (`escalaPantalla`, `trozosVisibles`, `trozosPara`) y las pequeñas por delante (`pantallasLejos`, `direccion`); desde la 0.28, las miniaturas (`colocarMiniaturas`, `claveMiniatura`, `elegirMiniatura`; fuera `pequenasPedidas`); desde la 0.29, la búsqueda (`buscar(_:listo:)`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `Pestana.plegados`); desde la 0.30, una sola buena en camino (`buenasEnVueloMaximo`, `siguienteParaPedir`, `esVersionPequena`); desde la 0.32, libros en disco y preparación en los ratos libres (`adjuntarLibro`, `seguirPreparando`, `leerDelDisco`, `enDisco`, `ordenPreparar`) y `letrasNegras`; desde la 0.33, sin `letrasNegras`, y las vueltas largas (`vueltas`, `medirNuestro`, `vueltaLarga`), `lineaPreparado` y `lineaFueraDelCupo` (`delDiscoEnCupo`), de prueba; `lineaPreparado`, de la 0.33, se quitó en la 0.34; desde la 0.35, R1 con lo retenido (`fueraDelCupo`, `ajustarCupo`, `repartoAdelanto`, `lineaRetenido`), que la 0.36 quitó salvo la medida (`fueraDelCupo`, `anotarRetenido`, `lineaRetenido`); desde la 0.36, para la prueba fija, `ResumenRacha`, `alCerrarRacha`, `alAcabarPreparacion`, `retirar` y `memoriaParaPrueba`; desde la 0.36.2, la imagen que mejor cabe (`mejorQueCabe`, `encogerMaximo`, en `claveMostrada`); desde la 0.37, `ponerLienzo(porCapas:)`; desde la 0.38, `ResumenRacha.lentas…` y `resumenLentas` en la línea de la racha; desde la 0.39, `lienzoPorCapas` (por capas, salvo que se pida el de antes); desde la 0.40, seleccionar (`raton`, `pulsar`, `arrastrar`, `soltarRaton`, `Arrastre`, `actualizarSeleccion`, `ponerSeleccion`, `borrarSeleccion`, `refrescarSeleccion`, `cajasSeleccion`, `recuadrosSeleccion`, `pedirLetras`, `anotarSeleccion`), R6 (`letrasRecientes`, `letrasPedidas`) y `copiar`/`quitarSeleccion` para el puente; desde la 0.41, la franja de la regla de columnas en `actualizarSeleccion` y `CajasSeleccion` (con la franja y lo que queda fuera); desde la 0.42, desplazar al llegar al borde arrastrando (`ratonEnVista`, `EnBorde`, `relojBorde`, `mirarBorde`, `vueltaBorde`, `pararBorde`, `moverFoco`) | 0.19 |
 | `app/mac/Pruebas/PruebasLectura.swift` | Cupo, disposición, encaje (0.19.1), ayudas de `MesaLectura` y, con PDFium, páginas leídas, reciclado, páginas abiertas e imagen ligera; desde la 0.22, R3: cuentas, fotos, posición al reabrir y, con PDFium, cerrar y reabrir (también con el fichero cambiado); desde la 0.33, `probarVueltas` y, en `probarLibrosEnDisco`, la carpeta vieja de las negras (fuera las dos pruebas de `Grises`); desde la 0.34, `probarSuavizado`; desde la 0.35, `probarRecorte` (`probarRetenido`, de la 0.35, se quitó en la 0.36); desde la 0.36, `probarPruebaFija`; desde la 0.36.2, `probarImagenQueCabe`; desde la 0.37, `probarLienzoCapas`; desde la 0.38, en `probarVueltas`, las de más de un fotograma, y en `probarLienzoCapas`, `sitioTrozo` y `sitioHallazgo`; desde la 0.39, en `probarLienzoCapas`, `lienzoPorCapas` | 0.19 |
 | `app/mac/Visor/LienzoCapas.swift` | El lienzo por capas (§1, 0.37): `LienzoCapas` (subclase de `LienzoLectura`: una `VistaPagina` por página de la zona, colocada con `Encaje.sitio`; `actualizar`, `zona`, `cuentaVistas`) y `VistaPagina` (la imagen como contenido de su capa; `vaciar`); desde la 0.38, los trozos (`VistaPagina.esTrozo`, `ClaveVistaTrozo`, `sitioTrozo`) y lo hallado (`VistaHallazgo`, `ClaveHallazgo`, `sitioHallazgo`); desde la 0.40, lo seleccionado (`VistaSeleccion`, `ClaveSeleccion`, `ponerSeleccion(en:)`, `seleccionCambiada`). Se elige en Ajustes › Mesa › Lienzo; desde la 0.39, el de siempre | 0.37 |
-| `app/mac/Visor/AlBorde.swift` | Desplazar al llegar al borde arrastrando (0.42, §1 y §7): la franja (`hondura`), hacia dónde (`sentido`, con el arrastre yendo hacia el borde) y la velocidad (`velocidad`: crece con el tiempo y con lo hondo); sin AppKit | 0.42 |
+| `app/mac/Visor/AlBorde.swift` | Desplazar al llegar al borde arrastrando (0.42, §1 y §7): la franja (`hondura`), hacia dónde (`sentido`, con el arrastre yendo hacia el borde) y la velocidad (`velocidad`: crece con el tiempo y con lo hondo); sin AppKit; desde la 0.43.1, `paso` (una vuelta del reloj, con los instantes en milisegundos de `Medidas.ahora()`) | 0.42 |
 | `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado; desde la 0.36.1, calentar antes de medir, fase `calentar`), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`; desde la 0.36.1, `elegirPantalla` y `pantallaDePrueba`: la más nítida; desde la 0.36.2, `encajar` y `describir`, y el cambio de pantalla a media prueba; desde la 0.38, las vueltas de más de un fotograma por fase, `MedidaFase.lentas…` y `ResultadoPrueba.lentas`). De prueba: en F5, fuera; desde la 0.42, `estadoMac` (bajo consumo y calor) y una sola corrida | 0.36 |
 | `scripts/visor/prueba_fija.py` | Compara los resultados de la prueba fija, una columna por prueba (`--ultimas N`, `--fases`); solo lee; desde la 0.42, la fila `Mac: bajo consumo, calor` | 0.36 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
@@ -1301,6 +1315,9 @@ cada vez más rápido»):
   borde (y fuera), solo si el arrastre va hacia ese borde, cada vez más deprisa mientras siga ahí y más aún si sale
   fuera; la selección sigue creciendo mientras se desplaza; se para al volver el ratón o al soltarlo. Hecho en la 0.42
   (§1; `AlBorde.swift`).
+- Probado a mano el 14/12 a las 09:38 (con la 0.43): «Va inmediatamente demasiado deprisa, que vaya más lento al
+  principio». Era un error de unidades de la 0.42 (milisegundos contados como segundos), no el diseño; arreglado en la
+  0.43.1 sin cambiar los números.
 
 **Por fijar en F3**, con casos nuevos antes de tocar el código:
 - Doble clic, triple clic y ⇧ + clic.
@@ -1415,8 +1432,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1568 desde la 0.43 [Probable: contado a mano]: 3 más en `PruebasLectura.swift` (filas alineadas y sRGB de la imagen
-  ligera; filas alineadas de los trozos), solo con PDFium. Sin PDFium, T = 1229.
+- T = 1572 desde la 0.43.1 [Probable: contado a mano]: 4 más en `PruebasSeleccion.swift` (`probarAlBorde`: `AlBorde.paso`).
+  Sin PDFium, T = 1233.
+- T = 1568 desde la 0.43 (contado a mano y confirmado al instalar): 3 más en `PruebasLectura.swift` (filas alineadas y sRGB
+  de la imagen ligera; filas alineadas de los trozos), solo con PDFium. Sin PDFium, T = 1229.
 - T = 1565 desde la 0.42 (contado a mano y confirmado al instalar): 12 más en `PruebasSeleccion.swift` (`probarAlBorde`).
   Sin PDFium, T = 1229.
 - T = 1553 desde la 0.41 (contado a mano y confirmado al instalar): 25 más en `PruebasSeleccion.swift` (la regla de
@@ -1973,6 +1992,43 @@ sobre todo al alejar el zoom):
   Animation hace para el servidor de ventanas (la memoria «fuera de malloc» de la 0.37, hasta 120 MB bajando con capas).
   [Probable] Sin copia, una sola: menos memoria. Con IOSurface, lo que se complica es la cuenta: esa memoria vuelve al
   sistema cuando la sueltan la app y el servidor de ventanas, y el cupo, R3 y R4 tendrían que contarla de otra forma.
+
+**Resultado de la 0.43** (14/12/2026; instalada a las 09:38, 1568 de 1568, el corpus 4822 de 4822 y la selección 35 de 35;
+la prueba fija, de 09:38:16 a 09:39:48, válida, en la Retina, ×2, con el Mac en bajo consumo, como en la 0.42):
+- [Seguro] No quita los atascos: 312 (0.42: 298). Al bajar, 146 vueltas lentas con 3556 ms (0.42: 146 y 3478); al subir,
+  140 con 3381 (0.42: 140 y 3379); todas en `atender`, con lo nuestro a cero. Las filas alineadas y el sRGB no eran la
+  causa (o no la única).
+- [Probable] Lo que queda, según Apple (WWDC 2014, arriba): Core Animation copia las imágenes con un proveedor de datos
+  propio o que no se pueden pasar tal cual a otro proceso, y las nuestras, desde la 0.24, son un `CGDataProvider` sobre
+  memoria nuestra de `mmap`. Lo que lo evita es dibujar en IOSurface (abajo, «IOSurface y la memoria: lo que hacen
+  otros»).
+- Páginas en blanco 9, todas al alejar, justo tras un aviso de memoria de macOS de verdad a las 09:39:29 (huella de 363 a
+  126 MB: R4 vació el cupo) [Probable: esa es la causa]. El procesador del Mac, 179 s (0.42: 97): algo más trabajaba en el
+  Mac durante la prueba [Probable], así que esta corrida es más ruidosa; aun así, las vueltas lentas no se movieron.
+- En uso máx 410 MB (0.42: 399), huella máx 639, retenido 27; cerrado, 32 / 9 MB.
+- Desplazamiento al borde, probado a mano por primera vez (09:40): «Va inmediatamente demasiado deprisa, que vaya más lento
+  al principio». Cinco líneas `lectura al borde`, con «815.6 s, 12492 puntos de la pantalla, lo más deprisa 6000» en la
+  primera: 815,6 eran ms, así que fueron unos 15 000 puntos por segundo, y «lo más deprisa» de 1200 a 6000 desde el
+  principio. [Seguro] Un error de unidades de la 0.42 (§1, 0.43.1), no los números aprobados. La regla de columnas, bien
+  en las dos selecciones largas (de la página 1 a la 21 y de la 20 a la 24).
+
+**IOSurface y la memoria: lo que hacen otros** (investigado el 14/12/2026, para proponer el paso siguiente contra los
+atascos; el usuario preguntó si gastaría más memoria):
+- WebKit (`IOSurfacePool`, desde 2014): guarda las superficies que ya no usa para volver a usarlas con el mismo tamaño
+  (`takeSurface`, `addSurface`), marca las más viejas para que el sistema pueda quitarlas si le falta memoria
+  (`markOlderSurfacesPurgeable`) y lo tira todo con un aviso de memoria; tuvo que obligar a Core Animation a soltar de
+  verdad las superficies (error 132065); y en 2026, que no se marquen así las que están en uso (error 305647).
+- GTK 4 en macOS: el `contents` de cada capa es una IOSurface en la que dibuja Cairo; al acabar, la desbloquea y la
+  tarjeta gráfica la usa; el servidor de ventanas parece quedarse con ella un rato.
+- Poner una IOSurface como `contents` de una capa no la lee ni la copia (Xenadu, «Cross-process Rendering»); Apple, en su
+  guía retirada de OpenCL: con IOSurface, si no hace falta copia, no se pierde tiempo copiando.
+- Propuesta para la 0.43.2 (pendiente del visto bueno): el motor dibuja cada página nítida y cada trozo directamente en una
+  IOSurface (BGRA, sRGB, filas alineadas) y el lienzo por capas se la da a su capa como `contents`. La memoria: una
+  reserva pequeña de superficies que se vuelven a usar, como WebKit, contadas en el cupo por lo que ocupan de verdad
+  (`IOSurfaceGetAllocSize`); R3 y R4 las sueltan como hoy, y con un aviso de memoria se vacía también la reserva. El lienzo
+  de antes (de reserva hasta F5) sigue con imágenes, como ahora. La prueba fija suma la memoria de las superficies.
+  [Probable] Cada página a la vista, una vez en memoria en vez de dos. El riesgo: que Core Animation o el servidor de
+  ventanas se queden las superficies un rato tras soltarlas (le pasó a WebKit): se mide.
 
 **Resultado de la 0.42** (14/12/2026; instalada a las 09:22, 1565 de 1565; la prueba fija, una sola corrida, con el lienzo
 por capas, de 09:24:14 a 09:25:46, válida, en la Retina, ×2):
@@ -3025,6 +3081,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 14/12/2026 | 0.43.1 | El desplazamiento al borde empieza despacio de verdad (pedido a las 09:38): `AlBorde.paso` (instantes en ms de `Medidas.ahora()`, pasados a segundos; `pasoMaximo`), `MesaLectura.vueltaBorde` con él y `pararBorde` en segundos; los números, sin cambiar. Pruebas: T = 1572 [Probable] | Nube: la cuenta en Python; sintaxis (tree-sitter); instalador simulado |
+| 14/12/2026 | 0.43 (probada) | Mac, 09:38: 1568 de 1568; la prueba fija, con bajo consumo: 312 atascos, las mismas vueltas lentas que la 0.42 (no quita los atascos); 9 páginas en blanco tras un aviso de memoria de macOS. Investigado: IOSurface y la memoria (§9) | — |
 | 14/12/2026 | 0.43 | Las páginas sin copia al enseñarlas (aprobado a las 09:30): filas alineadas (`MotorPDFium.filaAlineada`, `IOSurfaceAlignProperty`) y sRGB (`MotorPDFium.espacioColor`) en las imágenes de página y de los trozos, y sRGB en la foto de R3; `mismosPixeles` fila a fila. Pruebas: T = 1568 [Probable] | Nube: sintaxis (tree-sitter); instalador simulado |
 | 14/12/2026 | 0.42 (probada en parte) | Mac, 09:22: 1565 de 1565; prueba fija con bajo consumo (por primera vez apuntado): 298 atascos (§9, «Resultado de la 0.42»). El desplazamiento al borde, sin probar a mano todavía | — |
 | 12/12/2026 | 0.42 | Desplazar al llegar al borde arrastrando (aprobado a las 11:02): `AlBorde.swift` (franja de 20 puntos, solo yendo hacia el borde, velocidad que crece con el tiempo y con lo hondo), `MesaLectura` (`ratonEnVista`, `EnBorde`, `mirarBorde`, `vueltaBorde`, `pararBorde`, `moverFoco`; la línea `lectura al borde`), `VistaLectura.desplazarPor`. La prueba fija, una sola corrida (lienzo por capas) y con el bajo consumo y el calor del Mac (`estadoMac`); `prueba_fija.py`, su fila; el instalador, «unos 2 minutos». Pruebas: T = 1565 [Probable] | Nube: la cuenta simulada en Python; sintaxis (tree-sitter); instalador simulado; página de la Mesa |

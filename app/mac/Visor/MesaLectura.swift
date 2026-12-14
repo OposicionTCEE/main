@@ -11,7 +11,8 @@
 // desplazarse, solo los de las páginas nuevas. Desde la 0.41, la regla de columnas: dentro de una página, con partes lado a
 // lado, solo las columnas por las que pasa el arrastre (`SeleccionTexto.franja`). Aún no se copia (0.43): mesaCopiar, con
 // algo seleccionado, lo dice. Desde la 0.42, al llegar al borde arrastrando, lo que se ve se desplaza, cada vez más deprisa
-// (AlBorde.swift: la cuenta; aquí, el reloj `relojBorde`, que mueve lo que se ve y con ello el foco).
+// (AlBorde.swift: la cuenta; aquí, el reloj `relojBorde`, que mueve lo que se ve y con ello el foco); desde la 0.43.1, con
+// los milisegundos de `Medidas.ahora()` bien contados (`AlBorde.paso`): en la 0.42 empezaba ya a lo más deprisa.
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
@@ -332,7 +333,7 @@ final class MesaLectura: NSObject {
     /// 0.42: el desplazamiento al llegar al borde en marcha: hacia dónde va en cada eje (+1 abajo o a la derecha, −1 arriba
     /// o a la izquierda, 0 nada) y desde cuándo, la última vuelta del reloj, lo que quedó por mover por el encaje al píxel
     /// (en puntos del lienzo) y, para el registro, cuándo empezó, lo desplazado (puntos de la pantalla), la velocidad más
-    /// alta, hacia dónde fue y la página de arriba al empezar
+    /// alta, hacia dónde fue y la página de arriba al empezar. Los instantes, en milisegundos de `Medidas.ahora()` (0.43.1)
     fileprivate struct EnBorde {
         var sentidoX = 0
         var sentidoY = 0
@@ -1024,8 +1025,8 @@ final class MesaLectura: NSObject {
             pararBorde()
             return
         }
-        let ahora = Medidas.ahora()
-        let dt = CGFloat(min(0.05, max(0, ahora - e.ultimo)))
+        let ahora = Medidas.ahora()        // ms (0.43.1: en la 0.42 se contaban como segundos)
+        let ultimo = e.ultimo
         e.ultimo = ahora
         let zona = vista.zonaVisible
         let z = vista.zoom
@@ -1033,15 +1034,15 @@ final class MesaLectura: NSObject {
         var mover = e.resto
         var v: CGFloat = 0
         if e.sentidoX != 0, let h = AlBorde.hondura(pos: pos.x, largo: zona.width * z, alFinal: e.sentidoX > 0) {
-            let vx = AlBorde.velocidad(t: ahora - e.desdeX, hondura: h)
-            mover.x += CGFloat(e.sentidoX) * vx * dt / z
-            v = max(v, vx)
+            let p = AlBorde.paso(desdeMs: e.desdeX, ultimoMs: ultimo, ahoraMs: ahora, hondura: h)
+            mover.x += CGFloat(e.sentidoX) * p.puntos / z
+            v = max(v, p.velocidad)
             e.hacia.insert(e.sentidoX > 0 ? "a la derecha" : "a la izquierda")
         }
         if e.sentidoY != 0, let h = AlBorde.hondura(pos: pos.y, largo: zona.height * z, alFinal: e.sentidoY > 0) {
-            let vy = AlBorde.velocidad(t: ahora - e.desdeY, hondura: h)
-            mover.y += CGFloat(e.sentidoY) * vy * dt / z
-            v = max(v, vy)
+            let p = AlBorde.paso(desdeMs: e.desdeY, ultimoMs: ultimo, ahoraMs: ahora, hondura: h)
+            mover.y += CGFloat(e.sentidoY) * p.puntos / z
+            v = max(v, p.velocidad)
             e.hacia.insert(e.sentidoY > 0 ? "hacia abajo" : "hacia arriba")
         }
         vista.desplazarPor(dx: mover.x, dy: mover.y)
@@ -1067,7 +1068,7 @@ final class MesaLectura: NSObject {
         guard e.puntos > 0, let t = pestanaActual() else { return }
         let hasta = t.disposicion.actual(en: vista.zonaVisible)
         var linea = "lectura al borde doc=\(t.n): " + e.hacia.sorted().joined(separator: " y ")
-        linea += "; " + String(format: "%.1f s", Medidas.ahora() - e.t0)
+        linea += "; " + String(format: "%.1f s", (Medidas.ahora() - e.t0) / 1000)       // 0.43.1: eran ms
         linea += ", \(Int(e.puntos.rounded())) puntos de la pantalla, lo más deprisa \(Int(e.vMax.rounded())) por segundo"
         linea += "; páginas \(e.paginaDesde)→\(hasta)"
         anotar(linea)

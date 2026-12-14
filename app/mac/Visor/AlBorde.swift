@@ -11,6 +11,9 @@
 //     `velocidadInicial` por (1 + (t/`crecimiento`)²), hasta `velocidadMaxima`. Y con lo hondo que esté el ratón: a medias en
 //     el borde de dentro de la franja, entera en el borde de lo que se ve y, fuera, una vez más por cada `fueraPorVez`
 //     puntos, hasta `vecesMaximo`; nunca más de `tope`. Los números, de prueba: se afinan con lo que diga el usuario.
+//   - 0.43.1: cada vuelta del reloj, con `paso`, que recibe los instantes en milisegundos, los de `Medidas.ahora()`, el reloj
+//     de la app. En la 0.42, MesaLectura los pasaba como si fueran segundos: empezaba ya a lo más deprisa y cada vuelta
+//     contaba 50 ms en vez de unos 17 (el usuario, el 14/12 a las 09:38: «Va inmediatamente demasiado deprisa»).
 
 import CoreGraphics
 
@@ -30,6 +33,8 @@ enum AlBorde {
     static let vecesMaximo: CGFloat = 4
     /// Lo más que se desplaza, con todo
     static let tope: CGFloat = 6000
+    /// Lo más que cuenta una vuelta del reloj, en segundos: tras un parón del hilo principal no salta de golpe
+    static let pasoMaximo: Double = 0.05
 
     /// Lo hondo que está el ratón junto al borde del final (abajo o a la derecha: `alFinal`) o del principio de un eje: nil si
     /// no está en la franja ni fuera; en la franja, de casi 0 (su borde de dentro) a 1 (el borde de lo que se ve); fuera, 1
@@ -62,5 +67,15 @@ enum AlBorde {
         let x = max(0, t) / crecimiento
         let v = min(velocidadMaxima, velocidadInicial * CGFloat(1 + x * x))
         return min(tope, v * min(vecesMaximo, max(0.5, h)))
+    }
+
+    /// 0.43.1: una vuelta del reloj en un eje. Los instantes, en MILISEGUNDOS, los de `Medidas.ahora()`: `desdeMs`, cuándo
+    /// empezó a desplazar en ese sentido; `ultimoMs`, la vuelta anterior; `ahoraMs`, esta. Da la velocidad (puntos de la
+    /// pantalla por segundo) y lo que hay que desplazar en esta vuelta (puntos de la pantalla), con `pasoMaximo` como mucho
+    static func paso(desdeMs: Double, ultimoMs: Double, ahoraMs: Double,
+                     hondura h: CGFloat) -> (velocidad: CGFloat, puntos: CGFloat) {
+        let v = velocidad(t: (ahoraMs - desdeMs) / 1000, hondura: h)
+        let dt = min(pasoMaximo, max(0, (ahoraMs - ultimoMs) / 1000))
+        return (velocidad: v, puntos: v * CGFloat(dt))
     }
 }
