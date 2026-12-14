@@ -1351,7 +1351,36 @@ cada vez más rápido»):
 - Empezar en una nota al pie: el orden de PDFium pone las notas detrás de las dos columnas (`dos-columnas-jie`).
 - Números de página y cabeceras dentro de una selección entre páginas: hoy entran.
 - Saltos de renglón al copiar.
-- Copiar: el guion de una palabra partida se quita, como en Chrome (sin confirmar).
+- Copiar: el guion de una palabra partida se quita, como en Chrome (sin confirmar). Propuesta del 14/12 abajo, «Copiar
+  (0.44): lo que hacen otros y lo medido».
+
+**Copiar (0.44): lo que hacen otros y lo medido** (investigado el 14/12/2026, 22:15–22:40; lo decidido el 11/12, decisión
+3 de F3: los renglones de un párrafo, juntos; la palabra partida, unida sin guion; las tablas, tal cual):
+- Otros: Vista Previa, Acrobat y Okular dejan un salto en cada renglón (foros de Zotero). Zotero los junta adrede («That's
+  by design»), quita el guion de fin de renglón al copiar y al resaltar, y le reprochan que el código salga en una sola
+  línea. Chrome (Lei Zhang, 2014, «to match Adobe Reader», `FormatStringWithHyphens`): quita el guion que PDFium marca
+  (U+FFFE) y pasa el salto de renglón detrás de la palabra unida. PDF Expert quita los guiones blandos (U+00AD); pdf.js
+  normaliza al copiar ligaduras y símbolos especiales (PR 17099). pdfminer.six: dos renglones son del mismo párrafo si
+  están cerca, medido en altos de renglón (`line_margin`, 0,5 por defecto).
+- Medido en el corpus con el PDFium de la app (nube; `/tmp/medir_copiar`, fuera del repositorio): hueco entre renglones
+  seguidos de prosa, en altos: dentro de un párrafo, de −0,4 a 0,5 (KOF 0,3; BdE 0,5; JIE 0,3; tema 0,5; De Grauwe −0,2
+  a 0,0); entre párrafos, de 1,0 a 3,1 en KOF, BdE, JIE y el tema. El libro (De Grauwe) no deja hueco: sangría de 0,6 a
+  1,1 altos y el último renglón corto y con punto (22 de los 41 cortes con sangría). Sangría sola no basta: en el tema y
+  en JIE sale también en listas y continuaciones (14 y 29 veces).
+- Palabras partidas con guion de PDFium: 696 en De Grauwe, 73 en KOF, 195 en JIE y 32 en el tema; ninguna sale en otra
+  parte del documento con guion de verdad (todas, menos 3 de JIE, salen unidas); una por documento sigue con mayúscula
+  («Herfindahl-|Hirschmann», KOF p. 9).
+- Prototipo de la regla (`copiar.py`, en la nube) en KOF pp. 8–9, De Grauwe p. 24, tema pp. 5–6, JIE p. 3 y BdE p. 5:
+  162 juntas; saltos dejados por corto 51, hueco 20, tamaño 59, partes separadas 111 (fórmulas y tablas), otro sitio 8,
+  arriba 2, lista 1; 19 guiones quitados y 1 dejado. Los párrafos de KOF, BdE y De Grauwe salen enteros y los títulos
+  aparte; un título de dos renglones sale partido (KOF p. 8) y algún renglón con fórmula parte su párrafo (JIE p. 3).
+- Propuesta para la 0.44 (pendiente del visto bueno): ⌘C y el botón de copiar copian el texto llano. Se junta cada
+  renglón con el siguiente con un espacio, salvo si: hay más de 0,8 altos de hueco; al renglón le faltan más de 2 altos
+  hasta el borde de su columna (el 90 % de los bordes de los renglones de una parte que se solapan con él); cambia el alto
+  más de un 20 %; el siguiente empieza con viñeta o número de lista; alguno de los dos tiene partes separadas (tablas y
+  fórmulas, tal cual); van girados; o cambia la página (hasta la 0.45). El guion de PDFium se quita y se une la palabra,
+  salvo si sigue mayúscula o cifra. Ligaduras a letras, fuera los guiones blandos, blancos juntos y fuera las letras sin
+  texto. En el registro, solo cuentas, nunca el texto.
 
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
