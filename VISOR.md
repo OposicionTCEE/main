@@ -17,7 +17,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   tras la 0.42, una versión para quitar los atascos del lienzo por capas (§9, «Resultado de la 0.41»), así que copiar pasa
   a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47.
 - **0.43.2, las páginas nítidas en IOSurface** (14/12/2026; aprobada a las 10:01, «Vamos con el siguiente», tras la
-  investigación de §9, «IOSurface y la memoria: lo que hacen otros»; sin instalar aún):
+  investigación de §9, «IOSurface y la memoria: lo que hacen otros»; instalada a las 10:17, 1579 de 1579; quita los
+  atascos: de 285 a 0, §9, «Resultado de la 0.43.2»; sin la reserva, conforme el usuario a las 10:21, «Bien»):
   - Con el lienzo por capas, el motor dibuja las buenas y los trozos directamente en una IOSurface (`MapaMotor`,
     `SuperficiePagina`: BGRA, filas alineadas, marcada sRGB con `IOSurfaceColorSpace`, como WebKit), bloqueada mientras
     PDFium escribe. La imagen (CGImage) se hace sobre esa misma memoria, sin copia (`MotorPDFium.imagen(superficie:)`), y
@@ -1453,8 +1454,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1579 desde la 0.43.2 [Probable: contado a mano]: 5 más en `PruebasLectura.swift` sin PDFium (`probarSuperficies`) y 2
-  con él (la página y un trozo en IOSurface). Sin PDFium, T = 1238.
+- T = 1579 desde la 0.43.2 (contado a mano y confirmado al instalar): 5 más en `PruebasLectura.swift` sin PDFium
+  (`probarSuperficies`) y 2 con él (la página y un trozo en IOSurface). Sin PDFium, T = 1238.
 - T = 1572 desde la 0.43.1 (contado a mano y confirmado al instalar): 4 más en `PruebasSeleccion.swift` (`probarAlBorde`:
   `AlBorde.paso`). Sin PDFium, T = 1233.
 - T = 1568 desde la 0.43 (contado a mano y confirmado al instalar): 3 más en `PruebasLectura.swift` (filas alineadas y sRGB
@@ -2015,6 +2016,37 @@ sobre todo al alejar el zoom):
   Animation hace para el servidor de ventanas (la memoria «fuera de malloc» de la 0.37, hasta 120 MB bajando con capas).
   [Probable] Sin copia, una sola: menos memoria. Con IOSurface, lo que se complica es la cuenta: esa memoria vuelve al
   sistema cuando la sueltan la app y el servidor de ventanas, y el cupo, R3 y R4 tendrían que contarla de otra forma.
+
+**Resultado de la 0.43.2** (14/12/2026; instalada a las 10:17, 1579 de 1579, el corpus 4822 de 4822 y la selección 35 de 35;
+la prueba fija, de 10:17:26 a 10:18:58, válida, en la Retina, ×2, con el Mac en bajo consumo, como las tres anteriores):
+
+| | 0.42 | 0.43 | 0.43.1 | 0.43.2 |
+| --- | --- | --- | --- | --- |
+| Atascos | 298 | 312 | 285 | 0 |
+| Vueltas de más de un fotograma | 318 | 319 | 318 | 0 |
+| Procesador de la app | 31,2 s | 31,4 s | 31,2 s | 23,6 s |
+| Procesador del Mac | 97,0 s | 179,2 s | 84,5 s | 125,0 s |
+| En uso máx | 399 MB | 410 MB | 410 MB | 410 MB |
+| Huella máx | 643 MB | 639 MB | 658 MB | 424 MB |
+| Retenido máx | 45 MB | 27 MB | 15 MB | 15 MB |
+| Quieto: huella / en uso | 298 / 230 MB | 201 / 136 MB | 295 / 227 MB | 201 / 226 MB |
+| Cerrado: huella / en uso | 33 / 10 MB | 32 / 9 MB | 32 / 9 MB | 32 / 9 MB |
+| Páginas en blanco | 0 | 9 | 0 | 0 |
+
+- [Seguro] Ni un atasco ni una vuelta de más de un fotograma en ninguna fase (bajar, subir, acercar, alejar, volver); al
+  acercar, las 5–6 vueltas largas de hasta 74 ms de antes, también fuera. El procesador de la app, un 24 % menos: ya no
+  pierde tiempo en que Core Animation prepare las páginas. El usuario (10:21): «Todos los colores se ven bien y parece que
+  hay muchos menos atascos»; las páginas, derechas.
+- [Seguro] En uso, igual (410 MB máx): cada página ocupa lo mismo, ahora en una IOSurface. [Probable] La huella
+  (`phys_footprint`, la del Monitor de Actividad) no cuenta entera la memoria de las IOSurface: quieto, la huella (201 MB)
+  queda por debajo de lo que el visor tiene en uso (226), y a las 10:17:56, con 244 MB en IOSurface y 72 de malloc en uso,
+  la huella era 284. Así que la bajada de la huella máx (658 → 424 MB) es en parte cuenta y no ahorro; el ahorro de
+  verdad (las copias de Core Animation) no se puede medir desde la app. Desde la 0.43.2, la memoria del visor se compara
+  con `en uso`, que sí cuenta las superficies (ImagenesVivas).
+- El procesador del Mac sube y baja con otros programas: quieto, con la app parada, gastó 20,7 s (0.43.1: 0,9) [Probable:
+  ruido de fuera].
+- En su lectura a mano (10:21), una sola vuelta larga, de 64 ms, al alejar con pellizco hasta zoom 0,32, toda en `atender`
+  con lo nuestro a cero: el caso conocido del pellizco (§9, 0.33–0.35: antes, de 0,18 a 0,47 s).
 
 **Resultado de la 0.43** (14/12/2026; instalada a las 09:38, 1568 de 1568, el corpus 4822 de 4822 y la selección 35 de 35;
 la prueba fija, de 09:38:16 a 09:39:48, válida, en la Retina, ×2, con el Mac en bajo consumo, como en la 0.42):
@@ -3106,6 +3138,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 14/12/2026 | 0.43.2 (probada) | Mac, 10:17: 1579 de 1579; la prueba fija, con bajo consumo: 0 atascos (0.43.1: 285), 0 vueltas de más de un fotograma, procesador de la app −24 %, en uso igual, huella máx 424 MB (no cuenta entera la memoria de las IOSurface: §9). Usuario (10:21): colores bien, «muchos menos atascos»; sin la reserva, «Bien» | — |
 | 14/12/2026 | 0.43.2 | Las páginas nítidas en IOSurface (aprobado a las 10:01): `SuperficiePagina`, `DuenoSuperficie`, `Superficies`, `MapaMotor` y `MotorPDFium.imagen(superficie:)` en `Motor.swift`; `imagen(pagina:escala:enSuperficie:)` y la de los trozos; `VistaPagina.contenido`; `MesaLectura.encolar` (con el lienzo por capas, las buenas y los trozos); `FotoPestana.reducir` con la superficie bloqueada; `en IOSurface` en `memoria desglose`. Sin la reserva de superficies (§1). Pruebas: T = 1579 [Probable] | Nube: sintaxis (tree-sitter); instalador simulado |
 | 14/12/2026 | 0.43.1 (probada) | Mac, 09:50: 1572 de 1572; a mano (10:01): «ahora sí va bien» (3,8 s, 7108 puntos, de la página 1 a la 9); la prueba fija, 285 atascos, con bajo consumo | — |
 | 14/12/2026 | 0.43.1 | El desplazamiento al borde empieza despacio de verdad (pedido a las 09:38): `AlBorde.paso` (instantes en ms de `Medidas.ahora()`, pasados a segundos; `pasoMaximo`), `MesaLectura.vueltaBorde` con él y `pararBorde` en segundos; los números, sin cambiar. Pruebas: T = 1572 [Probable] | Nube: la cuenta en Python; sintaxis (tree-sitter); instalador simulado |

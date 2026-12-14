@@ -1716,4 +1716,5 @@ después.
   enseña sin copiar (IOSurface); a la vista, nada debería cambiar. Cómo probarla: instalar con el Mac como en las pruebas
   anteriores (en bajo consumo), dejar que acabe la prueba fija y leer un rato bajando, subiendo y alejando el zoom. Mirar
   que las páginas salen derechas y con sus colores de siempre (una página con color, si hay), y decir a Claude «hecho» y
-  si se notan los atascos.
+  si se notan los atascos. Instalada el 14/12/2026 a las 10:17 (1579 de 1579): en la prueba fija, de 285 atascos a 0 y
+  un 24 % menos de procesador de la app; los colores, bien (el usuario, 10:21).
