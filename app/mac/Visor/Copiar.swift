@@ -7,7 +7,8 @@
 //     Seleccion.trozos), va girado, cambia el alto más de `tamano`, hay más de `huecoParrafo` altos de hueco entre ellos,
 //     el siguiente no está debajo en su columna ni arriba en la siguiente, al renglón le faltan más de `corto` altos hasta el
 //     borde de su columna (final de párrafo, título, elemento de lista) o el siguiente empieza con viñeta o número de lista
-//     (`empiezaLista`). Entre páginas, siempre salto (hasta la 0.45, que quita cabeceras y pies).
+//     (`empiezaLista`). Desde la 0.45, el último renglón de una página y el primero de la siguiente se juntan igual, sin lo
+//     que compara sitios de dos páginas (`saltoEntrePaginas`); las cabeceras y los pies ya no están (Repetidos.swift).
 //   - La palabra partida a final de renglón (el guion que marca PDFium, `LetraPDF.guion`) se une sin guion; si detrás va una
 //     mayúscula o una cifra, el guion se queda («Herfindahl-Hirschmann»).
 //   - Limpieza: las ligaduras pasan a letras, fuera los guiones blandos (U+00AD) y las letras sin texto (código 0), y los
@@ -34,6 +35,8 @@ struct RenglonCopia {
 
 /// Lo que se hizo al copiar, para el registro: nunca el texto
 struct CuentasCopia: Equatable {
+    /// 0.45: los tramos de cabeceras, pies, números de página y artefactos que se quitaron (lo pone quien copia)
+    var quitados = 0
     var paginas = 0
     var renglones = 0
     var juntados = 0
@@ -162,6 +165,18 @@ enum Copiar {
         return nil
     }
 
+    /// 0.45: por qué no se junta el último renglón de una página, `a`, con el primero de la siguiente, `b`: como `salto`,
+    /// sin lo que compara sitios de dos páginas (hueco, arriba, otro sitio); nil: se juntan
+    static func saltoEntrePaginas(_ a: RenglonCopia, _ b: RenglonCopia) -> String? {
+        if a.trozos.count > 1 || b.trozos.count > 1 { return "tabla" }
+        if a.vertical || b.vertical { return "girado" }
+        var alto = max(a.alto, b.alto)
+        if alto <= 0 { alto = 1 }
+        if abs(a.alto - b.alto) / alto > tamano { return "tamaño" }
+        if (a.borde - a.caja.maxX) / alto > corto { return "corto" }
+        return nil
+    }
+
     /// Si un renglón empieza con viñeta y espacio, o con 1 o 2 cifras, una letra o de 1 a 5 números romanos en minúscula,
     /// entre paréntesis o no, seguidos de punto o paréntesis y espacio
     static func empiezaLista(_ texto: String) -> Bool {
@@ -188,12 +203,14 @@ enum Copiar {
     }
 
     /// Lo copiado de varias páginas, en orden: de cada una, sus letras, sus trozos y las letras que están dentro
-    /// (Seleccion.seleccionadas). Entre páginas, un salto de renglón.
+    /// (Seleccion.seleccionadas, sin las cabeceras y los pies que quita Repetidos). Entre páginas, desde la 0.45, la regla
+    /// de `saltoEntrePaginas`.
     static func texto(paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)]) -> (texto: String, cuentas: CuentasCopia) {
         var cuentas = CuentasCopia()
         var salida: [String] = []
         var pendiente = false
         var hay = false
+        var ultimo: RenglonCopia? = nil
         for p in paginas {
             var anterior: RenglonCopia? = nil
             var enPagina = false
@@ -206,8 +223,10 @@ enum Copiar {
                     let motivo: String?
                     if let a = anterior {
                         motivo = salto(a, r) ?? (empiezaLista(t) ? "lista" : nil)
+                    } else if let u = ultimo {
+                        motivo = saltoEntrePaginas(u, r) ?? (empiezaLista(t) ? "lista" : nil)
                     } else {
-                        motivo = "página"
+                        motivo = nil
                     }
                     if let m = motivo {
                         cuentas.saltos[m, default: 0] += 1
@@ -230,6 +249,7 @@ enum Copiar {
                 pendiente = guion
                 hay = true
                 anterior = r
+                ultimo = r
             }
             if enPagina { cuentas.paginas += 1 }
         }
@@ -240,6 +260,7 @@ enum Copiar {
     /// Lo que dice el registro de una copia: solo cuentas, nunca el texto
     static func linea(_ c: CuentasCopia, caracteres: Int) -> String {
         var l = "\(caracteres) caracteres de \(c.paginas) págs., \(c.renglones) renglones, \(c.juntados) juntados"
+        if c.quitados > 0 { l += "; cabeceras y pies quitados \(c.quitados)" }
         if !c.saltos.isEmpty {
             l += "; saltos " + c.saltos.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
         }

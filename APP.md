@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.44, 8-14/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.45, 8-14/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1723,4 +1723,12 @@ después.
   títulos, las listas, las tablas y las fórmulas, cada renglón en el suyo; entre páginas, un salto. El registro solo apunta
   cuántas letras y renglones, nunca el texto. Cómo probarla: instalar, seleccionar un párrafo de un libro o artículo (mejor
   con una palabra partida), ⌘C y pegarlo en Notas o en un correo; probar también un trozo de tabla y una lista. Decir a
-  Claude «hecho» y qué no sale como se esperaba.
+  Claude «hecho» y qué no sale como se esperaba. Instalada el 14/12/2026 a las 22:51 (1592 de 1592): «funciona muy bien»
+  (el usuario, 22:56).
+  **0.45 (14/12/2026, de prueba)**: al seleccionar o copiar de una página a otra, fuera las cabeceras, los pies y los
+  números de página (lo que se repite arriba o abajo en las páginas de al lado, con los números aparte, y lo que el PDF
+  marca como adorno), salvo donde empieza o acaba lo seleccionado; tampoco se pintan. El párrafo que sigue en la página
+  siguiente sale junto. Los rótulos de figuras y tablas (Gráfico 3, Cuadro 2…) se quedan. Las notas al pie siguen saliendo
+  en medio hasta la 0.45.1. Cómo probarla: instalar, seleccionar arrastrando desde media página hasta la siguiente en un
+  artículo con cabecera o pie (KOF, el documento del Banco de España) y en un tema; mirar que la cabecera, el pie y el
+  número no salen pintados, ⌘C y pegarlo. Decir a Claude «hecho» y qué no sale como se esperaba.

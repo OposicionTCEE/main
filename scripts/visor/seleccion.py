@@ -51,7 +51,7 @@ import seleccion_regla  # noqa: E402
 # Desde la 0.40, pintada partida en los huecos grandes (seleccion_regla.cajas); desde la 0.41, con la regla de columnas
 # (seleccion_regla.franja y seleccion_pagina; VISOR.md §7): si en una página hay partes lado a lado, solo las de la franja
 # que va del trozo donde empieza lo seleccionado al trozo donde acaba.
-REGLA = '0.41: v0 con la regla de columnas (franja), pintada partida en los huecos'
+REGLA = '0.45: v0 con la regla de columnas (franja), pintada partida en los huecos, sin cabeceras ni pies entre páginas'
 TOLERANCIAS = seleccion_regla.TOLERANCIAS
 
 
@@ -90,6 +90,45 @@ class Pagina:
                     inicio = None
             elif inicio is None:
                 inicio = i
+        return res
+
+    def caja_giro(self):
+        """0.45: la caja efectiva de la página (FPDF_GetPageBoundingBox, como GeometriaPagina.caja), (x, y, ancho, alto) en
+        el espacio PDF, y su giro (0, 90, 180 o 270)"""
+        r = pdfium_c.FS_RECTF()
+        caja = (0.0, 0.0, 0.0, 0.0)
+        if pdfium_c.FPDF_GetPageBoundingBox(self.p.raw, ctypes.byref(r)):
+            caja = _entre(r.left, r.bottom, r.right, r.top)
+        vueltas = pdfium_c.FPDFPage_GetRotation(self.p.raw)      # 0…3, o −1 si falla
+        return caja, 0 if vueltas < 0 else vueltas * 90
+
+    def artefactos(self):
+        """0.45: las letras cuyo objeto de texto lleva la marca «Artifact» (PDF etiquetados: cabeceras, pies, adornos), como
+        DocumentoPDFium.artefactos"""
+        if getattr(self, '_artefactos', None) is not None:
+            return self._artefactos
+        res, vistos = set(), {}
+        for i in range(self.n):
+            o = pdfium_c.FPDFText_GetTextObject(self.tp.raw, i)
+            if not o:
+                continue
+            clave = ctypes.cast(o, ctypes.c_void_p).value
+            if clave not in vistos:
+                es = False
+                for m in range(pdfium_c.FPDFPageObj_CountMarks(o)):
+                    mk = pdfium_c.FPDFPageObj_GetMark(o, m)
+                    largo = ctypes.c_ulong(0)
+                    if not pdfium_c.FPDFPageObjMark_GetName(mk, None, 0, ctypes.byref(largo)) or largo.value < 2:
+                        continue
+                    buf = (ctypes.c_ushort * (largo.value // 2 + 1))()
+                    if pdfium_c.FPDFPageObjMark_GetName(mk, buf, largo, ctypes.byref(largo)) and \
+                            ''.join(chr(x) for x in buf if x) == 'Artifact':
+                        es = True
+                        break
+                vistos[clave] = es
+            if vistos[clave]:
+                res.add(i)
+        self._artefactos = res
         return res
 
     def trozos(self):
@@ -186,12 +225,24 @@ def seleccionar(doc, k0, p0, k1, p1):
     franja = None
     if a[0] == b[0]:
         franja = seleccion_regla.franja_de(doc.pagina(a[0]).trozos(), a[1], b[1])
+    # 0.45: al pasar de una página a otra, fuera las cabeceras, los pies y los números de página (seleccion_regla.quitar)
+    paginas, memo = len(doc.pdf), {}
+
+    def datos(p):
+        pg = doc.pagina(p)
+        caja, giro = pg.caja_giro()
+        return pg.letras_regla, pg.trozos(), caja, giro
+
     partes, pintado, para_copiar = [], {}, []
     for k, lo, n in tramos:
         pag = doc.pagina(k)
-        dentro, fuera = seleccion_regla.seleccion_pagina(pag.letras_regla, pag.trozos(), lo, lo + n - 1, franja)
+        q = set()
+        if a[0] != b[0]:
+            rangos = seleccion_regla.de_la_pagina(k, paginas, datos, lambda p: doc.pagina(p).artefactos(), memo)
+            q = seleccion_regla.quitar(rangos, k, a, b)
+        dentro, fuera = seleccion_regla.seleccion_pagina(pag.letras_regla, pag.trozos(), lo, lo + n - 1, franja, q)
         pintado[k] = [caja for (_, _, _, caja) in dentro]
-        elegidas = seleccion_regla.seleccionadas(lo, lo + n - 1, fuera)
+        elegidas = [i for i in seleccion_regla.seleccionadas(lo, lo + n - 1, fuera) if i not in q]
         partes.append(''.join(pag.letra_texto(i) for i in elegidas))
         para_copiar.append((pag.letras_regla, pag.trozos(), set(elegidas).__contains__))
     # 0.44: lo que se copia (seleccion_regla.copiar, la regla de Copiar.swift)

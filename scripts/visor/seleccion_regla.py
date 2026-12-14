@@ -28,6 +28,11 @@ Las letras son diccionarios como los de casos_motor.leer_pagina (los mismos camp
   párrafo con un espacio y une sin guion la palabra partida a final de renglón (el guion de PDFium; se queda si detrás va
   una mayúscula o una cifra), salvo los saltos de `salto` (tablas y fórmulas, girados, cambio de alto, hueco, otro sitio,
   renglón corto) y las listas (`empieza_lista`); entre páginas, salto. Lo mismo que Copiar.swift, función a función.
+- Cabeceras, pies y números de página (0.45; decisión 5 de F3, la C, y las reglas aprobadas el 14/12/2026 a las 23:06): al
+  pasar de una página a otra, fuera los renglones de las franjas de arriba y abajo (`FRANJA`) que se repiten en una página
+  a 1 o 2 de distancia, con las cifras como # y a la misma altura (`franjas`, `repetidos`), salvo los rótulos de figuras y
+  tablas (`es_rotulo`), y las letras que el PDF marca como artefacto; se quedan los renglones donde empieza o acaba la
+  selección (`quitar`); y el párrafo que sigue en la página siguiente, junto (`salto_entre_paginas`).
 - Regla de columnas (0.41; decisión 6 de F3, acordada el 11/12/2026 a las 15:41): la franja es lo que va, a lo ancho del
   renglón, del trozo entero donde empieza lo seleccionado al trozo entero donde acaba (`franja`), solo dentro de una página
   (pasar a otra es cruzar el hueco grande que hay entre las dos: el orden del texto). En una página donde algún renglón
@@ -253,11 +258,14 @@ def _toca(t, f):
     return a1 >= f[0] and a0 <= f[1]
 
 
-def seleccion_pagina(letras, trozos, lo, hi, franja_=None):
+def seleccion_pagina(letras, trozos, lo, hi, franja_=None, quitar=frozenset()):
     """Lo seleccionado de una página: ([(trozo, a, b, caja)], fuera). Los trozos que tocan el tramo [lo, hi], recortados
     (a y b: sus letras primera y última dentro del tramo; caja: lo que se pinta). Con una franja y alguna parte lado a lado
-    en la página (un renglón con trozos dentro y fuera de ella), solo los que la tocan; `fuera`, los que se quitan."""
+    en la página (un renglón con trozos dentro y fuera de ella), solo los que la tocan; `fuera`, los que se quitan. Desde la
+    0.45, sin los trozos cuyas letras están todas en `quitar` (cabeceras y pies al pasar de una página a otra)."""
     dentro = [t for t in trozos if t['ultima'] >= lo and t['primera'] <= hi]
+    if quitar:
+        dentro = [t for t in dentro if not all(i in quitar for i in range(t['primera'], t['ultima'] + 1))]
     fuera = []
     if franja_ is not None:
         por_renglon = {}
@@ -422,11 +430,29 @@ def mayuscula_o_cifra(t):
     return bool(t) and unicodedata.category(t[0]) in ('Lu', 'Nd')
 
 
+def salto_entre_paginas(a, b):
+    """0.45: por qué no se junta el último renglón de una página, a, con el primero de la siguiente, b (Copiar.saltoEntrePaginas):
+    como `salto`, sin lo que compara sitios de dos páginas (hueco, arriba, otro sitio); None: se juntan."""
+    if len(a['trozos']) > 1 or len(b['trozos']) > 1:
+        return 'tabla'
+    if a['vertical'] or b['vertical']:
+        return 'girado'
+    alto = max(a['alto'], b['alto'])
+    if alto <= 0:
+        alto = 1.0
+    if abs(a['alto'] - b['alto']) / alto > TAMANO:
+        return 'tamaño'
+    if (a['borde'] - (a['caja'][0] + a['caja'][2])) / alto > CORTO:
+        return 'corto'
+    return None
+
+
 def copiar(paginas):
     """(texto, cuentas): lo copiado de varias páginas en orden, cada una (letras, trozos, dentro), con dentro(k) True si la
-    letra k está seleccionada (seleccionadas). Entre páginas, un salto de renglón (hasta la 0.45)."""
+    letra k está seleccionada (seleccionadas). Desde la 0.45, el último renglón de una página y el primero de la siguiente
+    se juntan como los de una misma página, sin lo que compara sitios (`salto_entre_paginas`)."""
     cuentas = collections.Counter()
-    salida, pendiente, hay = [], False, False
+    salida, pendiente, hay, ultimo = [], False, False, None
     for letras, trozos, dentro in paginas:
         anterior, en_pagina = None, False
         for r in renglones_copia(letras, trozos):
@@ -436,7 +462,10 @@ def copiar(paginas):
             cuentas['renglones'] += 1
             en_pagina = True
             if hay:
-                motivo = 'página' if anterior is None else (salto(anterior, r) or ('lista' if empieza_lista(t) else None))
+                if anterior is None:
+                    motivo = salto_entre_paginas(ultimo, r) or ('lista' if empieza_lista(t) else None)
+                else:
+                    motivo = salto(anterior, r) or ('lista' if empieza_lista(t) else None)
                 if motivo:
                     cuentas['salto ' + motivo] += 1
                     if pendiente:
@@ -453,9 +482,122 @@ def copiar(paginas):
                     salida.append(' ')
                     cuentas['juntados'] += 1
             salida.append(t)
-            pendiente, hay, anterior = guion, True, r
+            pendiente, hay, anterior, ultimo = guion, True, r, r
         if en_pagina:
             cuentas['páginas'] += 1
     if pendiente:
         salida.append('-')
     return ''.join(salida), cuentas
+
+
+# --- 0.45: cabeceras, pies y números de página al pasar de una página a otra --------------------------------------------
+
+FRANJA = 0.10         # de la página: la franja de arriba y la de abajo
+VECINAS = 2           # páginas antes y después en las que buscar el mismo renglón
+ALTURA = 1.0          # altos de diferencia de altura con el de la vecina
+ROTULOS = ('gráfico', 'grafico', 'cuadro', 'recuadro', 'tabla', 'table', 'figura', 'figure', 'fig.', 'chart', 'esquema',
+           'mapa', 'ilustración', 'ilustracion', 'exhibit', 'box')
+
+
+def mascara(t):
+    """El texto de un renglón para compararlo: cada grupo de cifras seguidas, un #; en minúsculas; los blancos, juntos."""
+    s, cifra = [], False
+    for ch in t:
+        if unicodedata.category(ch) == 'Nd':
+            if not cifra:
+                s.append('#')
+            cifra = True
+        else:
+            s.append(ch)
+            cifra = False
+    return ' '.join(''.join(s).lower().split())
+
+
+def es_rotulo(t):
+    """Si un renglón empieza por el nombre de una figura o una tabla (Gráfico, Cuadro, Table, Fig.…), sin más letras ni
+    cifras pegadas: esos no son cabeceras, aunque se repitan arriba de varias páginas."""
+    t = t.lower()
+    for w in ROTULOS:
+        if t.startswith(w):
+            sigue = t[len(w):len(w) + 1]
+            if not sigue or not sigue.isalnum():
+                return True
+    return False
+
+
+def franjas(letras, renglones, caja, giro=0):
+    """Los renglones de las franjas de arriba y de abajo de una página, sin los rótulos: dicts con arriba, mascara, y
+    (abajo del renglón, desde abajo de la página), alto, primera y ultima. caja: (x, y, ancho, alto) de la página en el
+    espacio PDF. Las páginas giradas y los renglones girados no cuentan."""
+    if giro:
+        return []
+    x, y, an, al = caja
+    res = []
+    for r in renglones:
+        if r['vertical']:
+            continue
+        c = r['caja']
+        if c[1] >= y + al - FRANJA * al:
+            arriba = True
+        elif c[1] + c[3] <= y + FRANJA * al:
+            arriba = False
+        else:
+            continue
+        t, g = texto_renglon(letras, r, lambda i: True, collections.Counter())
+        t = t + ('-' if g else '')
+        if not t or es_rotulo(t):
+            continue
+        res.append(dict(arriba=arriba, mascara=mascara(t), y=c[1] - y, alto=r['alto'] if r['alto'] > 0 else 1.0,
+                        primera=r['primera'], ultima=r['ultima']))
+    return res
+
+
+def repetidos(propia, vecinas):
+    """Los renglones de las franjas de una página que salen en alguna vecina, en la misma franja, con la misma máscara y a
+    la misma altura (± ALTURA altos): [(primera, ultima)]."""
+    res = []
+    for l in propia:
+        if any(o['arriba'] == l['arriba'] and o['mascara'] == l['mascara'] and abs(o['y'] - l['y']) <= ALTURA * l['alto']
+               for v in vecinas for o in v):
+            res.append((l['primera'], l['ultima']))
+    return res
+
+
+def tramos(indices):
+    """Índices seguidos, en tramos [(primero, último)]."""
+    res = []
+    for i in sorted(indices):
+        if res and i == res[-1][1] + 1:
+            res[-1] = (res[-1][0], i)
+        else:
+            res.append((i, i))
+    return res
+
+
+def de_la_pagina(k, paginas, datos, artefactos, memo=None):
+    """Lo que se quita de la página k al copiar de una página a otra, en tramos [(primera, ultima)]: sus renglones
+    repetidos en las franjas y sus artefactos. datos(p) -> (letras, trozos, caja, giro) o None; artefactos(p) -> índices;
+    memo: las franjas ya hechas de cada página."""
+    memo = {} if memo is None else memo
+
+    def fr(p):
+        if p not in memo:
+            d = datos(p)
+            memo[p] = franjas(d[0], renglones_copia(d[0], d[1]), d[2], d[3]) if d else []
+        return memo[p]
+
+    vecinas = [fr(p) for p in range(k - VECINAS, k + VECINAS + 1) if p != k and 1 <= p <= paginas]
+    return repetidos(fr(k), vecinas) + tramos(artefactos(k))
+
+
+def quitar(rangos, k, desde, hasta):
+    """Las letras que se quitan de la página k de una selección de desde a hasta ((página, índice)): las de los tramos,
+    salvo los tramos donde empieza o acaba la selección; ninguna si no pasa de una página a otra."""
+    if desde[0] == hasta[0]:
+        return set()
+    res = set()
+    for a, b in rangos:
+        if (k == desde[0] and a <= desde[1] <= b) or (k == hasta[0] and a <= hasta[1] <= b):
+            continue
+        res.update(range(a, b + 1))
+    return res

@@ -1,15 +1,15 @@
 // Pruebas de copiar del visor propio (desde la 0.44; main/VISOR.md §7, «Copiar (0.44)», y §8): Copiar.swift con letras hechas
 // a mano (lo que tiene que dar sale de scripts/visor/seleccion_regla.py, `copiar`, con esas mismas letras: el guion, la
-// mayúscula, los saltos por hueco, renglón corto, tamaño, lista, tabla y página, la limpieza, un trozo de renglón y la
-// columna que queda fuera), con las letras del PDF de prueba del motor (CasosMotor.swift, sin PDFium) y, con PDFium, con las
-// que da el motor de ese mismo PDF.
+// mayúscula, los saltos por hueco, renglón corto, tamaño, lista y tabla, la limpieza, un trozo de renglón, la columna que
+// queda fuera y, desde la 0.45, el paso de una página a otra), con las letras del PDF de prueba del motor (CasosMotor.swift,
+// sin PDFium) y, con PDFium, con las que da el motor de ese mismo PDF. Las cabeceras y los pies, en PruebasRepetidos.swift.
 
 import Foundation
 import CoreGraphics
 
 /// Una letra hecha a mano para copiar: su código, su caja de dibujo (x, y, ancho, 0,7 del alto) y su caja holgada (x,
 /// y − 0,25 del alto, ancho, alto). `generada`: sin caja, en x, y. `guion`: el guion de PDFium (código 2).
-private func letraC(_ codigo: UInt32, _ x: CGFloat, _ y: CGFloat, alto: CGFloat = 12, ancho: CGFloat = 5,
+func letraC(_ codigo: UInt32, _ x: CGFloat, _ y: CGFloat, alto: CGFloat = 12, ancho: CGFloat = 5,
                     generada: Bool = false, guion: Bool = false) -> LetraPDF {
     let caja = generada ? CGRect(x: x, y: y, width: 0, height: 0) : CGRect(x: x, y: y, width: ancho, height: alto * 0.7)
     let holgada = generada ? caja : CGRect(x: x, y: y - alto * 0.25, width: ancho, height: alto)
@@ -19,7 +19,7 @@ private func letraC(_ codigo: UInt32, _ x: CGFloat, _ y: CGFloat, alto: CGFloat 
 
 /// Un renglón hecho a mano: sus letras de 5 puntos desde x (los espacios, de verdad, de 2,5), en la altura y; con `guion`,
 /// acaba en el guion de PDFium; con `salto`, detrás el salto de renglón que añade PDFium (dos letras generadas)
-private func renglonC(_ texto: String, x: CGFloat = 50, y: CGFloat, alto: CGFloat = 12, guion: Bool = false,
+func renglonC(_ texto: String, x: CGFloat = 50, y: CGFloat, alto: CGFloat = 12, guion: Bool = false,
                       salto: Bool = true) -> [LetraPDF] {
     var res: [LetraPDF] = []
     var cx = x
@@ -56,7 +56,7 @@ private func filaC(_ celdas: [(String, CGFloat)], y: CGFloat) -> [LetraPDF] {
 }
 
 /// Una página entera para copiar: sus letras, sus trozos y todas dentro
-private func entera(_ letras: [LetraPDF]) -> (letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet) {
+func entera(_ letras: [LetraPDF]) -> (letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet) {
     return (letras: letras, trozos: Seleccion.trozos(letras), dentro: IndexSet(integersIn: 0..<letras.count))
 }
 
@@ -95,10 +95,22 @@ func probarCopiar(_ r: inout ResultadoPruebas) {
     r.comprobar(c5.texto == "oficina economia xy" && c5.cuentas.ligaduras == 1 && c5.cuentas.guionesBlandos == 1
                 && c5.cuentas.sinTexto == 1,
                 "0.44: la ligadura en letras, fuera el guion blando y la letra sin texto, un solo espacio (\(c5.texto.debugDescription))")
-    // dos páginas: salto entre ellas
+    // 0.45: de una página a otra, el párrafo sigue (Copiar.saltoEntrePaginas), salvo tras un renglón corto, con otro tamaño
+    // o con una lista; la palabra partida al final de la página, unida
     let c6 = Copiar.texto(paginas: [entera(renglonC("Fin de pagina", y: 100)), entera(renglonC("Principio", y: 700))])
-    r.comprobar(c6.texto == "Fin de pagina\nPrincipio" && c6.cuentas.saltos == ["página": 1] && c6.cuentas.paginas == 2,
-                "0.44: entre dos páginas, un salto de renglón (\(c6.texto.debugDescription))")
+    r.comprobar(c6.texto == "Fin de pagina Principio" && c6.cuentas.saltos == [:] && c6.cuentas.juntados == 1
+                && c6.cuentas.paginas == 2,
+                "0.45: de una página a otra, el párrafo sigue (\(c6.texto.debugDescription), \(c6.cuentas.saltos))")
+    let c6b = Copiar.texto(paginas: [entera(renglonC("Una linea larga de verdad aqui", y: 114) + renglonC("Fin.", y: 100)),
+                                     entera(renglonC("Principio", y: 700))])
+    let c6c = Copiar.texto(paginas: [entera(renglonC("Fin de pagina", y: 100)), entera(renglonC("Titulo", y: 700, alto: 18))])
+    let c6d = Copiar.texto(paginas: [entera(renglonC("Fin de pagina", y: 100)), entera(renglonC("• punto", y: 700))])
+    let c6e = Copiar.texto(paginas: [entera(renglonC("Fin de pagi", y: 100, guion: true)), entera(renglonC("na sigue", y: 700))])
+    r.comprobar(c6b.texto == "Una linea larga de verdad aqui Fin.\nPrincipio" && c6b.cuentas.saltos == ["corto": 1]
+                && c6c.texto == "Fin de pagina\nTitulo" && c6c.cuentas.saltos == ["tamaño": 1]
+                && c6d.texto == "Fin de pagina\n• punto" && c6d.cuentas.saltos == ["lista": 1]
+                && c6e.texto == "Fin de pagina sigue" && c6e.cuentas.guionesQuitados == 1,
+                "0.45: de una página a otra, salto tras un renglón corto, con otro tamaño o con una lista, y la palabra partida unida (\(c6b.texto.debugDescription), \(c6c.texto.debugDescription), \(c6d.texto.debugDescription), \(c6e.texto.debugDescription))")
     // solo una parte de un renglón, la columna que queda fuera y la selección que acaba en el guion
     let l7 = renglonC("Prima sexta septi", y: 700)
     let c7 = Copiar.texto(paginas: [(letras: l7, trozos: Seleccion.trozos(l7), dentro: IndexSet(integersIn: 6...10))])

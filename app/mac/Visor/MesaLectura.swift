@@ -320,10 +320,17 @@ final class MesaLectura: NSObject {
     private var letrasPedidas = Set<LetrasRecientes.Clave>()
     /// R6: las páginas cuyas letras se guardan, en total
     static let paginasConLetras = 10
+    // 0.45: para quitar las cabeceras, los pies y los números de página de lo seleccionado entre páginas (Repetidos.swift):
+    // de cada página leída, sus renglones de las franjas y sus artefactos (unos pocos renglones por página), y las pedidas
+    private var bordesPaginas: [LetrasRecientes.Clave: BordesPagina] = [:]
+    private var bordesPedidos = Set<LetrasRecientes.Clave>()
+    /// 0.45: las páginas cuyos bordes se guardan, en total (al pasar, se olvidan los de los otros documentos)
+    static let paginasConBordes = 200
     /// 0.40: lo seleccionado de una página, en la página vista, con lo que hace falta para saber si sigue valiendo
     struct CajasSeleccion: Equatable {
         let tramo: ClosedRange<Int>
         let franja: FranjaColumnas?
+        let quitar: IndexSet        // 0.45: las cabeceras y los pies que no se pintan
         let cuantas: Int
         let cajas: [CGRect]
         let fuera: Int
@@ -519,6 +526,8 @@ final class MesaLectura: NSObject {
         borrarSeleccion()       // 0.40
         letrasRecientes.soltarTodo(salvo: nil)
         letrasPedidas = []
+        bordesPaginas = [:]     // 0.45
+        bordesPedidos = []
         let todas = Array(pestanas.values)
         pestanas = [:]
         actual = nil
@@ -741,6 +750,7 @@ final class MesaLectura: NSObject {
         if actual == n || busqueda?.doc == n { dejarBusqueda() }     // 0.29
         if seleccionDoc == n || arrastre?.doc == n { borrarSeleccion() }     // 0.40
         letrasRecientes.soltar(doc: n)                                       // R6
+        soltarBordes(doc: n)                                                 // 0.45
         t.plegados = [:]
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
@@ -872,20 +882,58 @@ final class MesaLectura: NSObject {
         MotorPDFium.compartido.en { [weak self] in
             var paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)] = []
             var fallo: String? = nil
-            for p in s.paginas {
-                switch d.texto(pagina: p) {
-                case .success(let tp):
-                    guard let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
-                    let tr = Seleccion.trozos(tp.letras)
-                    let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja)
-                    paginas.append((letras: tp.letras, trozos: tr,
-                                    dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr)))
-                case .failure(let f):
-                    fallo = "página \(p): \(f)"
+            // 0.45: si pasa de una página a otra, sin las cabeceras, los pies ni los números de página (Repetidos.swift): los
+            // bordes de las páginas seleccionadas y de las dos de antes y de después, con una sola lectura de cada una (una
+            // vecina que no se puede leer, sin nada)
+            let entre = s.desde.pagina != s.hasta.pagina
+            var textos: [Int: TextoPagina] = [:]
+            var bordes: [Int: BordesPagina] = [:]
+            let leer = entre ? max(1, s.desde.pagina - Repetidos.vecinas)...max(1, min(d.paginas, s.hasta.pagina + Repetidos.vecinas))
+                             : s.paginas
+            for p in leer {
+                let seleccionada = s.paginas.contains(p)
+                if entre {
+                    switch d.textoYArtefactos(pagina: p) {
+                    case .success(let r):
+                        bordes[p] = BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)
+                        if seleccionada { textos[p] = r.texto }
+                    case .failure(let f):
+                        if seleccionada { fallo = "página \(p): \(f)" }
+                    }
+                } else {
+                    switch d.texto(pagina: p) {
+                    case .success(let tp): textos[p] = tp
+                    case .failure(let f): fallo = "página \(p): \(f)"
+                    }
                 }
                 if fallo != nil { break }
             }
-            let hecho = fallo == nil ? Copiar.texto(paginas: paginas) : nil
+            var quitados = 0
+            if fallo == nil {
+                for p in s.paginas {
+                    guard let tp = textos[p], let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
+                    let tr = Seleccion.trozos(tp.letras)
+                    var quitar = IndexSet()
+                    if entre, let b = bordes[p] {
+                        let rangos = Repetidos.deLaPagina(p, paginas: d.paginas, franjas: { bordes[$0]?.franjas ?? [] },
+                                                          artefactos: b.artefactos)
+                        quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
+                        quitados += quitar.intersection(IndexSet(integersIn: tramo)).rangeView.count
+                    }
+                    let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
+                    paginas.append((letras: tp.letras, trozos: tr,
+                                    dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr).subtracting(quitar)))
+                }
+            }
+            textos = [:]
+            let hecho: (texto: String, cuentas: CuentasCopia)?
+            if fallo == nil {
+                var h = Copiar.texto(paginas: paginas)
+                h.cuentas.quitados = quitados
+                hecho = h
+            } else {
+                hecho = nil
+            }
             var antes: Double? = nil
             if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
             let reciclado = d.reciclarSiToca(umbral: umbral)
@@ -1141,18 +1189,32 @@ final class MesaLectura: NSObject {
         refrescarSeleccion()
     }
 
-    /// Los recuadros de lo seleccionado en las páginas de la zona que lo tocan: los que ya estaban, si su tramo y su franja no
-    /// cambiaron; si no, con las letras y los trozos de la página (si no están, se piden y se calculan al llegar). Las páginas
-    /// que cambian, al lienzo. Con la pestaña vaciada o reabriéndose (R3), se queda lo que había hasta que vuelva (`reabierto`
-    /// lo pone al día).
+    /// Los recuadros de lo seleccionado en las páginas de la zona que lo tocan: los que ya estaban, si su tramo, su franja y
+    /// lo que se quita no cambiaron; si no, con las letras y los trozos de la página (si no están, se piden y se calculan al
+    /// llegar). Las páginas que cambian, al lienzo. Con la pestaña vaciada o reabriéndose (R3), se queda lo que había hasta
+    /// que vuelva (`reabierto` lo pone al día). Desde la 0.45, si lo seleccionado pasa de una página a otra, sin las
+    /// cabeceras ni los pies (Repetidos.swift): mientras no estén los bordes de la página y de sus vecinas, sin quitar nada
+    /// (llegan enseguida: con lo seleccionado en una sola página ya se piden, por si sigue a la de al lado).
     private func refrescarSeleccion() {
         let antes = cajasSeleccion
         var nuevas: [Int: CajasSeleccion] = [:]
         if let s = seleccion, let t = pestanas[seleccionDoc], actual == seleccionDoc {
             guard t.documento != nil else { return }
             let zona = LienzoCapas.zona(visible: vista.zonaVisible)
+            let entre = s.desde.pagina != s.hasta.pagina
             for p in t.disposicion.paginas(en: zona) where s.paginas.contains(p) {
-                if let ya = antes[p], s.tramo(pagina: p, cuantas: ya.cuantas) == ya.tramo, ya.franja == s.franja {
+                var quitar = IndexSet()
+                if entre {
+                    if let rangos = rangosRepetidos(t, p) {
+                        quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
+                    } else {
+                        pedirBordes(t, Array((p - Repetidos.vecinas)...(p + Repetidos.vecinas)))
+                    }
+                } else {
+                    pedirBordes(t, Array((p - Repetidos.vecinas - 1)...(p + Repetidos.vecinas + 1)))
+                }
+                if let ya = antes[p], s.tramo(pagina: p, cuantas: ya.cuantas) == ya.tramo, ya.franja == s.franja,
+                   ya.quitar == quitar {
                     nuevas[p] = ya
                     continue
                 }
@@ -1161,8 +1223,8 @@ final class MesaLectura: NSObject {
                     continue
                 }
                 guard let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
-                let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja)
-                nuevas[p] = CajasSeleccion(tramo: tramo, franja: s.franja, cuantas: tp.letras.count,
+                let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
+                nuevas[p] = CajasSeleccion(tramo: tramo, franja: s.franja, quitar: quitar, cuantas: tp.letras.count,
                                            cajas: sel.cajas.map { tp.geometria.aVista($0) }, fuera: sel.fuera.count)
             }
         }
@@ -1177,6 +1239,70 @@ final class MesaLectura: NSObject {
     private func recuadrosSeleccion(_ p: Int) -> [CGRect] {
         guard seleccion != nil, actual == seleccionDoc else { return [] }
         return cajasSeleccion[p]?.cajas ?? []
+    }
+
+    /// 0.45: lo que se quita de una página al pasar de una a otra (Repetidos.deLaPagina), si están sus bordes y los de sus
+    /// vecinas; nil si falta alguno
+    private func rangosRepetidos(_ t: Pestana, _ p: Int) -> [ClosedRange<Int>]? {
+        guard let propia = bordesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)] else { return nil }
+        for q in (p - Repetidos.vecinas)...(p + Repetidos.vecinas) where q != p && q >= 1 && q <= t.paginas {
+            if bordesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: q)] == nil { return nil }
+        }
+        return Repetidos.deLaPagina(p, paginas: t.paginas, franjas: { q in
+            self.bordesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: q)]?.franjas ?? []
+        }, artefactos: propia.artefactos)
+    }
+
+    /// 0.45: pide al motor los bordes (Repetidos.franjas y los artefactos) de las páginas que no estén ni se hayan pedido ya,
+    /// de una vez; al llegar, a `bordesPaginas` (una página que no se puede leer, sin nada) y a lo seleccionado. Después, R2,
+    /// como tras cada trabajo del motor.
+    private func pedirBordes(_ t: Pestana, _ paginas: [Int]) {
+        guard let d = t.documento else { return }
+        let faltan = paginas.filter { $0 >= 1 && $0 <= t.paginas }.map { LetrasRecientes.Clave(doc: t.n, pagina: $0) }
+            .filter { bordesPaginas[$0] == nil && !bordesPedidos.contains($0) }
+        guard !faltan.isEmpty else { return }
+        for k in faltan { bordesPedidos.insert(k) }
+        let doc = t.n
+        let generacion = t.generacion
+        let umbral = MesaLectura.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            var hechos: [(clave: LetrasRecientes.Clave, bordes: BordesPagina)] = []
+            for k in faltan {
+                switch d.textoYArtefactos(pagina: k.pagina) {
+                case .success(let r):
+                    hechos.append((clave: k, bordes: BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)))
+                case .failure:
+                    hechos.append((clave: k, bordes: BordesPagina(franjas: [], artefactos: IndexSet())))
+                }
+            }
+            var antes: Double? = nil
+            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
+            let reciclado = d.reciclarSiToca(umbral: umbral)
+            var despues: Double? = nil
+            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                for k in faltan { self.bordesPedidos.remove(k) }
+                if let r = reciclado { self.anotarReciclado(doc, r, antes, despues) }
+                guard let t = self.pestanas[doc], t.generacion == generacion, t.documento != nil else { return }
+                if self.bordesPaginas.count + hechos.count > MesaLectura.paginasConBordes {
+                    self.soltarBordes(salvo: doc)
+                    if self.bordesPaginas.count + hechos.count > MesaLectura.paginasConBordes { self.bordesPaginas = [:] }
+                }
+                for h in hechos { self.bordesPaginas[h.clave] = h.bordes }
+                if self.seleccion != nil, self.seleccionDoc == doc { self.refrescarSeleccion() }
+            }
+        }
+    }
+
+    /// 0.45: fuera los bordes de un documento
+    private func soltarBordes(doc: Int) {
+        bordesPaginas = bordesPaginas.filter { $0.key.doc != doc }
+    }
+
+    /// 0.45: fuera los bordes de todos los documentos menos uno (o de todos)
+    private func soltarBordes(salvo: Int?) {
+        bordesPaginas = bordesPaginas.filter { $0.key.doc == salvo }
     }
 
     /// Pide al motor las letras de una página si no están ni se han pedido ya; al llegar, a R6 y a lo seleccionado. Después,
@@ -1229,6 +1355,10 @@ final class MesaLectura: NSObject {
             let fuera = cajasSeleccion.values.reduce(0) { $0 + $1.fuera }
             linea += "; columnas de \(Int(f.inicio.rounded())) a \(Int(f.fin.rounded())): \(fuera) trozos fuera"
         }
+        let quitados = cajasSeleccion.values.reduce(0) {      // 0.45: las cabeceras y los pies que no se pintan
+            $0 + $1.quitar.intersection(IndexSet(integersIn: $1.tramo)).rangeView.count
+        }
+        if quitados > 0 { linea += "; cabeceras y pies fuera \(quitados)" }
         linea += "; salida: \(a.comoAncla); llegada: \(a.comoFoco); \(ms) desde que se pulsó"
         anotar(linea)
     }
@@ -2354,6 +2484,7 @@ final class MesaLectura: NSObject {
         t.generacion += 1
         t.plegados = [:]        // 0.29, R7
         letrasRecientes.soltar(doc: n)      // 0.40, R6 (lo seleccionado se queda: sus recuadros siguen valiendo)
+        soltarBordes(doc: n)                // 0.45
         if arrastre?.doc == n { arrastre = nil }
         t.textoDelDisco = 0
         t.preparacion = nil     // 0.32: al reabrirla, otra (lo hecho ya está en disco)
@@ -2521,6 +2652,7 @@ final class MesaLectura: NSObject {
         var vaciadas = 0
         if grave {
             letrasRecientes.soltarTodo(salvo: aLaVista)     // 0.40, R6
+            soltarBordes(salvo: aLaVista)                   // 0.45
             for n in pestanas.keys.sorted() where n != aLaVista {
                 guard let t = pestanas[n], t.documento != nil else { continue }
                 vaciado.vuelve(n)

@@ -287,9 +287,14 @@ enum Seleccion {
 
     /// Lo seleccionado de una página: los trozos que tocan el tramo, cada uno pintado por lo que cae dentro (la unión de las
     /// cajas holgadas de sus letras que se pintan). Con una franja y alguna parte lado a lado en la página (un renglón con
-    /// trozos dentro y fuera de ella), solo los que la tocan; los demás, en `fuera`.
-    static func pagina(letras: [LetraPDF], trozos: [TrozoPagina], tramo: ClosedRange<Int>, franja: FranjaColumnas?) -> SeleccionDePagina {
+    /// trozos dentro y fuera de ella), solo los que la tocan; los demás, en `fuera`. Desde la 0.45, sin los trozos cuyas
+    /// letras están todas en `quitar` (las cabeceras y los pies al pasar de una página a otra: Repetidos.swift).
+    static func pagina(letras: [LetraPDF], trozos: [TrozoPagina], tramo: ClosedRange<Int>, franja: FranjaColumnas?,
+                       quitar: IndexSet = IndexSet()) -> SeleccionDePagina {
         var dentro = trozos.indices.filter { trozos[$0].ultima >= tramo.lowerBound && trozos[$0].primera <= tramo.upperBound }
+        if !quitar.isEmpty {
+            dentro = dentro.filter { !quitar.contains(integersIn: trozos[$0].primera..<(trozos[$0].ultima + 1)) }
+        }
         var fuera: [Int] = []
         if let f = franja {
             var tocan: [Int: (si: Bool, no: Bool)] = [:]

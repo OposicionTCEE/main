@@ -448,14 +448,32 @@ func probarSeleccionCorpus() -> [String] {
         }
         var s = SeleccionTexto(ancla: LetraDePagina(pagina: k0, indice: a.indice), foco: LetraDePagina(pagina: k1, indice: b.indice))
         if s.desde.pagina == s.hasta.pagina { s.franja = Seleccion.franja(de: s, trozos: Seleccion.trozos(ta.letras)) }
+        // 0.45: entre páginas, sin las cabeceras, los pies ni los números de página (Repetidos.swift), como al copiar en la app
+        let entre = s.desde.pagina != s.hasta.pagina
+        var bordesCaso: [Int: BordesPagina] = [:]
+        func bordes(_ k: Int) -> BordesPagina {
+            if let b = bordesCaso[k] { return b }
+            var b = BordesPagina(franjas: [], artefactos: IndexSet())
+            if case .success(let r) = motor.esperando({ doc.textoYArtefactos(pagina: k) }) {
+                b = BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)
+            }
+            bordesCaso[k] = b
+            return b
+        }
         var partes: [String] = []
         var trozos = 0
         var paraCopiar: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)] = []
         for k in s.paginas {
             guard let t = pagina(k), let tramo = s.tramo(pagina: k, cuantas: t.letras.count) else { continue }
             let tr = Seleccion.trozos(t.letras)
-            let sel = Seleccion.pagina(letras: t.letras, trozos: tr, tramo: tramo, franja: s.franja)
-            let elegidas = Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr)
+            var quitar = IndexSet()
+            if entre {
+                let propios = bordes(k).artefactos
+                let rangos = Repetidos.deLaPagina(k, paginas: doc.paginas, franjas: { bordes($0).franjas }, artefactos: propios)
+                quitar = Repetidos.quitar(rangos, pagina: k, desde: s.desde, hasta: s.hasta)
+            }
+            let sel = Seleccion.pagina(letras: t.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
+            let elegidas = Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr).subtracting(quitar)
             partes.append(Seleccion.texto(t.letras, indices: elegidas))
             paraCopiar.append((letras: t.letras, trozos: tr, dentro: elegidas))
             trozos += sel.cajas.count

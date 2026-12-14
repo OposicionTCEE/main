@@ -802,6 +802,78 @@ final class DocumentoPDFium {
         #endif
     }
 
+    /// 0.45: las letras de una página cuyo objeto de texto lleva la marca «Artifact» (los PDF etiquetados marcan así
+    /// cabeceras, pies, números de página y adornos). Índices como en `texto`; vacío si no hay ninguna.
+    func artefactos(pagina: Int) -> Result<IndexSet, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conTexto(pagina) { (_: FPDF_PAGE, tp: FPDF_TEXTPAGE) -> Result<IndexSet, FalloMotor> in
+            return .success(DocumentoPDFium.artefactosDe(tp))
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    /// 0.45: `texto` y `artefactos` de una página con una sola carga de su texto (para quitar las cabeceras y los pies al
+    /// pasar de una página a otra: Repetidos.swift)
+    func textoYArtefactos(pagina: Int) -> Result<(texto: TextoPagina, artefactos: IndexSet), FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conTexto(pagina) { (p: FPDF_PAGE, tp: FPDF_TEXTPAGE) -> Result<(texto: TextoPagina, artefactos: IndexSet), FalloMotor> in
+            let n = max(0, Int(FPDFText_CountChars(tp)))
+            var letras: [LetraPDF] = []
+            letras.reserveCapacity(n)
+            for i in 0..<n {
+                letras.append(DocumentoPDFium.leerLetra(tp, Int32(i)))
+            }
+            let t = TextoPagina(pagina: pagina, geometria: DocumentoPDFium.geometriaDe(p), letras: letras)
+            return .success((texto: t, artefactos: DocumentoPDFium.artefactosDe(tp)))
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
+    #if canImport(CPDFium)
+    /// 0.45: las letras de un texto de página cargado cuyo objeto lleva la marca «Artifact» (FPDFText_GetTextObject; cada
+    /// objeto se mira una vez)
+    private static func artefactosDe(_ tp: FPDF_TEXTPAGE) -> IndexSet {
+        let n = max(0, Int(FPDFText_CountChars(tp)))
+        var res = IndexSet()
+        var vistos: [OpaquePointer: Bool] = [:]
+        for i in 0..<n {
+            guard let o = FPDFText_GetTextObject(tp, Int32(i)) else { continue }
+            let es: Bool
+            if let v = vistos[o] {
+                es = v
+            } else {
+                es = DocumentoPDFium.esArtefacto(o)
+                vistos[o] = es
+            }
+            if es { res.insert(i) }
+        }
+        return res
+    }
+
+    /// 0.45: si un objeto de la página lleva la marca «Artifact» (FPDFPageObjMark_GetName, en UTF-16; el largo, en bytes)
+    private static func esArtefacto(_ o: OpaquePointer) -> Bool {
+        let n = Int(FPDFPageObj_CountMarks(o))
+        guard n > 0 else { return false }
+        for m in 0..<n {
+            guard let marca = FPDFPageObj_GetMark(o, UInt(m)) else { continue }
+            var largo: UInt = 0
+            guard FPDFPageObjMark_GetName(marca, nil, 0, &largo) != 0, largo >= 2 else { continue }
+            var nombre = [FPDF_WCHAR](repeating: 0, count: Int(largo / 2) + 1)
+            let cabe = UInt(nombre.count * 2)
+            var escrito: UInt = 0
+            guard FPDFPageObjMark_GetName(marca, &nombre, cabe, &escrito) != 0 else { continue }
+            if String(decoding: nombre.prefix(while: { $0 != 0 }), as: UTF16.self) == "Artifact" { return true }
+        }
+        return false
+    }
+    #endif
+
     /// Qué letra toca cada punto (espacio PDF), según PDFium (FPDFText_GetCharIndexAtPos; D10): su índice en `texto`, o
     /// nil si no hay ninguna cerca. PDFium reparte la tolerancia a medias a cada lado (VISOR.md §10). Carga el texto de la
     /// página una vez para todos los puntos.
