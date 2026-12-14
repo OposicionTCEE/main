@@ -1494,7 +1494,30 @@ dentro si la selección empieza o acaba en ello; un ajuste para copiarlo todo; l
   palabra va partida, salvo si alguno tiene partes separadas, va girado, cambia el alto más de un 20 %, al de arriba le
   faltan más de 2 altos hasta el borde de su columna o el de abajo empieza una lista (lo de 0.44, sin el hueco, el «arriba»
   ni el «otro sitio», que no se pueden comparar entre dos páginas).
-- Pendiente (0.45.1): las notas al pie, al final de lo copiado.
+- Pendiente: las notas al pie, al final de lo copiado (0.45.2 si se aprueba la 0.45.1 de abajo).
+
+**Cabeceras y pies (0.45) en el Mac y propuesta de la 0.45.1** (14/12/2026, 23:39–23:50; medido en la nube con el corpus,
+`/tmp/arnes045`, fuera del repositorio):
+- El usuario copió del libro de De Grauwe (escaneado con OCR) las págs. 1–2 y 3–9 y pegó las dos copias seguidas (`lectura
+  copiar`: 2820 caracteres de 2 págs., sin nada quitado; 18 226 de 7 págs., «cabeceras y pies quitados 6»). Se quitaron
+  los números de página y las cabeceras de las págs. 4–7; se quedaron «8 ECO NOM ICS OF MONETA RY UNION» (p. 8) y «1 THE
+  COSTS OF A CO MMON CURRENC Y» (p. 9): el OCR parte las palabras distinto en cada página y el escaneo mueve la cabecera
+  hasta 14 puntos (p. 7 a 784, p. 9 a 775, p. 11 a 789), más que ± 1 alto (unos 7). «X INTRODUCTION» (p. 2) no sale en
+  ninguna otra página a 2 de distancia: ninguna regla de repetición la encuentra. Las notas al pie, en medio (lo
+  previsto); los rótulos de las figuras y la basura del OCR en el dibujo de la figura 1.2, que es texto del PDF, también.
+  Párrafos pegados donde el renglón llega al margen: el libro separa párrafos solo con sangría (0.44, §7).
+- Otros: Lin (HP, 2002; patente US7310773B2) compara cada renglón de arriba y de abajo con los de las páginas de alrededor
+  con un parecido: los caracteres que casan (alineados) entre el largo del renglón más largo, con todas las cifras como
+  el mismo carácter, por el parecido de tamaño (ancho y alto); umbral de ejemplo 1,8 sumando las páginas de la ventana.
+  Xerox (Déjean): esa comparación falla si la cabecera sale pocas veces.
+- Propuesta (pendiente del visto bueno): comparar sin blancos ni signos (solo letras y #); dar por repetido también lo
+  parecido (≥ 0,8: letras que casan en orden entre las del más largo), y en ese caso con el alto ± 20 %; la altura,
+  ± el mayor de 1 alto y el 2,5 % del alto de la página; y los renglones justo debajo de un rótulo (hueco de −0,5 a 0,8
+  altos, solapados, alto ± 20 %) son del rótulo y se quedan. Medido: De Grauwe de 120 a 303 renglones (la cabecera fuera
+  en 197 de sus 214 páginas con texto), el escaneado de 1981 de 7 a 55, las diapositivas +1 (el pie con el ©), BdE SMI de
+  45 a 38 (se quedan los títulos de los recuadros que siguen en otra página, con su «Recuadro 1»); KOF, JIE, el tema, BCE
+  y BdE swaps, igual. Sin el alto ± 20 %, el título de la p. 2 de BdE SMI casaba con el de la p. 3 (0,81; altos 9 y
+  13,3). Los números romanos como cifras no cambian nada en el corpus (lo parecido ya los cubre).
 
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
