@@ -1,7 +1,8 @@
 // Pruebas de las cabeceras, los pies y los números de página al pasar de una página a otra (desde la 0.45; main/VISOR.md §7,
 // «Cabeceras y pies (0.45)», y §8): Repetidos.swift con renglones hechos a mano (lo que tiene que dar sale de
 // scripts/visor/seleccion_regla.py con esas mismas letras: la máscara, los rótulos, las franjas, lo repetido en las vecinas,
-// la excepción de donde empieza o acaba lo seleccionado y la copia de dos páginas sin cabecera ni pie) y, con PDFium, los
+// la excepción de donde empieza o acaba lo seleccionado y la copia de dos páginas sin cabecera ni pie; desde la 0.45.1, la
+// clave, el parecido, la cabecera de un escaneado, el alto en lo parecido y el bloque de un rótulo) y, con PDFium, los
 // artefactos de un PDF etiquetado hecho a mano (su cabecera, marcada /Artifact) y de uno sin etiquetar (ninguno).
 
 import Foundation
@@ -45,13 +46,16 @@ func probarRepetidos(_ r: inout ResultadoPruebas) {
     let letras = renglonC("Informe anual 2024", y: 770) + renglonC("Grafico 3. Paro", y: 740) + renglonC("Texto del cuerpo", y: 400)
         + renglonC("Pagina 12", y: 20)
     let f = franjasR(letras)
-    r.comprobar(f == [RenglonFranja(arriba: true, mascara: "informe anual #", y: 767, alto: 12, primera: 0, ultima: 17),
-                      RenglonFranja(arriba: false, mascara: "pagina #", y: 17, alto: 12, primera: 55, ultima: 63)]
+    r.comprobar(f == [RenglonFranja(arriba: true, mascara: "informe anual #", clave: "informeanual#", y: 767, alto: 12,
+                                    tolerancia: 20, primera: 0, ultima: 17),
+                      RenglonFranja(arriba: false, mascara: "pagina #", clave: "pagina#", y: 17, alto: 12, tolerancia: 20,
+                                    primera: 55, ultima: 63)]
                 && franjasR(letras, giro: 90).isEmpty,
                 "0.45: los renglones de las franjas de arriba y abajo, sin el rótulo (\(f))")
-    // lo repetido en las vecinas: con otra cifra y medio punto más arriba, sí; 20 puntos más arriba u otro texto, no
+    // lo repetido en las vecinas: con otra cifra y medio punto más arriba, sí; 26 puntos más arriba (más que el 2,5 % de la
+    // página, 20, desde la 0.45.1) u otro texto, no
     let paginas = [1: paginaR("Informe anual 2024", 770, "Pagina 12", 20), 2: paginaR("Informe anual 2025", 770.5, "Pagina 13", 20),
-                   3: paginaR("Informe anual 2024", 790, "Otra cosa", 20)]
+                   3: paginaR("Informe anual 2024", 796, "Otra cosa", 20)]
     var memo: [Int: [RenglonFranja]] = [:]
     func franjasDe(_ p: Int) -> [RenglonFranja] {
         if let ya = memo[p] { return ya }
@@ -95,6 +99,37 @@ func probarRepetidos(_ r: inout ResultadoPruebas) {
     let c = Copiar.texto(paginas: paraCopiar)
     r.comprobar(c.texto == "Texto del cuerpo Texto del c" && c.cuentas.juntados == 1 && pintados == [1, 1],
                 "0.45: copiar de una página a otra sin la cabecera ni el pie (\(c.texto.debugDescription), \(pintados) recuadros)")
+    // 0.45.1: la clave y el parecido
+    let k1 = Repetidos.clave(Repetidos.mascara("8 ECO NOM ICS OF MONETA RY UNION"))
+    let s1 = Repetidos.parecido("#thecostsofacommoncurrency", "lthecostsofacommoncurrency")
+    r.comprobar(k1 == "#economicsofmonetaryunion" && abs(s1 - 25.0 / 26.0) < 1e-12 && Repetidos.parecido("", "a") == 0
+                && Repetidos.parecido("abc", "abc") == 1 && Repetidos.parecido("abcd", "abxd") == 0.75,
+                "0.45.1: la clave sin blancos ni signos y el parecido (\(k1.debugDescription), \(s1))")
+    // 0.45.1: la cabecera de un escaneado, con otros blancos y 9 puntos más abajo; con un error del OCR; y un título
+    // parecido, con otro alto (no) y con el mismo (sí)
+    let ra = renglonC("8 ECO NOM ICS OF MONETA RY UNION", y: 780) + renglonC("Texto del cuerpo", y: 400)
+    let rb = renglonC("10 ECONOMICS OF MONETARY UNION", y: 771) + renglonC("Otro texto", y: 400)
+    let rc = renglonC("THE C0STS OF A COMMON CURRENCY", y: 782) + renglonC("Mas texto", y: 400)
+    let rd = renglonC("THE COSTS OF A COMMON CURRENCY", y: 782) + renglonC("Y mas", y: 400)
+    let re = renglonC("LOS EFECTOS DEL SALARIO MINIMO INTERPROFESIONAL EN EL EMPLEO", y: 760, alto: 9) + renglonC("Cuerpo", y: 400)
+    let rf = renglonC("LOS EFECTOS DEL SALARIO MINIMO INTERPROFESIONAL", y: 760, alto: 13.3) + renglonC("Cuerpo dos", y: 400)
+    let rg = renglonC("LOS EFECTOS DEL SALARIO MINIMO INTERPROFESIONAL", y: 760, alto: 9) + renglonC("Cuerpo dos", y: 400)
+    let ab = Repetidos.repetidos(franjasR(ra), vecinas: [franjasR(rb)])
+    let ba = Repetidos.repetidos(franjasR(rb), vecinas: [franjasR(ra)])
+    let cd = Repetidos.repetidos(franjasR(rc), vecinas: [franjasR(rd)])
+    let ef = Repetidos.repetidos(franjasR(re), vecinas: [franjasR(rf)])
+    let eg = Repetidos.repetidos(franjasR(re), vecinas: [franjasR(rg)])
+    r.comprobar(ab == [0...31] && ba == [0...29] && cd == [0...29] && ef.isEmpty && eg == [0...59],
+                "0.45.1: la cabecera de un escaneado (otros blancos, 9 puntos más abajo, un error del OCR) y lo parecido solo con el mismo alto (\(ab), \(ba), \(cd), \(ef), \(eg))")
+    // 0.45.1: el título justo debajo de «Recuadro 1» es del rótulo y no cuenta; más lejos, sí
+    let bloque = renglonC("Informe anual 2024", y: 790) + renglonC("Recuadro 1", y: 770) + renglonC("Titulo del recuadro", y: 758)
+        + renglonC("Texto del cuerpo", y: 400)
+    let lejos = renglonC("Informe anual 2024", y: 790) + renglonC("Recuadro 1", y: 770) + renglonC("Titulo lejos", y: 730)
+        + renglonC("Texto del cuerpo", y: 400)
+    let mb = franjasR(bloque).map { $0.mascara }
+    let ml = franjasR(lejos).map { $0.mascara }
+    r.comprobar(mb == ["informe anual #"] && ml == ["informe anual #", "titulo lejos"],
+                "0.45.1: el bloque de un rótulo se queda con él (\(mb), \(ml))")
     var cuentas = CuentasCopia()
     cuentas.quitados = 3
     r.comprobar(Copiar.linea(cuentas, caracteres: 0).contains("cabeceras y pies quitados 3"),

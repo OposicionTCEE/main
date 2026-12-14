@@ -16,7 +16,24 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   pruebas de selección al 100 % y su visto bueno con sus facturas. Cambiado otra vez el 14/12/2026 a las 09:13 («Vamos»):
   tras la 0.42, una versión para quitar los atascos del lienzo por capas (§9, «Resultado de la 0.41»), así que copiar pasa
   a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47. El 14/12 a las 23:06, sin el ajuste
-  para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1.
+  para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1. El 15/12 a las 00:01 («Sí»), tras probar
+  la 0.45 con el libro escaneado: la 0.45.1 hace la regla de cabeceras más tolerante y las notas al pie pasan a la 0.45.2.
+- **0.45.1, cabeceras y pies también en los escaneados** (15/12/2026; aprobada a las 00:01, «Sí», tras lo visto en el Mac
+  con el libro de De Grauwe y lo medido, §7, «Cabeceras y pies (0.45) en el Mac y propuesta de la 0.45.1»; sin instalar
+  aún):
+  - `Repetidos.swift`: se compara la clave (`clave`: solo letras y #, sin blancos ni signos); dos renglones dicen lo mismo
+    (`iguales`) si sus claves son iguales o se parecen al menos 0,8 (`parecido`: la subsecuencia común más larga entre las
+    letras de la más larga, como Lin) con el alto ± 20 %; la altura puede cambiar ± el mayor de 1 alto y el 2,5 % del alto
+    de la página (`RenglonFranja.tolerancia`); y los renglones justo debajo de un rótulo (hueco de −0,5 a 0,8 altos,
+    solapados, alto ± 20 %, `delRotulo`) son del rótulo y no cuentan. `franjas` lee ahora el texto de todos los renglones
+    (para saber qué es rótulo), no solo de los de las franjas.
+  - La copia en Python (`clave`, `parecido`, `del_rotulo`, `iguales`), función a función. En el corpus de la nube:
+    De Grauwe de 120 a 303 renglones quitados (la cabecera fuera en 197 de sus 214 páginas con texto), el escaneado de
+    1981 de 7 a 55, las diapositivas de 9 a 10, BdE SMI de 45 a 38 (se quedan los títulos de los recuadros); los demás,
+    igual. Los casos de `seleccion.json`, igual (35 de 35): el del Mac no cambia.
+  - Pruebas: 3 más en `PruebasRepetidos.swift` sin PDFium (clave y parecido; la cabecera de un escaneado, un error del
+    OCR y lo parecido solo con el mismo alto; el bloque de un rótulo), y las franjas con su clave y su tolerancia:
+    T = 1606 previsto (1262 sin PDFium).
 - **0.45, cabeceras, pies y números de página fuera entre páginas** (14/12/2026; aprobada a las 23:06, «Bien, vamos con la
   siguiente», sin el ajuste para copiarlo todo, «No hace falta esto»; las notas al pie, en la 0.45.1; la regla y lo medido
   en §7, «Cabeceras y pies (0.45)»; instalada a las 23:30, 1603 de 1603 a la primera; en el corpus del Mac, 35 de 35 y
@@ -1053,7 +1070,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; desde la 0.29, `buscar(_:en:plegado:)` y `cuenta` (para el texto guardado, R7); sin PDFium | 0.18 |
 | `app/mac/Visor/Seleccion.swift` | La selección (§7): `LetraDePagina`, `SeleccionTexto` (ancla, foco, `tramo`; desde la 0.41, `franja`), `Seleccion` (`letraEn`, copia de `GetIndexAtPos`; `letraCercana`; `letra`, la regla v0; `renglones`, `cajas`, lo que se pinta; `texto`, como `FPDFText_GetText`; `paginaCercana`, `dentro`; desde la 0.41, la regla de columnas: `TrozoPagina`, `FranjaColumnas`, `SeleccionDePagina`, `trozos`, `trozoDe`, `franja`, `toca`, `pagina`, `seleccionadas`, `texto(_:indices:)`; `cajas`, sin la regla, para las pruebas) y `LetrasRecientes` (R6; desde la 0.41, con los trozos); sin AppKit ni PDFium; desde la 0.45, `pagina(…, quitar:)` | 0.40 |
 | `app/mac/Pruebas/PruebasSeleccion.swift` | Pruebas de `Seleccion.swift` (con letras hechas a mano y las de `CasosMotor.swift`; desde la 0.41, `probarColumnasSeleccion`, una tabla de 3 × 3) y, con PDFium, una rejilla de puntos del PDF de prueba frente al motor | 0.40 |
-| `scripts/visor/seleccion_regla.py` | La misma regla en Python (`letra_en`, `letra_cercana`, `letra`, `renglones`, `cajas`; desde la 0.41, `trozos_pagina`, `trozo_de`, `franja`, `franja_de`, `seleccion_pagina`, `seleccionadas`), sin PDFium: la usa `seleccion.py`; si cambia una regla en Swift, aquí también; desde la 0.44, la copia de Copiar.swift (`copiar`, `renglones_copia`, `texto_renglon`, `salto`, `empieza_lista`, `mayuscula_o_cifra`); desde la 0.45, la de Repetidos.swift (`mascara`, `es_rotulo`, `franjas`, `repetidos`, `tramos`, `de_la_pagina`, `quitar`) y `salto_entre_paginas` | 0.40 |
+| `scripts/visor/seleccion_regla.py` | La misma regla en Python (`letra_en`, `letra_cercana`, `letra`, `renglones`, `cajas`; desde la 0.41, `trozos_pagina`, `trozo_de`, `franja`, `franja_de`, `seleccion_pagina`, `seleccionadas`), sin PDFium: la usa `seleccion.py`; si cambia una regla en Swift, aquí también; desde la 0.44, la copia de Copiar.swift (`copiar`, `renglones_copia`, `texto_renglon`, `salto`, `empieza_lista`, `mayuscula_o_cifra`); desde la 0.45, la de Repetidos.swift (`mascara`, `es_rotulo`, `franjas`, `repetidos`, `tramos`, `de_la_pagina`, `quitar`) y `salto_entre_paginas`; desde la 0.45.1, `clave`, `parecido`, `del_rotulo` e `iguales` | 0.40 |
 | `app/mac/Pruebas/PruebasBusqueda.swift` | Pruebas de `Busqueda` y de `EnlacePDF.seSigue` con letras hechas a mano | 0.18 |
 | `scripts/visor/busqueda.py` | La misma búsqueda en Python, para los casos de las pruebas; si cambia una regla en Swift, aquí también | 0.18 |
 | `app/mac/Pruebas/PruebasPDFium.swift` | Pruebas del motor: sin PDFium (tinta, imagen, medidas) y con él (el PDF de prueba, errores, 16 dibujos a la vez) | 0.16 |
@@ -1079,8 +1096,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/LienzoCapas.swift` | El lienzo por capas (§1, 0.37): `LienzoCapas` (subclase de `LienzoLectura`: una `VistaPagina` por página de la zona, colocada con `Encaje.sitio`; `actualizar`, `zona`, `cuentaVistas`) y `VistaPagina` (la imagen como contenido de su capa; `vaciar`); desde la 0.38, los trozos (`VistaPagina.esTrozo`, `ClaveVistaTrozo`, `sitioTrozo`) y lo hallado (`VistaHallazgo`, `ClaveHallazgo`, `sitioHallazgo`); desde la 0.40, lo seleccionado (`VistaSeleccion`, `ClaveSeleccion`, `ponerSeleccion(en:)`, `seleccionCambiada`). Se elige en Ajustes › Mesa › Lienzo; desde la 0.39, el de siempre; desde la 0.43.2, `VistaPagina.contenido` (a la capa, la IOSurface de la imagen si la tiene) | 0.37 |
 | `app/mac/Visor/AlBorde.swift` | Desplazar al llegar al borde arrastrando (0.42, §1 y §7): la franja (`hondura`), hacia dónde (`sentido`, con el arrastre yendo hacia el borde) y la velocidad (`velocidad`: crece con el tiempo y con lo hondo); sin AppKit; desde la 0.43.1, `paso` (una vuelta del reloj, con los instantes en milisegundos de `Medidas.ahora()`) | 0.42 |
 | `app/mac/Visor/Copiar.swift` | Copiar (0.44, §1 y §7, «Copiar (0.44)»): `RenglonCopia`, `CuentasCopia` y `Copiar` (`renglones`, `textoRenglon`, `salto`, `empiezaLista`, `mayusculaOCifra`, `texto(paginas:)` y `linea`); sin AppKit ni PDFium; su copia en Python, `seleccion_regla.copiar`; desde la 0.45, `saltoEntrePaginas` y `CuentasCopia.quitados` | 0.44 |
-| `app/mac/Visor/Repetidos.swift` | Cabeceras, pies y números de página entre páginas (0.45, §1 y §7, «Cabeceras y pies (0.45)»): `RenglonFranja`, `BordesPagina` y `Repetidos` (`mascara`, `esRotulo`, `franjas`, `repetidos`, `tramos`, `deLaPagina`, `quitar`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.45 |
-| `app/mac/Pruebas/PruebasRepetidos.swift` | Pruebas de `Repetidos.swift` (0.45): renglones hechos a mano (lo que da la copia en Python) y, con PDFium, los artefactos de un PDF etiquetado hecho a mano (`pdfArtefactoBase64`) y del PDF de prueba del motor | 0.45 |
+| `app/mac/Visor/Repetidos.swift` | Cabeceras, pies y números de página entre páginas (0.45, §1 y §7, «Cabeceras y pies (0.45)»): `RenglonFranja`, `BordesPagina` y `Repetidos` (`mascara`, `esRotulo`, `franjas`, `repetidos`, `tramos`, `deLaPagina`, `quitar`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla`; desde la 0.45.1, `clave`, `parecido`, `delRotulo`, `iguales` y `RenglonFranja.clave` y `.tolerancia` (escaneados) | 0.45 |
+| `app/mac/Pruebas/PruebasRepetidos.swift` | Pruebas de `Repetidos.swift` (0.45): renglones hechos a mano (lo que da la copia en Python) y, con PDFium, los artefactos de un PDF etiquetado hecho a mano (`pdfArtefactoBase64`) y del PDF de prueba del motor; desde la 0.45.1, la clave, el parecido, la cabecera de un escaneado, el alto en lo parecido y el bloque de un rótulo | 0.45 |
 | `app/mac/Pruebas/PruebasCopiar.swift` | Pruebas de `Copiar.swift` (0.44): letras hechas a mano, la página 1 del PDF de prueba con las letras de `CasosMotor.swift` (lo que da la copia en Python) y, con PDFium, con las del motor; desde la 0.45, de una página a otra (`letraC`, `renglonC` y `entera`, también para PruebasRepetidos) | 0.44 |
 | `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado; desde la 0.36.1, calentar antes de medir, fase `calentar`), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`; desde la 0.36.1, `elegirPantalla` y `pantallaDePrueba`: la más nítida; desde la 0.36.2, `encajar` y `describir`, y el cambio de pantalla a media prueba; desde la 0.38, las vueltas de más de un fotograma por fase, `MedidaFase.lentas…` y `ResultadoPrueba.lentas`). De prueba: en F5, fuera; desde la 0.42, `estadoMac` (bajo consumo y calor) y una sola corrida | 0.36 |
 | `scripts/visor/prueba_fija.py` | Compara los resultados de la prueba fija, una columna por prueba (`--ultimas N`, `--fases`); solo lee; desde la 0.42, la fila `Mac: bajo consumo, calor` | 0.36 |
@@ -1494,7 +1511,10 @@ dentro si la selección empieza o acaba en ello; un ajuste para copiarlo todo; l
   palabra va partida, salvo si alguno tiene partes separadas, va girado, cambia el alto más de un 20 %, al de arriba le
   faltan más de 2 altos hasta el borde de su columna o el de abajo empieza una lista (lo de 0.44, sin el hueco, el «arriba»
   ni el «otro sitio», que no se pueden comparar entre dos páginas).
-- Pendiente: las notas al pie, al final de lo copiado (0.45.2 si se aprueba la 0.45.1 de abajo).
+- Desde la 0.45.1, más tolerante (abajo, «Cabeceras y pies (0.45) en el Mac y propuesta de la 0.45.1»): se compara sin
+  blancos ni signos; vale también lo parecido (≥ 0,8 de las letras en orden) con el alto ± 20 %; la altura, ± el mayor de
+  1 alto y el 2,5 % de la página; y los renglones justo debajo de un rótulo son del rótulo.
+- Pendiente (0.45.2): las notas al pie, al final de lo copiado.
 
 **Cabeceras y pies (0.45) en el Mac y propuesta de la 0.45.1** (14/12/2026, 23:39–23:50; medido en la nube con el corpus,
 `/tmp/arnes045`, fuera del repositorio):
@@ -1510,7 +1530,7 @@ dentro si la selección empieza o acaba en ello; un ajuste para copiarlo todo; l
   con un parecido: los caracteres que casan (alineados) entre el largo del renglón más largo, con todas las cifras como
   el mismo carácter, por el parecido de tamaño (ancho y alto); umbral de ejemplo 1,8 sumando las páginas de la ventana.
   Xerox (Déjean): esa comparación falla si la cabecera sale pocas veces.
-- Propuesta (pendiente del visto bueno): comparar sin blancos ni signos (solo letras y #); dar por repetido también lo
+- Propuesta (aprobada el 15/12 a las 00:01, «Sí»; hecha en la 0.45.1): comparar sin blancos ni signos (solo letras y #); dar por repetido también lo
   parecido (≥ 0,8: letras que casan en orden entre las del más largo), y en ese caso con el alto ± 20 %; la altura,
   ± el mayor de 1 alto y el 2,5 % del alto de la página; y los renglones justo debajo de un rótulo (hueco de −0,5 a 0,8
   altos, solapados, alto ± 20 %) son del rótulo y se quedan. Medido: De Grauwe de 120 a 303 renglones (la cabecera fuera
@@ -1620,6 +1640,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1606 desde la 0.45.1 [Probable: contado a mano]: 3 más en `PruebasRepetidos.swift`, sin PDFium. Sin PDFium, T = 1262.
 - T = 1603 desde la 0.45 (contado a mano y confirmado al instalar): 10 más en `PruebasRepetidos.swift` (8 sin PDFium y 2 con él) y 1 más
   en `PruebasCopiar.swift` (de una página a otra, ahora 2). Sin PDFium, T = 1259.
 - T = 1592 desde la 0.44 (contado a mano y confirmado al instalar): 13 más en `PruebasCopiar.swift` (12 sin PDFium y 1 con
@@ -3308,6 +3329,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 15/12/2026 | 0.45.1 | Cabeceras y pies también en los escaneados (aprobado a las 00:01): en `Repetidos.swift`, `clave`, `parecido`, `iguales`, `delRotulo`, y la tolerancia de altura por renglón; su copia en Python; 3 pruebas más. Pruebas: T = 1606 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 35/35; el corpus, como lo medido; sintaxis (tree-sitter); instalador simulado |
 | 14/12/2026 | 0.45 | Cabeceras, pies y números de página fuera entre páginas (aprobado a las 23:06, sin el ajuste): `Visor/Repetidos.swift`, `artefactos` y `textoYArtefactos` en el motor, `Seleccion.pagina(…, quitar:)`, `MesaLectura` (`bordesPaginas`, `pedirBordes`, lo pintado y `copiar(listo:)`), `Copiar.saltoEntrePaginas`; la copia en Python y `seleccion.py`; «tema-entre-paginas» sin el número de página en `seleccion.json` del Mac; `PruebasRepetidos.swift`. Pruebas: T = 1603 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 35/35; sintaxis (tree-sitter); instalador simulado; `ver_mesa.js` |
 | 14/12/2026 | 0.44 | Copiar (aprobado a las 22:35): `Visor/Copiar.swift`, `MesaLectura.copiar(listo:)` (cola del motor, portapapeles, `lectura copiar`), `mesaCopiar` asíncrono en `TCEE.swift`; `seleccion_regla.copiar`, «copia» en `seleccion.py` y en `seleccion.json` del Mac (19 casos), `probarSeleccionCorpus` con ellas; `PruebasCopiar.swift`. Investigación y medidas en §7. Pruebas: T = 1592 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 35/35; sintaxis (tree-sitter); instalador simulado |
 | 14/12/2026 | 0.43.2 (probada) | Mac, 10:17: 1579 de 1579; la prueba fija, con bajo consumo: 0 atascos (0.43.1: 285), 0 vueltas de más de un fotograma, procesador de la app −24 %, en uso igual, huella máx 424 MB (no cuenta entera la memoria de las IOSurface: §9). Usuario (10:21): colores bien, «muchos menos atascos»; sin la reserva, «Bien» | — |

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.45, 8-14/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.45.1, 8-15/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1731,4 +1731,11 @@ después.
   siguiente sale junto. Los rótulos de figuras y tablas (Gráfico 3, Cuadro 2…) se quedan. Las notas al pie siguen saliendo
   en medio hasta la 0.45.1. Cómo probarla: instalar, seleccionar arrastrando desde media página hasta la siguiente en un
   artículo con cabecera o pie (KOF, el documento del Banco de España) y en un tema; mirar que la cabecera, el pie y el
-  número no salen pintados, ⌘C y pegarlo. Decir a Claude «hecho» y qué no sale como se esperaba.
+  número no salen pintados, ⌘C y pegarlo. Decir a Claude «hecho» y qué no sale como se esperaba. Instalada el 14/12/2026
+  a las 23:30 (1603 de 1603); con el libro de De Grauwe, escaneado, se quitaron los números de página pero no todas las
+  cabeceras (el OCR parte las palabras distinto en cada página y el escaneo las mueve).
+  **0.45.1 (15/12/2026, de prueba)**: las cabeceras y los pies, también en los libros escaneados: se comparan sin espacios
+  ni signos, vale lo parecido (no solo lo idéntico) si la letra es del mismo tamaño, y se admite que la cabecera suba o
+  baje un poco de una página a otra; los títulos justo debajo de «Recuadro 1», «Cuadro 2»… se quedan con su rótulo. Cómo
+  probarla: instalar y copiar de nuevo de una página a otra en el libro de De Grauwe (y, si se quiere, en el documento
+  del Banco de España, de un recuadro que sigue en otra página). Decir a Claude «hecho» y qué sale de más o de menos.

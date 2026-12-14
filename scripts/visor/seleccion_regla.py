@@ -32,7 +32,10 @@ Las letras son diccionarios como los de casos_motor.leer_pagina (los mismos camp
   pasar de una página a otra, fuera los renglones de las franjas de arriba y abajo (`FRANJA`) que se repiten en una página
   a 1 o 2 de distancia, con las cifras como # y a la misma altura (`franjas`, `repetidos`), salvo los rótulos de figuras y
   tablas (`es_rotulo`), y las letras que el PDF marca como artefacto; se quedan los renglones donde empieza o acaba la
-  selección (`quitar`); y el párrafo que sigue en la página siguiente, junto (`salto_entre_paginas`).
+  selección (`quitar`); y el párrafo que sigue en la página siguiente, junto (`salto_entre_paginas`). Desde la 0.45.1
+  (aprobada el 15/12/2026 a las 00:01), más tolerante con los escaneados: sin blancos ni signos al comparar (`clave`),
+  también lo parecido (`parecido`, con el alto ± 20 %), con la altura ± el mayor de 1 alto y el 2,5 % de la página
+  (`tolerancia`), y los renglones justo debajo de un rótulo, del rótulo (`del_rotulo`).
 - Regla de columnas (0.41; decisión 6 de F3, acordada el 11/12/2026 a las 15:41): la franja es lo que va, a lo ancho del
   renglón, del trozo entero donde empieza lo seleccionado al trozo entero donde acaba (`franja`), solo dentro de una página
   (pasar a otra es cruzar el hueco grande que hay entre las dos: el orden del texto). En una página donde algún renglón
@@ -494,7 +497,9 @@ def copiar(paginas):
 
 FRANJA = 0.10         # de la página: la franja de arriba y la de abajo
 VECINAS = 2           # páginas antes y después en las que buscar el mismo renglón
-ALTURA = 1.0          # altos de diferencia de altura con el de la vecina
+ALTURA = 1.0          # altos de diferencia de altura con el de la vecina…
+ALTURA_PAGINA = 0.025  # …o, si es más, esta parte del alto de la página (0.45.1: el escaneo mueve la cabecera)
+PARECIDO = 0.8        # 0.45.1: lo que tienen que parecerse dos claves que no son iguales (`parecido`)
 ROTULOS = ('gráfico', 'grafico', 'cuadro', 'recuadro', 'tabla', 'table', 'figura', 'figure', 'fig.', 'chart', 'esquema',
            'mapa', 'ilustración', 'ilustracion', 'exhibit', 'box')
 
@@ -525,16 +530,60 @@ def es_rotulo(t):
     return False
 
 
+def clave(m):
+    """0.45.1: la máscara de un renglón para compararlo: solo sus letras y los #, sin blancos ni signos (el OCR de un
+    escaneo parte las palabras distinto en cada página: «eco nom ics», «econom ics»)"""
+    return ''.join(ch for ch in m if ch == '#' or unicodedata.category(ch)[0] == 'L')
+
+
+def parecido(a, b):
+    """0.45.1: cuánto se parecen dos claves: las letras que casan en orden (la subsecuencia común más larga) entre las de la
+    más larga, como Lin (HP, 2002); 1 si son iguales, 0 si una está vacía"""
+    if a == b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    previa = [0] * (len(b) + 1)
+    for ca in a:
+        fila = [0] * (len(b) + 1)
+        for j, cb in enumerate(b):
+            fila[j + 1] = previa[j] + 1 if ca == cb else max(previa[j + 1], fila[j])
+        previa = fila
+    return previa[-1] / max(len(a), len(b))
+
+
+def del_rotulo(a, b):
+    """0.45.1: si el renglón b, el siguiente con texto tras a, es del mismo bloque: debajo (hueco de −0,5 a HUECO_PARRAFO
+    altos), solapados a lo ancho y con el alto ± TAMANO (el título de un recuadro, en varios renglones bajo su rótulo)"""
+    if a['vertical'] or b['vertical']:
+        return False
+    alto = max(a['alto'], b['alto'])
+    if alto <= 0:
+        alto = 1.0
+    ca, cb = a['caja'], b['caja']
+    if min(ca[0] + ca[2], cb[0] + cb[2]) - max(ca[0], cb[0]) <= 0:
+        return False
+    hueco = (ca[1] - (cb[1] + cb[3])) / alto
+    return -0.5 <= hueco <= HUECO_PARRAFO and abs(a['alto'] - b['alto']) / alto <= TAMANO
+
+
 def franjas(letras, renglones, caja, giro=0):
-    """Los renglones de las franjas de arriba y de abajo de una página, sin los rótulos: dicts con arriba, mascara, y
-    (abajo del renglón, desde abajo de la página), alto, primera y ultima. caja: (x, y, ancho, alto) de la página en el
-    espacio PDF. Las páginas giradas y los renglones girados no cuentan."""
+    """Los renglones de las franjas de arriba y de abajo de una página, sin los rótulos: dicts con arriba, mascara, clave,
+    y (abajo del renglón, desde abajo de la página), alto, tolerancia (lo que puede cambiar su altura en otra página),
+    primera y ultima. caja: (x, y, ancho, alto) de la página en el espacio PDF. Las páginas giradas y los renglones
+    girados no cuentan. Desde la 0.45.1, los renglones justo debajo de un rótulo (`del_rotulo`) son del rótulo."""
     if giro:
         return []
     x, y, an, al = caja
-    res = []
+    res, previo = [], None      # previo: el renglón anterior con texto y si es rótulo (o de su bloque)
     for r in renglones:
-        if r['vertical']:
+        t, g = texto_renglon(letras, r, lambda i: True, collections.Counter())
+        t = t + ('-' if g else '')
+        if not t:
+            continue
+        rotulo = es_rotulo(t) or (previo is not None and previo[1] and del_rotulo(previo[0], r))
+        previo = (r, rotulo)
+        if r['vertical'] or rotulo:
             continue
         c = r['caja']
         if c[1] >= y + al - FRANJA * al:
@@ -543,21 +592,27 @@ def franjas(letras, renglones, caja, giro=0):
             arriba = False
         else:
             continue
-        t, g = texto_renglon(letras, r, lambda i: True, collections.Counter())
-        t = t + ('-' if g else '')
-        if not t or es_rotulo(t):
-            continue
-        res.append(dict(arriba=arriba, mascara=mascara(t), y=c[1] - y, alto=r['alto'] if r['alto'] > 0 else 1.0,
-                        primera=r['primera'], ultima=r['ultima']))
+        alto = r['alto'] if r['alto'] > 0 else 1.0
+        m = mascara(t)
+        res.append(dict(arriba=arriba, mascara=m, clave=clave(m), y=c[1] - y, alto=alto,
+                        tolerancia=max(ALTURA * alto, ALTURA_PAGINA * al), primera=r['primera'], ultima=r['ultima']))
     return res
 
 
+def iguales(a, b):
+    """0.45.1: si dos renglones de franja dicen lo mismo: la misma clave, o claves parecidas (≥ PARECIDO) con el alto
+    ± TAMANO"""
+    if a['clave'] == b['clave']:
+        return True
+    return abs(a['alto'] - b['alto']) / max(a['alto'], b['alto']) <= TAMANO and parecido(a['clave'], b['clave']) >= PARECIDO
+
+
 def repetidos(propia, vecinas):
-    """Los renglones de las franjas de una página que salen en alguna vecina, en la misma franja, con la misma máscara y a
-    la misma altura (± ALTURA altos): [(primera, ultima)]."""
+    """Los renglones de las franjas de una página que salen en alguna vecina: en la misma franja, a la misma altura (± su
+    tolerancia) y diciendo lo mismo (`iguales`): [(primera, ultima)]."""
     res = []
     for l in propia:
-        if any(o['arriba'] == l['arriba'] and o['mascara'] == l['mascara'] and abs(o['y'] - l['y']) <= ALTURA * l['alto']
+        if any(o['arriba'] == l['arriba'] and abs(o['y'] - l['y']) <= l['tolerancia'] and iguales(l, o)
                for v in vecinas for o in v):
             res.append((l['primera'], l['ultima']))
     return res
