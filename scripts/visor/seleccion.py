@@ -186,12 +186,16 @@ def seleccionar(doc, k0, p0, k1, p1):
     franja = None
     if a[0] == b[0]:
         franja = seleccion_regla.franja_de(doc.pagina(a[0]).trozos(), a[1], b[1])
-    partes, pintado = [], {}
+    partes, pintado, para_copiar = [], {}, []
     for k, lo, n in tramos:
         pag = doc.pagina(k)
         dentro, fuera = seleccion_regla.seleccion_pagina(pag.letras_regla, pag.trozos(), lo, lo + n - 1, franja)
         pintado[k] = [caja for (_, _, _, caja) in dentro]
-        partes.append(''.join(pag.letra_texto(i) for i in seleccion_regla.seleccionadas(lo, lo + n - 1, fuera)))
+        elegidas = seleccion_regla.seleccionadas(lo, lo + n - 1, fuera)
+        partes.append(''.join(pag.letra_texto(i) for i in elegidas))
+        para_copiar.append((pag.letras_regla, pag.trozos(), set(elegidas).__contains__))
+    # 0.44: lo que se copia (seleccion_regla.copiar, la regla de Copiar.swift)
+    seleccionar.copia = seleccion_regla.copiar(para_copiar)[0]
     return '\n'.join(partes), tramos, (como0, como1), pintado
 
 
@@ -275,6 +279,9 @@ def main():
     ap.add_argument('--json', action='store_true', help='resultado en JSON')
     ap.add_argument('--palabras', metavar='DOC:PAGINA', help='lista las palabras de una página con su posición')
     ap.add_argument('filtro', nargs='?', help='con --palabras, solo las que contienen este texto')
+    ap.add_argument('--escribir-copias', metavar='FICHERO',
+                    help='0.44: escribe en FICHERO los casos con lo que se copia de cada uno («copia»), salvo los de las '
+                         'facturas (datos personales); se compara al instalar con Copiar.swift')
     a = ap.parse_args()
 
     with open(os.path.join(a.corpus, 'corpus.json'), encoding='utf-8') as f:
@@ -305,7 +312,14 @@ def main():
             c['_k0'], c['_k1'] = k0, k1
             p0, p1 = punto(doc.pagina(k0), desde), punto(doc.pagina(k1), hasta)
             texto, tramos, como, pintado = seleccionar(doc, k0, p0, k1, p1)
+            copia = getattr(seleccionar, 'copia', '')
+            if a.escribir_copias and not c['doc'].startswith('factura'):
+                c['copia'] = copia
             igual = (texto == c['espera']) if c.get('exacto') else (junta(texto) == junta(c['espera']))
+            # 0.44: lo que se copia, si el caso lo dice (exacto)
+            if 'copia' in c and copia != c['copia']:
+                igual = False
+                r['copia_sale'] = copia
             # 0.40: cuántos recuadros se pintan, si el caso lo dice (0.41: con la regla de columnas)
             trozos = sum(len(v) for v in pintado.values())
             if 'trozos' in c and trozos != c['trozos']:
@@ -317,6 +331,16 @@ def main():
             r.update(acierta=False, falta=str(e))
         resultados.append(r)
 
+    if a.escribir_copias:
+        with open(a.casos or os.path.join(a.corpus, 'seleccion.json'), encoding='utf-8') as f:
+            entero = json.load(f)
+        por_id = {c['id']: c for c in casos}
+        for c in entero['casos']:
+            if c['id'] in por_id and 'copia' in por_id[c['id']]:
+                c['copia'] = por_id[c['id']]['copia']
+        with open(a.escribir_copias, 'w', encoding='utf-8') as f:
+            json.dump(entero, f, ensure_ascii=False, indent=1)
+            f.write('\n')
     aciertos = sum(1 for r in resultados if r['acierta'])
     fallos = [r for r in resultados if not r['acierta'] and r['estado'] != 'conocido']
     conocidos = [r for r in resultados if not r['acierta'] and r['estado'] == 'conocido']

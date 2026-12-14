@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.43.2, 8-14/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.44, 8-14/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1241,7 +1241,7 @@ después.
   `mesaMarco {x, y, ancho, alto, visible, activa, debajo, lado}` (`lado`: dónde van las
   miniaturas, `{x, y, ancho, alto}`, o null); `mesaIr {pagina[, x, y, ancho, alto]}` (con recuadro → `{escala, pantalla}`: dónde ha quedado a la vista); `mesaBuscar {texto}`
   → `{n, i}` (sin mayúsculas ni tildes; resalta todo y va al primero desde la página a la vista); `mesaSiguiente {paso}` → `{n, i}`;
-  `mesaDesplazar {como}`; `mesaZoom {como}`; `mesaCopiar` → `{n}`; `mesaElegir` → `{rutas}`; `mesaReiniciar` (al cargar la página,
+  `mesaDesplazar {como}`; `mesaZoom {como}`; `mesaCopiar` → `{n}` (desde la 0.44, también con el visor de prueba); `mesaElegir` → `{rutas}`; `mesaReiniciar` (al cargar la página,
   también con ⌘R: olvida los documentos de antes). Marcas: `mesaMarcar {doc, marca: {id, tipo, color, lineas, comentario, texto,
   tamano}}` → `{lineas}` (tipos: resaltado, mensaje, subrayado, tachado, texto, nota y otra; las de un cuadro de texto o una nota,
   calculadas por la envoltura); `mesaQuitarMarca {doc, marca}`; `mesaOcultarMarca {doc, marca, ocultar}`; `mesaMenu {mostrar,
@@ -1718,3 +1718,9 @@ después.
   que las páginas salen derechas y con sus colores de siempre (una página con color, si hay), y decir a Claude «hecho» y
   si se notan los atascos. Instalada el 14/12/2026 a las 10:17 (1579 de 1579): en la prueba fija, de 285 atascos a 0 y
   un 24 % menos de procesador de la app; los colores, bien (el usuario, 10:21).
+  **0.44 (14/12/2026, de prueba)**: copiar. Con algo seleccionado, ⌘C lo copia como texto normal: los renglones de un
+  párrafo, juntos; la palabra partida a final de renglón, unida sin guion (si detrás va mayúscula o cifra, con guion); los
+  títulos, las listas, las tablas y las fórmulas, cada renglón en el suyo; entre páginas, un salto. El registro solo apunta
+  cuántas letras y renglones, nunca el texto. Cómo probarla: instalar, seleccionar un párrafo de un libro o artículo (mejor
+  con una palabra partida), ⌘C y pegarlo en Notas o en un correo; probar también un trozo de tabla y una lista. Decir a
+  Claude «hecho» y qué no sale como se esperaba.

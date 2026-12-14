@@ -1,7 +1,7 @@
 // La Mesa con el visor propio (0.19, F2, primera parte): lo que el puente le pide a la Mesa cuando en Ajustes › Mesa se elige
 // el visor de prueba con PDFium (mesaReiniciar {motor: "pdfium"}). Cumple las órdenes y los avisos de lectura del contrato del
 // puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom, buscar —desde la 0.29— y el aviso «pagina»); las
-// demás contestan que en el visor de prueba aún no están (copiar y marcar, F3 y F4).
+// demás contestan que en el visor de prueba aún no están (marcar, F4). Desde la 0.44, copiar (F3).
 //
 // Seleccionar (0.40, F3): arrastrar con el ratón selecciona texto con la regla de Seleccion.swift, de una página a otra si
 // se ven las dos, y lo seleccionado se pinta partido en los huecos grandes. Un clic sin arrastrar lo quita. La letra de cada
@@ -9,10 +9,11 @@
 // de las 10 últimas páginas usadas (R6, `letrasRecientes`), con sus trozos desde la 0.41. Los recuadros se calculan solo
 // para las páginas de la zona (lo que se ve y media pantalla más arriba y abajo) y se guardan con su tramo y su franja: al
 // desplazarse, solo los de las páginas nuevas. Desde la 0.41, la regla de columnas: dentro de una página, con partes lado a
-// lado, solo las columnas por las que pasa el arrastre (`SeleccionTexto.franja`). Aún no se copia (0.43): mesaCopiar, con
-// algo seleccionado, lo dice. Desde la 0.42, al llegar al borde arrastrando, lo que se ve se desplaza, cada vez más deprisa
-// (AlBorde.swift: la cuenta; aquí, el reloj `relojBorde`, que mueve lo que se ve y con ello el foco); desde la 0.43.1, con
-// los milisegundos de `Medidas.ahora()` bien contados (`AlBorde.paso`): en la 0.42 empezaba ya a lo más deprisa.
+// lado, solo las columnas por las que pasa el arrastre (`SeleccionTexto.franja`). Desde la 0.44, mesaCopiar (⌘C) copia lo
+// seleccionado con la regla de Copiar.swift (`copiar`). Desde la 0.42, al llegar al borde arrastrando, lo que se ve se
+// desplaza, cada vez más deprisa (AlBorde.swift: la cuenta; aquí, el reloj `relojBorde`, que mueve lo que se ve y con ello
+// el foco); desde la 0.43.1, con los milisegundos de `Medidas.ahora()` bien contados (`AlBorde.paso`): en la 0.42 empezaba
+// ya a lo más deprisa.
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
 // R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
@@ -856,11 +857,59 @@ final class MesaLectura: NSObject {
                 "error": "\(que) aún no está en el visor de prueba (PDFium). Para usarlo, vuelve al visor de Apple en Ajustes › Mesa."]
     }
 
-    /// 0.40: mesaCopiar (⌘C). Copiar llega en la 0.43: con algo seleccionado en la pestaña a la vista, se dice; sin nada,
-    /// como hasta ahora ({n: 0}: la página dice que no hay nada seleccionado)
-    func copiar() -> [String: Any] {
-        guard seleccion != nil, let n = actual, seleccionDoc == n else { return ["ok": true, "n": 0] }
-        return noDisponible("Copiar lo seleccionado")
+    /// 0.44: mesaCopiar (⌘C): lo seleccionado en la pestaña a la vista, al portapapeles, con la regla de Copiar.swift. Las
+    /// letras de cada página se leen en la cola del motor (las de en medio de una selección larga pueden no estar en R6, que
+    /// solo es del hilo principal) y allí mismo se hace el texto; el portapapeles, el registro (solo cuentas, nunca el texto)
+    /// y la respuesta, en el hilo principal. Sin nada seleccionado, o si no queda texto, {n: 0} (la página dice que no hay
+    /// nada seleccionado). Después, R2, como tras cada trabajo del motor.
+    func copiar(listo: @escaping ([String: Any]) -> Void) {
+        guard let s = seleccion, let n = actual, seleccionDoc == n, let t = pestanas[n], let d = t.documento else {
+            listo(["ok": true, "n": 0])
+            return
+        }
+        let t0 = Medidas.ahora()
+        let umbral = MesaLectura.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            var paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)] = []
+            var fallo: String? = nil
+            for p in s.paginas {
+                switch d.texto(pagina: p) {
+                case .success(let tp):
+                    guard let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
+                    let tr = Seleccion.trozos(tp.letras)
+                    let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja)
+                    paginas.append((letras: tp.letras, trozos: tr,
+                                    dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr)))
+                case .failure(let f):
+                    fallo = "página \(p): \(f)"
+                }
+                if fallo != nil { break }
+            }
+            let hecho = fallo == nil ? Copiar.texto(paginas: paginas) : nil
+            var antes: Double? = nil
+            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
+            let reciclado = d.reciclarSiToca(umbral: umbral)
+            var despues: Double? = nil
+            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let r = reciclado { self.anotarReciclado(n, r, antes, despues) }
+                let ms = Medidas.ms(Medidas.ahora() - t0)
+                guard let h = hecho else {
+                    self.anotar("lectura copiar doc=\(n): no se ha podido (\(fallo ?? "¿?")); \(ms)")
+                    listo(["ok": false, "codigo": "motor", "error": "No se ha podido copiar lo seleccionado (\(fallo ?? "¿?"))."])
+                    return
+                }
+                let caracteres = h.texto.count
+                if caracteres > 0 {
+                    let tablero = NSPasteboard.general
+                    tablero.clearContents()
+                    tablero.setString(h.texto, forType: .string)
+                }
+                self.anotar("lectura copiar doc=\(n): " + Copiar.linea(h.cuentas, caracteres: caracteres) + "; \(ms)")
+                listo(["ok": true, "n": caracteres])
+            }
+        }
     }
 
     /// 0.40: mesaSeleccion (la página quita lo seleccionado; por ejemplo, con Esc)

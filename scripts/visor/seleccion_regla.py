@@ -24,6 +24,10 @@ Las letras son diccionarios como los de casos_motor.leer_pagina (los mismos camp
   mientras se arrastra; en la 0.40 se calculaban con el tramo, y en 50 de 1440 tramos al azar del corpus salía distinto,
   en fórmulas y en renglones en el límite) y lo seleccionado de una página son sus trozos dentro del tramo, recortados
   (`seleccion_pagina`); `cajas`, lo mismo sin la regla de columnas (para las pruebas).
+- Copiar (0.44; aprobado el 14/12/2026 a las 22:35, VISOR.md §7, «Copiar (0.44)»): `copiar` junta los renglones de un
+  párrafo con un espacio y une sin guion la palabra partida a final de renglón (el guion de PDFium; se queda si detrás va
+  una mayúscula o una cifra), salvo los saltos de `salto` (tablas y fórmulas, girados, cambio de alto, hueco, otro sitio,
+  renglón corto) y las listas (`empieza_lista`); entre páginas, salto. Lo mismo que Copiar.swift, función a función.
 - Regla de columnas (0.41; decisión 6 de F3, acordada el 11/12/2026 a las 15:41): la franja es lo que va, a lo ancho del
   renglón, del trozo entero donde empieza lo seleccionado al trozo entero donde acaba (`franja`), solo dentro de una página
   (pasar a otra es cruzar el hueco grande que hay entre las dos: el orden del texto). En una página donde algún renglón
@@ -32,7 +36,9 @@ Las letras son diccionarios como los de casos_motor.leer_pagina (los mismos camp
   medio; de punta a punta, filas enteras. Si no hay ningún renglón así (prosa, o columnas guardadas una detrás de otra),
   todo, como la regla v0.
 """
+import collections
 import math
+import unicodedata
 
 # Unicode White_Space: lo mismo que Unicode.Scalar.Properties.isWhitespace en Swift (como en busqueda.py)
 BLANCOS = {0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x85, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000} \
@@ -276,3 +282,180 @@ def seleccionadas(lo, hi, fuera):
     for t in fuera:
         quitar.update(range(t['primera'], t['ultima'] + 1))
     return [i for i in range(lo, hi + 1) if i not in quitar]
+
+
+# --- 0.44: copiar --------------------------------------------------------------------------------------------------------
+
+HUECO_PARRAFO = 0.8   # altos de hueco entre dos renglones a partir de los que empieza otro párrafo
+CORTO = 2.0           # altos que le faltan a un renglón hasta el borde de su columna para que ahí acabe el párrafo
+TAMANO = 0.2          # cambio del alto (título, nota al pie): otro bloque
+LIGADURAS = {0xFB00: 'ff', 0xFB01: 'fi', 0xFB02: 'fl', 0xFB03: 'ffi', 0xFB04: 'ffl', 0xFB05: 'st', 0xFB06: 'st'}
+VINETAS = set('•‣◦▪▫●○■□►✓✔*·–—-')
+ROMANOS = set('ivxlc')
+
+
+def renglones_copia(letras, trozos):
+    """Los renglones de una página para copiar (Copiar.renglones): sus trozos, la unión de sus cajas, el alto mediano de sus
+    letras que se pintan (el ancho si va girado), sus letras primera y última, si va girado y el borde de su columna (de
+    los renglones de un trozo que se solapan con él a lo ancho, el borde derecho que deja a su izquierda el 90 %)."""
+    res, i = [], 0
+    while i < len(trozos):
+        j = i
+        while j + 1 < len(trozos) and trozos[j + 1]['renglon'] == trozos[i]['renglon']:
+            j += 1
+        ts = trozos[i:j + 1]
+        caja = ts[0]['caja']
+        for t in ts[1:]:
+            caja = union(caja, t['caja'])
+        vertical = ts[0]['vertical']
+        altos = []
+        for t in ts:
+            for k in range(t['primera'], t['ultima'] + 1):
+                l = letras[k]
+                if l['generada'] or es_blanco(l) or l['holgada'][3] <= 0:
+                    continue
+                altos.append(l['holgada'][2] if vertical else l['holgada'][3])
+        res.append(dict(trozos=ts, caja=caja, alto=mediana(altos), primera=ts[0]['primera'], ultima=ts[-1]['ultima'],
+                        vertical=vertical, borde=caja[0] + caja[2]))
+        i = j + 1
+    unos = [r for r in res if len(r['trozos']) == 1 and not r['vertical']]
+    for r in res:
+        c = r['caja']
+        der = sorted(o['caja'][0] + o['caja'][2] for o in unos
+                     if min(o['caja'][0] + o['caja'][2], c[0] + c[2]) - max(o['caja'][0], c[0]) > 0)
+        if der:
+            r['borde'] = der[len(der) * 9 // 10]
+    return res
+
+
+def _sin_texto(cod):
+    return cod == 0 or 0xD800 <= cod <= 0xDFFF or cod > 0x10FFFF
+
+
+def texto_renglon(letras, r, dentro, cuentas):
+    """(texto, guion): las letras del renglón que están dentro, con los blancos y las generadas juntados en un espacio (ni
+    al principio ni al final), las ligaduras en letras y sin guiones blandos ni letras sin texto. Si acaba en el guion de
+    PDFium, va fuera del texto y `guion` es True (lo decide quien junta)."""
+    s, espacio, guion = [], False, False
+    for k in range(r['primera'], r['ultima'] + 1):
+        if not dentro(k):
+            continue
+        l = letras[k]
+        cod = l['codigo']
+        if l['guion']:
+            trozo = '-'
+        elif l['generada'] or es_blanco(l):
+            espacio = True
+            continue
+        elif _sin_texto(cod):
+            cuentas['sin texto'] += 1
+            continue
+        elif cod == 0xAD:
+            cuentas['guiones blandos'] += 1
+            continue
+        elif cod in LIGADURAS:
+            trozo = LIGADURAS[cod]
+            cuentas['ligaduras'] += 1
+        else:
+            trozo = chr(cod)
+        if espacio and s:
+            s.append(' ')
+        espacio = False
+        s.append(trozo)
+        guion = bool(l['guion'])
+    if guion:
+        s.pop()
+        if s and s[-1] == ' ':
+            s.pop()
+    return ''.join(s), guion
+
+
+def salto(a, b):
+    """Por qué no se junta el renglón a con el siguiente, b (Copiar.salto); None: se juntan."""
+    if len(a['trozos']) > 1 or len(b['trozos']) > 1:
+        return 'tabla'
+    if a['vertical'] or b['vertical']:
+        return 'girado'
+    alto = max(a['alto'], b['alto'])
+    if alto <= 0:
+        alto = 1.0
+    if abs(a['alto'] - b['alto']) / alto > TAMANO:
+        return 'tamaño'
+    ca, cb = a['caja'], b['caja']
+    if min(ca[0] + ca[2], cb[0] + cb[2]) - max(ca[0], cb[0]) > 0:
+        hueco = (ca[1] - (cb[1] + cb[3])) / alto
+        if hueco > HUECO_PARRAFO:
+            return 'hueco'
+        if hueco < -0.5:
+            return 'arriba'
+    elif cb[1] + cb[3] < ca[1] - 0.5 * alto:
+        return 'otro sitio'
+    if (a['borde'] - (ca[0] + ca[2])) / alto > CORTO:
+        return 'corto'
+    return None
+
+
+def empieza_lista(t):
+    """Si un renglón empieza con viñeta y espacio, o con 1 o 2 cifras, una letra o de 1 a 5 números romanos en minúscula,
+    entre paréntesis o no, seguidos de punto o paréntesis y espacio (Copiar.empiezaLista)."""
+    if len(t) >= 2 and t[0] in VINETAS and t[1] == ' ':
+        return True
+    i = 1 if t[:1] == '(' else 0
+
+    def cierra(j):
+        return t[j:j + 1] in ('.', ')') and t[j + 1:j + 2] == ' '
+
+    j = i
+    while j < len(t) and j - i < 3 and '0' <= t[j] <= '9':
+        j += 1
+    if j > i:
+        return j - i <= 2 and cierra(j)
+    if i < len(t) and t[i].isascii() and t[i].isalpha() and cierra(i + 1):
+        return True
+    j = i
+    while j < len(t) and j - i < 6 and t[j] in ROMANOS:
+        j += 1
+    return 1 <= j - i <= 5 and cierra(j)
+
+
+def mayuscula_o_cifra(t):
+    return bool(t) and unicodedata.category(t[0]) in ('Lu', 'Nd')
+
+
+def copiar(paginas):
+    """(texto, cuentas): lo copiado de varias páginas en orden, cada una (letras, trozos, dentro), con dentro(k) True si la
+    letra k está seleccionada (seleccionadas). Entre páginas, un salto de renglón (hasta la 0.45)."""
+    cuentas = collections.Counter()
+    salida, pendiente, hay = [], False, False
+    for letras, trozos, dentro in paginas:
+        anterior, en_pagina = None, False
+        for r in renglones_copia(letras, trozos):
+            t, guion = texto_renglon(letras, r, dentro, cuentas)
+            if not t and not guion:
+                continue
+            cuentas['renglones'] += 1
+            en_pagina = True
+            if hay:
+                motivo = 'página' if anterior is None else (salto(anterior, r) or ('lista' if empieza_lista(t) else None))
+                if motivo:
+                    cuentas['salto ' + motivo] += 1
+                    if pendiente:
+                        salida.append('-')
+                    salida.append('\n')
+                elif pendiente:
+                    if mayuscula_o_cifra(t):
+                        salida.append('-')
+                        cuentas['guiones dejados'] += 1
+                    else:
+                        cuentas['guiones quitados'] += 1
+                    cuentas['juntados'] += 1
+                else:
+                    salida.append(' ')
+                    cuentas['juntados'] += 1
+            salida.append(t)
+            pendiente, hay, anterior = guion, True, r
+        if en_pagina:
+            cuentas['páginas'] += 1
+    if pendiente:
+        salida.append('-')
+    return ''.join(salida), cuentas

@@ -10,7 +10,9 @@
 //
 // Desde la 0.40, los puntos de cada muestra también con la copia de FPDFText_GetCharIndexAtPos de la selección
 // (Seleccion.letraEn, con las letras del Mac) y, aparte, los casos de selección del usuario (seleccion.json, los de
-// scripts/visor/seleccion.py) con la regla de la app: `probarSeleccionCorpus`, que también solo informa.
+// scripts/visor/seleccion.py) con la regla de la app: `probarSeleccionCorpus`, que también solo informa. Desde la 0.44, en los
+// casos que lo traen («copia», escrito por `seleccion.py --escribir-copias` con la copia en Python; nunca en las facturas),
+// también lo que se copia (Copiar.swift).
 
 import Foundation
 import CoreGraphics
@@ -407,6 +409,8 @@ func probarSeleccionCorpus() -> [String] {
     var conocidos = 0
     var mal: [String] = []
     var faltan: [String] = []
+    var copias = 0          // 0.44: casos con «copia»
+    var copiasBien = 0
     for c in casos {
         let id = c["id"] as? String ?? "?"
         let conocido = (c["estado"] as? String) == "conocido"
@@ -446,12 +450,24 @@ func probarSeleccionCorpus() -> [String] {
         if s.desde.pagina == s.hasta.pagina { s.franja = Seleccion.franja(de: s, trozos: Seleccion.trozos(ta.letras)) }
         var partes: [String] = []
         var trozos = 0
+        var paraCopiar: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)] = []
         for k in s.paginas {
             guard let t = pagina(k), let tramo = s.tramo(pagina: k, cuantas: t.letras.count) else { continue }
             let tr = Seleccion.trozos(t.letras)
             let sel = Seleccion.pagina(letras: t.letras, trozos: tr, tramo: tramo, franja: s.franja)
-            partes.append(Seleccion.texto(t.letras, indices: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr)))
+            let elegidas = Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr)
+            partes.append(Seleccion.texto(t.letras, indices: elegidas))
+            paraCopiar.append((letras: t.letras, trozos: tr, dentro: elegidas))
             trozos += sel.cajas.count
+        }
+        if let copia = c["copia"] as? String {          // 0.44
+            copias += 1
+            let hecha = Copiar.texto(paginas: paraCopiar).texto
+            if hecha == copia {
+                copiasBien += 1
+            } else {
+                mal.append("\(id): copia «\(String(hecha.prefix(100)).debugDescription)», espera «\(String(copia.prefix(100)).debugDescription)»")
+            }
         }
         let sale = partes.joined(separator: "\n")
         let espera = c["espera"] as? String ?? ""
@@ -471,6 +487,7 @@ func probarSeleccionCorpus() -> [String] {
     }
     for d in abiertos.values { motor.esperando { d.cerrar() } }
     var cabecera = "Selección en el corpus (solo informa; regla de la 0.41, con columnas): \(aciertos) de \(casos.count) casos aciertan"
+    if copias > 0 { cabecera += "; copiar (0.44): \(copiasBien) de \(copias)" }
     if conocidos > 0 { cabecera += "; \(conocidos) fallos conocidos" }
     if !faltan.isEmpty { cabecera += "; sin probar: " + faltan.joined(separator: ", ") }
     cabecera += String(format: "; %.1f s", (Medidas.ahora() - t0) / 1000)
