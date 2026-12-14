@@ -1410,6 +1410,37 @@ cada vez más rápido»):
   salvo si sigue mayúscula o cifra. Ligaduras a letras, fuera los guiones blandos, blancos juntos y fuera las letras sin
   texto. En el registro, solo cuentas, nunca el texto.
 
+**Cabeceras, pies y notas al copiar entre páginas (0.45): lo medido** (14/12/2026, 22:56–23:20, con el PDFium de la app en la
+nube y el corpus; `/tmp/medir_copiar`, fuera del repositorio). Lo decidido el 11/12 (decisión 5 de F3, opción C): solo entre
+páginas; franjas de arriba y abajo; repetido en páginas vecinas o alternas, con los números aparte; lo quitado, sin pintar;
+dentro si la selección empieza o acaba en ello; un ajuste para copiarlo todo; las notas al pie, al final de lo copiado.
+- 0.44 probada (14/12, 22:51): 1592 de 1592; en el corpus, «copiar: 19 de 19» (Swift igual que la copia en Python). El
+  usuario pegó varias copias del libro de De Grauwe: «funciona muy bien». Lo que queda en lo pegado: la cabecera de la
+  página («…S OF MONETARY UNION»), un rótulo de una figura («France») y las notas al pie en medio; y los errores del
+  reconocimiento de texto del propio PDF («th,ese», «w_as», «pos1hve»), que se copian tal cual. La prueba fija de esa
+  instalación, con «bajo consumo sí → sí» (el usuario había dicho a las 22:15 que lo quitaba): 1 atasco, 0 vueltas lentas.
+- Repetidos en la franja de arriba o de abajo (10 % del alto de la página; con el 5 %, casi nada: 0 en KOF, BdE y el
+  tema) en una página a 1 o 2 de distancia, con las cifras cambiadas por # y a la misma altura (± un alto): KOF 31 (las
+  dos cabeceras que se alternan), BdE SMI 45 (el pie «BANCO DE ESPAÑA # DOCUMENTO OCASIONAL N.º #» en 38 de 47 páginas y
+  los títulos de dos recuadros que siguen en otra página), JIE 12 (las dos cabeceras), el tema 30 (los números de página),
+  De Grauwe 85 (números y cabeceras, también las mal reconocidas), BCE 54 (cabecera, «Pág. #» y la cabecera de una tabla
+  que sigue en otra página), las de Studocu 142 (la marca de agua con el correo del usuario), las diapositivas 9 y el
+  escaneado de 1981 6. Sin la regla de los rótulos salían también «Gráfico #», «Recuadro #», «Cuadro #», «Table #» y
+  «Figura # — …» (falsos: títulos de figuras y tablas arriba de la página); con ella (los que empiezan por Gráfico,
+  Cuadro, Recuadro, Tabla, Table, Figura, Figure, Fig., Chart, Esquema, Mapa, Ilustración, Exhibit o Box), ninguno.
+- Artefactos marcados por el PDF (`FPDFText_GetTextObject` y la marca «Artifact» del objeto): 389 de 2944 letras en las
+  diapositivas y 28 de 58 705 en BdE SMI; 0 en los demás (BCE, Studocu, el tema, el escaneado, las facturas, girado).
+- Notas al pie (el bloque de abajo, por debajo del último renglón del tamaño del texto, con letra más pequeña, < 0,9 del
+  alto, desde el primer renglón que empieza con número o llamada: *, †, ‡, §, superíndices): BdE SMI 20 páginas (107
+  renglones), BdE swaps 15 (123), KOF 12 (51; también la de los autores, «* Florian Haelg…»), JIE 7 (69), De Grauwe 18
+  de 40 (50); el tema y BCE, ninguna. El pie del BdE caía dentro del bloque: hay que quitar antes cabeceras y pies.
+- Párrafo que sigue en la página siguiente (sin cabeceras, pies ni notas; el último renglón llega al borde, sin cambio de
+  tamaño ni lista): KOF 11 de 31 cambios de página, BdE SMI 14 de 46, BdE swaps 7 de 31, De Grauwe 14 de 256, JIE 2 de
+  12; con guion al final de la página, ninguno.
+- Propuesta (pendiente del visto bueno), en dos versiones: 0.45, cabeceras, pies y números de página fuera (también de lo
+  pintado; dentro si la selección empieza o acaba en ellos), el párrafo que sigue en otra página junto y el ajuste para
+  copiarlo todo; 0.45.1, las notas al pie al final de lo copiado.
+
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
 - **Recuadros sin querer.** El Resaltador hace recuadro cuando `hayTexto` (PDFKit) no encuentra letra. Pulsaciones del
