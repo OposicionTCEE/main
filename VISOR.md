@@ -19,8 +19,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1. El 15/12 a las 00:01 («Sí»), tras probar
   la 0.45 con el libro escaneado: la 0.45.1 hace la regla de cabeceras más tolerante y las notas al pie pasan a la 0.45.2.
 - **0.45.1, cabeceras y pies también en los escaneados** (15/12/2026; aprobada a las 00:01, «Sí», tras lo visto en el Mac
-  con el libro de De Grauwe y lo medido, §7, «Cabeceras y pies (0.45) en el Mac y propuesta de la 0.45.1»; sin instalar
-  aún):
+  con el libro de De Grauwe y lo medido, §7, «Cabeceras y pies (0.45) en el Mac y propuesta de la 0.45.1»; instalada el
+  17/12 a las 14:41, 1606 de 1606; corpus 35 de 35 y «copiar: 19 de 19»; prueba fija como la de la 0.45: 0 atascos,
+  procesador de la app 21,2 s, en uso máx 397 MB; el usuario, a las 14:50: «Todo perfecto», pero en el registro de este Mac
+  no hay ninguna selección ni copia con la 0.45.1, así que la regla nueva queda por probar a mano):
   - `Repetidos.swift`: se compara la clave (`clave`: solo letras y #, sin blancos ni signos); dos renglones dicen lo mismo
     (`iguales`) si sus claves son iguales o se parecen al menos 0,8 (`parecido`: la subsecuencia común más larga entre las
     letras de la más larga, como Lin) con el alto ± 20 %; la altura puede cambiar ± el mayor de 1 alto y el 2,5 % del alto
@@ -1539,6 +1541,29 @@ dentro si la selección empieza o acaba en ello; un ajuste para copiarlo todo; l
   y BdE swaps, igual. Sin el alto ± 20 %, el título de la p. 2 de BdE SMI casaba con el de la p. 3 (0,81; altos 9 y
   13,3). Los números romanos como cifras no cambian nada en el corpus (lo parecido ya los cubre).
 
+**Notas al pie (0.45.2): lo que hacen otros, lo medido y la propuesta** (17/12/2026; decisión 5 de F3, opción C: las
+notas al final de lo copiado; medido en la nube, `/tmp/arnes045/notas.py`, fuera del repositorio):
+- Otros: Xerox (patente US8023740, detección de notas): la nota está en una zona aparte, abajo de la página, precedida de
+  su llamada, y la misma llamada está en el cuerpo; combina las dos cosas. Microsoft (US9703759): la zona de notas, abajo
+  de la región o bajo la raya separadora, y las llamadas voladas del cuerpo. De Vos y otros (CLIN29): las notas cortan el
+  texto al final de cada página. Aquí: la zona y la llamada al empezar; ni la raya (es un dibujo, no texto) ni las
+  llamadas del cuerpo, por ahora.
+- Regla medida (con cabeceras, pies y números de página ya quitados, Repetidos): en cada página, el alto del texto es el
+  de más letras; zona de notas, los renglones de menos de 0,9 de ese alto sin ningún renglón del alto del texto debajo
+  que se solape a lo ancho (por columnas); la nota empieza en el primer renglón de la zona (de arriba abajo, en su
+  columna) que empieza con llamada: de 1 a 3 cifras, o *, †, ‡, §, ¶, cifras voladas, y detrás, con o sin espacio, una
+  letra. Sin el quitar de antes, el número de página del tema (del alto del texto, debajo) tapaba las notas: «el tema,
+  ninguna» en la medida del 14/12. Sin la letra detrás, salían falsas: exponentes de fórmulas del esquema del tema
+  («1−α»), marcas de un gráfico («0 075») y números sueltos del escaneado.
+- Medido: BdE SMI notas en 20 de 47 páginas (87 renglones), BdE swaps 15 de 32 (108), KOF 12 de 32 (51), JIE 9 de 13
+  (79), el tema 7 de 33 (21: sus 9 notas), De Grauwe 81 de 257 (243; de la 1 a la 22 del capítulo 1, salvo la 10 y la
+  15, en páginas mal reconocidas), las diapositivas 1 (una nota con *); BCE, el escaneado de 1981 y girado, ninguna.
+- Propuesta (pendiente del visto bueno): al copiar, las notas de cada página salen de su sitio y van al final de lo
+  copiado, tras un renglón en blanco, cada una en su renglón (los renglones de una nota, juntos), con un espacio tras su
+  número si va pegado («3El capital…» → «3 El capital…»); si lo seleccionado empieza dentro de una nota, nada se mueve;
+  lo pintado no cambia. Con las notas fuera, el párrafo que sigue en la página siguiente se junta también cuando en
+  medio había notas.
+
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
 - **Recuadros sin querer.** El Resaltador hace recuadro cuando `hayTexto` (PDFKit) no encuentra letra. Pulsaciones del
@@ -1640,7 +1665,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1606 desde la 0.45.1 [Probable: contado a mano]: 3 más en `PruebasRepetidos.swift`, sin PDFium. Sin PDFium, T = 1262.
+- T = 1606 desde la 0.45.1 (contado a mano y confirmado al instalar): 3 más en `PruebasRepetidos.swift`, sin PDFium. Sin PDFium, T = 1262.
 - T = 1603 desde la 0.45 (contado a mano y confirmado al instalar): 10 más en `PruebasRepetidos.swift` (8 sin PDFium y 2 con él) y 1 más
   en `PruebasCopiar.swift` (de una página a otra, ahora 2). Sin PDFium, T = 1259.
 - T = 1592 desde la 0.44 (contado a mano y confirmado al instalar): 13 más en `PruebasCopiar.swift` (12 sin PDFium y 1 con
