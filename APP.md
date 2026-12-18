@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.45.2, 8-18/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.46, 8-18/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1745,4 +1745,11 @@ después.
   cada una en su renglón y con un espacio tras su número si va pegado; lo que sigue de una nota en la página siguiente
   va con ella. Si se empieza a seleccionar dentro de una nota, no se mueve nada. Cómo probarla: instalar, copiar de una
   página a otra en el tema 3.A.43 (páginas 18 y 19), en De Grauwe y en el documento del Banco de España, y pegarlo.
-  Decir a Claude «hecho» y qué no sale como se esperaba.
+  Decir a Claude «hecho» y qué no sale como se esperaba. Instalada el 18/12/2026 a las 15:38 (1613 de 1613): «Todo parece
+  bien».
+  **0.46 (18/12/2026, de prueba)**: doble clic, la palabra (sin los signos de alrededor; partida a final de renglón,
+  entera); triple clic, el párrafo (los renglones que al copiar saldrían juntos; en una tabla, la celda); si se arrastra
+  sin soltar tras el doble o el triple clic, se amplía palabra a palabra o párrafo a párrafo; ⇧+clic alarga o acorta lo
+  seleccionado hasta ahí (sin nada seleccionado, desde el último clic). Cómo probarla: instalar y, en un tema, hacer doble
+  clic en una palabra, triple clic en un párrafo, doble clic y arrastrar, y un clic al principio de un pasaje y ⇧+clic al
+  final, varias páginas más abajo; copiar y pegar. Decir a Claude «hecho» y qué no sale como se esperaba.

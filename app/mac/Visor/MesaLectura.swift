@@ -316,6 +316,10 @@ final class MesaLectura: NSObject {
     private var relojBorde: Timer?
     private var cajasSeleccion: [Int: CajasSeleccion] = [:]
     private var arrastre: Arrastre?
+    /// 0.46: el ancla de lo seleccionado con su unidad (para alargarlo con ⇧+clic por palabras o por párrafos) y el último
+    /// clic sin arrastrar (para ⇧+clic sin nada seleccionado)
+    private var anclaHecha: (doc: Int, generacion: Int, pagina: Int, rango: ClosedRange<Int>, unidad: UnidadSeleccion)?
+    private var ultimoClic: (doc: Int, generacion: Int, pagina: Int, punto: CGPoint)?
     private let letrasRecientes = LetrasRecientes(capacidad: MesaLectura.paginasConLetras)
     private var letrasPedidas = Set<LetrasRecientes.Clave>()
     /// R6: las páginas cuyas letras se guardan, en total
@@ -380,6 +384,11 @@ final class MesaLectura: NSObject {
         var focoListo = false
         var comoFoco = ""
         var suelto = false
+        /// 0.46: por letras (arrastrar), palabras (doble clic) o párrafos (triple clic), y la unidad del ancla en su página
+        var unidad: UnidadSeleccion = .letra
+        var rangoAncla: ClosedRange<Int>? = nil
+        /// 0.46: con doble o triple clic en un signo, un blanco o lejos de las letras: nada que seleccionar
+        var sinUnidad = false
 
         init(doc: Int, generacion: Int, inicio: CGPoint, paginaAncla: Int, puntoAncla: CGPoint, t0: Double) {
             self.doc = doc
@@ -401,7 +410,7 @@ final class MesaLectura: NSObject {
         vista.lienzo.trozosDe = { [weak self] p in self?.trozosPara(p) }
         vista.lienzo.hallazgosDe = { [weak self] p in self?.marcasBusqueda(p) ?? [] }
         vista.lienzo.seleccionDe = { [weak self] p in self?.recuadrosSeleccion(p) ?? [] }     // 0.40
-        vista.lienzo.alRaton = { [weak self] gesto, punto, _ in self?.raton(gesto, punto) }
+        vista.lienzo.alRaton = { [weak self] gesto, punto, evento in self?.raton(gesto, punto, evento) }
         vista.alMoverse = { [weak self] in
             guard let self = self else { return }
             self.medirNuestro { self.movido() }
@@ -970,25 +979,72 @@ final class MesaLectura: NSObject {
 
     // MARK: - Seleccionar (0.40, F3)
 
-    /// Lo que llega del lienzo con el botón izquierdo
-    private func raton(_ gesto: GestoRaton, _ punto: CGPoint) {
+    /// Lo que llega del lienzo con el botón izquierdo (desde la 0.46, con cuántos clics y si va con ⇧)
+    private func raton(_ gesto: GestoRaton, _ punto: CGPoint, _ evento: NSEvent) {
         switch gesto {
-        case .pulsar: pulsar(punto)
+        case .pulsar: pulsar(punto, clics: evento.clickCount, mayus: evento.modifierFlags.contains(.shift))
         case .arrastrar: arrastrar(punto)
         case .soltar: soltarRaton()
         }
     }
 
     /// Pulsar: fuera lo seleccionado (un clic sin arrastrar lo quita, como en Vista Previa) y, si es sobre una página, empieza
-    /// una pulsación con su ancla; se piden las letras de esa página si no están
-    private func pulsar(_ c: CGPoint) {
+    /// una pulsación con su ancla; se piden las letras de esa página si no están. Desde la 0.46: con doble clic, la palabra,
+    /// y con triple, el párrafo (Clics.swift), ya al pulsar y, al arrastrar, por palabras o por párrafos; con ⇧, lo
+    /// seleccionado se alarga o se acorta desde su ancla hasta aquí (o, sin nada seleccionado, desde el último clic).
+    private func pulsar(_ c: CGPoint, clics: Int, mayus: Bool) {
+        if mayus, let t = pestanaActual(), t.documento != nil, alargar(t, hasta: c) { return }
         borrarSeleccion()
         guard let t = pestanaActual(), t.documento != nil else { return }
         guard let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c) else { return }
         let m = t.disposicion.marco(p)
-        arrastre = Arrastre(doc: t.n, generacion: t.generacion, inicio: c, paginaAncla: p,
-                            puntoAncla: CGPoint(x: c.x - m.minX, y: c.y - m.minY), t0: Medidas.ahora())
+        var a = Arrastre(doc: t.n, generacion: t.generacion, inicio: c, paginaAncla: p,
+                         puntoAncla: CGPoint(x: c.x - m.minX, y: c.y - m.minY), t0: Medidas.ahora())
+        if clics >= 2 {
+            a.unidad = clics == 2 ? .palabra : .parrafo
+            a.empezado = true
+            a.foco = (pagina: p, punto: a.puntoAncla)
+        }
+        arrastre = a
         pedirLetras(t, p)
+        if a.empezado { actualizarSeleccion() }
+    }
+
+    /// 0.46: ⇧+clic: una pulsación ya empezada con el ancla de lo seleccionado (y su unidad) o, sin nada seleccionado, con
+    /// el último clic sin arrastrar, y el foco aquí; false si no hay de dónde alargar (entonces es un clic normal)
+    private func alargar(_ t: Pestana, hasta c: CGPoint) -> Bool {
+        guard let q = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos) else { return false }
+        let mq = t.disposicion.marco(q)
+        let foco = (pagina: q, punto: CGPoint(x: c.x - mq.minX, y: c.y - mq.minY))
+        var a: Arrastre
+        if let s = seleccion, seleccionDoc == t.n {
+            if let h = anclaHecha, h.doc == t.n, h.generacion == t.generacion {
+                a = Arrastre(doc: t.n, generacion: t.generacion, inicio: c, paginaAncla: h.pagina, puntoAncla: .zero,
+                             t0: Medidas.ahora())
+                a.ancla = LetraDePagina(pagina: h.pagina, indice: h.rango.lowerBound)
+                a.rangoAncla = h.rango
+                a.unidad = h.unidad
+            } else {
+                a = Arrastre(doc: t.n, generacion: t.generacion, inicio: c, paginaAncla: s.ancla.pagina, puntoAncla: .zero,
+                             t0: Medidas.ahora())
+                a.ancla = s.ancla
+                a.rangoAncla = s.ancla.indice...s.ancla.indice
+            }
+        } else if let u = ultimoClic, u.doc == t.n, u.generacion == t.generacion {
+            a = Arrastre(doc: t.n, generacion: t.generacion, inicio: c, paginaAncla: u.pagina, puntoAncla: u.punto,
+                         t0: Medidas.ahora())
+        } else {
+            return false
+        }
+        pararBorde()
+        a.comoAncla = "⇧+clic"
+        a.empezado = true
+        a.foco = foco
+        arrastre = a
+        pedirLetras(t, a.paginaAncla)
+        pedirLetras(t, q)
+        actualizarSeleccion()
+        return true
     }
 
     /// Arrastrar: el ratón, también en lo que se ve (0.42, para desplazar al llegar al borde: `mirarBorde`), y el foco
@@ -1028,6 +1084,7 @@ final class MesaLectura: NSObject {
         guard var a = arrastre else { return }
         guard a.empezado else {
             arrastre = nil
+            ultimoClic = (doc: a.doc, generacion: a.generacion, pagina: a.paginaAncla, punto: a.puntoAncla)   // 0.46, ⇧+clic
             return
         }
         a.suelto = true
@@ -1045,10 +1102,23 @@ final class MesaLectura: NSObject {
             return
         }
         guard a.empezado else { return }
-        if a.ancla == nil, !a.sinTexto, let tp = letrasRecientes.letras(doc: a.doc, pagina: a.paginaAncla) {
+        if a.ancla == nil, !a.sinTexto, !a.sinUnidad, let tp = letrasRecientes.letras(doc: a.doc, pagina: a.paginaAncla) {
             if let r = Seleccion.letra(en: tp.geometria.aPDF(a.puntoAncla), letras: tp.letras) {
-                a.ancla = LetraDePagina(pagina: a.paginaAncla, indice: r.indice)
-                a.comoAncla = r.como
+                // 0.46: la unidad del ancla (la palabra o el párrafo); en un signo, un blanco o lejos de las letras, nada
+                if a.unidad != .letra {
+                    if !r.como.hasPrefix("la más cercana"), let tr = letrasRecientes.trozos(doc: a.doc, pagina: a.paginaAncla),
+                       let u = Clics.unidad(a.unidad, letras: tp.letras, trozos: tr, r.indice) {
+                        a.rangoAncla = u
+                        a.ancla = LetraDePagina(pagina: a.paginaAncla, indice: r.indice)
+                        a.comoAncla = r.como
+                    } else {
+                        a.sinUnidad = true
+                    }
+                } else {
+                    a.ancla = LetraDePagina(pagina: a.paginaAncla, indice: r.indice)
+                    if a.comoAncla.isEmpty { a.comoAncla = r.como }
+                    if a.rangoAncla == nil { a.rangoAncla = r.indice...r.indice }
+                }
             } else {
                 a.sinTexto = true       // un escaneado sin texto reconocido: no hay nada que seleccionar (hasta el OCR)
             }
@@ -1058,8 +1128,21 @@ final class MesaLectura: NSObject {
         if let ancla = a.ancla, let f = a.foco, let tp = letrasRecientes.letras(doc: a.doc, pagina: f.pagina) {
             a.focoListo = true
             if let r = Seleccion.letra(en: tp.geometria.aPDF(f.punto), letras: tp.letras) {
-                var s = SeleccionTexto(ancla: ancla, foco: LetraDePagina(pagina: f.pagina, indice: r.indice))
-                if s.desde.pagina == s.hasta.pagina, let tr = letrasRecientes.trozos(doc: a.doc, pagina: f.pagina) {
+                var anclaSel = ancla
+                var focoSel = LetraDePagina(pagina: f.pagina, indice: r.indice)
+                // 0.46: por palabras o por párrafos, de la unidad del ancla a la del foco (fuera de una, su letra)
+                if a.unidad != .letra, let ra = a.rangoAncla {
+                    var rf = r.indice...r.indice
+                    if !r.como.hasPrefix("la más cercana"), let tr = letrasRecientes.trozos(doc: a.doc, pagina: f.pagina),
+                       let u = Clics.unidad(a.unidad, letras: tp.letras, trozos: tr, r.indice) {
+                        rf = u
+                    }
+                    let e = Clics.extremos(ancla: (pagina: ancla.pagina, rango: ra), foco: (pagina: f.pagina, rango: rf))
+                    anclaSel = e.ancla
+                    focoSel = e.foco
+                }
+                var s = SeleccionTexto(ancla: anclaSel, foco: focoSel)
+                if s.desde.pagina == s.hasta.pagina, let tr = letrasRecientes.trozos(doc: a.doc, pagina: s.desde.pagina) {
                     s.franja = Seleccion.franja(de: s, trozos: tr)
                 }
                 nueva = s
@@ -1067,8 +1150,12 @@ final class MesaLectura: NSObject {
             }
         }
         if let s = nueva { ponerSeleccion(s, doc: a.doc) }
-        if a.suelto && (a.sinTexto || (a.ancla != nil && (a.foco == nil || a.focoListo))) {
+        if a.suelto && (a.sinTexto || a.sinUnidad || (a.ancla != nil && (a.foco == nil || a.focoListo))) {
             arrastre = nil
+            if seleccion != nil, seleccionDoc == a.doc, let an = a.ancla {      // 0.46: para alargarlo con ⇧+clic
+                anclaHecha = (doc: a.doc, generacion: a.generacion, pagina: an.pagina, rango: a.rangoAncla ?? an.indice...an.indice,
+                              unidad: a.unidad)
+            }
             anotarSeleccion(a)
         } else {
             arrastre = a
@@ -1186,6 +1273,7 @@ final class MesaLectura: NSObject {
     private func borrarSeleccion() {
         pararBorde()
         arrastre = nil
+        anclaHecha = nil        // 0.46
         guard seleccion != nil || !cajasSeleccion.isEmpty else { return }
         seleccion = nil
         refrescarSeleccion()
@@ -1346,7 +1434,8 @@ final class MesaLectura: NSObject {
     private func anotarSeleccion(_ a: Arrastre) {
         let ms = Medidas.ms(Medidas.ahora() - a.t0)
         guard let s = seleccion, seleccionDoc == a.doc else {
-            let motivo = a.sinTexto ? "la página \(a.paginaAncla) no tiene texto" : "sin letras"
+            let motivo = a.sinTexto ? "la página \(a.paginaAncla) no tiene texto"
+                : (a.sinUnidad ? "ahí no hay \(a.unidad == .palabra ? "palabra" : "párrafo")" : "sin letras")
             anotar("lectura seleccionar doc=\(a.doc): nada (\(motivo)); \(ms) desde que se pulsó")
             return
         }
@@ -1361,6 +1450,7 @@ final class MesaLectura: NSObject {
             $0 + $1.quitar.intersection(IndexSet(integersIn: $1.tramo)).rangeView.count
         }
         if quitados > 0 { linea += "; cabeceras y pies fuera \(quitados)" }
+        if a.unidad != .letra { linea += "; por \(a.unidad == .palabra ? "palabras" : "párrafos")" }      // 0.46
         linea += "; salida: \(a.comoAncla); llegada: \(a.comoFoco); \(ms) desde que se pulsó"
         anotar(linea)
     }

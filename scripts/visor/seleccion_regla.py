@@ -41,6 +41,9 @@ Las letras son diccionarios como los de casos_motor.leer_pagina (los mismos camp
   `empieza_llamada`) van al final de lo copiado, tras un renglón en blanco, cada una en su renglón y con un espacio tras
   su llamada si va pegada (`copiar_con_notas`, `copiar(…, notas=True)`, `separar_llamada`); si lo seleccionado empieza en
   una nota, nada se mueve.
+- Doble y triple clic (0.46; aprobada el 18/12/2026 a las 16:46): la palabra (`palabra`) o el párrafo con las reglas de
+  copiar (`parrafo`; en una tabla, el trozo de la celda), y al arrastrar, palabra a palabra o párrafo a párrafo
+  (`extremos`), como Clics.swift.
 - Regla de columnas (0.41; decisión 6 de F3, acordada el 11/12/2026 a las 15:41): la franja es lo que va, a lo ancho del
   renglón, del trozo entero donde empieza lo seleccionado al trozo entero donde acaba (`franja`), solo dentro de una página
   (pasar a otra es cruzar el hueco grande que hay entre las dos: el orden del texto). En una página donde algún renglón
@@ -805,3 +808,119 @@ def copiar_con_notas(paginas, mover=True):
     cuentas['páginas'] = cuerpo[1]['páginas'] or nota[1]['páginas']
     cuentas['notas'] = nota[1]['renglones']
     return (cuerpo[0] + '\n\n' + nota[0] if cuerpo[0] else nota[0]), cuentas
+
+
+# --- 0.46: doble y triple clic ---------------------------------------------------------------------------------------
+
+APOSTROFOS = {0x27, 0x2019, 0x2BC}
+
+
+def _de_palabra(letras, k):
+    """Si la letra k es de palabra: letra, marca o cifra (Unicode L, M o N) y no generada"""
+    l = letras[k]
+    if l['generada'] or l['guion']:
+        return False
+    c = l['codigo']
+    if c <= 0 or c > 0x10FFFF or 0xD800 <= c <= 0xDFFF:
+        return False
+    return unicodedata.category(chr(c))[0] in 'LMN'
+
+
+def _cifra(letras, k):
+    c = letras[k]['codigo']
+    return (not letras[k]['generada'] and 0 < c <= 0x10FFFF and not 0xD800 <= c <= 0xDFFF
+            and unicodedata.category(chr(c)) == 'Nd')
+
+
+def _une(letras, k):
+    """Si la letra k une dos partes de una palabra: un apóstrofo entre letras de palabra, o un punto o una coma entre dos
+    cifras («1.000», «2,5»)"""
+    if k <= 0 or k >= len(letras) - 1 or letras[k]['generada']:
+        return False
+    c = letras[k]['codigo']
+    if c in APOSTROFOS:
+        return _de_palabra(letras, k - 1) and _de_palabra(letras, k + 1)
+    if c in (0x2E, 0x2C):
+        return _cifra(letras, k - 1) and _cifra(letras, k + 1)
+    return False
+
+
+def _extender(letras, a, b):
+    """La palabra de a a b, alargada a los dos lados con las letras de palabra y las que unen"""
+    while a > 0:
+        if _de_palabra(letras, a - 1):
+            a -= 1
+        elif a >= 2 and _une(letras, a - 1):
+            a -= 2
+        else:
+            break
+    n = len(letras)
+    while b < n - 1:
+        if _de_palabra(letras, b + 1):
+            b += 1
+        elif b + 2 < n and _une(letras, b + 1):
+            b += 2
+        else:
+            break
+    return a, b
+
+
+def palabra(letras, i):
+    """(primera, última) de la palabra de la letra i (letras y cifras seguidas, con el apóstrofo de dentro y el punto o la
+    coma entre cifras; el guion parte); partida a final de renglón por el guion de PDFium, con su otra mitad. None si la
+    letra no es de palabra."""
+    if not 0 <= i < len(letras) or not _de_palabra(letras, i):
+        return None
+    a, b = _extender(letras, i, i)
+    n = len(letras)
+    # sigue tras el guion de PDFium: el guion, lo generado (el salto de renglón) y la otra mitad
+    if b + 1 < n and letras[b + 1]['guion']:
+        c = b + 2
+        while c < n and letras[c]['generada']:
+            c += 1
+        if c < n and _de_palabra(letras, c):
+            b = _extender(letras, c, c)[1]
+    # viene de antes del guion de PDFium
+    c = a - 1
+    while c >= 0 and letras[c]['generada']:
+        c -= 1
+    if c >= 1 and c < a and letras[c]['guion'] and _de_palabra(letras, c - 1):
+        a = _extender(letras, c - 1, c - 1)[0]
+    return a, b
+
+
+def _sigue_parrafo(letras, x, y):
+    """Si el renglón y sigue el párrafo del renglón x, como al copiar: sin salto ni lista"""
+    if salto(x, y):
+        return False
+    t = texto_renglon(letras, y, lambda i: True, collections.Counter())[0]
+    return not empieza_lista(t)
+
+
+def parrafo(letras, trozos, i):
+    """(primera, última) del párrafo de la letra i, con las reglas de copiar (los renglones que se juntarían al pegar); en
+    un renglón de varios trozos (una tabla), el trozo de la letra. None si la letra no está en ningún renglón."""
+    rs = renglones_copia(letras, trozos)
+    k = next((j for j, r in enumerate(rs) if r['primera'] <= i <= r['ultima']), None)
+    if k is None:
+        return None
+    r = rs[k]
+    if len(r['trozos']) > 1:
+        t = next((t for t in r['trozos'] if t['primera'] <= i <= t['ultima']), None)
+        return (t['primera'], t['ultima']) if t else (r['primera'], r['ultima'])
+    a = b = k
+    while a > 0 and len(rs[a - 1]['trozos']) == 1 and _sigue_parrafo(letras, rs[a - 1], rs[a]):
+        a -= 1
+    while b < len(rs) - 1 and len(rs[b + 1]['trozos']) == 1 and _sigue_parrafo(letras, rs[b], rs[b + 1]):
+        b += 1
+    return rs[a]['primera'], rs[b]['ultima']
+
+
+def extremos(ancla, foco):
+    """Lo seleccionado por unidades (palabras o párrafos): ancla y foco, (página, (primera, última)) de su unidad; da
+    ((página, índice) del ancla, (página, índice) del foco): hacia delante, del principio de la del ancla al final de la del
+    foco; hacia atrás, del final de la del ancla al principio de la del foco."""
+    (pa, (a0, a1)), (pf, (f0, f1)) = ancla, foco
+    if (pf, f1) >= (pa, a0):
+        return (pa, a0), (pf, f1)
+    return (pa, a1), (pf, f0)

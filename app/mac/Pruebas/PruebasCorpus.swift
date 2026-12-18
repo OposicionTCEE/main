@@ -436,9 +436,10 @@ func probarSeleccionCorpus() -> [String] {
         }
         let pg = (c["pagina"] as? NSNumber)?.intValue ?? 1
         func paginaDe(_ a: Any?) -> Int { ((a as? [String: Any])?["pagina"] as? NSNumber)?.intValue ?? pg }
+        let hastaCaso = c["hasta"] ?? c["desde"]       // 0.46: un clic (doble o triple) sin arrastrar
         let k0 = paginaDe(c["desde"])
-        let k1 = paginaDe(c["hasta"])
-        guard let ta = pagina(k0), let tb = pagina(k1), let p0 = puntoCaso(c["desde"], ta), let p1 = puntoCaso(c["hasta"], tb) else {
+        let k1 = paginaDe(hastaCaso)
+        guard let ta = pagina(k0), let tb = pagina(k1), let p0 = puntoCaso(c["desde"], ta), let p1 = puntoCaso(hastaCaso, tb) else {
             faltan.append("\(id) (página o palabra)")
             continue
         }
@@ -446,7 +447,33 @@ func probarSeleccionCorpus() -> [String] {
             if conocido { conocidos += 1 } else { mal.append("\(id): ninguna letra en los puntos") }
             continue
         }
-        var s = SeleccionTexto(ancla: LetraDePagina(pagina: k0, indice: a.indice), foco: LetraDePagina(pagina: k1, indice: b.indice))
+        var ancla = LetraDePagina(pagina: k0, indice: a.indice)
+        var foco = LetraDePagina(pagina: k1, indice: b.indice)
+        let clics = (c["clics"] as? NSNumber)?.intValue ?? 1
+        if clics >= 2 {
+            // 0.46: por palabras (doble clic) o por párrafos (triple), como en la app (MesaLectura, Clics.swift)
+            let u: UnidadSeleccion = clics == 2 ? .palabra : .parrafo
+            func unidad(_ t: TextoPagina, _ r: (indice: Int, como: String)) -> ClosedRange<Int>? {
+                if r.como.hasPrefix("la más cercana") { return nil }
+                return Clics.unidad(u, letras: t.letras, trozos: Seleccion.trozos(t.letras), r.indice)
+            }
+            guard let ua = unidad(ta, a) else {
+                let espera = c["espera"] as? String ?? ""
+                if espera.isEmpty {
+                    aciertos += 1
+                } else if conocido {
+                    conocidos += 1
+                } else {
+                    mal.append("\(id): no sale nada (ahí no hay \(u.rawValue)), espera «\(String(juntaSeleccion(espera).prefix(60)))»")
+                }
+                continue
+            }
+            let uf = unidad(tb, b) ?? (b.indice...b.indice)
+            let e = Clics.extremos(ancla: (pagina: k0, rango: ua), foco: (pagina: k1, rango: uf))
+            ancla = e.ancla
+            foco = e.foco
+        }
+        var s = SeleccionTexto(ancla: ancla, foco: foco)
         if s.desde.pagina == s.hasta.pagina { s.franja = Seleccion.franja(de: s, trozos: Seleccion.trozos(ta.letras)) }
         // 0.45: entre páginas, sin las cabeceras, los pies ni los números de página (Repetidos.swift), como al copiar en la app;
         // 0.45.2, las notas al pie al final de lo copiado (Notas.swift)

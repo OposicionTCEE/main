@@ -51,7 +51,7 @@ import seleccion_regla  # noqa: E402
 # Desde la 0.40, pintada partida en los huecos grandes (seleccion_regla.cajas); desde la 0.41, con la regla de columnas
 # (seleccion_regla.franja y seleccion_pagina; VISOR.md §7): si en una página hay partes lado a lado, solo las de la franja
 # que va del trozo donde empieza lo seleccionado al trozo donde acaba.
-REGLA = '0.45.2: v0 con la regla de columnas (franja), pintada partida en los huecos, sin cabeceras ni pies entre páginas y con las notas al final de lo copiado'
+REGLA = '0.46: v0 con la regla de columnas (franja), pintada partida en los huecos, sin cabeceras ni pies entre páginas, con las notas al final de lo copiado y por palabras o párrafos con doble o triple clic'
 TOLERANCIAS = seleccion_regla.TOLERANCIAS
 
 
@@ -204,14 +204,30 @@ def punto(pag, ancla):
     return ((min(c[0] for c in cajas) + max(c[2] for c in cajas)) / 2, (min(c[1] for c in cajas) + max(c[3] for c in cajas)) / 2)
 
 
-def seleccionar(doc, k0, p0, k1, p1):
+def seleccionar(doc, k0, p0, k1, p1, clics=1):
     """La selección de un arrastre: texto, tramos (página, primer índice, cuántas letras), cómo se tocó cada punto y lo
-    que se pinta en cada página ({página: [cajas]}). Desde la 0.41, con la regla de columnas (seleccion_regla)."""
+    que se pinta en cada página ({página: [cajas]}). Desde la 0.41, con la regla de columnas (seleccion_regla). Desde la
+    0.46, con `clics` 2 o 3, por palabras o por párrafos (doble o triple clic en p0 y, si se arrastra, hasta p1)."""
     pa, pb = doc.pagina(k0), doc.pagina(k1)
     (i0, como0), (i1, como1) = pa.indice(*p0), pb.indice(*p1)
+    seleccionar.copia = ''
     if i0 < 0 or i1 < 0:
         return '', [], (como0, como1), {}
     a, b = (k0, i0), (k1, i1)
+    if clics >= 2:
+        # 0.46: la unidad de cada punto, solo sobre letras de verdad (no «la más cercana»); el foco fuera de una palabra,
+        # su letra
+        def unidad(pag, i, como):
+            if como.startswith('la más cercana'):
+                return None
+            if clics == 2:
+                return seleccion_regla.palabra(pag.letras_regla, i)
+            return seleccion_regla.parrafo(pag.letras_regla, pag.trozos(), i)
+        ua = unidad(pa, i0, como0)
+        if ua is None:
+            return '', [], (como0, como1), {}
+        uf = unidad(pb, i1, como1) or (i1, i1)
+        a, b = seleccion_regla.extremos((k0, ua), (k1, uf))
     if b < a:
         a, b = b, a
     tramos = []
@@ -362,12 +378,12 @@ def main():
             doc = abiertos.get(c['doc'])
             if doc is None:
                 doc = abiertos[c['doc']] = Documento(ruta)
-            desde, hasta = c['desde'], c['hasta']
+            desde, hasta = c['desde'], c.get('hasta', c['desde'])    # 0.46: un clic (doble o triple) sin arrastrar
             k0 = desde.get('pagina', c['pagina']) if isinstance(desde, dict) else c['pagina']
             k1 = hasta.get('pagina', c['pagina']) if isinstance(hasta, dict) else c['pagina']
             c['_k0'], c['_k1'] = k0, k1
             p0, p1 = punto(doc.pagina(k0), desde), punto(doc.pagina(k1), hasta)
-            texto, tramos, como, pintado = seleccionar(doc, k0, p0, k1, p1)
+            texto, tramos, como, pintado = seleccionar(doc, k0, p0, k1, p1, c.get('clics', 1))
             copia = getattr(seleccionar, 'copia', '')
             if a.escribir_copias and not c['doc'].startswith('factura'):
                 c['copia'] = copia
