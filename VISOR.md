@@ -19,7 +19,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1. El 15/12 a las 00:01 («Sí»), tras probar
   la 0.45 con el libro escaneado: la 0.45.1 hace la regla de cabeceras más tolerante y las notas al pie pasan a la 0.45.2.
 - **0.45.2, notas al pie al final de lo copiado** (18/12/2026; aprobada a las 14:16, «Sí, me parece perfecto», con lo
-  medido en §7, «Notas al pie (0.45.2)»; sin instalar aún):
+  medido en §7, «Notas al pie (0.45.2)»; instalada el 18/12 a las 15:38, 1613 de 1613; corpus 35 de 35 y «copiar: 19 de
+  19»; prueba fija: 0 atascos; el usuario copió las págs. 18–20 del tema 3.A.43 a las 16:39 («notas al final 7 renglones»,
+  con la nota 3 entera) y a las 16:40: «Todo parece bien»; en lo pegado, las fórmulas salen a trozos y con renglones en
+  blanco, que [Probable] son piezas de llaves grandes que el PDF guarda como caracteres sin dibujo):
   - `Visor/Notas.swift` (nuevo; sin AppKit ni PDFium): `dePagina` (las letras de las notas de una página, sin lo que
     Repetidos da por cabecera, pie, número de página o artefacto), `empiezaLlamada`, `separarLlamada`, `altoTexto` y
     `copiar` (lo demás y, tras un renglón en blanco, las notas; sin mover si lo seleccionado empieza en una nota).
@@ -1585,6 +1588,20 @@ notas al final de lo copiado; medido en la nube, `/tmp/arnes045/notas.py`, fuera
   lo pintado no cambia. Con las notas fuera, el párrafo que sigue en la página siguiente se junta también cuando en
   medio había notas.
 
+**Doble y triple clic y ⇧+clic (0.46): lo que hacen otros y la propuesta** (18/12/2026):
+- Acrobat: doble clic, la palabra; triple, el renglón; cuádruple, todo el texto de la página; ⇧+clic entre dos puntos
+  selecciona lo de en medio; no amplía palabra a palabra al arrastrar tras el doble clic (sus usuarios lo piden). PDF-
+  XChange: triple clic, el párrafo; cuádruple, la página. Vista Previa (PDFKit): triple clic, el párrafo, que a menudo
+  hace de renglón (`selectionForLine(at:)` para el triple clic); en tablas (Tahoe), el clic elige la celda. En el Mac
+  (Pages, TextEdit, Safari): doble clic, la palabra; triple, el párrafo; arrastrar después amplía por palabras o por
+  párrafos; ⇧+clic alarga o acorta lo seleccionado, y ⇧+arrastrar también. Zotero: ⇧+clic desde lo seleccionado.
+- Propuesta (pendiente del visto bueno): doble clic, la palabra (letras y cifras seguidas, con el apóstrofo de dentro y
+  el punto o la coma entre cifras; el guion, no; partida a final de renglón por el guion de PDFium, entera, con su otra
+  mitad); triple clic, el párrafo, con las reglas de copiar (los renglones que se juntarían al pegar; en una tabla, la
+  celda); arrastrar tras el doble o el triple clic amplía por palabras o por párrafos; ⇧+clic alarga o acorta lo
+  seleccionado desde su ancla, o, sin nada seleccionado, desde el último clic; ⇧+arrastrar, igual. Fuera, por ahora: el
+  cuádruple clic y ⇧ con las flechas.
+
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
 - **Recuadros sin querer.** El Resaltador hace recuadro cuando `hayTexto` (PDFKit) no encuentra letra. Pulsaciones del
@@ -1686,7 +1703,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1613 desde la 0.45.2 [Probable: contado a mano]: 7 más en `PruebasNotas.swift`, sin PDFium. Sin PDFium, T = 1269.
+- T = 1613 desde la 0.45.2 (contado a mano y confirmado al instalar): 7 más en `PruebasNotas.swift`, sin PDFium. Sin PDFium, T = 1269.
 - T = 1606 desde la 0.45.1 (contado a mano y confirmado al instalar): 3 más en `PruebasRepetidos.swift`, sin PDFium. Sin PDFium, T = 1262.
 - T = 1603 desde la 0.45 (contado a mano y confirmado al instalar): 10 más en `PruebasRepetidos.swift` (8 sin PDFium y 2 con él) y 1 más
   en `PruebasCopiar.swift` (de una página a otra, ahora 2). Sin PDFium, T = 1259.
