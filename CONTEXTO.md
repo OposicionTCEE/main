@@ -586,6 +586,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   al comparar, lo parecido con el mismo tamaño, margen de altura; aprobado a las 00:01); las notas al pie, en la 0.45.2.
   0.45.1 instalada (17/12, 14:41; 1606 de 1606): «está suficientemente bien» (18/12). **0.45.2 (18/12/2026)**: las
   notas al pie al final de lo copiado (Notas.swift; aprobado a las 14:16).
+  0.45.2 instalada (18/12, 15:38; 1613 de 1613): «Todo parece bien». **0.46 (18/12/2026)**: doble clic, la palabra;
+  triple clic, el párrafo (en una tabla, la celda); arrastrando después, por palabras o párrafos; ⇧+clic alarga o
+  acorta lo seleccionado (Clics.swift; aprobado a las 16:46).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
