@@ -20,7 +20,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   la 0.45 con el libro escaneado: la 0.45.1 hace la regla de cabeceras más tolerante y las notas al pie pasan a la 0.45.2.
 - **0.46, doble y triple clic y ⇧+clic** (18/12/2026; aprobada a las 16:46: «esto habría que hacerlo bien, palabra por
   palabra», «Me gusta mucho la idea» del triple clic por párrafos y «Sí, optamos por esto»; §7, «Doble y triple clic y
-  ⇧+clic (0.46)»; sin instalar aún):
+  ⇧+clic (0.46)»; instalada el 18/12 a las 17:13, 1618 de 1618; probada a mano a las 17:48: doble y triple clic y
+  arrastrar por palabras y por párrafos, también hacia atrás, «Todo genial»; en el registro no hay ningún ⇧+clic ni
+  ninguna copia; la prueba fija tras instalar, no válida (el panel estuvo 1,6 s sin verse): 0 atascos, 1 vuelta de más
+  de un fotograma y la memoria de la 0.45.2, en uso máx 410 MB):
   - `Visor/Clics.swift` (nuevo; sin AppKit ni PDFium): `palabra` (letras, marcas y cifras seguidas, con el apóstrofo de
     dentro y el punto o la coma entre cifras; el guion parte; partida por el guion de PDFium, con su otra mitad; en un
     signo o un blanco, nada), `parrafo` (con las reglas de copiar, Copiar.salto y las listas; en un renglón de varios
@@ -1622,6 +1625,37 @@ notas al final de lo copiado; medido en la nube, `/tmp/arnes045/notas.py`, fuera
   celda); arrastrar tras el doble o el triple clic amplía por palabras o por párrafos; ⇧+clic alarga o acorta lo
   seleccionado desde su ancla, o, sin nada seleccionado, desde el último clic; ⇧+arrastrar, igual. Fuera, por ahora: el
   cuádruple clic y ⇧ con las flechas.
+
+**Enlaces (0.47): lo que hacen otros, lo medido y la propuesta** (18/12/2026, tras probar la 0.46):
+- Vista Previa: Ir › Atrás y Adelante (⌘[ y ⌘]), una y otra vez, y los botones de historial de páginas en la barra
+  (hay que añadirlos). Acrobat: Vista anterior y siguiente (⌘← y ⌘→ en el Mac, según sus usuarios; Alt+← en Windows),
+  con los botones ocultos por defecto; antes de abrir una web, un aviso («This document is trying to connect to…»:
+  Permitir o Bloquear, y recordarlo para ese sitio). pdf.js (Firefox): el Atrás del navegador; respeta el zoom que pide
+  el destino salvo con `ignoreDestinationZoom`, y hay quejas de que salta a «página entera». Zotero 7: al pasar el
+  ratón por una cita o un enlace interno, una ventanita con la entrada de la bibliografía o la figura; Atrás con el
+  teclado y el menú; en el iPad, un botón «Back» abajo a la izquierda tras un salto; hay quien pide poder apagar la
+  ventanita. Skim, TeXShop y Evince: también la vista previa del destino. Chrome: la dirección de un enlace, en una
+  burbuja abajo a la izquierda, sin parpadeos al pasar de un enlace a otro. Firefox (pdf.js) y Logseq: quejas de que el
+  texto de un enlace no se puede seleccionar, porque al pulsar se sigue.
+- Lo medido en su corpus (PDFium de la app, en la nube; `/tmp/arnes047`): el tema 3.A.43, 90 enlaces internos (el índice
+  y los índices de ecuaciones y figuras), XYZ sin zoom; KOF, 123 internos (citas a la bibliografía, a una mediana de 23
+  páginas, y llamadas a cuadros y gráficos), FitR, 9 web y 1 de correo; JIE, 185 internos, FitR (citas, notas y
+  filiaciones; 49 a la misma página), 3 web y 3 de correo; BdE SMI, 87 web; BdE swaps, 48; BCE, 32; `preview-anotado`,
+  41 (37 sin texto: imágenes). Facturas, De Grauwe, CECO, diapositivas y el girado, ninguno. `FPDFDest_GetLocationInPage`
+  solo da el sitio de los XYZ: en los FitR hay que leer `FPDFDest_GetView` (izquierda, abajo, derecha y arriba). En el
+  KOF y la JIE son rayas (abajo = arriba) en el renglón del destino («Dreher, A. (2006)…», p. 31); las llamadas a cuadros
+  del KOF piden la página entera (0, 667, 440, 0). Con el `paginaDe` de hoy, esas citas llevarían al principio de la
+  página, no a la cita.
+- Propuesta (pendiente del visto bueno), una cosa por versión: 0.47, seguir los enlaces: clic sin arrastrar, sin ⇧ y de
+  un solo clic; los internos, a su sitio (XYZ, su punto; FitR y FitH, su borde de arriba; los de página entera, al
+  principio), arriba con un pequeño margen y con el zoom que haya; web y fichero, con el Mac, sin preguntar, como hoy el
+  visor de Apple y Vista Previa; correo, teléfono, otro PDF o un programa, nada (decidido en la 0.12 y la 0.18);
+  arrastrar desde un enlace selecciona; la mano sobre los enlaces, la barra de texto sobre el texto y la flecha en lo
+  demás (hoy, la flecha en todo el visor propio); abajo a la izquierda, adónde lleva el enlace bajo el ratón (la
+  dirección o «Página 31»); en el registro, de dónde a dónde, y de las webs solo el sitio. 0.47.1, volver: ⌘[ y ⌘], y un
+  botón «Volver a la página N» abajo a la izquierda tras cada salto. 0.47.2 (si la quiere), la vista previa de los
+  internos al dejar el ratón encima. Fuera: el índice del panel lateral sigue llevando al principio de la página (en los
+  dos visores); las direcciones escritas sin enlace (`FPDFLink_LoadWebLinks`, descartado en la 0.18).
 
 **Sesión de la 0.15** (vídeos «Primero», «Segundo» y «Tercero» y `mesa.log` del 8/12/2026, 23:10–23:25). El usuario: «siguen
 las complicaciones derivadas de recuadros, tablas y selecciones corridas en espacios largos».
@@ -3415,6 +3449,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 18/12/2026 | — | 0.46 instalada (17:13, 1618 de 1618) y probada («Todo genial»); enlaces (0.47): lo que hacen otros, lo medido en el corpus y la propuesta (§7) | Nube: `/tmp/arnes047` con el PDFium de la app |
 | 18/12/2026 | 0.46 | Doble y triple clic y ⇧+clic (aprobado a las 16:46): `Visor/Clics.swift`, `MesaLectura` (`pulsar` con clics y ⇧, `alargar`, `anclaHecha`, `ultimoClic`); su copia en Python; 9 casos nuevos en `seleccion.json` del Mac; `PruebasClics.swift`. Pruebas: T = 1618 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 44/44; sintaxis (tree-sitter); instalador simulado |
 | 18/12/2026 | 0.45.2 | Notas al pie al final de lo copiado (aprobado a las 14:16): `Visor/Notas.swift` (bloques de la zona de notas con llamada), `Copiar.texto(…, notas:)`, `MesaLectura.copiar(listo:)` con las vecinas siempre; su copia en Python; «smi-nota-al-pie» con el renglón en blanco en `seleccion.json` del Mac; `PruebasNotas.swift`. Pruebas: T = 1613 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 35/35; sintaxis (tree-sitter); instalador simulado |
 | 15/12/2026 | 0.45.1 | Cabeceras y pies también en los escaneados (aprobado a las 00:01): en `Repetidos.swift`, `clave`, `parecido`, `iguales`, `delRotulo`, y la tolerancia de altura por renglón; su copia en Python; 3 pruebas más. Pruebas: T = 1606 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 35/35; el corpus, como lo medido; sintaxis (tree-sitter); instalador simulado |
