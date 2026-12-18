@@ -46,6 +46,7 @@ struct PruebasVisor {
         probarSeleccion(&r)     // 0.40
         probarCopiar(&r)        // 0.44
         probarRepetidos(&r)     // 0.45
+        probarNotas(&r)         // 0.45.2
         let motor = MotorPDFium.disponible ? "motor probado con PDFium" : "sin PDFium: el motor no se prueba"
         print("Pruebas del visor: \(r.aciertos) de \(r.total) aciertan (casos de \(origenCasosCoordenadas); \(motor))")
         for f in r.fallos.prefix(30) { print("  ✘ \(f)") }

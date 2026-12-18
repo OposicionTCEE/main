@@ -36,6 +36,11 @@ Las letras son diccionarios como los de casos_motor.leer_pagina (los mismos camp
   (aprobada el 15/12/2026 a las 00:01), más tolerante con los escaneados: sin blancos ni signos al comparar (`clave`),
   también lo parecido (`parecido`, con el alto ± 20 %), con la altura ± el mayor de 1 alto y el 2,5 % de la página
   (`tolerancia`), y los renglones justo debajo de un rótulo, del rótulo (`del_rotulo`).
+- Notas al pie (0.45.2; aprobada el 18/12/2026 a las 14:16): al copiar, las notas de cada página (`notas_pagina`: abajo,
+  con letra más pequeña que el texto, sin texto debajo en su columna y desde el primer renglón con llamada,
+  `empieza_llamada`) van al final de lo copiado, tras un renglón en blanco, cada una en su renglón y con un espacio tras
+  su llamada si va pegada (`copiar_con_notas`, `copiar(…, notas=True)`, `separar_llamada`); si lo seleccionado empieza en
+  una nota, nada se mueve.
 - Regla de columnas (0.41; decisión 6 de F3, acordada el 11/12/2026 a las 15:41): la franja es lo que va, a lo ancho del
   renglón, del trozo entero donde empieza lo seleccionado al trozo entero donde acaba (`franja`), solo dentro de una página
   (pasar a otra es cruzar el hueco grande que hay entre las dos: el orden del texto). En una página donde algún renglón
@@ -450,10 +455,11 @@ def salto_entre_paginas(a, b):
     return None
 
 
-def copiar(paginas):
+def copiar(paginas, notas=False):
     """(texto, cuentas): lo copiado de varias páginas en orden, cada una (letras, trozos, dentro), con dentro(k) True si la
     letra k está seleccionada (seleccionadas). Desde la 0.45, el último renglón de una página y el primero de la siguiente
-    se juntan como los de una misma página, sin lo que compara sitios (`salto_entre_paginas`)."""
+    se juntan como los de una misma página, sin lo que compara sitios (`salto_entre_paginas`). Desde la 0.45.2, con
+    `notas`, lo copiado son notas al pie: cada renglón con llamada empieza otro renglón y se separa la llamada pegada."""
     cuentas = collections.Counter()
     salida, pendiente, hay, ultimo = [], False, False, None
     for letras, trozos, dentro in paginas:
@@ -462,6 +468,9 @@ def copiar(paginas):
             t, guion = texto_renglon(letras, r, dentro, cuentas)
             if not t and not guion:
                 continue
+            llamada = notas and empieza_llamada(t)
+            if llamada:
+                t = separar_llamada(t)
             cuentas['renglones'] += 1
             en_pagina = True
             if hay:
@@ -469,6 +478,8 @@ def copiar(paginas):
                     motivo = salto_entre_paginas(ultimo, r) or ('lista' if empieza_lista(t) else None)
                 else:
                     motivo = salto(anterior, r) or ('lista' if empieza_lista(t) else None)
+                if not motivo and llamada:
+                    motivo = 'nota'
                 if motivo:
                     cuentas['salto ' + motivo] += 1
                     if pendiente:
@@ -656,3 +667,141 @@ def quitar(rangos, k, desde, hasta):
             continue
         res.update(range(a, b + 1))
     return res
+
+
+# --- 0.45.2: notas al pie al final de lo copiado ---------------------------------------------------------------------------
+
+NOTA_MENOR = 0.9      # del alto del texto: más pequeño que esto, puede ser nota
+LLAMADAS = set('*†‡§¶⁰¹²³⁴⁵⁶⁷⁸⁹')
+
+
+def _llamada(t):
+    """Cuántos caracteres de llamada hay al principio de t: los de LLAMADAS seguidos o de 1 a 3 cifras (0 si no hay)"""
+    i = 0
+    if t and t[0] in LLAMADAS:
+        while i < len(t) and t[i] in LLAMADAS:
+            i += 1
+        return i
+    while i < len(t) and '0' <= t[i] <= '9':
+        i += 1
+    return i if 1 <= i <= 3 else 0
+
+
+def empieza_llamada(t):
+    """Si un renglón empieza con la llamada de una nota: *, †, ‡, §, ¶ o cifras voladas, o de 1 a 3 cifras, y detrás,
+    con o sin espacio, una letra («1 For…», «3El…», «*Aquesta…»; no «1−α», «0 075», «2007», ni un número solo)"""
+    t = t.lstrip()
+    i = _llamada(t)
+    if not i:
+        return False
+    while i < len(t) and t[i] == ' ':
+        i += 1
+    return i < len(t) and unicodedata.category(t[i])[0] == 'L'
+
+
+def separar_llamada(t):
+    """Con un espacio entre la llamada y el texto de la nota si van pegados («3El» → «3 El»)"""
+    i = _llamada(t)
+    if 0 < i < len(t) and unicodedata.category(t[i])[0] == 'L':
+        return t[:i] + ' ' + t[i:]
+    return t
+
+
+def alto_texto(renglones):
+    """El alto del texto de una página: el alto de renglón (en décimas) con más letras; el primero si empatan; None si no
+    hay ninguno"""
+    peso, orden = {}, []
+    for r in renglones:
+        if r['alto'] > 0:
+            k = math.floor(r['alto'] * 10 + 0.5)
+            if k not in peso:
+                peso[k] = 0
+                orden.append(k)
+            peso[k] += r['ultima'] - r['primera'] + 1
+    if not orden:
+        return None
+    mejor = orden[0]
+    for k in orden[1:]:
+        if peso[k] > peso[mejor]:
+            mejor = k
+    return mejor / 10
+
+
+def _solapan(a, b):
+    return min(a['caja'][0] + a['caja'][2], b['caja'][0] + b['caja'][2]) - max(a['caja'][0], b['caja'][0]) > 0
+
+
+def notas_pagina(letras, trozos, fuera=frozenset()):
+    """Las letras de las notas al pie de una página (un conjunto de índices), sin contar las de `fuera` (cabeceras, pies,
+    números de página y artefactos, de_la_pagina): de los renglones de menos de NOTA_MENOR del alto del texto sin ningún
+    renglón del alto del texto debajo que se solape a lo ancho (la zona de notas, por columnas), y sin los rótulos de
+    figuras y tablas ni su bloque, los bloques (renglones solapados a lo ancho, con huecos de hasta HUECO_PARRAFO altos)
+    en los que algún renglón empieza con llamada: así entra también lo que sigue de una nota de la página anterior"""
+    rs = [r for r in renglones_copia(letras, trozos) if not all(i in fuera for i in range(r['primera'], r['ultima'] + 1))]
+    cuerpo = alto_texto(rs)
+    if cuerpo is None:
+        return set()
+    textos = {}
+
+    def texto(r):
+        if r['primera'] not in textos:
+            textos[r['primera']] = texto_renglon(letras, r, lambda i: i not in fuera, collections.Counter())[0]
+        return textos[r['primera']]
+
+    pequenos = [r for r in rs if 0 < r['alto'] < NOTA_MENOR * cuerpo and not r['vertical'] and texto(r)]
+    grandes = [r for r in rs if r['alto'] >= NOTA_MENOR * cuerpo and texto(r)]
+    zona = [r for r in pequenos
+            if not any(g['caja'][1] + g['caja'][3] <= r['caja'][1] + 0.01 and _solapan(g, r) for g in grandes)]
+    # de arriba abajo (a la misma altura, por su primera letra), sin los rótulos ni su bloque (un renglón con llamada empieza
+    # nota, aunque vaya justo debajo de un rótulo)
+    zona.sort(key=lambda r: (-r['caja'][1], r['primera']))
+    limpia, previo = [], None
+    for r in zona:
+        rotulo = es_rotulo(texto(r)) or (not empieza_llamada(texto(r)) and previo is not None and previo[1]
+                                         and del_rotulo(previo[0], r))
+        previo = (r, rotulo)
+        if not rotulo:
+            limpia.append(r)
+    padre = list(range(len(limpia)))
+
+    def raiz(i):
+        while padre[i] != i:
+            padre[i] = padre[padre[i]]
+            i = padre[i]
+        return i
+
+    def juntos(a, b):
+        if not _solapan(a, b):
+            return False
+        alto = max(a['alto'], b['alto'])
+        hueco = max(a['caja'][1] - (b['caja'][1] + b['caja'][3]), b['caja'][1] - (a['caja'][1] + a['caja'][3]))
+        return hueco / alto <= HUECO_PARRAFO
+
+    for i in range(len(limpia)):
+        for j in range(i + 1, len(limpia)):
+            if juntos(limpia[i], limpia[j]):
+                x, y = raiz(i), raiz(j)
+                padre[x] = y
+    con_llamada = {raiz(i) for i, r in enumerate(limpia) if empieza_llamada(texto(r))}
+    res = set()
+    for i, r in enumerate(limpia):
+        if raiz(i) in con_llamada:
+            res.update(range(r['primera'], r['ultima'] + 1))
+    return res
+
+
+def copiar_con_notas(paginas, mover=True):
+    """(texto, cuentas): lo copiado de varias páginas, cada una (letras, trozos, dentro, notas), con las notas al final:
+    primero lo demás (copiar), luego un renglón en blanco y las notas (copiar con notas=True). Sin `mover` (lo seleccionado
+    empieza en una nota) o sin notas dentro, como copiar."""
+    sin = [(l, t, d) for l, t, d, n in paginas]
+    if not mover or not any(n for l, t, d, n in paginas):
+        return copiar(sin)
+    cuerpo = copiar([(l, t, (lambda i, d=d, n=n: d(i) and i not in n)) for l, t, d, n in paginas])
+    nota = copiar([(l, t, (lambda i, d=d, n=n: d(i) and i in n)) for l, t, d, n in paginas], notas=True)
+    if not nota[0]:
+        return cuerpo
+    cuentas = cuerpo[1] + nota[1]
+    cuentas['páginas'] = cuerpo[1]['páginas'] or nota[1]['páginas']
+    cuentas['notas'] = nota[1]['renglones']
+    return (cuerpo[0] + '\n\n' + nota[0] if cuerpo[0] else nota[0]), cuentas

@@ -871,7 +871,8 @@ final class MesaLectura: NSObject {
     /// letras de cada página se leen en la cola del motor (las de en medio de una selección larga pueden no estar en R6, que
     /// solo es del hilo principal) y allí mismo se hace el texto; el portapapeles, el registro (solo cuentas, nunca el texto)
     /// y la respuesta, en el hilo principal. Sin nada seleccionado, o si no queda texto, {n: 0} (la página dice que no hay
-    /// nada seleccionado). Después, R2, como tras cada trabajo del motor.
+    /// nada seleccionado). Después, R2, como tras cada trabajo del motor. Desde la 0.45, entre páginas, sin cabeceras ni pies
+    /// (Repetidos.swift); desde la 0.45.2, con las notas al pie al final (Notas.swift).
     func copiar(listo: @escaping ([String: Any]) -> Void) {
         guard let s = seleccion, let n = actual, seleccionDoc == n, let t = pestanas[n], let d = t.documento else {
             listo(["ok": true, "n": 0])
@@ -880,55 +881,56 @@ final class MesaLectura: NSObject {
         let t0 = Medidas.ahora()
         let umbral = MesaLectura.umbralReciclado
         MotorPDFium.compartido.en { [weak self] in
-            var paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)] = []
+            var paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet, notas: IndexSet)] = []
             var fallo: String? = nil
-            // 0.45: si pasa de una página a otra, sin las cabeceras, los pies ni los números de página (Repetidos.swift): los
-            // bordes de las páginas seleccionadas y de las dos de antes y de después, con una sola lectura de cada una (una
-            // vecina que no se puede leer, sin nada)
+            // 0.45: si pasa de una página a otra, sin las cabeceras, los pies ni los números de página (Repetidos.swift). 0.45.2:
+            // las notas al pie al final (Notas.swift), que se buscan sin lo repetido, también con lo seleccionado en una sola
+            // página. Así que siempre, los bordes de las páginas seleccionadas y de las dos de antes y de después, con una sola
+            // lectura de cada una (una vecina que no se puede leer, sin nada)
             let entre = s.desde.pagina != s.hasta.pagina
             var textos: [Int: TextoPagina] = [:]
             var bordes: [Int: BordesPagina] = [:]
-            let leer = entre ? max(1, s.desde.pagina - Repetidos.vecinas)...max(1, min(d.paginas, s.hasta.pagina + Repetidos.vecinas))
-                             : s.paginas
+            let leer = max(1, s.desde.pagina - Repetidos.vecinas)...max(1, min(d.paginas, s.hasta.pagina + Repetidos.vecinas))
             for p in leer {
                 let seleccionada = s.paginas.contains(p)
-                if entre {
-                    switch d.textoYArtefactos(pagina: p) {
-                    case .success(let r):
-                        bordes[p] = BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)
-                        if seleccionada { textos[p] = r.texto }
-                    case .failure(let f):
-                        if seleccionada { fallo = "página \(p): \(f)" }
-                    }
-                } else {
-                    switch d.texto(pagina: p) {
-                    case .success(let tp): textos[p] = tp
-                    case .failure(let f): fallo = "página \(p): \(f)"
-                    }
+                switch d.textoYArtefactos(pagina: p) {
+                case .success(let r):
+                    bordes[p] = BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)
+                    if seleccionada { textos[p] = r.texto }
+                case .failure(let f):
+                    if seleccionada { fallo = "página \(p): \(f)" }
                 }
                 if fallo != nil { break }
             }
             var quitados = 0
+            var mover = true
             if fallo == nil {
                 for p in s.paginas {
                     guard let tp = textos[p], let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
                     let tr = Seleccion.trozos(tp.letras)
                     var quitar = IndexSet()
-                    if entre, let b = bordes[p] {
+                    var repetido = IndexSet()
+                    if let b = bordes[p] {
                         let rangos = Repetidos.deLaPagina(p, paginas: d.paginas, franjas: { bordes[$0]?.franjas ?? [] },
                                                           artefactos: b.artefactos)
-                        quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
-                        quitados += quitar.intersection(IndexSet(integersIn: tramo)).rangeView.count
+                        for x in rangos { repetido.insert(integersIn: x) }
+                        if entre {
+                            quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
+                            quitados += quitar.intersection(IndexSet(integersIn: tramo)).rangeView.count
+                        }
                     }
+                    let notas = Notas.dePagina(letras: tp.letras, trozos: tr, fuera: repetido)
+                    if p == s.desde.pagina && notas.contains(s.desde.indice) { mover = false }   // empieza en una nota
                     let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
                     paginas.append((letras: tp.letras, trozos: tr,
-                                    dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr).subtracting(quitar)))
+                                    dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr).subtracting(quitar),
+                                    notas: notas))
                 }
             }
             textos = [:]
             let hecho: (texto: String, cuentas: CuentasCopia)?
             if fallo == nil {
-                var h = Copiar.texto(paginas: paginas)
+                var h = Notas.copiar(paginas: paginas, mover: mover)
                 h.cuentas.quitados = quitados
                 hecho = h
             } else {

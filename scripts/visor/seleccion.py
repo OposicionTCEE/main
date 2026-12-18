@@ -51,7 +51,7 @@ import seleccion_regla  # noqa: E402
 # Desde la 0.40, pintada partida en los huecos grandes (seleccion_regla.cajas); desde la 0.41, con la regla de columnas
 # (seleccion_regla.franja y seleccion_pagina; VISOR.md §7): si en una página hay partes lado a lado, solo las de la franja
 # que va del trozo donde empieza lo seleccionado al trozo donde acaba.
-REGLA = '0.45: v0 con la regla de columnas (franja), pintada partida en los huecos, sin cabeceras ni pies entre páginas'
+REGLA = '0.45.2: v0 con la regla de columnas (franja), pintada partida en los huecos, sin cabeceras ni pies entre páginas y con las notas al final de lo copiado'
 TOLERANCIAS = seleccion_regla.TOLERANCIAS
 
 
@@ -233,20 +233,25 @@ def seleccionar(doc, k0, p0, k1, p1):
         caja, giro = pg.caja_giro()
         return pg.letras_regla, pg.trozos(), caja, giro
 
-    partes, pintado, para_copiar = [], {}, []
+    partes, pintado, para_copiar, mover = [], {}, [], True
     for k, lo, n in tramos:
         pag = doc.pagina(k)
-        q = set()
-        if a[0] != b[0]:
-            rangos = seleccion_regla.de_la_pagina(k, paginas, datos, lambda p: doc.pagina(p).artefactos(), memo)
-            q = seleccion_regla.quitar(rangos, k, a, b)
+        # 0.45.2: lo repetido y los artefactos de cada página, también con lo seleccionado en una sola, para las notas
+        rangos = seleccion_regla.de_la_pagina(k, paginas, datos, lambda p: doc.pagina(p).artefactos(), memo)
+        q = seleccion_regla.quitar(rangos, k, a, b) if a[0] != b[0] else set()
         dentro, fuera = seleccion_regla.seleccion_pagina(pag.letras_regla, pag.trozos(), lo, lo + n - 1, franja, q)
         pintado[k] = [caja for (_, _, _, caja) in dentro]
         elegidas = [i for i in seleccion_regla.seleccionadas(lo, lo + n - 1, fuera) if i not in q]
         partes.append(''.join(pag.letra_texto(i) for i in elegidas))
-        para_copiar.append((pag.letras_regla, pag.trozos(), set(elegidas).__contains__))
-    # 0.44: lo que se copia (seleccion_regla.copiar, la regla de Copiar.swift)
-    seleccionar.copia = seleccion_regla.copiar(para_copiar)[0]
+        sin_notas = set()
+        for x, y in rangos:
+            sin_notas.update(range(x, y + 1))
+        notas = seleccion_regla.notas_pagina(pag.letras_regla, pag.trozos(), sin_notas)
+        if k == a[0] and a[1] in notas:
+            mover = False       # lo seleccionado empieza en una nota: nada se mueve
+        para_copiar.append((pag.letras_regla, pag.trozos(), set(elegidas).__contains__, notas))
+    # 0.44: lo que se copia (seleccion_regla.copiar, la regla de Copiar.swift); 0.45.2, con las notas al final
+    seleccionar.copia = seleccion_regla.copiar_con_notas(para_copiar, mover)[0]
     return '\n'.join(partes), tramos, (como0, como1), pintado
 
 

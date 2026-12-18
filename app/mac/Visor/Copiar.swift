@@ -9,6 +9,8 @@
 //     borde de su columna (final de párrafo, título, elemento de lista) o el siguiente empieza con viñeta o número de lista
 //     (`empiezaLista`). Desde la 0.45, el último renglón de una página y el primero de la siguiente se juntan igual, sin lo
 //     que compara sitios de dos páginas (`saltoEntrePaginas`); las cabeceras y los pies ya no están (Repetidos.swift).
+//   - Desde la 0.45.2, las notas al pie van al final (Notas.swift): `texto(…, notas: true)` las copia, cada renglón con
+//     llamada en otro renglón y con la llamada separada si va pegada.
 //   - La palabra partida a final de renglón (el guion que marca PDFium, `LetraPDF.guion`) se une sin guion; si detrás va una
 //     mayúscula o una cifra, el guion se queda («Herfindahl-Hirschmann»).
 //   - Limpieza: las ligaduras pasan a letras, fuera los guiones blandos (U+00AD) y las letras sin texto (código 0), y los
@@ -46,6 +48,22 @@ struct CuentasCopia: Equatable {
     var ligaduras = 0
     var guionesBlandos = 0
     var sinTexto = 0
+    /// 0.45.2: los renglones de notas al pie que se copiaron al final (Notas.copiar)
+    var notas = 0
+
+    /// 0.45.2: las cuentas de dos copias juntas (las páginas, las de esta)
+    mutating func sumar(_ o: CuentasCopia) {
+        quitados += o.quitados
+        renglones += o.renglones
+        juntados += o.juntados
+        for (k, v) in o.saltos { saltos[k, default: 0] += v }
+        guionesQuitados += o.guionesQuitados
+        guionesDejados += o.guionesDejados
+        ligaduras += o.ligaduras
+        guionesBlandos += o.guionesBlandos
+        sinTexto += o.sinTexto
+        notas += o.notas
+    }
 }
 
 enum Copiar {
@@ -204,8 +222,10 @@ enum Copiar {
 
     /// Lo copiado de varias páginas, en orden: de cada una, sus letras, sus trozos y las letras que están dentro
     /// (Seleccion.seleccionadas, sin las cabeceras y los pies que quita Repetidos). Entre páginas, desde la 0.45, la regla
-    /// de `saltoEntrePaginas`.
-    static func texto(paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)]) -> (texto: String, cuentas: CuentasCopia) {
+    /// de `saltoEntrePaginas`. Desde la 0.45.2, con `notas`, lo copiado son notas al pie (Notas.copiar): cada renglón que
+    /// empieza con llamada empieza otro renglón, y la llamada pegada se separa.
+    static func texto(paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet)],
+                      notas: Bool = false) -> (texto: String, cuentas: CuentasCopia) {
         var cuentas = CuentasCopia()
         var salida: [String] = []
         var pendiente = false
@@ -215,12 +235,16 @@ enum Copiar {
             var anterior: RenglonCopia? = nil
             var enPagina = false
             for r in renglones(p.letras, trozos: p.trozos) {
-                let (t, guion) = textoRenglon(p.letras, r, dentro: p.dentro, cuentas: &cuentas)
+                let leido = textoRenglon(p.letras, r, dentro: p.dentro, cuentas: &cuentas)
+                var t = leido.texto
+                let guion = leido.guion
                 if t.isEmpty && !guion { continue }
+                let llamada = notas && Notas.empiezaLlamada(t)
+                if llamada { t = Notas.separarLlamada(t) }
                 cuentas.renglones += 1
                 enPagina = true
                 if hay {
-                    let motivo: String?
+                    var motivo: String?
                     if let a = anterior {
                         motivo = salto(a, r) ?? (empiezaLista(t) ? "lista" : nil)
                     } else if let u = ultimo {
@@ -228,6 +252,7 @@ enum Copiar {
                     } else {
                         motivo = nil
                     }
+                    if motivo == nil && llamada { motivo = "nota" }
                     if let m = motivo {
                         cuentas.saltos[m, default: 0] += 1
                         if pendiente { salida.append("-") }
@@ -261,6 +286,7 @@ enum Copiar {
     static func linea(_ c: CuentasCopia, caracteres: Int) -> String {
         var l = "\(caracteres) caracteres de \(c.paginas) págs., \(c.renglones) renglones, \(c.juntados) juntados"
         if c.quitados > 0 { l += "; cabeceras y pies quitados \(c.quitados)" }
+        if c.notas > 0 { l += "; notas al final \(c.notas) renglones" }
         if !c.saltos.isEmpty {
             l += "; saltos " + c.saltos.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
         }
