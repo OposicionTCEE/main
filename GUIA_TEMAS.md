@@ -144,6 +144,11 @@ de lo que se acaba de decir. Lo evita §8.4: fusionar en lugar de duplicar.
 - **Cifras en dígitos en modo matemático**: `$2,2\%$`, `$83.252$ millones`, `$-0,4\%$`; rangos `$35$-$40\%$`; los números de artículo
   (`art. $41$ CE`). **Excepciones**: los años no van en modo matemático; los números de ley o decreto tampoco (Ley 22/2009); los números
   escritos con letra en la narración se quedan en letra. Las variaciones de ratios se expresan en puntos, nunca en «%».
+  - **Un punto dentro de `$…$` se escribe `{.}`** (`$114{.}2$`; la coma decimal, `$0{,}6$`): con babel en español el punto en
+    modo matemático se convierte en coma. **Excepción absoluta: en el texto de un `\href` no puede haber modo matemático con un punto**
+    --ni `$122.1$` ni `$122{.}1$`--: mete a pdfTeX en un bucle infinito, sin error y sin aviso, y la compilación no termina nunca.
+    En los enlaces, y por tanto en toda la bibliografía, los números de artículo van en texto plano (`122.1`). Comprobado por bisección
+    en el 3.B.39 el 08/12/2026: `$122$` compila; con el punto dentro, cuelga.
 - Todo `%` se escapa (`\%`): un `%` desnudo es un comentario y rompe el documento. Nada de símbolos Unicode matemáticos fuera de modo
   matemático (`$\approx$`, `$\to$`, `$-$`).
 - **Nunca Markdown dentro de un `.tex`** (`#`, `**`, listas con guiones): rompe la compilación. Las etiquetas de confianza solo con la

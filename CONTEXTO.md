@@ -243,6 +243,22 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
 
 ## Pendiente
 
+- **TinyTeX roto en el Mac** (detectado el 8/12/2026 al diagnosticar el cuelgue de compilación del 3.B.39; el usuario pide dejarlo
+  para el final y que se le explique entero cuando se aborde). Diagnóstico ya hecho, no hace falta repetirlo:
+  - Hay **dos distribuciones de LaTeX** instaladas: **MacTeX** en `/Library/TeX/texbin` (pdfTeX 3.141592653-2.6-1.40.29, TeX Live 2026,
+    instalada el 2/10/2026; sana) y **TinyTeX** en `~/Library/TinyTeX` (pdfTeX 1.40.28, TeX Live 2025).
+  - `/usr/local/bin` contiene **78 enlaces simbólicos a TinyTeX** creados el 29/4/2025 (`pdflatex`, `latexmk`, `pdftex`…) y
+    `/Library/TeX/texbin` **no está en el PATH**: por eso un `pdflatex` escrito a secas en la terminal es el de TinyTeX, no el de MacTeX.
+  - TinyTeX está en estado inconsistente: sus **binarios** se actualizaron el 19/11/2025, pero su **formato** `pdflatex.fmt` sigue siendo
+    del 29/4/2025 (solo se regeneró `pdftex.fmt`). De ahí el error `---! …/pdflatex.fmt made by different executable version, strings are
+    different` y `(Fatal format file error; I'm stymied)`: aborta antes de leer el `.tex`.
+  - **No afecta a nada del proyecto**: `scripts/compilar.sh` antepone `/Library/TeX/texbin` al PATH a propósito (TinyTeX no trae todos los
+    paquetes) y `herramientas/medir_paginas_texto.py` llama a MacTeX por ruta absoluta; `extension/synctex.js` solo lo nombra en un
+    comentario. Solo falla un `pdflatex` o `latexmk` escrito a mano, o un script nuevo que no fije el PATH.
+  - Opciones: (a) regenerar los formatos de TinyTeX (`~/Library/TinyTeX/bin/universal-darwin/fmtutil-sys --all`); (b) quitar los enlaces de
+    TinyTeX de `/usr/local/bin` y añadir `/Library/TeX/texbin` al PATH, dejando solo MacTeX; (c) desinstalar TinyTeX. Recomendadas, (b) o (c):
+    el proyecto ya usa MacTeX siempre y TinyTeX no aporta nada.
+
 - **Entorno agéntico de la app** (7/12/2026): hecha la interfaz del agente del tema, de prueba (`APP.md` §20: alineación en
   conversación, distribuidor, *Volver* con memoria, modelo y potencia); falta conectarlo al
   Agent SDK. Además: el subagente de flujo (distribuidor) que lanza cada tanda con el contexto limpio y para al usuario solo ante
@@ -272,6 +288,9 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
     literatura e investigación) son una consulta del tema, no un dato de la Biblioteca. Índice de texto local en cada Mac.
   - **OCR**: OCRmyPDF con PaddleOCR (complemento `ocrmypdf-paddleocr`) o Tesseract, según una prueba con 10 PDF; en el mismo
     fichero, con el original a la Papelera; por lotes desde la Biblioteca.
+    Aclarado por el usuario el 11/12/2026: no solo por lotes; una herramienta más de la Mesa, que se aplica a una selección
+    de los PDF abiertos, al que está en pantalla o solo a unas páginas suyas. Nada de OCR dentro del visor. Guardar el
+    texto aparte, sin tocar el PDF, se estudia cuando la Mesa esté completa (VISOR.md §2).
   - **iPad**: el del usuario es un iPad Pro de 2024, con el Apple Pencil Pro (apretarlo abre la paleta junto a la punta).
   ⌘P: hoy abre el buscador de temas del editor y ⌘F busca en Temas y en el LaTeX; el usuario quiere ⌘P para buscar en la pestaña
   abierta en toda la interfaz: igualarlo. Medido el 7/12/2026, solo en lo descargado: sin texto, 5 de 229 PDF de la Bibliografía
@@ -397,6 +416,176 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   PDFium ve el mismo índice que PDFKit en los PDF que abrió. Puerta 1 superada: F1 hecha. Su vídeo es aún el visor de
   Apple (palabras cortadas en la tabla de la página girada del KOF, un recuadro al resaltar números): casos de F3 en
   `VISOR.md` §7. Sigue la memoria, antes de F2.
+  Memoria (9/12/2026): medida con PDFium en la nube y comparada con otros visores (pestaña «Memoria del visor» del
+  Plan); decidida con el usuario a las 12:32: reglas R1–R8 (`VISOR.md` §9). Lo que más gasta es el propio PDFium, que
+  guarda por documento lo leído de cada página hasta cerrarlo (249 MB con el libro de De Grauwe): se recicla el
+  documento a las 100 páginas leídas (1–2 ms). En F5 se quita todo lo que es de prueba (encargo del usuario).
+  **0.19 (9/12/2026, de prueba)**: empieza F2. En Ajustes › Mesa, el motor del visor: Apple o PDFium (de prueba), que
+  se aplica al recargar. El de prueba lee (desplazar, zoom, pestañas, índice, ir a una página) con las reglas R1 (sin
+  trozos), R2, R5 y R8; buscar, miniaturas, seleccionar y marcar siguen con el de Apple. Pruebas al instalar: 1271.
+  Que el usuario instale la 0.19 y compruebe «Por comprobar (0.19)» de `APP.md` §21; después, la 0.20 (R3 y R4).
+  0.19 probada en el Mac (9/12, 13:23–13:29): 1271/1271 y corpus 3190/3190; funciona, pero algo más borrosa que
+  Apple (pantalla sin Retina) y memoria hasta 633 MB (meta 500), que tarda ~40 s en volver (`VISOR.md` §9).
+  **0.19.1 (9/12/2026, de prueba)**: solo nitidez (invariante I12): páginas en píxeles enteros de la pantalla, su
+  imagen sin suavizar y una línea «nitidez» en `mesa.log` (de prueba, se quita en F5). Pruebas al instalar: 1287.
+  Que el usuario la instale y compruebe «Por comprobar (0.19.1)» de `APP.md` §21; después, el pico de memoria (una
+  cosa por versión) y luego R3 y R4.
+  0.19.1 probada (9/12, 14:38): 1287/1287, pero no actuó: leía la escala de `ctm`, que en AppKit no lleva el zoom
+  (línea «nitidez»: «páginas pintadas píxel a píxel 0»; `VISOR.md` §11). **0.19.2 (9/12/2026, de prueba)**: la
+  corrige (encaje en los píxeles del contexto); 1289 pruebas. Las capturas del usuario, medidas con
+  `scripts/visor/nitidez_capturas.py`: más o menos la mitad de la diferencia con Apple era la app y la otra mitad es
+  PDFium (letras menos negras; `VISOR.md` §9, «Nitidez»). Que el usuario la instale y mande capturas como las de la
+  0.19.1; después, el pico de memoria y luego R3 y R4.
+  0.19.2 probada (9/12, 14:56): las páginas salen como las dibuja PDFium (capturas idénticas); queda la diferencia del
+  motor, que se decide en la puerta 2 (opciones en `VISOR.md` §1, «Abierto»). El usuario notó brusco el paso de un zoom
+  a otro mientras mantiene el pellizco. **0.19.3 (9/12/2026, de prueba)**: durante el pellizco, las páginas que se ven
+  se vuelven a pedir al zoom del momento (como mucho cada 0,15 s), sin esperar a levantar los dedos. Que el usuario la
+  pruebe («Por comprobar (0.19.3)» de `APP.md` §21); después, el pico de memoria y luego R3 y R4.
+  0.19.3 probada (9/12, 15:10): «Genial. Todo perfecto»; el registro confirma que redibuja durante el pellizco. La
+  memoria, igual (685 MB con el libro; meta 500): al bajar deprisa sobra casi tanto como el cupo y se suelta sola ~30 s
+  después. **0.20 (9/12/2026, de prueba)**: solo mide en qué se va (línea «memoria desglose», `VISOR.md` §9). Aprobada
+  por el usuario «con la finalidad de obtener un diagnóstico preciso»; después se valora con él si la meta de 500 MB
+  merece tanto rigor (en el Mac; en el iPad, el límite lo pone el sistema). Luego, el arreglo, y R3 y R4.
+  0.20 probada (9/12, 16:08): lo que sobra es memoria que el visor ya soltó y malloc guarda un rato (no son copias ni
+  memoria de pantalla); en uso, como mucho 415 MB (`VISOR.md` §9). Con el usuario (20:16): la meta de memoria se mide
+  por la memoria en uso (≤ 500 MB) y por la huella al minuto de parar (≤ 500 MB). **0.21 (9/12/2026, de prueba)**: cada
+  página pide su memoria una sola vez (PDFium dibuja en la de la imagen, sin copia). Que el usuario repita la prueba de
+  la 0.20; después, R3 y R4.
+  0.21 probada (9/12, 20:26): con la app recién abierta, el visor de prueba llegó a 487 MB (776 con la 0.20, con las
+  páginas más grandes) y al cerrarlo la app volvió a 96 MB (343); cumple la meta en esa prueba, por 15 MB. El visor de
+  Apple dejó unos 750 MB sin soltar. **0.22 (10/12/2026, de prueba)**: R3, las pestañas que no están a la vista se vacían
+  y al volver se ve su foto hasta que llega la página; 5 s de espera en las versiones de prueba, a petición del usuario
+  («luego lo aumentamos»), y 120 s en F5. Después, R4. Pendiente para la Biblioteca (usuario, 10/12): un PDF movido o
+  borrado mientras su pestaña está vaciada no se puede reabrir; ver si se arregla guardando el fichero abierto o con
+  los marcadores de macOS (`VISOR.md` §1, 0.22).
+  0.22 probada (10/12, 10:05): R3 funciona; la pestaña que se miraba, vaciada con la app en otra sección, deja unos
+  125 MB sin soltar. **0.22.1 (10/12/2026, de prueba)**: solo mide cuántas imágenes de página siguen vivas, para saber
+  quién las retiene; después, el arreglo y R4.
+  0.22.1 probada (10/12, 10:28): las retiene la vista que pinta las páginas, hasta que se redibuja entera.
+  **0.22.2 (10/12/2026, de prueba)**: al vaciar la pestaña que se miraba con la Mesa oculta, la vista se cambia por una
+  nueva. Pendiente: explicar al usuario el diagnóstico y el arreglo (lo pidió a las 10:36). Después, R4.
+  0.22.2 probada (10/12, 10:41): funciona (ninguna imagen retenida); explicado al usuario. Al volver, la posición a
+  lo ancho no se conserva (vuelve centrada): pendiente. **0.23 (10/12/2026, de prueba)**: R4, los avisos de memoria de
+  macOS, con un menú Pruebas que los finge (⌃⌥⌘M y ⌃⌥⇧⌘M; fuera en F5).
+  0.23 probada (10/12, 10:56): hace lo que debe, pero la huella solo bajó con el primer aviso fingido (la vista retiene
+  lo dibujado; malloc_zone_pressure_relief devuelve 0 MB en este Mac). **0.23.1 (10/12/2026, de prueba)**: cada pestaña
+  guarda también su posición a lo ancho.
+  0.23.1 probada (10/12, 11:09): funciona. En esa prueba, vaciar una pestaña devolvió la memoria al Mac en el acto una
+  vez (660 → 212 MB) y la dejó apartada en malloc otra (336 MB). **0.24 (10/12/2026, de prueba)**: la memoria de cada
+  página se pide directamente al sistema (mmap) y vuelve a él al soltarla; «memoria desglose» cuenta en uso = malloc +
+  páginas.
+  0.24 probada (10/12, 11:40): nuestras páginas vuelven en el acto; lo que aún queda apartado (~180 MB) es memoria de
+  trabajo de PDFium. Memoria cerrada (usuario, 11:54). **0.25 (10/12/2026, de prueba)**: los atascos del hilo principal
+  al desplazarse, en los dos visores (medida de fluidez para la puerta 2; los tirones de la 0.15 no la miden).
+  0.25 probada (10/12, 12:05): ni un atasco bajando deprisa; el usuario no quiere medir el tiempo en blanco y deja
+  los retoques y la prueba final para cuando esté todo hecho (15:19). **0.26 (10/12/2026, de prueba)**: una versión
+  pequeña de cada página mientras llega la nítida. Lo que falta de F2: miniaturas y búsqueda (trozos, no por ahora).
+  0.26 probada (10/12, 15:36): bajando muy deprisa aún quedaba alguna página en blanco. **0.27 (10/12/2026, de prueba)**:
+  trozos nítidos con mucho zoom (Visor/Trozos.swift) y las pequeñas con tres pantallas de antelación (pedidos por el
+  usuario a la vez, 15:47). Lo que falta de F2: miniaturas y búsqueda.
+  0.27 probada (10/12, 16:01): trozos bien; bajando muy deprisa aún queda alguna página en blanco; los trozos no ahorran
+  memoria (la foto de fondo sigue grande): su tamaño, a los retoques del final (acordado a las 16:37). **0.28 (10/12/2026,
+  de prueba)**: miniaturas en el panel lateral del visor de prueba (Visor/Miniaturas.swift). Lo que falta de F2: la búsqueda.
+  0.28 probada (10/12, 16:47): el panel sigue a la página. **0.28.1**: la miniatura que se lee, en medio del panel (al
+  pulsar una, el panel no se mueve), pedido por el usuario.
+  0.28.1 probada (10/12, 16:59): funciona y se ve natural. **0.28.2**: al pulsar una miniatura que se ve a medias, el
+  panel la enseña entera (si se ve entera, no se mueve).
+  0.28.2 probada (10/12, 17:06): «Todo perfecto». **0.29 (10/12/2026, de prueba)**: la búsqueda en el visor de prueba
+  (como la de Apple, sin parar la app; guarda el texto de cada página para la siguiente, R7). Con ella, F2 está
+  construida: faltan los retoques apuntados y la prueba final (puerta 2).
+  0.29 probada (10/12, 17:19): «Todo genial». Retoques del final, en este orden (acordado a las 17:26): medidas de la
+  nube, páginas en blanco, atascos y la prueba final; R3 a 2 minutos, al final de todo. **0.30 (10/12/2026, de prueba)**:
+  una sola página nítida a la vez en el motor (el otro hueco, para las pequeñas) y las pequeñas seis pantallas por
+  delante; el instalador mide la memoria que deja apartada el motor, con el Mac como viene y con dos ajustes (solo
+  informa). El tamaño del fondo de los trozos se decide con esas cifras.
+  0.30 probada (10/12, 17:51): siguen viéndose páginas en blanco (algo menos, según el registro); en la instalación,
+  con el ajuste MallocSpaceEfficient=1 el motor dejaba apartados 5 MB en vez de 37, sin ir más lento. **0.31 (10/12/2026,
+  de prueba)**: la app arranca con ese ajuste (Info.plist), aprobado por el usuario a las 22:16.
+  0.31 probada (10/12, 22:22): al minuto de parar, 352 MB (la meta de 500 se cumple; en la 0.27, 768). Puerta 2 pasada
+  (sesión del 10/12, 22:42–22:48; el usuario, 11/12, 00:33: «creo que estamos alineados»): el visor propio gana en memoria
+  y al abrir y empata al desplazarse; pierde al alejar mucho el zoom, en páginas en blanco a mucha velocidad, en la primera
+  búsqueda y en el zoom máximo. **0.32 (11/12/2026, de prueba)**: libros en disco (versiones pequeñas y texto de los tres
+  últimos libros puestos en pantalla, preparados en los ratos libres del motor), la primera búsqueda rápida y las letras
+  más negras, con interruptor en Ajustes › Mesa; los tres a la vez, como pidió el usuario.
+  0.32 probada (11/12, 00:58–01:02): la primera búsqueda, en 0,5 s (antes 1,4), y casi ninguna página en blanco con las
+  versiones pequeñas del disco; las letras más negras, descartadas por el usuario (01:02: «Dejamos como las dibuja
+  Chromium y ya está»); quedan las enganchadas al alejar con pellizco (ya estaban en la puerta 2) y la memoria en uso
+  bajando muy deprisa (583 MB; meta, 500). **0.33 (11/12/2026, de prueba)**, aprobada a las 09:11: fuera las letras
+  más negras y, sin cambios a la vista, la medida de las vueltas largas del hilo principal y de lo que la vista retiene
+  fuera del cupo (VISOR.md §9); el arreglo, en la 0.34.
+  0.33 probada (11/12, 09:30–09:33): las enganchadas al alejar son el Mac encogiendo imágenes enormes con el suavizado
+  más fino mientras se pellizca (de 0,1 a 0,33 s cada vez), no nuestro código ni las imágenes que llegan; la memoria, por
+  debajo de la meta (296 MB en uso), con menos zoom que en la 0.32. **0.34 (11/12/2026, de prueba)**, aprobada a las
+  09:42: las páginas que hay que encoger durante un zoom se pintan con el suavizado bajo; fuera la medida del lienzo
+  preparado, que salía vacía.
+  0.34 probada (11/12, 09:52): «Todo bien, mejor que antes»; desde zooms normales ya no se engancha al alejar; desde el
+  zoom máximo, aún (hasta 0,47 s), y bajando deprisa a zoom 1,43 la app llegó a 926 MB, con aviso de macOS.
+  **0.35 (11/12/2026, de prueba)**, los dos cambios a la vez, como pidió el usuario (10:08): el cupo cuenta las imágenes
+  que retiene la vista (R1) y las páginas encogidas se dibujan solo por el trozo que se pinta.
+  0.35 probada (11/12, 10:27): «Parece funcionar bien»; el recorte ayuda (al alejar desde el zoom máximo, de 0,47 a
+  0,18 s); el cupo que cuenta lo retenido, no (747 páginas en blanco sin bajar la memoria). A las 11:05 el usuario aprobó
+  rehacer el lienzo por capas antes de F3 (camino B: 0.36, punto de partida y prueba fija; 0.37, `LienzoCapas` tras un
+  interruptor en Ajustes › Mesa; 0.38, trozos, lo hallado y la pequeña en capas; 0.39, por defecto si gana; VISOR.md §1).
+  **0.36 (11/12/2026, de prueba)**: fuera la regla de la 0.35 en el cupo (el recorte se queda) y la prueba fija del
+  visor, que la app hace sola tras cada instalación, en una ventana suya, sin quedarse con el teclado (VISOR.md §9).
+  0.36 probada (11/12, 12:00, sola, mientras el usuario trabajaba): válida, pero en la pantalla de 1 píxel por punto,
+  más ligera que la de leer; aun así, bajando deprisa, 430 MB en uso (meta: 400) y 135 MB retenidos por la vista.
+  **0.36.1 (11/12/2026, de prueba)**: la prueba fija, en la pantalla más nítida, tras calentar y a los 15 s de abrirse.
+  0.36.1 probada: con la ZOWIE conectada salió otra vez en ella (×1); allí el visor cumple las metas. Desconectada, en la
+  Retina del MacBook Air (12:38): no cumple ninguna (551 MB en uso, 195 retenidos, un parón de 1,7 s al alejar desde 8).
+  **0.36.2 (11/12/2026, de prueba)**: cada página, con la imagen que mejor le cabe (nunca encoger más de 4 veces), y la
+  prueba fija bien colocada con dos pantallas. Después, la 0.37: el lienzo por capas.
+  0.36.2 probada (12:49, en la Retina): sin el parón de 1,7 s (el peor, 0,21 s); quedan parones de 0,1–0,2 s al
+  pellizcar y la memoria alta (591 MB en uso, 270 retenidos).
+  **0.37 (11/12/2026, de prueba)**: el lienzo por capas (`app/mac/Visor/LienzoCapas.swift`), con páginas enteras, en
+  Ajustes › Mesa › Lienzo; la prueba fija mide los dos lienzos seguidos. Aún sin trozos ni lo hallado: 0.38.
+  0.37 probada (13:10–13:13, en la Retina): con el lienzo por capas, 396 MB en uso (520 el de ahora), 45 retenidos
+  (180) y ningún parón al alejar desde 8; 57 fotogramas tardíos al desplazar (8), que a ojo no se notan.
+  **0.38 (11/12/2026, de prueba)**: en el lienzo por capas, los trozos del zoom alto y lo hallado (amarillo
+  transparente, sin filtros de Core Image); la prueba fija mide las vueltas de más de un fotograma y sus partes.
+  0.38 probada (13:53–13:56, en la Retina): con capas, 410 MB en uso (556 el de antes), 22 retenidos (225) y ningún
+  parón al alejar; un fotograma tardío por página nítida (unos 19 ms al entregarla a su capa, no nuestro código), que
+  el usuario no nota ni a zoom 4,7. Las superficies (IOSurface) que lo quitarían, apuntadas para más adelante.
+  **0.39 (11/12/2026)**: el lienzo por capas es el de siempre; el de antes, de reserva en Ajustes › Mesa hasta F5.
+  0.39 probada (14:46–14:49): la Mesa abre con el lienzo por capas; 610 MB de huella como mucho (918 el de antes).
+  F3 (selección y copia): decisiones tomadas el 11/12 a las 15:41 (VISOR.md §7) y plan de una cosa por versión:
+  0.40 seleccionar, 0.41 columnas, 0.42 copiar, 0.43 cabeceras y notas al pie, 0.44 clics y bordes, 0.45 enlaces.
+  **0.40 (11/12/2026)**: en el visor de prueba se selecciona texto arrastrando, pintado partido en los huecos grandes
+  (por celdas en las tablas, renglones enteros en la prosa); aún sin copiar.
+  0.40 probada (22:21–22:29): «Selecciona perfectamente»; pide desplazar al llegar al borde, cada vez más rápido, y
+  las columnas de la tabla de su factura. Plan de F3 cambiado (22:37): 0.42 desplazar al borde, 0.43 copiar,
+  0.44 cabeceras y notas al pie, 0.45 clics, 0.46 enlaces.
+  **0.41 (11/12/2026)**: la regla de columnas: arrastrar hacia abajo por una columna de una tabla coge solo esa
+  columna; de una columna a otra, las de en medio; de punta a punta, en la prosa y entre páginas, como antes.
+  0.41 probada (12/12, 00:36–00:43): la columna sola en su factura. Prueba fija repetida (10:57): los atascos del
+  lienzo por capas siguen (312; en la 0.39, 79), también al alejar el zoom; se van en preparar cada página nítida
+  para la tarjeta gráfica (VISOR.md §9, «Resultado de la 0.41»).
+  **0.42 (12/12/2026)**: al seleccionar arrastrando y llegar al borde, la página se desplaza sola, cada vez más
+  deprisa; la prueba fija, una sola corrida (lienzo por capas) y con el bajo consumo y el calor del Mac.
+  0.42 instalada (14/12, 09:22; 1565 de 1565); su prueba fija, con el Mac en bajo consumo: 298 atascos, que explica
+  por qué cada página lenta tarda más que en la 0.39. Plan de F3 corrido: 0.43 los atascos, 0.44 copiar, 0.45
+  cabeceras y notas, 0.46 clics, 0.47 enlaces.
+  **0.43 (14/12/2026)**: las páginas, con las filas alineadas como pide la memoria de la tarjeta gráfica y en sRGB,
+  para que el Mac no tenga que copiarlas al enseñarlas (los atascos del lienzo por capas).
+  0.43 instalada (14/12, 09:38; 1568 de 1568): no quita los atascos (312, los mismos que la 0.42); el paso siguiente,
+  dibujar las páginas en IOSurface, pendiente del visto bueno.
+  **0.43.1 (14/12/2026)**: el desplazamiento al borde empieza despacio de verdad (en la 0.42 contaba milisegundos
+  como segundos y empezaba ya a lo más deprisa).
+  0.43.1 instalada (14/12, 09:50; 1572 de 1572); a mano, «ahora sí va bien».
+  **0.43.2 (14/12/2026)**: con el lienzo por capas, las páginas nítidas y los trozos se dibujan en IOSurface y la
+  capa enseña la superficie tal cual (contra los atascos; sin la reserva de superficies propuesta).
+  0.43.2 instalada (14/12, 10:17; 1579 de 1579): de 285 atascos a 0 en la prueba fija y un 24 % menos de
+  procesador de la app; la huella del Mac no cuenta entera esa memoria, así que la del visor se compara con «en uso».
+  **0.44 (14/12/2026)**: copiar con ⌘C: renglones de un párrafo juntos, palabra partida sin guion, tablas y
+  fórmulas tal cual (normas aprobadas a las 22:35; Copiar.swift y su copia en Python).
+  0.44 instalada (14/12, 22:51; 1592 de 1592): «funciona muy bien».
+  **0.45 (14/12/2026)**: al seleccionar o copiar de una página a otra, fuera cabeceras, pies y números de página
+  (Repetidos.swift; aprobado a las 23:06, sin el ajuste para copiarlo todo); el párrafo que sigue, junto.
+  0.45 instalada (14/12, 23:30; 1603 de 1603); con el libro escaneado de De Grauwe, fuera los números de página pero
+  no todas las cabeceras. **0.45.1 (15/12/2026)**: cabeceras y pies también en los escaneados (sin espacios ni signos
+  al comparar, lo parecido con el mismo tamaño, margen de altura; aprobado a las 00:01); las notas al pie, en la 0.45.2.
+  0.45.1 instalada (17/12, 14:41; 1606 de 1606): «está suficientemente bien» (18/12). **0.45.2 (18/12/2026)**: las
+  notas al pie al final de lo copiado (Notas.swift; aprobado a las 14:16).
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
