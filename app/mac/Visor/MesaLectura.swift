@@ -211,6 +211,8 @@ final class MesaLectura: NSObject {
         var calculandoHuella = false
         var textoDelDisco = 0
         var preparacion: Preparacion?
+        // 0.47: los saltos de sus enlaces, para volver y adelante
+        var historial = HistorialSaltos()
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -330,6 +332,41 @@ final class MesaLectura: NSObject {
     private var bordesPedidos = Set<LetrasRecientes.Clave>()
     /// 0.45: las páginas cuyos bordes se guardan, en total (al pasar, se olvidan los de los otros documentos)
     static let paginasConBordes = 200
+    // 0.47 (VISOR.md §7, «Enlaces (0.47)»): los enlaces de las páginas por las que ha pasado el ratón, con su geometría (para
+    // saber cuál hay debajo sin sus letras), y los pedidos; lo que se enseña de ellos (abajo a la izquierda, el rótulo y el
+    // botón Volver; junto al enlace, la vista previa); el ratón sin pulsar (su monitor, el cursor puesto y si el movimiento
+    // se retiene, como en MesaMac) y el enlace que tiene encima
+    fileprivate struct EnlaceEn: Equatable {
+        let doc: Int
+        let generacion: Int
+        let pagina: Int
+        let enlace: EnlacePDF
+    }
+    private var enlacesPaginas: [LetrasRecientes.Clave: (generacion: Int, geometria: GeometriaPagina, enlaces: [EnlacePDF])] = [:]
+    private var enlacesPedidos = Set<LetrasRecientes.Clave>()
+    /// 0.47: las páginas cuyos enlaces se guardan, en total (al pasar, se olvidan todos)
+    static let paginasConEnlaces = 200
+    private let rotuloEnlace = RotuloEnlace(frame: .zero)
+    private let botonVolver = BotonVolver(frame: .zero)
+    private let vistaPrevia = VistaPrevia(frame: .zero)
+    private var monitorRaton: Any?
+    private var ratonRetenido = false
+    private var cursorPuesto: NSCursor?
+    private var ratonEnVentana: NSPoint?
+    private var comandoPulsado = false
+    private var enlaceEncima: EnlaceEn?
+    private var previaPedida: DispatchWorkItem?
+    private var previaDe: EnlaceEn?
+    /// 0.47 (revisión): un clic soltado antes de que llegaran los enlaces de su página (se sigue al llegar, en menos de un
+    /// segundo), y las páginas cuyos enlaces o letras fallaron, con la generación (el ratón no las vuelve a pedir)
+    private var clicPendiente: (doc: Int, generacion: Int, pagina: Int, punto: CGPoint, comando: Bool, t0: Double)?
+    private var enlacesFallidos: [LetrasRecientes.Clave: Int] = [:]
+    private var letrasFallidas: [LetrasRecientes.Clave: Int] = [:]
+    /// 0.47: lo que tarda en salir la vista previa con el ratón quieto sobre un enlace interno, su ancho máximo en puntos de la
+    /// pantalla y lo que queda por encima del destino al saltar a él (también en puntos de la pantalla)
+    static let esperaPrevia: TimeInterval = 0.45
+    static let anchoPrevia: CGFloat = 560
+    static let margenSalto: CGFloat = 24
     /// 0.40: lo seleccionado de una página, en la página vista, con lo que hace falta para saber si sigue valiendo
     struct CajasSeleccion: Equatable {
         let tramo: ClosedRange<Int>
@@ -389,6 +426,10 @@ final class MesaLectura: NSObject {
         var rangoAncla: ClosedRange<Int>? = nil
         /// 0.46: con doble o triple clic en un signo, un blanco o lejos de las letras: nada que seleccionar
         var sinUnidad = false
+        /// 0.47: un solo clic, sin ⇧: si se suelta sin arrastrar sobre un enlace que se sigue, se sigue (con ⌘, también las
+        /// webs y los ficheros)
+        var paraEnlace = false
+        var comando = false
 
         init(doc: Int, generacion: Int, inicio: CGPoint, paginaAncla: Int, puntoAncla: CGPoint, t0: Double) {
             self.doc = doc
@@ -474,6 +515,8 @@ final class MesaLectura: NSObject {
         pedidoPellizco = nil
         vueltas.desinstalar()
         vigia.parar()
+        if let m = monitorRaton { NSEvent.removeMonitor(m) }     // 0.47
+        monitorRaton = nil
         vista.removeFromSuperview()
         miniaturas.removeFromSuperview()
     }
@@ -512,6 +555,18 @@ final class MesaLectura: NSObject {
         miniaturas.autoresizingMask = []
         contenedor.addSubview(miniaturas, positioned: .above, relativeTo: web)
         escucharAvisos()        // R4
+        // 0.47: lo de los enlaces, encima de la vista de desplazamiento (abajo a la izquierda, salvo la vista previa), y el
+        // ratón sin pulsar
+        for v in [vistaPrevia, rotuloEnlace, botonVolver] as [NSView] {
+            v.autoresizingMask = [.maxXMargin, .maxYMargin]
+            vista.addSubview(v)
+        }
+        botonVolver.alPulsar = { [weak self] in
+            guard let self = self, let t = self.pestanaActual() else { return }
+            self.irEnHistorial(t, adelante: false, como: "el botón")
+        }
+        contenedor.window?.acceptsMouseMovedEvents = true
+        instalarMonitorRaton()
         // 0.33 (de prueba): las vueltas largas del hilo principal, con línea propia mientras dura una racha
         vueltas.alAcabarLarga = { [weak self] v in self?.vueltaLarga(v) }
         vueltas.instalar()
@@ -537,6 +592,14 @@ final class MesaLectura: NSObject {
         letrasPedidas = []
         bordesPaginas = [:]     // 0.45
         bordesPedidos = []
+        enlacesPaginas = [:]    // 0.47
+        enlacesPedidos = []
+        enlacesFallidos = [:]
+        letrasFallidas = [:]
+        clicPendiente = nil
+        quitarPrevia()
+        ponerEnlaceEncima(nil)
+        botonVolver.isHidden = true
         let todas = Array(pestanas.values)
         pestanas = [:]
         actual = nil
@@ -723,6 +786,10 @@ final class MesaLectura: NSObject {
             lienzoRenovado = false
             vista.hayDocumento = false
             actualizarALaVista()
+            quitarPrevia()                  // 0.47
+            ponerEnlaceEncima(nil)
+            ponerBotonVolver(nil)
+            clicPendiente = nil
             return ["ok": true, "pagina": 0, "paginas": 0]
         }
         guard let t = pestanas[n] else {
@@ -750,6 +817,10 @@ final class MesaLectura: NSObject {
         pedirDibujos()
         // 0.32: su libro en disco (la primera vez, con su huella) y la marca de que se ha puesto en pantalla
         if t.libro == nil { adjuntarLibro(t) } else { usarLibro(t) }
+        quitarPrevia()                      // 0.47: lo de los enlaces, el de esta pestaña
+        ponerEnlaceEncima(nil)
+        ponerBotonVolver(t)
+        clicPendiente = nil
         return ["ok": true, "pagina": t.pagina, "paginas": t.paginas]
     }
 
@@ -760,6 +831,13 @@ final class MesaLectura: NSObject {
         if seleccionDoc == n || arrastre?.doc == n { borrarSeleccion() }     // 0.40
         letrasRecientes.soltar(doc: n)                                       // R6
         soltarBordes(doc: n)                                                 // 0.45
+        enlacesPaginas = enlacesPaginas.filter { $0.key.doc != n }           // 0.47
+        enlacesFallidos = enlacesFallidos.filter { $0.key.doc != n }
+        letrasFallidas = letrasFallidas.filter { $0.key.doc != n }
+        if clicPendiente?.doc == n { clicPendiente = nil }
+        if previaDe?.doc == n { quitarPrevia() }
+        if enlaceEncima?.doc == n { ponerEnlaceEncima(nil) }
+        if actual == n { botonVolver.isHidden = true }
         t.plegados = [:]
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
@@ -797,6 +875,15 @@ final class MesaLectura: NSObject {
         let p = min(max(1, (c["pagina"] as? NSNumber)?.intValue ?? 1), max(1, t.paginas))
         vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
         return ["ok": true]
+    }
+
+    /// 0.47: Volver y Adelante en los saltos de los enlaces de la pestaña a la vista ({como: "atras" o "adelante"}): las órdenes
+    /// mesa.volver y mesa.adelante de la página (con el atajo que diga Ajustes) y el botón «Volver a la página N»
+    func volver(_ c: [String: Any]) -> [String: Any] {
+        guard let t = pestanaActual() else { return MesaLectura.sinDocumento() }
+        let adelante = (c["como"] as? String) == "adelante"
+        let hecho = irEnHistorial(t, adelante: adelante, como: "la orden")
+        return ["ok": true, "hecho": hecho, "atras": t.historial.atras.count, "adelante": t.historial.adelante.count]
     }
 
     /// Moverse con el teclado de la página: líneas, pantallas, páginas, inicio y fin (como MesaMac.desplazar)
@@ -982,7 +1069,8 @@ final class MesaLectura: NSObject {
     /// Lo que llega del lienzo con el botón izquierdo (desde la 0.46, con cuántos clics y si va con ⇧)
     private func raton(_ gesto: GestoRaton, _ punto: CGPoint, _ evento: NSEvent) {
         switch gesto {
-        case .pulsar: pulsar(punto, clics: evento.clickCount, mayus: evento.modifierFlags.contains(.shift))
+        case .pulsar: pulsar(punto, clics: evento.clickCount, mayus: evento.modifierFlags.contains(.shift),
+                             comando: evento.modifierFlags.contains(.command), control: evento.modifierFlags.contains(.control))
         case .arrastrar: arrastrar(punto)
         case .soltar: soltarRaton()
         }
@@ -992,7 +1080,9 @@ final class MesaLectura: NSObject {
     /// una pulsación con su ancla; se piden las letras de esa página si no están. Desde la 0.46: con doble clic, la palabra,
     /// y con triple, el párrafo (Clics.swift), ya al pulsar y, al arrastrar, por palabras o por párrafos; con ⇧, lo
     /// seleccionado se alarga o se acorta desde su ancla hasta aquí (o, sin nada seleccionado, desde el último clic).
-    private func pulsar(_ c: CGPoint, clics: Int, mayus: Bool) {
+    private func pulsar(_ c: CGPoint, clics: Int, mayus: Bool, comando: Bool, control: Bool) {
+        quitarPrevia()      // 0.47
+        clicPendiente = nil
         if mayus, let t = pestanaActual(), t.documento != nil, alargar(t, hasta: c) { return }
         borrarSeleccion()
         guard let t = pestanaActual(), t.documento != nil else { return }
@@ -1004,6 +1094,12 @@ final class MesaLectura: NSObject {
             a.unidad = clics == 2 ? .palabra : .parrafo
             a.empezado = true
             a.foco = (pagina: p, punto: a.puntoAncla)
+        } else if !mayus && !control {
+            // 0.47: si se suelta sin arrastrar, el enlace que haya (soltarRaton); sus enlaces, si aún no están. Con ⌃ es el
+            // clic secundario del Mac: no sigue nada
+            a.paraEnlace = true
+            a.comando = comando
+            pedirEnlaces(t, p)
         }
         arrastre = a
         pedirLetras(t, p)
@@ -1085,6 +1181,18 @@ final class MesaLectura: NSObject {
         guard a.empezado else {
             arrastre = nil
             ultimoClic = (doc: a.doc, generacion: a.generacion, pagina: a.paginaAncla, punto: a.puntoAncla)   // 0.46, ⇧+clic
+            // 0.47: un clic sin arrastrar sobre un enlace que se sigue; si los enlaces de su página aún no han llegado, al llegar
+            if a.paraEnlace, let t = pestanas[a.doc], t.generacion == a.generacion, actual == t.n {
+                if enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: a.paginaAncla)]?.generacion == t.generacion {
+                    if let x = enlaceEn(t, a.paginaAncla, a.puntoAncla), Enlaces.seSigue(x.enlace, comando: a.comando) {
+                        seguir(x, t, comando: a.comando)
+                    }
+                } else {
+                    clicPendiente = (doc: t.n, generacion: t.generacion, pagina: a.paginaAncla, punto: a.puntoAncla,
+                                     comando: a.comando, t0: Medidas.ahora())
+                    pedirEnlaces(t, a.paginaAncla)
+                }
+            }
             return
         }
         a.suelto = true
@@ -1421,11 +1529,13 @@ final class MesaLectura: NSObject {
                     self.cambios = true
                 case .failure(let fallo):
                     self.anotar("lectura letras doc=\(k.doc) página \(p): \(fallo)")
+                    self.letrasFallidas[k] = generacion         // 0.47: el ratón sin pulsar no las vuelve a pedir
                     if self.arrastre?.doc == k.doc { self.arrastre = nil }
                     return
                 }
                 if self.arrastre?.doc == k.doc { self.actualizarSeleccion() }
                 if self.seleccion != nil, self.seleccionDoc == k.doc { self.refrescarSeleccion() }
+                if self.arrastre == nil, self.ratonEnVentana != nil, self.actual == k.doc { _ = self.sobreDocumento(nil) }  // 0.47
             }
         }
     }
@@ -2019,6 +2129,8 @@ final class MesaLectura: NSObject {
     private func movido() {
         guard let t = pestanaActual() else { return }
         if seleccion != nil { refrescarSeleccion() }    // 0.40: los recuadros de las páginas que entran en la zona
+        if previaDe != nil { quitarPrevia() }           // 0.47: lo que se ve se ha movido bajo el ratón
+        if enlaceEncima != nil { ponerEnlaceEncima(nil) }
         // 0.27: hacia dónde se va, para pedir las pequeñas por delante
         let arriba = vista.zonaVisible.minY
         if let antes = ultimaArriba, abs(arriba - antes) > 0.5 { direccion = arriba > antes ? 1 : -1 }
@@ -2195,6 +2307,357 @@ final class MesaLectura: NSObject {
         t.posicion = t.disposicion.posicion(arriba: zona.minY + DisposicionPaginas.hueco / 2)
         if zona.width > 0 { t.centroX = zona.midX }     // 0.23.1: también a lo ancho (con la vista sin tamaño, no)
         t.zoom = vista.zoom
+    }
+
+    // MARK: - Enlaces (0.47; VISOR.md §7, «Enlaces (0.47)»)
+
+    /// Los enlaces de una página y su geometría, del motor, si aún no están (para el ratón: el cursor, el rótulo, la vista previa
+    /// y el clic)
+    private func pedirEnlaces(_ t: Pestana, _ p: Int) {
+        let k = LetrasRecientes.Clave(doc: t.n, pagina: p)
+        guard let d = t.documento, !enlacesPedidos.contains(k), enlacesPaginas[k]?.generacion != t.generacion,
+              enlacesFallidos[k] != t.generacion else { return }
+        enlacesPedidos.insert(k)
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let leidos = d.enlaces(pagina: p)
+            let geometria = d.geometria(pagina: p)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.enlacesPedidos.remove(k)
+                guard let t = self.pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
+                switch (leidos, geometria) {
+                case (.success(let enlaces), .success(let g)):
+                    if self.enlacesPaginas.count >= MesaLectura.paginasConEnlaces { self.enlacesPaginas = [:] }
+                    self.enlacesPaginas[k] = (generacion: generacion, geometria: g, enlaces: enlaces)
+                    if let c = self.clicPendiente, c.doc == k.doc, c.pagina == p, c.generacion == generacion {
+                        self.clicPendiente = nil
+                        if Medidas.ahora() - c.t0 < 1000, self.arrastre == nil, self.actual == c.doc,
+                           let x = self.enlaceEn(t, p, c.punto), Enlaces.seSigue(x.enlace, comando: c.comando) {
+                            self.seguir(x, t, comando: c.comando)
+                        }
+                    }
+                    if self.arrastre == nil, self.ratonEnVentana != nil, self.actual == k.doc { _ = self.sobreDocumento(nil) }
+                case (.failure(let fallo), _), (_, .failure(let fallo)):
+                    self.enlacesFallidos[k] = generacion
+                    if self.clicPendiente?.doc == k.doc && self.clicPendiente?.pagina == p { self.clicPendiente = nil }
+                    self.anotar("lectura enlaces doc=\(k.doc) página \(p): \(fallo)")
+                }
+            }
+        }
+    }
+
+    /// El enlace de la página `p` bajo un punto de la página vista (en puntos, desde su esquina de arriba a la izquierda); nil
+    /// si no hay o si sus enlaces aún no han llegado
+    private func enlaceEn(_ t: Pestana, _ p: Int, _ enPagina: CGPoint) -> EnlaceEn? {
+        guard let ep = enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)], ep.generacion == t.generacion,
+              let e = Enlaces.enPunto(ep.geometria.aPDF(enPagina), enlaces: ep.enlaces) else { return nil }
+        return EnlaceEn(doc: t.n, generacion: t.generacion, pagina: p, enlace: e)
+    }
+
+    /// El monitor del ratón sin pulsar (y de ⌘): el cursor, el rótulo y la vista previa (sobreDocumento)
+    private func instalarMonitorRaton() {
+        guard monitorRaton == nil else { return }
+        monitorRaton = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .cursorUpdate, .flagsChanged]) { [weak self] e in
+            guard let self = self else { return e }
+            return self.movimientoRaton(e)
+        }
+    }
+
+    private func movimientoRaton(_ e: NSEvent) -> NSEvent? {
+        if e.type == .flagsChanged {
+            let antes = comandoPulsado
+            comandoPulsado = e.modifierFlags.contains(.command)
+            if antes != comandoPulsado, arrastre == nil, ratonEnVentana != nil { _ = sobreDocumento(nil) }
+            return e
+        }
+        guard let w = vista.window, e.window === w else { return e }
+        comandoPulsado = e.modifierFlags.contains(.command)
+        ratonEnVentana = e.locationInWindow
+        return sobreDocumento(e)
+    }
+
+    /// Qué hay bajo el ratón sin pulsar. Fuera de la vista, nada (el movimiento sigue su camino); sobre el rótulo, el botón o la
+    /// vista previa y fuera de las páginas, la flecha y sigue su camino; sobre una página, el cursor (la mano solo con ⌘ sobre un
+    /// enlace que se sigue, como pidió el usuario el 18/12/2026; la barra sobre el texto; si no, la flecha), el rótulo del
+    /// enlace y, en los internos, la vista previa al rato. `e` nil: se vuelve a mirar sin moverse el ratón (⌘, o han llegado
+    /// los enlaces o las letras de la página)
+    fileprivate func sobreDocumento(_ e: NSEvent?) -> NSEvent? {
+        guard let pv = ratonEnVentana, !vista.isHidden, !debajo, vista.hayDocumento, arrastre == nil,
+              let t = pestanaActual(), t.documento != nil else {
+            return dejarRaton(e, nil)
+        }
+        let enVista = vista.convert(pv, from: nil)
+        guard vista.bounds.contains(enVista) else { return dejarRaton(e, nil) }
+        // el botón Volver es suyo (el rótulo y la vista previa los atraviesa el ratón); sobre las barras de desplazamiento,
+        // que se ensanchan al acercarse, la flecha y lo de siempre (como MesaMac.sobreBarras)
+        if !botonVolver.isHidden && botonVolver.frame.contains(enVista) { return dejarRaton(e, nil) }
+        for barra in [vista.desplazamiento.verticalScroller, vista.desplazamiento.horizontalScroller] {
+            if let b = barra, !b.isHidden, vista.convert(b.bounds, from: b).contains(enVista) { return dejarRaton(e, .arrow) }
+        }
+        let c = vista.lienzo.convert(pv, from: nil)
+        guard let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c) else {
+            return dejarRaton(e, .arrow)
+        }
+        let m = t.disposicion.marco(p)
+        let enPagina = CGPoint(x: c.x - m.minX, y: c.y - m.minY)
+        let k = LetrasRecientes.Clave(doc: t.n, pagina: p)
+        if enlacesPaginas[k]?.generacion != t.generacion { pedirEnlaces(t, p) }
+        let x = enlaceEn(t, p, enPagina)
+        ponerEnlaceEncima(x)
+        if !rotuloEnlace.isHidden && rotuloEnlace.frame.insetBy(dx: -8, dy: -8).contains(enVista) { colocarAbajo() }
+        let cursor: NSCursor
+        if let x = x, comandoPulsado, Enlaces.seSigue(x.enlace, comando: true) {
+            cursor = .pointingHand
+        } else if let tp = letrasRecientes.letras(doc: t.n, pagina: p) {
+            cursor = Seleccion.letraEn(tp.geometria.aPDF(enPagina), letras: tp.letras, tolerancia: 4) != nil ? .iBeam : .arrow
+        } else {
+            if letrasFallidas[k] != t.generacion { pedirLetras(t, p) }
+            cursor = .arrow
+        }
+        return retenerRaton(e, cursor)
+    }
+
+    /// El movimiento sigue su camino (con el cursor `c`, si se da): como MesaMac.dejarPasar
+    private func dejarRaton(_ e: NSEvent?, _ c: NSCursor?) -> NSEvent? {
+        ponerEnlaceEncima(nil)
+        if e != nil { c?.set() }
+        ratonRetenido = false
+        cursorPuesto = nil
+        return e
+    }
+
+    /// El movimiento no sigue su camino, salvo el primero, que se le da a la página web para que se entere de que el ratón ya no
+    /// está sobre sus botones; su flecha llega un momento después, así que el cursor bueno se vuelve a poner (MesaMac.retener)
+    private func retenerRaton(_ e: NSEvent?, _ c: NSCursor) -> NSEvent? {
+        c.set()
+        cursorPuesto = c
+        guard let e = e else { return nil }
+        if ratonRetenido || e.type != .mouseMoved {
+            ratonRetenido = true
+            return nil
+        }
+        ratonRetenido = true
+        web?.mouseMoved(with: e)
+        for espera in [0.06, 0.25] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + espera) { [weak self] in
+                guard let self = self, self.ratonRetenido, let c = self.cursorPuesto else { return }
+                c.set()
+            }
+        }
+        return nil
+    }
+
+    /// El enlace que tiene el ratón encima: su rótulo abajo a la izquierda y, si es interno, su vista previa al rato
+    private func ponerEnlaceEncima(_ x: EnlaceEn?) {
+        guard x != enlaceEncima else { return }
+        enlaceEncima = x
+        previaPedida?.cancel()
+        previaPedida = nil
+        if previaDe != nil && previaDe != x { quitarPrevia() }
+        guard let x = x, let rotulo = Enlaces.rotulo(x.enlace) else {
+            rotuloEnlace.isHidden = true
+            return
+        }
+        rotuloEnlace.poner(rotulo, anchoMaximo: vista.bounds.width - 40 - (botonVolver.isHidden ? 0 : botonVolver.frame.width + 8))
+        rotuloEnlace.isHidden = false
+        colocarAbajo()
+        guard Enlaces.interno(x.enlace), previaDe != x else { return }
+        let trabajo = DispatchWorkItem { [weak self] in self?.pedirPrevia(x) }
+        previaPedida = trabajo
+        DispatchQueue.main.asyncAfter(deadline: .now() + MesaLectura.esperaPrevia, execute: trabajo)
+    }
+
+    /// Abajo a la izquierda: el botón Volver y, a su derecha (o en su sitio, si no está), el rótulo; si así el rótulo quedaría
+    /// bajo el ratón, abajo a la derecha (como la burbuja de Chrome)
+    private func colocarAbajo() {
+        let margen: CGFloat = 12
+        botonVolver.setFrameOrigin(NSPoint(x: margen, y: margen))
+        var o = NSPoint(x: margen, y: margen)
+        if !botonVolver.isHidden {
+            o = NSPoint(x: botonVolver.frame.maxX + 8, y: max(margen, botonVolver.frame.midY - rotuloEnlace.frame.height / 2))
+        }
+        if let pv = ratonEnVentana {
+            let raton = vista.convert(pv, from: nil)
+            if NSRect(origin: o, size: rotuloEnlace.frame.size).insetBy(dx: -8, dy: -8).contains(raton) {
+                o.x = max(margen, vista.bounds.maxX - margen - rotuloEnlace.frame.width)
+            }
+        }
+        rotuloEnlace.setFrameOrigin(o)
+    }
+
+    /// Sigue un enlace: a otra página del documento, guardando de dónde se sale (para volver); a una web o un fichero, con el
+    /// Mac (como MesaMac: el navegador, o el programa de ese fichero)
+    private func seguir(_ x: EnlaceEn, _ t: Pestana, comando: Bool) {
+        let como = comando ? "⌘+clic" : "clic"
+        switch x.enlace.accion {
+        case .pagina(let destino):
+            t.historial.saltar(desde: sitioActual(t))
+            quitarPrevia()
+            irADestino(destino, t)
+            ponerBotonVolver(t)
+            let altura = destino.y.map { String(format: " (y %.0f)", Double($0)) } ?? ""
+            anotar("lectura enlace doc=\(t.n): de la página \(x.pagina) a la \(destino.pagina)\(altura); \(como); "
+                   + "\(t.historial.atras.count) para volver")
+        case .uri(let u):
+            guard let url = Enlaces.url(u) else {
+                anotar("lectura enlace doc=\(t.n): dirección que no se entiende (\(Enlaces.sitio(u)))")
+                return
+            }
+            NSWorkspace.shared.open(url)
+            anotar("lectura enlace doc=\(t.n): \(Enlaces.sitio(u)), con el Mac; \(como)")
+        case .otra:
+            break
+        }
+    }
+
+    /// Al destino de un enlace interno: con la geometría de su página (si no está, se pide al motor antes de ir), su sitio,
+    /// arriba y con `margenSalto` puntos de la pantalla por encima, y con el zoom que haya; sin sitio, al principio de la página
+    private func irADestino(_ destino: DestinoPDF, _ t: Pestana) {
+        let p = min(max(1, destino.pagina), max(1, t.paginas))
+        let k = LetrasRecientes.Clave(doc: t.n, pagina: p)
+        var conocida: GeometriaPagina? = nil
+        if let ep = enlacesPaginas[k], ep.generacion == t.generacion { conocida = ep.geometria }
+        if conocida == nil { conocida = letrasRecientes.letras(doc: t.n, pagina: p)?.geometria }
+        if let g = conocida {
+            colocarEnDestino(destino, g, t)
+            return
+        }
+        guard destino.x != nil || destino.y != nil, let d = t.documento else {
+            colocarEnDestino(destino, nil, t)
+            return
+        }
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let g = d.geometria(pagina: p)
+            DispatchQueue.main.async {
+                guard let self = self, let t = self.pestanas[k.doc], t.generacion == generacion else { return }
+                switch g {
+                case .success(let geo): self.colocarEnDestino(destino, geo, t)
+                case .failure: self.colocarEnDestino(destino, nil, t)
+                }
+            }
+        }
+    }
+
+    private func colocarEnDestino(_ destino: DestinoPDF, _ g: GeometriaPagina?, _ t: Pestana) {
+        guard actual == t.n else { return }
+        let m = t.disposicion.marco(min(max(1, destino.pagina), max(1, t.paginas)))
+        let z = max(VistaLectura.zoomMinimo, vista.zoom)
+        let sinSitio = g == nil || (destino.x == nil && destino.y == nil)
+        let arriba = sinSitio ? m.minY - DisposicionPaginas.hueco / 2
+                              : Enlaces.altura(de: destino, geometria: g, marco: m) - MesaLectura.margenSalto / z
+        // a lo ancho, solo si el sitio queda fuera de lo que se ve (con zoom)
+        var centro: CGFloat? = nil
+        let zona = vista.zonaVisible
+        if let xl = Enlaces.izquierda(de: destino, geometria: g, marco: m), xl < zona.minX || xl > zona.maxX - 40 / z {
+            centro = xl - MesaLectura.margenSalto / z + zona.width / 2
+        }
+        vista.irA(y: arriba, centroX: centro)
+    }
+
+    /// Dónde se está ahora en la pestaña (para volver a ello)
+    private func sitioActual(_ t: Pestana) -> SitioLectura {
+        let zona = vista.zonaVisible
+        let pos = t.disposicion.posicion(arriba: zona.minY + DisposicionPaginas.hueco / 2)
+        let vistaP = t.disposicion.actual(en: zona)
+        return SitioLectura(pagina: pos.pagina, fraccion: pos.fraccion, centroX: zona.width > 0 ? zona.midX : nil,
+                            paginaVista: vistaP > 0 ? vistaP : pos.pagina)
+    }
+
+    /// Volver o ir adelante en los saltos de la pestaña; false si no hay adónde
+    @discardableResult
+    private func irEnHistorial(_ t: Pestana, adelante: Bool, como: String) -> Bool {
+        let ahora = sitioActual(t)
+        guard let s = adelante ? t.historial.avanzar(desde: ahora) : t.historial.volver(desde: ahora) else { return false }
+        quitarPrevia()
+        ponerEnlaceEncima(nil)
+        vista.irA(y: t.disposicion.altura(de: (pagina: s.pagina, fraccion: s.fraccion)) - DisposicionPaginas.hueco / 2,
+                  centroX: s.centroX)
+        ponerBotonVolver(t)
+        anotar("lectura \(adelante ? "adelante" : "volver") doc=\(t.n): a la página \(s.paginaVista) (\(como)); quedan "
+               + "\(t.historial.atras.count) para volver y \(t.historial.adelante.count) para ir adelante")
+        return true
+    }
+
+    /// El botón «Volver a la página N» de la pestaña a la vista: mientras tenga adónde volver
+    private func ponerBotonVolver(_ t: Pestana?) {
+        if let t = t, actual == t.n, let s = t.historial.atras.last {
+            botonVolver.poner(pagina: s.paginaVista)
+            botonVolver.isHidden = false
+        } else {
+            botonVolver.isHidden = true
+        }
+        colocarAbajo()
+    }
+
+    /// La vista previa de un enlace interno: la franja de su destino, dibujada por el motor al zoom de lo que se ve (como mucho
+    /// `anchoPrevia` puntos de ancho), debajo del enlace o, si no cabe, encima
+    private func pedirPrevia(_ x: EnlaceEn) {
+        previaPedida = nil
+        guard x == enlaceEncima, previaDe != x, let t = pestanas[x.doc], t.generacion == x.generacion, actual == t.n,
+              let d = t.documento, case .pagina(let destino) = x.enlace.accion else { return }
+        previaDe = x
+        let p = min(max(1, destino.pagina), max(1, t.paginas))
+        let ancho = max(1, t.disposicion.marco(p).width)
+        let zoomPrevia = min(vista.zoom, MesaLectura.anchoPrevia / ancho)
+        let pantalla = max(1, vista.window?.backingScaleFactor ?? 2)
+        let escala = Double(zoomPrevia * pantalla)
+        MotorPDFium.compartido.en { [weak self] in
+            let leida = d.geometria(pagina: p)
+            let franja: CGRect
+            let img: Result<CGImage, FalloMotor>
+            switch leida {
+            case .success(let g):
+                franja = Enlaces.franjaPrevia(de: destino, geometria: g)
+                img = d.recorte(pagina: p, escala: escala, zona: franja)
+            case .failure(let fallo):
+                franja = .zero
+                img = .failure(fallo)
+            }
+            DispatchQueue.main.async {
+                guard let self = self, self.previaDe == x else { return }
+                switch img {
+                case .success(let imagen):
+                    guard self.enlaceEncima == x else {
+                        self.previaDe = nil
+                        return
+                    }
+                    // del tamaño de la imagen, píxel a píxel (I12: el recorte redondea sus píxeles)
+                    self.ponerPrevia(imagen, NSSize(width: CGFloat(imagen.width) / pantalla, height: CGFloat(imagen.height) / pantalla), x)
+                case .failure(let fallo):
+                    self.previaDe = nil
+                    self.anotar("lectura vista previa doc=\(x.doc) página \(p): \(fallo)")
+                }
+            }
+        }
+    }
+
+    private func ponerPrevia(_ img: CGImage, _ tamano: NSSize, _ x: EnlaceEn) {
+        guard let t = pestanas[x.doc], let ep = enlacesPaginas[LetrasRecientes.Clave(doc: x.doc, pagina: x.pagina)] else { return }
+        let m = t.disposicion.marco(x.pagina)
+        let r = ep.geometria.aVista(x.enlace.caja).offsetBy(dx: m.minX, dy: m.minY)
+        let junto = vista.convert(r, from: vista.lienzo)
+        let b = vista.bounds
+        var o = NSPoint(x: junto.minX, y: junto.minY - 6 - tamano.height)
+        if o.y < 8 { o.y = junto.maxY + 6 }
+        o.y = min(max(8, o.y), max(8, b.maxY - tamano.height - 8))
+        o.x = min(max(8, o.x), max(8, b.maxX - tamano.width - 8))
+        let marco = vista.backingAlignedRect(NSRect(origin: o, size: tamano), options: .alignAllEdgesNearest)
+        vistaPrevia.frame = marco
+        vistaPrevia.poner(img, tamano: marco.size)
+        vistaPrevia.isHidden = false
+        if case .pagina(let destino) = x.enlace.accion {
+            anotar("lectura vista previa doc=\(x.doc): de la página \(x.pagina) a la \(destino.pagina), "
+                   + "\(Int(tamano.width))×\(Int(tamano.height)) puntos")
+        }
+    }
+
+    private func quitarPrevia() {
+        previaPedida?.cancel()
+        previaPedida = nil
+        previaDe = nil
+        if !vistaPrevia.isHidden || vistaPrevia.tieneImagen { vistaPrevia.quitar() }
     }
 
     // MARK: - Libros en disco y preparación en los ratos libres (0.32)

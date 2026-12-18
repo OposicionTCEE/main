@@ -1537,6 +1537,8 @@ window.PantallaMesa = (() => {
     ['mesa.resaltador', 'Herramienta Resaltador', 'Lo que selecciones se resalta, subraya o tacha. Con la Mesa a la vista, 1, 2 y 3 eligen amarillo, verde o azul y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('resaltador')],
     ['mesa.texto', 'Herramienta Texto', 'Un clic en la página y escribes encima, como en Acrobat. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('texto')],
     ['mesa.recortar', 'Herramienta Recortar', 'Arrastra un recuadro: se copia como imagen. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('recortar')],
+    ['mesa.volver', 'Volver', 'Tras seguir un enlace del documento, vuelve adonde estabas, como Atrás en un navegador (también el botón «Volver a la página N»).', '⌃⌘←', conDoc, () => pedir('mesaVolver', { como: 'atras' })],
+    ['mesa.adelante', 'Adelante', 'Tras volver, lleva otra vez al sitio del enlace, como Adelante en un navegador.', '⌃⌘→', conDoc, () => pedir('mesaVolver', { como: 'adelante' })],
     ['mesa.agente', 'Herramienta Agente', 'Lo que selecciones va, con un mensaje tuyo, a la bandeja de los agentes. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('agente')],
   ];
   for (const [id, titulo, descripcion, teclas, puede, hacer] of ORDENES) {

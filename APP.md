@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.46, 8-18/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.47, 8-18/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1752,4 +1752,14 @@ después.
   sin soltar tras el doble o el triple clic, se amplía palabra a palabra o párrafo a párrafo; ⇧+clic alarga o acorta lo
   seleccionado hasta ahí (sin nada seleccionado, desde el último clic). Cómo probarla: instalar y, en un tema, hacer doble
   clic en una palabra, triple clic en un párrafo, doble clic y arrastrar, y un clic al principio de un pasaje y ⇧+clic al
-  final, varias páginas más abajo; copiar y pegar. Decir a Claude «hecho» y qué no sale como se esperaba.
+  final, varias páginas más abajo; copiar y pegar. Decir a Claude «hecho» y qué no sale como se esperaba. Instalada el
+  18/12/2026 a las 17:13 (1618 de 1618): «Todo genial».
+  **0.47 (18/12/2026, de prueba)**: enlaces. Un clic en un enlace interno lleva a su sitio exacto, con el zoom que haya;
+  las webs y los ficheros se abren con ⌘+clic, como en Word; el cursor es la mano solo con ⌘ encima de un enlace; abajo a
+  la izquierda se ve adónde lleva el enlace bajo el ratón; dejando el ratón quieto un momento sobre un enlace interno, una
+  ventanita con su destino. Volver y Adelante (órdenes de la Mesa, ⌃⌘← y ⌃⌘→ de fábrica, que se cambian en Ajustes ›
+  General › Atajos) y, tras cada salto, el botón «Volver a la página N». Cómo probarla: instalar; en el tema 3.A.43, un
+  clic en una entrada del índice y volver con el botón y con ⌃⌘←; en el KOF, el ratón quieto sobre una cita (la
+  ventanita) y un clic en ella; en el documento del Banco de España, un clic en un enlace a una web (no pasa nada) y ⌘+clic
+  (se abre el navegador); arrastrar desde un enlace para seleccionar su texto. Decir a Claude «hecho» y qué no sale como
+  se esperaba.

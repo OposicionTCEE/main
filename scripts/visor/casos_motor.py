@@ -142,7 +142,9 @@ def pdf_de_prueba():
     p1, p2, p3 = nuevo(None), nuevo(None), nuevo(None)     # las páginas se escriben al final: enlaces e índice las nombran
 
     # Enlaces de la página 1 (0.18): destino directo, web, correo, programa, ir a otra página, destino con nombre y uno sin
-    # acción (PDFium lo enumera, pero no lleva a ningún sitio: el motor lo deja fuera)
+    # acción (PDFium lo enumera, pero no lleva a ningún sitio: el motor lo deja fuera). Desde la 0.47, cinco más con el sitio
+    # en la vista: /FitR en raya (abajo = arriba, como las citas del KOF), /FitR de la página entera al revés (abajo
+    # 300, arriba 0), /FitH, /FitV y /FitH null (sin sitio)
     def enlace(rect, resto):
         return nuevo(b'<< /Type /Annot /Subtype /Link /Rect [%s] /Border [0 0 0] %s >>'
                      % (' '.join(str(v) for v in rect).encode('ascii'), resto))
@@ -154,6 +156,11 @@ def pdf_de_prueba():
         enlace((366, 36, 384, 80), b'/A << /S /GoTo /D [%d 0 R /Fit] >>' % p3),
         enlace((200, 100, 220, 120), b'/Dest /capitulo'),
         enlace((300, 100, 320, 120), b''),
+        enlace((330, 100, 350, 120), b'/Dest [%d 0 R /FitR 30 120 260 120]' % p1),
+        enlace((330, 130, 350, 150), b'/Dest [%d 0 R /FitR 0 300 400 0]' % p1),
+        enlace((330, 160, 350, 180), b'/A << /S /GoTo /D [%d 0 R /FitH 250] >>' % p1),
+        enlace((360, 160, 380, 180), b'/Dest [%d 0 R /FitV 40]' % p1),
+        enlace((330, 190, 350, 210), b'/Dest [%d 0 R /FitH null]' % p1),
     ]
 
     # Índice (0.18): dos niveles, títulos en PDFDocEncoding y en UTF-16BE, destino directo, acción GoTo con x nula,
@@ -285,7 +292,8 @@ def _texto_utf8(leer):
 
 
 def pagina_de(doc_raw, destino):
-    """Como DocumentoPDFium.paginaDe: {pagina (desde 1), x, y} o None."""
+    """Como DocumentoPDFium.paginaDe: {pagina (desde 1), x, y} o None. Desde la 0.47, con el sitio de los /FitH, /FitBH,
+    /FitV, /FitBV y /FitR, que GetLocationInPage no da (lo traen en su vista: FPDFDest_GetView)."""
     indice = pdfium_c.FPDFDest_GetDestPageIndex(doc_raw, destino)
     if indice < 0 or indice >= pdfium_c.FPDF_GetPageCount(doc_raw):
         return None
@@ -298,6 +306,18 @@ def pagina_de(doc_raw, destino):
             px = x.value
         if hy.value:
             py = y.value
+    if px is None and py is None:
+        n = ctypes.c_ulong(0)
+        v = (pdfium_c.FS_FLOAT * 4)()
+        vista = pdfium_c.FPDFDest_GetView(destino, ctypes.byref(n), v)
+        if vista in (pdfium_c.PDFDEST_VIEW_FITH, pdfium_c.PDFDEST_VIEW_FITBH) and n.value >= 1:
+            if v[0]:            # /FitH null: PDFium da 0 (sin sitio)
+                py = v[0]
+        elif vista in (pdfium_c.PDFDEST_VIEW_FITV, pdfium_c.PDFDEST_VIEW_FITBV) and n.value >= 1:
+            if v[0]:
+                px = v[0]
+        elif vista == pdfium_c.PDFDEST_VIEW_FITR and n.value >= 4:
+            px, py = min(v[0], v[2]), max(v[1], v[3])
     return dict(pagina=indice + 1, x=px, y=py)
 
 
@@ -495,7 +515,13 @@ def main():
                  f'espacios generados {espacios_generados}, letras en la página 3 {len(paginas[2]["letras"])}')
     tipos = sorted({e['accion']['tipo'] for e in paginas[0]['enlaces']})
     hallados = dict((q, len(h)) for q, h in busquedas)
-    if (len(entradas) != 6 or tipos != ['otra', 'pagina', 'uri'] or len(paginas[0]['enlaces']) != 6
+    # 0.47: los cinco con el sitio en la vista, con lo que tienen que dar (x, y)
+    vistas = [(e['accion']['destino']['x'], e['accion']['destino']['y']) for e in paginas[0]['enlaces'][-5:]
+              if e['accion']['tipo'] == 'pagina']
+    if ([tuple(None if c is None else round(c, 3) for c in v) for v in vistas]
+            != [(30, 120), (0, 300), (None, 250), (40, None), (None, None)]):
+        sys.exit(f'Los destinos /FitR, /FitH y /FitV del PDF de prueba no dan lo previsto: {vistas}')
+    if (len(entradas) != 6 or tipos != ['otra', 'pagina', 'uri'] or len(paginas[0]['enlaces']) != 11
             or hallados['selección'] != 1 or hallados['LINEA'] != 1 or hallados['no está'] or hallados['   ']
             or [t for _, _, t in tiene] != [True, False, True]):
         sys.exit(f'El índice, los enlaces o las búsquedas del PDF de prueba no son los previstos: {len(entradas)} '

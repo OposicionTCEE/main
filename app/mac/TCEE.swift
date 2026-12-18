@@ -2772,6 +2772,22 @@ final class MesaMac: NSObject {
         vista.pdf.highlightedSelections = nil
     }
 
+    /// 0.47: Volver y Adelante tras seguir un enlace ({como: "atras" o "adelante"}), con el historial de PDFKit
+    func volver(_ c: [String: Any]) -> [String: Any] {
+        let pdf = vista.pdf
+        guard pdf.document != nil else { return sinDocumento() }
+        let adelante = (c["como"] as? String) == "adelante"
+        var hecho = false
+        if adelante, pdf.canGoForward {
+            pdf.goForward(nil)
+            hecho = true
+        } else if !adelante, pdf.canGoBack {
+            pdf.goBack(nil)
+            hecho = true
+        }
+        return ["ok": true, "hecho": hecho]
+    }
+
     /// Moverse con el teclado de la página: líneas, pantallas, páginas, inicio y fin
     func desplazar(_ c: [String: Any]) -> [String: Any] {
         let pdf = vista.pdf
@@ -4119,6 +4135,9 @@ final class Puente: NSObject, WKScriptMessageHandler {
             contestar(id, pdfium ? lectura.siguienteHallado(cuerpo) : mesa.siguienteHallado(cuerpo))
         case "mesaDesplazar":
             contestar(id, pdfium ? lectura.desplazar(cuerpo) : mesa.desplazar(cuerpo))
+        case "mesaVolver":
+            // 0.47: Volver y Adelante tras seguir un enlace (órdenes mesa.volver y mesa.adelante de la página)
+            contestar(id, pdfium ? lectura.volver(cuerpo) : mesa.volver(cuerpo))
         case "mesaZoom":
             contestar(id, pdfium ? lectura.zoom(cuerpo) : mesa.zoom(cuerpo))
         case "mesaCopiar":

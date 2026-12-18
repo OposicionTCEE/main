@@ -75,7 +75,8 @@ struct TextoPagina {
 }
 
 /// Un sitio de este documento al que lleva un enlace o una entrada del índice (0.18): la página, desde 1, y el punto, en
-/// espacio PDF, si el destino lo dice (/XYZ; cada coordenada puede faltar).
+/// espacio PDF, si el destino lo dice (/XYZ; cada coordenada puede faltar). Desde la 0.47, también el borde de arriba de los
+/// /FitH y /FitBH (y), el izquierdo de los /FitV y /FitBV (x) y la esquina de arriba a la izquierda de los /FitR (x e y).
 struct DestinoPDF: Equatable {
     let pagina: Int
     let x: CGFloat?
@@ -1084,6 +1085,43 @@ final class DocumentoPDFium {
         #endif
     }
 
+    /// 0.47: un recorte de una página para la vista previa de un enlace: `zona`, en puntos de la página vista (y hacia
+    /// abajo), a `escala` píxeles por punto. Como un trozo: la página entera desplazada en un mapa del tamaño del recorte;
+    /// como mucho 4096 píxeles por lado.
+    func recorte(pagina: Int, escala: Double, zona: CGRect) -> Result<CGImage, FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
+            let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(pag)), height: CGFloat(FPDF_GetPageHeightF(pag)))
+            let rejilla = Trozos(tamano: tamano, escala: escala)
+            let x = max(0, Int((Double(zona.minX) * escala).rounded(.down)))
+            let y = max(0, Int((Double(zona.minY) * escala).rounded(.down)))
+            let ancho = min(rejilla.anchoPagina - x, Int((Double(zona.width) * escala).rounded(.up)))
+            let alto = min(rejilla.altoPagina - y, Int((Double(zona.height) * escala).rounded(.up)))
+            guard ancho > 0, alto > 0, ancho <= 4096, alto <= 4096 else {
+                return .failure(.mapaDeBits(ancho: max(0, ancho), alto: max(0, alto)))
+            }
+            guard let mapaMotor = MapaMotor.nuevo(ancho: ancho, alto: alto, enSuperficie: false) else {
+                return .failure(.mapaDeBits(ancho: ancho, alto: alto))
+            }
+            guard let mapa = FPDFBitmap_CreateEx(Int32(ancho), Int32(alto), Int32(FPDFBitmap_BGRA), mapaMotor.memoria,
+                                                 Int32(mapaMotor.fila)) else {
+                mapaMotor.soltar()
+                return .failure(.mapaDeBits(ancho: ancho, alto: alto))
+            }
+            FPDF_RenderPageBitmap(mapa, pag, Int32(-x), Int32(-y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
+                                  0, Int32(FPDF_ANNOT))
+            FPDFBitmap_Destroy(mapa)
+            guard let img = mapaMotor.imagen() else {
+                return .failure(.mapaDeBits(ancho: ancho, alto: alto))
+            }
+            return .success(img)
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
     /// Dibuja la página a `escala` en un mapa de bits BGRA con fondo blanco (y las anotaciones), y mide la tinta.
     func dibujar(pagina: Int, escala: Double = 2, conImagen: Bool = false) -> Result<PaginaDibujada, FalloMotor> {
         enCola()
@@ -1232,6 +1270,21 @@ final class DocumentoPDFium {
         if FPDFDest_GetLocationInPage(destino, &hayX, &hayY, &hayZoom, &x, &y, &zoom) != 0 {
             if hayX != 0 { px = CGFloat(x) }
             if hayY != 0 { py = CGFloat(y) }
+        }
+        // 0.47: GetLocationInPage solo da el sitio de los /XYZ; los demás lo traen en su vista (VISOR.md §7, «Enlaces
+        // (0.47)»: las citas del KOF y de la JIE son /FitR). Del zoom que pidan, nada: se queda el que haya
+        if px == nil && py == nil {
+            var numeros: UInt = 0
+            var v = [FS_FLOAT](repeating: 0, count: 4)
+            let vista = FPDFDest_GetView(destino, &numeros, &v)
+            if (vista == UInt(PDFDEST_VIEW_FITH) || vista == UInt(PDFDEST_VIEW_FITBH)) && numeros >= 1 {
+                if v[0] != 0 { py = CGFloat(v[0]) }     // /FitH null: PDFium da 0 (sin sitio: al principio de la página)
+            } else if (vista == UInt(PDFDEST_VIEW_FITV) || vista == UInt(PDFDEST_VIEW_FITBV)) && numeros >= 1 {
+                if v[0] != 0 { px = CGFloat(v[0]) }
+            } else if vista == UInt(PDFDEST_VIEW_FITR) && numeros >= 4 {
+                px = CGFloat(min(v[0], v[2]))
+                py = CGFloat(max(v[1], v[3]))
+            }
         }
         return DestinoPDF(pagina: indice + 1, x: px, y: py)
     }
