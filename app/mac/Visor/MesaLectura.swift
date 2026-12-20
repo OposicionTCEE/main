@@ -213,6 +213,13 @@ final class MesaLectura: NSObject {
         var preparacion: Preparacion?
         // 0.47: los saltos de sus enlaces, para volver y adelante
         var historial = HistorialSaltos()
+        // 0.48 (F4): las marcas que ya traía el PDF (LectorMarcas, por tandas al abrirla), las de cada página, la geometría de
+        // esas páginas, si ya se leyeron y la lectura en curso (sube al empezar otra o al cerrar: lo que llegue de antes no vale)
+        var marcas: [MarcaPDF] = []
+        var marcasPorPagina: [Int: [Int]] = [:]
+        var geometriasMarcas: [Int: GeometriaPagina] = [:]
+        var marcasListas = false
+        var lecturaMarcas = 0
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -302,6 +309,23 @@ final class MesaLectura: NSObject {
     private var delDiscoEnCupo = Set<ClaveImagen>()
     // 0.35 (de prueba, para el registro): en la racha, lo más que hubo retenido fuera del cupo
     private var maxFueraEnRacha = 0
+    /// 0.48 (F4): la paleta y el menú de la Mesa, que pone la app (ControlesDeLaMesa, TCEE.swift; por I2, con el protocolo
+    /// ControlesMesa); sin ellos (las pruebas), el visor no los enseña. Van en `capaControles`, encima de la vista
+    var controles: ControlesMesa? {
+        didSet { ponerControles() }
+    }
+    let capaControles = CapaControles(frame: .zero)
+    /// 0.48: si se leen las marcas del PDF al abrirlo (la prueba fija no: mide el desplazamiento)
+    var leerMarcasAlAbrir = true
+    /// 0.48: páginas de cada tanda de la lectura de las marcas (MotorPDFium.leerMarcas): cada una abre y cierra el PDF
+    /// (VISOR.md §7b); pocas, para que lo que se dibuja no espere mucho detrás de una
+    static let paginasPorTandaMarcas = 16
+    /// 0.48: la herramienta de la paleta (la decide la página: mesaHerramienta), la marca elegida (su contorno; su menú lo
+    /// pide la página) con su sitio en la lista, y el ancla del menú (de qué pestaña es, su página y su recuadro del PDF)
+    private var herramientaActiva = "seleccionar"
+    private var elegida: (doc: Int, id: String)?
+    private var anclaMenu: (doc: Int, linea: LineaMarca)?
+
     /// 0.36 (de prueba): lo de cada racha al cerrarse y el fin de la preparación de una pestaña, para la prueba fija
     var alCerrarRacha: ((ResumenRacha) -> Void)?
     var alAcabarPreparacion: ((Int) -> Void)?
@@ -452,6 +476,8 @@ final class MesaLectura: NSObject {
         vista.lienzo.hallazgosDe = { [weak self] p in self?.marcasBusqueda(p) ?? [] }
         vista.lienzo.seleccionDe = { [weak self] p in self?.recuadrosSeleccion(p) ?? [] }     // 0.40
         vista.lienzo.alRaton = { [weak self] gesto, punto, evento in self?.raton(gesto, punto, evento) }
+        vista.lienzo.adornosDe = { [weak self] p in self?.adornosMarcas(p) ?? [] }      // 0.48
+        vista.lienzo.alSecundario = { [weak self] punto, _ in _ = self?.secundario(punto) }
         vista.alMoverse = { [weak self] in
             guard let self = self else { return }
             self.medirNuestro { self.movido() }
@@ -555,6 +581,10 @@ final class MesaLectura: NSObject {
         miniaturas.autoresizingMask = []
         contenedor.addSubview(miniaturas, positioned: .above, relativeTo: web)
         escucharAvisos()        // R4
+        // 0.48: la capa de la paleta y el menú, encima de la vista de desplazamiento
+        capaControles.frame = vista.bounds
+        capaControles.autoresizingMask = [.width, .height]
+        vista.addSubview(capaControles)
         // 0.47: lo de los enlaces, encima de la vista de desplazamiento (abajo a la izquierda, salvo la vista previa), y el
         // ratón sin pulsar
         for v in [vistaPrevia, rotuloEnlace, botonVolver] as [NSView] {
@@ -600,6 +630,10 @@ final class MesaLectura: NSObject {
         quitarPrevia()
         ponerEnlaceEncima(nil)
         botonVolver.isHidden = true
+        elegida = nil           // 0.48
+        ocultarMenu()
+        herramientaActiva = "seleccionar"
+        controles?.ponerHerramienta("seleccionar", modo: "resaltar", color: "amarillo")
         let todas = Array(pestanas.values)
         pestanas = [:]
         actual = nil
@@ -623,6 +657,7 @@ final class MesaLectura: NSObject {
         lienzoRenovado = false
         vista.hayDocumento = false
         vista.isHidden = true
+        colocarControles()      // 0.48
         miniaturas.poner([])
         miniaturas.isHidden = true
         miniaturasSeVen = false
@@ -672,6 +707,7 @@ final class MesaLectura: NSObject {
         vista.isHidden = !activa
         vista.hayDocumento = conDocumento
         colocarMiniaturas(c["lado"] as? [String: Any], conDocumento: activa && conDocumento)
+        colocarControles()      // 0.48
         actualizarALaVista()
         if activa && conDocumento { pedirDibujos() }
         return ["ok": true]
@@ -705,7 +741,8 @@ final class MesaLectura: NSObject {
     }
 
     /// Abre un PDF con PDFium ({ruta} o {datos}, como MesaMac.abrir) y lo pone a la vista. Contesta lo mismo que MesaMac:
-    /// {doc, ruta, titulo, conTexto, paginas, indice, marcas}; marcas, ninguna (las marcas llegan al visor propio en F4)
+    /// {doc, ruta, titulo, conTexto, paginas, indice, marcas}; marcas, ninguna: desde la 0.48 llegan después, con el aviso
+    /// «marcas» (VISOR.md §6), en cuanto LectorMarcas ha leído el documento entero
     func abrir(_ c: [String: Any], raiz: URL, listo: @escaping ([String: Any]) -> Void) {
         guard let fichero = MesaLectura.fichero(c, raiz: raiz) else {
             listo(["ok": false, "codigo": "ruta", "error": "La Mesa abre PDF, y esto no lo es o no está donde debe."])
@@ -752,6 +789,9 @@ final class MesaLectura: NSObject {
                 listo(["ok": true, "doc": n, "ruta": fichero.path, "titulo": fichero.deletingPathExtension().lastPathComponent,
                        "conTexto": conTexto, "paginas": t.paginas, "indice": indice, "marcas": [] as [[String: Any]]])
                 self.registrar("abrir")
+                // 0.48 (F4): las marcas que ya trae, por tandas en la cola del motor, sin hacer esperar a la página: llegan
+                // con el aviso «marcas»
+                if self.leerMarcasAlAbrir { self.empezarMarcas(t) }
             }
         }
     }
@@ -776,6 +816,8 @@ final class MesaLectura: NSObject {
             }
         }
         abiertasPedidas = nil
+        if anclaMenu != nil && anclaMenu?.doc != n { ocultarMenu() }       // 0.48
+        if elegida != nil && elegida?.doc != n { elegida = nil }
         if n == 0 {
             actual = nil
             cupo.proteger([])
@@ -790,6 +832,7 @@ final class MesaLectura: NSObject {
             ponerEnlaceEncima(nil)
             ponerBotonVolver(nil)
             clicPendiente = nil
+            colocarControles()              // 0.48
             return ["ok": true, "pagina": 0, "paginas": 0]
         }
         guard let t = pestanas[n] else {
@@ -821,6 +864,7 @@ final class MesaLectura: NSObject {
         ponerEnlaceEncima(nil)
         ponerBotonVolver(t)
         clicPendiente = nil
+        colocarControles()                  // 0.48
         return ["ok": true, "pagina": t.pagina, "paginas": t.paginas]
     }
 
@@ -838,6 +882,11 @@ final class MesaLectura: NSObject {
         if previaDe?.doc == n { quitarPrevia() }
         if enlaceEncima?.doc == n { ponerEnlaceEncima(nil) }
         if actual == n { botonVolver.isHidden = true }
+        t.lecturaMarcas += 1                                                 // 0.48: lo que llegue de sus marcas, fuera
+        t.marcas = []
+        t.marcasPorPagina = [:]
+        if elegida?.doc == n { elegida = nil }
+        if anclaMenu?.doc == n { ocultarMenu() }
         t.plegados = [:]
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
@@ -873,6 +922,18 @@ final class MesaLectura: NSObject {
     func ir(_ c: [String: Any]) -> [String: Any] {
         guard let t = pestanaActual() else { return MesaLectura.sinDocumento() }
         let p = min(max(1, (c["pagina"] as? NSNumber)?.intValue ?? 1), max(1, t.paginas))
+        // 0.48 (F4): con un recuadro (una marca elegida en la lista), como MesaMac.ir: el recuadro a la vista, con 20 puntos a
+        // los lados y 60 arriba y abajo, y contesta el zoom y dónde ha quedado en el hueco
+        if let z = Marcas.zona(c), z.pagina == p, z.caja.width > 0 || z.caja.height > 0, let g = geometria(t, p) {
+            let m = t.disposicion.marco(p)
+            let r = g.aVista(z.caja.insetBy(dx: -20, dy: -60)).offsetBy(dx: m.minX, dy: m.minY)
+            let zona = vista.zonaVisible
+            let centro: CGFloat? = r.width <= zona.width && (r.minX < zona.minX || r.maxX > zona.maxX) ? r.midX : nil
+            vista.irA(y: r.height <= zona.height ? r.minY : g.aVista(z.caja).minY + m.minY - 60, centroX: centro)
+            var res: [String: Any] = ["ok": true, "escala": Double(vista.zoom)]
+            if let h = enCapa(t, LineaMarca(pagina: p, caja: z.caja)) { res["pantalla"] = MesaLectura.recuadro(h) }
+            return res
+        }
         vista.irA(y: t.disposicion.marco(p).minY - DisposicionPaginas.hueco / 2)
         return ["ok": true]
     }
@@ -977,61 +1038,10 @@ final class MesaLectura: NSObject {
         let t0 = Medidas.ahora()
         let umbral = MesaLectura.umbralReciclado
         MotorPDFium.compartido.en { [weak self] in
-            var paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet, notas: IndexSet)] = []
-            var fallo: String? = nil
-            // 0.45: si pasa de una página a otra, sin las cabeceras, los pies ni los números de página (Repetidos.swift). 0.45.2:
-            // las notas al pie al final (Notas.swift), que se buscan sin lo repetido, también con lo seleccionado en una sola
-            // página. Así que siempre, los bordes de las páginas seleccionadas y de las dos de antes y de después, con una sola
-            // lectura de cada una (una vecina que no se puede leer, sin nada)
-            let entre = s.desde.pagina != s.hasta.pagina
-            var textos: [Int: TextoPagina] = [:]
-            var bordes: [Int: BordesPagina] = [:]
-            let leer = max(1, s.desde.pagina - Repetidos.vecinas)...max(1, min(d.paginas, s.hasta.pagina + Repetidos.vecinas))
-            for p in leer {
-                let seleccionada = s.paginas.contains(p)
-                switch d.textoYArtefactos(pagina: p) {
-                case .success(let r):
-                    bordes[p] = BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)
-                    if seleccionada { textos[p] = r.texto }
-                case .failure(let f):
-                    if seleccionada { fallo = "página \(p): \(f)" }
-                }
-                if fallo != nil { break }
-            }
-            var quitados = 0
-            var mover = true
-            if fallo == nil {
-                for p in s.paginas {
-                    guard let tp = textos[p], let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
-                    let tr = Seleccion.trozos(tp.letras)
-                    var quitar = IndexSet()
-                    var repetido = IndexSet()
-                    if let b = bordes[p] {
-                        let rangos = Repetidos.deLaPagina(p, paginas: d.paginas, franjas: { bordes[$0]?.franjas ?? [] },
-                                                          artefactos: b.artefactos)
-                        for x in rangos { repetido.insert(integersIn: x) }
-                        if entre {
-                            quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
-                            quitados += quitar.intersection(IndexSet(integersIn: tramo)).rangeView.count
-                        }
-                    }
-                    let notas = Notas.dePagina(letras: tp.letras, trozos: tr, fuera: repetido)
-                    if p == s.desde.pagina && notas.contains(s.desde.indice) { mover = false }   // empieza en una nota
-                    let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
-                    paginas.append((letras: tp.letras, trozos: tr,
-                                    dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr).subtracting(quitar),
-                                    notas: notas))
-                }
-            }
-            textos = [:]
-            let hecho: (texto: String, cuentas: CuentasCopia)?
-            if fallo == nil {
-                var h = Notas.copiar(paginas: paginas, mover: mover)
-                h.cuentas.quitados = quitados
-                hecho = h
-            } else {
-                hecho = nil
-            }
+            let hechoTexto = MesaLectura.textoDeSeleccion(s, d)        // 0.48: lo mismo que el aviso «seleccion»
+            let fallo = hechoTexto.fallo
+            var hecho: (texto: String, cuentas: CuentasCopia)? = nil
+            if let texto = hechoTexto.texto, let cuentas = hechoTexto.cuentas { hecho = (texto: texto, cuentas: cuentas) }
             var antes: Double? = nil
             if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
             let reciclado = d.reciclarSiToca(umbral: umbral)
@@ -1058,8 +1068,79 @@ final class MesaLectura: NSObject {
         }
     }
 
-    /// 0.40: mesaSeleccion (la página quita lo seleccionado; por ejemplo, con Esc)
+    /// 0.44 (copiar) y 0.48 (el aviso «seleccion»): el texto de lo seleccionado con la regla de Copiar.swift (desde la 0.45, sin
+    /// cabeceras ni pies entre páginas; desde la 0.45.2, con las notas al pie al final) y, desde la 0.48, sus renglones en el
+    /// espacio del PDF (los recuadros de lo seleccionado de cada página, sin lo que se quita). En la cola del motor.
+    static func textoDeSeleccion(_ s: SeleccionTexto, _ d: DocumentoPDFium)
+        -> (texto: String?, cuentas: CuentasCopia?, lineas: [LineaMarca], fallo: String?) {
+        var paginas: [(letras: [LetraPDF], trozos: [TrozoPagina], dentro: IndexSet, notas: IndexSet)] = []
+        var lineas: [LineaMarca] = []       // 0.48
+        var fallo: String? = nil
+        // 0.45: si pasa de una página a otra, sin las cabeceras, los pies ni los números de página (Repetidos.swift). 0.45.2:
+        // las notas al pie al final (Notas.swift), que se buscan sin lo repetido, también con lo seleccionado en una sola
+        // página. Así que siempre, los bordes de las páginas seleccionadas y de las dos de antes y de después, con una sola
+        // lectura de cada una (una vecina que no se puede leer, sin nada)
+        let entre = s.desde.pagina != s.hasta.pagina
+        var textos: [Int: TextoPagina] = [:]
+        var bordes: [Int: BordesPagina] = [:]
+        let leer = max(1, s.desde.pagina - Repetidos.vecinas)...max(1, min(d.paginas, s.hasta.pagina + Repetidos.vecinas))
+        for p in leer {
+            let seleccionada = s.paginas.contains(p)
+            switch d.textoYArtefactos(pagina: p) {
+            case .success(let r):
+                bordes[p] = BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)
+                if seleccionada { textos[p] = r.texto }
+            case .failure(let f):
+                if seleccionada { fallo = "página \(p): \(f)" }
+            }
+            if fallo != nil { break }
+        }
+        var quitados = 0
+        var mover = true
+        if fallo == nil {
+            for p in s.paginas {
+                guard let tp = textos[p], let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
+                let tr = Seleccion.trozos(tp.letras)
+                var quitar = IndexSet()
+                var repetido = IndexSet()
+                if let b = bordes[p] {
+                    let rangos = Repetidos.deLaPagina(p, paginas: d.paginas, franjas: { bordes[$0]?.franjas ?? [] },
+                                                      artefactos: b.artefactos)
+                    for x in rangos { repetido.insert(integersIn: x) }
+                    if entre {
+                        quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
+                        quitados += quitar.intersection(IndexSet(integersIn: tramo)).rangeView.count
+                    }
+                }
+                let notas = Notas.dePagina(letras: tp.letras, trozos: tr, fuera: repetido)
+                if p == s.desde.pagina && notas.contains(s.desde.indice) { mover = false }   // empieza en una nota
+                let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
+                lineas += sel.cajas.map { LineaMarca(pagina: p, caja: $0) }     // 0.48: en el espacio del PDF (I3)
+                paginas.append((letras: tp.letras, trozos: tr,
+                                dentro: Seleccion.seleccionadas(tramo: tramo, fuera: sel.fuera, trozos: tr).subtracting(quitar),
+                                notas: notas))
+            }
+        }
+        textos = [:]
+        let hecho: (texto: String, cuentas: CuentasCopia)?
+        if fallo == nil {
+            var h = Notas.copiar(paginas: paginas, mover: mover)
+            h.cuentas.quitados = quitados
+            hecho = h
+        } else {
+            hecho = nil
+        }
+        return (hecho?.texto, hecho?.cuentas, lineas, fallo)
+    }
+
+    /// 0.40: mesaSeleccion (la página quita lo seleccionado; por ejemplo, con Esc); desde la 0.48, también el menú y la
+    /// marca elegida, como MesaMac.quitarSeleccion
     func quitarSeleccion() -> [String: Any] {
+        ocultarMenu()
+        if elegida != nil {
+            elegida = nil
+            vista.lienzo.adornosCambiados(nil)
+        }
         borrarSeleccion()
         return ["ok": true]
     }
@@ -1084,13 +1165,29 @@ final class MesaLectura: NSObject {
         quitarPrevia()      // 0.47
         clicPendiente = nil
         if mayus, let t = pestanaActual(), t.documento != nil, alargar(t, hasta: c) { return }
+        // 0.48 (F4): ⌃+clic es el clic secundario del Mac, como el botón derecho: el menú de lo seleccionado o de la marca de
+        // debajo (si no hay nada de eso, lo de siempre, sin seguir enlaces); el doble clic en una marca, su comentario (el
+        // usuario, 20/12/2026: «Me parece bien»), no la palabra
+        if control && secundario(c) { return }
+        if clics == 2 && !mayus, let t = pestanaActual(), t.documento != nil, let m = marcaEn(t, c) {
+            borrarSeleccion()
+            arrastre = nil
+            contarMarca(m, t, en: c, doble: true)
+            return
+        }
         borrarSeleccion()
         guard let t = pestanaActual(), t.documento != nil else { return }
-        guard let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c) else { return }
+        guard let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c) else {
+            // 0.48: fuera de las páginas, como un clic en nada (MesaMac.clic): fuera el menú y la marca elegida
+            soltarElegida()
+            avisar(["tipo": "seleccion", "doc": t.n, "vacia": true])
+            return
+        }
         let m = t.disposicion.marco(p)
         var a = Arrastre(doc: t.n, generacion: t.generacion, inicio: c, paginaAncla: p,
                          puntoAncla: CGPoint(x: c.x - m.minX, y: c.y - m.minY), t0: Medidas.ahora())
         if clics >= 2 {
+            soltarElegida()         // 0.48
             a.unidad = clics == 2 ? .palabra : .parrafo
             a.empezado = true
             a.foco = (pagina: p, punto: a.puntoAncla)
@@ -1163,6 +1260,7 @@ final class MesaLectura: NSObject {
             let d = hypot(Double(c.x - a.inicio.x), Double(c.y - a.inicio.y)) * Double(vista.zoom)
             guard d >= Double(MesaLectura.umbralArrastre) else { return }
             a.empezado = true
+            soltarElegida()         // 0.48: se empieza a seleccionar: fuera el menú y la marca elegida
         }
         if let q = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos) {
             let m = t.disposicion.marco(q)
@@ -1181,18 +1279,23 @@ final class MesaLectura: NSObject {
         guard a.empezado else {
             arrastre = nil
             ultimoClic = (doc: a.doc, generacion: a.generacion, pagina: a.paginaAncla, punto: a.puntoAncla)   // 0.46, ⇧+clic
-            // 0.47: un clic sin arrastrar sobre un enlace que se sigue; si los enlaces de su página aún no han llegado, al llegar
-            if a.paraEnlace, let t = pestanas[a.doc], t.generacion == a.generacion, actual == t.n {
+            // 0.47: un clic sin arrastrar sobre un enlace que se sigue; si los enlaces de su página aún no han llegado, al llegar.
+            // 0.48: si no hay enlace que seguir, la marca de debajo o, sin ella, que ya no hay nada seleccionado (clicSinEnlace)
+            guard let t = pestanas[a.doc], t.generacion == a.generacion, actual == t.n else { return }
+            if a.paraEnlace {
                 if enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: a.paginaAncla)]?.generacion == t.generacion {
                     if let x = enlaceEn(t, a.paginaAncla, a.puntoAncla), Enlaces.seSigue(x.enlace, comando: a.comando) {
                         seguir(x, t, comando: a.comando)
+                        return
                     }
                 } else {
                     clicPendiente = (doc: t.n, generacion: t.generacion, pagina: a.paginaAncla, punto: a.puntoAncla,
                                      comando: a.comando, t0: Medidas.ahora())
                     pedirEnlaces(t, a.paginaAncla)
+                    return
                 }
             }
+            clicSinEnlace(t, pagina: a.paginaAncla, enPagina: a.puntoAncla)
             return
         }
         a.suelto = true
@@ -1265,6 +1368,12 @@ final class MesaLectura: NSObject {
                               unidad: a.unidad)
             }
             anotarSeleccion(a)
+            // 0.48 (F4): lo seleccionado, a la página (su menú); si al final no hay nada, que no hay nada
+            if seleccion != nil, seleccionDoc == a.doc, let t = pestanas[a.doc] {
+                contarSeleccion(t)
+            } else {
+                avisar(["tipo": "seleccion", "doc": a.doc, "vacia": true])
+            }
         } else {
             arrastre = a
         }
@@ -2131,6 +2240,7 @@ final class MesaLectura: NSObject {
         if seleccion != nil { refrescarSeleccion() }    // 0.40: los recuadros de las páginas que entran en la zona
         if previaDe != nil { quitarPrevia() }           // 0.47: lo que se ve se ha movido bajo el ratón
         if enlaceEncima != nil { ponerEnlaceEncima(nil) }
+        if anclaMenu != nil { colocarMenu() }           // 0.48: el menú sigue a lo suyo al desplazar y al hacer zoom
         // 0.27: hacia dónde se va, para pedir las pequeñas por delante
         let arriba = vista.zonaVisible.minY
         if let antes = ultimaArriba, abs(arriba - antes) > 0.5 { direccion = arriba > antes ? 1 : -1 }
@@ -2332,15 +2442,23 @@ final class MesaLectura: NSObject {
                     self.enlacesPaginas[k] = (generacion: generacion, geometria: g, enlaces: enlaces)
                     if let c = self.clicPendiente, c.doc == k.doc, c.pagina == p, c.generacion == generacion {
                         self.clicPendiente = nil
-                        if Medidas.ahora() - c.t0 < 1000, self.arrastre == nil, self.actual == c.doc,
-                           let x = self.enlaceEn(t, p, c.punto), Enlaces.seSigue(x.enlace, comando: c.comando) {
-                            self.seguir(x, t, comando: c.comando)
+                        if Medidas.ahora() - c.t0 < 1000, self.arrastre == nil, self.actual == c.doc {
+                            if let x = self.enlaceEn(t, p, c.punto), Enlaces.seSigue(x.enlace, comando: c.comando) {
+                                self.seguir(x, t, comando: c.comando)
+                            } else {
+                                self.clicSinEnlace(t, pagina: p, enPagina: c.punto)     // 0.48
+                            }
                         }
                     }
                     if self.arrastre == nil, self.ratonEnVentana != nil, self.actual == k.doc { _ = self.sobreDocumento(nil) }
                 case (.failure(let fallo), _), (_, .failure(let fallo)):
                     self.enlacesFallidos[k] = generacion
-                    if self.clicPendiente?.doc == k.doc && self.clicPendiente?.pagina == p { self.clicPendiente = nil }
+                    if let c = self.clicPendiente, c.doc == k.doc, c.pagina == p {
+                        self.clicPendiente = nil
+                        if let t = self.pestanas[k.doc], self.arrastre == nil, self.actual == c.doc {
+                            self.clicSinEnlace(t, pagina: p, enPagina: c.punto)     // 0.48
+                        }
+                    }
                     self.anotar("lectura enlaces doc=\(k.doc) página \(p): \(fallo)")
                 }
             }
@@ -2383,6 +2501,20 @@ final class MesaLectura: NSObject {
     /// enlace y, en los internos, la vista previa al rato. `e` nil: se vuelve a mirar sin moverse el ratón (⌘, o han llegado
     /// los enlaces o las letras de la página)
     fileprivate func sobreDocumento(_ e: NSEvent?) -> NSEvent? {
+        // 0.48: sobre la paleta o el menú, la flecha (en el asa de la paleta, la mano abierta) y su botón de debajo
+        // iluminado, calculado aquí con cada movimiento, como MesaMac (botonEn): los movimientos sobre el documento no siguen su
+        // camino y un botón podría no enterarse de que el ratón se ha ido
+        if let k = controles {
+            var sobre = false
+            if let pv = ratonEnVentana, !vista.isHidden, !debajo {
+                let enCapa = capaControles.convert(pv, from: nil)
+                sobre = (!k.paleta.isHidden && k.paleta.frame.contains(enCapa)) || (!k.menu.isHidden && k.menu.frame.contains(enCapa))
+                k.ratonEncima(sobre ? enCapa : nil, en: capaControles)
+                if sobre { return dejarRaton(e, k.sobreAsa(enCapa, en: capaControles) ? .openHand : .arrow) }
+            } else {
+                k.ratonEncima(nil, en: capaControles)
+            }
+        }
         guard let pv = ratonEnVentana, !vista.isHidden, !debajo, vista.hayDocumento, arrastre == nil,
               let t = pestanaActual(), t.documento != nil else {
             return dejarRaton(e, nil)
@@ -2658,6 +2790,312 @@ final class MesaLectura: NSObject {
         previaPedida = nil
         previaDe = nil
         if !vistaPrevia.isHidden || vistaPrevia.tieneImagen { vistaPrevia.quitar() }
+    }
+
+    // MARK: - Marcas (0.48, F4; VISOR.md §7b)
+
+    /// Empieza a leer las marcas de una pestaña: LectorMarcas por tandas (MotorPDFium.leerMarcas), cada una en la cola del
+    /// motor y la siguiente al volver al hilo principal, para que lo que se dibuja no espere detrás
+    private func empezarMarcas(_ t: Pestana) {
+        t.lecturaMarcas += 1
+        seguirMarcas(n: t.n, url: t.url, lectura: t.lecturaMarcas, desde: 1, sueltas: [], geometrias: [:], t0: Medidas.ahora(),
+                     msMotor: 0)
+    }
+
+    private func seguirMarcas(n: Int, url: URL, lectura: Int, desde: Int, sueltas: [MarcaPDF], geometrias: [Int: GeometriaPagina],
+                              t0: Double, msMotor: Double) {
+        // la tanda siguiente, con el motor libre de lo que se ve: si hay imágenes en camino, desplazando o pellizcando,
+        // espera un poco (como la preparación en los ratos libres, 0.32)
+        if desde > 1 && (!enCamino.isEmpty || racha != nil || pellizcando) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self = self, let t = self.pestanas[n], t.lecturaMarcas == lectura else { return }
+                self.seguirMarcas(n: n, url: url, lectura: lectura, desde: desde, sueltas: sueltas, geometrias: geometrias,
+                                  t0: t0, msMotor: msMotor)
+            }
+            return
+        }
+        let hasta = desde + MesaLectura.paginasPorTandaMarcas - 1
+        MotorPDFium.compartido.en { [weak self] in
+            let a = Medidas.ahora()
+            let r = MotorPDFium.compartido.leerMarcas(url: url, desde: desde, hasta: hasta)
+            let ms = Medidas.ahora() - a
+            DispatchQueue.main.async {
+                guard let self = self, let t = self.pestanas[n], t.lecturaMarcas == lectura else { return }
+                switch r {
+                case .failure(let f):
+                    self.anotar("lectura marcas doc=\(n): no se han podido leer (\(f)); \(Medidas.ms(Medidas.ahora() - t0))")
+                case .success(let tanda):
+                    let todas = sueltas + tanda.marcas
+                    let gs = geometrias.merging(tanda.geometrias) { viejo, _ in viejo }
+                    if hasta < tanda.paginas && todas.count < Marcas.maximo * 4 {
+                        self.seguirMarcas(n: n, url: url, lectura: lectura, desde: hasta + 1, sueltas: todas, geometrias: gs,
+                                          t0: t0, msMotor: msMotor + ms)
+                        return
+                    }
+                    self.marcasLeidas(t, Marcas.juntar(todas), gs, paginas: tanda.paginas, ms: Medidas.ahora() - t0,
+                                      msMotor: msMotor + ms)
+                }
+            }
+        }
+    }
+
+    /// Las marcas de la pestaña, leídas: a la página (el aviso «marcas», con lo mismo que MesaMac.marcasLeidas) y al registro,
+    /// solo cuántas de cada tipo (nunca su texto)
+    private func marcasLeidas(_ t: Pestana, _ lista: [MarcaPDF], _ geometrias: [Int: GeometriaPagina], paginas: Int, ms: Double,
+                              msMotor: Double) {
+        t.marcas = lista
+        t.marcasPorPagina = Marcas.porPagina(lista)
+        t.geometriasMarcas = geometrias
+        t.marcasListas = true
+        var cuentas: [String: Int] = [:]
+        for m in lista { cuentas[m.tipo, default: 0] += 1 }
+        let tipos = cuentas.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        var linea = "lectura marcas doc=\(t.n): \(lista.count)" + (tipos.isEmpty ? "" : " (\(tipos))")
+        linea += " en \(t.marcasPorPagina.count) de \(paginas) páginas; \(Medidas.ms(ms)) (motor \(Medidas.ms(msMotor)))"
+        anotar(linea)
+        avisar(["tipo": "marcas", "doc": t.n, "marcas": lista.map { Marcas.diccionario($0) }])
+        if actual == t.n { vista.lienzo.adornosCambiados(nil) }
+    }
+
+    /// La geometría de una página, si se sabe sin preguntar al motor: la de sus marcas, sus letras o sus enlaces
+    private func geometria(_ t: Pestana, _ p: Int) -> GeometriaPagina? {
+        if let g = t.geometriasMarcas[p] { return g }
+        if let tp = letrasRecientes.letras(doc: t.n, pagina: p) { return tp.geometria }
+        if let ep = enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)], ep.generacion == t.generacion { return ep.geometria }
+        return nil
+    }
+
+    /// Un recuadro del PDF de una página, en la capa de los controles (puntos desde la esquina de arriba a la izquierda del
+    /// hueco: lo que la página web llama «pantalla»)
+    private func enCapa(_ t: Pestana, _ l: LineaMarca) -> CGRect? {
+        guard l.pagina >= 1, l.pagina <= t.paginas, let g = geometria(t, l.pagina) else { return nil }
+        let m = t.disposicion.marco(l.pagina)
+        let r = g.aVista(l.caja).offsetBy(dx: m.minX, dy: m.minY)
+        return capaControles.convert(r, from: vista.lienzo)
+    }
+
+    /// {x, y, ancho, alto} para la página web
+    static func recuadro(_ r: CGRect) -> [String: Any] {
+        func d(_ v: CGFloat) -> Double {
+            let x = Double(v)
+            return x.isFinite ? (x * 100).rounded() / 100 : 0
+        }
+        return ["x": d(r.minX), "y": d(r.minY), "ancho": d(r.width), "alto": d(r.height)]
+    }
+
+    /// La marca bajo un punto del lienzo (la de más arriba; las escondidas no cuentan); nil si no hay o aún no se han leído
+    private func marcaEn(_ t: Pestana, _ c: CGPoint) -> MarcaPDF? {
+        guard t.marcasListas, let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c),
+              let indices = t.marcasPorPagina[p], let g = t.geometriasMarcas[p] else { return nil }
+        let m = t.disposicion.marco(p)
+        return Marcas.enPunto(t.marcas, indices: indices, pagina: p, g.aPDF(CGPoint(x: c.x - m.minX, y: c.y - m.minY)))
+    }
+
+    /// Un clic sin arrastrar que no sigue un enlace (punto en la página vista): la marca de debajo o, si no hay ninguna, que ya
+    /// no hay nada seleccionado (MesaMac.clic)
+    private func clicSinEnlace(_ t: Pestana, pagina p: Int, enPagina: CGPoint) {
+        let m = t.disposicion.marco(p)
+        let c = CGPoint(x: enPagina.x + m.minX, y: enPagina.y + m.minY)
+        if let x = marcaEn(t, c) {
+            contarMarca(x, t, en: c, doble: false)
+            return
+        }
+        soltarElegida()
+        avisar(["tipo": "seleccion", "doc": t.n, "vacia": true])
+    }
+
+    /// Fuera el menú y la marca elegida (su contorno)
+    private func soltarElegida() {
+        ocultarMenu()
+        guard elegida != nil else { return }
+        elegida = nil
+        vista.lienzo.adornosCambiados(nil)
+    }
+
+    /// Una marca pulsada (MesaMac.contarMarca): la elegida (su contorno) y, a la página, cuál es, dónde se pulsó y dónde está
+    /// (su menú, su comentario o, con doble clic, abrirla: lo decide la página)
+    private func contarMarca(_ m: MarcaPDF, _ t: Pestana, en c: CGPoint, doble: Bool) {
+        elegida = (doc: t.n, id: m.id)
+        vista.lienzo.adornosCambiados(nil)
+        let punto = capaControles.convert(c, from: vista.lienzo)
+        var datos: [String: Any] = ["tipo": "marcaPulsada", "doc": t.n, "marca": m.id, "escala": Double(vista.zoom),
+                                    "pantalla": ["x": Double(punto.x), "y": Double(punto.y), "ancho": 0.0, "alto": 0.0]]
+        if doble { datos["doble"] = true }
+        if let a = Marcas.ancla(m) {
+            datos["caja"] = Marcas.caja(a.caja, pagina: a.pagina)
+            if let r = enCapa(t, a) { datos["pantallaMarca"] = MesaLectura.recuadro(r) }
+        }
+        anotar("lectura marca pulsada doc=\(t.n) tipo=\(m.tipo)" + (doble ? " (doble clic)" : ""))
+        avisar(datos)
+    }
+
+    /// El clic secundario (el botón derecho o ⌃+clic): sobre lo seleccionado, su menú otra vez (sin quitarlo); sobre una marca,
+    /// la marca, como un clic (como en Vista Previa y PDF Expert; el usuario, 20/12/2026: «Sí»). false si no hay nada de eso
+    private func secundario(_ c: CGPoint) -> Bool {
+        quitarPrevia()
+        guard let t = pestanaActual(), t.documento != nil, arrastre == nil || arrastre?.empezado == false else { return false }
+        if seleccion != nil, seleccionDoc == t.n, let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos) {
+            let m = t.disposicion.marco(p)
+            let enPagina = CGPoint(x: c.x - m.minX, y: c.y - m.minY)
+            if (cajasSeleccion[p]?.cajas ?? []).contains(where: { $0.insetBy(dx: -2, dy: -2).contains(enPagina) }) {
+                arrastre = nil
+                contarSeleccion(t)
+                return true
+            }
+        }
+        if let x = marcaEn(t, c) {
+            borrarSeleccion()
+            contarMarca(x, t, en: c, doble: false)
+            return true
+        }
+        return false
+    }
+
+    /// Lo seleccionado, a la página (el aviso «seleccion», como MesaMac.contarSeleccion): el texto con la regla de copiar
+    /// (Copiar.swift, lo mismo que ⌘C), sus renglones de todas sus páginas en el espacio del PDF (para hacer una marca: I3),
+    /// el ancla del menú (los de su primera página) y dónde está en el hueco. Se calcula en la cola del motor, como copiar
+    private func contarSeleccion(_ t: Pestana) {
+        guard let s = seleccion, seleccionDoc == t.n, let d = t.documento else { return }
+        let n = t.n
+        let generacion = t.generacion
+        let umbral = MesaLectura.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            let r = MesaLectura.textoDeSeleccion(s, d)
+            let reciclado = d.reciclarSiToca(umbral: umbral)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let x = reciclado { self.anotarReciclado(n, x, nil, nil) }
+                guard let t = self.pestanas[n], t.generacion == generacion, self.actual == n, self.seleccion == s,
+                      self.seleccionDoc == n, let primera = r.lineas.first else { return }
+                let delAncla = r.lineas.filter { $0.pagina == primera.pagina }.map { $0.caja }
+                let ancla = LineaMarca(pagina: primera.pagina, caja: delAncla.dropFirst().reduce(delAncla[0]) { $0.union($1) })
+                var datos: [String: Any] = ["tipo": "seleccion", "doc": n, "texto": String((r.texto ?? "").prefix(20000)),
+                                            "lineas": r.lineas.prefix(2000).map { Marcas.caja($0.caja, pagina: $0.pagina) },
+                                            "zona": false, "ancla": Marcas.caja(ancla.caja, pagina: ancla.pagina)]
+                datos["pantalla"] = self.enCapa(t, ancla).map { MesaLectura.recuadro($0) } ?? [:]
+                self.avisar(datos)
+            }
+        }
+    }
+
+    /// Los adornos de las marcas de una página para el lienzo: la señal de las que tienen comentario (salvo notas y cuadros
+    /// de texto, al final de su último renglón, como MesaMac.ponerSenal) y el contorno de la elegida
+    private func adornosMarcas(_ p: Int) -> [AdornoMarca] {
+        guard let t = pestanaActual(), t.marcasListas, let g = t.geometriasMarcas[p] else { return [] }
+        var r: [AdornoMarca] = []
+        for k in t.marcasPorPagina[p] ?? [] where k < t.marcas.count {
+            let m = t.marcas[k]
+            guard !m.oculta, m.tipo != "nota", m.tipo != "texto", let ultima = m.lineas.last, ultima.pagina == p,
+                  !m.comentario.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            let b = ultima.caja.standardized
+            let hex = ColorMarca.paraDibujar(clase: m.clase, color: m.color, comentario: m.comentario)?.hex
+                ?? ColorMarca.hexDe(tipo: m.tipo, color: ColorMarca.nombre(m.color, tipo: m.tipo))
+            r.append(AdornoMarca(caja: g.aVista(CGRect(x: b.maxX + 1, y: b.maxY - 5, width: 8, height: 8)), clase: .senal(hex)))
+        }
+        if let e = elegida, e.doc == t.n, let m = t.marcas.first(where: { $0.id == e.id }), !m.oculta {
+            let cajas = m.lineas.filter { $0.pagina == p }.map { $0.caja.standardized }
+            if let primera = cajas.first {
+                let u = cajas.dropFirst().reduce(primera) { $0.union($1) }
+                r.append(AdornoMarca(caja: g.aVista(u).insetBy(dx: -2, dy: -2), clase: .contorno))
+            }
+        }
+        return r
+    }
+
+    // La paleta y el menú (ControlesMesa)
+
+    /// Pone la paleta y el menú en la capa (al dárselos la app)
+    private func ponerControles() {
+        for v in capaControles.subviews { v.removeFromSuperview() }
+        guard let k = controles else { return }
+        k.menu.isHidden = true
+        capaControles.addSubview(k.paleta)
+        capaControles.addSubview(k.menu)
+        k.limitesPaleta = { [weak self] in self?.capaControles.bounds ?? .zero }
+        k.alMoverPaleta = { [weak self] in self?.paletaMovida() }
+        colocarControles()
+    }
+
+    /// La paleta, con documento a la vista; el menú, junto a su ancla
+    private func colocarControles() {
+        guard let k = controles else { return }
+        let conDocumento = !vista.isHidden && vista.hayDocumento && actual != nil
+        k.paleta.isHidden = !conDocumento
+        if conDocumento { colocarPaleta() }
+        if !conDocumento { k.menu.isHidden = true } else { colocarMenu() }
+    }
+
+    /// Donde la dejó el usuario (a tantos puntos del borde derecho y de arriba), la misma que con el visor de Apple
+    /// (VistaMesa.colocarPaleta), o, la primera vez, arriba a la derecha; siempre dentro
+    private func colocarPaleta() {
+        guard let k = controles else { return }
+        let ajustes = UserDefaults.standard
+        let derecha = CGFloat((ajustes.object(forKey: "TCEE.mesa.paleta.derecha") as? NSNumber)?.doubleValue ?? 24)
+        let arriba = CGFloat((ajustes.object(forKey: "TCEE.mesa.paleta.arriba") as? NSNumber)?.doubleValue ?? 14)
+        let caja = capaControles.bounds
+        let tam = k.paleta.frame.size
+        var o = NSPoint(x: caja.maxX - tam.width - derecha, y: arriba)
+        o.x = min(max(caja.minX + 4, o.x), max(caja.minX + 4, caja.maxX - tam.width - 4))
+        o.y = min(max(4, o.y), max(4, caja.height - tam.height - 4))
+        k.paleta.setFrameOrigin(o)
+    }
+
+    private func paletaMovida() {
+        guard let k = controles else { return }
+        UserDefaults.standard.set(Double(capaControles.bounds.maxX - k.paleta.frame.maxX), forKey: "TCEE.mesa.paleta.derecha")
+        UserDefaults.standard.set(Double(k.paleta.frame.minY), forKey: "TCEE.mesa.paleta.arriba")
+    }
+
+    /// mesaMenu {mostrar, botones, ancla, modo, color}: el menú, con esos botones, junto al ancla (MesaMac.ponerMenu)
+    func ponerMenu(_ c: [String: Any]) -> [String: Any] {
+        guard let k = controles, let n = actual else { return ["ok": true] }
+        guard (c["mostrar"] as? Bool) ?? false, let botones = c["botones"] as? [[String: Any]], !botones.isEmpty,
+              let a = c["ancla"] as? [String: Any], let z = Marcas.zona(a) else {
+            ocultarMenu()
+            return ["ok": true]
+        }
+        let estaba = k.menuVisible
+        k.ponerMenu(botones, modo: c["modo"] as? String ?? "resaltar", color: c["color"] as? String ?? "amarillo")
+        anclaMenu = (doc: n, linea: z)
+        colocarMenu()
+        if !k.menu.isHidden { k.aparecerMenu(animado: !estaba) }
+        return ["ok": true]
+    }
+
+    private func ocultarMenu() {
+        guard anclaMenu != nil || controles?.menuVisible == true else { return }
+        anclaMenu = nil
+        controles?.ocultarMenu()
+    }
+
+    /// El menú, encima de su ancla (o debajo, si no cabe), dentro de lo que se ve; si el ancla no se ve, se esconde hasta que
+    /// vuelva (MesaMac.colocarMenu)
+    private func colocarMenu() {
+        guard let k = controles, let a = anclaMenu else { return }
+        guard let t = pestanaActual(), t.n == a.doc, !vista.isHidden, vista.hayDocumento, let r = enCapa(t, a.linea) else {
+            k.menu.isHidden = true
+            return
+        }
+        let visible = capaControles.bounds
+        guard r.intersects(visible.insetBy(dx: 0, dy: 8)) else {
+            k.menu.isHidden = true
+            return
+        }
+        let tam = k.menu.frame.size
+        var o = NSPoint(x: r.midX - tam.width / 2, y: r.minY - tam.height - 8)
+        if o.y < visible.minY + 4 { o.y = r.maxY + 8 }
+        if o.y + tam.height > visible.maxY - 4 { o.y = max(visible.minY + 4, min(r.minY + 4, visible.maxY - tam.height - 4)) }
+        o.x = min(max(visible.minX + 4, o.x), max(visible.minX + 4, visible.maxX - tam.width - 4))
+        k.menu.setFrameOrigin(o)
+        k.menu.isHidden = false
+    }
+
+    /// mesaHerramienta {herramienta, modo, color}: la de la paleta, como la ha decidido la página (MesaMac.ponerHerramienta)
+    func ponerHerramienta(_ c: [String: Any]) -> [String: Any] {
+        let h = c["herramienta"] as? String ?? ""
+        herramientaActiva = ["seleccionar", "comentario", "resaltador", "texto", "recortar", "agente"].contains(h) ? h : "seleccionar"
+        controles?.ponerHerramienta(herramientaActiva, modo: c["modo"] as? String ?? "resaltar", color: c["color"] as? String ?? "amarillo")
+        return ["ok": true]
     }
 
     // MARK: - Libros en disco y preparación en los ratos libres (0.32)

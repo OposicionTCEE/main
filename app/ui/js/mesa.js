@@ -3,7 +3,7 @@
 //   Fase 1 (0.8): abrir PDF (botón, arrastrar desde el Finder o desde un tema con el botón Mesa del editor), pestañas de documentos,
 //   página, índice, miniaturas y buscar con ⌘P.
 //   Fase 2 (0.9–0.10): marcas. La paleta, como la de Acrobat y movible por su asa: Seleccionar, Comentario, Resaltador (con sus
-//   tres colores y Resaltar, Subrayar o Tachar), Texto (se escribe en la página), Recortar y Agente (un mensaje a la bandeja de los
+//   cuatro colores desde la 0.48 y Resaltar, Subrayar o Tachar), Texto (se escribe en la página), Recortar y Agente (un mensaje a la bandeja de los
 //   agentes, bandeja.js: no se ejecuta nada). El menú que sale al seleccionar texto, al arrastrar con ⌥ o al pulsar una marca tiene
 //   el mismo aspecto. Las tres rayas abren y cierran el panel lateral de cada documento (0.11), con sus vistas siempre a la vista
 //   arriba: Índice (si el PDF lo trae), Miniaturas, Marcas y Mensajes; las miniaturas las pone la envoltura justo en él.
@@ -177,13 +177,17 @@ window.PantallaMesa = (() => {
     activo = d.id;   // la envoltura lo pone a la vista al abrirlo
     olvidarSeleccion(false);
     d.conTexto = r.conTexto !== false;
-    decir(d.conTexto ? '' : SIN_TEXTO);
+    decir(d.conTexto ? '' : sinTexto());
     recordarAbiertos();
     pintar();
     return d;
   }
 
-  const SIN_TEXTO = 'Este PDF es una imagen (escaneado): no tiene texto que seleccionar. Puedes recortar, dejar notas, escribir y resaltar recuadros arrastrando con ⌥.';
+  const SIN_TEXTO_APPLE = 'Este PDF es una imagen (escaneado): no tiene texto que seleccionar. Puedes recortar, dejar notas, escribir y resaltar recuadros arrastrando con ⌥.';
+  // 0.48: el visor propio no tiene el recuadro con ⌥ (decisión 4 de F3; el usuario, 20/12/2026: «Esto lo recuperaremos, si es
+  // necesario, más adelante»)
+  const SIN_TEXTO_PROPIO = 'Este PDF es una imagen (escaneado): no tiene texto que seleccionar. Puedes recortar, dejar notas y escribir.';
+  const sinTexto = () => (motorActivo === 'pdfium' ? SIN_TEXTO_PROPIO : SIN_TEXTO_APPLE);
   async function mostrarDoc(id) {
     if (id === activo) return;
     if (editorTexto) await terminarTexto();
@@ -197,7 +201,7 @@ window.PantallaMesa = (() => {
     olvidarSeleccion(false);
     limpiarBusqueda(false);
     recordarAbiertos();
-    decir(d && d.conTexto === false ? SIN_TEXTO : '');
+    decir(d && d.conTexto === false ? sinTexto() : '');
     pintar();
   }
 
@@ -364,7 +368,7 @@ window.PantallaMesa = (() => {
   /** Las rayas de subrayar y tachar: el mismo color, más oscuro, para que se vean sobre el papel */
   const RAYAS = { amarillo: '#D4A106', verde: '#2B8A3E', azul: '#1971C2', magenta: '#C2255C', rojo: '#E03131' };
   const TINTA = '#1C1C1F';
-  const PINCEL = ['amarillo', 'verde', 'azul'];
+  const PINCEL = ['amarillo', 'verde', 'azul', 'rojo'];   // 0.48: el rojo (el usuario, 20/12/2026: «La mesa también debe tener color rojo»)
   const MODOS = ['resaltar', 'subrayar', 'tachar'];
   const HERRAMIENTAS = ['seleccionar', 'comentario', 'resaltador', 'texto', 'recortar', 'agente'];
   const TIPO = { resaltar: 'resaltado', subrayar: 'subrayado', tachar: 'tachado' };
@@ -386,7 +390,7 @@ window.PantallaMesa = (() => {
     comentario: () => 'Comentario: selecciona texto para comentarlo o haz clic donde quieras dejar una nota (Esc la suelta).',
     resaltador: () => (modo === 'tachar'
       ? 'Resaltador: lo que selecciones se tacha en rojo (Esc lo suelta).'
-      : `Resaltador: lo que selecciones se ${VERBO[modo]} en ${colorPincel} (1, 2 y 3 cambian el color; Esc lo suelta).`),
+      : `Resaltador: lo que selecciones se ${VERBO[modo]} en ${colorPincel} (1, 2, 3 y 4 cambian el color; Esc lo suelta).`),
     texto: () => 'Texto: haz clic donde quieras escribir en la página (Esc lo suelta).',
     recortar: () => 'Recortar: arrastra un recuadro y se copia como imagen, para pegarla donde quieras (Esc lo suelta).',
     agente: () => 'Agente: selecciona algo y escribe lo que quieras que sepa o haga un agente; queda en la bandeja (Esc lo suelta).',
@@ -417,20 +421,44 @@ window.PantallaMesa = (() => {
   /** El texto copiado de un PDF, sin los cortes de línea (ni los guiones de partir palabras) */
   const limpio = (t) => String(t || '').replace(/(\p{L})-\s*\n\s*(\p{Ll})/gu, '$1$2').replace(/\s+/g, ' ').trim();
 
-  /** El nombre de un color de la Mesa si el de la anotación se le parece; si no, el suyo (#RRGGBB) */
+  const rgbDe = (x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16));
+  /** 0.48: el tono (0–360) de un color lo bastante vivo (saturación y brillo de al menos 0,3); null si es gris u oscuro.
+   *  La misma regla, en el visor propio: ColorMarca.tonoDe (app/mac/Visor/Marcas.swift) */
+  function tonoDe(hex) {
+    const [r, g, b] = rgbDe(hex).map((v) => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (max < 0.3 || d / max < 0.3) return null;
+    let t = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    t *= 60;
+    return t < 0 ? t + 360 : t;
+  }
+  /** El nombre de un color de la Mesa si el de la anotación se le parece; si no, el suyo (#RRGGBB). Primero, el más cercano de
+   *  los de la Mesa, si está a menos de 48; desde la 0.48, si no, el del pincel de tono más cercano, si no se aparta más de 25°
+   *  (así el amarillo de Acrobat y de Vista Previa, #FFC100, es el de la Mesa). El visor propio dibuja con la misma regla
+   *  (ColorMarca.nombre, app/mac/Visor/Marcas.swift: el usuario quiere cada marca igual venga de donde venga) */
   function nombreColor(hex, tipo) {
     const h = String(hex || '').toUpperCase();
     if (!esHex(h)) return tipo === 'tachado' ? 'rojo' : 'amarillo';
-    const rgb = (x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16));
     let mejor = null, distancia = Infinity;
     for (const tabla of [COLORES, RAYAS]) {
       for (const [n, c] of Object.entries(tabla)) {
-        const a = rgb(h), b = rgb(c);
+        const a = rgbDe(h), b = rgbDe(c);
         const dd = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
         if (dd < distancia) { distancia = dd; mejor = n; }
       }
     }
-    return distancia < 48 ? mejor : h;
+    if (distancia < 48) return mejor;
+    const t = tonoDe(h);
+    if (t != null) {
+      let cerca = null, dt = Infinity;
+      for (const n of PINCEL) {
+        const u = tonoDe(COLORES[n]);
+        const x = Math.min(Math.abs(t - u), 360 - Math.abs(t - u));
+        if (x < dt) { dt = x; cerca = n; }
+      }
+      if (dt <= 25) return cerca;
+    }
+    return h;
   }
 
   /** Una marca que ya tenía el PDF (TCEE.swift, MesaMac.marcasLeidas) */
@@ -554,7 +582,7 @@ window.PantallaMesa = (() => {
     pedir('mesaHerramienta', { herramienta, modo, color: colorPincel });
   }
 
-  /** Lo que se pulsa en el menú (evento «menu»; el submenú del resaltador trae su modo y su color) o con 1, 2 y 3 */
+  /** Lo que se pulsa en el menú (evento «menu»; el submenú del resaltador trae su modo y su color) o con 1, 2, 3 y 4 */
   async function accion(a, extra = {}) {
     const d = doc();
     if (!d) return;
@@ -562,7 +590,7 @@ window.PantallaMesa = (() => {
     const s = !m && seleccion && seleccion.doc === d.id ? seleccion : null;
     if (!m && !s) { cerrarMenu(); return; }
     if (a === 'resaltador' || PINCEL.includes(a)) {
-      // lo elegido en el submenú (o con 1, 2 y 3) pasa a ser el color o el modo del resaltador, como en Acrobat
+      // lo elegido en el submenú (o con 1, 2, 3 y 4) pasa a ser el color o el modo del resaltador, como en Acrobat
       const c = PINCEL.includes(a) ? a : PINCEL.includes(extra.color) ? extra.color : null;
       const md = MODOS.includes(extra.modo) ? extra.modo : null;
       if (c) colorPincel = c;
@@ -1221,7 +1249,7 @@ window.PantallaMesa = (() => {
     const cab = `<div class="mesa-marcas-cab"><p class="mesa-marcas-n"><b>${xs.length}</b> ${xs.length === 1 ? 'marca' : 'marcas'}</p>`
       + `<p class="mesa-marcas-prueba">${guarda() ? (d.cambios ? 'Con cambios sin guardar: ⌘S los guarda en el PDF.' : 'Todo guardado en el PDF.') : 'De prueba: aún no se guardan en el PDF y se pierden al cerrarlo.'}</p></div>`;
     if (!xs.length) {
-      return `${cab}<p class="mesa-indice-vacio">Selecciona texto (o arrastra con ⌥ sobre una figura) y sale el menú para resaltar, comentar o dejar un mensaje para un agente. La paleta deja una herramienta puesta.</p>`;
+      return `${cab}<p class="mesa-indice-vacio">Selecciona texto${motorActivo === 'pdfium' ? '' : ' (o arrastra con ⌥ sobre una figura)'} y sale el menú para resaltar, comentar o dejar un mensaje para un agente. La paleta deja una herramienta puesta.</p>`;
     }
     let pagina = 0;
     return `${cab}<ol class="mesa-marcas-lista">${xs.map((m) => {
@@ -1378,7 +1406,7 @@ window.PantallaMesa = (() => {
   }
 
   /** Teclas de la pantalla (app.js) cuando el foco no está en un campo: moverse por el documento, copiar, el zoom y las marcas
-   *  (1, 2 y 3: resaltar lo seleccionado en ese color o elegirlo para el resaltador; Esc: soltar lo seleccionado o la herramienta;
+   *  (1, 2, 3 y 4: resaltar lo seleccionado en ese color o elegirlo para el resaltador; Esc: soltar lo seleccionado o la herramienta;
    *  ⌫: borrar la marca pulsada) */
   function tecla(ev) {
     if (!raiz || !doc() || dialogo || editorTexto) return false;
@@ -1395,7 +1423,7 @@ window.PantallaMesa = (() => {
     if (m && ev.key === '-') { pedir('mesaZoom', { como: 'menos' }); return true; }
     if (m && ev.key === '0') { pedir('mesaZoom', { como: 'ajustar' }); return true; }
     if (m || ev.altKey) return false;
-    if (/^[123]$/.test(ev.key)) {
+    if (/^[1234]$/.test(ev.key)) {
       const c = PINCEL[Number(ev.key) - 1];
       if (seleccion || elegida) accion(c); else { colorPincel = c; herramienta = 'resaltador'; ponerHerramienta(); }
       return true;
@@ -1478,6 +1506,14 @@ window.PantallaMesa = (() => {
       // uno de otro programa (o ensanchado) se rehace como los de la Mesa, sin fondo y con su ancho; los demás ya están en su sitio
       if (m.tipo === 'texto' && (m.enPDF || e.ancho)) dibujar(d, m).then(pintar); else pintar();
       decir(m.tipo === 'nota' ? 'Nota movida.' : e.ancho ? 'Cuadro de texto ensanchado.' : 'Cuadro de texto movido.');
+    } else if (e.tipo === 'marcas') {
+      // 0.48: las marcas que ya traía el PDF, leídas por el visor propio después de abrirlo (VISOR.md §6); las de la página
+      // (las nuevas, aún no guardadas) se quedan, y si ya tenía alguna del PDF con ese id, la de la página manda
+      const d = docs.find((x) => !x.vacia && x.id === e.doc);
+      if (!d || !Array.isArray(e.marcas)) return;
+      const ya = new Set(d.marcas.map((m) => m.id));
+      for (const x of e.marcas) if (x && x.id && !ya.has(x.id)) d.marcas.push(deLaEnvoltura(x));
+      if (d.id === activo) pintar();
     } else if (e.tipo === 'recortado') {
       trasUsar('recortar');
       seleccion = null;
@@ -1534,7 +1570,7 @@ window.PantallaMesa = (() => {
     ['mesa.mensajes', 'Mensajes para agentes', 'Enseña la bandeja de mensajes para los agentes en el panel lateral (o lo cierra, si ya la enseña).', null, conDoc, () => elegirVista('mensajes', { cerrarSiYa: true })],
     ['mesa.seleccionar', 'Herramienta Seleccionar', 'Seleccionar texto y marcas (con ⌥, un recuadro).', null, conDoc, () => { herramienta = 'seleccionar'; ponerHerramienta(); }],
     ['mesa.comentario', 'Herramienta Comentario', 'Lo que selecciones se comenta; un clic fuera del texto deja una nota. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('comentario')],
-    ['mesa.resaltador', 'Herramienta Resaltador', 'Lo que selecciones se resalta, subraya o tacha. Con la Mesa a la vista, 1, 2 y 3 eligen amarillo, verde o azul y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('resaltador')],
+    ['mesa.resaltador', 'Herramienta Resaltador', 'Lo que selecciones se resalta, subraya o tacha. Con la Mesa a la vista, 1, 2, 3 y 4 eligen amarillo, verde, azul o rojo y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('resaltador')],
     ['mesa.texto', 'Herramienta Texto', 'Un clic en la página y escribes encima, como en Acrobat. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('texto')],
     ['mesa.recortar', 'Herramienta Recortar', 'Arrastra un recuadro: se copia como imagen. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('recortar')],
     ['mesa.volver', 'Volver', 'Tras seguir un enlace del documento, vuelve adonde estabas, como Atrás en un navegador (también el botón «Volver a la página N»).', '⌃⌘←', conDoc, () => pedir('mesaVolver', { como: 'atras' })],
@@ -1573,7 +1609,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página) y, desde la 0.40, selecciona texto arrastrando (desde la 0.41, en las tablas, solo las columnas por las que pasa), aún sin copiar; para copiar o marcar, el de Apple.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces y, desde la 0.48, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y deja elegirlas; para hacer o cambiar marcas, de momento, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
       fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
         segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),

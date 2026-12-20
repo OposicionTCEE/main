@@ -112,6 +112,11 @@ class LienzoLectura: NSView {
     var seleccionDe: (Int) -> [CGRect] = { _ in [] }
     /// 0.40: el ratón sobre el lienzo: pulsar, arrastrar y soltar el botón izquierdo, con el punto en puntos del lienzo
     var alRaton: (GestoRaton, CGPoint, NSEvent) -> Void = { _, _, _ in }
+    /// 0.48 (F4): lo que se pinta encima de una página por las marcas (el contorno de la elegida y la señal de un
+    /// comentario: Marcas.swift), en la página vista, encima de lo seleccionado
+    var adornosDe: (Int) -> [AdornoMarca] = { _ in [] }
+    /// 0.48: el botón derecho del ratón (el clic secundario), con el punto en puntos del lienzo
+    var alSecundario: (CGPoint, NSEvent) -> Void = { _, _ in }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -127,6 +132,26 @@ class LienzoLectura: NSView {
 
     override func mouseUp(with evento: NSEvent) {
         alRaton(.soltar, convert(evento.locationInWindow, from: nil), evento)
+    }
+
+    // 0.48: el botón derecho, a MesaLectura (el menú de la marca o de lo seleccionado, como en Vista Previa y PDF Expert)
+    override func rightMouseDown(with evento: NSEvent) {
+        alSecundario(convert(evento.locationInWindow, from: nil), evento)
+    }
+
+    /// 0.48: los adornos de las marcas cambiaron en esas páginas (nil: en todas las que se ven): se repintan (el lienzo por
+    /// capas, en cambio, pone al día sus vistas)
+    func adornosCambiados(_ paginas: Set<Int>?) {
+        guard let ps = paginas else {
+            needsDisplay = true
+            return
+        }
+        for p in ps { setNeedsDisplay(disposicion.marco(p).insetBy(dx: -12, dy: -12)) }
+    }
+
+    /// 0.48: el color de acento del Mac, para el contorno de la marca elegida en este lienzo
+    static func colorContorno() -> CGColor {
+        return NSColor.controlAccentColor.usingColorSpace(.sRGB)?.cgColor ?? CGColor(srgbRed: 0, green: 0.48, blue: 1, alpha: 1)
     }
 
     /// 0.40: lo seleccionado cambió en esas páginas: se repintan (el lienzo por capas, en cambio, pone al día sus vistas)
@@ -291,6 +316,27 @@ class LienzoLectura: NSView {
                 }
                 ctx.restoreGState()
             }
+            // 0.48: los adornos de las marcas, encima de todo
+            let adornos = adornosDe(p)
+            if !adornos.isEmpty {
+                ctx.saveGState()
+                for a in adornos {
+                    let r = CGRect(x: m.minX + a.caja.minX, y: m.minY + a.caja.minY, width: a.caja.width, height: a.caja.height)
+                    switch a.clase {
+                    case .contorno:
+                        ctx.setStrokeColor(LienzoLectura.colorContorno())
+                        ctx.setLineWidth(1.5)
+                        ctx.stroke(r)
+                    case .senal(let hex):
+                        ctx.setFillColor(VistaSenal.color(hex))
+                        ctx.fillEllipse(in: r.insetBy(dx: 1, dy: 1))
+                        ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.95))
+                        ctx.setLineWidth(1)
+                        ctx.strokeEllipse(in: r.insetBy(dx: 1, dy: 1))
+                    }
+                }
+                ctx.restoreGState()
+            }
         }
     }
 }
@@ -407,6 +453,8 @@ final class VistaLectura: NSView {
         nuevo.hallazgosDe = lienzo.hallazgosDe
         nuevo.seleccionDe = lienzo.seleccionDe      // 0.40
         nuevo.alRaton = lienzo.alRaton
+        nuevo.adornosDe = lienzo.adornosDe          // 0.48
+        nuevo.alSecundario = lienzo.alSecundario
         lienzo = nuevo
         desplazamiento.documentView = nuevo
     }

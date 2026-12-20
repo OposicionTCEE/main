@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.47, 8-18/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.48, 8-20/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1765,3 +1765,16 @@ después.
   se esperaba. Instalada el 20/12/2026 a las 12:08 (1633 de 1633): «Todo funciona bien». Desde ese día, la prueba fija del
   visor ya no se hace sola tras cada instalación: se lanza en Pruebas › Prueba fija del visor, o la deja pedida Claude
   antes de una versión que la necesite (`VISOR.md` §9, «Prueba fija»).
+  **0.48 (20/12/2026, de prueba)**: F4, primera versión: ver y elegir las marcas que ya trae el PDF. Con el visor propio,
+  al abrir un PDF se leen sus marcas (las de Acrobat, Vista Previa o la Mesa) y salen en la pestaña Marcas; un clic en la
+  lista lleva a ellas. Todas se ven con el dibujo de la Mesa, vengan de donde vengan (el usuario: «el visor no debe mostrar
+  diferente un subrayado según su origen»): los amarillos de otros programas, con el amarillo de la Mesa, y así los demás;
+  solo en la Mesa: el fichero no cambia. Los trazos a mano, las formas y los cuadros de texto de otros programas se quedan
+  con el suyo. La paleta y el menú de siempre, también con el visor propio; un clic en una marca la elige (su contorno, su
+  menú y su comentario abajo), el doble clic abre su comentario y el botón derecho (o ⌃+clic) hace lo mismo que el clic,
+  también sobre lo seleccionado. Las marcas con comentario llevan su puntito. Copiar con la cita, desde el menú. El
+  Resaltador tiene un cuarto color, el rojo (tecla 4), con los dos visores. Hacer, cambiar o borrar marcas, aún no con el
+  visor propio: dice que aún no está. Cómo probarla: instalar; abrir CECO (las marcas de Acrobat) y el anotado con Vista
+  Previa; mirar la pestaña Marcas, pulsar una marca de la lista y otra en la página, doble clic en un resaltado con
+  comentario, botón derecho en otra y en un texto seleccionado; copiar con la cita desde el menú de lo seleccionado en
+  una factura y pegarlo; mover la paleta. Decir a Claude «hecho» y qué no sale como se esperaba.

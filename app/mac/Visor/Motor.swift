@@ -609,6 +609,10 @@ final class DocumentoPDFium {
     private var reciclable = true              // R2: false si el fichero cambió o no se pudo reabrir
     private var huella: HuellaFichero?         // R2: el fichero tal como estaba al abrirlo
     private var vecesReciclado = 0
+    /// 0.48 (F4): las páginas cuyas marcas ya llevan el dibujo de la Mesa en este FPDF_DOCUMENT (se pierde al reciclar)
+    private var homogeneizadas = Set<Int>()
+    /// 0.48: cuántas marcas se han puesto así desde que se abrió (para el registro y las pruebas)
+    private(set) var marcasHomogeneizadas = 0
 
     #if canImport(CPDFium)
     fileprivate var doc: FPDF_DOCUMENT?
@@ -743,6 +747,7 @@ final class DocumentoPDFium {
         FPDF_CloseDocument(viejo)
         doc = nuevo
         leidas = []
+        homogeneizadas = []     // 0.48: el documento nuevo trae el dibujo de cada programa
         vecesReciclado += 1
         let devueltos = Alivio.devolver()
         return Reciclado(hecho: true, leidas: n, motivo: "", devueltos: devueltos)
@@ -976,6 +981,20 @@ final class DocumentoPDFium {
         #endif
     }
 
+    /// 0.48 (F4): las marcas de una página (sus anotaciones, menos enlaces, campos y ventanitas), en el espacio del PDF, ya
+    /// con el dibujo de la Mesa (así que su color es el de la Mesa: la página lo nombra igual que el de su programa,
+    /// ColorMarca.nombre). La lista del documento entero la lee LectorMarcas, en otro FPDF_DOCUMENT.
+    func marcas(pagina: Int) -> Result<[MarcaPDF], FalloMotor> {
+        enCola()
+        #if canImport(CPDFium)
+        return conPagina(pagina) { (p: FPDF_PAGE) -> Result<[MarcaPDF], FalloMotor> in
+            .success(AnotacionesPDFium.leer(p, pagina: pagina))
+        }
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+
     /// El índice del PDF (sus marcadores), de arriba abajo y con su nivel, hasta `maximo` entradas. A prueba de PDF mal
     /// hechos: un marcador que ya salió no se vuelve a recorrer (los ciclos acabarían en un bucle) y no se baja de 64 niveles.
     func indice(maximo: Int = 3000) -> Result<[EntradaIndice], FalloMotor> {
@@ -1172,6 +1191,10 @@ final class DocumentoPDFium {
         if let abierta = abiertas[pagina] { return trabajo(abierta) }
         guard let p = FPDF_LoadPage(d, Int32(pagina - 1)) else { return .failure(.pagina(pagina)) }
         leidas.insert(pagina)
+        if !homogeneizadas.contains(pagina) {      // 0.48 (F4): antes de dibujarla o leer sus marcas
+            homogeneizadas.insert(pagina)
+            marcasHomogeneizadas += AnotacionesPDFium.homogeneizar(p)
+        }
         if quiereAbiertas.contains(pagina) {
             abiertas[pagina] = p
             return trabajo(p)
@@ -1190,7 +1213,7 @@ final class DocumentoPDFium {
     }
 
     /// Caja efectiva (FPDF_GetPageBoundingBox) y giro (/Rotate normalizado) de una página cargada.
-    private static func geometriaDe(_ p: FPDF_PAGE) -> GeometriaPagina {
+    fileprivate static func geometriaDe(_ p: FPDF_PAGE) -> GeometriaPagina {     // 0.48: también MotorPDFium.leerMarcas
         var r = FS_RECTF()
         var caja = CGRect.zero
         if FPDF_GetPageBoundingBox(p, &r) != 0 {
@@ -1299,3 +1322,228 @@ final class DocumentoPDFium {
     }
     #endif
 }
+
+/// 0.48 (F4): lo leído de unas páginas de un PDF por MotorPDFium.leerMarcas: sus marcas (sin juntar: cada página, las suyas) y
+/// la geometría de las páginas que tienen alguna
+struct TandaMarcas {
+    var marcas: [MarcaPDF] = []
+    var geometrias: [Int: GeometriaPagina] = [:]
+    /// Las páginas del documento
+    var paginas = 0
+}
+
+extension MotorPDFium {
+    /// 0.48 (F4): las marcas de las páginas `desde...hasta` (desde 1) de un PDF, con el color de su programa, en un
+    /// FPDF_DOCUMENT que se abre y se cierra aquí mismo. Así se lee la lista de un documento entero sin tocar el suyo (sus
+    /// páginas, su reciclado R2, su dibujo de la Mesa) y sin guardar punteros (I10): FPDF_LoadPage analiza el contenido de
+    /// cada página y PDFium lo guarda hasta cerrar el documento (con De Grauwe, 257 páginas, +207 MB en la nube si se leen
+    /// todas en uno; VISOR.md §7b), así que MesaLectura la pide por tandas. Solo en la cola del motor (I1).
+    func leerMarcas(url: URL, desde: Int, hasta: Int) -> Result<TandaMarcas, FalloMotor> {
+        dispatchPrecondition(condition: .onQueue(cola))
+        #if canImport(CPDFium)
+        iniciar()
+        guard let d = FPDF_LoadDocument(url.path, nil) else { return .failure(.abrir(codigo: Int(FPDF_GetLastError()))) }
+        defer { FPDF_CloseDocument(d) }
+        var r = TandaMarcas()
+        r.paginas = max(0, Int(FPDF_GetPageCount(d)))
+        let a = max(1, desde), b = min(hasta, r.paginas)
+        guard a <= b else { return .success(r) }
+        for n in a...b {
+            guard let p = FPDF_LoadPage(d, Int32(n - 1)) else { continue }
+            let suyas = AnotacionesPDFium.leer(p, pagina: n)
+            if !suyas.isEmpty {
+                r.marcas += suyas
+                r.geometrias[n] = DocumentoPDFium.geometriaDe(p)
+            }
+            FPDF_ClosePage(p)
+        }
+        return .success(r)
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+}
+
+#if canImport(CPDFium)
+/// 0.48 (F4): las anotaciones de una página cargada, con PDFium (solo aquí: I1): leerlas como marcas (Marcas.swift) y
+/// ponerles el dibujo de la Mesa (VISOR.md §7b). Solo en la cola del motor.
+enum AnotacionesPDFium {
+    /// La clase (/Subtype) de las que lee la Mesa (Marcas.tipos); nil, las demás
+    static func clase(_ t: FPDF_ANNOTATION_SUBTYPE) -> String? {
+        switch t {
+        case FPDF_ANNOT_HIGHLIGHT: return "Highlight"
+        case FPDF_ANNOT_UNDERLINE: return "Underline"
+        case FPDF_ANNOT_STRIKEOUT: return "StrikeOut"
+        case FPDF_ANNOT_FREETEXT: return "FreeText"
+        case FPDF_ANNOT_TEXT: return "Text"
+        case FPDF_ANNOT_SQUIGGLY: return "Squiggly"
+        case FPDF_ANNOT_INK: return "Ink"
+        case FPDF_ANNOT_SQUARE: return "Square"
+        case FPDF_ANNOT_CIRCLE: return "Circle"
+        case FPDF_ANNOT_LINE: return "Line"
+        case FPDF_ANNOT_POLYGON: return "Polygon"
+        case FPDF_ANNOT_POLYLINE: return "PolyLine"
+        case FPDF_ANNOT_STAMP: return "Stamp"
+        case FPDF_ANNOT_CARET: return "Caret"
+        default: return nil
+        }
+    }
+
+    /// Un texto de su diccionario (/NM, /Contents, /T, /DA…); "" si no está (PDFium lo da en UTF-16LE, terminado en 0)
+    static func texto(_ a: FPDF_ANNOTATION, _ clave: String) -> String {
+        let n = FPDFAnnot_GetStringValue(a, clave, nil, 0)
+        guard n > 2 else { return "" }
+        var unidades = [UInt16](repeating: 0, count: Int(n) / 2 + 1)
+        _ = FPDFAnnot_GetStringValue(a, clave, &unidades, UInt(unidades.count * 2))
+        return String(decoding: unidades.prefix(while: { $0 != 0 }), as: UTF16.self)
+    }
+
+    /// Su /Rect, normalizado
+    static func caja(_ a: FPDF_ANNOTATION) -> CGRect? {
+        var r = FS_RECTF()
+        guard FPDFAnnot_GetRect(a, &r) != 0 else { return nil }
+        return GeometriaPagina.entre(CGPoint(x: CGFloat(r.left), y: CGFloat(r.bottom)), CGPoint(x: CGFloat(r.right), y: CGFloat(r.top)))
+    }
+
+    /// Sus renglones: el recuadro de cada cuadrilátero (/QuadPoints), en el espacio del PDF
+    static func renglones(_ a: FPDF_ANNOTATION) -> [CGRect] {
+        let n = FPDFAnnot_CountAttachmentPoints(a)
+        var res: [CGRect] = []
+        var k = 0
+        while k < n && k < 2000 {
+            var q = FS_QUADPOINTSF()
+            if FPDFAnnot_GetAttachmentPoints(a, k, &q) != 0 {
+                let xs = [q.x1, q.x2, q.x3, q.x4].map { CGFloat($0) }
+                let ys = [q.y1, q.y2, q.y3, q.y4].map { CGFloat($0) }
+                if let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max(), x1 > x0, y1 > y0 {
+                    res.append(CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))
+                }
+            }
+            k += 1
+        }
+        return res
+    }
+
+    private static func hex(_ r: UInt32, _ g: UInt32, _ b: UInt32) -> String {
+        String(format: "#%02X%02X%02X", min(r, 255), min(g, 255), min(b, 255))
+    }
+
+    /// Su color (#RRGGBB): su /C o, si trae dibujo propio (entonces PDFium no da el /C), el del primer relleno o trazo de su
+    /// dibujo, bajando por sus formularios (en el corpus, 314 de 314 marcas: VISOR.md §7b); "" si no se sabe
+    static func color(_ a: FPDF_ANNOTATION) -> String {
+        var r: UInt32 = 0, g: UInt32 = 0, b: UInt32 = 0, al: UInt32 = 0
+        if FPDFAnnot_GetColor(a, FPDFANNOT_COLORTYPE_Color, &r, &g, &b, &al) != 0 { return hex(r, g, b) }
+        var objetos: [FPDF_PAGEOBJECT] = []
+        let n = Int(FPDFAnnot_GetObjectCount(a))
+        var i = 0
+        while i < n && i < 64 {
+            if let o = FPDFAnnot_GetObject(a, Int32(i)) { objetos.append(o) }
+            i += 1
+        }
+        return delDibujo(objetos, nivel: 0) ?? ""
+    }
+
+    private static func delDibujo(_ objetos: [FPDF_PAGEOBJECT], nivel: Int) -> String? {
+        for o in objetos {
+            let t = FPDFPageObj_GetType(o)
+            if t == FPDF_PAGEOBJ_PATH {
+                var modo: Int32 = 0
+                var trazo: FPDF_BOOL = 0
+                guard FPDFPath_GetDrawMode(o, &modo, &trazo) != 0 else { continue }
+                var r: UInt32 = 0, g: UInt32 = 0, b: UInt32 = 0, al: UInt32 = 0
+                if modo != 0 && FPDFPageObj_GetFillColor(o, &r, &g, &b, &al) != 0 { return hex(r, g, b) }
+                if trazo != 0 && FPDFPageObj_GetStrokeColor(o, &r, &g, &b, &al) != 0 { return hex(r, g, b) }
+            } else if t == FPDF_PAGEOBJ_FORM && nivel < 4 {
+                let n = Int(FPDFFormObj_CountObjects(o))
+                var hijos: [FPDF_PAGEOBJECT] = []
+                var i = 0
+                while i < n && i < 64 {
+                    if let h = FPDFFormObj_GetObject(o, UInt(i)) { hijos.append(h) }
+                    i += 1
+                }
+                if let c = delDibujo(hijos, nivel: nivel + 1) { return c }
+            }
+        }
+        return nil
+    }
+
+    /// El texto que hay debajo de unos renglones (espacio del PDF), juntos con un espacio
+    static func textoDebajo(_ tp: FPDF_TEXTPAGE, _ cajas: [CGRect]) -> String {
+        var partes: [String] = []
+        for c in cajas.prefix(400) {
+            let izq = Double(c.minX), arriba = Double(c.maxY), der = Double(c.maxX), abajo = Double(c.minY)
+            let n = FPDFText_GetBoundedText(tp, izq, arriba, der, abajo, nil, 0)
+            guard n > 0 else { continue }
+            var u = [UInt16](repeating: 0, count: Int(n) + 1)
+            let m = FPDFText_GetBoundedText(tp, izq, arriba, der, abajo, &u, Int32(u.count))
+            let t = String(decoding: u.prefix(Int(max(0, m))).prefix(while: { $0 != 0 }), as: UTF16.self)
+            let limpio = t.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !limpio.isEmpty { partes.append(limpio) }
+        }
+        return partes.joined(separator: " ")
+    }
+
+    /// Las marcas de una página cargada (número desde 1), como MesaMac.marcasLeidas: id (/NM o el de respaldo), clase, tipo,
+    /// renglones, color, comentario, texto de debajo, autor y, en un cuadro de texto, su letra
+    static func leer(_ p: FPDF_PAGE, pagina: Int) -> [MarcaPDF] {
+        let n = Int(FPDFPage_GetAnnotCount(p))
+        guard n > 0 else { return [] }
+        var res: [MarcaPDF] = []
+        var conTexto: [(Int, [CGRect])] = []
+        var i = 0
+        while i < n && i < 5000 {
+            defer { i += 1 }
+            guard let a = FPDFPage_GetAnnot(p, Int32(i)) else { continue }
+            defer { FPDFPage_CloseAnnot(a) }
+            guard let suClase = clase(FPDFAnnot_GetSubtype(a)), let tipo = Marcas.tipos[suClase], let rect = caja(a) else { continue }
+            let nm = texto(a, "NM").trimmingCharacters(in: .whitespacesAndNewlines)
+            let id = nm.isEmpty ? Marcas.idDeRespaldo(pagina: pagina, clase: suClase, rect) : nm
+            var cajas = [rect]
+            if Marcas.deLineas.contains(tipo) {
+                let rs = renglones(a)
+                if !rs.isEmpty { cajas = rs }
+            }
+            var m = MarcaPDF(id: id, clase: suClase, tipo: tipo, lineas: cajas.map { LineaMarca(pagina: pagina, caja: $0) },
+                             color: color(a), comentario: texto(a, "Contents"), texto: "", autor: texto(a, "T"), tamano: nil)
+            m.oculta = (FPDFAnnot_GetFlags(a) & 2) != 0        // FPDF_ANNOT_FLAG_HIDDEN
+            if tipo == "texto" {
+                m.texto = m.comentario
+                m.comentario = ""
+                let l = Marcas.letra(deDA: texto(a, "DA"))
+                m.tamano = l.tamano ?? 12
+                m.color = l.color ?? ""
+            }
+            if Marcas.deLineas.contains(tipo) { conTexto.append((res.count, cajas)) }
+            res.append(m)
+        }
+        if !conTexto.isEmpty, let tp = FPDFText_LoadPage(p) {
+            for (k, cajas) in conTexto { res[k].texto = textoDebajo(tp, cajas) }
+            FPDFText_ClosePage(tp)
+        }
+        return res
+    }
+
+    /// 0.48: a los resaltados, subrayados y tachados de una página recién cargada, en la memoria, el dibujo de la Mesa: fuera
+    /// el de su programa (su /AP) y, con el color y la opacidad de ColorMarca.paraDibujar, PDFium les hace uno al dibujarlos
+    /// (VISOR.md §7b). El fichero no cambia. Las demás anotaciones se quedan como están. Devuelve cuántas cambió.
+    static func homogeneizar(_ p: FPDF_PAGE) -> Int {
+        let n = Int(FPDFPage_GetAnnotCount(p))
+        var hechas = 0
+        var i = 0
+        while i < n && i < 5000 {
+            defer { i += 1 }
+            guard let a = FPDFPage_GetAnnot(p, Int32(i)) else { continue }
+            defer { FPDFPage_CloseAnnot(a) }
+            guard let c = clase(FPDFAnnot_GetSubtype(a)),
+                  let dibujo = ColorMarca.paraDibujar(clase: c, color: color(a), comentario: texto(a, "Contents")),
+                  let rgb = ColorMarca.rgb(dibujo.hex) else { continue }
+            guard FPDFAnnot_SetAP(a, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nil) != 0 else { continue }
+            let alfa = UInt32(max(0, min(255, (dibujo.opacidad * 255).rounded())))
+            if FPDFAnnot_SetColor(a, FPDFANNOT_COLORTYPE_Color, UInt32(rgb.0), UInt32(rgb.1), UInt32(rgb.2), alfa) != 0 {
+                hechas += 1
+            }
+        }
+        return hechas
+    }
+}
+#endif

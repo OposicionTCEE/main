@@ -164,6 +164,8 @@ final class LienzoCapas: LienzoLectura {
     private var vistasTrozos: [ClaveVistaTrozo: VistaPagina] = [:]     // 0.38
     private var vistasHallazgos: [ClaveHallazgo: VistaHallazgo] = [:]  // 0.38
     private var vistasSeleccion: [ClaveSeleccion: VistaSeleccion] = [:]    // 0.40
+    private var vistasContorno: [ClaveSeleccion: VistaContorno] = [:]      // 0.48: el de la marca elegida (una por página)
+    private var vistasSenal: [ClaveSeleccion: VistaSenal] = [:]            // 0.48: las señales de comentario
     private var reserva: [VistaPagina] = []
     private var reservaHallazgos: [VistaHallazgo] = []
     private var reservaSeleccion: [VistaSeleccion] = []
@@ -243,7 +245,10 @@ final class LienzoCapas: LienzoLectura {
         let paginas = disposicion.paginas(en: LienzoCapas.zona(visible: visible))
         let quedan = Set(paginas)
         for (p, v) in vistas where !quedan.contains(p) { soltar(p, v) }
-        defer { ponerSeleccion(en: paginas) }      // 0.40: lo seleccionado, encima de todo
+        defer {
+            ponerSeleccion(en: paginas)             // 0.40: lo seleccionado, encima de todo
+            ponerAdornos(en: paginas)               // 0.48: y, encima, los adornos de las marcas
+        }
         var trozosQueridos = Set<ClaveVistaTrozo>()        // 0.38
         var hallazgosQueridos = Set<ClaveHallazgo>()
         let pantalla = window?.backingScaleFactor ?? 2
@@ -357,6 +362,62 @@ final class LienzoCapas: LienzoLectura {
         for (k, v) in vistasSeleccion where !queridas.contains(k) { soltarSeleccion(k, v) }
     }
 
+    /// 0.48: los adornos de las marcas cambiaron (nil: en todas las páginas): solo sus vistas, sin tocar las de página
+    override func adornosCambiados(_ paginas: Set<Int>?) {
+        let visible = visibleRect
+        guard visible.width > 0, visible.height > 0, !disposicion.marcos.isEmpty else { return }
+        ponerAdornos(en: disposicion.paginas(en: LienzoCapas.zona(visible: visible)))
+    }
+
+    /// 0.48: una vista por adorno de las marcas de las páginas de la zona (`adornosDe`), encima de todo: el contorno de la
+    /// marca elegida (VistaContorno) y las señales de comentario (VistaSenal); fuera las demás. Son pocas: sin reserva
+    private func ponerAdornos(en paginas: [Int]) {
+        var contornos = Set<ClaveSeleccion>()
+        var senales = Set<ClaveSeleccion>()
+        for p in paginas {
+            let adornos = adornosDe(p)
+            if adornos.isEmpty { continue }
+            let m = disposicion.marco(p)
+            for (i, a) in adornos.enumerated() {
+                let k = ClaveSeleccion(pagina: p, indice: i)
+                let u = LienzoCapas.sitioHallazgo(m, a.caja)
+                switch a.clase {
+                case .contorno:
+                    contornos.insert(k)
+                    let v: VistaContorno
+                    if let ya = vistasContorno[k] {
+                        v = ya
+                    } else {
+                        v = VistaContorno(frame: .zero)
+                        addSubview(v)
+                        vistasContorno[k] = v
+                    }
+                    if v.frame != u { v.frame = u }
+                case .senal(let hex):
+                    senales.insert(k)
+                    let v: VistaSenal
+                    if let ya = vistasSenal[k] {
+                        v = ya
+                    } else {
+                        v = VistaSenal(frame: .zero)
+                        addSubview(v)
+                        vistasSenal[k] = v
+                    }
+                    if v.frame != u { v.frame = u }
+                    v.hex = hex
+                }
+            }
+        }
+        for (k, v) in vistasContorno where !contornos.contains(k) {
+            v.removeFromSuperview()
+            vistasContorno[k] = nil
+        }
+        for (k, v) in vistasSenal where !senales.contains(k) {
+            v.removeFromSuperview()
+            vistasSenal[k] = nil
+        }
+    }
+
     private func soltarSeleccion(_ k: ClaveSeleccion, _ v: VistaSeleccion) {
         v.removeFromSuperview()
         vistasSeleccion[k] = nil
@@ -404,6 +465,10 @@ final class LienzoCapas: LienzoLectura {
         for (k, t) in vistasTrozos { soltarTrozo(k, t) }       // 0.38
         for (k, h) in vistasHallazgos { soltarHallazgo(k, h) }
         for (k, v) in vistasSeleccion { soltarSeleccion(k, v) }      // 0.40
+        for v in vistasContorno.values { v.removeFromSuperview() }  // 0.48
+        for v in vistasSenal.values { v.removeFromSuperview() }
+        vistasContorno = [:]
+        vistasSenal = [:]
         enBlanco.removeAll()
     }
 

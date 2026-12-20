@@ -1,0 +1,406 @@
+// Visor propio · Marcas (F4, desde la 0.48; main/VISOR.md §7b). Sin PDFium: lo que el visor sabe de las marcas que ya trae
+// un PDF (las anotaciones de Acrobat, de Vista Previa o de la Mesa) y cómo se dibujan.
+//
+// - MarcaPDF: una marca leída del PDF, como la cuenta MesaMac.marcasLeidas a la página (el mismo id: su /NM o, sin él,
+//   «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>», el que busca scripts/mesa_guardar.py), en el espacio del PDF (I3). Las lee el
+//   motor (Motor.swift, `DocumentoPDFium.marcas` y `LectorMarcas`); `Marcas` las junta, las busca bajo un punto y las pasa
+//   al puente.
+// - ColorMarca: la regla de los colores de la página (mesa.js, `nombreColor` y `hexDe`), copiada tal cual: el usuario pidió
+//   el 20/12/2026 que una marca se vea igual venga de donde venga («mostrarlo de la forma en la que se haría si este se
+//   hiciese en nuestro visor»), así que el motor quita a los resaltados, subrayados y tachados el dibujo de su programa y
+//   PDFium los dibuja con el color de la Mesa que les da esta regla (solo en la memoria: el fichero no cambia). Las dos
+//   copias de la regla se prueban con los mismos casos (PruebasMarcas.swift y app/pruebas/ver_mesa.js).
+// - AdornoMarca, VistaContorno y VistaSenal: lo que el visor dibuja encima de la página (el contorno de la marca elegida y la
+//   señal de las que tienen comentario); la marca la dibuja PDFium.
+// - ControlesMesa y CapaControles: la paleta y el menú de la Mesa son de la app (TCEE.swift: PaletaMesa, MenuMesa); por I2
+//   entran por este protocolo, y el visor los pone en su capa, encima de la página.
+
+import AppKit
+
+/// 0.48: un renglón de una marca (o el recuadro de una nota, un cuadro de texto o una marca de otro tipo), con su página
+/// (desde 1), en el espacio del PDF
+struct LineaMarca: Equatable {
+    let pagina: Int
+    let caja: CGRect
+}
+
+/// 0.48: una marca del PDF: una anotación o, si varias de varias páginas llevan el mismo /NM, todas juntas
+struct MarcaPDF: Equatable {
+    var id: String
+    /// El /Subtype: Highlight, Underline, StrikeOut, FreeText, Text, Squiggly, Ink…
+    var clase: String
+    /// resaltado, subrayado, tachado, texto (un cuadro de texto), nota u otra, como MesaMac.marcasLeidas
+    var tipo: String
+    var lineas: [LineaMarca]
+    /// #RRGGBB: el de su programa (en un cuadro de texto, el de la letra); "" si no se sabe
+    var color: String
+    var comentario: String
+    /// El texto de debajo (las de renglones) o el suyo (un cuadro de texto)
+    var texto: String
+    var autor: String
+    /// La letra de un cuadro de texto
+    var tamano: Double?
+    /// Escondida en el PDF (/F con el bit Hidden): se lista, pero no se pulsa
+    var oculta: Bool = false
+
+    var paginas: [Int] { Array(Set(lineas.map { $0.pagina })).sorted() }
+}
+
+enum Marcas {
+    /// Las clases que lee la Mesa y su tipo (MesaMac.marcasLeidas); las demás (enlaces, campos, ventanitas…), fuera
+    static let tipos: [String: String] = [
+        "Highlight": "resaltado", "Underline": "subrayado", "StrikeOut": "tachado", "FreeText": "texto", "Text": "nota",
+        "Squiggly": "otra", "Ink": "otra", "Square": "otra", "Circle": "otra", "Line": "otra",
+        "Polygon": "otra", "PolyLine": "otra", "Stamp": "otra", "Caret": "otra",
+    ]
+    static let deLineas: Set<String> = ["resaltado", "subrayado", "tachado"]
+    /// Como MesaMac.marcasLeidas: como mucho tantas marcas por documento
+    static let maximo = 3000
+
+    /// El id de una anotación sin /NM: su página, su clase y su /Rect con un decimal (MesaMac.idDeRespaldo y `uno` de
+    /// mesa_guardar.py, que además la encuentra con un punto de margen)
+    static func idDeRespaldo(pagina: Int, clase: String, _ r: CGRect) -> String {
+        let b = r.standardized
+        return "p\(pagina)-\(clase)-" + [b.minX, b.minY, b.maxX, b.maxY].map { String(format: "%.1f", Double($0) + 0.0) }
+            .joined(separator: ",")
+    }
+
+    /// Junta las de varias páginas con el mismo id (en el orden en que salen), con sus renglones y su texto, como
+    /// MesaMac.marcasLeidas; como mucho `maximo`
+    static func juntar(_ sueltas: [MarcaPDF], maximo: Int = Marcas.maximo) -> [MarcaPDF] {
+        var lista: [MarcaPDF] = []
+        var sitio: [String: Int] = [:]
+        for m in sueltas {
+            if let k = sitio[m.id] {
+                lista[k].lineas += m.lineas
+                if !m.texto.isEmpty { lista[k].texto += (lista[k].texto.isEmpty ? "" : " ") + m.texto }
+                continue
+            }
+            guard lista.count < maximo else { continue }
+            sitio[m.id] = lista.count
+            lista.append(m)
+        }
+        return lista
+    }
+
+    /// La marca de una página bajo un punto (espacio del PDF): la de más arriba (la última), con `holgura` puntos de margen;
+    /// las de renglones, por sus renglones (no por el recuadro entero, que en un párrafo coge el principio y el final de
+    /// renglones sin marcar). Las escondidas no cuentan.
+    static func enPunto(_ marcas: [MarcaPDF], indices: [Int], pagina: Int, _ p: CGPoint, holgura: CGFloat = 2) -> MarcaPDF? {
+        for k in indices.reversed() where k >= 0 && k < marcas.count {
+            let m = marcas[k]
+            guard !m.oculta else { continue }
+            for l in m.lineas where l.pagina == pagina && l.caja.standardized.insetBy(dx: -holgura, dy: -holgura).contains(p) {
+                return m
+            }
+        }
+        return nil
+    }
+
+    /// Las marcas de cada página: sus números en la lista (para buscar bajo un punto sin recorrerlas todas)
+    static func porPagina(_ marcas: [MarcaPDF]) -> [Int: [Int]] {
+        var r: [Int: [Int]] = [:]
+        for (k, m) in marcas.enumerated() {
+            for p in m.paginas { r[p, default: []].append(k) }
+        }
+        return r
+    }
+
+    /// Lo de una página (sus renglones) unido: el ancla del menú de una marca, como `anclaDe` de mesa.js
+    static func ancla(_ m: MarcaPDF) -> LineaMarca? {
+        guard let p = m.lineas.first?.pagina else { return nil }
+        let cajas = m.lineas.filter { $0.pagina == p }.map { $0.caja.standardized }
+        guard let primera = cajas.first else { return nil }
+        return LineaMarca(pagina: p, caja: cajas.dropFirst().reduce(primera) { $0.union($1) })
+    }
+
+    /// Un recuadro de una página para la página web: {pagina, x, y, ancho, alto}, con dos decimales (MesaMac.caja)
+    static func caja(_ r: CGRect, pagina: Int) -> [String: Any] {
+        func d(_ v: CGFloat) -> Double {
+            let x = Double(v)
+            return x.isFinite ? (x * 100).rounded() / 100 : 0
+        }
+        let b = r.standardized
+        return ["pagina": pagina, "x": d(b.minX), "y": d(b.minY), "ancho": d(b.width), "alto": d(b.height)]
+    }
+
+    /// {pagina, x, y, ancho, alto} de la página web → página (desde 1) y recuadro del PDF (MesaMac.zona); nil si falta algo
+    static func zona(_ d: [String: Any]) -> LineaMarca? {
+        func num(_ k: String) -> CGFloat? {
+            guard let v = (d[k] as? NSNumber)?.doubleValue, v.isFinite else { return nil }
+            return CGFloat(v)
+        }
+        guard let k = (d["pagina"] as? NSNumber)?.intValue, k >= 1, let x = num("x"), let y = num("y"),
+              let w = num("ancho"), let h = num("alto"), w >= 0, h >= 0 else { return nil }
+        return LineaMarca(pagina: k, caja: CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    /// Una marca como la cuenta MesaMac.marcasLeidas a la página (deLaEnvoltura de mesa.js)
+    static func diccionario(_ m: MarcaPDF) -> [String: Any] {
+        var e: [String: Any] = ["id": m.id, "tipo": m.tipo, "clase": m.clase, "color": m.color,
+                                "lineas": m.lineas.map { caja($0.caja, pagina: $0.pagina) },
+                                "texto": String(m.texto.prefix(4000)), "comentario": m.comentario, "autor": m.autor]
+        if m.tipo == "texto" { e["tamano"] = m.tamano ?? 12 }
+        return e
+    }
+
+    /// El tamaño de la letra y su color en el /DA de un cuadro de texto («/Helv 12 Tf 0.11 0.11 0.12 rg»); nil lo que no esté
+    static func letra(deDA da: String) -> (tamano: Double?, color: String?) {
+        let partes = da.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\r" || $0 == "\t" }).map(String.init)
+        var tamano: Double? = nil
+        var color: String? = nil
+        for (i, x) in partes.enumerated() {
+            if x == "Tf", i >= 1, let v = Double(partes[i - 1]), v > 0, v < 1000 { tamano = v }
+            if x == "rg", i >= 3, let r = Double(partes[i - 3]), let g = Double(partes[i - 2]), let b = Double(partes[i - 1]) {
+                color = ColorMarca.hex(r, g, b)
+            }
+            if x == "g", i >= 1, let v = Double(partes[i - 1]) { color = ColorMarca.hex(v, v, v) }
+        }
+        return (tamano, color)
+    }
+}
+
+/// 0.48: la regla de los colores de las marcas de la página (mesa.js: COLORES, RAYAS, PINCEL, nombreColor, hexDe y el
+/// mensaje para un agente de deLaEnvoltura), copiada tal cual. Desde la 0.48, con el rojo entre los del pincel (el usuario,
+/// 20/12/2026: «La mesa también debe tener color rojo») y con el tono, además de la distancia, para que los colores de otros
+/// programas pasen a los de la Mesa (el amarillo de Acrobat y de Vista Previa, #FFC100, al de la Mesa).
+enum ColorMarca {
+    /// En el orden de mesa.js (cuenta para los empates de `nombre`)
+    static let colores: [(String, String)] = [("amarillo", "#F2C94C"), ("verde", "#6FCF97"), ("azul", "#56CCF2"),
+                                              ("magenta", "#D6336C"), ("rojo", "#E03131")]
+    /// Las rayas de subrayar y tachar: el mismo color, más oscuro
+    static let rayas: [(String, String)] = [("amarillo", "#D4A106"), ("verde", "#2B8A3E"), ("azul", "#1971C2"),
+                                            ("magenta", "#C2255C"), ("rojo", "#E03131")]
+    static let pincel = ["amarillo", "verde", "azul", "rojo"]
+    static let tinta = "#1C1C1F"
+    /// La de los resaltados de la Mesa (mesa_guardar.py, OPACIDAD; TCEE.swift, ColoresMesa.alfaSubrayado)
+    static let opacidadResaltado = 0.45
+    /// La distancia (en RGB) con la que un color ya es uno de la Mesa, y el tono (en grados), desde la 0.48
+    static let distancia = 48.0
+    static let tono = 25.0
+
+    static func de(_ tabla: [(String, String)], _ nombre: String) -> String? { tabla.first { $0.0 == nombre }?.1 }
+
+    /// #RRGGBB de un color con sus partes de 0 a 1
+    static func hex(_ r: Double, _ g: Double, _ b: Double) -> String {
+        func c(_ x: Double) -> Int { x.isFinite ? max(0, min(255, Int((x * 255).rounded()))) : 0 }
+        return String(format: "#%02X%02X%02X", c(r), c(g), c(b))
+    }
+
+    static func esHex(_ s: String) -> Bool {
+        let t = s.uppercased()
+        guard t.count == 7, t.hasPrefix("#") else { return false }
+        return t.dropFirst().allSatisfy { "0123456789ABCDEF".contains($0) }
+    }
+
+    /// Sus partes, de 0 a 255; nil si no es #RRGGBB
+    static func rgb(_ s: String) -> (Double, Double, Double)? {
+        guard esHex(s), let v = UInt32(s.dropFirst(), radix: 16) else { return nil }
+        return (Double((v >> 16) & 0xFF), Double((v >> 8) & 0xFF), Double(v & 0xFF))
+    }
+
+    /// El tono (0–360) de un color lo bastante vivo (saturación y brillo de al menos 0,3); nil si es gris, oscuro o no es
+    /// #RRGGBB. tonoDe de mesa.js
+    static func tonoDe(_ s: String) -> Double? {
+        guard let c = rgb(s) else { return nil }
+        let r = c.0 / 255, g = c.1 / 255, b = c.2 / 255
+        let mx = max(r, g, b), mn = min(r, g, b), d = mx - mn
+        guard mx >= 0.3, d / mx >= 0.3 else { return nil }
+        var h: Double
+        if mx == r {
+            h = ((g - b) / d).truncatingRemainder(dividingBy: 6)
+        } else if mx == g {
+            h = (b - r) / d + 2
+        } else {
+            h = (r - g) / d + 4
+        }
+        h *= 60
+        if h < 0 { h += 360 }
+        return h
+    }
+
+    /// El nombre de un color de la Mesa si el de la anotación se le parece; si no, el suyo (#RRGGBB). nombreColor de mesa.js:
+    /// primero el más cercano de los de la Mesa (de resaltar y de rayas) si está a menos de `distancia`; si no (0.48), el del
+    /// pincel de tono más cercano, si no se aparta más de `tono` grados
+    static func nombre(_ hexOriginal: String, tipo: String) -> String {
+        let h = hexOriginal.uppercased()
+        guard let a = rgb(h) else { return tipo == "tachado" ? "rojo" : "amarillo" }
+        var mejor: String? = nil
+        var dist = Double.infinity
+        for tabla in [colores, rayas] {
+            for (n, c) in tabla {
+                guard let b = rgb(c) else { continue }
+                let dd = ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1) + (a.2 - b.2) * (a.2 - b.2)).squareRoot()
+                if dd < dist {
+                    dist = dd
+                    mejor = n
+                }
+            }
+        }
+        if dist < distancia, let m = mejor { return m }
+        if let t = tonoDe(h) {
+            var cerca: String? = nil
+            var dt = Double.infinity
+            for n in pincel {
+                guard let c = de(colores, n), let u = tonoDe(c) else { continue }
+                let x = min(abs(t - u), 360 - abs(t - u))
+                if x < dt {
+                    dt = x
+                    cerca = n
+                }
+            }
+            if dt <= tono, let c = cerca { return c }
+        }
+        return h
+    }
+
+    /// El color con que se dibuja una marca de la página (hexDe de mesa.js), con su tipo y su color (nombre o #RRGGBB)
+    static func hexDe(tipo: String, color: String) -> String {
+        if tipo == "texto" { return esHex(color) ? color.uppercased() : tinta }
+        if tipo == "mensaje" { return de(colores, "magenta")! }
+        if tipo == "tachado" { return de(rayas, "rojo")! }
+        let tabla = tipo == "subrayado" ? rayas : colores
+        if let c = de(tabla, color) { return c }
+        return esHex(color) ? color.uppercased() : de(tabla, "amarillo")!
+    }
+
+    /// Un mensaje para un agente: un resaltado (o un subrayado) cuyo comentario lo dice (MENSAJE y ENCARGO de mesa.js)
+    static func esMensaje(_ comentario: String) -> Bool {
+        let opciones: NSRegularExpression.Options = [.caseInsensitive, .dotMatchesLineSeparators]
+        for patron in [#"^Mensaje para (?:un|el) agente(?:\s*\[([^\]]*)\])?:\s*(.*)$"#,
+                       #"^Encargo para el (?:tema )?([34]\.[AB]\.\d+):\s*(.*)$"#] {
+            guard let re = try? NSRegularExpression(pattern: patron, options: opciones) else { continue }
+            if re.firstMatch(in: comentario, options: [], range: NSRange(comentario.startIndex..., in: comentario)) != nil {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// 0.48: el color (#RRGGBB) y la opacidad con que el visor propio dibuja una anotación de la Mesa en vez del dibujo de su
+    /// programa: lo que le haría la página (deLaEnvoltura, nombre y hexDe). Solo los resaltados, subrayados y tachados; las
+    /// demás (cuadros de texto, notas, trazos, formas…) se quedan con el suyo: nil
+    static func paraDibujar(clase: String, color: String, comentario: String) -> (hex: String, opacidad: Double)? {
+        let tipo: String
+        switch clase {
+        case "Highlight": tipo = "resaltado"
+        case "Underline": tipo = "subrayado"
+        case "StrikeOut": tipo = "tachado"
+        default: return nil
+        }
+        let opacidad = tipo == "resaltado" ? opacidadResaltado : 1
+        if tipo != "tachado" && esMensaje(comentario) { return (de(colores, "magenta")!, opacidad) }
+        return (hexDe(tipo: tipo, color: nombre(color, tipo: tipo)), opacidad)
+    }
+}
+
+/// 0.48: lo que el visor pinta encima de una página por las marcas: el contorno de la elegida y la señal de un comentario
+/// (un punto de su color al final de la marca, como SenalComentario de TCEE.swift). Recuadros en la página vista (puntos
+/// desde su esquina de arriba a la izquierda), como lo seleccionado
+struct AdornoMarca: Equatable {
+    enum Clase: Equatable {
+        case contorno
+        case senal(String)      // #RRGGBB
+    }
+    let caja: CGRect
+    let clase: Clase
+}
+
+/// 0.48: el contorno de la marca elegida, encima de todo: un filo del color de acento del Mac (1,5 puntos), sin relleno,
+/// como RecuadroMesa en el visor de Apple. Lo dibuja el servidor de ventanas (sin imagen)
+final class VistaContorno: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        needsDisplay = true
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ punto: NSPoint) -> NSView? { nil }
+
+    override func updateLayer() {
+        guard let capa = layer else { return }
+        capa.backgroundColor = nil
+        capa.borderColor = NSColor.controlAccentColor.cgColor
+        capa.borderWidth = 1.5
+        capa.cornerRadius = 2
+    }
+}
+
+/// 0.48: la señal de comentario: un punto de 8 puntos de su color con un filo blanco (SenalComentario de TCEE.swift)
+final class VistaSenal: NSView {
+    /// Su color (#RRGGBB)
+    var hex = "#F2C94C" {
+        didSet { if hex != oldValue { needsDisplay = true } }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        needsDisplay = true
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ punto: NSPoint) -> NSView? { nil }
+
+    override func updateLayer() {
+        guard let capa = layer else { return }
+        capa.backgroundColor = VistaSenal.color(hex)
+        capa.borderColor = CGColor(gray: 1, alpha: 0.95)
+        capa.borderWidth = 1
+        capa.cornerRadius = bounds.width / 2
+    }
+
+    /// El color de un #RRGGBB (el amarillo de la Mesa si no lo es)
+    static func color(_ hex: String) -> CGColor {
+        guard let c = ColorMarca.rgb(hex) else { return CGColor(srgbRed: 0.95, green: 0.79, blue: 0.3, alpha: 1) }
+        return CGColor(srgbRed: CGFloat(c.0 / 255), green: CGFloat(c.1 / 255), blue: CGFloat(c.2 / 255), alpha: 1)
+    }
+}
+
+/// 0.48: la paleta y el menú de la Mesa (de la app, TCEE.swift: los mismos que con el visor de Apple). El visor los pone en
+/// su capa de controles (CapaControles, volteada como VistaMesa) y les dice dónde ir; lo que se pulsa en ellos lo cuenta la
+/// app a la página («herramienta» y «menu»), sin pasar por el visor
+protocol ControlesMesa: AnyObject {
+    var paleta: NSView { get }
+    var menu: NSView { get }
+    /// Si el menú está puesto (aunque se esté desvaneciendo, no)
+    var menuVisible: Bool { get }
+    /// La herramienta de la paleta, como la decide la página (mesaHerramienta)
+    func ponerHerramienta(_ herramienta: String, modo: String, color: String)
+    /// Los botones del menú, como los manda la página (mesaMenu)
+    func ponerMenu(_ botones: [[String: Any]], modo: String, color: String)
+    func aparecerMenu(animado: Bool)
+    func ocultarMenu()
+    /// Dónde puede ir la paleta al moverla (en la capa) y qué hacer al soltarla
+    var limitesPaleta: (() -> NSRect)? { get set }
+    var alMoverPaleta: (() -> Void)? { get set }
+    /// El ratón (en la capa) sobre la paleta o el menú: ilumina el botón de debajo (nil: fuera de todos)
+    func ratonEncima(_ punto: NSPoint?, en capa: NSView)
+    /// Si el punto (en la capa) está en el asa de la paleta (para la mano abierta)
+    func sobreAsa(_ punto: NSPoint, en capa: NSView) -> Bool
+}
+
+/// 0.48: la capa de los controles del visor (la paleta y el menú), encima de la vista de desplazamiento: volteada, como
+/// VistaMesa (la paleta se mueve en coordenadas volteadas), y sin quedarse con el ratón fuera de sus controles
+final class CapaControles: NSView {
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+
+    override func hitTest(_ punto: NSPoint) -> NSView? {
+        let v = super.hitTest(punto)
+        return v === self ? nil : v
+    }
+}

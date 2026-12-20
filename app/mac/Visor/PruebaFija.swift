@@ -423,6 +423,7 @@ final class PruebaFija: NSObject {
         lectura.alCerrarRacha = { [weak self] r in self?.sumarRacha(r) }
         lectura.alAcabarPreparacion = { [weak self] n in self?.preparado(n) }
         lectura.ponerLienzo(porCapas: resultado.lienzo == PruebaFija.lienzoPorCapas)      // 0.37
+        lectura.leerMarcasAlAbrir = false       // 0.48: la prueba mide el desplazamiento; las marcas, aparte (VISOR.md §7b)
         crearPanel()
         lectura.abrir(["ruta": PruebaFija.libro.path], raiz: URL(fileURLWithPath: "/")) { [weak self] r in
             guard let self = self else { return }

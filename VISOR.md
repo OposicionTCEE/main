@@ -32,6 +32,56 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   cambia (sigue mirando `prueba-fija-pendiente` al abrirse). `app/pruebas/instalador.sh`: 12 casos (nuevo: pedida).
   Razón [Probable]: de la 0.40 a la 0.47, F3 no ha tocado el dibujo salvo la 0.43.x, y las últimas pruebas dan 0 atascos y la
   misma memoria (0.47: válida, 0 atascos, 0 vueltas de más de un fotograma, en uso máx 401 MB, como la 0.46).
+- **F4, marcas: plan de versiones** (aprobado por el usuario el 20/12/2026 a las 16:50, «Sí, vamos con 0.48, adelante»,
+  con sus cambios; §7b, «Plan de F4»): 0.48, ver y elegir las marcas que ya hay; 0.49, resaltar, subrayar, tachar y los
+  mensajes; 0.50, guardar, primero en copias; 0.51, notas y cuadros de texto; 0.52, deshacer y rehacer (nuevo: «Me gustaría
+  que existiera»); 0.53, recortar, y la lista entera para la puerta 4. Cambios del usuario a la propuesta: todas las marcas
+  con el dibujo de la Mesa («el visor no debe mostrar diferente un subrayado según su origen»; «Homogeneizar el dibujo, si
+  se puede»), el rojo como cuarto color («La mesa también debe tener color rojo», 17:01), no se arregla el fallo del visor
+  de Apple con Miniaturas («Vamos a eliminar la opción del Visor Apple al final»), las copias solo para probar («luego se
+  guardará sobre el original, como todo el resto de visores») y el recuadro con ⌥, para más adelante si hace falta. Sí:
+  el doble clic sobre una marca abre su comentario; el botón derecho, como el clic; sin la chincheta de Acrobat.
+- **0.48, ver y elegir las marcas que ya hay** (20/12/2026; F4, primera versión; el agente que revisaba el código se paró
+  sin acabar, a petición del usuario, 17:47: «No hagas esto en cada ronda, no es necesario. Si el programa no compila, lo
+  sabemos directamente y podremos corregirlo»; desde entonces, sin agente revisor salvo que lo pida):
+  - `Visor/Marcas.swift` (nuevo; sin PDFium): `MarcaPDF` y `LineaMarca` (en el espacio del PDF, I3), `Marcas` (los tipos que
+    lee la Mesa, el id de respaldo de MesaMac y de mesa_guardar.py, juntar las de varias páginas por su /NM, la marca bajo un
+    punto por sus renglones, por páginas, el ancla del menú, la caja y la zona de la página web, la letra del /DA y el
+    diccionario de MesaMac.marcasLeidas), `ColorMarca` (la regla de colores de mesa.js copiada tal cual: `nombre`, `hexDe`,
+    `esMensaje`, y desde la 0.48 el tono, con el rojo en el pincel; `paraDibujar`: el color y la opacidad del dibujo de la
+    Mesa para Highlight, Underline y StrikeOut, nil para las demás clases), `AdornoMarca`, `VistaContorno`, `VistaSenal`, el
+    protocolo `ControlesMesa` (I2: la paleta y el menú son de TCEE.swift) y `CapaControles` (volteada, sin quedarse el ratón
+    fuera de sus controles).
+  - `Motor.swift`: `AnotacionesPDFium` (`leer`: las anotaciones de una página como marcas, con su color del /C o, si traen
+    dibujo propio, del primer relleno o trazo del dibujo; el texto de debajo con `FPDFText_GetBoundedText`; `homogeneizar`:
+    `FPDFAnnot_SetAP(…, nil)` y `FPDFAnnot_SetColor` con el color de `paraDibujar`), `DocumentoPDFium.marcas(pagina:)`, el
+    dibujo de la Mesa en cada página al cargarla por primera vez en `conPagina` (`homogeneizadas`, otra vez de cero al
+    reciclar, R2; `marcasHomogeneizadas` para las pruebas) y `MotorPDFium.leerMarcas(url:desde:hasta:)`: en otro
+    FPDF_DOCUMENT que se abre y se cierra en cada tanda (I10: sin guardar punteros; la memoria: +207 MB con De Grauwe leído
+    de una vez). El modulemap de CPDFium, con `fpdf_annot.h` (`scripts/instalar_app.sh`).
+  - `MesaLectura`: tras abrir, `empezarMarcas` (tandas de 16 páginas, la siguiente al volver al hilo principal y con el motor libre de lo
+    que se ve: sin imágenes en camino, sin desplazar ni pellizcar) y el aviso
+    «marcas»; la paleta y el menú en `capaControles` (los pone `controles`, que da TCEE.swift; su sitio, el de UserDefaults
+    del visor de Apple), `ponerMenu`, `colocarMenu` (sigue al desplazar y al hacer zoom), `ponerHerramienta`; el aviso
+    «seleccion» al acabar de seleccionar (`contarSeleccion`, con `textoDeSeleccion`, sacado de `copiar`: el mismo texto que
+    ⌘C y los renglones de todas sus páginas en el espacio del PDF) y «vacia» con un clic en nada o fuera de las páginas; un
+    clic sin arrastrar que no sigue un enlace elige la marca de debajo (`clicSinEnlace`; el enlace, primero), el doble clic
+    sobre una marca manda «marcaPulsada» con doble, el botón derecho y ⌃+clic (`secundario`) hacen lo mismo que el clic, y
+    sobre lo seleccionado vuelven a mandar su «seleccion» sin quitarlo; `mesaIr` con recuadro (lo pone a la vista y contesta
+    escala y pantalla); `mesaSeleccion` quita también el menú y la marca elegida; los adornos (`adornosMarcas`: la señal de
+    comentario y el contorno), en los dos lienzos (`adornosDe`, `adornosCambiados`; en el de capas, `VistaContorno` y
+    `VistaSenal`); el ratón sobre la paleta o el menú ilumina su botón (como MesaMac). La prueba fija no lee las marcas
+    (`leerMarcasAlAbrir`).
+  - `TCEE.swift`: `ControlesDeLaMesa` (PaletaMesa y MenuMesa para el visor propio; lo pulsado, a la página como con MesaMac),
+    el Puente lleva mesaMenu y mesaHerramienta al visor propio, y el rojo en `BotonesMesa.colores` y `FilaColores`.
+  - `mesa.js`: el aviso «marcas» (las une a las suyas sin repetir ids), `nombreColor` con el tono (desde la 0.48), el rojo en
+    `PINCEL` y la tecla 4; con el visor propio, el aviso de los escaneados y la lista vacía sin el recuadro con ⌥; el texto
+    de Ajustes › Mesa, al día.
+  - `LibrosEnDisco`: las pequeñas, en `pequenas-400-marcas` (las de antes, con el dibujo de cada programa, se borran).
+  - Pruebas: `PruebasMarcas.swift` (nuevo; 13 sin PDFium y 6 con él) y `CasosMarcas.swift` (nuevo; de
+    `scripts/visor/casos_marcas.py`: un PDF de dos páginas con un resaltado de Acrobat con su dibujo, un subrayado sin /NM,
+    un tachado en dos páginas con el mismo /NM, un mensaje, uno escondido, un cuadro de texto, una nota, un trazo, una
+    ventanita y un enlace); `ver_mesa.js`, el aviso «marcas», sus colores y la tecla 4. T = 1652 [Probable: contado a mano].
 - **0.47, enlaces, volver y vista previa** (18/12/2026; plan aprobado a las 18:08 con sus cambios: «enlaces externos (web),
   con command y clic se utilizan (como Word); enlaces internos, el mecanismo que propones»; la mano, «solo si se presiona
   command mientras se pasa por encima»; volver, «que fuese un comando/atajo modificable, como el resto»; la vista previa,
@@ -1159,6 +1209,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 9/12/2026 | Búsqueda propia sobre las letras (0.18) | La de PDFium (`FPDFText_FindStart`) no encuentra «linea» en «línea» ni «selección» partida a final de renglón (probado en la nube). La Mesa de hoy busca sin tildes (PDFKit, `.diacriticInsensitive`), así que la nueva tampoco las distingue |
 | 9/12/2026 | Si PDFium falla al instalar, la app se fabrica sin él | `Motor.swift` compila sin el módulo `CPDFium` (`#if canImport`). Sin PDFium la Mesa sigue como en la 0.15: mejor que dejar al usuario sin actualizar. El aviso del instalador, la primera línea de las pruebas y `TCEEPDFium` en Info.plist lo dicen |
 | 8/12/2026 | Descartados | pdf.js (usuario: «lo descartamos ya»). Visores GPL (SumatraPDF, Sioyek, Evince). MuPDF como motor (AGPL). Nutrient y Apryse (de pago) |
+| 20/12/2026 | F4: todas las marcas con el dibujo de la Mesa, venga de donde venga (solo en la memoria) | El usuario: «el visor no debe mostrar diferente un subrayado según su origen, tiene únicamente que respectar su existencia y mostrarlo de la forma en la que se haría si este se hiciese en nuestro visor»; «Homogeneizar el dibujo, si se puede». PDFium lo hace: sin el /AP de su programa y con el color de la Mesa, les hace uno (probado en la nube, §7b). Solo Highlight, Underline y StrikeOut (y las notas, en la 0.51); los trazos, formas y cuadros de texto de otros programas, con el suyo: la Mesa no tiene uno propio |
+| 20/12/2026 | El rojo, cuarto color del pincel (tecla 4) | El usuario (17:01): «La mesa también debe tener color rojo»; así ningún color del corpus se queda fuera (9 resaltados y 3 subrayados rojos) |
+| 20/12/2026 | Deshacer y rehacer en F4 (0.52) | No existen con el visor de Apple; el usuario: «Me gustaría que existiera» |
+| 20/12/2026 | Sin agente que revise el código en cada versión | El usuario (17:47): «No hagas esto en cada ronda, no es necesario. Si el programa no compila, lo sabemos directamente y podremos corregirlo. Así tampoco gastamos cuota de forma estúpida». Un fallo de compilación lo da el instalador en el Mac (no instala) |
+| 20/12/2026 | No se arregla el fallo del visor de Apple con Miniaturas (§7b, 15) | El usuario: «Vamos a eliminar la opción del Visor Apple al final, por lo que es sumar trabajo innecesariamente» |
 
 ## 3. Mapa de ficheros
 
@@ -1205,6 +1260,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Enlaces.swift` | Enlaces (0.47, §1 y §7, «Enlaces (0.47)»): `Enlaces` (`enPunto`, `seSigue(comando:)`, `rotulo`, `sitio`, `url`, `altura`, `izquierda`, `franjaPrevia`), `SitioLectura` y `HistorialSaltos`; sin AppKit ni PDFium | 0.47 |
 | `app/mac/Visor/EnlacesVista.swift` | Lo que se enseña de los enlaces (0.47): `RotuloEnlace`, `BotonVolver` y `VistaPrevia` (AppKit; las pone MesaLectura) | 0.47 |
 | `app/mac/Pruebas/PruebasEnlaces.swift` | Pruebas de `Enlaces.swift` (0.47), con enlaces y geometrías hechos a mano | 0.47 |
+| `app/mac/Visor/Marcas.swift` | Marcas (0.48, §7b): `MarcaPDF`, `LineaMarca`, `Marcas`, `ColorMarca` (la regla de colores de mesa.js), `AdornoMarca`, `VistaContorno`, `VistaSenal`, `ControlesMesa` (protocolo: la paleta y el menú de TCEE.swift) y `CapaControles` | 0.48 |
+| `app/mac/Pruebas/PruebasMarcas.swift` | Pruebas de `Marcas.swift` y, con PDFium, de leer las marcas y del dibujo de la Mesa (0.48) | 0.48 |
+| `app/mac/Pruebas/CasosMarcas.swift` | Casos generados por `scripts/visor/casos_marcas.py`: no editar a mano | 0.48 |
 | `app/mac/Visor/Clics.swift` | Doble y triple clic (0.46, §1 y §7, «Doble y triple clic y ⇧+clic (0.46)»): `UnidadSeleccion` y `Clics` (`palabra`, `parrafo`, `unidad`, `extremos`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.46 |
 | `app/mac/Pruebas/PruebasClics.swift` | Pruebas de `Clics.swift` (0.46): renglones hechos a mano (lo que da la copia en Python) | 0.46 |
 | `app/mac/Visor/Notas.swift` | Notas al pie al final de lo copiado (0.45.2, §1 y §7, «Notas al pie (0.45.2)»): `Notas` (`empiezaLlamada`, `separarLlamada`, `altoTexto`, `dePagina`, `copiar`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.45.2 |
@@ -1381,6 +1439,14 @@ seleccionado en el visor de prueba (`MesaLectura.copiar(listo:)`, Copiar.swift) 
 | `clicNota` | `{doc, pagina, x, y, pantalla}` |
 | `marcaMovida` | `{doc, marca, caja, ancho}` |
 | `recortado` | `{doc, ok}` |
+| `marcas` | `{doc, marcas: [como en mesaAbrir]}` (0.48, solo el visor propio: las marcas que ya trae el PDF, leídas después de abrirlo; la página las une a las suyas sin repetir ids) |
+
+Desde la 0.48 (F4), con el visor propio: `mesaAbrir` contesta `marcas: []` y las marcas llegan con el aviso `marcas`;
+`mesaMenu` y `mesaHerramienta` ponen el menú y la paleta (`ControlesDeLaMesa`); `mesaIr` con recuadro contesta
+`{escala, pantalla}`; `mesaSeleccion` quita también el menú y la marca elegida; y el visor manda `seleccion` (con el texto
+de la regla de copiar y los renglones de todas las páginas), `marcaPulsada`, `herramienta` y `menu`. Siguen sin estar
+`mesaMarcar`, `mesaQuitarMarca`, `mesaOcultarMarca`, `mesaRecortar` y `mesaGuardar` (contestan «aún no está»). I4: el
+contrato se amplía (un aviso más: 11) sin cambiar lo que había.
 
 ## 7. Selección
 
@@ -1941,7 +2007,18 @@ Punto de partida: de las 22 órdenes, con el propio 5 contestan «aún no está�
   texto de `FPDFText_LoadStandardFont("Helvetica")` sale bien, con tildes y eñes. En `mesa.log` (desde el 14/12) no hay
   ningún uso de las herramientas de marcas.
 
-**Propuesta de F4** (20/12/2026, por aprobar):
+**Plan de F4** (aprobado el 20/12/2026 a las 16:50, con los cambios del usuario de §1: el dibujo de la Mesa para todas,
+el rojo, deshacer en la 0.52 y recortar en la 0.53, las copias solo para probar, sin arreglar el visor de Apple y el
+recuadro para más adelante). Lo que sigue es la propuesta tal como se hizo; donde dice que PDFium dibuja las de otros
+programas como las dejaron, cambió: con el dibujo de la Mesa (§2).
+
+**Hecho en la 0.48** (de la lista de paridad): 1–9 (la paleta, la de TCEE.swift), 16 (la señal), 21 y 22 (los avisos
+«seleccion» y «vacia»), 31 y 32 (pulsar una marca, su contorno; el contorno fino al pasar por una nota o un cuadro, en la
+0.51), 34 (doble clic: su comentario), 42 (copiar con la cita, desde el menú), 45–49 (el menú), 57 (el cursor sobre la paleta
+y el menú), 60 (Esc), 69 (Marcas y `mesaIr` con recuadro), 74 (los mensajes de un PDF ya anotado: los lee la página), 81
+(leer las marcas al abrir, con el aviso «marcas») y 91 (el botón derecho; el clic fuerte, fuera).
+
+**Propuesta de F4** (20/12/2026, como se hizo):
 - Quién dibuja: PDFium, todas. Las del fichero, como ahora (`FPDF_ANNOT`); las nuevas o cambiadas, en el documento abierto
   en memoria (`FPDFPage_CreateAnnot`; para cambiar el color de una con apariencia, `FPDFAnnot_SetAP(…, nil)` y
   `FPDFAnnot_SetColor`; para esconderla, `FPDF_ANNOT_FLAG_HIDDEN`), repintando esa página, sus trozos, su versión pequeña
@@ -2007,7 +2084,9 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1633 desde la 0.47 [Probable: contado a mano]: 10 más en `PruebasEnlaces.swift`, sin PDFium, y 5 enlaces más en los
+- T = 1652 desde la 0.48 [Probable: contado a mano]: 19 más en `PruebasMarcas.swift` (13 sin PDFium y 6 con él, con el PDF
+  de `CasosMarcas.swift`). Sin PDFium, T = 1297.
+- T = 1633 desde la 0.47 (contado a mano y confirmado al instalar): 10 más en `PruebasEnlaces.swift`, sin PDFium, y 5 enlaces más en los
   casos de PDFium. Sin PDFium, T = 1284.
 - T = 1618 desde la 0.46 (contado a mano y confirmado al instalar): 5 más en `PruebasClics.swift`, sin PDFium. Sin PDFium, T = 1274.
 - T = 1613 desde la 0.45.2 (contado a mano y confirmado al instalar): 7 más en `PruebasNotas.swift`, sin PDFium. Sin PDFium, T = 1269.
@@ -3701,6 +3780,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 20/12/2026 | 0.48 | F4, ver y elegir las marcas que ya hay (plan aprobado a las 16:50, con sus cambios): `Visor/Marcas.swift`, `Motor` (`AnotacionesPDFium`, `marcas(pagina:)`, el dibujo de la Mesa en `conPagina`, `leerMarcas`), `MesaLectura` (bloque «Marcas»), los adornos en los dos lienzos, `ControlesDeLaMesa` en TCEE.swift, el rojo, el aviso «marcas» en mesa.js, `pequenas-400-marcas`, `fpdf_annot.h` en el modulemap; pruebas: `PruebasMarcas.swift`, `CasosMarcas.swift` (`casos_marcas.py`), ver_mesa.js | Nube: sintaxis, instalador simulado 12/12, selección 44/44, ver_mesa.js «Todo bien»; los casos de las marcas, con la 8193 de la nube |
 | 20/12/2026 | — (F4) | Lista de paridad (§7b, 100 puntos), lo que hacen otros, lo medido en el corpus y la propuesta de F4 (0.48–0.52), por aprobar | Nube: color leído de la apariencia en 314 de 314 marcas; PDFium esconde, cambia de color y crea marcas en memoria; su FreeText sale con borde y en un renglón; un sello con texto, bien con tildes. Los Widget del tema no son formularios |
 | 20/12/2026 | — | `motor.json` del Mac, también en el índice: la instalación de la 0.47 dio el corpus 4819 de 4822 porque solo se habían puesto al día los enlaces, y el índice de De Grauwe, la JIE y el KOF trae ahora el sitio de sus /FitH y /FitR (71 entradas; 73, igual; una diferencia por documento). Se verá en la próxima instalación | Nube: `/tmp/arnes047/motor_json.py`, sin nada raro |
 | 20/12/2026 | — | 0.47 instalada (12:08, 1633 de 1633) y probada («Todo funciona bien»); la prueba fija, solo cuando se pide (`scripts/instalar_app.sh`, con `~/.tcee/visor/prueba-fija-tras-instalar`; `app/pruebas/instalador.sh`, 12 casos) | Nube: instalador simulado 12 de 12 |

@@ -26,7 +26,7 @@ printf '#!/bin/bash\necho "(instalar_mesa simulado)"\n' > "$SIM/TCEE/main/script
 P="$SIM/paquete"
 mkdir -p "$P/lib" "$P/include" "$P/licenses"
 echo "biblioteca falsa" > "$P/lib/libpdfium.dylib"
-for h in fpdfview.h fpdf_edit.h fpdf_text.h fpdf_doc.h; do echo "/* $h falsa */" > "$P/include/$h"; done
+for h in fpdfview.h fpdf_edit.h fpdf_text.h fpdf_doc.h fpdf_annot.h fpdf_formfill.h; do echo "/* $h falsa */" > "$P/include/$h"; done
 echo "/* fpdfview.h original */" > "$P/include/fpdfview.h.orig"
 echo "licencia falsa" > "$P/LICENSE"; echo "pdfium falsa" > "$P/licenses/pdfium.txt"
 printf 'MAJOR=160\nMINOR=0\nBUILD=8193\nPATCH=0\n' > "$P/VERSION"

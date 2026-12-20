@@ -88,6 +88,7 @@ module CPDFium [system] {
     header "fpdf_edit.h"
     header "fpdf_text.h"
     header "fpdf_doc.h"
+    header "fpdf_annot.h"
     link "pdfium"
     export *
 }

@@ -335,6 +335,31 @@ const errores = [], fallos = [];
     await espera(p);
     comprobar((await ultimo(p, 'mesaQuitarMarca')).marca === 'tinta-1' && await nMarcas() === 9, 'Borrar quita la marca');
 
+    // 0.48 (F4): el visor propio cuenta las marcas del PDF después de abrirlo (aviso «marcas»): la página las une a las suyas sin
+    // repetir las que ya tiene, y los colores de otros programas pasan a los de la Mesa con la misma regla con que los dibuja el
+    // visor propio (ColorMarca, app/mac/Visor/Marcas.swift: sus casos, en PruebasMarcas.swift); el rojo, cuarto color del pincel
+    await p.evaluate(() => window.PantallaMesa.evento({ tipo: 'marcas', doc: 1, marcas: [
+      { id: 'acrobat-1', tipo: 'resaltado', clase: 'Highlight', color: '#F5CC4A', lineas: [{ pagina: 2, x: 72, y: 500, ancho: 240, alto: 13 }], texto: 'repetida', comentario: '', autor: '' },
+      { id: 'pdf-amarillo', tipo: 'resaltado', clase: 'Highlight', color: '#FFC100', lineas: [{ pagina: 9, x: 72, y: 500, ancho: 200, alto: 13 }], texto: 'el amarillo de Acrobat', comentario: '', autor: '' },
+      { id: 'pdf-rojo', tipo: 'subrayado', clase: 'Underline', color: '#DB3424', lineas: [{ pagina: 9, x: 72, y: 480, ancho: 200, alto: 13 }], texto: 'el rojo de Vista Previa', comentario: '', autor: '' },
+      { id: 'pdf-rosa', tipo: 'resaltado', clase: 'Highlight', color: '#E8A0B0', lineas: [{ pagina: 9, x: 72, y: 470, ancho: 200, alto: 13 }], texto: 'un rosa', comentario: '', autor: '' },
+      { id: 'pdf-morado', tipo: 'resaltado', clase: 'Highlight', color: '#9B59B6', lineas: [{ pagina: 9, x: 72, y: 460, ancho: 200, alto: 13 }], texto: 'un morado', comentario: '', autor: '' },
+      { id: 'pdf-tachado', tipo: 'tachado', clase: 'StrikeOut', color: '#56CCF2', lineas: [{ pagina: 9, x: 72, y: 440, ancho: 200, alto: 13 }], texto: 'tachado en azul', comentario: '', autor: '' },
+    ] }));
+    await espera(p);
+    const colores = await p.$$eval('.mesa-marca', (xs) => Object.fromEntries(xs.map((x) => [x.dataset.marca, x.style.getPropertyValue('--marca').trim()])));
+    comprobar(await nMarcas() === 14 && colores['pdf-amarillo'] === '#F2C94C' && colores['pdf-rojo'] === '#E03131' && colores['pdf-rosa'] === '#E03131'
+      && colores['pdf-morado'] === '#9B59B6' && colores['pdf-tachado'] === '#E03131' && colores['acrobat-1'] === '#56CCF2',
+      `0.48: las marcas que llegan después de abrir se unen sin repetir (la que ya estaba, la de la página: azul desde antes), con los colores de la Mesa: ${JSON.stringify(colores)}`);
+    await p.keyboard.press('Escape');
+    await paleta('resaltador');
+    await p.keyboard.press('4');
+    await espera(p);
+    hh = await ultimo(p, 'mesaHerramienta');
+    comprobar(hh && hh.herramienta === 'resaltador' && hh.color === 'rojo', `0.48: la tecla 4 pone el Resaltador en rojo: ${JSON.stringify(hh)}`);
+    await p.keyboard.press('Escape');
+    await espera(p);
+
     // Texto: se escribe en la página, como en Acrobat
     await paleta('texto');
     await espera(p);

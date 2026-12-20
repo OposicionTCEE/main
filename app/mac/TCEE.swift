@@ -1306,9 +1306,9 @@ final class FilaColores: NSView {
     var alElegir: ((String) -> Void)?
 
     init(actual: String) {
-        super.init(frame: NSRect(x: 0, y: 0, width: 150, height: 32))
+        super.init(frame: NSRect(x: 0, y: 0, width: 166, height: 32))
         var x: CGFloat = 16
-        for c in ["amarillo", "verde", "azul"] {
+        for c in ["amarillo", "verde", "azul", "rojo"] {
             guard let def = BotonesMesa.colores[c] else { continue }
             let b = NSButton(frame: NSRect(x: x, y: 5, width: 22, height: 22))
             b.isBordered = false
@@ -1358,6 +1358,7 @@ enum BotonesMesa {
         "amarillo": (ColoresMesa.amarillo, "Amarillo (1)"),
         "verde": (ColoresMesa.verde, "Verde (2)"),
         "azul": (ColoresMesa.azul, "Azul (3)"),
+        "rojo": (ColoresMesa.rojo, "Rojo (4)"),     // 0.48: el usuario, 20/12/2026: «La mesa también debe tener color rojo»
     ]
     static let modos: [(id: String, titulo: String)] = [("resaltar", "Resaltar"), ("subrayar", "Subrayar"), ("tachar", "Tachar")]
 
@@ -1861,6 +1862,73 @@ final class MenuMesa: TarjetaMesa {
     }
 
     override func mouseDown(with evento: NSEvent) {}   // el fondo del menú no hace nada (ni deja pasar el clic al PDF)
+}
+
+/// 0.48 (F4): la paleta y el menú de la Mesa para el visor propio (MesaLectura, ControlesMesa en Visor/Marcas.swift): los
+/// mismos que con el visor de Apple, puestos en la capa de controles del visor. Lo que se pulsa se cuenta a la página como con
+/// MesaMac («herramienta» y «menu»); el botón con el ratón encima se calcula aquí, como en MesaMac (botonEn y ponerEncima)
+final class ControlesDeLaMesa: ControlesMesa {
+    private let paletaMesa = PaletaMesa(frame: .zero)
+    private let menuMesa = MenuMesa(frame: .zero)
+    private weak var botonEncima: BotonMesa?
+    var paleta: NSView { paletaMesa }
+    var menu: NSView { menuMesa }
+    var menuVisible: Bool { menuMesa.visible }
+
+    init(avisar: @escaping ([String: Any]) -> Void) {
+        menuMesa.isHidden = true
+        paletaMesa.alPulsar = { id in avisar(["tipo": "herramienta", "boton": id]) }
+        paletaMesa.alResaltador = { modo, color in avisar(["tipo": "herramienta", "boton": "resaltador", "modo": modo, "color": color]) }
+        menuMesa.alPulsar = { id in avisar(["tipo": "menu", "accion": id]) }
+        menuMesa.alResaltador = { modo, color in avisar(["tipo": "menu", "accion": "resaltador", "modo": modo, "color": color]) }
+    }
+
+    var limitesPaleta: (() -> NSRect)? {
+        get { paletaMesa.limites }
+        set { paletaMesa.limites = newValue }
+    }
+
+    var alMoverPaleta: (() -> Void)? {
+        get { paletaMesa.alMover }
+        set { paletaMesa.alMover = newValue }
+    }
+
+    func ponerHerramienta(_ herramienta: String, modo: String, color: String) {
+        paletaMesa.marcar(herramienta: PaletaMesa.orden.contains(herramienta) ? herramienta : "seleccionar", modo: modo, color: color)
+    }
+
+    func ponerMenu(_ botones: [[String: Any]], modo: String, color: String) {
+        menuMesa.poner(botones, modo: modo, color: color)
+    }
+
+    func aparecerMenu(animado: Bool) { menuMesa.aparecer(desde: 5, animado: animado) }
+
+    func ocultarMenu() {
+        if botonEncima.map({ $0.isDescendant(of: menuMesa) }) == true { ratonEncima(nil, en: menuMesa) }
+        menuMesa.desaparecer()
+    }
+
+    func ratonEncima(_ punto: NSPoint?, en capa: NSView) {
+        var boton: BotonMesa? = nil
+        if let p = punto {
+            for v in [menuMesa, paletaMesa] as [NSView] where !v.isHidden && v.frame.contains(p) {
+                var x = v.hitTest(p)        // p, en la capa: la vista de encima de la paleta y del menú
+                while let y = x, y !== v {
+                    if let b = y as? BotonMesa { boton = b.isEnabled ? b : nil; break }
+                    x = y.superview
+                }
+                break
+            }
+        }
+        guard boton !== botonEncima else { return }
+        botonEncima?.ratonEncima(false)
+        boton?.ratonEncima(true)
+        botonEncima = boton
+    }
+
+    func sobreAsa(_ punto: NSPoint, en capa: NSView) -> Bool {
+        !paletaMesa.isHidden && paletaMesa.sobreAsa(punto)
+    }
 }
 
 /// El recuadro sobre una figura: el que se está arrastrando, el que queda elegido (mientras su menú esté abierto) y el recortado
@@ -3978,6 +4046,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
         super.init()
         lectura.anotar = { texto in RegistroMesa.anotar(texto) }
         lectura.avisar = { [weak self] datos in self?.mesa.avisar(datos) }
+        // 0.48 (F4): la paleta y el menú de la Mesa, también en el visor propio (lo pulsado va a la página como con MesaMac)
+        lectura.controles = ControlesDeLaMesa(avisar: { [weak self] datos in self?.mesa.avisar(datos) })
     }
 
     /// Lo de git, fuera del hilo principal (git puede tardar) y con la respuesta de vuelta en él
@@ -4173,9 +4243,9 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaOcultarMarca":
             contestar(id, pdfium ? lectura.noDisponible("Ocultar una marca") : mesa.ocultarMarca(cuerpo))
         case "mesaMenu":
-            contestar(id, pdfium ? ["ok": true] : mesa.ponerMenu(cuerpo))
+            contestar(id, pdfium ? lectura.ponerMenu(cuerpo) : mesa.ponerMenu(cuerpo))              // 0.48: también en el de prueba
         case "mesaHerramienta":
-            contestar(id, pdfium ? ["ok": true] : mesa.ponerHerramienta(cuerpo))
+            contestar(id, pdfium ? lectura.ponerHerramienta(cuerpo) : mesa.ponerHerramienta(cuerpo))
         case "mesaSeleccion":
             contestar(id, pdfium ? lectura.quitarSeleccion() : mesa.quitarSeleccion())     // 0.40: también en el de prueba
         case "mesaRecortar":

@@ -975,17 +975,17 @@ private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
             leida = LibrosEnDisco.leerPequena(libro.urlPequena(7))
         }
     }
-    let otraVez = LibrosEnDisco.preparar(huella: h, variante: "pequenas-400", raiz: raiz)
+    let otraVez = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400), raiz: raiz)
     r.comprobar(libro.pequenas.isEmpty && leida?.width == 30 && leida?.height == 40 && otraVez.pequenas == [7]
                 && libro.urlPequena(7).lastPathComponent == "0007.jpg"
-                && libro.urlPequena(7).deletingLastPathComponent().lastPathComponent == "pequenas-400",
+                && libro.urlPequena(7).deletingLastPathComponent().lastPathComponent == "pequenas-400-marcas",
                 "0.32: una pequeña se guarda en JPEG, se lee y se encuentra al volver: \(String(describing: leida?.width))")
     let hola: [Unicode.Scalar] = Array("hola".unicodeScalars)
     let guardado = LibrosEnDisco.guardarTexto([1: hola, 3: Array("x".unicodeScalars)], paginas: 3, en: libro.urlTexto)
     let texto = LibrosEnDisco.leerTexto(libro.urlTexto, paginas: 3)
     r.comprobar(guardado && texto?[1] == hola && texto?[2] == [] && texto?.count == 3
                 && LibrosEnDisco.leerTexto(libro.urlTexto, paginas: 4) == nil
-                && LibrosEnDisco.preparar(huella: h, variante: "pequenas-400", raiz: raiz).tieneTexto,
+                && LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400), raiz: raiz).tieneTexto,
                 "0.32: el texto plegado se guarda y se lee, solo con las mismas páginas")
     // 0.33: la carpeta de las pequeñas con las letras más negras (0.32) se borra al preparar el libro; lo demás se queda
     let negras = libro.carpeta.appendingPathComponent("pequenas-400-negras", isDirectory: true)
@@ -995,7 +995,7 @@ private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
     let sinNada = LibrosEnDisco.preparar(huella: h, variante: LibrosEnDisco.variante(lado: 400), raiz: raiz)
     r.comprobar(limpio.otrasBorradas == ["pequenas-400-negras"] && limpio.bytesOtrasBorradas == 1000
                 && !fm.fileExists(atPath: negras.path) && limpio.pequenas == [7] && limpio.tieneTexto
-                && sinNada.otrasBorradas.isEmpty && LibrosEnDisco.variante(lado: 400) == "pequenas-400",
+                && sinNada.otrasBorradas.isEmpty && LibrosEnDisco.variante(lado: 400) == "pequenas-400-marcas",
                 "0.33: la carpeta vieja de las negras se borra al preparar y nada más: \(limpio.otrasBorradas), \(limpio.bytesOtrasBorradas) B")
     // el recorte: quedan los tres usados más recientemente
     let ahora = Date()
