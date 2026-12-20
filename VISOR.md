@@ -1366,7 +1366,7 @@ codigo: "motor", error}`; `mesaCopiar` (`n: 0`), `mesaMenu`, `mesaHerramienta` y
 nada. Desde la 0.40 (F3), con algo seleccionado en el visor de prueba, `mesaCopiar` contesta `{ok: false, codigo: "motor",
 error}` («Copiar lo seleccionado aún no está…»; sin nada, `{n: 0}` como antes) y `mesaSeleccion` quita lo seleccionado; el
 aviso `seleccion` no se manda (llega con F4, con el menú y las marcas). `mesaElegir` y
-`mesaPortapapeles` no dependen del visor. Siguen siendo 21 órdenes y 10 avisos. Desde la 0.44, `mesaCopiar` copia lo
+`mesaPortapapeles` no dependen del visor. Siguen siendo 21 órdenes y 10 avisos (22 órdenes desde la 0.47, con `mesaVolver`: volver y adelante en el historial de saltos). Desde la 0.44, `mesaCopiar` copia lo
 seleccionado en el visor de prueba (`MesaLectura.copiar(listo:)`, Copiar.swift) y contesta `{n}` al acabar.
 
 | Aviso | Datos |
@@ -1780,6 +1780,192 @@ siguen.
   (la palabra partida sigue abajo sin salto). En texto girado 90° o 270°, el renglón se mira en el ancho.
 - Sin decidir: buscar entre páginas (una frase partida por el salto de página no se encuentra) y la diferencia con
   PDFKit en letras raras (ß, ø, ł) [Probable].
+
+## 7b. Marcas (F4)
+
+**Lista de paridad** (20/12/2026, hecha por un agente de solo lectura contra el código de la 0.47 y comprobada a mano en lo
+que se cita aquí; es la de la puerta 4: cada «falta» y «a medias», hecho o descartado con el usuario). Siglas: A = APP.md,
+T = `app/mac/TCEE.swift`, M = `app/ui/js/mesa.js`, B = `app/ui/js/bandeja.js`, G = `scripts/mesa_guardar.py`,
+L = `app/mac/Visor/MesaLectura.swift`, Mo = `app/mac/Visor/Motor.swift`, V = este documento (líneas del 20/12/2026).
+Punto de partida: de las 22 órdenes, con el propio 5 contestan «aún no está» (`mesaMarcar`, `mesaQuitarMarca`,
+`mesaOcultarMarca`, `mesaRecortar`, `mesaGuardar`; T:4169-4189) y 2 contestan `ok` sin hacer nada (`mesaMenu`,
+`mesaHerramienta`); de los 10 avisos solo manda `pagina` y `soltar`. Casi todo lo que el usuario ve de las marcas
+(ventanitas, pestaña Marcas, bandeja, cita, teclas) está en la página y vale tal cual; falta la parte nativa.
+
+1. Paleta (`PaletaMesa`, T:1679-1796), falta entera.
+   1. Vertical, como Acrobat: Seleccionar, Comentario, Resaltador, Texto, Recortar y Agente; oculta sin documento (T:1680, 2176; A:1078-1080).
+   2. Asa arriba y arrastre por el fondo, sin salir del documento ni pisar las miniaturas; al moverla, más sombra (T:1641-1674, 1757-1795, 2153).
+   3. Recuerda su sitio (`TCEE.mesa.paleta.derecha/arriba`); la primera vez, arriba a la derecha (T:2216-2231).
+   4. Botones: la elegida con el acento; iluminado al pasar (lo calcula el monitor) y hundido al pulsar; cada uno con su ayuda (T:1343-1356, 1546-1558, 3148-3163).
+   5. Resaltador: icono según el modo y rayita de su color (roja con Tachar); el triángulo o el botón derecho, menú con los tres colores (`FilaColores`) y Resaltar/Subrayar/Tachar (T:1305-1334, 1402-1415, 1489-1521, 1730-1743).
+   6. Pulsar la elegida o Esc vuelve a Seleccionar; el Resaltador pulsado otra vez despliega su menú (T:1747-1754; M:678-686, 1403-1406).
+   7. Las de un uso (Comentario, Texto, Recortar, Agente) vuelven a Seleccionar al usarse (M:690-694, 858, 934-935, 1482).
+   8. Con algo seleccionado, elegir Resaltador, Comentario o Agente se le aplica (M:700-701): necesita el aviso `seleccion`.
+   9. Aspecto (`EstiloMesa`): colores de la app en claro y oscuro, esquinas de 11 pt, sombra; aparece y se desvanece en 0,12-0,16 s, con Reducir movimiento (T:1253-1285, 1564-1638; A:1172-1176).
+2. Tipos de marca, falta todo.
+   10. Resaltado: Highlight por renglones (QuadPoints), 0,45; #F2C94C, #6FCF97, #56CCF2 (T:1199-1200, 3640-3663; M:363).
+   11. Subrayado: Underline en tono oscuro, #D4A106, #2B8A3E, #1971C2 (M:365, 407-413).
+   12. Tachado: StrikeOut, siempre #E03131 (M:410; A:1090).
+   13. Mensaje: resaltado #D6336C con /Contents «Mensaje para un agente [X.Y.N]: …» (M:409, 414-416; A:1124-1129).
+   14. En varias páginas: una anotación por página con el mismo /NM (T:3644-3663; G:195-225).
+   15. El comentario, en /Contents (T:3634, 3658; A:1111).
+   16. Señal de comentario: un punto de su color al final de la marca, solo en pantalla, también en las leídas del PDF (T:1219-1232, 2465-2468, 3689-3704).
+   17. Nota: Text con icono Comment, 20×20 pt, esquina de arriba a la izquierda en el clic, color del pincel, dentro de la página (T:3625-3635; M:634-645).
+   18. Cuadro de texto: FreeText sin fondo ni borde, Helvetica, #1C1C1F, 8-36 pt (recuerda el último); hasta 300 pt de ancho y luego varias líneas; sitio y alto, en nativo (T:1236-1249, 3610-3624, 3674-3686; M:366, 373, 764, 804-819).
+   19. De otros programas (Squiggly, Ink, Square, Circle, Line, Polygon, PolyLine, Stamp, Caret): solo comentar o borrar (T:3518-3520, 3599-3604; M:381-382).
+   20. Fuera: el recuadro sobre una figura (zona), por la decisión 4 de F3 («olvidamos completamente esta funcionalidad», §7).
+3. Crear con el ratón (`MesaMac.raton`, T:2886-3046).
+   21. A medias: al soltar un arrastre, aviso `seleccion` {texto ≤ 20 000, lineas por renglón en espacio PDF, zona:false, ancla, pantalla} y el menú (T:3363-3370, 3416-3436; M:1440-1453); el propio selecciona, pero no lo manda (L:1178-1201, 1544).
+   22. Clic sin arrastrar: `marcaPulsada` de la marca de debajo, o `seleccion` {vacia} (T:3373-3381).
+   23. Resaltador: lo seleccionado se marca sin menú, con su modo y su color (M:536).
+   24. Comentario: sobre el texto, resalta y abre la ventanita; fuera, una nota (`clicNota`) (T:2965-2978, 3476-3484; M:541-544).
+   25. Texto: un clic manda `clicTexto` {pagina, x, y, escala, pantalla}; con Texto, pulsar un cuadro es escribir en él (T:2929-2935, 2956-2959, 3466-3474).
+   26. Recortar: recuadro con trazos del acento, imagen al portapapeles y aviso `recortado` (T:2960-2964, 3014-3022, 3460-3464).
+   27. Agente: como el Resaltador, en magenta, y abre «Mensaje para un agente» (M:538, 545-548).
+   28. Fuera (decisión 4 de F3): ⌥+arrastrar, y el Resaltador o el Agente fuera del texto, que dan recuadro y `seleccion` {zona:true} (T:2966-2971, 2982-2986, 3449-3458). Con el propio, cambiar el aviso de los escaneados, que aún lo ofrece (`SIN_TEXTO`, M:186).
+   29. A medias: «hay texto» = un carácter no blanco en el punto o a 4 pt (T:3350-3360); el propio lo tiene para el cursor (`Seleccion.letraEn(tolerancia: 4)`, L:2413), no para las herramientas.
+   30. Ya está [Probable]: tras un clic, el teclado vuelve a la página (T:2060, 3012).
+4. Qué se hace con una marca, falta todo.
+   31. Pulsarla: `marcaPulsada` {marca, escala, pantalla, caja, pantallaMarca[, doble]}, su menú y su comentario en la línea de estado; con Comentario, el comentario; con Agente, el mensaje (T:3398-3412; M:609-631).
+   32. La elegida, con un contorno del acento de 1,5 pt; al pasar por una nota o un cuadro, uno fino (T:1886-1898, 3076-3078, 3866-3892).
+   33. Nota o cuadro, como en una pizarra: un clic lo elige; doble clic, ↩ o Editar lo abren (T:2945-2954; M:616-621, 1414-1418).
+   34. Doble clic en un resaltado, subrayado, tachado o mensaje: su comentario (T:2937-2942; M:625). En el propio el doble clic elige la palabra (L:1093-1096): mirar antes si hay marca.
+   35. Mover una nota o un cuadro con cualquier herramienta, dentro de su página (desde 3 pt), y `marcaMovida` {caja} (T:3206-3248).
+   36. Ensanchar un cuadro por el asa de su borde derecho (≥ 24 pt; el texto se recoloca al momento): `marcaMovida` {ancho:true} (T:1881-1884, 3217-3223). Es el único cambio de tamaño.
+   37. También lo que traía el PDF: la nota de Vista Previa y el FreeText ajeno, que se rehace como de la Mesa (M:1478-1479; G:179-185).
+   38. Escribir encima de un cuadro: se esconde mientras (`mesaOcultarMarca`) y se reabre con su texto, letra y sitio (M:742-749, 862; T:3793-3806).
+   39. Cambiar modo y color de un resaltado, subrayado o tachado: submenú del Resaltador o 1/2/3; notas y cuadros no cambian de color (M:483, 564-579).
+   40. Comentar, cambiar o quitar el comentario en la ventanita; Cancelar quita una marca recién creada (M:893-1043).
+   41. Borrar (Borrar, ⌫/Supr, la × de la lista o de la bandeja, «Borrar la nota/el mensaje») con `mesaQuitarMarca`; las del PDF se quitan al guardar (M:519-531, 1408-1413; T:3722-3729).
+   42. Copiar con la cita: «texto» (AUTORES, año, p. N) o «(Tema X.Y.N, p. N)» (M:647-661; T:3917-3924): `mesaPortapapeles` ya vale con los dos; faltan el menú y el aviso `seleccion`.
+   43. Recortar desde el menú de lo seleccionado o de una marca, con 3 pt de margen (M:663-674).
+   44. Fuera: deshacer y rehacer, que no existen con Apple.
+5. Menú (`MenuMesa`, T:1800-1864), falta entero.
+   45. Pone los botones que pide la página (`mesaMenu`), con rayas «|», apagados y marcados (T:1809-1852).
+   46. De lo seleccionado: Resaltador (modo y color, con triángulo), Comentario, Agente | Copiar (si hay texto), Recortar, Al cuaderno apagado (M:474-479).
+   47. De una marca, según su tipo, y al final Borrar (M:480-492).
+   48. Encima del ancla (debajo si no cabe) y dentro del documento; se esconde si el ancla sale de la vista y vuelve con ella; sigue al desplazar y al hacer zoom (T:2336-2339, 2574-2579, 3753-3772).
+   49. Aparece deslizándose y se desvanece; su fondo no deja pasar el clic (T:1600-1629, 1863).
+6. Recortar (el resultado), falta.
+   50. PNG y TIFF al portapapeles a 3 px por punto, fondo blanco, sin las marcas, bien girada, hasta 40 Mpx (T:3822-3839, 3895-3914; A:1120). El recorte del motor de la 0.47 dibuja con `FPDF_ANNOT` (con las marcas) y hasta 4096 px por lado.
+   51. La zona queda marcada y sale la tarjeta (imagen, «Copiado al portapapeles», ×) abajo a la derecha, sin tapar la paleta, mientras la imagen siga en el portapapeles (lo mira cada 0,8 s) (T:1924-1969, 2185-2212, 3842-3856).
+   52. Vuelve al volver al documento con el recorte aún en el portapapeles, y sigue aunque se cierre (T:2201-2203, 2702).
+7. Cursores (T:3052-3110).
+   53. Ya está: la I sobre el texto (L:2412-2413).
+   54. Ya está, con la regla del usuario: la mano sobre los enlaces, solo con ⌘ (0.47).
+   55. Falta: mano abierta sobre una nota o un cuadro, cerrada al arrastrar; doble flecha en el asa (T:3091-3095, 3212, 3243).
+   56. Falta: cruz con Recortar, I con Texto, bocadillo con Comentario fuera del texto (T:3096-3109, 3166-3170); la cruz del Resaltador y el Agente fuera del texto se va con el recuadro.
+   57. Falta: mano abierta en el asa de la paleta; flecha sobre la paleta, el menú y la tarjeta (T:3057-3066).
+   58. Ya está: flecha entre páginas y sobre las barras; el primer movimiento, a la página web (L:2395-2401, 2432-2449).
+8. Teclado (lo atiende la página: M:1383-1424; órdenes, M:1524-1548).
+   59. Falta: 1, 2 y 3 dan el color a lo seleccionado o a la marca; si no, ponen el Resaltador con ese color (M:1398-1402).
+   60. Falta: Esc suelta lo seleccionado o la marca y, si no hay nada, la herramienta; la orden ya está (L:1062-1065), pero la página no sabe que hay selección.
+   61. Falta: ⌫/Supr borra la marca elegida; ↩ abre la nota o el cuadro.
+   62. Falta: ⌘S (`mesa.guardar`).
+   63. Falta su efecto: las órdenes de las seis herramientas, sin tecla de fábrica (M:1535-1542).
+   64. En la página, pendiente de poder crear marcas: en las ventanitas, Esc, ⌘↩ y ↩ en el buscador; en el texto de la página, Esc o ⌘↩; sin corrector (M:772-774, 972-980; A:1230-1231).
+   65. Ya está: ⌘C, flechas, Av/Re Pág, espacio, Inicio/Fin, ⌘+, ⌘−, ⌘0, ⌘P, ⌘O, ⌘T, ⌘W, ⌃⌘← y ⌃⌘→ (L:882-921, 972).
+9. Panel lateral (lo pinta la página: M:310-355, 1140-1276).
+   66. Ya está: el panel, sus pestañas y lo que recuerda cada documento (L:635-705).
+   67. Ya está: Índice, con la entrada actual (L:731, 753, 2142).
+   68. Ya está, con un pero: las miniaturas (0.28) no enseñarán una marca nueva hasta repintar esa página en el motor (Mo:1043).
+   69. Falta: Marcas (por páginas, de arriba abajo; tipo, texto en Charter, comentario, «sin guardar» y ×; un clic manda `mesaIr` con recuadro, que contesta {escala, pantalla}) (M:1217-1239, 1336-1351); hoy sale vacía (L:753) y `mesaIr` no mira el recuadro (L:871-878).
+   70. Falta: Mensajes (la bandeja de todos los documentos; ir a su marca; la × la borra con su marca) (M:1242-1276).
+   71. Falta: el punto en la pestaña del documento con marcas sin guardar (M:1157).
+10. Mensajes al agente.
+   72. Falta: crear la marca magenta; la ventanita, los temas vinculados y la bandeja ya están (M:893-928, 982-1022, 1045-1110).
+   73. Ya está: la bandeja y su entrega con «Dárselos al agente» (B:1-75; A:1041-1049).
+   74. Falta: leer como mensajes los de un PDF ya anotado («Mensaje para un agente […]:», «Encargo para el X.Y.N:») (M:379-380, 441-449).
+11. Guardar.
+   75. Falta: `mesaGuardar` {doc, poner, quitar} → `scripts/mesa_guardar.py` con el Python de `~/.tcee/mesa`, encargo en un JSON temporal, hasta 300 s, aviso si falta (T:3928-3958); se reutiliza casi tal cual.
+   76. No depende del visor: al final del fichero; si no se puede, entero en un temporal, comprobando las páginas (G:258-281).
+   77. No depende del visor: el formato (G:163-255), conservando autor y fecha al rehacer.
+   78. No depende del visor: de una nota que ya estaba, solo comentario y /Rect; de «otra», solo el comentario; nada en PDF con contraseña o que no dejan anotar (G:171-187, 299-302).
+   79. No depende del visor: `GUARDA_EN_PDF = false` (M:375-376): ⌘S dice «De prueba…»; en las pruebas, `TCEE_PRUEBA_GUARDA`.
+   80. En la página: la pregunta al cerrar con cambios, que solo sale con el guardado activo (M:209-213, 1113-1137).
+   81. A medias: leer las marcas al abrir: id = /NM o `p<pág>-<Tipo>-<x0>,<y0>,<x1>,<y1>` (/Rect con un decimal, como el script); tipo, clase, color #RRGGBB, renglones, texto de debajo, comentario y autor; en los cuadros, tamaño y color de la letra; juntar por /NM; fuera Link, Widget y Popup (T:3517-3583; G:101-114). PDFium ya las dibuja, pero abrir contesta `marcas: []` (L:753).
+12. Contrato (T:4111-4190; §6), resumen de lo anterior: `mesaMarcar` {doc, marca} → {lineas}; `mesaQuitarMarca`;
+    `mesaOcultarMarca`; `mesaRecortar`; `mesaGuardar`; `mesaMenu` y `mesaHerramienta` de verdad; `mesaAbrir` con las
+    marcas; `mesaIr` con recuadro → {escala, pantalla}; `mesaSeleccion` quita también el menú y la marca elegida
+    (T:3784-3790); `mesaReiniciar`, `mesaMostrar` y `mesaCerrar` olvidan marcas, herramienta, menú y recorte
+    (T:2361-2386, 2529-2537, 2694-2702). Avisos que faltan: `seleccion` (y {vacia}), `menu`, `herramienta`,
+    `marcaPulsada`, `clicTexto`, `clicNota`, `marcaMovida` y `recortado`.
+13. Otras.
+   89. A medias: en `mesa.log`, cada clic (herramienta, página, punto, si había texto, marca de debajo), recuadros y recortes (T:2924-2925, 3245, 3410, 3455, 3837).
+   90. No hace falta [Seguro]: formularios. En el corpus, los 33 Widget de `tema-3A43` son botones de 3 pt en la esquina de cada página (`pbs@ARFix@N`, de un paquete de LaTeX para Adobe Reader) y `FPDF_GetFormType` da 0.
+   91. Falta: el botón derecho y el clic fuerte, de PDFKit con Apple (A:1206-1207).
+   92. Ya está: webs y ficheros con ⌘+clic, decisión del usuario (0.47).
+   93. Ya está: la lectura de F2 y F3.
+   94. Fuera, decidido: el OCR de Apple (OCR por lotes en el PDF; V:1135-1136) y VoiceOver (V:1125).
+14. De prueba también con Apple (no amplían la paridad): ⌘S no escribe; la bandeja vive en la memoria de la página y el
+    agente aún no se lanza (Agent SDK); Al cuaderno y la pantalla partida (fase 3); la pregunta al cerrar; lo que recuerda
+    en el almacenamiento de la página; `ver_mesa.js` solo prueba la página.
+15. Riesgos y notas.
+   - Fallo del de Apple que no se copia [Probable, por el código]: con Miniaturas abiertas, la vista abarca el panel y el
+     hueco (T:2398-2408) y `pantalla` sale medida desde el borde del panel (T:3487-3491), pero la página le suma el borde
+     del hueco (M:798, 949): la ventanita del comentario y el cuadro de texto salen a la derecha el ancho del panel.
+   - Ajustes › Mesa dice del propio «aún sin copiar» (M:1576): desfasado desde la 0.44.
+   - La selección del propio calcula sus recuadros solo en las páginas de la zona y en coordenadas de la vista
+     (L:1396-1403); una marca necesita todos sus renglones en espacio PDF (I3).
+   - Las marcas sin guardar tienen que seguir tras el vaciado R3 y la reapertura (L:3036-3170).
+   - Tras guardar, reabrir el documento: cambia su huella (LibrosEnDisco, R3) y así no se pintan dos veces.
+   - Antes de instalar una versión que toque el dibujo o la memoria, pedir la prueba fija (§1).
+
+**Lo que hacen otros y lo medido** (20/12/2026, al empezar F4):
+- pdf.js (Firefox): las anotaciones que ya trae el PDF las dibuja su capa de anotaciones y las nuevas (texto, trazo, sello,
+  resaltado) su capa de edición; conviven; desde Firefox 116 se pueden editar los cuadros de texto que ya había. Chrome: su
+  propio módulo de tinta dibuja los trazos y los resaltados nuevos en su capa, por página. PDFium: con `FPDF_ANNOT` dibuja
+  las anotaciones que no son de formulario y respeta la marca de oculta. Vista Previa: barra de marcas; con el modo de
+  resaltar puesto, lo que se selecciona queda resaltado con el estilo elegido; se quita con ⌃+clic; las notas se mueven
+  arrastrando y cambian de color con ⌃+clic; «Resaltados y notas» en la barra lateral. Acrobat: tras poner un comentario
+  vuelve a Seleccionar (el resaltador y el lápiz se quedan), salvo con la chincheta de «mantener la herramienta»; sobre un
+  resaltado elegido, añadir nota, cambiar el color o borrar; doble clic en un cuadro de texto para escribir.
+- Lo medido en su corpus (PDFium de la app, en la nube; `/tmp/arnes047/anotaciones.py` y `marcas.py`): CECO (Acrobat), 155
+  resaltados y 10 trazos a mano, con 165 ventanas (Popup); el anotado con Vista Previa, 97 resaltados, 45 tachados y 3
+  subrayados, con 145 ventanas; De Grauwe, 4 resaltados; una factura, 1 resaltado; el tema, 33 campos de formulario. Todos
+  los resaltados, subrayados y tachados traen sus cuadriláteros (de varios renglones: 96 en CECO y 78 en el de Vista
+  Previa) y su apariencia propia (/AP); `FPDFAnnot_GetColor` no da el color de los que la traen. Comentarios con texto, muy
+  pocos (3 y 1).
+- Lo probado con ese PDFium (`/tmp/arnes047/rehacer.py`, en el de Vista Previa): con la marca de oculta, el resaltado no se
+  dibuja; `FPDFAnnot_SetColor` no cambia uno con su /AP, pero tras `FPDFAnnot_SetAP(…, nil)` sí, y PDFium le rehace la
+  apariencia multiplicando (azul sobre gris 197: (0, 98, 197)); uno nuevo hecho en memoria (`FPDFPage_CreateAnnot`, sus
+  cuadriláteros, su color) se dibuja con apariencia hecha por PDFium. Es decir: PDFium puede dibujar todas las marcas, las
+  que había, las cambiadas y las nuevas, y el visor solo tiene que dibujar encima lo que se está eligiendo o arrastrando.
+
+- Probado después (`/tmp/arnes047/f4_colores.py`, `f4_cuadro.py`, `f4_cuadro2.py`): el color de las marcas con apariencia
+  sale de su primer relleno (resaltado) o trazo (subrayado, tachado, tinta), bajando por los formularios de la apariencia:
+  314 de 314 (CECO: 154 #FFC100 y 1 #DB3425, y los 10 trazos #FFC100; el de Vista Previa: 89 #FFC100 y 8 #DB3425, 45
+  tachados #F86464 y 3 subrayados #DB3425; De Grauwe, 4 #FFC100), con /CA 0,4 en Acrobat y en Vista Previa. Un FreeText
+  nuevo lo dibuja PDFium con borde (`FPDFAnnot_SetBorder(…, 0, 0, 0)` no lo quita) y en un solo renglón, cortado; una
+  apariencia escrita a mano sale, pero con la Helvetica sin recurso (las tildes, en duda); un sello con un objeto de
+  texto de `FPDFText_LoadStandardFont("Helvetica")` sale bien, con tildes y eñes. En `mesa.log` (desde el 14/12) no hay
+  ningún uso de las herramientas de marcas.
+
+**Propuesta de F4** (20/12/2026, por aprobar):
+- Quién dibuja: PDFium, todas. Las del fichero, como ahora (`FPDF_ANNOT`); las nuevas o cambiadas, en el documento abierto
+  en memoria (`FPDFPage_CreateAnnot`; para cambiar el color de una con apariencia, `FPDFAnnot_SetAP(…, nil)` y
+  `FPDFAnnot_SetColor`; para esconderla, `FPDF_ANNOT_FLAG_HIDDEN`), repintando esa página, sus trozos, su versión pequeña
+  y su miniatura (lo de `LibrosEnDisco` de esa página deja de valer hasta guardar). El visor dibuja encima solo lo
+  pasajero: el contorno de la elegida, lo que se arrastra, el recuadro de recortar y la señal de comentario. Los cuadros
+  de texto nuevos, con los renglones que calcula la app (como hoy, T:3674-3686), como objetos de texto Helvetica en un
+  sello en memoria; al guardar, `mesa_guardar.py` escribe el FreeText de siempre y el documento se reabre.
+- Versiones, una cosa cada una: 0.48, ver y elegir las marcas que ya hay (leerlas al abrir con su color; la pestaña
+  Marcas y `mesaIr` con recuadro; la paleta y el menú de `MesaMac`, reutilizados; el aviso `seleccion` y el menú de lo
+  seleccionado; clic, doble clic y botón derecho en una marca; crear, cambiar o borrar, «aún no está»; de paso, el fallo
+  de Apple con Miniaturas y el texto de Ajustes; a mano: CECO, el de Vista Previa y copiar de una factura, lo que quedó
+  de la puerta 3). 0.49, resaltar, subrayar, tachar y mensajes (crear, cambiar modo y color, comentar y borrar, en las
+  nuevas y en las que ya había; las que no se han guardado siguen tras R3 y la reapertura; miniaturas al día; prueba
+  fija). 0.50, guardar, primero en copias (`mesaGuardar` con `mesa_guardar.py` y un destino; un modo «copias» del
+  interruptor de la página; los dos visores; la copia se abre en otra pestaña). 0.51, notas y cuadros de texto (crear,
+  elegir, mover, ensanchar y escribir encima, también en los de otros programas; cursores; prueba fija). 0.52, recortar
+  (recuadro, imagen sin las marcas, dibujada sin `FPDF_ANNOT`, y la tarjeta; también desde el menú), y la lista entera
+  para la puerta 4.
+- Para el usuario: (1) doble clic sobre una marca, su comentario (como Acrobat y la Mesa de ahora); fuera de las marcas,
+  la palabra (0.46); (2) botón derecho, como el clic, con el menú de la marca o de lo seleccionado (como Vista Previa y
+  PDF Expert); (3) las copias, al lado del original con «(copia Mesa)» en el nombre, o en una carpeta aparte. Fuera de
+  F4: deshacer, el clic fuerte (Consultar) y los formularios; el recuadro ya estaba fuera (decisión 4 de F3).
+- I4 en F4: el contrato se amplía sin cambiar lo que hay (`mesaGuardar` con destino; lo demás, órdenes y avisos que el de
+  Apple ya tiene); cambian textos de `mesa.js` (`SIN_TEXTO` con el propio, Ajustes).
 
 ## 8. Pruebas
 
@@ -3515,6 +3701,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 20/12/2026 | — (F4) | Lista de paridad (§7b, 100 puntos), lo que hacen otros, lo medido en el corpus y la propuesta de F4 (0.48–0.52), por aprobar | Nube: color leído de la apariencia en 314 de 314 marcas; PDFium esconde, cambia de color y crea marcas en memoria; su FreeText sale con borde y en un renglón; un sello con texto, bien con tildes. Los Widget del tema no son formularios |
 | 20/12/2026 | — | `motor.json` del Mac, también en el índice: la instalación de la 0.47 dio el corpus 4819 de 4822 porque solo se habían puesto al día los enlaces, y el índice de De Grauwe, la JIE y el KOF trae ahora el sitio de sus /FitH y /FitR (71 entradas; 73, igual; una diferencia por documento). Se verá en la próxima instalación | Nube: `/tmp/arnes047/motor_json.py`, sin nada raro |
 | 20/12/2026 | — | 0.47 instalada (12:08, 1633 de 1633) y probada («Todo funciona bien»); la prueba fija, solo cuando se pide (`scripts/instalar_app.sh`, con `~/.tcee/visor/prueba-fija-tras-instalar`; `app/pruebas/instalador.sh`, 12 casos) | Nube: instalador simulado 12 de 12 |
 | 18/12/2026 | 0.47 | Enlaces, volver y vista previa (plan aprobado a las 18:08): `Visor/Enlaces.swift`, `Visor/EnlacesVista.swift`, `MesaLectura` (bloque «Enlaces (0.47)»), `Motor` (`paginaDe` con `FPDFDest_GetView`, `recorte`), `mesaVolver` y `MesaMac.volver`, `mesa.volver` y `mesa.adelante`; `casos_motor.py` y `CasosMotor.swift`; `motor.json` del Mac; los arreglos de la revisión. Pruebas: T = 1633 [Probable] | Nube: sintaxis (tree-sitter); instalador simulado; `seleccion.py` 44/44; `ver_mesa.js`; revisión del código por un agente que no lo había visto |
