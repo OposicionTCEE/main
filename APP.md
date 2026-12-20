@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.48.1, 8-20/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.49, 8-20/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1787,4 +1787,17 @@ después.
   escalones a la izquierda. Las versiones pequeñas se rehacen la primera vez. Cómo probarla: instalar (al abrirse hace la
   prueba fija: unos 2 minutos, sin mover ni tapar su ventana); abrir el tema 9 de CECO por la página 23 y otros resaltados
   de varios renglones (CECO, el anotado con Vista Previa); pulsar un resaltado en la junta entre dos renglones; mirar las
-  miniaturas y un zoom alto. Decir a Claude «hecho» y qué no sale como se esperaba.
+  miniaturas y un zoom alto. Decir a Claude «hecho» y qué no sale como se esperaba. Instalada a las 19:27 (1656 de 1656):
+  «Se ve todo genial».
+
+  **0.49 (20/12/2026, de prueba)**: con el visor propio ya se hacen, cambian y borran marcas: resaltar, subrayar y tachar
+  lo seleccionado (con el Resaltador o desde el menú), los mensajes para un agente, cambiar el modo y el color de una marca
+  (también con 1, 2, 3 y 4), comentarla, y borrar cualquiera (Borrar o ⌫), también las que ya traía el PDF; de las notas y
+  de las marcas de otros programas, su comentario. Los subrayados y los tachados también los pinta la Mesa, como los
+  resaltados, con la misma raya que antes. Las miniaturas enseñan las marcas nuevas. Aún no se guardan (la 0.50): duran
+  mientras la pestaña está abierta y se pierden al cerrarla o al cerrar la app; hacer notas y cuadros de texto, escribir en
+  ellos y recortar, aún no con el visor propio. Cómo probarla: instalar (al abrirse hace la prueba fija: unos 2 minutos,
+  sin mover ni tapar su ventana); en un PDF, resaltar, subrayar y tachar unos renglones (también de dos páginas), cambiar
+  el color y el modo de una marca nueva y de una que ya traía, comentar una, borrar otra de cada clase, dejar un mensaje
+  para un agente; mirar la pestaña Marcas, las miniaturas y un zoom alto; cambiar a otra pestaña unos segundos y volver
+  (las marcas tienen que seguir). Decir a Claude «hecho» y qué no sale como se esperaba.

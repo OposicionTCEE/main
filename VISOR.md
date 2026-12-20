@@ -41,6 +41,41 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   de Apple con Miniaturas («Vamos a eliminar la opción del Visor Apple al final»), las copias solo para probar («luego se
   guardará sobre el original, como todo el resto de visores») y el recuadro con ⌥, para más adelante si hace falta. Sí:
   el doble clic sobre una marca abre su comentario; el botón derecho, como el clic; sin la chincheta de Acrobat.
+- **0.49, hacer, cambiar y borrar marcas** (20/12/2026; F4; tras la 0.48.1, «Se ve todo genial. Pasamos a lo siguiente»,
+  23:14; §7b, «Hecho en la 0.49»):
+  - Qué hace, con el visor propio: resaltar, subrayar, tachar y los mensajes para un agente, nuevos o de los que ya traía el
+    PDF: hacerlos con lo seleccionado, cambiarles el modo y el color, comentarlos y borrarlos; de las notas y de las marcas
+    de otros programas que ya traía el PDF, su comentario; y borrar cualquiera. Lo de la página (menú, ventanitas, teclas,
+    pestaña Marcas, bandeja) ya estaba: faltaban `mesaMarcar` y `mesaQuitarMarca`. Avisado al usuario al empezar (comentar y
+    borrar notas, cuadros de texto y marcas de otros programas, más de lo previsto: «Si prefieres dejarlo para entonces,
+    dímelo»). Sin guardar (la 0.50): duran mientras la pestaña está abierta, también si se vacía (R3) o se recicla su
+    documento (R2); al cerrar la pestaña o la app, se pierden.
+  - `Marcas.swift`: `FormaMarca`, `MarcaPintada` (la de la 0.48.1, `ResaltadoMesa`, con su forma), `CambioMarca` (dibujo,
+    comentario o borrada), `DiarioMarcas` (lo que ha cambiado de cada marca y en qué orden), `Marcas.claseDe`, `aplicar` (la
+    lista del PDF con el diario puesto), `franjasPorPagina` y `pintada`; `PintorMarcas.trazos`: también la raya de los
+    subrayados y los tachados, opaca, sin multiplicar (1 punto; la del subrayado, de 0,5 a 1,5 sobre el pie del renglón; la
+    del tachado, centrada en su mitad: las de PDFium, medidas con la 8193).
+  - Motor: `homogeneizar` esconde a PDFium todas las marcas de texto (I13, ampliada) y las borradas del diario, de cualquier
+    tipo, pinta encima lo nuevo o cambiado del diario y vuelve al /F de antes de lo que ya no hay que esconder;
+    `AnotacionesPDFium.Primera` (el /F y el id de cada anotación la primera vez); `ponerDiario` (I14; las páginas que
+    cambian se vuelven a preparar al dibujarlas, también las abiertas de R5); `pintarMarcas` (la de la 0.48.1,
+    `pintarResaltados`); `marcasHomogeneizadas` cuenta cada página una vez.
+  - Hallado antes de instalar, con la copia en Python de `casos_marcas.py` [Seguro]: al dibujar una página, PDFium agranda
+    el /Rect de los trazos a mano (por la mitad de su grosor) y deja las notas en 20 × 20 puntos, y con él cambiaba su id de
+    respaldo: borrar un trazo sin /NM ya dibujado no hacía nada. Arreglo: el id de la primera vez (`Primera`), que es el de
+    `LectorMarcas`, que no las dibuja.
+  - `MesaLectura`: `marcar` (mesaMarcar) y `quitarMarca` (mesaQuitarMarca); en la pestaña, `diario`, `marcasDelFichero` y
+    `deFichero`; `cambiar`, `repintarMarcas` y `pedirGeometria`. Al cambiar el dibujo de una página sube su versión (lo
+    que el motor dibujó antes ya no vale) y lo que había de ella en el cupo se sigue viendo, `anticuadas`, hasta que llega
+    lo nuevo: la página, sus trozos, su pequeña y su miniatura. Las pequeñas de una página con marcas sin guardar no se
+    leen ni se guardan en disco (allí están como en el fichero). Al reabrir (R3), el diario va al documento nuevo antes de
+    dibujar nada. En `mesa.log`, «lectura marca cambiada», solo con tipos y cuentas.
+  - `TCEE.swift`: mesaMarcar y mesaQuitarMarca, también al visor propio. `mesa.js`: el texto de Ajustes › Mesa.
+  - Pruebas: 8 más sin PDFium en `PruebasMarcas.swift` (`probarDiario`: el diario, `aplicar`, `claseDe`, `franjasPorPagina`,
+    `pintada`, `trazos` y la raya pintada en un mapa); con PDFium, la raya del subrayado, la del tachado y el trazo a mano en
+    la página, y 2 más: la página otra vez con un diario (`diarioMarcasPrueba`: una marca del PDF cambiada, otra y el
+    trazo a mano borrados, un tachado nuevo y el comentario de una nota) y sin él, como al principio. T = 1666 [Probable:
+    contado a mano]. Se pide la prueba fija: toca el dibujo.
 - **0.48.1, los resaltados los pinta la Mesa** (20/12/2026; aprobado por el usuario a las 18:43, «Sí», tras su captura de
   las 18:27: «los límites del renglón no están bien delimitados y se solapan con los del siguiente y el anterior»; §7b,
   «Dibujo de los resaltados»):
@@ -63,6 +98,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     Python, que las franjas no se pisan y no cambian otra vez, `enMapa` y lo que pinta `PintorMarcas` en un mapa como el
     del motor); con PDFium, un resaltado de tres renglones que se pisan en `CasosMarcas.swift`, pintado una sola vez.
     T = 1656 [Probable: contado a mano]. Se pide la prueba fija: toca el dibujo.
+  - Instalada el 20/12/2026 a las 19:27 (1656 de 1656, como se contó) y probada: «Se ve todo genial» (23:14). La prueba
+    fija, válida: 0 atascos y en uso, como máximo, 417 MB (la 0.47, 401; la meta, 400 o menos). Los 16 MB de más, sin
+    explicar [Suposición: ruido, o las 257 pequeñas que se volvieron a hacer por el nombre nuevo del libro en disco]; se
+    vuelve a mirar en la prueba fija de la 0.49 y, si pasa de 410, se busca la causa.
 - **0.48, ver y elegir las marcas que ya hay** (20/12/2026; F4, primera versión; el agente que revisaba el código se paró
   sin acabar, a petición del usuario, 17:47: «No hagas esto en cada ronda, no es necesario. Si el programa no compila, lo
   sabemos directamente y podremos corregirlo»; desde entonces, sin agente revisor salvo que lo pida):
@@ -1245,6 +1284,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 20/12/2026 | Sin agente que revise el código en cada versión | El usuario (17:47): «No hagas esto en cada ronda, no es necesario. Si el programa no compila, lo sabemos directamente y podremos corregirlo. Así tampoco gastamos cuota de forma estúpida». Un fallo de compilación lo da el instalador en el Mac (no instala) |
 | 20/12/2026 | No se arregla el fallo del visor de Apple con Miniaturas (§7b, 15) | El usuario: «Vamos a eliminar la opción del Visor Apple al final, por lo que es sumar trabajo innecesariamente» |
 | 20/12/2026 | Los resaltados los pinta la Mesa, cada marca de una vez y con los renglones cortados a mitad de lo que se pisan (0.48.1; I13) | El usuario (18:43, «Sí») eligió el arreglo limpio frente al rápido (cortar los renglones y que los pinte PDFium), que deja una raya en cada junta (§7b, «Dibujo de los resaltados»). Así lo hacen Acrobat y Vista Previa: la marca entera en un grupo transparente. Dos marcas distintas que se pisan sí se suman, como en ellos |
+| 20/12/2026 | Los subrayados y los tachados también los pinta la Mesa, con la raya de PDFium (0.49; I13) | Una sola manera de pintar las marcas de texto, las del PDF y las nuevas: así se ven iguales venga de donde venga (la decisión del usuario de F4) y una marca nueva no necesita una anotación en la memoria de PDFium. La raya, la que PDFium les hacía en la 0.48 (medida con la 8193): lo que ya vio el usuario |
+| 20/12/2026 | Las marcas sin guardar, en un diario de la pestaña (0.49; I14), no en anotaciones de PDFium | Las anotaciones hechas en la memoria de un FPDF_DOCUMENT se perderían al reciclarlo (R2) o al vaciar la pestaña (R3); el diario sigue y se vuelve a aplicar al cargar cada página. Y guardar (0.50) lo hace `mesa_guardar.py`, no PDFium: el diario es lo que se le manda (poner y quitar) |
+| 20/12/2026 | En la 0.49, comentar y borrar también las notas, los cuadros de texto y las marcas de otros programas que ya traía el PDF | Más de lo previsto en el plan (crear notas y cuadros, en la 0.51), avisado al usuario al empezar la 0.49 para que pudiera dejarlo para entonces. Es lo mismo que con el visor de Apple (lista de paridad, 19 y 41) y no cambia su dibujo |
 
 ## 3. Mapa de ficheros
 
@@ -1291,9 +1333,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Enlaces.swift` | Enlaces (0.47, §1 y §7, «Enlaces (0.47)»): `Enlaces` (`enPunto`, `seSigue(comando:)`, `rotulo`, `sitio`, `url`, `altura`, `izquierda`, `franjaPrevia`), `SitioLectura` y `HistorialSaltos`; sin AppKit ni PDFium | 0.47 |
 | `app/mac/Visor/EnlacesVista.swift` | Lo que se enseña de los enlaces (0.47): `RotuloEnlace`, `BotonVolver` y `VistaPrevia` (AppKit; las pone MesaLectura) | 0.47 |
 | `app/mac/Pruebas/PruebasEnlaces.swift` | Pruebas de `Enlaces.swift` (0.47), con enlaces y geometrías hechos a mano | 0.47 |
-| `app/mac/Visor/Marcas.swift` | Marcas (0.48, §7b): `MarcaPDF`, `LineaMarca`, `Marcas`, `ColorMarca` (la regla de colores de mesa.js), `AdornoMarca`, `VistaContorno`, `VistaSenal`, `ControlesMesa` (protocolo: la paleta y el menú de TCEE.swift) y `CapaControles`. Desde la 0.48.1, `Marcas.franjas`, `ResaltadoMesa` y `PintorMarcas` (los resaltados, pintados por la Mesa) | 0.48 |
-| `app/mac/Pruebas/PruebasMarcas.swift` | Pruebas de `Marcas.swift` y, con PDFium, de leer las marcas y del dibujo de la Mesa (0.48) | 0.48 |
-| `app/mac/Pruebas/CasosMarcas.swift` | Casos generados por `scripts/visor/casos_marcas.py`: no editar a mano. Desde la 0.48.1, también los de `Marcas.franjas`, de su copia en Python (`franjas`) | 0.48 |
+| `app/mac/Visor/Marcas.swift` | Marcas (0.48, §7b): `MarcaPDF`, `LineaMarca`, `Marcas`, `ColorMarca` (la regla de colores de mesa.js), `AdornoMarca`, `VistaContorno`, `VistaSenal`, `ControlesMesa` (protocolo: la paleta y el menú de TCEE.swift) y `CapaControles`. Desde la 0.48.1, `Marcas.franjas` y `PintorMarcas` (los resaltados, pintados por la Mesa); desde la 0.49, `FormaMarca`, `MarcaPintada` (antes `ResaltadoMesa`), `CambioMarca`, `DiarioMarcas`, `Marcas.claseDe`, `aplicar`, `franjasPorPagina` y `pintada`, y `PintorMarcas.trazos` (también subrayados y tachados) | 0.48 |
+| `app/mac/Pruebas/PruebasMarcas.swift` | Pruebas de `Marcas.swift` y, con PDFium, de leer las marcas y del dibujo de la Mesa (0.48); desde la 0.49, `probarDiario` y la página con un diario | 0.48 |
+| `app/mac/Pruebas/CasosMarcas.swift` | Casos generados por `scripts/visor/casos_marcas.py`: no editar a mano. Desde la 0.48.1, también los de `Marcas.franjas`, de su copia en Python (`franjas`); desde la 0.49, el diario de prueba y lo que da la página con él (`diarioMarcasPrueba`, `pixelesDiarioPrueba`) | 0.48 |
 | `app/mac/Visor/Clics.swift` | Doble y triple clic (0.46, §1 y §7, «Doble y triple clic y ⇧+clic (0.46)»): `UnidadSeleccion` y `Clics` (`palabra`, `parrafo`, `unidad`, `extremos`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.46 |
 | `app/mac/Pruebas/PruebasClics.swift` | Pruebas de `Clics.swift` (0.46): renglones hechos a mano (lo que da la copia en Python) | 0.46 |
 | `app/mac/Visor/Notas.swift` | Notas al pie al final de lo copiado (0.45.2, §1 y §7, «Notas al pie (0.45.2)»): `Notas` (`empiezaLlamada`, `separarLlamada`, `altoTexto`, `dePagina`, `copiar`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.45.2 |
@@ -1366,10 +1408,17 @@ Invariantes que no se pueden romper:
   `shouldInterpolate: true`: el suavizado lo decide quien pinta. Lo que se añada al lienzo (selección, marcas: F3, F4) se
   encaja igual o se pinta encima sin mover las páginas; lo que cambie el sitio de una página invalida su marco con 3 puntos
   de más (el borde y el píxel que puede pasar el sitio encajado).
-- **I13** (0.48.1). Los resaltados no los dibuja PDFium: al cargar cada página, `AnotacionesPDFium.homogeneizar` los esconde
-  (el bit Hidden de /F, solo en la memoria del FPDF_DOCUMENT; se rehace tras reciclar) y guarda sus franjas, y todo lo que
-  dibuje una página con `FPDF_RenderPageBitmap` llama justo después a `pintarResaltados` con el mismo mapa, origen y tamaño.
-  Una manera nueva de dibujar una página que no lo haga la sacaría sin sus resaltados.
+- **I13** (0.48.1; desde la 0.49, todas las marcas de texto). Los resaltados, subrayados y tachados no los dibuja PDFium: al
+  cargar cada página, `AnotacionesPDFium.homogeneizar` los esconde (el bit Hidden de /F, solo en la memoria del
+  FPDF_DOCUMENT; se rehace tras reciclar) y guarda lo que pinta la Mesa (`MarcaPintada`: los del PDF y los del diario), y
+  todo lo que dibuje una página con `FPDF_RenderPageBitmap` llama justo después a `pintarMarcas` con el mismo mapa, origen
+  y tamaño. Una manera nueva de dibujar una página que no lo haga la sacaría sin sus marcas de texto.
+- **I14** (0.49). Las marcas sin guardar están en el diario de la pestaña (`Pestana.diario`, `DiarioMarcas`), que sigue al
+  vaciarla (R3), y su `DocumentoPDFium` tiene una copia (`ponerDiario`), que sigue al reciclarlo (R2): se le da al
+  reabrirlo, antes de dibujar nada, y con cada cambio, en la cola del motor y antes de lo que se pida después. Una página
+  cuyo dibujo cambia sube de versión (`versionMarcas`: lo dibujado antes no se pone) y no usa sus pequeñas del disco, que
+  están como en el fichero. Las anotaciones se reconocen por el id que tenían la primera vez (`Primera`): PDFium cambia el
+  /Rect de algunas al dibujarlas.
 - **I9** (0.17). Un `DocumentoPDFium` solo se usa en la cola del motor: dentro de `MotorPDFium.en` (lo normal en la app),
   de `esperando` (pruebas) o del `listo` de `abrir`; cada método lo vigila con `dispatchPrecondition`. Se cierra con
   `cerrar()` o, si nadie lo hizo, al soltarlo: el `deinit` manda el cierre a la cola. El motor es uno solo
@@ -1482,6 +1531,13 @@ Desde la 0.48 (F4), con el visor propio: `mesaAbrir` contesta `marcas: []` y las
 de la regla de copiar y los renglones de todas las páginas), `marcaPulsada`, `herramienta` y `menu`. Siguen sin estar
 `mesaMarcar`, `mesaQuitarMarca`, `mesaOcultarMarca`, `mesaRecortar` y `mesaGuardar` (contestan «aún no está»). I4: el
 contrato se amplía (un aviso más: 11) sin cambiar lo que había.
+
+Desde la 0.49, con el visor propio, `mesaMarcar` pone una marca en el diario de la pestaña y la pinta (resaltado, mensaje,
+subrayado o tachado, nuevo o del PDF; de una nota del PDF o de una marca de otro programa, `tipo` «otra», solo su
+comentario) y contesta `{lineas}`: las de un resaltado, sus franjas (las que pinta la Mesa); las de los demás, las pedidas.
+Una nota o un cuadro de texto nuevos, o escribir en uno, contestan «aún no está» (la 0.51). `mesaQuitarMarca` borra
+cualquier marca: una nueva sale del diario; una del PDF queda borrada en él. Siguen sin estar `mesaOcultarMarca`,
+`mesaRecortar` y `mesaGuardar`. El contrato no cambia (I4).
 
 ## 7. Selección
 
@@ -2053,6 +2109,21 @@ programas como las dejaron, cambió: con el dibujo de la Mesa (§2).
 y el menú), 60 (Esc), 69 (Marcas y `mesaIr` con recuadro), 74 (los mensajes de un PDF ya anotado: los lee la página), 81
 (leer las marcas al abrir, con el aviso «marcas») y 91 (el botón derecho; el clic fuerte, fuera).
 
+**Hecho en la 0.49** (de la lista de paridad; sin guardar, que es la 0.50): 10–13 (resaltado, subrayado, tachado y mensaje,
+con el dibujo de la Mesa), 14 y 15 (en varias páginas y su comentario, en la memoria: una marca con renglones en varias
+páginas; en el fichero, en la 0.50), 19 (de otros programas: comentar o borrar), 23, 24 (Comentario sobre el texto; la nota,
+fuera de él, en la 0.51), 27 (Agente), 39 (modo y color, también con 1, 2, 3 y 4: 59), 40 (el comentario), 41 (borrar, también
+con ⌫: 61; ↩ en una nota o un cuadro, en la 0.51), 68 (las miniaturas enseñan las marcas nuevas: la pequeña de la página se
+vuelve a pedir), 71 (el punto de la pestaña con marcas sin guardar, de la página) y 72 (el mensaje, en magenta). Las de la
+página (menú, ventanitas, teclas, pestaña Marcas, bandeja) ya estaban hechas; estas, por `mesaMarcar` y `mesaQuitarMarca`.
+
+**Dibujo de subrayados y tachados (0.49)** (I13). Hasta la 0.48.1 se los dejaba a PDFium sin el dibujo de su programa
+(`FPDFAnnot_SetAP(…, nil)`) y con el color de la Mesa, y PDFium les hacía uno: una raya de 1 punto de lado a lado de cada
+renglón, la del subrayado de 0,5 a 1,5 puntos sobre su pie y la del tachado centrada en su mitad, opaca (medido con la
+8193, a escala 3). Desde la 0.49 la pinta la Mesa igual (`PintorMarcas.trazos`), también la de los nuevos, que no tienen
+anotación en PDFium: los dibuja el diario (I14). El borde suavizado lo hace CoreGraphics en vez de PDFium: puede cambiar
+algún píxel del borde, no la raya.
+
 **Dibujo de los resaltados (0.48.1)** (aprobado el 20/12/2026 a las 18:43; I13). Lo que vio el usuario en la 0.48 (tema 9 de
 CECO, página 23): bandas más oscuras entre renglón y renglón. Medido en la nube con la 8193 y con su PDF:
 - El resaltado (9 cuadriláteros: el título en dos trozos y 7 renglones) lo guardó Acrobat con renglones de 22,4 puntos y
@@ -2145,8 +2216,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1656 desde la 0.48.1 [Probable: contado a mano]: 4 más en `PruebasMarcas.swift` (`probarFranjas`, sin PDFium). Sin
-  PDFium, T = 1301.
+- T = 1666 desde la 0.49 [Probable: contado a mano]: 10 más en `PruebasMarcas.swift` (8 sin PDFium, `probarDiario`, y 2
+  con él: la página con un diario y sin él). Sin PDFium, T = 1309.
+- T = 1656 desde la 0.48.1 (contado a mano y confirmado al instalar): 4 más en `PruebasMarcas.swift` (`probarFranjas`, sin
+  PDFium). Sin PDFium, T = 1301.
 - T = 1652 desde la 0.48 (contado a mano y confirmado al instalar): 19 más en `PruebasMarcas.swift` (13 sin PDFium y 6 con
   él, con el PDF de `CasosMarcas.swift`). Sin PDFium, T = 1297.
 - T = 1633 desde la 0.47 (contado a mano y confirmado al instalar): 10 más en `PruebasEnlaces.swift`, sin PDFium, y 5 enlaces más en los
@@ -3844,6 +3917,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 20/12/2026 | 0.49 | Hacer, cambiar y borrar marcas con el visor propio, sin guardar: en `Marcas.swift`, `FormaMarca`, `MarcaPintada`, `CambioMarca`, `DiarioMarcas`, `Marcas.claseDe`, `aplicar`, `franjasPorPagina`, `pintada` y `PintorMarcas.trazos` (subrayados y tachados, pintados por la Mesa: I13); en el motor, `homogeneizar` con el diario, `Primera`, `ponerDiario` y `pintarMarcas`; en `MesaLectura`, `marcar`, `quitarMarca`, el diario de la pestaña, las versiones de las páginas y las imágenes anticuadas (I14); mesaMarcar y mesaQuitarMarca en TCEE.swift; Ajustes › Mesa; pruebas: `probarDiario`, el diario en `CasosMarcas.swift` | Nube: sintaxis y nombres (`--modulos`), instalador simulado, `ver_mesa.js`; los casos con la 8193, y con ellos el fallo del id de los trazos a mano (arreglado: `Primera`) |
+| 20/12/2026 | — | 0.48.1 instalada (19:27, 1656 de 1656) y probada («Se ve todo genial»); la prueba fija, válida: 0 atascos, en uso máx 417 MB | Mac: `mesa.log` y `prueba_fija.py` |
 | 20/12/2026 | 0.48.1 | Los resaltados los pinta la Mesa (aprobado a las 18:43): `Marcas.franjas`, `ResaltadoMesa` y `PintorMarcas` en `Marcas.swift`; en el motor, `homogeneizar` (los esconde a PDFium y guarda sus franjas), `pintarResaltados` tras cada `FPDF_RenderPageBitmap` (I13) y `leer` (sus franjas como renglones); `pequenas-400-resaltados`; pruebas: `probarFranjas` y un resaltado de renglones que se pisan en `CasosMarcas.swift` | Nube: sintaxis y nombres (`--modulos`), los casos con la 8193; el dibujo, imitado con su PDF (tema 9, p. 23): sin bandas ni rayas |
 | 20/12/2026 | — | 0.48 instalada (18:22, 1652 de 1652) y probada («Por lo demás, todo perfecto»); en los escaneados con OCR, bandas en los resaltados de varios renglones: medido y comparado (§7b, «Dibujo de los resaltados») | Nube: su PDF, con la 8193 |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |

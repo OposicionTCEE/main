@@ -4237,9 +4237,9 @@ final class Puente: NSObject, WKScriptMessageHandler {
             mesa.elegir(en: web?.window) { r in self.contestar(id, r) }
         // las marcas (0.9): las dibuja MesaMac en el documento abierto; las guarda en el mismo PDF scripts/mesa_guardar.py
         case "mesaMarcar":
-            contestar(id, pdfium ? lectura.noDisponible("Marcar") : mesa.marcar(cuerpo))
+            contestar(id, pdfium ? lectura.marcar(cuerpo) : mesa.marcar(cuerpo))          // 0.49: también en el de prueba
         case "mesaQuitarMarca":
-            contestar(id, pdfium ? lectura.noDisponible("Quitar una marca") : mesa.quitarMarca(cuerpo))
+            contestar(id, pdfium ? lectura.quitarMarca(cuerpo) : mesa.quitarMarca(cuerpo))
         case "mesaOcultarMarca":
             contestar(id, pdfium ? lectura.noDisponible("Ocultar una marca") : mesa.ocultarMarca(cuerpo))
         case "mesaMenu":

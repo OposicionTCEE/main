@@ -6,7 +6,10 @@ Vista Previa y la Mesa, y lo que el motor tiene que dar con él:
   - la geometría de las páginas con marcas;
   - unos píxeles de la página 1 dibujada con el dibujo de la Mesa (AnotacionesPDFium.homogeneizar) y cuántas cambia; desde la
     0.48.1, los resaltados los pinta la Mesa (PintorMarcas: cada marca de una vez, multiplicando), aquí con la misma cuenta;
-  - los casos de la regla de los renglones de un resaltado (Marcas.franjas, 0.48.1), sacados de su copia de aquí (`franjas`).
+  - los casos de la regla de los renglones de un resaltado (Marcas.franjas, 0.48.1), sacados de su copia de aquí (`franjas`);
+  - 0.49: los subrayados y tachados, también pintados por la Mesa (la raya de PDFium), y un diario (marcas sin guardar) para la
+    página 1: una marca del PDF cambiada, otra borrada, un trazo a mano borrado, un tachado nuevo y el comentario de una nota,
+    con lo que tiene que dar la página dibujada otra vez (DocumentoPDFium.ponerDiario).
 El texto va con la fuente Tipo 3 de casos_motor.py (sus glifos, dentro del PDF: nada depende de las fuentes del ordenador).
 Hace con pypdfium2 lo mismo que AnotacionesPDFium en app/mac/Visor/Motor.swift. Los colores de la Mesa de las marcas de
 prueba van aquí escritos (la regla, ColorMarca, la prueban sus casos en PruebasMarcas.swift y en app/pruebas/ver_mesa.js).
@@ -44,6 +47,12 @@ MESA = {
 }
 # La opacidad con que pinta la Mesa los resaltados (ColorMarca.opacidadResaltado)
 OPACIDAD_RESALTADO = 0.45
+# 0.49: las formas de las marcas de texto (FormaMarca) y la raya de PDFium (PintorMarcas.grueso y subida)
+FORMAS = {'Highlight': 'resaltado', 'Underline': 'subrayado', 'StrikeOut': 'tachado'}
+GRUESO, SUBIDA = 1.0, 1.0
+# 0.49: el tachado nuevo del diario de prueba (sobre la ventanita del resaltado, que no se dibuja) y el trazo a mano borrado
+NUEVO_TACHADO = (100, 15, 180, 35)
+PUNTO_TRAZO = (225, 40)
 # 0.48.1: entradas de los casos de Marcas.franjas (x0, y0, x1, y1 en el espacio del PDF); lo esperado sale de `franjas`
 CASOS_FRANJAS = [
     # tres renglones de un escaneado con OCR, como los guarda Acrobat: 22,4 de alto, a 13 de distancia
@@ -203,6 +212,8 @@ def pdf_de_prueba():
         'mensaje': (c4[2] - 10, 130),
         'oculta': (240, 100),
         'solapado': (60, 47),               # 0.48.1: donde se pisaban los dos primeros renglones (de 40,8 a 50,2)
+        'subrayado': (40, 97.2),            # 0.49: en su raya (de 96,5 a 97,5: su renglón empieza en 96)
+        'tachado': (40, 73.7),              # 0.49: en su raya (de 73 a 74: la mitad de su renglón, de 66 a 81)
     }
     return bytes(salida), puntos
 
@@ -414,39 +425,77 @@ def leer(p, pagina, escondidas=frozenset()):
     return res
 
 
-def homogeneizar(p):
-    """Como AnotacionesPDFium.homogeneizar, con los colores de MESA (aquí escritos; la regla se prueba aparte). Desde la
-    0.48.1, los resaltados se esconden a PDFium y se devuelven para pintarlos (franjas, rgb, opacidad), como hace la Mesa.
-    Devuelve (cuántas tomó, los resaltados que pinta la Mesa, los números de las anotaciones escondidas)"""
-    hechas, resaltados, escondidas = 0, [], set()
-    for i in range(c.FPDFPage_GetAnnotCount(p)):
+def homogeneizar(p, pagina=1, diario=(), originales=None):
+    """Como AnotacionesPDFium.homogeneizar (0.49), con los colores de MESA (aquí escritos; la regla se prueba aparte): las de
+    texto se esconden a PDFium y se devuelven para pintarlas (forma, franjas, rgb, opacidad), como hace la Mesa; las del
+    diario cambiadas, como dice él, y las borradas, escondidas. `diario`: [(id, 'dibujo', marca) | (id, 'comentario', texto)
+    | (id, 'borrada', None)], en orden; `originales`: el /F y el id de la primera vez (AnotacionesPDFium.Primera: al dibujar
+    la página, PDFium agranda el /Rect de los trazos a mano, y con él cambiaría su id de respaldo).
+    Devuelve (cuántas del PDF pinta la Mesa, lo que pinta, los números de las anotaciones que esconde)"""
+    cambios = {ident: (clase_cambio, valor) for ident, clase_cambio, valor in diario}
+    originales = {} if originales is None else originales
+    hechas, pintadas, escondidas = 0, [], set()
+    for i in range(min(c.FPDFPage_GetAnnotCount(p), 5000)):
         a = c.FPDFPage_GetAnnot(p, i)
         try:
             clase = CLASES.get(c.FPDFAnnot_GetSubtype(a))
-            if clase not in ('Highlight', 'Underline', 'StrikeOut'):
+            rect = caja_de(a)
+            if not clase or rect is None:
                 continue
-            ident = texto_de(a, 'NM').strip() or 'subrayado'
-            r, g, b, al = MESA[ident]
-            if clase == 'Highlight':
-                banderas = c.FPDFAnnot_GetFlags(a)
-                if banderas & 2:                                  # escondida en el fichero: tampoco la pinta la Mesa
-                    continue
-                rect = caja_de(a)
-                fr = franjas(renglones_de(a) or ([rect] if rect else []))
-                if not fr or not c.FPDFAnnot_SetFlags(a, banderas | 2):
-                    continue
-                if c.FPDFAnnot_SetAP(a, c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None):
-                    c.FPDFAnnot_SetColor(a, c.FPDFANNOT_COLORTYPE_Color, r, g, b, al)
-                resaltados.append((fr, (r, g, b), OPACIDAD_RESALTADO))
+            ahora = c.FPDFAnnot_GetFlags(a)
+            primera = i not in originales
+            nm = texto_de(a, 'NM').strip()
+            if primera:
+                originales[i] = (ahora, nm or 'p%d-%s-%s' % (pagina, clase, ','.join(uno(v) for v in rect)))
+            original, ident = originales[i]
+            en_fichero = bool(original & 2)
+            cambio = cambios.get(ident)
+            esconder = en_fichero or (cambio is not None and cambio[0] == 'borrada')
+            forma = FORMAS.get(clase)
+            if forma:
+                esconder = True
+                if not en_fichero and (cambio is None or cambio[0] == 'comentario'):
+                    r, g, b, al = MESA[nm or 'subrayado']
+                    cajas = renglones_de(a) or [rect]
+                    rs = franjas(cajas) if forma == 'resaltado' else cajas
+                    if rs:
+                        pintadas.append((forma, rs, (r, g, b), OPACIDAD_RESALTADO if forma == 'resaltado' else 1.0))
+                        hechas += 1
+                    if primera and c.FPDFAnnot_SetAP(a, c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None):
+                        c.FPDFAnnot_SetColor(a, c.FPDFANNOT_COLORTYPE_Color, r, g, b, al)
+            quiero = (original | 2) if esconder else original
+            if quiero != ahora:
+                c.FPDFAnnot_SetFlags(a, quiero)
+            if esconder and not en_fichero:
                 escondidas.add(i)
-                hechas += 1
-                continue
-            if c.FPDFAnnot_SetAP(a, c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None) and \
-                    c.FPDFAnnot_SetColor(a, c.FPDFANNOT_COLORTYPE_Color, r, g, b, al):
-                hechas += 1
         finally:
             c.FPDFPage_CloseAnnot(a)
-    return hechas, resaltados, escondidas
+    for _, clase_cambio, m in diario:
+        if clase_cambio == 'dibujo':
+            x = pintada(m, pagina)
+            if x:
+                pintadas.append(x)
+    return hechas, pintadas, escondidas
+
+
+def pintada(m, pagina):
+    """Marcas.pintada: una marca del diario como la pinta la Mesa en una página (aquí, con el color tal cual: los del diario
+    de prueba ya son de la Mesa)"""
+    forma = FORMAS.get(m['clase'])
+    cajas = [cj for p, cj in m['lineas'] if p == pagina]
+    if not forma or not cajas:
+        return None
+    rgb = tuple(int(m['color'][k:k + 2], 16) for k in (1, 3, 5))
+    return (forma, franjas(cajas) if forma == 'resaltado' else cajas, rgb, OPACIDAD_RESALTADO if forma == 'resaltado' else 1.0)
+
+
+def trazos(forma, rs):
+    """PintorMarcas.trazos: lo que se rellena de una marca (x0, y0, x1, y1)"""
+    if forma == 'resaltado':
+        return rs
+    if forma == 'subrayado':
+        return [(x0, y0 + SUBIDA - GRUESO / 2, x1, y0 + SUBIDA + GRUESO / 2) for x0, y0, x1, y1 in rs]
+    return [(x0, (y0 + y1) / 2 - GRUESO / 2, x1, (y0 + y1) / 2 + GRUESO / 2) for x0, y0, x1, y1 in rs]
 
 
 def cerca(a, b, e=0.01):
@@ -454,13 +503,18 @@ def cerca(a, b, e=0.01):
     return len(a) == len(b) and all(abs(u - v) <= e for r, t in zip(a, b) for u, v in zip(r, t))
 
 
-def pintado(rgb, x, y, resaltados):
-    """El color que deja PintorMarcas en un punto (x, y del PDF) de dentro de sus franjas (lejos de los bordes, donde no
-    cuenta el suavizado): cada marca que lo cubre, una vez, multiplicando su color con su opacidad sobre lo de debajo"""
+def pintado(rgb, x, y, pintadas):
+    """El color que deja PintorMarcas en un punto (x, y del PDF) de dentro de lo que rellena (lejos de los bordes, donde no
+    cuenta el suavizado): cada marca que lo cubre, una vez, en orden; un resaltado multiplica su color con su opacidad,
+    un subrayado o un tachado lo pone encima (opaco)"""
     r, g, b = (float(v) for v in rgb)
-    for fr, (cr, cg, cb), alfa in resaltados:
-        if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in fr):
+    for forma, rs, (cr, cg, cb), alfa in pintadas:
+        if not any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in trazos(forma, rs)):
+            continue
+        if forma == 'resaltado':
             r, g, b = (v * (1 - alfa + alfa * k / 255) for v, k in ((r, cr), (g, cg), (b, cb)))
+        else:
+            r, g, b = (v * (1 - alfa) + alfa * k for v, k in ((r, cr), (g, cg), (b, cb)))
     return tuple(int(round(v)) for v in (r, g, b))
 
 
@@ -514,6 +568,7 @@ def main():
         sys.exit(f'Este PDFium es {pdfium.PDFIUM_INFO} y la app usa {casos_motor.version_fijada()} (app/mac/pdfium.conf): '
                  'corre el script con el Python de scripts/visor/pdfium_nube.sh.')
     datos, puntos = pdf_de_prueba()
+    puntos = dict(puntos, trazo=PUNTO_TRAZO)        # 0.49: el trazo a mano, de PDFium (para ver que vuelve sin el diario)
     if a.pdf:
         with open(a.pdf, 'wb') as f:
             f.write(datos)
@@ -535,15 +590,36 @@ def main():
     # 2) la página 1 con el dibujo de la Mesa (DocumentoPDFium: al cargarla, homogeneizar; luego, leer y dibujar)
     pdf = pdfium.PdfDocument(ruta)
     p = pdf[0]
-    hechas, resaltados, escondidas = homogeneizar(p.raw)
+    originales = {}
+    hechas, pintadas, escondidas = homogeneizar(p.raw, 1, (), originales)
     pagina1 = leer(p.raw, 1, escondidas)
     escala = 2
-    img = p.render(scale=escala, may_draw_forms=False, draw_annots=True).to_pil().convert('RGB')
     alto = p.get_height()
-    pixeles = []
-    for nombre, (x, y) in puntos.items():
-        px, py = int(x * escala), int((alto - y) * escala)
-        pixeles.append((nombre, px, py) + pintado(img.getpixel((px, py)), x, y, resaltados))
+
+    def pixeles_de(lista, pts):
+        img = p.render(scale=escala, may_draw_forms=False, draw_annots=True).to_pil().convert('RGB')
+        r = []
+        for nombre, (x, y) in pts.items():
+            px, py = int(x * escala), int((alto - y) * escala)
+            r.append((nombre, px, py) + pintado(img.getpixel((px, py)), x, y, lista))
+        return r
+
+    pixeles = pixeles_de(pintadas, puntos)
+    # 3) 0.49: la misma página otra vez, con un diario (DocumentoPDFium.ponerDiario y prepararMarcas de nuevo)
+    por_id = {m['id']: m for m in pagina1}
+    trazo = [m for m in pagina1 if m['clase'] == 'Ink'][0]
+    nota = [m for m in pagina1 if m['clase'] == 'Text'][0]
+    verde = dict(por_id['tcee-1'], color='#6FCF97')
+    nuevo = {'id': 'nuevo-1', 'clase': 'StrikeOut', 'tipo': 'tachado', 'lineas': [(1, NUEVO_TACHADO)], 'color': '#E03131',
+             'comentario': '', 'texto': '', 'autor': '', 'tamano': None, 'oculta': False}
+    diario = [('tcee-1', 'dibujo', verde), ('mensaje-1', 'borrada', None), (trazo['id'], 'borrada', None),
+              ('nuevo-1', 'dibujo', nuevo), (nota['id'], 'comentario', 'Ahora otra')]
+    antes_trazo = [x[3:] for x in pixeles if x[0] == 'trazo'][0]
+    hechas_otra, pintadas_diario, _ = homogeneizar(p.raw, 1, diario, originales)
+    medio = ((NUEVO_TACHADO[0] + NUEVO_TACHADO[2]) / 2, (NUEVO_TACHADO[1] + NUEVO_TACHADO[3]) / 2 + 0.2)
+    pixeles_diario = pixeles_de(pintadas_diario, {'resaltado, ahora verde': puntos['resaltado'],
+                                                   'mensaje, borrado': puntos['mensaje'], 'trazo, borrado': PUNTO_TRAZO,
+                                                   'tachado nuevo': medio, 'subrayado, como estaba': puntos['subrayado']})
     pdf.close()
     os.unlink(ruta)
 
@@ -552,7 +628,8 @@ def main():
     solapado = [m for m in documento if m['id'] == 'solapado']
     if (tipos != ['nota', 'otra', 'resaltado', 'subrayado', 'tachado', 'texto'] or len(documento) != 9 or hechas != 5
             or not solapado or not cerca([cj for _, cj in solapado[0]['lineas']], franjas(CASOS_FRANJAS[0]))
-            or len(resaltados) != 3 or len(escondidas) != 3
+            or len(pintadas) != 5 or len(escondidas) != 5 or hechas_otra != 3 or min(antes_trazo) > 200
+            or [x[3:] for x in pixeles_diario if x[0] == 'trazo, borrado'] != [(255, 255, 255)]
             or len([m for m in documento if m['id'] == 'tcee-3'][0]['lineas']) != 2
             or [m['color'] for m in documento if m['id'] == 'tcee-1'] != ['#FFC100']
             or [m['color'] for m in pagina1 if m['id'] == 'tcee-1'] != ['#F2C94C']
@@ -607,11 +684,26 @@ def main():
           f'let escalaPixelesMarcas = {escala}.0',
           'let pixelesMarcasPrueba: [(String, Int, Int, Int, Int, Int)] = [']
     s += [f'    ({cadena(n)}, {x}, {y}, {r}, {g}, {b}),' for n, x, y, r, g, b in pixeles]
+    s += [']', '', '/// 0.49: un diario para la página 1: el resaltado de Acrobat, ahora verde; el mensaje y el trazo a mano, borrados; '
+          'un tachado nuevo; y el comentario de la nota',
+          'let diarioMarcasPrueba: DiarioMarcas = {', '    var d = DiarioMarcas()']
+    for ident, clase_cambio, valor in diario:
+        if clase_cambio == 'dibujo':
+            s.append(f'    d.poner({cadena(ident)}, .dibujo(')
+            s.append(marca_swift(valor).rstrip(',') + '))')
+        elif clase_cambio == 'comentario':
+            s.append(f'    d.poner({cadena(ident)}, .comentario({cadena(valor)}))')
+        else:
+            s.append(f'    d.poner({cadena(ident)}, .borrada)')
+    s += ['    return d', '}()', '',
+          f'/// 0.49: la página 1 dibujada otra vez a escala {escala}, con ese diario',
+          'let pixelesDiarioPrueba: [(String, Int, Int, Int, Int, Int)] = [']
+    s += [f'    ({cadena(n)}, {x}, {y}, {r}, {g}, {b}),' for n, x, y, r, g, b in pixeles_diario]
     s += [']', '']
     with open(a.salida, 'w', encoding='utf-8') as f:
         f.write('\n'.join(s))
     print(f'{a.salida}: {len(documento)} marcas del documento, {len(pagina1)} de la página 1, {hechas} cambiadas; '
-          f'píxeles {[(n, r, g, b) for n, _, _, r, g, b in pixeles]}')
+          f'píxeles {[(n, r, g, b) for n, _, _, r, g, b in pixeles]}; con el diario {[(n, r, g, b) for n, _, _, r, g, b in pixeles_diario]}')
 
 
 if __name__ == '__main__':

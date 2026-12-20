@@ -11,8 +11,11 @@
 //   dibuja con el color de la Mesa que les da esta regla (solo en la memoria: el fichero no cambia). Las dos copias de la
 //   regla se prueban con los mismos casos (PruebasMarcas.swift y app/pruebas/ver_mesa.js).
 // - Resaltados (desde la 0.48.1): no los dibuja PDFium, sino la Mesa, encima de la página que dibuja PDFium: cada marca de
-//   una vez, con sus renglones cortados a mitad de lo que se pisan (`Marcas.franjas`, `ResaltadoMesa`, `PintorMarcas`).
+//   una vez, con sus renglones cortados a mitad de lo que se pisan (`Marcas.franjas`, `MarcaPintada`, `PintorMarcas`).
 //   PDFium pintaba renglón a renglón, y donde dos se pisaban el color iba dos veces (las bandas de los escaneados con OCR).
+//   Desde la 0.49, también los subrayados y los tachados, con la raya de PDFium (1 punto; el subrayado, a 1 punto del borde
+//   de abajo del renglón; el tachado, en su mitad), y las marcas sin guardar: `CambioMarca` y `DiarioMarcas` (lo que ha
+//   cambiado de cada una) y `Marcas.aplicar` (la lista con el diario puesto).
 // - AdornoMarca, VistaContorno y VistaSenal: lo que el visor dibuja encima de la página (el contorno de la marca elegida y la
 //   señal de las que tienen comentario).
 // - ControlesMesa y CapaControles: la paleta y el menú de la Mesa son de la app (TCEE.swift: PaletaMesa, MenuMesa); por I2
@@ -162,6 +165,71 @@ enum Marcas {
         return (tamano, color)
     }
 
+    /// 0.49: la clase (/Subtype) de un tipo de la página web, para las que pinta la Mesa (un mensaje es un resaltado; en 0.9 se
+    /// llamaba encargo); nil en las demás (notas y cuadros de texto: 0.51)
+    static func claseDe(tipo: String) -> String? {
+        switch tipo {
+        case "resaltado", "mensaje", "encargo": return "Highlight"
+        case "subrayado": return "Underline"
+        case "tachado": return "StrikeOut"
+        default: return nil
+        }
+    }
+
+    /// 0.49: la lista de marcas de un documento con su diario puesto: las del PDF sin las borradas, con su versión nueva
+    /// (que conserva el texto de debajo y el autor, si la nueva no los trae) o su comentario nuevo, y después las nuevas, en
+    /// el orden en que se hicieron
+    static func aplicar(_ d: DiarioMarcas, a lista: [MarcaPDF]) -> [MarcaPDF] {
+        guard !d.vacio else { return lista }
+        var r: [MarcaPDF] = []
+        var vistas = Set<String>()
+        for m in lista {
+            vistas.insert(m.id)
+            switch d[m.id] {
+            case .none:
+                r.append(m)
+            case .some(.borrada):
+                continue
+            case .some(.comentario(let c)):
+                var x = m
+                x.comentario = c
+                r.append(x)
+            case .some(.dibujo(let x)):
+                var y = x
+                if y.texto.isEmpty { y.texto = m.texto }
+                if y.autor.isEmpty { y.autor = m.autor }
+                r.append(y)
+            }
+        }
+        for m in d.dibujos where !vistas.contains(m.id) { r.append(m) }
+        return r
+    }
+
+    /// 0.49: los renglones de un resaltado, página a página (en el orden en que salen), como los pinta la Mesa (`franjas`)
+    static func franjasPorPagina(_ lineas: [LineaMarca]) -> [LineaMarca] {
+        var paginas: [Int] = []
+        var cajas: [Int: [CGRect]] = [:]
+        for l in lineas {
+            if cajas[l.pagina] == nil { paginas.append(l.pagina) }
+            cajas[l.pagina, default: []].append(l.caja)
+        }
+        var r: [LineaMarca] = []
+        for p in paginas {
+            for c in franjas(cajas[p] ?? []) { r.append(LineaMarca(pagina: p, caja: c)) }
+        }
+        return r
+    }
+
+    /// 0.49: una marca nueva o cambiada (del diario) tal como la pinta la Mesa en una página; nil si no es de texto o no
+    /// tiene renglones en ella
+    static func pintada(_ m: MarcaPDF, pagina p: Int) -> MarcaPintada? {
+        guard let forma = FormaMarca.de(clase: m.clase),
+              let d = ColorMarca.paraDibujar(clase: m.clase, color: m.color, comentario: m.comentario) else { return nil }
+        let cajas = m.lineas.filter { $0.pagina == p }.map { $0.caja }
+        guard !cajas.isEmpty else { return nil }
+        return MarcaPintada(forma: forma, franjas: forma == .resaltado ? franjas(cajas) : cajas, hex: d.hex, opacidad: d.opacidad)
+    }
+
     /// 0.48.1: los renglones de un resaltado tal como los pinta la Mesa (VISOR.md §7b, «Dibujo de los resaltados»), en el
     /// espacio del PDF, de arriba abajo y de izquierda a derecha:
     /// - los trozos de un mismo renglón (se pisan en altura al menos la mitad del más bajo de los dos) van en una franja, con
@@ -249,21 +317,97 @@ enum Marcas {
     }
 }
 
-/// 0.48.1: un resaltado tal como lo pinta la Mesa encima de la página de PDFium: sus franjas (`Marcas.franjas`, en el
-/// espacio del PDF), su color (#RRGGBB) y su opacidad (ColorMarca.paraDibujar)
-struct ResaltadoMesa: Equatable {
+/// 0.49: cómo pinta la Mesa una marca de texto
+enum FormaMarca: Equatable {
+    case resaltado, subrayado, tachado
+
+    /// La de un /Subtype (Highlight, Underline, StrikeOut); nil si no es una marca de texto
+    static func de(clase: String) -> FormaMarca? {
+        switch clase {
+        case "Highlight": return .resaltado
+        case "Underline": return .subrayado
+        case "StrikeOut": return .tachado
+        default: return nil
+        }
+    }
+}
+
+/// 0.48.1 (desde la 0.49, también subrayados y tachados): una marca de texto tal como la pinta la Mesa encima de la página
+/// de PDFium: su forma, sus renglones en el espacio del PDF (en un resaltado, sus `Marcas.franjas`; en un subrayado o un
+/// tachado, los del fichero o los de la página web), su color (#RRGGBB) y su opacidad (ColorMarca.paraDibujar)
+struct MarcaPintada: Equatable {
+    let forma: FormaMarca
     let franjas: [CGRect]
     let hex: String
     let opacidad: Double
 }
 
-/// 0.48.1: pinta los resaltados en el mapa de bits en el que PDFium acaba de dibujar una página (BGRA de 32 bits en orden
-/// pequeño, alfa premultiplicado, filas de arriba abajo: el de MotorPDFium). Cada marca, de una vez: sus franjas en un solo
-/// trazado, rellenas una sola vez, multiplicando su color con su opacidad (como la apariencia de Acrobat, un grupo
-/// transparente; ni bandas donde se tocaban ni rayas en las juntas). Dos marcas distintas que se pisan sí se suman, como
-/// en Acrobat. Sin PDFium: lo usa el motor tras cada FPDF_RenderPageBitmap y se prueba solo (PruebasMarcas.swift).
+/// 0.49: lo que ha cambiado de una marca sin guardar
+enum CambioMarca: Equatable {
+    /// La pinta la Mesa así: nueva, o una del PDF cambiada (resaltado, mensaje, subrayado o tachado)
+    case dibujo(MarcaPDF)
+    /// Solo su comentario: una nota o una marca de otro programa que ya traía el PDF (su dibujo no cambia)
+    case comentario(String)
+    /// Borrada: una que ya traía el PDF (las nuevas, al borrarlas, salen del diario)
+    case borrada
+}
+
+/// 0.49: las marcas sin guardar de un documento y el orden en que se hicieron (el de pintarlas encima). Lo guarda la pestaña
+/// (MesaLectura: sigue tras vaciarla, R3) y se lo da a su documento (DocumentoPDFium.ponerDiario: sigue tras reciclarlo, R2)
+struct DiarioMarcas: Equatable {
+    private(set) var cambios: [String: CambioMarca] = [:]
+    private(set) var orden: [String] = []
+
+    var vacio: Bool { cambios.isEmpty }
+
+    subscript(id: String) -> CambioMarca? { cambios[id] }
+
+    mutating func poner(_ id: String, _ c: CambioMarca) {
+        if cambios[id] == nil { orden.append(id) }
+        cambios[id] = c
+    }
+
+    mutating func quitar(_ id: String) {
+        guard cambios.removeValue(forKey: id) != nil else { return }
+        orden.removeAll { $0 == id }
+    }
+
+    /// Las nuevas o cambiadas que pinta la Mesa, en el orden en que se hicieron
+    var dibujos: [MarcaPDF] {
+        orden.compactMap { id -> MarcaPDF? in
+            if case .dibujo(let m)? = cambios[id] { return m }
+            return nil
+        }
+    }
+}
+
+/// 0.48.1: pinta las marcas de texto en el mapa de bits en el que PDFium acaba de dibujar una página (BGRA de 32 bits en
+/// orden pequeño, alfa premultiplicado, filas de arriba abajo: el de MotorPDFium). Cada marca, de una vez: lo suyo en un solo
+/// trazado, relleno una sola vez. Un resaltado, sus franjas, multiplicando su color con su opacidad (como la apariencia de
+/// Acrobat, un grupo transparente; ni bandas donde se tocaban ni rayas en las juntas); desde la 0.49, un subrayado o un
+/// tachado, una raya de 1 punto por renglón, opaca, donde la pone PDFium (medido con la 8193: la del subrayado, de 0,5 a
+/// 1,5 puntos sobre el borde de abajo del renglón; la del tachado, de 0,5 por debajo a 0,5 por encima de su mitad). Dos marcas
+/// distintas que se pisan sí se suman, como en Acrobat. Sin PDFium: lo usa el motor tras cada FPDF_RenderPageBitmap y se
+/// prueba solo (PruebasMarcas.swift).
 enum PintorMarcas {
     static let formato = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    /// 0.49: el grueso de la raya de un subrayado o un tachado, en puntos, y lo que sube la del subrayado (su centro) sobre el
+    /// borde de abajo del renglón: los de PDFium (`GenerateUnderlineAP` y `GenerateStrikeOutAP`)
+    static let grueso: CGFloat = 1
+    static let subida: CGFloat = 1
+
+    /// 0.49: lo que se rellena de una marca, en el espacio del PDF: las franjas de un resaltado; la raya de cada renglón de
+    /// un subrayado o un tachado
+    static func trazos(_ m: MarcaPintada) -> [CGRect] {
+        switch m.forma {
+        case .resaltado:
+            return m.franjas
+        case .subrayado:
+            return m.franjas.map { CGRect(x: $0.minX, y: $0.minY + subida - grueso / 2, width: $0.width, height: grueso) }
+        case .tachado:
+            return m.franjas.map { CGRect(x: $0.minX, y: $0.midY - grueso / 2, width: $0.width, height: grueso) }
+        }
+    }
 
     /// Un recuadro del espacio PDF en el mapa: la página vista ocupa `tamano` píxeles desde `origen`, como en
     /// FPDF_RenderPageBitmap con start = origen, size = tamano y rotate = 0 (con su escala en cada eje, por si el redondeo
@@ -277,25 +421,24 @@ enum PintorMarcas {
         return CGRect(x: origen.x + v.minX * sx, y: origen.y + v.minY * sy, width: v.width * sx, height: v.height * sy)
     }
 
-    /// Pinta `resaltados` en `memoria` (`ancho` × `alto` píxeles, `fila` bytes por fila). Devuelve cuántas marcas pintó
+    /// Pinta `marcas` en `memoria` (`ancho` × `alto` píxeles, `fila` bytes por fila), en su orden. Devuelve cuántas pintó
     /// (las que caen fuera del mapa no cuentan).
     @discardableResult
-    static func pintar(_ resaltados: [ResaltadoMesa], en memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int,
+    static func pintar(_ marcas: [MarcaPintada], en memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int,
                        geometria: GeometriaPagina, origen: CGPoint, tamano: CGSize, espacio: CGColorSpace) -> Int {
-        guard !resaltados.isEmpty, ancho > 0, alto > 0, fila >= ancho * 4,
+        guard !marcas.isEmpty, ancho > 0, alto > 0, fila >= ancho * 4,
               let ctx = CGContext(data: memoria, width: ancho, height: alto, bitsPerComponent: 8, bytesPerRow: fila,
                                   space: espacio, bitmapInfo: formato) else { return 0 }
         // de arriba abajo, como el mapa de PDFium (la primera fila de la memoria es la de arriba)
         ctx.translateBy(x: 0, y: CGFloat(alto))
         ctx.scaleBy(x: 1, y: -1)
-        ctx.setBlendMode(.multiply)
         ctx.setShouldAntialias(true)
         let mapa = CGRect(x: 0, y: 0, width: CGFloat(ancho), height: CGFloat(alto))
         var pintadas = 0
-        for r in resaltados {
+        for r in marcas {
             guard let rgb = ColorMarca.rgb(r.hex) else { continue }
             let camino = CGMutablePath()
-            for f in r.franjas {
+            for f in trazos(r) {
                 let c = enMapa(f, geometria: geometria, origen: origen, tamano: tamano)
                 if !c.isNull, c.width > 0, c.height > 0, c.intersects(mapa) { camino.addRect(c) }
             }
@@ -303,6 +446,7 @@ enum PintorMarcas {
             let partes: [CGFloat] = [CGFloat(rgb.0 / 255), CGFloat(rgb.1 / 255), CGFloat(rgb.2 / 255),
                                      CGFloat(max(0, min(1, r.opacidad)))]
             guard let color = CGColor(colorSpace: espacio, components: partes) else { continue }
+            ctx.setBlendMode(r.forma == .resaltado ? .multiply : .normal)
             ctx.setFillColor(color)
             ctx.addPath(camino)
             ctx.fillPath(using: .winding)

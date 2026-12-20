@@ -220,6 +220,16 @@ final class MesaLectura: NSObject {
         var geometriasMarcas: [Int: GeometriaPagina] = [:]
         var marcasListas = false
         var lecturaMarcas = 0
+        // 0.49: las marcas sin guardar (`marcas` es la lista del PDF con el diario puesto, Marcas.aplicar), la del PDF y sus
+        // ids; por página, cuántas veces ha cambiado su dibujo (lo que se pidió antes no vale) y las que ya no se pintan como
+        // en el fichero (sus pequeñas no se leen ni se guardan en disco); las imágenes del cupo de antes del último cambio de
+        // su página (se siguen enseñando hasta que llega la nueva)
+        var diario = DiarioMarcas()
+        var marcasDelFichero: [MarcaPDF] = []
+        var deFichero = Set<String>()
+        var versionMarcas: [Int: Int] = [:]
+        var paginasConCambios = Set<Int>()
+        var anticuadas = Set<ClaveImagen>()
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -2104,7 +2114,7 @@ final class MesaLectura: NSObject {
             visibles: visibles, alrededor: adelanto, lejos: lejos, trozos: trozos, miniaturas: deMiniaturas,
             buena: { p in ClaveImagen(doc: t.n, pagina: p, escala: self.escalaPara(t, p)) },
             pequena: { p, k in self.clavePequena(t, p, buena: k) },
-            falta: { k in self.cupo.valor(k) == nil },
+            falta: { k in self.cupo.valor(k) == nil || t.anticuadas.contains(k) },     // 0.49
             sinNada: { p in self.claveMostrada(t, p) == nil && t.fotos[p] == nil })     // 0.36.2: sin nada que se pueda pintar
         for k in orden { queridas.insert(k) }
         cupo.proteger(protegidas)
@@ -2124,19 +2134,22 @@ final class MesaLectura: NSObject {
     private func despachar() {
         guard let t = pestanaActual(), let documento = t.documento else { return }
         let sobra: (ClaveImagen) -> Bool = { k in
-            k.doc != t.n || self.cupo.valor(k) != nil || self.enCamino[k] != nil || self.enDisco[k] != nil
+            k.doc != t.n || (self.cupo.valor(k) != nil && !t.anticuadas.contains(k)) || self.enCamino[k] != nil
+                || self.enDisco[k] != nil
         }
-        // 0.32: las pequeñas que ya están en disco no esperan al motor: se leen de allí, aparte y sin hueco que esperar
+        // 0.32: las pequeñas que ya están en disco no esperan al motor: se leen de allí, aparte y sin hueco que esperar (0.49:
+        // salvo las de páginas con marcas sin guardar, que en disco están como en el fichero)
         if let libro = t.libro, !libro.pequenas.isEmpty {
             while let k = cola.siguiente(sobra: sobra, vale: { k in
-                k.trozo == 0 && libro.pequenas.contains(k.pagina) && self.esVersionPequena(k)
+                k.trozo == 0 && libro.pequenas.contains(k.pagina) && !t.paginasConCambios.contains(k.pagina)
+                    && self.esVersionPequena(k)
             }) {
-                leerDelDisco(k, libro, t.generacion)
+                leerDelDisco(k, libro, t.generacion, version: t.versionMarcas[k.pagina] ?? 0)
             }
         }
         while let k = MesaLectura.siguienteParaPedir(&cola, enCamino: Array(enCamino.keys), sobra: sobra,
                                                      esPequena: { k in self.esVersionPequena(k) }) {
-            encolar(k, documento, t.generacion)
+            encolar(k, documento, t.generacion, version: t.versionMarcas[k.pagina] ?? 0)
         }
         seguirPreparando()      // 0.32: si no queda nada que dibujar, un paso de la preparación
     }
@@ -2162,8 +2175,9 @@ final class MesaLectura: NSObject {
     }
 
     /// Pide al motor la imagen de una página; después mira si toca reciclar (R2). `generacion`: la de la pestaña al pedirla
-    /// (R3: si se vacía o se reabre antes de que llegue, no se usa)
-    private func encolar(_ k: ClaveImagen, _ d: DocumentoPDFium, _ generacion: Int) {
+    /// (R3: si se vacía o se reabre antes de que llegue, no se usa); `version`, desde la 0.49, la de las marcas de su página
+    /// (si cambian antes de que llegue, tampoco)
+    private func encolar(_ k: ClaveImagen, _ d: DocumentoPDFium, _ generacion: Int, version: Int) {
         enCamino[k] = generacion
         let queridas = deseadas
         let umbral = MesaLectura.umbralReciclado
@@ -2189,17 +2203,24 @@ final class MesaLectura: NSObject {
             if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.medirNuestro { self.llego(k, generacion, imagen, fallo) }
+                self.medirNuestro { self.llego(k, generacion, imagen, fallo, version: version) }
                 if let r = reciclado { self.anotarReciclado(k.doc, r, antes, despues) }
             }
         }
     }
 
-    private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?, delDisco: Bool = false) {
+    private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?, delDisco: Bool = false,
+                       version: Int) {
         if !delDisco, enCamino[k] == generacion { enCamino.removeValue(forKey: k) }
         defer { despachar() }       // 0.26: lo siguiente de la cola
         // R3: de una pestaña cerrada, vaciada o reabierta después de pedirla, no vale
         guard let t = pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
+        // 0.49: dibujada antes del último cambio de las marcas de su página: tampoco (la de antes se sigue viendo y se pide
+        // otra vez)
+        guard version == (t.versionMarcas[k.pagina] ?? 0) else {
+            if actual == k.doc { pedirDibujos() }
+            return
+        }
         if let f = fallo {
             anotar("lectura dibujo doc=\(k.doc) página \(k.pagina): \(f)")
             return
@@ -2213,11 +2234,12 @@ final class MesaLectura: NSObject {
             if esPequena { pequenasEnRacha += 1 } else if k.trozo > 0 { trozosEnRacha += 1 } else { buenasEnRacha += 1 }
             if delDisco { delDiscoEnRacha += 1 }
         }
-        // 0.32: la pequeña que ha dibujado el motor, también al disco
-        if esPequena, !delDisco, let libro = t.libro, !libro.pequenas.contains(k.pagina) {
+        // 0.32: la pequeña que ha dibujado el motor, también al disco (0.49: no la de una página con marcas sin guardar)
+        if esPequena, !delDisco, let libro = t.libro, !libro.pequenas.contains(k.pagina), !t.paginasConCambios.contains(k.pagina) {
             guardarPequena(img, libro, k.pagina)
         }
         cupo.poner(k, img, coste: img.bytesPerRow * img.height)
+        t.anticuadas.remove(k)                      // 0.49: ya es la de ahora
         if delDisco { delDiscoEnCupo.insert(k) } else { delDiscoEnCupo.remove(k) }     // 0.33 (de prueba)
         if !esPequena { vueltas.anotarLlegada() }
         // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran, salvo la pequeña (0.28)
@@ -2843,9 +2865,11 @@ final class MesaLectura: NSObject {
     /// solo cuántas de cada tipo (nunca su texto)
     private func marcasLeidas(_ t: Pestana, _ lista: [MarcaPDF], _ geometrias: [Int: GeometriaPagina], paginas: Int, ms: Double,
                               msMotor: Double) {
-        t.marcas = lista
-        t.marcasPorPagina = Marcas.porPagina(lista)
-        t.geometriasMarcas = geometrias
+        t.marcasDelFichero = lista
+        t.deFichero = Set(lista.map { $0.id })
+        t.marcas = Marcas.aplicar(t.diario, a: lista)       // 0.49: con lo que ya se haya cambiado
+        t.marcasPorPagina = Marcas.porPagina(t.marcas)
+        t.geometriasMarcas.merge(geometrias) { viejo, _ in viejo }
         t.marcasListas = true
         var cuentas: [String: Int] = [:]
         for m in lista { cuentas[m.tipo, default: 0] += 1 }
@@ -3000,6 +3024,114 @@ final class MesaLectura: NSObject {
             }
         }
         return r
+    }
+
+    // Hacer, cambiar y borrar marcas (0.49; VISOR.md §7b, «Hecho en la 0.49»)
+
+    /// mesaMarcar {doc, marca: {id, tipo, color, lineas, comentario, texto, tamano}} (MesaMac.marcar): pone o rehace una marca
+    /// sin guardar en el diario de la pestaña y la pinta. Resaltado, mensaje, subrayado y tachado, nuevos o del PDF; de una
+    /// nota que ya traía el PDF o de una marca de otro programa (otra), solo su comentario. Contesta los renglones que ocupa
+    /// (los de un resaltado, sus franjas: los que pinta la Mesa). Cuadros de texto y notas nuevas: en la 0.51.
+    func marcar(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n],
+              let m = c["marca"] as? [String: Any], let id = m["id"] as? String, !id.isEmpty else {
+            return ["ok": false, "codigo": "marca", "error": "Falta la marca o su documento."]
+        }
+        let tipo = m["tipo"] as? String ?? "resaltado"
+        let comentario = m["comentario"] as? String ?? ""
+        let anterior = t.marcas.first { $0.id == id }
+        if tipo == "otra" || (tipo == "nota" && anterior != nil) {
+            guard var x = anterior else { return ["ok": false, "codigo": "marca", "error": "Esa marca no está en el documento."] }
+            x.comentario = comentario
+            cambiar(t, id, .comentario(comentario), anterior: anterior, nueva: x)
+            return ["ok": true, "lineas": x.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
+        }
+        guard let clase = Marcas.claseDe(tipo: tipo) else { return noDisponible("Hacer notas y cuadros de texto") }
+        let pedidas = (m["lineas"] as? [[String: Any]] ?? []).prefix(2000).compactMap { Marcas.zona($0) }
+            .filter { $0.pagina <= t.paginas && $0.caja.width > 0.5 && $0.caja.height > 0.5 }
+        guard !pedidas.isEmpty else { return ["ok": false, "codigo": "lineas", "error": "La marca no dice dónde va."] }
+        let lineas = clase == "Highlight" ? Marcas.franjasPorPagina(pedidas) : pedidas
+        let nueva = MarcaPDF(id: id, clase: clase, tipo: Marcas.tipos[clase] ?? "resaltado", lineas: lineas,
+                             color: m["color"] as? String ?? "#F2C94C", comentario: comentario,
+                             texto: anterior?.texto ?? "", autor: anterior?.autor ?? "", tamano: nil)
+        cambiar(t, id, .dibujo(nueva), anterior: anterior, nueva: nueva)
+        return ["ok": true, "lineas": lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
+    }
+
+    /// mesaQuitarMarca {doc, marca} (MesaMac.quitarMarca): borra una marca. Una nueva sale del diario; una que ya traía el PDF
+    /// (de cualquier tipo) queda borrada en él y deja de verse (del PDF se quitará al guardar)
+    func quitarMarca(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n], let id = c["marca"] as? String else {
+            return ["ok": false, "codigo": "marca", "error": "Falta la marca o su documento."]
+        }
+        let anterior = t.marcas.first { $0.id == id }
+        cambiar(t, id, t.deFichero.contains(id) ? .borrada : nil, anterior: anterior, nueva: nil)
+        if let e = elegida, e.doc == n, e.id == id { elegida = nil }
+        ocultarMenu()
+        return ["ok": true]
+    }
+
+    /// Un cambio de una marca (nil: fuera del diario): la lista de la pestaña con el diario puesto, la geometría de sus
+    /// páginas nuevas, los adornos y, si cambia el dibujo, las páginas que ocupaba y las que ocupa, otra vez (`repintarMarcas`)
+    private func cambiar(_ t: Pestana, _ id: String, _ cambio: CambioMarca?, anterior: MarcaPDF?, nueva: MarcaPDF?) {
+        if let x = cambio { t.diario.poner(id, x) } else { t.diario.quitar(id) }
+        t.marcas = Marcas.aplicar(t.diario, a: t.marcasDelFichero)
+        t.marcasPorPagina = Marcas.porPagina(t.marcas)
+        for p in nueva?.paginas ?? [] where t.geometriasMarcas[p] == nil {
+            if let g = geometria(t, p) { t.geometriasMarcas[p] = g } else { pedirGeometria(t, p) }
+        }
+        var paginas = Set(anterior?.paginas ?? []).union(nueva?.paginas ?? [])
+        if case .comentario? = cambio { paginas = [] }      // su dibujo no cambia: solo la señal
+        var cuentas: [String: Int] = [:]
+        for m in t.diario.cambios.values {
+            switch m {
+            case .dibujo: cuentas["dibujo", default: 0] += 1
+            case .comentario: cuentas["comentario", default: 0] += 1
+            case .borrada: cuentas["borrada", default: 0] += 1
+            }
+        }
+        let resumen = cuentas.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        anotar("lectura marca cambiada doc=\(t.n) tipo=\(nueva?.tipo ?? anterior?.tipo ?? "?"): "
+               + (nueva == nil ? "borrada" : "puesta") + "; sin guardar: \(resumen.isEmpty ? "nada" : resumen)")
+        if !paginas.isEmpty { repintarMarcas(t, paginas) }
+        if actual == t.n {
+            vista.lienzo.adornosCambiados(nil)
+            colocarMenu()
+        }
+    }
+
+    /// Las páginas cuyo dibujo ha cambiado: su versión sube (lo que se pidió antes no vale), lo que hay de ellas en el cupo se
+    /// sigue viendo hasta que llegue lo nuevo (anticuadas), el diario va al documento (en la cola del motor, antes de lo que
+    /// se pida después) y se pide otra vez lo que se ve: la página, sus trozos, su versión pequeña y su miniatura
+    private func repintarMarcas(_ t: Pestana, _ paginas: Set<Int>) {
+        t.paginasConCambios.formUnion(paginas)
+        for p in paginas {
+            t.versionMarcas[p, default: 0] += 1
+            for k in cupo.claves(doc: t.n, pagina: p) { t.anticuadas.insert(k) }
+        }
+        if let d = t.documento {
+            let diario = t.diario
+            MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: paginas) }
+        }
+        if actual == t.n { pedirDibujos() }
+    }
+
+    /// La geometría de una página que aún no se sabe (la de una marca nueva), del motor; con ella, los adornos
+    private func pedirGeometria(_ t: Pestana, _ p: Int) {
+        guard let d = t.documento else { return }
+        let n = t.n
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let r = d.geometria(pagina: p)
+            DispatchQueue.main.async {
+                guard let self = self, let t = self.pestanas[n], t.generacion == generacion, case .success(let g) = r else { return }
+                t.geometriasMarcas[p] = g
+                if self.actual == n {
+                    self.vista.lienzo.adornosCambiados(nil)
+                    self.colocarMenu()
+                }
+            }
+        }
     }
 
     // La paleta y el menú (ControlesMesa)
@@ -3235,7 +3367,7 @@ final class MesaLectura: NSObject {
         prep.esperando = false
         while prep.siguiente < prep.orden.count {
             let q = prep.orden[prep.siguiente]
-            if t.plegados[q] == nil || !libro.pequenas.contains(q) { break }
+            if t.plegados[q] == nil || (!libro.pequenas.contains(q) && !t.paginasConCambios.contains(q)) { break }
             prep.siguiente += 1
         }
         guard prep.siguiente < prep.orden.count else {
@@ -3244,7 +3376,7 @@ final class MesaLectura: NSObject {
         }
         let p = prep.orden[prep.siguiente]
         let faltaTexto = t.plegados[p] == nil
-        let faltaPequena = !libro.pequenas.contains(p)
+        let faltaPequena = !libro.pequenas.contains(p) && !t.paginasConCambios.contains(p)     // 0.49
         let escala = Double(escalaPequenaDe(t, p)) / 1000
         let url = libro.urlPequena(p)
         let generacion = t.generacion
@@ -3341,19 +3473,19 @@ final class MesaLectura: NSObject {
     }
 
     /// Una pequeña que está en disco: se lee en LibrosEnDisco.colaLeer, fuera de la cola del motor, y llega como las demás
-    private func leerDelDisco(_ k: ClaveImagen, _ libro: LibroEnDisco, _ generacion: Int) {
+    private func leerDelDisco(_ k: ClaveImagen, _ libro: LibroEnDisco, _ generacion: Int, version: Int) {
         enDisco[k] = generacion
         let url = libro.urlPequena(k.pagina)
         LibrosEnDisco.colaLeer.async { [weak self] in
             let img = LibrosEnDisco.leerPequena(url)
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.medirNuestro { self.llegoDelDisco(k, generacion, img, libro) }
+                self.medirNuestro { self.llegoDelDisco(k, generacion, img, libro, version: version) }
             }
         }
     }
 
-    private func llegoDelDisco(_ k: ClaveImagen, _ generacion: Int, _ img: CGImage?, _ libro: LibroEnDisco) {
+    private func llegoDelDisco(_ k: ClaveImagen, _ generacion: Int, _ img: CGImage?, _ libro: LibroEnDisco, version: Int) {
         if enDisco[k] == generacion { enDisco.removeValue(forKey: k) }
         guard let img = img else {
             // no estaba o no se pudo leer: fuera de la lista, y la dibujará el motor
@@ -3361,7 +3493,7 @@ final class MesaLectura: NSObject {
             pedirDibujos()
             return
         }
-        llego(k, generacion, img, nil, delDisco: true)
+        llego(k, generacion, img, nil, delDisco: true, version: version)
     }
 
     // MARK: - R3: vaciar las pestañas que no están a la vista (0.22)
@@ -3490,6 +3622,7 @@ final class MesaLectura: NSObject {
         }
         enCamino = enCamino.filter { $0.key.doc != n }
         let fuera = cupo.soltar(doc: n)
+        t.anticuadas = []       // 0.49: el cupo ya no tiene nada suyo (el diario se queda)
         MotorPDFium.compartido.en { d.cerrar() }
         cambios = true
         // 0.22.2: si es la actual (la Mesa está oculta), el lienzo, nuevo: el viejo se lleva las imágenes que AppKit aún
@@ -3564,6 +3697,10 @@ final class MesaLectura: NSObject {
         t.documento = d
         t.generacion += 1
         t.huella = huella
+        if !t.diario.vacio {    // 0.49: las marcas sin guardar, antes de que dibuje nada
+            let diario = t.diario
+            MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: nil) }
+        }
         if cambio {
             t.fotos = [:]
             if actual == n {

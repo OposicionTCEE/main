@@ -198,4 +198,31 @@ let pixelesMarcasPrueba: [(String, Int, Int, Int, Int, Int)] = [
     ("mensaje", 493, 140, 237, 163, 189),
     ("oculta", 480, 200, 255, 255, 255),
     ("solapado", 120, 306, 249, 231, 174),
+    ("subrayado", 80, 205, 224, 49, 49),
+    ("tachado", 80, 252, 224, 49, 49),
+    ("trazo", 450, 320, 0, 0, 255),
+]
+
+/// 0.49: un diario para la página 1: el resaltado de Acrobat, ahora verde; el mensaje y el trazo a mano, borrados; un tachado nuevo; y el comentario de la nota
+let diarioMarcasPrueba: DiarioMarcas = {
+    var d = DiarioMarcas()
+    d.poner("tcee-1", .dibujo(
+    ma("tcee-1", "Highlight", "resaltado", [li(1, 18, 146, 140.068, 161), li(1, 18, 126, 142.072, 141)], "#6FCF97",
+       "Un comentario", "Una linea resaltada otra linea resaltada", "Ana", nil, false)))
+    d.poner("mensaje-1", .borrada)
+    d.poner("p1-Ink-200.0,20.0,250.0,60.0", .borrada)
+    d.poner("nuevo-1", .dibujo(
+    ma("nuevo-1", "StrikeOut", "tachado", [li(1, 100, 15, 180, 35)], "#E03131",
+       "", "", "", nil, false)))
+    d.poner("p1-Text-270.0,10.0,290.0,30.0", .comentario("Ahora otra"))
+    return d
+}()
+
+/// 0.49: la página 1 dibujada otra vez a escala 2, con ese diario
+let pixelesDiarioPrueba: [(String, Int, Int, Int, Int, Int)] = [
+    ("resaltado, ahora verde", 268, 88, 190, 233, 208),
+    ("mensaje, borrado", 493, 140, 255, 255, 255),
+    ("trazo, borrado", 450, 320, 255, 255, 255),
+    ("tachado nuevo", 280, 349, 224, 49, 49),
+    ("subrayado, como estaba", 80, 205, 224, 49, 49),
 ]

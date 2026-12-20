@@ -154,10 +154,10 @@ private func probarFranjas(_ r: inout ResultadoPruebas) {
     // píxel por punto; un píxel negro debajo
     let mapa = MapaPruebaMarcas(ancho: 60, alto: 40)
     mapa.poner(10, 12, 0, 0, 0)
-    let una = ResaltadoMesa(franjas: [CGRect(x: 5, y: 25, width: 40, height: 10), CGRect(x: 5, y: 15, width: 40, height: 10)],
-                            hex: "#F2C94C", opacidad: 0.45)
-    let otra = ResaltadoMesa(franjas: [CGRect(x: 40, y: 20, width: 10, height: 10)], hex: "#F2C94C", opacidad: 0.45)
-    let fuera = ResaltadoMesa(franjas: [CGRect(x: 100, y: 100, width: 5, height: 5)], hex: "#F2C94C", opacidad: 0.45)
+    let una = MarcaPintada(forma: .resaltado, franjas: [CGRect(x: 5, y: 25, width: 40, height: 10),
+                                                        CGRect(x: 5, y: 15, width: 40, height: 10)], hex: "#F2C94C", opacidad: 0.45)
+    let otra = MarcaPintada(forma: .resaltado, franjas: [CGRect(x: 40, y: 20, width: 10, height: 10)], hex: "#F2C94C", opacidad: 0.45)
+    let fuera = MarcaPintada(forma: .resaltado, franjas: [CGRect(x: 100, y: 100, width: 5, height: 5)], hex: "#F2C94C", opacidad: 0.45)
     let pintadas = PintorMarcas.pintar([una, otra, fuera], en: mapa.memoria, ancho: mapa.ancho, alto: mapa.alto,
                                        fila: mapa.fila, geometria: recta, origen: .zero, tamano: CGSize(width: 60, height: 40),
                                        espacio: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB())
@@ -174,8 +174,98 @@ private func probarFranjas(_ r: inout ResultadoPruebas) {
                 + "\(sola)); fuera, nada (\(blanco); pintadas \(pintadas))")
 }
 
+/// 0.49: el diario de las marcas sin guardar (DiarioMarcas y Marcas.aplicar), lo que se pide al hacer una (claseDe,
+/// franjasPorPagina, pintada) y lo que pinta PintorMarcas de un subrayado y un tachado (la raya de PDFium), sin PDFium
+private func probarDiario(_ r: inout ResultadoPruebas) {
+    func ma(_ id: String, _ clase: String, _ tipo: String, _ cajas: [(Int, CGRect)], color: String = "#F2C94C",
+            comentario: String = "", texto: String = "", autor: String = "") -> MarcaPDF {
+        MarcaPDF(id: id, clase: clase, tipo: tipo, lineas: cajas.map { LineaMarca(pagina: $0.0, caja: $0.1) }, color: color,
+                 comentario: comentario, texto: texto, autor: autor, tamano: nil)
+    }
+    let a = ma("a", "Highlight", "resaltado", [(1, CGRect(x: 10, y: 10, width: 50, height: 12))], texto: "debajo", autor: "Ana")
+    let b = ma("b", "Underline", "subrayado", [(1, CGRect(x: 10, y: 40, width: 50, height: 12))])
+    let c = ma("c", "Text", "nota", [(2, CGRect(x: 5, y: 5, width: 20, height: 20))], comentario: "vieja")
+    let lista = [a, b, c]
+    var d = DiarioMarcas()
+    r.comprobar(d.vacio && Marcas.aplicar(d, a: lista) == lista && d.dibujos.isEmpty,
+                "0.49: sin diario, las marcas del PDF tal cual")
+    let verde = ma("a", "Highlight", "resaltado", [(1, CGRect(x: 10, y: 10, width: 50, height: 12))], color: "#6FCF97")
+    let nueva = ma("n", "StrikeOut", "tachado", [(2, CGRect(x: 0, y: 0, width: 30, height: 10))], color: "#E03131")
+    d.poner("n", .dibujo(nueva))
+    d.poner("a", .dibujo(verde))
+    d.poner("b", .borrada)
+    d.poner("c", .comentario("nueva"))
+    var verde2 = verde
+    verde2.texto = "debajo"
+    verde2.autor = "Ana"
+    var c2 = c
+    c2.comentario = "nueva"
+    let puesto = Marcas.aplicar(d, a: lista)
+    r.comprobar(puesto == [verde2, c2, nueva] && d.dibujos == [nueva, verde] && d.orden == ["n", "a", "b", "c"]
+                && d["b"] == .borrada && d["zz"] == nil,
+                "0.49: con el diario, la cambiada en su sitio (con el texto de debajo y el autor de antes), la borrada fuera, el "
+                + "comentario nuevo y la nueva al final; los dibujos, en el orden en que se hicieron: \(puesto.map { $0.id })")
+    var azul = nueva
+    azul.color = "#56CCF2"
+    d.poner("n", .dibujo(azul))
+    d.quitar("b")
+    d.quitar("zz")
+    r.comprobar(d.orden == ["n", "a", "c"] && d.cambios.count == 3 && d.dibujos == [azul, verde]
+                && Marcas.aplicar(d, a: lista).map({ $0.id }) == ["a", "b", "c", "n"],
+                "0.49: poner otra vez una marca no la cambia de sitio en el diario; quitarla (una nueva borrada) la saca de él, "
+                + "y quitar una que no está no hace nada")
+    r.comprobar(Marcas.claseDe(tipo: "resaltado") == "Highlight" && Marcas.claseDe(tipo: "mensaje") == "Highlight"
+                && Marcas.claseDe(tipo: "encargo") == "Highlight" && Marcas.claseDe(tipo: "subrayado") == "Underline"
+                && Marcas.claseDe(tipo: "tachado") == "StrikeOut" && Marcas.claseDe(tipo: "nota") == nil
+                && Marcas.claseDe(tipo: "texto") == nil && FormaMarca.de(clase: "Highlight") == .resaltado
+                && FormaMarca.de(clase: "Underline") == .subrayado && FormaMarca.de(clase: "StrikeOut") == .tachado
+                && FormaMarca.de(clase: "Squiggly") == nil,
+                "0.49: la clase del PDF de cada tipo de la página, y la forma de las de texto")
+    let r1 = CGRect(x: 0, y: 20, width: 50, height: 15), r2 = CGRect(x: 0, y: 0, width: 40, height: 10)
+    let r3 = CGRect(x: 0, y: 8, width: 50, height: 15)
+    let porPagina = Marcas.franjasPorPagina([LineaMarca(pagina: 2, caja: r1), LineaMarca(pagina: 1, caja: r2),
+                                             LineaMarca(pagina: 2, caja: r3)])
+    let dos = porPagina.filter({ $0.pagina == 2 }).map({ $0.caja })
+    let una = porPagina.filter({ $0.pagina == 1 }).map({ $0.caja })
+    let esperadas = Marcas.franjas([r1, r3])
+    r.comprobar(porPagina.map({ $0.pagina }) == [2, 2, 1] && dos.count == esperadas.count
+                && zip(dos, esperadas).allSatisfy({ mismaCaja($0, $1) }) && una.count == 1 && mismaCaja(una[0], r2),
+                "0.49: los renglones de un resaltado nuevo, por la regla de la Mesa página a página: \(porPagina)")
+    let pv = Marcas.pintada(verde, pagina: 1), pn = Marcas.pintada(nueva, pagina: 2)
+    let pm = Marcas.pintada(ma("m", "Highlight", "mensaje", [(1, r2)], comentario: "Mensaje para un agente: hola"), pagina: 1)
+    r.comprobar(pv == MarcaPintada(forma: .resaltado, franjas: Marcas.franjas([CGRect(x: 10, y: 10, width: 50, height: 12)]),
+                                   hex: "#6FCF97", opacidad: 0.45)
+                && pn == MarcaPintada(forma: .tachado, franjas: [CGRect(x: 0, y: 0, width: 30, height: 10)], hex: "#E03131", opacidad: 1)
+                && pm?.hex == "#D6336C" && Marcas.pintada(nueva, pagina: 1) == nil && Marcas.pintada(c, pagina: 2) == nil,
+                "0.49: una marca del diario como la pinta la Mesa en una página (el mensaje, en magenta; nada sin renglones en "
+                + "ella ni si no es de texto): \(String(describing: pv)), \(String(describing: pn))")
+
+    // La raya de un subrayado y de un tachado: 1 punto, a 0,5–1,5 del pie del renglón o en su mitad, de lado a lado
+    let sub = MarcaPintada(forma: .subrayado, franjas: [CGRect(x: 10, y: 20, width: 30, height: 12)], hex: "#E03131", opacidad: 1)
+    let tac = MarcaPintada(forma: .tachado, franjas: [CGRect(x: 10, y: 5, width: 30, height: 10)], hex: "#2B8A3E", opacidad: 1)
+    let ts = PintorMarcas.trazos(sub), tt = PintorMarcas.trazos(tac)
+    r.comprobar(ts.count == 1 && mismaCaja(ts[0], CGRect(x: 10, y: 20.5, width: 30, height: 1))
+                && tt.count == 1 && mismaCaja(tt[0], CGRect(x: 10, y: 9.5, width: 30, height: 1))
+                && PintorMarcas.trazos(MarcaPintada(forma: .resaltado, franjas: [r1, r2], hex: "#F2C94C", opacidad: 0.45)) == [r1, r2],
+                "0.49: lo que rellena la Mesa de un subrayado, un tachado y un resaltado, como PDFium: \(ts), \(tt)")
+    // a dos píxeles por punto, cada raya ocupa justo dos filas; opaca: encima de un píxel negro, su color
+    let mapa = MapaPruebaMarcas(ancho: 120, alto: 80)
+    mapa.poner(30, 38, 0, 0, 0)
+    let n = PintorMarcas.pintar([sub, tac], en: mapa.memoria, ancho: mapa.ancho, alto: mapa.alto, fila: mapa.fila,
+                                geometria: GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 60, height: 40), giro: 0),
+                                origen: .zero, tamano: CGSize(width: 120, height: 80),
+                                espacio: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB())
+    let rojo = (224, 49, 49), verdeRaya = (43, 138, 62), blanco = (255, 255, 255)
+    let vistos = [mapa.color(30, 37), mapa.color(30, 38), mapa.color(30, 36), mapa.color(30, 39), mapa.color(85, 37),
+                  mapa.color(30, 59), mapa.color(30, 60), mapa.color(30, 61)]
+    let quiero = [rojo, rojo, blanco, blanco, blanco, verdeRaya, verdeRaya, blanco]
+    r.comprobar(n == 2 && zip(vistos, quiero).allSatisfy({ colorParecido($0, $1, 2) }),
+                "0.49: PintorMarcas pinta la raya de un subrayado y de un tachado opaca, en sus dos filas y nada más: \(vistos)")
+}
+
 func probarMarcas(_ r: inout ResultadoPruebas) {
     probarFranjas(&r)
+    probarDiario(&r)
     // La regla de los colores (mesa.js: nombreColor y hexDe)
     var malos: [String] = []
     for (hex, tipo, nombre, dibujo) in casosColorMarca {
@@ -343,5 +433,41 @@ func probarMarcas(_ r: inout ResultadoPruebas) {
     }
     r.comprobar(distintos.isEmpty, "0.48: la página dibujada con el dibujo de la Mesa (el resaltado de Acrobat con el amarillo "
                 + "de la Mesa, el mensaje en magenta, el escondido sin dibujar y, desde la 0.48.1, pintados por la Mesa: el de "
-                + "renglones que se pisan, una sola vez): \(distintos)")
+                + "renglones que se pisan, una sola vez; desde la 0.49, también la raya del subrayado y la del tachado, y el "
+                + "trazo a mano, de PDFium): \(distintos)")
+
+    // 0.49: la página otra vez, con un diario: el resaltado de Acrobat cambiado a verde; el mensaje y el trazo a mano
+    // borrados (el trazo, ya dibujado: PDFium le ha agrandado el /Rect, y su id es el de antes); un tachado nuevo; y el
+    // comentario de una nota (no cambia el dibujo). Luego, sin diario: como al principio
+    func comparar(_ img: CGImage, _ casos: [(String, Int, Int, Int, Int, Int)]) -> [String] {
+        var malos: [String] = []
+        for (que, x, y, rr, gg, bb) in casos {
+            guard let p = pixel(img, x, y) else {
+                malos.append("\(que): fuera de la imagen")
+                continue
+            }
+            if abs(p.0 - rr) > 4 || abs(p.1 - gg) > 4 || abs(p.2 - bb) > 4 { malos.append("\(que): \(p) en vez de (\(rr), \(gg), \(bb))") }
+        }
+        return malos
+    }
+    motor.esperando { doc.ponerDiario(diarioMarcasPrueba, paginas: [1]) }
+    let conDiario = motor.esperando { doc.imagen(pagina: 1, escala: escalaPixelesMarcas) }
+    let cuenta = motor.esperando { doc.marcasHomogeneizadas }
+    if case .success(let img2) = conDiario {
+        let malos = comparar(img2, pixelesDiarioPrueba)
+        r.comprobar(malos.isEmpty && cuenta == homogeneizadasPagina1Prueba,
+                    "0.49: la página dibujada otra vez con el diario (la marca cambiada, como dice él; las borradas, también el "
+                    + "trazo a mano, sin dibujar; la nueva, encima) y sin contar otra vez las del PDF (\(cuenta)): \(malos)")
+    } else {
+        r.comprobar(false, "0.49: no se pudo dibujar la página 1 con el diario: \(conDiario)")
+    }
+    motor.esperando { doc.ponerDiario(DiarioMarcas(), paginas: nil) }
+    let sinDiario = motor.esperando { doc.imagen(pagina: 1, escala: escalaPixelesMarcas) }
+    if case .success(let img3) = sinDiario {
+        let malos = comparar(img3, pixelesMarcasPrueba)
+        r.comprobar(malos.isEmpty, "0.49: sin diario, la página vuelve a ser la del PDF (lo borrado, otra vez; su /F, el de "
+                    + "antes): \(malos)")
+    } else {
+        r.comprobar(false, "0.49: no se pudo dibujar la página 1 sin el diario: \(sinDiario)")
+    }
 }
