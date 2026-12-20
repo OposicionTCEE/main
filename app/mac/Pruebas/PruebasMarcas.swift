@@ -37,7 +37,7 @@ let casosDibujoMarca: [(String, String, String, String, Double)] = [
     ("Squiggly", "#FFC100", "", "", 0),
 ]
 
-private func cerca(_ a: CGRect, _ b: CGRect, _ e: CGFloat = 0.01) -> Bool {
+private func mismaCaja(_ a: CGRect, _ b: CGRect, _ e: CGFloat = 0.01) -> Bool {
     abs(a.minX - b.minX) <= e && abs(a.minY - b.minY) <= e && abs(a.maxX - b.maxX) <= e && abs(a.maxY - b.maxY) <= e
 }
 
@@ -48,7 +48,7 @@ private func iguales(_ a: [MarcaPDF], _ b: [MarcaPDF]) -> String? {
         guard x.id == y.id, x.clase == y.clase, x.tipo == y.tipo, x.color == y.color, x.comentario == y.comentario,
               x.texto == y.texto, x.autor == y.autor, x.tamano == y.tamano, x.oculta == y.oculta,
               x.lineas.count == y.lineas.count,
-              zip(x.lineas, y.lineas).allSatisfy({ $0.pagina == $1.pagina && cerca($0.caja, $1.caja) }) else {
+              zip(x.lineas, y.lineas).allSatisfy({ $0.pagina == $1.pagina && mismaCaja($0.caja, $1.caja) }) else {
             return "\(x.id) [\(x.tipo), \(x.color), «\(x.texto.prefix(30))», \(x.lineas.count) renglones] en vez de "
                 + "\(y.id) [\(y.tipo), \(y.color), «\(y.texto.prefix(30))», \(y.lineas.count) renglones]"
         }
@@ -133,12 +133,12 @@ func probarMarcas(_ r: inout ResultadoPruebas) {
     r.comprobar(Marcas.porPagina(Marcas.juntar([a1, b1, a2])) == [1: [0, 1], 2: [0]],
                 "0.48: las marcas de cada página, por su número en la lista")
     let anc = Marcas.ancla(Marcas.juntar([b1, a2]).first!)
-    r.comprobar(anc?.pagina == 1 && anc.map { cerca($0.caja, CGRect(x: 10, y: 60, width: 50, height: 32)) } == true,
+    r.comprobar(anc?.pagina == 1 && anc.map { mismaCaja($0.caja, CGRect(x: 10, y: 60, width: 50, height: 32)) } == true,
                 "0.48: el ancla del menú de una marca: sus renglones de la primera página, unidos")
     let caja = Marcas.caja(CGRect(x: 10.004, y: 20, width: -5, height: 3.3333), pagina: 3)
     let zona = Marcas.zona(["pagina": 3, "x": 5.0, "y": 20.0, "ancho": 5.0, "alto": 3.33])
     r.comprobar((caja["pagina"] as? Int) == 3 && (caja["x"] as? Double) == 5 && (caja["ancho"] as? Double) == 5
-                && (caja["alto"] as? Double) == 3.33 && zona?.pagina == 3 && zona.map { cerca($0.caja, CGRect(x: 5, y: 20, width: 5, height: 3.33)) } == true
+                && (caja["alto"] as? Double) == 3.33 && zona?.pagina == 3 && zona.map { mismaCaja($0.caja, CGRect(x: 5, y: 20, width: 5, height: 3.33)) } == true
                 && Marcas.zona(["pagina": 0, "x": 1.0, "y": 1.0, "ancho": 1.0, "alto": 1.0]) == nil
                 && Marcas.zona(["pagina": 1, "x": 1.0, "y": 1.0, "ancho": -1.0, "alto": 1.0]) == nil,
                 "0.48: la caja para la página web (normalizada, dos decimales) y la zona que manda ella")
