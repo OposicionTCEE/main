@@ -41,6 +41,28 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   de Apple con Miniaturas («Vamos a eliminar la opción del Visor Apple al final»), las copias solo para probar («luego se
   guardará sobre el original, como todo el resto de visores») y el recuadro con ⌥, para más adelante si hace falta. Sí:
   el doble clic sobre una marca abre su comentario; el botón derecho, como el clic; sin la chincheta de Acrobat.
+- **0.48.1, los resaltados los pinta la Mesa** (20/12/2026; aprobado por el usuario a las 18:43, «Sí», tras su captura de
+  las 18:27: «los límites del renglón no están bien delimitados y se solapan con los del siguiente y el anterior»; §7b,
+  «Dibujo de los resaltados»):
+  - Por qué: en los escaneados con OCR, Acrobat guarda cada renglón con la altura de las letras del OCR (22,4 puntos en el
+    tema 9 de CECO, con 13 de un renglón al siguiente: se pisan un 41–43 %), y su apariencia los pinta dentro de un grupo
+    transparente, así que allí no se nota. En la 0.48, PDFium los repintaba con el color de la Mesa renglón a renglón y,
+    donde dos se pisaban, el color iba dos veces (medido: (242, 206, 117) en vez de (249, 231, 174)).
+  - `Marcas.swift`: `Marcas.franjas` (los trozos de un renglón, en una franja; dos renglones que se pisan, partidos por la
+    mitad de lo que se pisan), `ResaltadoMesa` y `PintorMarcas` (CoreGraphics: cada marca, un solo trazado y un solo
+    relleno, multiplicando con su opacidad).
+  - Motor: `homogeneizar` esconde los resaltados a PDFium (el bit Hidden de /F, solo en la memoria; también su color, el
+    de la Mesa) y devuelve sus franjas (`Homogeneizado`); la página, el trozo, el recorte y `dibujar` llaman a
+    `pintarResaltados` justo después de `FPDF_RenderPageBitmap` (I13); `leer` da como renglones de un resaltado sus franjas
+    (el texto de debajo, con los del fichero) y no da por escondidos los que esconde la Mesa.
+  - Descartado: cortar los renglones y que los pinte PDFium (el arreglo rápido): PDFium rellena cada rectángulo hasta el
+    píxel entero de fuera, y en cada junta queda una fila pintada dos veces (medido a escala 3: una raya de
+    (242, 206, 117)).
+  - `LibrosEnDisco`: las pequeñas, en `pequenas-400-resaltados` (las de la 0.48 tenían las bandas).
+  - Pruebas: 4 más sin PDFium en `PruebasMarcas.swift` (`probarFranjas`: los casos de `franjas` sacados de su copia en
+    Python, que las franjas no se pisan y no cambian otra vez, `enMapa` y lo que pinta `PintorMarcas` en un mapa como el
+    del motor); con PDFium, un resaltado de tres renglones que se pisan en `CasosMarcas.swift`, pintado una sola vez.
+    T = 1656 [Probable: contado a mano]. Se pide la prueba fija: toca el dibujo.
 - **0.48, ver y elegir las marcas que ya hay** (20/12/2026; F4, primera versión; el agente que revisaba el código se paró
   sin acabar, a petición del usuario, 17:47: «No hagas esto en cada ronda, no es necesario. Si el programa no compila, lo
   sabemos directamente y podremos corregirlo»; desde entonces, sin agente revisor salvo que lo pida):
@@ -86,6 +108,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     `PruebasMarcas.swift` tenía la misma firma que el de `PruebasCoordenadas.swift` («invalid redeclaration»; que fuera
     private no basta, porque el otro se ve desde todos los ficheros). No se instaló nada. Se llama `mismaCaja` y, desde
     entonces, `sintaxis_swift.py --modulos` busca los nombres repetidos entre ficheros (§11).
+  - Instalada el 20/12/2026 a las 18:22 (1652 de 1652, como se contó; el corpus, 4822 de 4822) y probada: «Por lo demás,
+    todo perfecto». En el registro, las marcas de los cuatro PDF abiertos (De Grauwe 4, el tema 7 de CECO 5, el tema 9 38,
+    una factura 1), clics y dobles clics. Lo que no salió bien: en los escaneados con OCR, los resaltados de varios
+    renglones, con bandas más oscuras donde se pisan los renglones (arreglado en la 0.48.1).
 - **0.47, enlaces, volver y vista previa** (18/12/2026; plan aprobado a las 18:08 con sus cambios: «enlaces externos (web),
   con command y clic se utilizan (como Word); enlaces internos, el mecanismo que propones»; la mano, «solo si se presiona
   command mientras se pasa por encima»; volver, «que fuese un comando/atajo modificable, como el resto»; la vista previa,
@@ -1218,6 +1244,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 20/12/2026 | Deshacer y rehacer en F4 (0.52) | No existen con el visor de Apple; el usuario: «Me gustaría que existiera» |
 | 20/12/2026 | Sin agente que revise el código en cada versión | El usuario (17:47): «No hagas esto en cada ronda, no es necesario. Si el programa no compila, lo sabemos directamente y podremos corregirlo. Así tampoco gastamos cuota de forma estúpida». Un fallo de compilación lo da el instalador en el Mac (no instala) |
 | 20/12/2026 | No se arregla el fallo del visor de Apple con Miniaturas (§7b, 15) | El usuario: «Vamos a eliminar la opción del Visor Apple al final, por lo que es sumar trabajo innecesariamente» |
+| 20/12/2026 | Los resaltados los pinta la Mesa, cada marca de una vez y con los renglones cortados a mitad de lo que se pisan (0.48.1; I13) | El usuario (18:43, «Sí») eligió el arreglo limpio frente al rápido (cortar los renglones y que los pinte PDFium), que deja una raya en cada junta (§7b, «Dibujo de los resaltados»). Así lo hacen Acrobat y Vista Previa: la marca entera en un grupo transparente. Dos marcas distintas que se pisan sí se suman, como en ellos |
 
 ## 3. Mapa de ficheros
 
@@ -1264,9 +1291,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Enlaces.swift` | Enlaces (0.47, §1 y §7, «Enlaces (0.47)»): `Enlaces` (`enPunto`, `seSigue(comando:)`, `rotulo`, `sitio`, `url`, `altura`, `izquierda`, `franjaPrevia`), `SitioLectura` y `HistorialSaltos`; sin AppKit ni PDFium | 0.47 |
 | `app/mac/Visor/EnlacesVista.swift` | Lo que se enseña de los enlaces (0.47): `RotuloEnlace`, `BotonVolver` y `VistaPrevia` (AppKit; las pone MesaLectura) | 0.47 |
 | `app/mac/Pruebas/PruebasEnlaces.swift` | Pruebas de `Enlaces.swift` (0.47), con enlaces y geometrías hechos a mano | 0.47 |
-| `app/mac/Visor/Marcas.swift` | Marcas (0.48, §7b): `MarcaPDF`, `LineaMarca`, `Marcas`, `ColorMarca` (la regla de colores de mesa.js), `AdornoMarca`, `VistaContorno`, `VistaSenal`, `ControlesMesa` (protocolo: la paleta y el menú de TCEE.swift) y `CapaControles` | 0.48 |
+| `app/mac/Visor/Marcas.swift` | Marcas (0.48, §7b): `MarcaPDF`, `LineaMarca`, `Marcas`, `ColorMarca` (la regla de colores de mesa.js), `AdornoMarca`, `VistaContorno`, `VistaSenal`, `ControlesMesa` (protocolo: la paleta y el menú de TCEE.swift) y `CapaControles`. Desde la 0.48.1, `Marcas.franjas`, `ResaltadoMesa` y `PintorMarcas` (los resaltados, pintados por la Mesa) | 0.48 |
 | `app/mac/Pruebas/PruebasMarcas.swift` | Pruebas de `Marcas.swift` y, con PDFium, de leer las marcas y del dibujo de la Mesa (0.48) | 0.48 |
-| `app/mac/Pruebas/CasosMarcas.swift` | Casos generados por `scripts/visor/casos_marcas.py`: no editar a mano | 0.48 |
+| `app/mac/Pruebas/CasosMarcas.swift` | Casos generados por `scripts/visor/casos_marcas.py`: no editar a mano. Desde la 0.48.1, también los de `Marcas.franjas`, de su copia en Python (`franjas`) | 0.48 |
 | `app/mac/Visor/Clics.swift` | Doble y triple clic (0.46, §1 y §7, «Doble y triple clic y ⇧+clic (0.46)»): `UnidadSeleccion` y `Clics` (`palabra`, `parrafo`, `unidad`, `extremos`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.46 |
 | `app/mac/Pruebas/PruebasClics.swift` | Pruebas de `Clics.swift` (0.46): renglones hechos a mano (lo que da la copia en Python) | 0.46 |
 | `app/mac/Visor/Notas.swift` | Notas al pie al final de lo copiado (0.45.2, §1 y §7, «Notas al pie (0.45.2)»): `Notas` (`empiezaLlamada`, `separarLlamada`, `altoTexto`, `dePagina`, `copiar`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla` | 0.45.2 |
@@ -1339,6 +1366,10 @@ Invariantes que no se pueden romper:
   `shouldInterpolate: true`: el suavizado lo decide quien pinta. Lo que se añada al lienzo (selección, marcas: F3, F4) se
   encaja igual o se pinta encima sin mover las páginas; lo que cambie el sitio de una página invalida su marco con 3 puntos
   de más (el borde y el píxel que puede pasar el sitio encajado).
+- **I13** (0.48.1). Los resaltados no los dibuja PDFium: al cargar cada página, `AnotacionesPDFium.homogeneizar` los esconde
+  (el bit Hidden de /F, solo en la memoria del FPDF_DOCUMENT; se rehace tras reciclar) y guarda sus franjas, y todo lo que
+  dibuje una página con `FPDF_RenderPageBitmap` llama justo después a `pintarResaltados` con el mismo mapa, origen y tamaño.
+  Una manera nueva de dibujar una página que no lo haga la sacaría sin sus resaltados.
 - **I9** (0.17). Un `DocumentoPDFium` solo se usa en la cola del motor: dentro de `MotorPDFium.en` (lo normal en la app),
   de `esperando` (pruebas) o del `listo` de `abrir`; cada método lo vigila con `dispatchPrecondition`. Se cierra con
   `cerrar()` o, si nadie lo hizo, al soltarlo: el `deinit` manda el cierre a la cola. El motor es uno solo
@@ -2022,6 +2053,32 @@ programas como las dejaron, cambió: con el dibujo de la Mesa (§2).
 y el menú), 60 (Esc), 69 (Marcas y `mesaIr` con recuadro), 74 (los mensajes de un PDF ya anotado: los lee la página), 81
 (leer las marcas al abrir, con el aviso «marcas») y 91 (el botón derecho; el clic fuerte, fuera).
 
+**Dibujo de los resaltados (0.48.1)** (aprobado el 20/12/2026 a las 18:43; I13). Lo que vio el usuario en la 0.48 (tema 9 de
+CECO, página 23): bandas más oscuras entre renglón y renglón. Medido en la nube con la 8193 y con su PDF:
+- El resaltado (9 cuadriláteros: el título en dos trozos y 7 renglones) lo guardó Acrobat con renglones de 22,4 puntos y
+  13 de uno al siguiente: cada uno pisa un 41–43 % del de arriba y del de abajo. Son las cajas holgadas de las letras del OCR
+  (de 203,1 a 225,4 en un renglón cuyas letras impresas van de 210,8 a 218,1), no un error de la Mesa.
+- La apariencia de Acrobat (igual en el PDF anotado con Vista Previa): `/R0 gs` (CA 0,4), `/R1 gs` (Multiply) y un
+  formulario que es un grupo transparente, dentro del cual cada renglón se rellena opaco; el grupo entero se pinta una vez,
+  así que donde se pisan dos renglones no se nota. La que hace PDFium al quitarle la suya (0.48) pone la opacidad y el
+  Multiply al principio y rellena cada renglón aparte: donde se pisan, el color va dos veces ((242, 206, 117) en vez de
+  (249, 231, 174) a escala 3).
+- En el corpus: en `ceco-31-ocr-anotado`, 34 de 96 resaltados de varios renglones tienen renglones que se pisan (mediana,
+  el 10 % del alto; hasta el 40 %); en `preview-anotado`, 74 de 78 (un 5 %: 0,8 de 15,8 puntos). En De Grauwe, ninguno.
+- Arreglo rápido, descartado: cortar los renglones por la mitad de lo que se pisan y que los pinte PDFium. Sin bandas, pero
+  PDFium rellena cada rectángulo hasta el píxel entero de fuera, y en cada junta queda una fila pintada dos veces (a escala 3,
+  una raya de (242, 206, 117) entre renglones).
+- Arreglo limpio, el de la 0.48.1: la Mesa los pinta ella (`PintorMarcas`, CoreGraphics sobre el mapa de PDFium, Multiply
+  con la opacidad de ColorMarca): cada marca, un solo trazado con todas sus franjas y un solo relleno, como el grupo de
+  Acrobat. Las franjas (`Marcas.franjas`): los trozos de un renglón (se pisan en altura al menos la mitad del más bajo) en
+  una franja con la altura de todos y sus tramos unidos donde se tocan; dos renglones que se pisan, también a lo ancho, se
+  parten por la mitad de lo que se pisan, primero los más cercanos. Cada renglón acaba así a mitad de camino del de al lado.
+  Lo que no cambia, porque viene del OCR: el borde de arriba del primer renglón y el de abajo del último, y los escalones de
+  1–2 puntos a la izquierda. Dos marcas distintas que se pisan se suman, como en Acrobat.
+- Las franjas son también los renglones de la marca (pulsar, contorno, ancla del menú); el texto de debajo sale de los
+  cuadriláteros del fichero. Subrayados y tachados siguen con el dibujo de PDFium (opacos: no se nota si se pisan).
+- Al guardar (0.50), una marca que cambie el usuario se escribirá con sus franjas; las demás, como estaban.
+
 **Propuesta de F4** (20/12/2026, como se hizo):
 - Quién dibuja: PDFium, todas. Las del fichero, como ahora (`FPDF_ANNOT`); las nuevas o cambiadas, en el documento abierto
   en memoria (`FPDFPage_CreateAnnot`; para cambiar el color de una con apariencia, `FPDFAnnot_SetAP(…, nil)` y
@@ -2088,8 +2145,10 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1652 desde la 0.48 [Probable: contado a mano]: 19 más en `PruebasMarcas.swift` (13 sin PDFium y 6 con él, con el PDF
-  de `CasosMarcas.swift`). Sin PDFium, T = 1297.
+- T = 1656 desde la 0.48.1 [Probable: contado a mano]: 4 más en `PruebasMarcas.swift` (`probarFranjas`, sin PDFium). Sin
+  PDFium, T = 1301.
+- T = 1652 desde la 0.48 (contado a mano y confirmado al instalar): 19 más en `PruebasMarcas.swift` (13 sin PDFium y 6 con
+  él, con el PDF de `CasosMarcas.swift`). Sin PDFium, T = 1297.
 - T = 1633 desde la 0.47 (contado a mano y confirmado al instalar): 10 más en `PruebasEnlaces.swift`, sin PDFium, y 5 enlaces más en los
   casos de PDFium. Sin PDFium, T = 1284.
 - T = 1618 desde la 0.46 (contado a mano y confirmado al instalar): 5 más en `PruebasClics.swift`, sin PDFium. Sin PDFium, T = 1274.
@@ -3785,6 +3844,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 20/12/2026 | 0.48.1 | Los resaltados los pinta la Mesa (aprobado a las 18:43): `Marcas.franjas`, `ResaltadoMesa` y `PintorMarcas` en `Marcas.swift`; en el motor, `homogeneizar` (los esconde a PDFium y guarda sus franjas), `pintarResaltados` tras cada `FPDF_RenderPageBitmap` (I13) y `leer` (sus franjas como renglones); `pequenas-400-resaltados`; pruebas: `probarFranjas` y un resaltado de renglones que se pisan en `CasosMarcas.swift` | Nube: sintaxis y nombres (`--modulos`), los casos con la 8193; el dibujo, imitado con su PDF (tema 9, p. 23): sin bandas ni rayas |
+| 20/12/2026 | — | 0.48 instalada (18:22, 1652 de 1652) y probada («Por lo demás, todo perfecto»); en los escaneados con OCR, bandas en los resaltados de varios renglones: medido y comparado (§7b, «Dibujo de los resaltados») | Nube: su PDF, con la 8193 |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
 | 20/12/2026 | 0.48 | F4, ver y elegir las marcas que ya hay (plan aprobado a las 16:50, con sus cambios): `Visor/Marcas.swift`, `Motor` (`AnotacionesPDFium`, `marcas(pagina:)`, el dibujo de la Mesa en `conPagina`, `leerMarcas`), `MesaLectura` (bloque «Marcas»), los adornos en los dos lienzos, `ControlesDeLaMesa` en TCEE.swift, el rojo, el aviso «marcas» en mesa.js, `pequenas-400-marcas`, `fpdf_annot.h` en el modulemap; pruebas: `PruebasMarcas.swift`, `CasosMarcas.swift` (`casos_marcas.py`), ver_mesa.js | Nube: sintaxis, instalador simulado 12/12, selección 44/44, ver_mesa.js «Todo bien»; los casos de las marcas, con la 8193 de la nube. Mac, 20/12 18:01: la app compiló, las pruebas no (`cerca` repetido); arreglado (`mismaCaja`) y `sintaxis_swift.py --modulos` |
 | 20/12/2026 | — (F4) | Lista de paridad (§7b, 100 puntos), lo que hacen otros, lo medido en el corpus y la propuesta de F4 (0.48–0.52), por aprobar | Nube: color leído de la apariencia en 314 de 314 marcas; PDFium esconde, cambia de color y crea marcas en memoria; su FreeText sale con borde y en un renglón; un sello con texto, bien con tildes. Los Widget del tema no son formularios |

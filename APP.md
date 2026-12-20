@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.48, 8-20/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.48.1, 8-20/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1777,4 +1777,14 @@ después.
   visor propio: dice que aún no está. Cómo probarla: instalar; abrir CECO (las marcas de Acrobat) y el anotado con Vista
   Previa; mirar la pestaña Marcas, pulsar una marca de la lista y otra en la página, doble clic en un resaltado con
   comentario, botón derecho en otra y en un texto seleccionado; copiar con la cita desde el menú de lo seleccionado en
-  una factura y pegarlo; mover la paleta. Decir a Claude «hecho» y qué no sale como se esperaba.
+  una factura y pegarlo; mover la paleta. Decir a Claude «hecho» y qué no sale como se esperaba. Probada el 20/12/2026
+  (instalada a las 18:22): todo bien salvo las bandas de los resaltados de varios renglones en los escaneados con OCR.
+
+  **0.48.1 (20/12/2026, de prueba)**: los resaltados los pinta la Mesa ella misma, cada marca de una vez y con sus renglones
+  cortados a mitad de lo que se pisan, como Acrobat: en los escaneados con OCR ya no salen bandas más oscuras entre renglón
+  y renglón (el usuario, 18:27: «los límites del renglón no están bien delimitados y se solapan con los del siguiente y el
+  anterior»). Lo que viene del OCR se queda: el borde de arriba del primer renglón, el de abajo del último y los pequeños
+  escalones a la izquierda. Las versiones pequeñas se rehacen la primera vez. Cómo probarla: instalar (al abrirse hace la
+  prueba fija: unos 2 minutos, sin mover ni tapar su ventana); abrir el tema 9 de CECO por la página 23 y otros resaltados
+  de varios renglones (CECO, el anotado con Vista Previa); pulsar un resaltado en la junta entre dos renglones; mirar las
+  miniaturas y un zoom alto. Decir a Claude «hecho» y qué no sale como se esperaba.

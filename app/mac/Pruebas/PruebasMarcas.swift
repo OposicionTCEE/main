@@ -4,7 +4,10 @@
 // páginas, la marca bajo un punto, el ancla, la caja y la zona de la página web y la letra del /DA. Con PDFium, el motor con
 // el PDF de CasosMarcas.swift (scripts/visor/casos_marcas.py): las marcas de una página con el dibujo de la Mesa
 // (DocumentoPDFium.marcas), las del documento con el de su programa (MotorPDFium.leerMarcas, por tandas, juntas) y unos
-// píxeles de la página dibujada (AnotacionesPDFium.homogeneizar).
+// píxeles de la página dibujada (AnotacionesPDFium.homogeneizar). Desde la 0.48.1, sin PDFium, los renglones de un
+// resaltado como los pinta la Mesa (Marcas.franjas, con los casos de la copia en Python) y lo que pinta PintorMarcas en un
+// mapa como el del motor (sin rayas en las juntas, el negro sigue negro, dos marcas que se pisan sí se suman); con PDFium,
+// un resaltado de renglones que se pisan, pintado una sola vez.
 
 import Foundation
 import CoreGraphics
@@ -70,7 +73,109 @@ private func pixel(_ img: CGImage, _ x: Int, _ y: Int) -> (Int, Int, Int)? {
     return (Int(p[k]), Int(p[k + 1]), Int(p[k + 2]))
 }
 
+/// 0.48.1: un mapa BGRA en blanco como el del motor (32 bits en orden pequeño, alfa premultiplicado, filas de arriba abajo),
+/// para ver lo que pinta PintorMarcas sin PDFium
+private final class MapaPruebaMarcas {
+    let ancho: Int
+    let alto: Int
+    let fila: Int
+    let memoria: UnsafeMutableRawPointer
+
+    init(ancho: Int, alto: Int) {
+        self.ancho = ancho
+        self.alto = alto
+        fila = ancho * 4
+        memoria = UnsafeMutableRawPointer.allocate(byteCount: fila * alto, alignment: 16)
+        memoria.initializeMemory(as: UInt8.self, repeating: 0xFF, count: fila * alto)
+    }
+
+    deinit { memoria.deallocate() }
+
+    func poner(_ x: Int, _ y: Int, _ rojo: UInt8, _ verde: UInt8, _ azul: UInt8) {
+        let p = memoria.assumingMemoryBound(to: UInt8.self) + (y * fila + x * 4)
+        p[0] = azul
+        p[1] = verde
+        p[2] = rojo
+        p[3] = 255
+    }
+
+    func color(_ x: Int, _ y: Int) -> (Int, Int, Int) {
+        let p = memoria.assumingMemoryBound(to: UInt8.self) + (y * fila + x * 4)
+        return (Int(p[2]), Int(p[1]), Int(p[0]))
+    }
+}
+
+/// Si un color está a `t` o menos de otro en cada parte
+private func colorParecido(_ a: (Int, Int, Int), _ b: (Int, Int, Int), _ t: Int) -> Bool {
+    abs(a.0 - b.0) <= t && abs(a.1 - b.1) <= t && abs(a.2 - b.2) <= t
+}
+
+/// 0.48.1: los renglones de un resaltado (Marcas.franjas) y lo que pinta PintorMarcas, sin PDFium
+private func probarFranjas(_ r: inout ResultadoPruebas) {
+    var malos: [String] = []
+    for (k, (entrada, esperado)) in casosFranjas.enumerated() {
+        let sale = Marcas.franjas(entrada)
+        if sale.count != esperado.count || !zip(sale, esperado).allSatisfy({ mismaCaja($0, $1) }) {
+            malos.append("caso \(k): \(sale.map { "\($0)" }.joined(separator: " "))")
+        }
+    }
+    r.comprobar(malos.isEmpty, "0.48.1: los renglones de un resaltado como los pinta la Mesa (Marcas.franjas), como su copia "
+                + "de casos_marcas.py: \(malos)")
+    malos = []
+    for (k, (entrada, _)) in casosFranjas.enumerated() {
+        let una = Marcas.franjas(entrada)
+        let dos = Marcas.franjas(una)
+        if dos.count != una.count || !zip(dos, una).allSatisfy({ mismaCaja($0, $1) }) { malos.append("caso \(k): cambia otra vez") }
+        for i in una.indices {
+            for j in una.indices where j > i {
+                let x = una[i].intersection(una[j])
+                if !x.isNull && x.width * x.height > 1e-6 { malos.append("caso \(k): \(i) y \(j) se pisan") }
+            }
+        }
+    }
+    r.comprobar(malos.isEmpty, "0.48.1: las franjas de un resaltado no se pisan, y pasarlas otra vez por la regla no las "
+                + "cambia: \(malos)")
+
+    // Del espacio PDF al mapa: la página vista en `tamano` píxeles desde `origen`, como FPDF_RenderPageBitmap
+    let recta = GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 60, height: 40), giro: 0)
+    let girada = GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 40, height: 60), giro: 90)
+    let a = PintorMarcas.enMapa(CGRect(x: 5, y: 25, width: 40, height: 10), geometria: recta, origen: .zero,
+                                tamano: CGSize(width: 60, height: 40))
+    let b = PintorMarcas.enMapa(CGRect(x: 0, y: 0, width: 10, height: 20), geometria: girada, origen: CGPoint(x: -5, y: -2),
+                                tamano: CGSize(width: 120, height: 80))
+    let c = PintorMarcas.enMapa(CGRect(x: 0, y: 0, width: 10, height: 20),
+                                geometria: GeometriaPagina(caja: .zero, giro: 0), origen: .zero, tamano: CGSize(width: 10, height: 10))
+    r.comprobar(mismaCaja(a, CGRect(x: 5, y: 5, width: 40, height: 10)) && mismaCaja(b, CGRect(x: -5, y: -2, width: 40, height: 20))
+                && c.isNull,
+                "0.48.1: una franja del PDF en el mapa (de arriba abajo; girada 90°, al doble y desde un origen; sin página, "
+                + "nada): \(a), \(b), \(c)")
+
+    // Lo que pinta: una marca de dos franjas que se tocan y otra marca que pisa a la primera, en un mapa de 60 × 40 a un
+    // píxel por punto; un píxel negro debajo
+    let mapa = MapaPruebaMarcas(ancho: 60, alto: 40)
+    mapa.poner(10, 12, 0, 0, 0)
+    let una = ResaltadoMesa(franjas: [CGRect(x: 5, y: 25, width: 40, height: 10), CGRect(x: 5, y: 15, width: 40, height: 10)],
+                            hex: "#F2C94C", opacidad: 0.45)
+    let otra = ResaltadoMesa(franjas: [CGRect(x: 40, y: 20, width: 10, height: 10)], hex: "#F2C94C", opacidad: 0.45)
+    let fuera = ResaltadoMesa(franjas: [CGRect(x: 100, y: 100, width: 5, height: 5)], hex: "#F2C94C", opacidad: 0.45)
+    let pintadas = PintorMarcas.pintar([una, otra, fuera], en: mapa.memoria, ancho: mapa.ancho, alto: mapa.alto,
+                                       fila: mapa.fila, geometria: recta, origen: .zero, tamano: CGSize(width: 60, height: 40),
+                                       espacio: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB())
+    let vez = (249, 231, 174)            // blanco × (1 − 0,45 + 0,45 × #F2C94C)
+    let dos = (243, 209, 119)            // dos veces
+    let p1 = mapa.color(20, 10), p2 = mapa.color(20, 14), p3 = mapa.color(20, 15), p4 = mapa.color(20, 20)
+    let negro = mapa.color(10, 12), blanco = mapa.color(55, 35), doble = mapa.color(42, 12), sola = mapa.color(47, 12)
+    let sinRaya = colorParecido(p1, vez, 3) && colorParecido(p2, vez, 3) && colorParecido(p3, vez, 3) && colorParecido(p4, vez, 3)
+    let enBlanco: Bool = blanco.0 == 255 && blanco.1 == 255 && blanco.2 == 255
+    let sumadas = colorParecido(doble, dos, 4) && colorParecido(sola, vez, 3)
+    r.comprobar(pintadas == 2 && sinRaya && colorParecido(negro, (0, 0, 0), 2) && enBlanco && sumadas,
+                "0.48.1: PintorMarcas pinta cada marca de una vez (sin raya donde se tocan sus franjas: \(p1), \(p2), \(p3), "
+                + "\(p4)), multiplicando (el negro sigue negro: \(negro)), y dos marcas que se pisan se suman (\(doble), "
+                + "\(sola)); fuera, nada (\(blanco); pintadas \(pintadas))")
+}
+
 func probarMarcas(_ r: inout ResultadoPruebas) {
+    probarFranjas(&r)
     // La regla de los colores (mesa.js: nombreColor y hexDe)
     var malos: [String] = []
     for (hex, tipo, nombre, dibujo) in casosColorMarca {
@@ -237,5 +342,6 @@ func probarMarcas(_ r: inout ResultadoPruebas) {
         if abs(p.0 - rr) > 4 || abs(p.1 - gg) > 4 || abs(p.2 - bb) > 4 { distintos.append("\(que): \(p) en vez de (\(rr), \(gg), \(bb))") }
     }
     r.comprobar(distintos.isEmpty, "0.48: la página dibujada con el dibujo de la Mesa (el resaltado de Acrobat con el amarillo "
-                + "de la Mesa, el mensaje en magenta, el escondido sin dibujar): \(distintos)")
+                + "de la Mesa, el mensaje en magenta, el escondido sin dibujar y, desde la 0.48.1, pintados por la Mesa: el de "
+                + "renglones que se pisan, una sola vez): \(distintos)")
 }

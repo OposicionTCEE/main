@@ -8,7 +8,8 @@
 // o tres leídas (puestas en pantalla)»); los demás se borran: es la caché de la app, no los PDF del usuario.
 //
 // Dentro de cada libro: `uso` (su fecha dice cuándo se puso en pantalla por última vez), `texto-v1.json` y la carpeta de
-// las pequeñas (`pequenas-400`; desde la 0.48, `pequenas-400-marcas`, con el dibujo de la Mesa en las marcas), con
+// las pequeñas (`pequenas-400`; desde la 0.48, `pequenas-400-marcas`, con el dibujo de la Mesa en las marcas; desde la
+// 0.48.1, `pequenas-400-resaltados`, con los resaltados que pinta la Mesa), con
 // `NNNN.jpg` por página. La 0.32 tenía otra para las letras más negras (`pequenas-400-negras`); desde la 0.33, `preparar`
 // borra cualquier otra carpeta de pequeñas. Escribir, borrar y la
 // huella van por `colaEscribir`; leer, por `colaLeer`; `LibroEnDisco.pequenas` y `tieneTexto`, solo en el hilo
@@ -68,9 +69,10 @@ enum LibrosEnDisco {
 
     /// La carpeta de las pequeñas: `pequenas-400` (lado de 400 px). Hasta la 0.33 había otra con las letras más negras.
     /// Desde la 0.48, `pequenas-400-marcas`: con las marcas con el dibujo de la Mesa (VISOR.md §7b); las de antes, con el de
-    /// su programa, se borran al preparar el libro, como las negras
+    /// su programa, se borran al preparar el libro, como las negras. Desde la 0.48.1, `pequenas-400-resaltados`: los
+    /// resaltados los pinta la Mesa, sin las bandas que dejaba PDFium donde se pisaban dos renglones
     static func variante(lado: Double) -> String {
-        return "pequenas-\(Int(lado))-marcas"
+        return "pequenas-\(Int(lado))-resaltados"
     }
 
     static func nombrePequena(_ p: Int) -> String {

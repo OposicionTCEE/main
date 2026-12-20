@@ -4,7 +4,9 @@ Vista Previa y la Mesa, y lo que el motor tiene que dar con él:
   - las marcas de la página 1 con el dibujo de la Mesa (DocumentoPDFium.marcas: el color, el de la Mesa);
   - las del documento con el color de su programa (MotorPDFium.leerMarcas), ya juntas como Marcas.juntar;
   - la geometría de las páginas con marcas;
-  - unos píxeles de la página 1 dibujada con el dibujo de la Mesa (AnotacionesPDFium.homogeneizar) y cuántas cambia.
+  - unos píxeles de la página 1 dibujada con el dibujo de la Mesa (AnotacionesPDFium.homogeneizar) y cuántas cambia; desde la
+    0.48.1, los resaltados los pinta la Mesa (PintorMarcas: cada marca de una vez, multiplicando), aquí con la misma cuenta;
+  - los casos de la regla de los renglones de un resaltado (Marcas.franjas, 0.48.1), sacados de su copia de aquí (`franjas`).
 El texto va con la fuente Tipo 3 de casos_motor.py (sus glifos, dentro del PDF: nada depende de las fuentes del ordenador).
 Hace con pypdfium2 lo mismo que AnotacionesPDFium en app/mac/Visor/Motor.swift. Los colores de la Mesa de las marcas de
 prueba van aquí escritos (la regla, ColorMarca, la prueban sus casos en PruebasMarcas.swift y en app/pruebas/ver_mesa.js).
@@ -16,6 +18,7 @@ import argparse
 import base64
 import ctypes
 import datetime
+import math
 import os
 import sys
 import tempfile
@@ -37,7 +40,34 @@ MESA = {
     'tcee-3': (0xE0, 0x31, 0x31, 255),      # tachado #F86464 → siempre el rojo de la Mesa
     'mensaje-1': (0xD6, 0x33, 0x6C, 115),   # resaltado con «Mensaje para un agente…» → magenta
     'oculta': (0x6F, 0xCF, 0x97, 115),      # resaltado escondido (#00CC66, verde) → el verde de la Mesa (no se ve)
+    'solapado': (0xF2, 0xC9, 0x4C, 115),    # 0.48.1: resaltado de renglones que se pisan (como los de un escaneado con OCR)
 }
+# La opacidad con que pinta la Mesa los resaltados (ColorMarca.opacidadResaltado)
+OPACIDAD_RESALTADO = 0.45
+# 0.48.1: entradas de los casos de Marcas.franjas (x0, y0, x1, y1 en el espacio del PDF); lo esperado sale de `franjas`
+CASOS_FRANJAS = [
+    # tres renglones de un escaneado con OCR, como los guarda Acrobat: 22,4 de alto, a 13 de distancia
+    [(20, 40.8, 90, 63.2), (20, 27.8, 90, 50.2), (20, 14.8, 90, 37.2)],
+    # el párrafo de la captura del usuario (20/12/2026; página 23 del tema 9 de CECO, sus 9 cuadriláteros, con un decimal)
+    [(118.4, 227.2, 156.3, 249.6), (182.2, 227.2, 261.8, 249.6), (118.4, 203.1, 501.2, 225.6), (118.8, 189.9, 501.2, 212.6),
+     (120.6, 177.1, 501.2, 199.5), (120.6, 164.1, 500.9, 186.6), (120.2, 151.1, 499.1, 173.5), (118.8, 138.0, 499.6, 160.4),
+     (120.6, 125.0, 182.2, 147.4)],
+    # un PDF anotado con Vista Previa: renglones que se pisan un poco (0,8 de 15,8)
+    [(56.7, 188.6, 259.7, 204.4), (56.7, 173.6, 382.9, 189.4), (56.7, 158.6, 327.6, 174.4), (56.7, 143.6, 405.7, 159.4)],
+    # trozos de un mismo renglón con alturas distintas: los que se tocan, juntos; el de después de un hueco, aparte
+    [(10, 100, 50, 112), (45, 99, 75, 113), (75, 100, 95, 112), (100, 100, 110, 112)],
+    # dos columnas a distinta altura (se pisan menos de la mitad y no a lo ancho): como estaban
+    [(10, 100, 60, 122), (100, 115, 150, 137)],
+    # renglones con hueco entre ellos: como estaban, el de arriba primero
+    [(10, 85, 60, 95), (10, 100, 60, 110)],
+    # un trozo dentro de otro (se pisan entero): uno
+    [(10, 100, 60, 114), (20, 102, 30, 112)],
+    # un renglón que pisa a otro solo en parte a lo ancho: se parten igual
+    [(10, 100, 60, 122), (50, 113, 120, 135)],
+    # vacío y sin alto
+    [],
+    [(0, 0, 10, 0)],
+]
 
 
 def ancho(s):
@@ -137,6 +167,11 @@ def pdf_de_prueba():
          b'/Contents (Mensaje para un agente [3.A.43]: mira esto)' % (arr(c4), arr(q4)))
     q5 = (200, 112, 285, 112, 200, 92, 285, 92)
     anot(b'/Subtype /Highlight /NM (oculta) /F 2 /Rect [200 92 285 112] /QuadPoints %s /C [0 0.8 0.4]' % arr(q5))
+    # 0.48.1: tres renglones que se pisan (los de CASOS_FRANJAS[0]): con PDFium, el color iba dos veces donde se pisaban
+    q7 = []
+    for x0, y0, x1, y1 in CASOS_FRANJAS[0]:
+        q7 += [x0, y1, x1, y1, x0, y0, x1, y0]
+    anot(b'/Subtype /Highlight /NM (solapado) /Rect [20 14.8 90 63.2] /QuadPoints %s /C [1 0.757 0]' % arr(q7))
     anot(b'/Subtype /FreeText /Rect [200 160 290 190] /DA (/Helv 11 Tf 0.11 0.11 0.12 rg) /Contents (Hola, caja)')
     anot(b'/Subtype /Text /Rect [270 10 290 30] /Name /Comment /Contents (Una nota) /C [1 1 0]')
     anot(b'/Subtype /Ink /Rect [200 20 250 60] /InkList [[200 20 250 60]] /C [0 0 1] /BS << /W 2 >>')
@@ -167,6 +202,7 @@ def pdf_de_prueba():
         'resaltado': (c1a[2] - 6, 156),
         'mensaje': (c4[2] - 10, 130),
         'oculta': (240, 100),
+        'solapado': (60, 47),               # 0.48.1: donde se pisaban los dos primeros renglones (de 40,8 a 50,2)
     }
     return bytes(salida), puntos
 
@@ -286,7 +322,57 @@ def letra_de_da(da):
     return tamano, color
 
 
-def leer(p, pagina):
+def franjas(cajas):
+    """Marcas.franjas (Marcas.swift, 0.48.1): los renglones de un resaltado tal como los pinta la Mesa. La misma regla,
+    paso a paso y en el mismo orden (si cambia allí, cambia aquí): los trozos de un mismo renglón (se pisan en altura al
+    menos la mitad del más bajo) en una franja, con la altura de todos y sus tramos unidos donde se tocan; dos renglones que
+    se pisan, también a lo ancho, partidos por la mitad de lo que se pisan, antes los más cercanos. (x0, y0, x1, y1)"""
+    grupos = []                                 # [abajo, arriba, tramos, orden]
+    for x0, y0, x1, y1 in list(cajas)[:2000]:
+        x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+        if not (x1 - x0 > 0 and y1 - y0 > 0 and all(math.isfinite(v) for v in (x0, y0, x1, y1))):
+            continue
+        for g in grupos:
+            pisa = min(g[1], y1) - max(g[0], y0)
+            menor = min(y1 - y0, g[1] - g[0])
+            if pisa >= 0.5 * menor:
+                g[0], g[1] = min(g[0], y0), max(g[1], y1)
+                g[2].append((x0, x1))
+                break
+        else:
+            grupos.append([y0, y1, [(x0, x1)], len(grupos)])
+    for g in grupos:
+        unidos = []
+        for a, b in sorted(g[2]):
+            if unidos and a <= unidos[-1][1]:
+                unidos[-1][1] = max(unidos[-1][1], b)
+            else:
+                unidos.append([a, b])
+        g[2] = [tuple(t) for t in unidos]
+    grupos.sort(key=lambda g: (-(g[0] + g[1]), g[3]))      # de arriba abajo; a igualdad, en el orden en que salieron
+
+    def a_lo_ancho(g, h):
+        return any(min(x[1], y[1]) - max(x[0], y[0]) > 0 for x in g[2] for y in h[2])
+
+    max_alto = max((g[1] - g[0] for g in grupos), default=0)
+    pares = []
+    for i in range(len(grupos)):
+        j = i + 1
+        while j < len(grupos):
+            d = (grupos[i][0] + grupos[i][1] - grupos[j][0] - grupos[j][1]) / 2
+            if d > max_alto:
+                break
+            pares.append((d, i, j))
+            j += 1
+    for _, i, j in sorted(pares):
+        if grupos[i][0] < grupos[j][1] and a_lo_ancho(grupos[i], grupos[j]):
+            m = (grupos[i][0] + grupos[j][1]) / 2
+            grupos[i][0] = m
+            grupos[j][1] = m
+    return [(a, g[0], b, g[1]) for g in grupos if g[1] > g[0] for a, b in g[2] if b > a]
+
+
+def leer(p, pagina, escondidas=frozenset()):
     res, con_texto = [], []
     for i in range(min(c.FPDFPage_GetAnnotCount(p), 5000)):
         a = c.FPDFPage_GetAnnot(p, i)
@@ -301,18 +387,22 @@ def leer(p, pagina):
             nm = texto_de(a, 'NM').strip()
             ident = nm or 'p%d-%s-%s' % (pagina, clase, ','.join(uno(v) for v in rect))
             cajas = [rect]
+            debajo = cajas
             if tipo in DE_LINEAS:
                 cajas = renglones_de(a) or cajas
+                debajo = cajas
+                if clase == 'Highlight':                      # 0.48.1: los renglones que pinta la Mesa
+                    cajas = franjas(cajas) or cajas
             m = {'id': ident, 'clase': clase, 'tipo': tipo, 'lineas': [(pagina, cj) for cj in cajas], 'color': color_de(a),
                  'comentario': texto_de(a, 'Contents'), 'texto': '', 'autor': texto_de(a, 'T'), 'tamano': None,
-                 'oculta': bool(c.FPDFAnnot_GetFlags(a) & 2)}
+                 'oculta': bool(c.FPDFAnnot_GetFlags(a) & 2) and i not in escondidas}
             if tipo == 'texto':
                 m['texto'], m['comentario'] = m['comentario'], ''
                 tam, col = letra_de_da(texto_de(a, 'DA'))
                 m['tamano'] = tam if tam is not None else 12
                 m['color'] = col or ''
             if tipo in DE_LINEAS:
-                con_texto.append((len(res), cajas))
+                con_texto.append((len(res), debajo))
             res.append(m)
         finally:
             c.FPDFPage_CloseAnnot(a)
@@ -325,8 +415,10 @@ def leer(p, pagina):
 
 
 def homogeneizar(p):
-    """Como AnotacionesPDFium.homogeneizar, con los colores de MESA (aquí escritos; la regla se prueba aparte)"""
-    hechas = 0
+    """Como AnotacionesPDFium.homogeneizar, con los colores de MESA (aquí escritos; la regla se prueba aparte). Desde la
+    0.48.1, los resaltados se esconden a PDFium y se devuelven para pintarlos (franjas, rgb, opacidad), como hace la Mesa.
+    Devuelve (cuántas tomó, los resaltados que pinta la Mesa, los números de las anotaciones escondidas)"""
+    hechas, resaltados, escondidas = 0, [], set()
     for i in range(c.FPDFPage_GetAnnotCount(p)):
         a = c.FPDFPage_GetAnnot(p, i)
         try:
@@ -335,12 +427,41 @@ def homogeneizar(p):
                 continue
             ident = texto_de(a, 'NM').strip() or 'subrayado'
             r, g, b, al = MESA[ident]
+            if clase == 'Highlight':
+                banderas = c.FPDFAnnot_GetFlags(a)
+                if banderas & 2:                                  # escondida en el fichero: tampoco la pinta la Mesa
+                    continue
+                rect = caja_de(a)
+                fr = franjas(renglones_de(a) or ([rect] if rect else []))
+                if not fr or not c.FPDFAnnot_SetFlags(a, banderas | 2):
+                    continue
+                if c.FPDFAnnot_SetAP(a, c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None):
+                    c.FPDFAnnot_SetColor(a, c.FPDFANNOT_COLORTYPE_Color, r, g, b, al)
+                resaltados.append((fr, (r, g, b), OPACIDAD_RESALTADO))
+                escondidas.add(i)
+                hechas += 1
+                continue
             if c.FPDFAnnot_SetAP(a, c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None) and \
                     c.FPDFAnnot_SetColor(a, c.FPDFANNOT_COLORTYPE_Color, r, g, b, al):
                 hechas += 1
         finally:
             c.FPDFPage_CloseAnnot(a)
-    return hechas
+    return hechas, resaltados, escondidas
+
+
+def cerca(a, b, e=0.01):
+    """Si dos listas de recuadros son iguales, con un margen (los cuadriláteros de PDFium van en float de 32 bits)"""
+    return len(a) == len(b) and all(abs(u - v) <= e for r, t in zip(a, b) for u, v in zip(r, t))
+
+
+def pintado(rgb, x, y, resaltados):
+    """El color que deja PintorMarcas en un punto (x, y del PDF) de dentro de sus franjas (lejos de los bordes, donde no
+    cuenta el suavizado): cada marca que lo cubre, una vez, multiplicando su color con su opacidad sobre lo de debajo"""
+    r, g, b = (float(v) for v in rgb)
+    for fr, (cr, cg, cb), alfa in resaltados:
+        if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in fr):
+            r, g, b = (v * (1 - alfa + alfa * k / 255) for v, k in ((r, cr), (g, cg), (b, cb)))
+    return tuple(int(round(v)) for v in (r, g, b))
 
 
 def juntar(sueltas):
@@ -370,6 +491,11 @@ def cadena(s):
 
 def n2(v):
     return ('%.4f' % v).rstrip('0').rstrip('.')
+
+
+def rect_swift(r):
+    x0, y0, x1, y1 = r
+    return f'cj({n2(x0)}, {n2(y0)}, {n2(x1)}, {n2(y1)})'
 
 
 def marca_swift(m):
@@ -409,21 +535,24 @@ def main():
     # 2) la página 1 con el dibujo de la Mesa (DocumentoPDFium: al cargarla, homogeneizar; luego, leer y dibujar)
     pdf = pdfium.PdfDocument(ruta)
     p = pdf[0]
-    hechas = homogeneizar(p.raw)
-    pagina1 = leer(p.raw, 1)
+    hechas, resaltados, escondidas = homogeneizar(p.raw)
+    pagina1 = leer(p.raw, 1, escondidas)
     escala = 2
     img = p.render(scale=escala, may_draw_forms=False, draw_annots=True).to_pil().convert('RGB')
     alto = p.get_height()
     pixeles = []
     for nombre, (x, y) in puntos.items():
         px, py = int(x * escala), int((alto - y) * escala)
-        pixeles.append((nombre, px, py) + img.getpixel((px, py)))
+        pixeles.append((nombre, px, py) + pintado(img.getpixel((px, py)), x, y, resaltados))
     pdf.close()
     os.unlink(ruta)
 
     # lo que el PDF tiene que tener para que las pruebas prueben algo
     tipos = sorted({m['tipo'] for m in documento})
-    if (tipos != ['nota', 'otra', 'resaltado', 'subrayado', 'tachado', 'texto'] or len(documento) != 8 or hechas != 5
+    solapado = [m for m in documento if m['id'] == 'solapado']
+    if (tipos != ['nota', 'otra', 'resaltado', 'subrayado', 'tachado', 'texto'] or len(documento) != 9 or hechas != 5
+            or not solapado or not cerca([cj for _, cj in solapado[0]['lineas']], franjas(CASOS_FRANJAS[0]))
+            or len(resaltados) != 3 or len(escondidas) != 3
             or len([m for m in documento if m['id'] == 'tcee-3'][0]['lineas']) != 2
             or [m['color'] for m in documento if m['id'] == 'tcee-1'] != ['#FFC100']
             or [m['color'] for m in pagina1 if m['id'] == 'tcee-1'] != ['#F2C94C']
@@ -440,6 +569,9 @@ def main():
          '',
          'import CoreGraphics',
          '',
+         'private func cj(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGRect {',
+         '    CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)',
+         '}',
          'private func li(_ p: Int, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> LineaMarca {',
          '    LineaMarca(pagina: p, caja: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))',
          '}',
@@ -464,8 +596,14 @@ def main():
     for k in sorted(geometrias):
         (x0, y0, x1, y1), giro = geometrias[k]
         s.append(f'    {k}: GeometriaPagina(caja: CGRect(x: {n2(x0)}, y: {n2(y0)}, width: {n2(x1 - x0)}, height: {n2(y1 - y0)}), giro: {giro}),')
-    s += [']', '', f'/// Las marcas de la página 1 que cambia AnotacionesPDFium.homogeneizar', f'let homogeneizadasPagina1Prueba = {hechas}', '',
-          f'/// La página 1 dibujada a escala {escala} con el dibujo de la Mesa: (qué es, x, y, r, g, b) en píxeles desde arriba a la izquierda',
+    s += [']', '', '/// 0.48.1: casos de Marcas.franjas (entrada y lo esperado, de la regla de casos_marcas.py), en el espacio del PDF',
+          'let casosFranjas: [([CGRect], [CGRect])] = [']
+    for entrada in CASOS_FRANJAS:
+        s.append(f'    ([{", ".join(rect_swift(r) for r in entrada)}],')
+        s.append(f'     [{", ".join(rect_swift(r) for r in franjas(entrada))}]),')
+    s += [']', '', f'/// Las marcas de la página 1 que toma AnotacionesPDFium.homogeneizar (desde la 0.48.1, los resaltados, para '
+          'pintarlos la Mesa)', f'let homogeneizadasPagina1Prueba = {hechas}', '',
+          f'/// La página 1 dibujada a escala {escala} con el dibujo de la Mesa (los resaltados, pintados por ella): (qué es, x, y, r, g, b) en píxeles desde arriba a la izquierda',
           f'let escalaPixelesMarcas = {escala}.0',
           'let pixelesMarcasPrueba: [(String, Int, Int, Int, Int, Int)] = [']
     s += [f'    ({cadena(n)}, {x}, {y}, {r}, {g}, {b}),' for n, x, y, r, g, b in pixeles]

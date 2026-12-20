@@ -613,6 +613,11 @@ final class DocumentoPDFium {
     private var homogeneizadas = Set<Int>()
     /// 0.48: cuántas marcas se han puesto así desde que se abrió (para el registro y las pruebas)
     private(set) var marcasHomogeneizadas = 0
+    /// 0.48.1: los resaltados de cada página, que pinta la Mesa encima de lo que dibuja PDFium (PintorMarcas), y los números
+    /// de sus anotaciones en la página, escondidas a PDFium en la memoria para que no los pinte él también. Como
+    /// `homogeneizadas`, de este FPDF_DOCUMENT: se pierden al reciclar y se rehacen al volver a cargar cada página.
+    private var resaltados: [Int: [ResaltadoMesa]] = [:]
+    private var escondidas: [Int: Set<Int>] = [:]
 
     #if canImport(CPDFium)
     fileprivate var doc: FPDF_DOCUMENT?
@@ -748,6 +753,8 @@ final class DocumentoPDFium {
         doc = nuevo
         leidas = []
         homogeneizadas = []     // 0.48: el documento nuevo trae el dibujo de cada programa
+        resaltados = [:]        // 0.48.1: y sus resaltados, sin esconder
+        escondidas = [:]
         vecesReciclado += 1
         let devueltos = Alivio.devolver()
         return Reciclado(hecho: true, leidas: n, motivo: "", devueltos: devueltos)
@@ -983,12 +990,13 @@ final class DocumentoPDFium {
 
     /// 0.48 (F4): las marcas de una página (sus anotaciones, menos enlaces, campos y ventanitas), en el espacio del PDF, ya
     /// con el dibujo de la Mesa (así que su color es el de la Mesa: la página lo nombra igual que el de su programa,
-    /// ColorMarca.nombre). La lista del documento entero la lee LectorMarcas, en otro FPDF_DOCUMENT.
+    /// ColorMarca.nombre). La lista del documento entero la lee LectorMarcas, en otro FPDF_DOCUMENT. Desde la 0.48.1, los
+    /// resaltados que esconde la Mesa para pintarlos ella no salen como escondidos.
     func marcas(pagina: Int) -> Result<[MarcaPDF], FalloMotor> {
         enCola()
         #if canImport(CPDFium)
         return conPagina(pagina) { (p: FPDF_PAGE) -> Result<[MarcaPDF], FalloMotor> in
-            .success(AnotacionesPDFium.leer(p, pagina: pagina))
+            .success(AnotacionesPDFium.leer(p, pagina: pagina, escondidas: self.escondidas[pagina] ?? []))
         }
         #else
         return .failure(.sinPDFium)
@@ -1061,6 +1069,8 @@ final class DocumentoPDFium {
             }
             FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)                // el mapa de PDFium no es dueño de la memoria: no la suelta
+            self.pintarResaltados(pagina, pag, memoria: mapaMotor.memoria, ancho: m.ancho, alto: m.alto, fila: mapaMotor.fila,
+                                  origen: .zero, tamano: CGSize(width: m.ancho, height: m.alto))
             guard let img = mapaMotor.imagen() else {
                 return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto))   // la memoria ya se soltó
             }
@@ -1094,6 +1104,9 @@ final class DocumentoPDFium {
             FPDF_RenderPageBitmap(mapa, pag, Int32(-r.x), Int32(-r.y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
                                   0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)
+            self.pintarResaltados(pagina, pag, memoria: mapaMotor.memoria, ancho: r.ancho, alto: r.alto, fila: mapaMotor.fila,
+                                  origen: CGPoint(x: -r.x, y: -r.y),
+                                  tamano: CGSize(width: rejilla.anchoPagina, height: rejilla.altoPagina))
             guard let img = mapaMotor.imagen() else {
                 return .failure(.mapaDeBits(ancho: r.ancho, alto: r.alto))
             }
@@ -1131,6 +1144,9 @@ final class DocumentoPDFium {
             FPDF_RenderPageBitmap(mapa, pag, Int32(-x), Int32(-y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
                                   0, Int32(FPDF_ANNOT))
             FPDFBitmap_Destroy(mapa)
+            self.pintarResaltados(pagina, pag, memoria: mapaMotor.memoria, ancho: ancho, alto: alto, fila: mapaMotor.fila,
+                                  origen: CGPoint(x: -x, y: -y),
+                                  tamano: CGSize(width: rejilla.anchoPagina, height: rejilla.altoPagina))
             guard let img = mapaMotor.imagen() else {
                 return .failure(.mapaDeBits(ancho: ancho, alto: alto))
             }
@@ -1166,6 +1182,8 @@ final class DocumentoPDFium {
                 defer { FPDFBitmap_Destroy(mapa) }
                 _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
                 FPDF_RenderPageBitmap(mapa, pag, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
+                self.pintarResaltados(pagina, pag, memoria: base, ancho: m.ancho, alto: m.alto, fila: fila, origen: .zero,
+                                      tamano: CGSize(width: m.ancho, height: m.alto))
                 return true
             }
             let ms = Medidas.ahora() - t0
@@ -1193,7 +1211,10 @@ final class DocumentoPDFium {
         leidas.insert(pagina)
         if !homogeneizadas.contains(pagina) {      // 0.48 (F4): antes de dibujarla o leer sus marcas
             homogeneizadas.insert(pagina)
-            marcasHomogeneizadas += AnotacionesPDFium.homogeneizar(p)
+            let h = AnotacionesPDFium.homogeneizar(p)
+            marcasHomogeneizadas += h.hechas
+            resaltados[pagina] = h.resaltados.isEmpty ? nil : h.resaltados       // 0.48.1
+            escondidas[pagina] = h.escondidas.isEmpty ? nil : h.escondidas
         }
         if quiereAbiertas.contains(pagina) {
             abiertas[pagina] = p
@@ -1201,6 +1222,16 @@ final class DocumentoPDFium {
         }
         defer { FPDF_ClosePage(p) }
         return trabajo(p)
+    }
+
+    /// 0.48.1: los resaltados de la página `pagina` (cargada: `pag`), pintados por la Mesa en el mapa en el que PDFium acaba
+    /// de dibujarla (`ancho` × `alto` píxeles; la página vista, `tamano` píxeles desde `origen`, los mismos datos que se le
+    /// dieron a FPDF_RenderPageBitmap). Nada si no tiene.
+    private func pintarResaltados(_ pagina: Int, _ pag: FPDF_PAGE, memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int,
+                                  fila: Int, origen: CGPoint, tamano: CGSize) {
+        guard let rs = resaltados[pagina], !rs.isEmpty else { return }
+        PintorMarcas.pintar(rs, en: memoria, ancho: ancho, alto: alto, fila: fila, geometria: DocumentoPDFium.geometriaDe(pag),
+                            origen: origen, tamano: tamano, espacio: MotorPDFium.espacioColor)
     }
 
     /// Lo mismo con el texto de la página cargado.
@@ -1484,8 +1515,10 @@ enum AnotacionesPDFium {
     }
 
     /// Las marcas de una página cargada (número desde 1), como MesaMac.marcasLeidas: id (/NM o el de respaldo), clase, tipo,
-    /// renglones, color, comentario, texto de debajo, autor y, en un cuadro de texto, su letra
-    static func leer(_ p: FPDF_PAGE, pagina: Int) -> [MarcaPDF] {
+    /// renglones, color, comentario, texto de debajo, autor y, en un cuadro de texto, su letra. Desde la 0.48.1, los renglones
+    /// de un resaltado son los que pinta la Mesa (Marcas.franjas; el texto de debajo, con los del fichero) y `escondidas`
+    /// son los números de las anotaciones que la Mesa esconde a PDFium para pintarlas ella: esas no salen como escondidas.
+    static func leer(_ p: FPDF_PAGE, pagina: Int, escondidas: Set<Int> = []) -> [MarcaPDF] {
         let n = Int(FPDFPage_GetAnnotCount(p))
         guard n > 0 else { return [] }
         var res: [MarcaPDF] = []
@@ -1499,13 +1532,19 @@ enum AnotacionesPDFium {
             let nm = texto(a, "NM").trimmingCharacters(in: .whitespacesAndNewlines)
             let id = nm.isEmpty ? Marcas.idDeRespaldo(pagina: pagina, clase: suClase, rect) : nm
             var cajas = [rect]
+            var debajo = cajas
             if Marcas.deLineas.contains(tipo) {
                 let rs = renglones(a)
                 if !rs.isEmpty { cajas = rs }
+                debajo = cajas
+                if suClase == "Highlight" {
+                    let f = Marcas.franjas(cajas)
+                    if !f.isEmpty { cajas = f }
+                }
             }
             var m = MarcaPDF(id: id, clase: suClase, tipo: tipo, lineas: cajas.map { LineaMarca(pagina: pagina, caja: $0) },
                              color: color(a), comentario: texto(a, "Contents"), texto: "", autor: texto(a, "T"), tamano: nil)
-            m.oculta = (FPDFAnnot_GetFlags(a) & 2) != 0        // FPDF_ANNOT_FLAG_HIDDEN
+            m.oculta = (FPDFAnnot_GetFlags(a) & 2) != 0 && !escondidas.contains(i)     // FPDF_ANNOT_FLAG_HIDDEN
             if tipo == "texto" {
                 m.texto = m.comentario
                 m.comentario = ""
@@ -1513,7 +1552,7 @@ enum AnotacionesPDFium {
                 m.tamano = l.tamano ?? 12
                 m.color = l.color ?? ""
             }
-            if Marcas.deLineas.contains(tipo) { conTexto.append((res.count, cajas)) }
+            if Marcas.deLineas.contains(tipo) { conTexto.append((res.count, debajo)) }
             res.append(m)
         }
         if !conTexto.isEmpty, let tp = FPDFText_LoadPage(p) {
@@ -1523,12 +1562,23 @@ enum AnotacionesPDFium {
         return res
     }
 
-    /// 0.48: a los resaltados, subrayados y tachados de una página recién cargada, en la memoria, el dibujo de la Mesa: fuera
-    /// el de su programa (su /AP) y, con el color y la opacidad de ColorMarca.paraDibujar, PDFium les hace uno al dibujarlos
-    /// (VISOR.md §7b). El fichero no cambia. Las demás anotaciones se quedan como están. Devuelve cuántas cambió.
-    static func homogeneizar(_ p: FPDF_PAGE) -> Int {
-        let n = Int(FPDFPage_GetAnnotCount(p))
+    /// 0.48.1: lo que hace `homogeneizar` con una página: cuántas marcas tomó la Mesa, los resaltados que pintará ella y los
+    /// números de sus anotaciones, escondidas a PDFium
+    struct Homogeneizado {
         var hechas = 0
+        var resaltados: [ResaltadoMesa] = []
+        var escondidas = Set<Int>()
+    }
+
+    /// 0.48: a los resaltados, subrayados y tachados de una página recién cargada, en la memoria, el dibujo de la Mesa, con
+    /// el color y la opacidad de ColorMarca.paraDibujar (VISOR.md §7b). El fichero no cambia; las demás anotaciones se quedan
+    /// como están. Subrayados y tachados: fuera el dibujo de su programa (su /AP), y PDFium les hace uno al dibujarlos.
+    /// Resaltados (desde la 0.48.1): PDFium los pintaba renglón a renglón y, donde dos se pisaban, el color iba dos veces;
+    /// ahora se esconden a PDFium (el bit Hidden de /F, solo en la memoria) y los pinta la Mesa (PintorMarcas), cada uno de
+    /// una vez, con los renglones de Marcas.franjas. Los que ya vienen escondidos en el fichero no se pintan.
+    static func homogeneizar(_ p: FPDF_PAGE) -> Homogeneizado {
+        let n = Int(FPDFPage_GetAnnotCount(p))
+        var h = Homogeneizado()
         var i = 0
         while i < n && i < 5000 {
             defer { i += 1 }
@@ -1537,13 +1587,29 @@ enum AnotacionesPDFium {
             guard let c = clase(FPDFAnnot_GetSubtype(a)),
                   let dibujo = ColorMarca.paraDibujar(clase: c, color: color(a), comentario: texto(a, "Contents")),
                   let rgb = ColorMarca.rgb(dibujo.hex) else { continue }
-            guard FPDFAnnot_SetAP(a, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nil) != 0 else { continue }
             let alfa = UInt32(max(0, min(255, (dibujo.opacidad * 255).rounded())))
+            if c == "Highlight" {
+                let banderas = FPDFAnnot_GetFlags(a)
+                guard (banderas & 2) == 0 else { continue }          // FPDF_ANNOT_FLAG_HIDDEN: escondida en el fichero
+                var cajas = renglones(a)
+                if cajas.isEmpty, let r = caja(a) { cajas = [r] }    // sin /QuadPoints, su /Rect (como `leer`)
+                let franjas = Marcas.franjas(cajas)
+                guard !franjas.isEmpty, FPDFAnnot_SetFlags(a, banderas | 2) != 0 else { continue }
+                // su color, también el de la Mesa en la memoria (como los subrayados), para quien lea las marcas de la página
+                if FPDFAnnot_SetAP(a, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nil) != 0 {
+                    _ = FPDFAnnot_SetColor(a, FPDFANNOT_COLORTYPE_Color, UInt32(rgb.0), UInt32(rgb.1), UInt32(rgb.2), alfa)
+                }
+                h.resaltados.append(ResaltadoMesa(franjas: franjas, hex: dibujo.hex, opacidad: dibujo.opacidad))
+                h.escondidas.insert(i)
+                h.hechas += 1
+                continue
+            }
+            guard FPDFAnnot_SetAP(a, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nil) != 0 else { continue }
             if FPDFAnnot_SetColor(a, FPDFANNOT_COLORTYPE_Color, UInt32(rgb.0), UInt32(rgb.1), UInt32(rgb.2), alfa) != 0 {
-                hechas += 1
+                h.hechas += 1
             }
         }
-        return hechas
+        return h
     }
 }
 #endif

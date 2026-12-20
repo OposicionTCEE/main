@@ -7,11 +7,14 @@
 //   al puente.
 // - ColorMarca: la regla de los colores de la página (mesa.js, `nombreColor` y `hexDe`), copiada tal cual: el usuario pidió
 //   el 20/12/2026 que una marca se vea igual venga de donde venga («mostrarlo de la forma en la que se haría si este se
-//   hiciese en nuestro visor»), así que el motor quita a los resaltados, subrayados y tachados el dibujo de su programa y
-//   PDFium los dibuja con el color de la Mesa que les da esta regla (solo en la memoria: el fichero no cambia). Las dos
-//   copias de la regla se prueban con los mismos casos (PruebasMarcas.swift y app/pruebas/ver_mesa.js).
+//   hiciese en nuestro visor»), así que el motor quita a los subrayados y tachados el dibujo de su programa y PDFium los
+//   dibuja con el color de la Mesa que les da esta regla (solo en la memoria: el fichero no cambia). Las dos copias de la
+//   regla se prueban con los mismos casos (PruebasMarcas.swift y app/pruebas/ver_mesa.js).
+// - Resaltados (desde la 0.48.1): no los dibuja PDFium, sino la Mesa, encima de la página que dibuja PDFium: cada marca de
+//   una vez, con sus renglones cortados a mitad de lo que se pisan (`Marcas.franjas`, `ResaltadoMesa`, `PintorMarcas`).
+//   PDFium pintaba renglón a renglón, y donde dos se pisaban el color iba dos veces (las bandas de los escaneados con OCR).
 // - AdornoMarca, VistaContorno y VistaSenal: lo que el visor dibuja encima de la página (el contorno de la marca elegida y la
-//   señal de las que tienen comentario); la marca la dibuja PDFium.
+//   señal de las que tienen comentario).
 // - ControlesMesa y CapaControles: la paleta y el menú de la Mesa son de la app (TCEE.swift: PaletaMesa, MenuMesa); por I2
 //   entran por este protocolo, y el visor los pone en su capa, encima de la página.
 
@@ -157,6 +160,155 @@ enum Marcas {
             if x == "g", i >= 1, let v = Double(partes[i - 1]) { color = ColorMarca.hex(v, v, v) }
         }
         return (tamano, color)
+    }
+
+    /// 0.48.1: los renglones de un resaltado tal como los pinta la Mesa (VISOR.md §7b, «Dibujo de los resaltados»), en el
+    /// espacio del PDF, de arriba abajo y de izquierda a derecha:
+    /// - los trozos de un mismo renglón (se pisan en altura al menos la mitad del más bajo de los dos) van en una franja, con
+    ///   la altura de todos juntos y sus tramos unidos donde se tocan;
+    /// - dos renglones que se pisan, también a lo ancho, se parten por la mitad de lo que se pisan, antes los más cercanos.
+    /// Así ningún punto se pinta dos veces y cada renglón acaba a mitad de camino del de al lado: en los escaneados con OCR,
+    /// Acrobat guarda renglones mucho más altos que el hueco entre ellos (22,4 puntos para 13 en el tema 9 de CECO). La
+    /// misma regla, en Python, en scripts/visor/casos_marcas.py (`franjas`): si cambia aquí, cambia allí.
+    static func franjas(_ cajas: [CGRect]) -> [CGRect] {
+        struct Renglon {
+            var abajo: CGFloat
+            var arriba: CGFloat
+            var tramos: [(CGFloat, CGFloat)]
+            let orden: Int
+        }
+        var grupos: [Renglon] = []
+        for c in cajas.prefix(2000) {
+            let r = c.standardized
+            guard r.width > 0, r.height > 0, r.minX.isFinite, r.maxX.isFinite, r.minY.isFinite, r.maxY.isFinite else { continue }
+            var dentro = false
+            for k in grupos.indices {
+                let pisa = min(grupos[k].arriba, r.maxY) - max(grupos[k].abajo, r.minY)
+                let menor = min(r.height, grupos[k].arriba - grupos[k].abajo)
+                if pisa >= 0.5 * menor {
+                    grupos[k].abajo = min(grupos[k].abajo, r.minY)
+                    grupos[k].arriba = max(grupos[k].arriba, r.maxY)
+                    grupos[k].tramos.append((r.minX, r.maxX))
+                    dentro = true
+                    break
+                }
+            }
+            if !dentro {
+                grupos.append(Renglon(abajo: r.minY, arriba: r.maxY, tramos: [(r.minX, r.maxX)], orden: grupos.count))
+            }
+        }
+        for k in grupos.indices {
+            let ordenados = grupos[k].tramos.sorted { a, b in a.0 != b.0 ? a.0 < b.0 : a.1 < b.1 }
+            var unidos: [(CGFloat, CGFloat)] = []
+            for t in ordenados {
+                if let u = unidos.last, t.0 <= u.1 {
+                    unidos[unidos.count - 1].1 = max(u.1, t.1)
+                } else {
+                    unidos.append(t)
+                }
+            }
+            grupos[k].tramos = unidos
+        }
+        // de arriba abajo (el centro más alto primero); a igualdad, en el orden en que salieron
+        grupos.sort { a, b in
+            let ca = a.abajo + a.arriba
+            let cb = b.abajo + b.arriba
+            return ca != cb ? ca > cb : a.orden < b.orden
+        }
+        func aLoAncho(_ a: Renglon, _ b: Renglon) -> Bool {
+            for x in a.tramos {
+                for y in b.tramos where min(x.1, y.1) - max(x.0, y.0) > 0 { return true }
+            }
+            return false
+        }
+        // los pares que se pueden pisar (sus centros, a menos del renglón más alto), los más cercanos primero
+        let maxAlto = grupos.map { $0.arriba - $0.abajo }.max() ?? 0
+        var pares: [(CGFloat, Int, Int)] = []
+        for i in grupos.indices {
+            var j = i + 1
+            while j < grupos.count {
+                let d = (grupos[i].abajo + grupos[i].arriba - grupos[j].abajo - grupos[j].arriba) / 2
+                if d > maxAlto { break }
+                pares.append((d, i, j))
+                j += 1
+            }
+        }
+        pares.sort { a, b in a.0 != b.0 ? a.0 < b.0 : (a.1 != b.1 ? a.1 < b.1 : a.2 < b.2) }
+        for (_, i, j) in pares where grupos[i].abajo < grupos[j].arriba && aLoAncho(grupos[i], grupos[j]) {
+            let m = (grupos[i].abajo + grupos[j].arriba) / 2
+            grupos[i].abajo = m
+            grupos[j].arriba = m
+        }
+        var res: [CGRect] = []
+        for g in grupos where g.arriba > g.abajo {
+            for t in g.tramos where t.1 > t.0 {
+                res.append(CGRect(x: t.0, y: g.abajo, width: t.1 - t.0, height: g.arriba - g.abajo))
+            }
+        }
+        return res
+    }
+}
+
+/// 0.48.1: un resaltado tal como lo pinta la Mesa encima de la página de PDFium: sus franjas (`Marcas.franjas`, en el
+/// espacio del PDF), su color (#RRGGBB) y su opacidad (ColorMarca.paraDibujar)
+struct ResaltadoMesa: Equatable {
+    let franjas: [CGRect]
+    let hex: String
+    let opacidad: Double
+}
+
+/// 0.48.1: pinta los resaltados en el mapa de bits en el que PDFium acaba de dibujar una página (BGRA de 32 bits en orden
+/// pequeño, alfa premultiplicado, filas de arriba abajo: el de MotorPDFium). Cada marca, de una vez: sus franjas en un solo
+/// trazado, rellenas una sola vez, multiplicando su color con su opacidad (como la apariencia de Acrobat, un grupo
+/// transparente; ni bandas donde se tocaban ni rayas en las juntas). Dos marcas distintas que se pisan sí se suman, como
+/// en Acrobat. Sin PDFium: lo usa el motor tras cada FPDF_RenderPageBitmap y se prueba solo (PruebasMarcas.swift).
+enum PintorMarcas {
+    static let formato = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+
+    /// Un recuadro del espacio PDF en el mapa: la página vista ocupa `tamano` píxeles desde `origen`, como en
+    /// FPDF_RenderPageBitmap con start = origen, size = tamano y rotate = 0 (con su escala en cada eje, por si el redondeo
+    /// del tamaño las deja algo distintas). .null si la página no tiene tamaño.
+    static func enMapa(_ r: CGRect, geometria g: GeometriaPagina, origen: CGPoint, tamano: CGSize) -> CGRect {
+        let visto = g.tamanoVisto
+        guard visto.width > 0, visto.height > 0 else { return .null }
+        let sx = tamano.width / visto.width
+        let sy = tamano.height / visto.height
+        let v = g.aVista(r)
+        return CGRect(x: origen.x + v.minX * sx, y: origen.y + v.minY * sy, width: v.width * sx, height: v.height * sy)
+    }
+
+    /// Pinta `resaltados` en `memoria` (`ancho` × `alto` píxeles, `fila` bytes por fila). Devuelve cuántas marcas pintó
+    /// (las que caen fuera del mapa no cuentan).
+    @discardableResult
+    static func pintar(_ resaltados: [ResaltadoMesa], en memoria: UnsafeMutableRawPointer, ancho: Int, alto: Int, fila: Int,
+                       geometria: GeometriaPagina, origen: CGPoint, tamano: CGSize, espacio: CGColorSpace) -> Int {
+        guard !resaltados.isEmpty, ancho > 0, alto > 0, fila >= ancho * 4,
+              let ctx = CGContext(data: memoria, width: ancho, height: alto, bitsPerComponent: 8, bytesPerRow: fila,
+                                  space: espacio, bitmapInfo: formato) else { return 0 }
+        // de arriba abajo, como el mapa de PDFium (la primera fila de la memoria es la de arriba)
+        ctx.translateBy(x: 0, y: CGFloat(alto))
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.setBlendMode(.multiply)
+        ctx.setShouldAntialias(true)
+        let mapa = CGRect(x: 0, y: 0, width: CGFloat(ancho), height: CGFloat(alto))
+        var pintadas = 0
+        for r in resaltados {
+            guard let rgb = ColorMarca.rgb(r.hex) else { continue }
+            let camino = CGMutablePath()
+            for f in r.franjas {
+                let c = enMapa(f, geometria: geometria, origen: origen, tamano: tamano)
+                if !c.isNull, c.width > 0, c.height > 0, c.intersects(mapa) { camino.addRect(c) }
+            }
+            guard !camino.isEmpty else { continue }
+            let partes: [CGFloat] = [CGFloat(rgb.0 / 255), CGFloat(rgb.1 / 255), CGFloat(rgb.2 / 255),
+                                     CGFloat(max(0, min(1, r.opacidad)))]
+            guard let color = CGColor(colorSpace: espacio, components: partes) else { continue }
+            ctx.setFillColor(color)
+            ctx.addPath(camino)
+            ctx.fillPath(using: .winding)
+            pintadas += 1
+        }
+        return pintadas
     }
 }
 

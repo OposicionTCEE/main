@@ -5,6 +5,9 @@
 
 import CoreGraphics
 
+private func cj(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGRect {
+    CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+}
 private func li(_ p: Int, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> LineaMarca {
     LineaMarca(pagina: p, caja: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))
 }
@@ -67,45 +70,49 @@ let pdfMarcasBase64 = ""
     + "cmVhbQplbmRvYmoKMTggMCBvYmoKPDwgL0xlbmd0aCA1MiA+PgpzdHJlYW0KQlQgL0YxIDEyIFRmIDIwIDE1MCBUZCAoc2VndW5k"
     + "YSBsaW5lYSBjb3J0YWRhKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjE5IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAw"
     + "IFIgL01lZGlhQm94IFswIDAgMzAwIDIwMF0gL0NvbnRlbnRzIDE3IDAgUiAvQW5ub3RzIFsyMiAwIFIgMjMgMCBSIDI0IDAgUiAy"
-    + "NSAwIFIgMjYgMCBSIDI3IDAgUiAyOCAwIFIgMjkgMCBSIDMwIDAgUiAzMSAwIFJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0Yx"
-    + "IDE2IDAgUiA+PiA+PiA+PgplbmRvYmoKMjAgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAg"
-    + "MCAzMDAgMjAwXSAvQ29udGVudHMgMTggMCBSIC9Bbm5vdHMgWzMyIDAgUl0gL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMTYg"
-    + "MCBSID4+ID4+ID4+CmVuZG9iagoyMSAwIG9iago8PCAvTGVuZ3RoIDY1IC9UeXBlIC9YT2JqZWN0IC9TdWJ0eXBlIC9Gb3JtIC9C"
-    + "Qm94IFsxOCAxMjYgMTQyLjA3MiAxNjFdIC9SZXNvdXJjZXMgPDwgL0V4dEdTdGF0ZSA8PCAvRzAgPDwgL0JNIC9NdWx0aXBseSAv"
-    + "Q0EgMC40IC9jYSAwLjQgPj4gPj4gPj4gPj4Kc3RyZWFtCi9HMCBncyAxIDAuNzU3IDAgcmcgMTggMTQ2IDEyMi4wNjggMTUgcmUg"
-    + "ZiAxOCAxMjYgMTI0LjA3MiAxNSByZSBmCmVuZHN0cmVhbQplbmRvYmoKMjIgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBl"
-    + "IC9IaWdobGlnaHQgL05NICh0Y2VlLTEpIC9SZWN0IFsxOCAxMjYgMTQyLjA3MiAxNjFdIC9RdWFkUG9pbnRzIFsxOCAxNjEgMTQw"
-    + "LjA2OCAxNjEgMTggMTQ2IDE0MC4wNjggMTQ2IDE4IDE0MSAxNDIuMDcyIDE0MSAxOCAxMjYgMTQyLjA3MiAxMjZdIC9DIFsxIDAu"
-    + "NzU3IDBdIC9DQSAwLjQgL0NvbnRlbnRzIChVbiBjb21lbnRhcmlvKSAvVCAoQW5hKSAvQVAgPDwgL04gMjEgMCBSID4+ID4+CmVu"
-    + "ZG9iagoyMyAwIG9iago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL1VuZGVybGluZSAvUmVjdCBbMTggOTYgMTM2LjA3MiAxMTFd"
-    + "IC9RdWFkUG9pbnRzIFsxOCAxMTEgMTM2LjA3MiAxMTEgMTggOTYgMTM2LjA3MiA5Nl0gL0MgWzAuODU5IDAuMjA0IDAuMTQ1XSA+"
-    + "PgplbmRvYmoKMjQgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9TdHJpa2VPdXQgL05NICh0Y2VlLTMpIC9SZWN0IFsx"
-    + "OCA2NiAxMjkuNCA4MV0gL1F1YWRQb2ludHMgWzE4IDgxIDEyOS40IDgxIDE4IDY2IDEyOS40IDY2XSAvQyBbMC45NzMgMC4zOTIg"
-    + "MC4zOTJdID4+CmVuZG9iagoyNSAwIG9iago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL0hpZ2hsaWdodCAvTk0gKG1lbnNhamUt"
-    + "MSkgL1JlY3QgWzE1OCAxMjEgMjU2LjcxMiAxMzZdIC9RdWFkUG9pbnRzIFsxNTggMTM2IDI1Ni43MTIgMTM2IDE1OCAxMjEgMjU2"
-    + "LjcxMiAxMjFdIC9DIFsxIDAuNzU3IDBdIC9Db250ZW50cyAoTWVuc2FqZSBwYXJhIHVuIGFnZW50ZSBbMy5BLjQzXTogbWlyYSBl"
-    + "c3RvKSA+PgplbmRvYmoKMjYgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9IaWdobGlnaHQgL05NIChvY3VsdGEpIC9G"
-    + "IDIgL1JlY3QgWzIwMCA5MiAyODUgMTEyXSAvUXVhZFBvaW50cyBbMjAwIDExMiAyODUgMTEyIDIwMCA5MiAyODUgOTJdIC9DIFsw"
-    + "IDAuOCAwLjRdID4+CmVuZG9iagoyNyAwIG9iago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL0ZyZWVUZXh0IC9SZWN0IFsyMDAg"
-    + "MTYwIDI5MCAxOTBdIC9EQSAoL0hlbHYgMTEgVGYgMC4xMSAwLjExIDAuMTIgcmcpIC9Db250ZW50cyAoSG9sYSwgY2FqYSkgPj4K"
-    + "ZW5kb2JqCjI4IDAgb2JqCjw8IC9UeXBlIC9Bbm5vdCAvU3VidHlwZSAvVGV4dCAvUmVjdCBbMjcwIDEwIDI5MCAzMF0gL05hbWUg"
-    + "L0NvbW1lbnQgL0NvbnRlbnRzIChVbmEgbm90YSkgL0MgWzEgMSAwXSA+PgplbmRvYmoKMjkgMCBvYmoKPDwgL1R5cGUgL0Fubm90"
-    + "IC9TdWJ0eXBlIC9JbmsgL1JlY3QgWzIwMCAyMCAyNTAgNjBdIC9JbmtMaXN0IFtbMjAwIDIwIDI1MCA2MF1dIC9DIFswIDAgMV0g"
-    + "L0JTIDw8IC9XIDIgPj4gPj4KZW5kb2JqCjMwIDAgb2JqCjw8IC9UeXBlIC9Bbm5vdCAvU3VidHlwZSAvUG9wdXAgL1JlY3QgWzEw"
-    + "MCAxMCAxODAgNTBdIC9QYXJlbnQgMjIgMCBSID4+CmVuZG9iagozMSAwIG9iago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL0xp"
-    + "bmsgL1JlY3QgWzAgMCAxMCAxMF0gL0JvcmRlciBbMCAwIDBdIC9EZXN0IFsyMCAwIFIgL0ZpdF0gPj4KZW5kb2JqCjMyIDAgb2Jq"
-    + "Cjw8IC9UeXBlIC9Bbm5vdCAvU3VidHlwZSAvU3RyaWtlT3V0IC9OTSAodGNlZS0zKSAvUmVjdCBbMTggMTQ2IDE1Ni4wODggMTYx"
-    + "XSAvUXVhZFBvaW50cyBbMTggMTYxIDE1Ni4wODggMTYxIDE4IDE0NiAxNTYuMDg4IDE0Nl0gL0MgWzAuOTczIDAuMzkyIDAuMzky"
-    + "XSA+PgplbmRvYmoKeHJlZgowIDMzCjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAw"
-    + "MDAwIG4gCjAwMDAwMDAxMjMgMDAwMDAgbiAKMDAwMDAwMDIxMiAwMDAwMCBuIAowMDAwMDAwMzAxIDAwMDAwIG4gCjAwMDAwMDAz"
-    + "OTYgMDAwMDAgbiAKMDAwMDAwMDQ4NSAwMDAwMCBuIAowMDAwMDAwNTc0IDAwMDAwIG4gCjAwMDAwMDA2NjMgMDAwMDAgbiAKMDAw"
-    + "MDAwMDc1MiAwMDAwMCBuIAowMDAwMDAwODQyIDAwMDAwIG4gCjAwMDAwMDA5MzIgMDAwMDAgbiAKMDAwMDAwMTAyMiAwMDAwMCBu"
-    + "IAowMDAwMDAxMTE1IDAwMDAwIG4gCjAwMDAwMDExODIgMDAwMDAgbiAKMDAwMDAwMTkyNiAwMDAwMCBuIAowMDAwMDAzMjQzIDAw"
-    + "MDAwIG4gCjAwMDAwMDM1MzcgMDAwMDAgbiAKMDAwMDAwMzY0MCAwMDAwMCBuIAowMDAwMDAzODQ5IDAwMDAwIG4gCjAwMDAwMDM5"
-    + "OTUgMDAwMDAgbiAKMDAwMDAwNDI0MiAwMDAwMCBuIAowMDAwMDA0NTA1IDAwMDAwIG4gCjAwMDAwMDQ2NTkgMDAwMDAgbiAKMDAw"
-    + "MDAwNDgxNyAwMDAwMCBuIAowMDAwMDA1MDQwIDAwMDAwIG4gCjAwMDAwMDUxOTUgMDAwMDAgbiAKMDAwMDAwNTMzMiAwMDAwMCBu"
-    + "IAowMDAwMDA1NDUxIDAwMDAwIG4gCjAwMDAwMDU1NzUgMDAwMDAgbiAKMDAwMDAwNTY2MyAwMDAwMCBuIAowMDAwMDA1NzY3IDAw"
-    + "MDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgMzMgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjU5MzcKJSVFT0YK"
+    + "NSAwIFIgMjYgMCBSIDI3IDAgUiAyOCAwIFIgMjkgMCBSIDMwIDAgUiAzMSAwIFIgMzIgMCBSXSAvUmVzb3VyY2VzIDw8IC9Gb250"
+    + "IDw8IC9GMSAxNiAwIFIgPj4gPj4gPj4KZW5kb2JqCjIwIDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlh"
+    + "Qm94IFswIDAgMzAwIDIwMF0gL0NvbnRlbnRzIDE4IDAgUiAvQW5ub3RzIFszMyAwIFJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwg"
+    + "L0YxIDE2IDAgUiA+PiA+PiA+PgplbmRvYmoKMjEgMCBvYmoKPDwgL0xlbmd0aCA2NSAvVHlwZSAvWE9iamVjdCAvU3VidHlwZSAv"
+    + "Rm9ybSAvQkJveCBbMTggMTI2IDE0Mi4wNzIgMTYxXSAvUmVzb3VyY2VzIDw8IC9FeHRHU3RhdGUgPDwgL0cwIDw8IC9CTSAvTXVs"
+    + "dGlwbHkgL0NBIDAuNCAvY2EgMC40ID4+ID4+ID4+ID4+CnN0cmVhbQovRzAgZ3MgMSAwLjc1NyAwIHJnIDE4IDE0NiAxMjIuMDY4"
+    + "IDE1IHJlIGYgMTggMTI2IDEyNC4wNzIgMTUgcmUgZgplbmRzdHJlYW0KZW5kb2JqCjIyIDAgb2JqCjw8IC9UeXBlIC9Bbm5vdCAv"
+    + "U3VidHlwZSAvSGlnaGxpZ2h0IC9OTSAodGNlZS0xKSAvUmVjdCBbMTggMTI2IDE0Mi4wNzIgMTYxXSAvUXVhZFBvaW50cyBbMTgg"
+    + "MTYxIDE0MC4wNjggMTYxIDE4IDE0NiAxNDAuMDY4IDE0NiAxOCAxNDEgMTQyLjA3MiAxNDEgMTggMTI2IDE0Mi4wNzIgMTI2XSAv"
+    + "QyBbMSAwLjc1NyAwXSAvQ0EgMC40IC9Db250ZW50cyAoVW4gY29tZW50YXJpbykgL1QgKEFuYSkgL0FQIDw8IC9OIDIxIDAgUiA+"
+    + "PiA+PgplbmRvYmoKMjMgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9VbmRlcmxpbmUgL1JlY3QgWzE4IDk2IDEzNi4w"
+    + "NzIgMTExXSAvUXVhZFBvaW50cyBbMTggMTExIDEzNi4wNzIgMTExIDE4IDk2IDEzNi4wNzIgOTZdIC9DIFswLjg1OSAwLjIwNCAw"
+    + "LjE0NV0gPj4KZW5kb2JqCjI0IDAgb2JqCjw8IC9UeXBlIC9Bbm5vdCAvU3VidHlwZSAvU3RyaWtlT3V0IC9OTSAodGNlZS0zKSAv"
+    + "UmVjdCBbMTggNjYgMTI5LjQgODFdIC9RdWFkUG9pbnRzIFsxOCA4MSAxMjkuNCA4MSAxOCA2NiAxMjkuNCA2Nl0gL0MgWzAuOTcz"
+    + "IDAuMzkyIDAuMzkyXSA+PgplbmRvYmoKMjUgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9IaWdobGlnaHQgL05NICht"
+    + "ZW5zYWplLTEpIC9SZWN0IFsxNTggMTIxIDI1Ni43MTIgMTM2XSAvUXVhZFBvaW50cyBbMTU4IDEzNiAyNTYuNzEyIDEzNiAxNTgg"
+    + "MTIxIDI1Ni43MTIgMTIxXSAvQyBbMSAwLjc1NyAwXSAvQ29udGVudHMgKE1lbnNhamUgcGFyYSB1biBhZ2VudGUgWzMuQS40M106"
+    + "IG1pcmEgZXN0bykgPj4KZW5kb2JqCjI2IDAgb2JqCjw8IC9UeXBlIC9Bbm5vdCAvU3VidHlwZSAvSGlnaGxpZ2h0IC9OTSAob2N1"
+    + "bHRhKSAvRiAyIC9SZWN0IFsyMDAgOTIgMjg1IDExMl0gL1F1YWRQb2ludHMgWzIwMCAxMTIgMjg1IDExMiAyMDAgOTIgMjg1IDky"
+    + "XSAvQyBbMCAwLjggMC40XSA+PgplbmRvYmoKMjcgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9IaWdobGlnaHQgL05N"
+    + "IChzb2xhcGFkbykgL1JlY3QgWzIwIDE0LjggOTAgNjMuMl0gL1F1YWRQb2ludHMgWzIwIDYzLjIgOTAgNjMuMiAyMCA0MC44IDkw"
+    + "IDQwLjggMjAgNTAuMiA5MCA1MC4yIDIwIDI3LjggOTAgMjcuOCAyMCAzNy4yIDkwIDM3LjIgMjAgMTQuOCA5MCAxNC44XSAvQyBb"
+    + "MSAwLjc1NyAwXSA+PgplbmRvYmoKMjggMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9GcmVlVGV4dCAvUmVjdCBbMjAw"
+    + "IDE2MCAyOTAgMTkwXSAvREEgKC9IZWx2IDExIFRmIDAuMTEgMC4xMSAwLjEyIHJnKSAvQ29udGVudHMgKEhvbGEsIGNhamEpID4+"
+    + "CmVuZG9iagoyOSAwIG9iago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL1RleHQgL1JlY3QgWzI3MCAxMCAyOTAgMzBdIC9OYW1l"
+    + "IC9Db21tZW50IC9Db250ZW50cyAoVW5hIG5vdGEpIC9DIFsxIDEgMF0gPj4KZW5kb2JqCjMwIDAgb2JqCjw8IC9UeXBlIC9Bbm5v"
+    + "dCAvU3VidHlwZSAvSW5rIC9SZWN0IFsyMDAgMjAgMjUwIDYwXSAvSW5rTGlzdCBbWzIwMCAyMCAyNTAgNjBdXSAvQyBbMCAwIDFd"
+    + "IC9CUyA8PCAvVyAyID4+ID4+CmVuZG9iagozMSAwIG9iago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL1BvcHVwIC9SZWN0IFsx"
+    + "MDAgMTAgMTgwIDUwXSAvUGFyZW50IDIyIDAgUiA+PgplbmRvYmoKMzIgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9M"
+    + "aW5rIC9SZWN0IFswIDAgMTAgMTBdIC9Cb3JkZXIgWzAgMCAwXSAvRGVzdCBbMjAgMCBSIC9GaXRdID4+CmVuZG9iagozMyAwIG9i"
+    + "ago8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL1N0cmlrZU91dCAvTk0gKHRjZWUtMykgL1JlY3QgWzE4IDE0NiAxNTYuMDg4IDE2"
+    + "MV0gL1F1YWRQb2ludHMgWzE4IDE2MSAxNTYuMDg4IDE2MSAxOCAxNDYgMTU2LjA4OCAxNDZdIC9DIFswLjk3MyAwLjM5MiAwLjM5"
+    + "Ml0gPj4KZW5kb2JqCnhyZWYKMCAzNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAw"
+    + "MDAwMCBuIAowMDAwMDAwMTIzIDAwMDAwIG4gCjAwMDAwMDAyMTIgMDAwMDAgbiAKMDAwMDAwMDMwMSAwMDAwMCBuIAowMDAwMDAw"
+    + "Mzk2IDAwMDAwIG4gCjAwMDAwMDA0ODUgMDAwMDAgbiAKMDAwMDAwMDU3NCAwMDAwMCBuIAowMDAwMDAwNjYzIDAwMDAwIG4gCjAw"
+    + "MDAwMDA3NTIgMDAwMDAgbiAKMDAwMDAwMDg0MiAwMDAwMCBuIAowMDAwMDAwOTMyIDAwMDAwIG4gCjAwMDAwMDEwMjIgMDAwMDAg"
+    + "biAKMDAwMDAwMTExNSAwMDAwMCBuIAowMDAwMDAxMTgyIDAwMDAwIG4gCjAwMDAwMDE5MjYgMDAwMDAgbiAKMDAwMDAwMzI0MyAw"
+    + "MDAwMCBuIAowMDAwMDAzNTM3IDAwMDAwIG4gCjAwMDAwMDM2NDAgMDAwMDAgbiAKMDAwMDAwMzg1NiAwMDAwMCBuIAowMDAwMDA0"
+    + "MDAyIDAwMDAwIG4gCjAwMDAwMDQyNDkgMDAwMDAgbiAKMDAwMDAwNDUxMiAwMDAwMCBuIAowMDAwMDA0NjY2IDAwMDAwIG4gCjAw"
+    + "MDAwMDQ4MjQgMDAwMDAgbiAKMDAwMDAwNTA0NyAwMDAwMCBuIAowMDAwMDA1MjAyIDAwMDAwIG4gCjAwMDAwMDU0MjEgMDAwMDAg"
+    + "biAKMDAwMDAwNTU1OCAwMDAwMCBuIAowMDAwMDA1Njc3IDAwMDAwIG4gCjAwMDAwMDU4MDEgMDAwMDAgbiAKMDAwMDAwNTg4OSAw"
+    + "MDAwMCBuIAowMDAwMDA1OTkzIDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgMzQgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjYx"
+    + "NjMKJSVFT0YK"
 
 /// MotorPDFium.leerMarcas de las dos páginas, ya juntas (Marcas.juntar): el color, el de su programa
 let marcasDocumentoPrueba: [MarcaPDF] = [
@@ -119,6 +126,8 @@ let marcasDocumentoPrueba: [MarcaPDF] = [
        "Mensaje para un agente [3.A.43]: mira esto", "un recado", "", nil, false),
     ma("oculta", "Highlight", "resaltado", [li(1, 200, 92, 285, 112)], "#00CC66",
        "", "", "", nil, true),
+    ma("solapado", "Highlight", "resaltado", [li(1, 20, 45.5, 90, 63.2), li(1, 20, 32.5, 90, 45.5), li(1, 20, 14.8, 90, 32.5)], "#FFC100",
+       "", "", "", nil, false),
     ma("p1-FreeText-200.0,160.0,290.0,190.0", "FreeText", "texto", [li(1, 200, 160, 290, 190)], "#1C1C1F",
        "", "Hola, caja", "", 11, false),
     ma("p1-Text-270.0,10.0,290.0,30.0", "Text", "nota", [li(1, 270, 10, 290, 30)], "#FFFF00",
@@ -137,8 +146,10 @@ let marcasPagina1Prueba: [MarcaPDF] = [
        "", "una linea cortada", "", nil, false),
     ma("mensaje-1", "Highlight", "resaltado", [li(1, 158, 121, 256.712, 136)], "#D6336C",
        "Mensaje para un agente [3.A.43]: mira esto", "un recado", "", nil, false),
-    ma("oculta", "Highlight", "resaltado", [li(1, 200, 92, 285, 112)], "#6FCF97",
+    ma("oculta", "Highlight", "resaltado", [li(1, 200, 92, 285, 112)], "#00CC66",
        "", "", "", nil, true),
+    ma("solapado", "Highlight", "resaltado", [li(1, 20, 45.5, 90, 63.2), li(1, 20, 32.5, 90, 45.5), li(1, 20, 14.8, 90, 32.5)], "#F2C94C",
+       "", "", "", nil, false),
     ma("p1-FreeText-200.0,160.0,290.0,190.0", "FreeText", "texto", [li(1, 200, 160, 290, 190)], "#1C1C1F",
        "", "Hola, caja", "", 11, false),
     ma("p1-Text-270.0,10.0,290.0,30.0", "Text", "nota", [li(1, 270, 10, 290, 30)], "#FFFF00",
@@ -153,13 +164,38 @@ let geometriasMarcasPrueba: [Int: GeometriaPagina] = [
     2: GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 300, height: 200), giro: 0),
 ]
 
-/// Las marcas de la página 1 que cambia AnotacionesPDFium.homogeneizar
+/// 0.48.1: casos de Marcas.franjas (entrada y lo esperado, de la regla de casos_marcas.py), en el espacio del PDF
+let casosFranjas: [([CGRect], [CGRect])] = [
+    ([cj(20, 40.8, 90, 63.2), cj(20, 27.8, 90, 50.2), cj(20, 14.8, 90, 37.2)],
+     [cj(20, 45.5, 90, 63.2), cj(20, 32.5, 90, 45.5), cj(20, 14.8, 90, 32.5)]),
+    ([cj(118.4, 227.2, 156.3, 249.6), cj(182.2, 227.2, 261.8, 249.6), cj(118.4, 203.1, 501.2, 225.6), cj(118.8, 189.9, 501.2, 212.6), cj(120.6, 177.1, 501.2, 199.5), cj(120.6, 164.1, 500.9, 186.6), cj(120.2, 151.1, 499.1, 173.5), cj(118.8, 138, 499.6, 160.4), cj(120.6, 125, 182.2, 147.4)],
+     [cj(118.4, 227.2, 156.3, 249.6), cj(182.2, 227.2, 261.8, 249.6), cj(118.4, 207.85, 501.2, 225.6), cj(118.8, 194.7, 501.2, 207.85), cj(120.6, 181.85, 501.2, 194.7), cj(120.6, 168.8, 500.9, 181.85), cj(120.2, 155.75, 499.1, 168.8), cj(118.8, 142.7, 499.6, 155.75), cj(120.6, 125, 182.2, 142.7)]),
+    ([cj(56.7, 188.6, 259.7, 204.4), cj(56.7, 173.6, 382.9, 189.4), cj(56.7, 158.6, 327.6, 174.4), cj(56.7, 143.6, 405.7, 159.4)],
+     [cj(56.7, 189, 259.7, 204.4), cj(56.7, 174, 382.9, 189), cj(56.7, 159, 327.6, 174), cj(56.7, 143.6, 405.7, 159)]),
+    ([cj(10, 100, 50, 112), cj(45, 99, 75, 113), cj(75, 100, 95, 112), cj(100, 100, 110, 112)],
+     [cj(10, 99, 95, 113), cj(100, 99, 110, 113)]),
+    ([cj(10, 100, 60, 122), cj(100, 115, 150, 137)],
+     [cj(100, 115, 150, 137), cj(10, 100, 60, 122)]),
+    ([cj(10, 85, 60, 95), cj(10, 100, 60, 110)],
+     [cj(10, 100, 60, 110), cj(10, 85, 60, 95)]),
+    ([cj(10, 100, 60, 114), cj(20, 102, 30, 112)],
+     [cj(10, 100, 60, 114)]),
+    ([cj(10, 100, 60, 122), cj(50, 113, 120, 135)],
+     [cj(50, 117.5, 120, 135), cj(10, 100, 60, 117.5)]),
+    ([],
+     []),
+    ([cj(0, 0, 10, 0)],
+     []),
+]
+
+/// Las marcas de la página 1 que toma AnotacionesPDFium.homogeneizar (desde la 0.48.1, los resaltados, para pintarlos la Mesa)
 let homogeneizadasPagina1Prueba = 5
 
-/// La página 1 dibujada a escala 2 con el dibujo de la Mesa: (qué es, x, y, r, g, b) en píxeles desde arriba a la izquierda
+/// La página 1 dibujada a escala 2 con el dibujo de la Mesa (los resaltados, pintados por ella): (qué es, x, y, r, g, b) en píxeles desde arriba a la izquierda
 let escalaPixelesMarcas = 2.0
 let pixelesMarcasPrueba: [(String, Int, Int, Int, Int, Int)] = [
-    ("resaltado", 268, 88, 249, 230, 174),
-    ("mensaje", 493, 140, 236, 163, 188),
+    ("resaltado", 268, 88, 249, 231, 174),
+    ("mensaje", 493, 140, 237, 163, 189),
     ("oculta", 480, 200, 255, 255, 255),
+    ("solapado", 120, 306, 249, 231, 174),
 ]
