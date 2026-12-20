@@ -18,6 +18,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47. El 14/12 a las 23:06, sin el ajuste
   para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1. El 15/12 a las 00:01 («Sí»), tras probar
   la 0.45 con el libro escaneado: la 0.45.1 hace la regla de cabeceras más tolerante y las notas al pie pasan a la 0.45.2.
+- **20/12/2026, puerta 3 superada: F3 hecha** (12:30, el usuario: «Ya está probado. Todo funciona perfectamente»): las
+  pruebas de selección al 100 % (en la instalación de la 0.47, 44 de 44, y copiar, 27 de 27) y su visto bueno seleccionando
+  en una factura de una página (`mesa.log`, 12:28–12:30: 9 selecciones, varias con ⇧+clic). Copiar de una factura no lo
+  ha probado nadie [Seguro]: los casos del corpus no llevan «copia» en las facturas (sus datos) y en `mesa.log` no hay
+  ninguna `lectura copiar` de una factura; queda para la primera prueba de F4. En el Plan, F2 y F3, «Hecha» (F2 seguía
+  «En marcha» desde la puerta 2). Lo siguiente, F4 (marcas): su puerta es la lista de paridad con la Mesa de APP.md §21,
+  que aún no existe; se hace al empezar F4.
 - **20/12/2026, la prueba fija, solo cuando se pide** (el usuario: «si no es imprescindible, desactiva la función
   automática, lo llamaremos cuando lo creamos conveniente»): el instalador ya no la deja pendiente tras cada instalación;
   solo si antes se dejó `~/.tcee/visor/prueba-fija-tras-instalar` (Claude, por el puente, antes de una versión que toque el
@@ -1002,9 +1009,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Los «tirones» de la 0.15 mezclan las pausas del usuario con los atascos y no sirven para la puerta 2. Faltan dos medidas,
     iguales para los dos motores: atascos del hilo principal y tiempo en blanco (§9).
 - **Encargos del usuario para su momento** (9/12/2026; sacarlos sin esperar a que pregunte):
-  - Borrar la pestaña «F3: decisiones» del Plan (sub-pestaña de «Visor propio», fichero `2976848e-3e30`) cuando todas
-    las decisiones de F3 estén tomadas (11/12/2026, 14:58: «Acuérdate que luego debemos borrar esta pestaña, por ocupar
-    espacio innecesario, una vez todas las decisiones estén tomadas»). Antes, pasar lo decidido aquí (§7) y al Plan.
+  - Hecho (comprobado el 20/12/2026: el Plan ya no la tiene): borrar la pestaña «F3: decisiones» del Plan (sub-pestaña de
+    «Visor propio», fichero `2976848e-3e30`) cuando todas las decisiones de F3 estén tomadas (11/12/2026, 14:58: «Acuérdate
+    que luego debemos borrar esta pestaña, por ocupar espacio innecesario, una vez todas las decisiones estén tomadas»).
     **Hecho el 11/12/2026 (15:4x)**, con lo decidido en §7 y en el Plan.
   - Antes de cada decisión, buscar cómo lo han resuelto otros (herramientas de código abierto, Acrobat, Vista Previa)
     y llevárselo (11/12/2026, 15:00: «lo mismo puede aplicar al resto de decisiones, te ayudará saber cómo otros han
