@@ -18,11 +18,20 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   a la 0.44, cabeceras y notas a la 0.45, los clics a la 0.46 y los enlaces a la 0.47. El 14/12 a las 23:06, sin el ajuste
   para copiarlo todo («No hace falta esto»); las notas al pie, en una 0.45.1. El 15/12 a las 00:01 («Sí»), tras probar
   la 0.45 con el libro escaneado: la 0.45.1 hace la regla de cabeceras más tolerante y las notas al pie pasan a la 0.45.2.
+- **20/12/2026, la prueba fija, solo cuando se pide** (el usuario: «si no es imprescindible, desactiva la función
+  automática, lo llamaremos cuando lo creamos conveniente»): el instalador ya no la deja pendiente tras cada instalación;
+  solo si antes se dejó `~/.tcee/visor/prueba-fija-tras-instalar` (Claude, por el puente, antes de una versión que toque el
+  dibujo, la memoria o el lienzo: F4 y F5), y entonces quita la petición. A mano, Pruebas › Prueba fija del visor. La app no
+  cambia (sigue mirando `prueba-fija-pendiente` al abrirse). `app/pruebas/instalador.sh`: 12 casos (nuevo: pedida).
+  Razón [Probable]: de la 0.40 a la 0.47, F3 no ha tocado el dibujo salvo la 0.43.x, y las últimas pruebas dan 0 atascos y la
+  misma memoria (0.47: válida, 0 atascos, 0 vueltas de más de un fotograma, en uso máx 401 MB, como la 0.46).
 - **0.47, enlaces, volver y vista previa** (18/12/2026; plan aprobado a las 18:08 con sus cambios: «enlaces externos (web),
   con command y clic se utilizan (como Word); enlaces internos, el mecanismo que propones»; la mano, «solo si se presiona
   command mientras se pasa por encima»; volver, «que fuese un comando/atajo modificable, como el resto»; la vista previa,
   «Bien. me vale»; y las tres partes a la vez, en una sola versión, con un agente que revisa el código; §7, «Enlaces
-  (0.47)»; sin instalar aún):
+  (0.47)»; instalada el 20/12/2026 a las 12:08, 1633 de 1633, y probada: «Todo funciona bien»; en el registro, la cita del
+  KOF a la página 31 (y 386), la vista previa (560 × 191 puntos), volver con la orden y ⌘+clic a doi.org; la prueba fija,
+  válida, 0 atascos y la memoria de la 0.46):
   - Motor: `paginaDe` lee el sitio de los /FitH y /FitBH (y), /FitV y /FitBV (x) y /FitR (la esquina de arriba a la
     izquierda) con `FPDFDest_GetView`; del zoom que pidan, nada. `recorte(pagina:escala:zona:)`: una franja de una página,
     como un trozo. Con /FitH null, PDFium da 0: sin sitio (revisión). En Python, `casos_motor.pagina_de`; el PDF de prueba,
@@ -1776,7 +1785,7 @@ siguen.
 | Corpus para el Mac | Nube | Copiar el corpus del Mac (`device_stage_files`) y `PY -I scripts/visor/casos_corpus.py CARPETA --salida /mnt/user-data/outputs/…/motor.json`; después, `device_commit_files` a `~/.tcee/corpus/motor.json` | 0.18: 15 documentos, 351 KB, 3,7 s (9/12/2026) |
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py app/mac/TCEE.swift app/mac/Visor/*.swift app/mac/Pruebas/*.swift` | 0 errores |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium; desde la 0.36, también la marca de la prueba fija sin crear o creada sin hacer falta) | 11/11 (11/12/2026, 0.36) |
-| Prueba fija | Mac (sola tras instalar) | `~/.tcee/visor/pruebas/*.json` y las líneas `prueba fija` de `mesa.log`; se comparan con `python3 -I scripts/visor/prueba_fija.py` (§9, «Prueba fija») | — |
+| Prueba fija | Mac (cuando se pide, desde el 20/12/2026: Pruebas › Prueba fija del visor, o tras instalar con la petición) | `~/.tcee/visor/pruebas/*.json` y las líneas `prueba fija` de `mesa.log`; se comparan con `python3 -I scripts/visor/prueba_fija.py` (§9, «Prueba fija») | — |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Todo bien (0.19: más Ajustes › Mesa y el motor al recargar), 9/12/2026 |
 | Pruebas al instalar | Mac | `scripts/instalar_app.sh`, paso 2b | 842/842 (0.14) y 860/860 (0.15), 8/12/2026; 907/907 (0.16, con PDFium), 1117/1117 (0.17) y 1199/1199 (0.18), 9/12/2026 |
 | Corpus en el Mac | Mac | La línea «Corpus del usuario» de las pruebas al instalar (en `app/.instalacion.log`) | 0.17: 3012/3012 en 15 documentos, 1,1 s; 0.18: 3190/3190, 0,7 s (9/12/2026) |
@@ -2315,9 +2324,10 @@ deprisa), y no se podía decir si una versión mejoraba el conjunto.
 - Desde la 0.38, también las vueltas de más de un fotograma (> 16,7 ms) de cada fase y dónde se fue su tiempo (atender, de
   ello lo nuestro, pintar el lienzo, Core Animation y lo demás): en la línea de cada fase, en el resumen y en
   `prueba_fija.py`.
-- Cuándo: sola, a los 15 s de abrirse la app (6 s en la 0.36) tras cada instalación con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf` (el
-  instalador deja `~/.tcee/visor/prueba-fija-pendiente` y la app la quita al mirarla: una por instalación); y cuando se
-  quiera, en Pruebas › Prueba fija del visor. Una cada vez.
+- Cuándo: desde el 20/12/2026, solo cuando se pide (§1): tras una instalación con PDFium y `~/.tcee/corpus/libro-degrauwe.pdf`
+  si antes se dejó `~/.tcee/visor/prueba-fija-tras-instalar` (el instalador la quita y deja `~/.tcee/visor/prueba-fija-pendiente`;
+  la app la quita al mirarla y la hace a los 15 s de abrirse; 6 s en la 0.36); y cuando se quiera, en Pruebas › Prueba
+  fija del visor. Hasta el 20/12/2026, tras cada instalación. Una cada vez.
 - Dónde: un panel propio (`NSPanel`, `.nonactivatingPanel`, nivel flotante, en todos los escritorios) de 1000 × 720 pt
   arriba a la derecha de la pantalla más nítida (desde la 0.36.1; en la 0.36, `NSScreen.main`, que fue una ×1), creado ya
   en ella, con su propio `MesaLectura` (el de la Mesa no se toca). No se queda con el
@@ -3496,6 +3506,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 20/12/2026 | — | 0.47 instalada (12:08, 1633 de 1633) y probada («Todo funciona bien»); la prueba fija, solo cuando se pide (`scripts/instalar_app.sh`, con `~/.tcee/visor/prueba-fija-tras-instalar`; `app/pruebas/instalador.sh`, 12 casos) | Nube: instalador simulado 12 de 12 |
 | 18/12/2026 | 0.47 | Enlaces, volver y vista previa (plan aprobado a las 18:08): `Visor/Enlaces.swift`, `Visor/EnlacesVista.swift`, `MesaLectura` (bloque «Enlaces (0.47)»), `Motor` (`paginaDe` con `FPDFDest_GetView`, `recorte`), `mesaVolver` y `MesaMac.volver`, `mesa.volver` y `mesa.adelante`; `casos_motor.py` y `CasosMotor.swift`; `motor.json` del Mac; los arreglos de la revisión. Pruebas: T = 1633 [Probable] | Nube: sintaxis (tree-sitter); instalador simulado; `seleccion.py` 44/44; `ver_mesa.js`; revisión del código por un agente que no lo había visto |
 | 18/12/2026 | — | 0.46 instalada (17:13, 1618 de 1618) y probada («Todo genial»); enlaces (0.47): lo que hacen otros, lo medido en el corpus y la propuesta (§7) | Nube: `/tmp/arnes047` con el PDFium de la app |
 | 18/12/2026 | 0.46 | Doble y triple clic y ⇧+clic (aprobado a las 16:46): `Visor/Clics.swift`, `MesaLectura` (`pulsar` con clics y ⇧, `alargar`, `anclaHecha`, `ultimoClic`); su copia en Python; 9 casos nuevos en `seleccion.json` del Mac; `PruebasClics.swift`. Pruebas: T = 1618 [Probable] | Nube: lo esperado con la copia en Python; `seleccion.py` 44/44; sintaxis (tree-sitter); instalador simulado |

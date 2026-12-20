@@ -1762,4 +1762,6 @@ después.
   clic en una entrada del índice y volver con el botón y con ⌃⌘←; en el KOF, el ratón quieto sobre una cita (la
   ventanita) y un clic en ella; en el documento del Banco de España, un clic en un enlace a una web (no pasa nada) y ⌘+clic
   (se abre el navegador); arrastrar desde un enlace para seleccionar su texto. Decir a Claude «hecho» y qué no sale como
-  se esperaba.
+  se esperaba. Instalada el 20/12/2026 a las 12:08 (1633 de 1633): «Todo funciona bien». Desde ese día, la prueba fija del
+  visor ya no se hace sola tras cada instalación: se lanza en Pruebas › Prueba fija del visor, o la deja pedida Claude
+  antes de una versión que la necesite (`VISOR.md` §9, «Prueba fija»).

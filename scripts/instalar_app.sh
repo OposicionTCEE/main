@@ -304,9 +304,13 @@ echo "   Para tenerla en el Dock: con la app abierta, clic derecho en su icono d
 echo "   Cuando cambien sus pantallas no hace falta repetir esta tarea: basta con volver a abrirla o pulsar ⌘R."
 
 # 5) La prueba fija del visor (desde la 0.36; main/VISOR.md §9, «Prueba fija»): la app la hace sola al abrirse (a los 15 s desde la 0.36.1), una vez, si
-#    trae PDFium y está el libro del corpus. La marca la quita la app al empezar.
-if [ -n "$PDFIUM_LISTO" ] && [ -f "$HOME/.tcee/corpus/libro-degrauwe.pdf" ]; then
+#    trae PDFium y está el libro del corpus. La marca la quita la app al empezar. Desde el 20/12/2026, solo si se ha pedido
+#    (lo pidió el usuario: «lo llamaremos cuando lo creamos conveniente»): Claude deja ~/.tcee/visor/prueba-fija-tras-instalar
+#    antes de una instalación que la necesite, y el instalador la quita al dejarla pendiente. Sin pedirla, se lanza a mano en
+#    Pruebas › Prueba fija del visor.
+if [ -n "$PDFIUM_LISTO" ] && [ -f "$HOME/.tcee/corpus/libro-degrauwe.pdf" ] && [ -f "$HOME/.tcee/visor/prueba-fija-tras-instalar" ]; then
   mkdir -p "$HOME/.tcee/visor" && : > "$HOME/.tcee/visor/prueba-fija-pendiente"
+  rm -f "$HOME/.tcee/visor/prueba-fija-tras-instalar"
   echo ""
   echo "   A los 15 s de abrirse, la app hace sola la prueba fija del visor (unos 2 minutos, con el lienzo por capas), en una"
   echo "   ventana suya arriba a la derecha de la pantalla más nítida (la Retina, si tienes otra conectada)."
