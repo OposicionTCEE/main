@@ -35,7 +35,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Motor: `paginaDe` lee el sitio de los /FitH y /FitBH (y), /FitV y /FitBV (x) y /FitR (la esquina de arriba a la
     izquierda) con `FPDFDest_GetView`; del zoom que pidan, nada. `recorte(pagina:escala:zona:)`: una franja de una página,
     como un trozo. Con /FitH null, PDFium da 0: sin sitio (revisión). En Python, `casos_motor.pagina_de`; el PDF de prueba,
-    con cinco enlaces más, y `CasosMotor.swift` vuelto a sacar; `motor.json` del Mac, puesto al día en los enlaces (89 del KOF y la JIE ganan su sitio; 48, igual).
+    con cinco enlaces más, y `CasosMotor.swift` vuelto a sacar; `motor.json` del Mac, puesto al día en los enlaces (89 del
+    KOF y la JIE ganan su sitio; 48, igual) y, el 20/12, también en el índice (71 entradas de De Grauwe, la JIE y el KOF;
+    por eso la 0.47 dio el corpus 4819 de 4822).
   - `Visor/Enlaces.swift` (nuevo; sin AppKit ni PDFium): el enlace bajo un punto (el más pequeño que lo contiene), si un clic
     lo sigue (internos, siempre; web y fichero, con ⌘; correo, teléfono y programas, nunca), el rótulo («Página 31» o
     «⌘+clic: dirección», recortada en medio), el sitio para el registro (nunca la dirección entera), la altura y la x del
@@ -3506,6 +3508,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 11/12/2026 | 0.41 | La regla de columnas (decisión 6 de F3): dentro de una página, la franja del trozo donde empieza lo seleccionado al trozo donde acaba; con partes lado a lado, solo los trozos que la tocan; entre páginas, el orden del texto. Trozos una vez por página con los renglones enteros (`Seleccion.trozos`), guardados en R6; `SeleccionTexto.franja`, `Seleccion.pagina`, `seleccionadas`; `MesaLectura` con `CajasSeleccion` y la franja en la línea `lectura seleccionar`; `probarSeleccionCorpus` con la regla; Ajustes › Mesa, el texto del motor; `seleccion_regla.py` y `seleccion.py` con ella; 7 casos nuevos en `seleccion.json` y uno cambiado. Pruebas: T = 1553 [Probable] | Nube: `seleccion.py` 35/35 (las tres imágenes aprobadas, iguales); las pruebas nuevas simuladas con `seleccion_regla.py`; sintaxis (tree-sitter) |
+| 20/12/2026 | — | `motor.json` del Mac, también en el índice: la instalación de la 0.47 dio el corpus 4819 de 4822 porque solo se habían puesto al día los enlaces, y el índice de De Grauwe, la JIE y el KOF trae ahora el sitio de sus /FitH y /FitR (71 entradas; 73, igual; una diferencia por documento). Se verá en la próxima instalación | Nube: `/tmp/arnes047/motor_json.py`, sin nada raro |
 | 20/12/2026 | — | 0.47 instalada (12:08, 1633 de 1633) y probada («Todo funciona bien»); la prueba fija, solo cuando se pide (`scripts/instalar_app.sh`, con `~/.tcee/visor/prueba-fija-tras-instalar`; `app/pruebas/instalador.sh`, 12 casos) | Nube: instalador simulado 12 de 12 |
 | 18/12/2026 | 0.47 | Enlaces, volver y vista previa (plan aprobado a las 18:08): `Visor/Enlaces.swift`, `Visor/EnlacesVista.swift`, `MesaLectura` (bloque «Enlaces (0.47)»), `Motor` (`paginaDe` con `FPDFDest_GetView`, `recorte`), `mesaVolver` y `MesaMac.volver`, `mesa.volver` y `mesa.adelante`; `casos_motor.py` y `CasosMotor.swift`; `motor.json` del Mac; los arreglos de la revisión. Pruebas: T = 1633 [Probable] | Nube: sintaxis (tree-sitter); instalador simulado; `seleccion.py` 44/44; `ver_mesa.js`; revisión del código por un agente que no lo había visto |
 | 18/12/2026 | — | 0.46 instalada (17:13, 1618 de 1618) y probada («Todo genial»); enlaces (0.47): lo que hacen otros, lo medido en el corpus y la propuesta (§7) | Nube: `/tmp/arnes047` con el PDFium de la app |
