@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.50.1, 8-21/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.51, 8-21/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1832,3 +1832,17 @@ después.
   guardaste); lo mismo con el botón rojo y con ⌘R (dice «al recargar la app»), también estando en otra sección, como Temas;
   con el Resaltador puesto, pasar el ratón por el texto con cada color (1, 2, 3 y 4) y cada modo, y luego con el Agente, con
   Comentario y con Seleccionar. Decir a Claude «hecho» y qué no sale como se esperaba.
+
+  **0.51 (21/12/2026, de prueba; se instala con la 0.50.1)**: con el visor propio, notas y cuadros de texto, como con el de
+  Apple. Con Comentario, un clic fuera del texto deja una nota (sobre el texto, se selecciona para comentar, como antes); con
+  Texto, un clic escribe un cuadro donde se pulsa. Un clic en una nota o un cuadro lo elige; el doble clic (o ↩) escribe en
+  el cuadro o abre la nota. Se arrastran con cualquier herramienta (la mano abierta encima, cerrada al arrastrar) y, por el
+  asa del borde derecho de un cuadro elegido, se ensancha y su texto se recoloca. También los de otros programas: un cuadro
+  de otro programa, al moverlo o escribir en él, queda como los de la Mesa. Todas las notas se ven con el bocadillo de la
+  Mesa, también las de Acrobat o Vista Previa. Con Texto, la I; con Comentario fuera del texto, el bocadillo. Con Comentario
+  y con Texto, un clic ya no sigue los enlaces. Al guardar, las notas quedan del tamaño con que se ven (antes, el script las
+  encogía un poco). Cómo probarla: instalar (esta vez con prueba fija: dejar que acabe sola); con Comentario, un clic en un
+  margen y escribir la nota; con Texto, un clic, escribir y hacer clic fuera; elegir, mover y ensanchar el cuadro (el texto
+  se recoloca); doble clic para escribir otra vez; mover una nota; abrir un PDF con notas o cuadros de otro programa y
+  moverlos; ⌘S y mirar en Vista Previa la copia: las notas y los cuadros, donde se dejaron; con Comentario y con Texto, pasar
+  el ratón por un margen y por el texto (los cursores). Decir a Claude «hecho» y qué no sale como se esperaba.

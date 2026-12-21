@@ -327,6 +327,21 @@ class LienzoLectura: NSView {
                         ctx.setStrokeColor(LienzoLectura.colorContorno())
                         ctx.setLineWidth(1.5)
                         ctx.stroke(r)
+                    case .sobre:            // 0.51
+                        ctx.setStrokeColor(LienzoLectura.colorContorno().copy(alpha: 0.55) ?? LienzoLectura.colorContorno())
+                        ctx.setLineWidth(1)
+                        ctx.stroke(r)
+                    case .asa:              // 0.51
+                        guard r.width > 0, r.height > 0 else { continue }
+                        let radio = min(r.width, r.height) / 2
+                        let pastilla = CGPath(roundedRect: r, cornerWidth: radio, cornerHeight: radio, transform: nil)
+                        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+                        ctx.addPath(pastilla)
+                        ctx.fillPath()
+                        ctx.setStrokeColor(LienzoLectura.colorContorno())
+                        ctx.setLineWidth(1.5)
+                        ctx.addPath(pastilla)
+                        ctx.strokePath()
                     case .senal(let hex):
                         ctx.setFillColor(VistaSenal.color(hex))
                         ctx.fillEllipse(in: r.insetBy(dx: 1, dy: 1))

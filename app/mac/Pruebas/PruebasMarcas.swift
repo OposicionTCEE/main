@@ -36,8 +36,11 @@ let casosDibujoMarca: [(String, String, String, String, Double)] = [
     ("Underline", "#FFC100", "Encargo para el 3.B.12: x", "#D6336C", 1),
     ("StrikeOut", "#F86464", "Mensaje para un agente: tachado", "#E03131", 1),
     ("Highlight", "#9B59B6", "", "#9B59B6", 0.45), ("Highlight", "#FFC100", "Un mensaje para un agente: no", "#F2C94C", 0.45),
-    ("Ink", "#FFC100", "", "", 0), ("FreeText", "#1C1C1F", "", "", 0), ("Text", "#FFFF00", "", "", 0),
-    ("Squiggly", "#FFC100", "", "", 0),
+    ("Ink", "#FFC100", "", "", 0), ("Squiggly", "#FFC100", "", "", 0),
+    // 0.51: las notas, con el color de la Mesa más parecido, opaco; los cuadros de texto, con el de su letra (o la tinta)
+    ("Text", "#FFFF00", "", "#F2C94C", 1), ("Text", "#56CCF2", "Mensaje para un agente: no cuenta", "#56CCF2", 1),
+    ("Text", "", "", "#F2C94C", 1), ("FreeText", "#1C1C1F", "", "#1C1C1F", 1), ("FreeText", "#ff0000", "", "#FF0000", 1),
+    ("FreeText", "", "", "#1C1C1F", 1),
 ]
 
 private func mismaCaja(_ a: CGRect, _ b: CGRect, _ e: CGFloat = 0.01) -> Bool {
@@ -216,11 +219,15 @@ private func probarDiario(_ r: inout ResultadoPruebas) {
                 + "y quitar una que no está no hace nada")
     r.comprobar(Marcas.claseDe(tipo: "resaltado") == "Highlight" && Marcas.claseDe(tipo: "mensaje") == "Highlight"
                 && Marcas.claseDe(tipo: "encargo") == "Highlight" && Marcas.claseDe(tipo: "subrayado") == "Underline"
-                && Marcas.claseDe(tipo: "tachado") == "StrikeOut" && Marcas.claseDe(tipo: "nota") == nil
-                && Marcas.claseDe(tipo: "texto") == nil && FormaMarca.de(clase: "Highlight") == .resaltado
+                && Marcas.claseDe(tipo: "tachado") == "StrikeOut" && Marcas.claseDe(tipo: "nota") == "Text"
+                && Marcas.claseDe(tipo: "texto") == "FreeText" && Marcas.claseDe(tipo: "otra") == nil
+                && FormaMarca.de(clase: "Highlight") == .resaltado
                 && FormaMarca.de(clase: "Underline") == .subrayado && FormaMarca.de(clase: "StrikeOut") == .tachado
-                && FormaMarca.de(clase: "Squiggly") == nil,
-                "0.49: la clase del PDF de cada tipo de la página, y la forma de las de texto")
+                && FormaMarca.de(clase: "Text") == .nota && FormaMarca.de(clase: "FreeText") == .texto
+                && FormaMarca.de(clase: "Squiggly") == nil && FormaMarca.resaltado.deRenglones && !FormaMarca.nota.deRenglones
+                && !FormaMarca.texto.deRenglones,
+                "0.49: la clase del PDF de cada tipo de la página, y la forma de las que pinta la Mesa (desde la 0.51, también "
+                + "las notas y los cuadros de texto)")
     let r1 = CGRect(x: 0, y: 20, width: 50, height: 15), r2 = CGRect(x: 0, y: 0, width: 40, height: 10)
     let r3 = CGRect(x: 0, y: 8, width: 50, height: 15)
     let porPagina = Marcas.franjasPorPagina([LineaMarca(pagina: 2, caja: r1), LineaMarca(pagina: 1, caja: r2),
@@ -236,9 +243,13 @@ private func probarDiario(_ r: inout ResultadoPruebas) {
     r.comprobar(pv == MarcaPintada(forma: .resaltado, franjas: Marcas.franjas([CGRect(x: 10, y: 10, width: 50, height: 12)]),
                                    hex: "#6FCF97", opacidad: 0.45)
                 && pn == MarcaPintada(forma: .tachado, franjas: [CGRect(x: 0, y: 0, width: 30, height: 10)], hex: "#E03131", opacidad: 1)
-                && pm?.hex == "#D6336C" && Marcas.pintada(nueva, pagina: 1) == nil && Marcas.pintada(c, pagina: 2) == nil,
+                && pm?.hex == "#D6336C" && Marcas.pintada(nueva, pagina: 1) == nil
+                && Marcas.pintada(c, pagina: 2) == MarcaPintada(forma: .nota, franjas: [CGRect(x: 5, y: 5, width: 20, height: 20)],
+                                                                hex: "#F2C94C", opacidad: 1)
+                && Marcas.pintada(ma("o", "Ink", "otra", [(1, r2)]), pagina: 1) == nil,
                 "0.49: una marca del diario como la pinta la Mesa en una página (el mensaje, en magenta; nada sin renglones en "
-                + "ella ni si no es de texto): \(String(describing: pv)), \(String(describing: pn))")
+                + "ella ni si no es de las suyas; desde la 0.51, una nota, su recuadro): \(String(describing: pv)), "
+                + "\(String(describing: pn))")
 
     // La raya de un subrayado y de un tachado: 1 punto, a 0,5–1,5 del pie del renglón o en su mitad, de lado a lado
     let sub = MarcaPintada(forma: .subrayado, franjas: [CGRect(x: 10, y: 20, width: 30, height: 12)], hex: "#E03131", opacidad: 1)
@@ -352,11 +363,174 @@ private func probarGuardado(_ r: inout ResultadoPruebas) {
                 + "borrada): \(queda.orden)")
 }
 
+/// 0.51: las notas y los cuadros de texto del visor propio, sin PDFium: lo que no se pinta mientras se arrastra o se escribe
+/// encima (DiarioMarcas.ocultas), el icono de las notas (IconoNota) y su sitio, el sitio de un cuadro de texto (CajaTexto,
+/// como MesaMac.cuadroDeTexto), movido y ensanchado, el asa de su ancho, y lo que pinta PintorMarcas de unos y otros
+private func probarNotasYCuadros(_ r: inout ResultadoPruebas) {
+    // Lo que no se pinta: no es un cambio, no sale de `aPintar` y sigue tras guardar
+    let nota = MarcaPDF(id: "n", clase: "Text", tipo: "nota", lineas: [LineaMarca(pagina: 1, caja: CGRect(x: 5, y: 5, width: 20, height: 20))],
+                        color: "#F2C94C", comentario: "", texto: "", autor: "", tamano: nil)
+    var d = DiarioMarcas()
+    d.ocultar("x", true)
+    let vacioConOcultas = d.vacio && d.ocultas == ["x"] && d.aPintar.isEmpty
+    d.poner("n", .dibujo(nota))
+    d.ocultar("n", true)
+    let sinPintar = d.dibujos == [nota] && d.aPintar.isEmpty
+    let guardado = d.trasGuardar(d)
+    d.ocultar("n", false)
+    d.ocultar("x", false)
+    r.comprobar(vacioConOcultas && sinPintar && guardado.ocultas == ["x", "n"] && guardado.vacio && d.aPintar == [nota]
+                && d.ocultas.isEmpty,
+                "0.51: las marcas que no se pintan mientras se arrastran o se escribe encima no son un cambio (el diario sigue "
+                + "vacío), no se pintan y siguen sin pintarse tras guardar; al soltarlas, otra vez")
+
+    // El icono de una nota: arriba a la izquierda de su recuadro; una nueva, de 20 × 20 donde se hizo clic, dentro de la página
+    let pagina = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let i1 = IconoNota.cuadrado(CGRect(x: 10, y: 10, width: 20, height: 20))
+    let i2 = IconoNota.cuadrado(CGRect(x: 10, y: 10, width: 40, height: 30))
+    let i3 = IconoNota.cuadrado(CGRect(x: 10, y: 10, width: 5, height: 5))
+    let i4 = IconoNota.cuadrado(CGRect(x: 0, y: 0, width: 100, height: 100))
+    r.comprobar(mismaCaja(i1, CGRect(x: 10, y: 10, width: 20, height: 20)) && mismaCaja(i2, CGRect(x: 10, y: 10, width: 30, height: 30))
+                && mismaCaja(i3, CGRect(x: 10, y: 5, width: 10, height: 10)) && mismaCaja(i4, CGRect(x: 0, y: 68, width: 32, height: 32)),
+                "0.51: el icono de una nota, en la esquina de arriba a la izquierda de su recuadro, del lado más corto (de 10 a "
+                + "32 puntos): \(i1), \(i2), \(i3), \(i4)")
+    let n1 = IconoNota.recuadroNuevo(arriba: CGPoint(x: 100, y: 700), limites: pagina)
+    let n2 = IconoNota.recuadroNuevo(arriba: CGPoint(x: 605, y: 5), limites: pagina)
+    let n3 = IconoNota.recuadroNuevo(arriba: CGPoint(x: -50, y: 900), limites: pagina)
+    let n4 = IconoNota.recuadroNuevo(arriba: CGPoint(x: 605, y: 5), limites: nil)
+    r.comprobar(mismaCaja(n1, CGRect(x: 100, y: 680, width: 20, height: 20)) && mismaCaja(n2, CGRect(x: 590, y: 2, width: 20, height: 20))
+                && mismaCaja(n3, CGRect(x: 2, y: 770, width: 20, height: 20)) && mismaCaja(n4, CGRect(x: 605, y: -15, width: 20, height: 20)),
+                "0.51: una nota nueva, de 20 × 20 con su esquina de arriba a la izquierda donde se hizo clic, dentro de la página "
+                + "con 2 puntos de margen (MesaMac.marcar): \(n1), \(n2), \(n3), \(n4)")
+
+    // El tamaño de la letra y el sitio de un cuadro de texto (MesaMac.cuadroDeTexto)
+    r.comprobar(CajaTexto.tamano(nil) == 12 && CajaTexto.tamano(0) == 12 && CajaTexto.tamano(3) == 6 && CajaTexto.tamano(100) == 72
+                && CajaTexto.tamano(9.5) == 9.5 && CajaTexto.tamano(.nan) == 12 && CajaTexto.tamano(-4) == 12,
+                "0.51: la letra de un cuadro de texto: 12 puntos si no se dice, entre 6 y 72")
+    let corto = CajaTexto.caja("Hola", arriba: CGPoint(x: 100, y: 700), ancho: nil, tam: 12, limites: pagina)
+    let mCorto = CajaTexto.medir("Hola", ancho: 296, tam: 12)
+    let unRenglon = CajaTexto.medir("Hola", ancho: 296, tam: 12).height
+    let largo = String(repeating: "palabra ", count: 60).trimmingCharacters(in: .whitespaces)
+    let ancho = CajaTexto.caja(largo, arriba: CGPoint(x: 100, y: 700), ancho: nil, tam: 12, limites: pagina)
+    let fijo = CajaTexto.caja(largo, arriba: CGPoint(x: 100, y: 700), ancho: 150, tam: 12, limites: pagina)
+    let dos = CajaTexto.caja("uno\ndos", arriba: CGPoint(x: 100, y: 700), ancho: nil, tam: 12, limites: pagina)
+    let vacio = CajaTexto.caja("", arriba: CGPoint(x: 100, y: 700), ancho: nil, tam: 12, limites: pagina)
+    let esquina = CajaTexto.caja("Hola", arriba: CGPoint(x: 600, y: 10), ancho: nil, tam: 12, limites: pagina)
+    r.comprobar(corto.width == ceil(mCorto.width) + 6 && corto.height == ceil(mCorto.height) + 4 && corto.minX == 100
+                && corto.maxY == 700 && corto.width < 60 && unRenglon > 10 && unRenglon < 20,
+                "0.51: un cuadro de texto corto: tan ancho como su texto (más 6) y tan alto (más 4), con su esquina de arriba a la "
+                + "izquierda donde se pidió: \(corto), medido \(mCorto)")
+    r.comprobar(ancho.width <= 300 && ancho.width > 250 && ancho.height > 4 * unRenglon && fijo.width == 150 && fijo.height > ancho.height
+                && dos.height > 1.8 * unRenglon && dos.height < 2.6 * unRenglon + 4 && vacio.height > 4 && vacio.width >= 6,
+                "0.51: un cuadro de texto largo, de 300 puntos como mucho y en varios renglones; con su ancho, más alto; con dos "
+                + "renglones, el doble de alto; vacío, de un renglón: \(ancho), \(fijo), \(dos), \(vacio)")
+    r.comprobar(esquina.maxX <= 610 + 0.001 && esquina.minY >= 2 - 0.001 && esquina.width == corto.width,
+                "0.51: un cuadro de texto pegado al borde de la página, dentro de ella con 2 puntos de margen: \(esquina)")
+
+    // Movido y ensanchado (MesaMac.arrastrar)
+    let o = CGRect(x: 100, y: 680, width: 80, height: 20)
+    let m1 = CajaTexto.movida(o, dx: 10, dy: -30, limites: pagina)
+    let m2 = CajaTexto.movida(o, dx: 1000, dy: 1000, limites: pagina)
+    let m3 = CajaTexto.movida(o, dx: -1000, dy: -1000, limites: pagina)
+    r.comprobar(mismaCaja(m1, CGRect(x: 110, y: 650, width: 80, height: 20)) && mismaCaja(m2, CGRect(x: 532, y: 772, width: 80, height: 20))
+                && mismaCaja(m3, CGRect(x: 0, y: 0, width: 80, height: 20)),
+                "0.51: una nota o un cuadro movidos, lo que se mueve el ratón en el espacio del PDF, dentro de la página: "
+                + "\(m1), \(m2), \(m3)")
+    let frase = "una frase de unas cuantas palabras"
+    let e1 = CajaTexto.ensanchada(frase, original: o, dx: -100, tam: 12, limites: pagina)
+    let e2 = CajaTexto.ensanchada(frase, original: o, dx: 1000, tam: 12, limites: pagina)
+    let e3 = CajaTexto.ensanchada("Hola", original: o, dx: 20, tam: 12, limites: pagina)
+    r.comprobar(e1.width == 24 && e1.minX == 100 && e1.maxY == 700 && e1.height > e2.height && e2.width == 510
+                && e2.maxY == 700 && e3.width == 100 && e3.height == corto.height,
+                "0.51: un cuadro ensanchado por su asa: de 24 puntos hasta el borde de la página (menos 2), con su esquina de "
+                + "arriba a la izquierda en su sitio y el texto otra vez en renglones: \(e1), \(e2), \(e3)")
+
+    // El asa del ancho (RecuadroMesa.asa y MesaMac.sobreAsa), en la pantalla
+    let enPantalla = CGRect(x: 100, y: 50, width: 80, height: 30)
+    r.comprobar(mismaCaja(CajaTexto.asa(de: enPantalla), CGRect(x: 178, y: 58, width: 10, height: 14))
+                && CajaTexto.sobreAsa(enPantalla, CGPoint(x: 180, y: 65)) && CajaTexto.sobreAsa(enPantalla, CGPoint(x: 184.5, y: 52))
+                && CajaTexto.sobreAsa(enPantalla, CGPoint(x: 190, y: 65)) && !CajaTexto.sobreAsa(enPantalla, CGPoint(x: 192, y: 65))
+                && !CajaTexto.sobreAsa(enPantalla, CGPoint(x: 150, y: 65)) && !CajaTexto.sobreAsa(enPantalla, CGPoint(x: 183, y: 90)),
+                "0.51: el asa del ancho de un cuadro de texto, en su borde derecho, con 3 puntos de margen (y 5 a lo largo de "
+                + "su borde)")
+    r.comprobar(MesaLectura.cajaVista(nota, nota.lineas[0]) == IconoNota.cuadrado(nota.lineas[0].caja)
+                && MesaLectura.cajaVista(MarcaPDF(id: "t", clase: "FreeText", tipo: "texto", lineas: [LineaMarca(pagina: 1, caja: o)],
+                                                  color: "", comentario: "", texto: "x", autor: "", tamano: 12), LineaMarca(pagina: 1, caja: o)) == o,
+                "0.51: lo que se ve de una nota (su icono) y de un cuadro de texto (su recuadro), para su contorno")
+
+    // Del espacio del PDF al mapa como transformación: lo mismo que enMapa, también en una página girada
+    let recta = GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 60, height: 40), giro: 0)
+    let girada = GeometriaPagina(caja: CGRect(x: 10, y: 20, width: 40, height: 60), giro: 90)
+    var malos: [String] = []
+    for (g, origen, tamano) in [(recta, CGPoint.zero, CGSize(width: 120, height: 80)),
+                                (girada, CGPoint(x: -5, y: -2), CGSize(width: 120, height: 80))] {
+        guard let t = PintorMarcas.transformacion(geometria: g, origen: origen, tamano: tamano) else {
+            malos.append("sin transformación")
+            continue
+        }
+        for c in [CGRect(x: 15, y: 25, width: 10, height: 20), CGRect(x: 30, y: 60, width: 5, height: 7)] {
+            let a = c.applying(t), b = PintorMarcas.enMapa(c, geometria: g, origen: origen, tamano: tamano)
+            if !mismaCaja(a, b) { malos.append("\(g.giro)°: \(a) en vez de \(b)") }
+        }
+    }
+    r.comprobar(malos.isEmpty && PintorMarcas.transformacion(geometria: GeometriaPagina(caja: .zero, giro: 0), origen: .zero,
+                                                             tamano: CGSize(width: 10, height: 10)) == nil,
+                "0.51: del espacio del PDF al mapa como transformación, lo mismo que enMapa (también girada); sin página, "
+                + "ninguna: \(malos)")
+
+    // Lo que pinta: una nota en un mapa de 120 × 80 (2 píxeles por punto), su relleno, un renglón y fuera; un cuadro de texto,
+    // su letra dentro de su recuadro y nada fuera, también en una página girada
+    let espacio = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    let mapa = MapaPruebaMarcas(ancho: 120, alto: 80)
+    let icono = MarcaPintada(forma: .nota, franjas: [CGRect(x: 10, y: 10, width: 20, height: 20)], hex: "#F2C94C", opacidad: 1)
+    let pintadaNota = PintorMarcas.pintar([icono], en: mapa.memoria, ancho: mapa.ancho, alto: mapa.alto, fila: mapa.fila,
+                                          geometria: recta, origen: .zero, tamano: CGSize(width: 120, height: 80), espacio: espacio)
+    // el icono va de (20, 20) a (60, 60) en el mapa; por dentro, a 1,2 píxeles: (21,2; 21,2) y 37,6 de lado
+    let relleno = mapa.color(40, 27), renglon = mapa.color(40, 32), fuera = mapa.color(58, 58), lejos = mapa.color(100, 10)
+    r.comprobar(pintadaNota == 1 && colorParecido(relleno, (242, 201, 76), 3) && colorParecido(renglon, (145, 121, 46), 4)
+                && fuera == (255, 255, 255) && lejos == (255, 255, 255),
+                "0.51: el icono de una nota, de su color (\(relleno)), con sus renglones más oscuros (\(renglon)); fuera, nada "
+                + "(\(fuera), \(lejos))")
+    func oscuros(_ m: MapaPruebaMarcas, dentro z: CGRect) -> (dentro: Int, fuera: Int) {
+        var a = 0, b = 0
+        for y in 0..<m.alto {
+            for x in 0..<m.ancho {
+                let c = m.color(x, y)
+                guard c.0 < 160 && c.1 < 160 && c.2 < 160 else { continue }
+                if z.contains(CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)) { a += 1 } else { b += 1 }
+            }
+        }
+        return (a, b)
+    }
+    var casos: [String] = []
+    for (g, tamano) in [(recta, CGSize(width: 240, height: 160)),
+                        (GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 60, height: 40), giro: 90), CGSize(width: 160, height: 240))] {
+        let m = MapaPruebaMarcas(ancho: Int(tamano.width), alto: Int(tamano.height))
+        let caja = CGRect(x: 5, y: 5, width: 50, height: 30)
+        let cuadro = MarcaPintada(forma: .texto, franjas: [caja], hex: "#1C1C1F", opacidad: 1, texto: "WWW ooo\nWWW", tamano: 12)
+        let k = PintorMarcas.pintar([cuadro], en: m.memoria, ancho: m.ancho, alto: m.alto, fila: m.fila, geometria: g,
+                                    origen: .zero, tamano: tamano, espacio: espacio)
+        let z = PintorMarcas.enMapa(caja, geometria: g, origen: .zero, tamano: tamano)
+        let cuenta = oscuros(m, dentro: z)
+        if k != 1 || cuenta.dentro < 40 || cuenta.fuera > 0 {
+            casos.append("\(g.giro)°: pintadas \(k), oscuros dentro \(cuenta.dentro), fuera \(cuenta.fuera)")
+        }
+    }
+    let nada = MarcaPintada(forma: .texto, franjas: [CGRect(x: 5, y: 5, width: 50, height: 30)], hex: "#1C1C1F", opacidad: 1, texto: "")
+    let blanco = MapaPruebaMarcas(ancho: 120, alto: 80)
+    _ = PintorMarcas.pintar([nada], en: blanco.memoria, ancho: blanco.ancho, alto: blanco.alto, fila: blanco.fila, geometria: recta,
+                            origen: .zero, tamano: CGSize(width: 120, height: 80), espacio: espacio)
+    r.comprobar(casos.isEmpty && oscuros(blanco, dentro: .zero).fuera == 0,
+                "0.51: la letra de un cuadro de texto, dentro de su recuadro y nada fuera (también en una página girada); sin "
+                + "texto, nada: \(casos)")
+}
+
 func probarMarcas(_ r: inout ResultadoPruebas) {
     probarFranjas(&r)
     probarDiario(&r)
     probarCursorHerramienta(&r)
     probarGuardado(&r)
+    probarNotasYCuadros(&r)
     // La regla de los colores (mesa.js: nombreColor y hexDe)
     var malos: [String] = []
     for (hex, tipo, nombre, dibujo) in casosColorMarca {

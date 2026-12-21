@@ -166,6 +166,7 @@ final class LienzoCapas: LienzoLectura {
     private var vistasSeleccion: [ClaveSeleccion: VistaSeleccion] = [:]    // 0.40
     private var vistasContorno: [ClaveSeleccion: VistaContorno] = [:]      // 0.48: el de la marca elegida (una por página)
     private var vistasSenal: [ClaveSeleccion: VistaSenal] = [:]            // 0.48: las señales de comentario
+    private var vistasAsa: [ClaveSeleccion: VistaAsa] = [:]                // 0.51: el asa del ancho del cuadro elegido
     private var reserva: [VistaPagina] = []
     private var reservaHallazgos: [VistaHallazgo] = []
     private var reservaSeleccion: [VistaSeleccion] = []
@@ -370,10 +371,13 @@ final class LienzoCapas: LienzoLectura {
     }
 
     /// 0.48: una vista por adorno de las marcas de las páginas de la zona (`adornosDe`), encima de todo: el contorno de la
-    /// marca elegida (VistaContorno) y las señales de comentario (VistaSenal); fuera las demás. Son pocas: sin reserva
+    /// marca elegida (VistaContorno) y las señales de comentario (VistaSenal); desde la 0.51, también el contorno fino de la
+    /// nota o el cuadro de texto que tiene el ratón encima (VistaContorno, fino) y el asa del ancho del cuadro elegido
+    /// (VistaAsa); fuera las demás. Son pocas: sin reserva
     private func ponerAdornos(en paginas: [Int]) {
         var contornos = Set<ClaveSeleccion>()
         var senales = Set<ClaveSeleccion>()
+        var asas = Set<ClaveSeleccion>()
         for p in paginas {
             let adornos = adornosDe(p)
             if adornos.isEmpty { continue }
@@ -382,7 +386,7 @@ final class LienzoCapas: LienzoLectura {
                 let k = ClaveSeleccion(pagina: p, indice: i)
                 let u = LienzoCapas.sitioHallazgo(m, a.caja)
                 switch a.clase {
-                case .contorno:
+                case .contorno, .sobre:
                     contornos.insert(k)
                     let v: VistaContorno
                     if let ya = vistasContorno[k] {
@@ -391,6 +395,18 @@ final class LienzoCapas: LienzoLectura {
                         v = VistaContorno(frame: .zero)
                         addSubview(v)
                         vistasContorno[k] = v
+                    }
+                    if v.frame != u { v.frame = u }
+                    v.fino = a.clase == .sobre
+                case .asa:
+                    asas.insert(k)
+                    let v: VistaAsa
+                    if let ya = vistasAsa[k] {
+                        v = ya
+                    } else {
+                        v = VistaAsa(frame: .zero)
+                        addSubview(v)
+                        vistasAsa[k] = v
                     }
                     if v.frame != u { v.frame = u }
                 case .senal(let hex):
@@ -416,6 +432,12 @@ final class LienzoCapas: LienzoLectura {
             v.removeFromSuperview()
             vistasSenal[k] = nil
         }
+        for (k, v) in vistasAsa where !asas.contains(k) {
+            v.removeFromSuperview()
+            vistasAsa[k] = nil
+        }
+        // el asa, encima del contorno de su cuadro
+        for v in vistasAsa.values where subviews.last !== v { addSubview(v, positioned: .above, relativeTo: nil) }
     }
 
     private func soltarSeleccion(_ k: ClaveSeleccion, _ v: VistaSeleccion) {
@@ -467,8 +489,10 @@ final class LienzoCapas: LienzoLectura {
         for (k, v) in vistasSeleccion { soltarSeleccion(k, v) }      // 0.40
         for v in vistasContorno.values { v.removeFromSuperview() }  // 0.48
         for v in vistasSenal.values { v.removeFromSuperview() }
+        for v in vistasAsa.values { v.removeFromSuperview() }       // 0.51
         vistasContorno = [:]
         vistasSenal = [:]
+        vistasAsa = [:]
         enBlanco.removeAll()
     }
 

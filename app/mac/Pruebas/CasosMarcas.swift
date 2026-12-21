@@ -1,5 +1,5 @@
 // Generado por scripts/visor/casos_marcas.py: no editar a mano (se rehace con ese script).
-// Casos sacados de PDFium 160.0.8193.0, pypdfium2 5.15.2, 2026-12-20.
+// Casos sacados de PDFium 160.0.8193.0, pypdfium2 5.15.2, 2026-12-21.
 // 0.48 (F4): el PDF de prueba de las marcas (dos páginas con anotaciones como las de Acrobat, Vista Previa y la Mesa)
 // y lo que el motor tiene que dar con él. Los usa app/mac/Pruebas/PruebasMarcas.swift.
 
@@ -17,7 +17,7 @@ private func ma(_ id: String, _ clase: String, _ tipo: String, _ lineas: [LineaM
              autor: autor, tamano: tamano, oculta: oculta)
 }
 
-let origenCasosMarcas = "PDFium 160.0.8193.0, pypdfium2 5.15.2, 2026-12-20"
+let origenCasosMarcas = "PDFium 160.0.8193.0, pypdfium2 5.15.2, 2026-12-21"
 
 let pdfMarcasBase64 = ""
     + "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUg"
@@ -152,7 +152,7 @@ let marcasPagina1Prueba: [MarcaPDF] = [
        "", "", "", nil, false),
     ma("p1-FreeText-200.0,160.0,290.0,190.0", "FreeText", "texto", [li(1, 200, 160, 290, 190)], "#1C1C1F",
        "", "Hola, caja", "", 11, false),
-    ma("p1-Text-270.0,10.0,290.0,30.0", "Text", "nota", [li(1, 270, 10, 290, 30)], "#FFFF00",
+    ma("p1-Text-270.0,10.0,290.0,30.0", "Text", "nota", [li(1, 270, 10, 290, 30)], "#F2C94C",
        "Una nota", "", "", nil, false),
     ma("p1-Ink-200.0,20.0,250.0,60.0", "Ink", "otra", [li(1, 200, 20, 250, 60)], "#0000FF",
        "", "", "", nil, false),
@@ -189,7 +189,7 @@ let casosFranjas: [([CGRect], [CGRect])] = [
 ]
 
 /// Las marcas de la página 1 que toma AnotacionesPDFium.homogeneizar (desde la 0.48.1, los resaltados, para pintarlos la Mesa)
-let homogeneizadasPagina1Prueba = 5
+let homogeneizadasPagina1Prueba = 6
 
 /// La página 1 dibujada a escala 2 con el dibujo de la Mesa (los resaltados, pintados por ella): (qué es, x, y, r, g, b) en píxeles desde arriba a la izquierda
 let escalaPixelesMarcas = 2.0
@@ -201,9 +201,12 @@ let pixelesMarcasPrueba: [(String, Int, Int, Int, Int, Int)] = [
     ("subrayado", 80, 205, 224, 49, 49),
     ("tachado", 80, 252, 224, 49, 49),
     ("trazo", 450, 320, 0, 0, 255),
+    ("nota", 560, 347, 242, 201, 76),
+    ("nota, su renglón", 560, 352, 145, 121, 46),
+    ("cuadro de texto", 400, 20, 28, 28, 31),
 ]
 
-/// 0.49: un diario para la página 1: el resaltado de Acrobat, ahora verde; el mensaje y el trazo a mano, borrados; un tachado nuevo; y el comentario de la nota
+/// 0.49: un diario para la página 1: el resaltado de Acrobat, ahora verde; el mensaje y el trazo a mano, borrados; un tachado nuevo; el comentario de la nota; desde la 0.51, el cuadro de texto, movido, y la nota, escondida
 let diarioMarcasPrueba: DiarioMarcas = {
     var d = DiarioMarcas()
     d.poner("tcee-1", .dibujo(
@@ -215,6 +218,10 @@ let diarioMarcasPrueba: DiarioMarcas = {
     ma("nuevo-1", "StrikeOut", "tachado", [li(1, 100, 15, 180, 35)], "#E03131",
        "", "", "", nil, false)))
     d.poner("p1-Text-270.0,10.0,290.0,30.0", .comentario("Ahora otra"))
+    d.poner("p1-FreeText-200.0,160.0,290.0,190.0", .dibujo(
+    ma("p1-FreeText-200.0,160.0,290.0,190.0", "FreeText", "texto", [li(1, 20, 165, 110, 185)], "#1C1C1F",
+       "", "Hola, caja", "", 11, false)))
+    d.ocultar("p1-Text-270.0,10.0,290.0,30.0", true)
     return d
 }()
 
@@ -225,4 +232,6 @@ let pixelesDiarioPrueba: [(String, Int, Int, Int, Int, Int)] = [
     ("trazo, borrado", 450, 320, 255, 255, 255),
     ("tachado nuevo", 280, 349, 224, 49, 49),
     ("subrayado, como estaba", 80, 205, 224, 49, 49),
+    ("cuadro de texto, movido: su sitio de antes", 400, 20, 255, 255, 255),
+    ("nota, escondida", 560, 347, 255, 255, 255),
 ]

@@ -55,6 +55,7 @@ except ImportError:
 RESPALDO = re.compile(r"^p(\d+)-([A-Za-z]+)-(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$")
 OPACIDAD = 0.45                      # la de los resaltados de la Mesa (TCEE.swift, MesaMac.alfaSubrayado)
 TINTA = (0.11, 0.11, 0.12)           # el texto de los cuadros de texto (#1C1C1F)
+LADO_NOTA = 20                       # el lado de una nota nueva (MesaMac.marcar e IconoNota.lado), en puntos
 AMARILLO = (0.949, 0.788, 0.298)     # #F2C94C
 MAGENTA = (0.839, 0.2, 0.424)        # #D6336C, el de los mensajes para un agente
 ROJO = (0.878, 0.192, 0.192)         # #E03131
@@ -245,12 +246,14 @@ class Pdf:
 
     @staticmethod
     def nota(pagina, linea, tinta):
-        """Una nota (el icono de comentario de 20 × 20 puntos), con su esquina de arriba a la izquierda en (x, y + alto)"""
+        """Una nota (el icono de comentario de 20 × 20 puntos), con su esquina de arriba a la izquierda en (x, y + alto).
+        PyMuPDF la hace de 16 × 16: se deja en 20 × 20, el tamaño con que la dibuja la Mesa (0.51, ida_vuelta_guardar.py)"""
         x, y, alto = (numero(linea.get(k)) for k in ("x", "y", "alto"))
         if None in (x, y):
             return None
         p = pymupdf.Point(x, y + (alto or 0)) * pagina.transformation_matrix
         a = pagina.add_text_annot(p, "", icon="Comment")
+        a.set_rect(pymupdf.Rect(p.x, p.y, p.x + LADO_NOTA, p.y + LADO_NOTA))
         a.set_colors(stroke=tinta)
         return a
 

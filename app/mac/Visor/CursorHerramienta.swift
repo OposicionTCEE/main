@@ -67,6 +67,16 @@ enum CursorHerramienta {
     /// Los cursores ya dibujados, uno por insignia (sus símbolos y su color). Solo en el hilo principal, como MesaLectura (I11)
     private static var hechos: [String: NSCursor] = [:]
 
+    /// 0.51: con el Comentario puesto, fuera del texto, el bocadillo: un clic deja ahí una nota (MesaMac.cursorNota, el mismo
+    /// símbolo de 17 puntos con el punto caliente arriba a la izquierda); si el Mac no lo tiene, la cruz
+    static let nota: NSCursor = {
+        let conf = NSImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+        guard let i = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: nil)?.withSymbolConfiguration(conf) else {
+            return .crosshair
+        }
+        return NSCursor(image: i, hotSpot: NSPoint(x: 3, y: 3))
+    }()
+
     /// El cursor sobre el texto con esa herramienta: la I del sistema, con su insignia si la lleva. Si el Mac no tiene ninguno
     /// de sus símbolos, la I sola
     static func cursor(herramienta: String, modo: String, color: String) -> NSCursor {

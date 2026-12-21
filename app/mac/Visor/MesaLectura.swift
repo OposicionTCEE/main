@@ -339,6 +339,33 @@ final class MesaLectura: NSObject {
     private var herramientaColor = "amarillo"
     private var elegida: (doc: Int, id: String)?
     private var anclaMenu: (doc: Int, linea: LineaMarca)?
+    /// 0.51 (F4): arrastrar una nota o un cuadro de texto, como en una pizarra (MesaMac.arrastre): cuál (como estaba al
+    /// pulsarla), de qué pestaña y página, dónde se pulsó (en el lienzo y en el espacio del PDF), su recuadro al empezar y el
+    /// de ahora, si es por el asa del ancho (un cuadro) y si fue un doble clic; `empezado`, al pasar de `umbralArrastre`
+    /// puntos de la pantalla (antes es un clic)
+    fileprivate struct ArrastreMarca {
+        let doc: Int
+        let generacion: Int
+        let marca: MarcaPDF
+        let pagina: Int
+        let inicio: CGPoint
+        let inicioPDF: CGPoint
+        let original: CGRect
+        let ancho: Bool
+        let doble: Bool
+        var caja: CGRect
+        var empezado = false
+    }
+    private var arrastreMarca: ArrastreMarca?
+    /// 0.51: la nota o el cuadro de texto que tiene el ratón encima (su contorno fino, RecuadroMesa.sobre)
+    private var sobreMarca: (doc: Int, id: String)?
+    /// 0.51: un clic con la herramienta Texto: al soltarlo, la página escribe un cuadro nuevo donde se pulsó (MesaMac,
+    /// gesto .escribir); arrastrar no selecciona
+    private var clicEscribir: (doc: Int, generacion: Int, pagina: Int, punto: CGPoint)?
+    /// 0.51: la nota o el cuadro que se arrastra, encima de la página (en la capa de los controles), y, ya soltado, la página
+    /// que tiene que llegar dibujada otra vez para quitarlo (si no, a los 1,5 s)
+    private let vistaMovida = VistaMarcaMovida(frame: .zero)
+    private var movidaHasta: (doc: Int, pagina: Int)?
 
     /// 0.36 (de prueba): lo de cada racha al cerrarse y el fin de la preparación de una pestaña, para la prueba fija
     var alCerrarRacha: ((ResumenRacha) -> Void)?
@@ -1183,6 +1210,36 @@ final class MesaLectura: NSObject {
         // debajo (si no hay nada de eso, lo de siempre, sin seguir enlaces); el doble clic en una marca, su comentario (el
         // usuario, 20/12/2026: «Me parece bien»), no la palabra
         if control && secundario(c) { return }
+        clicEscribir = nil
+        arrastreMarca = nil
+        // 0.51: una nota o un cuadro de texto, como en una pizarra (MesaMac): se arrastran (por el asa del ancho, un cuadro se
+        // ensancha); un clic sin arrastrar los elige (su contorno y su menú) y el doble clic escribe en el cuadro o abre la
+        // nota, al soltar. Con la herramienta Texto, pulsar un cuadro es escribir en él (0.12, el usuario)
+        if !mayus && !control, let t = pestanaActual(), t.documento != nil, let x = movibleEn(t, c) {
+            borrarSeleccion()
+            arrastre = nil
+            if herramientaActiva == "texto" && x.marca.tipo == "texto" {
+                ponerSobre(nil)
+                contarMarca(x.marca, t, en: c, doble: true)
+                return
+            }
+            empezarArrastreMarca(t, x.marca, en: c, ancho: x.asa, doble: clics >= 2)
+            return
+        }
+        // 0.51: con la herramienta Texto, un clic escribe en la página (un cuadro nuevo donde se pulsó, al soltar); no se
+        // selecciona ni se siguen enlaces (MesaMac, gesto .escribir)
+        if herramientaActiva == "texto" && !mayus && !control, let t = pestanaActual(), t.documento != nil {
+            borrarSeleccion()
+            arrastre = nil
+            if let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c) {
+                let m = t.disposicion.marco(p)
+                clicEscribir = (doc: t.n, generacion: t.generacion, pagina: p, punto: CGPoint(x: c.x - m.minX, y: c.y - m.minY))
+            } else {
+                soltarElegida()
+                avisar(["tipo": "seleccion", "doc": t.n, "vacia": true])
+            }
+            return
+        }
         if clics == 2 && !mayus, let t = pestanaActual(), t.documento != nil, let m = marcaEn(t, c) {
             borrarSeleccion()
             arrastre = nil
@@ -1205,9 +1262,10 @@ final class MesaLectura: NSObject {
             a.unidad = clics == 2 ? .palabra : .parrafo
             a.empezado = true
             a.foco = (pagina: p, punto: a.puntoAncla)
-        } else if !mayus && !control {
+        } else if !mayus && !control && herramientaActiva != "comentario" {
             // 0.47: si se suelta sin arrastrar, el enlace que haya (soltarRaton); sus enlaces, si aún no están. Con ⌃ es el
-            // clic secundario del Mac: no sigue nada
+            // clic secundario del Mac: no sigue nada. 0.51: con la herramienta Comentario, tampoco (un clic deja una nota,
+            // como en MesaMac)
             a.paraEnlace = true
             a.comando = comando
             pedirEnlaces(t, p)
@@ -1256,6 +1314,10 @@ final class MesaLectura: NSObject {
 
     /// Arrastrar: el ratón, también en lo que se ve (0.42, para desplazar al llegar al borde: `mirarBorde`), y el foco
     private func arrastrar(_ c0: CGPoint) {
+        if arrastreMarca != nil {           // 0.51: una nota o un cuadro de texto
+            moverMarca(c0)
+            return
+        }
         guard let a = arrastre, !a.suelto, let t = pestanaActual(), t.n == a.doc, t.generacion == a.generacion else { return }
         let zona = vista.zonaVisible
         let z = vista.zoom
@@ -1289,6 +1351,18 @@ final class MesaLectura: NSObject {
     /// estén las letras que falten (normalmente, ya). El desplazamiento al borde se para.
     private func soltarRaton() {
         pararBorde()
+        if arrastreMarca != nil {           // 0.51: una nota o un cuadro de texto
+            soltarMarca()
+            return
+        }
+        if let w = clicEscribir {           // 0.51: la herramienta Texto
+            clicEscribir = nil
+            if let t = pestanas[w.doc], t.generacion == w.generacion, actual == t.n, t.documento != nil {
+                soltarElegida()
+                contarClic("clicTexto", t, pagina: w.pagina, enPagina: w.punto)
+            }
+            return
+        }
         guard var a = arrastre else { return }
         guard a.empezado else {
             arrastre = nil
@@ -2244,6 +2318,8 @@ final class MesaLectura: NSObject {
         }
         cupo.poner(k, img, coste: img.bytesPerRow * img.height)
         t.anticuadas.remove(k)                      // 0.49: ya es la de ahora
+        // 0.51: la página de una nota o un cuadro soltados, ya con ellos en su sitio: fuera la copia de encima
+        if !esPequena, let h = movidaHasta, h.doc == k.doc, h.pagina == k.pagina { quitarVistaMovida() }
         if delDisco { delDiscoEnCupo.insert(k) } else { delDiscoEnCupo.remove(k) }     // 0.33 (de prueba)
         if !esPequena { vueltas.anotarLlegada() }
         // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran, salvo la pequeña (0.28)
@@ -2512,7 +2588,7 @@ final class MesaLectura: NSObject {
         if e.type == .flagsChanged {
             let antes = comandoPulsado
             comandoPulsado = e.modifierFlags.contains(.command)
-            if antes != comandoPulsado, arrastre == nil, ratonEnVentana != nil { _ = sobreDocumento(nil) }
+            if antes != comandoPulsado, arrastre == nil, arrastreMarca == nil, ratonEnVentana != nil { _ = sobreDocumento(nil) }
             return e
         }
         guard let w = vista.window, e.window === w else { return e }
@@ -2541,7 +2617,7 @@ final class MesaLectura: NSObject {
                 k.ratonEncima(nil, en: capaControles)
             }
         }
-        guard let pv = ratonEnVentana, !vista.isHidden, !debajo, vista.hayDocumento, arrastre == nil,
+        guard let pv = ratonEnVentana, !vista.isHidden, !debajo, vista.hayDocumento, arrastre == nil, arrastreMarca == nil,
               let t = pestanaActual(), t.documento != nil else {
             return dejarRaton(e, nil)
         }
@@ -2565,15 +2641,28 @@ final class MesaLectura: NSObject {
         ponerEnlaceEncima(x)
         if !rotuloEnlace.isHidden && rotuloEnlace.frame.insetBy(dx: -8, dy: -8).contains(enVista) { colocarAbajo() }
         let cursor: NSCursor
-        if let x = x, comandoPulsado, Enlaces.seSigue(x.enlace, comando: true) {
+        // 0.51: sobre una nota o un cuadro de texto, su contorno fino y la mano abierta (en el asa del ancho de un cuadro, la
+        // doble flecha; con la herramienta Texto, sobre un cuadro, la I: se escribe en él); con la herramienta Texto, la I en
+        // toda la página (MesaMac.cursorEn)
+        let movible = movibleEn(t, c)
+        ponerSobre(movible.map { (doc: t.n, id: $0.marca.id) })
+        if let mv = movible {
+            cursor = herramientaActiva == "texto" && mv.marca.tipo == "texto" ? .iBeam : (mv.asa ? .resizeLeftRight : .openHand)
+        } else if herramientaActiva == "texto" {
+            cursor = .iBeam
+        } else if let x = x, comandoPulsado, Enlaces.seSigue(x.enlace, comando: true) {
             cursor = .pointingHand
         } else if let tp = letrasRecientes.letras(doc: t.n, pagina: p) {
-            // 0.50.1: la I, con la insignia de la herramienta de la paleta si la lleva (Resaltador, Comentario, Agente)
-            cursor = Seleccion.letraEn(tp.geometria.aPDF(enPagina), letras: tp.letras, tolerancia: 4) != nil
-                ? CursorHerramienta.cursor(herramienta: herramientaActiva, modo: herramientaModo, color: herramientaColor) : .arrow
+            // 0.50.1: la I, con la insignia de la herramienta de la paleta si la lleva (Resaltador, Comentario, Agente). 0.51:
+            // con el Comentario, fuera del texto, el bocadillo (un clic deja ahí una nota, como en MesaMac)
+            if Seleccion.letraEn(tp.geometria.aPDF(enPagina), letras: tp.letras, tolerancia: 4) != nil {
+                cursor = CursorHerramienta.cursor(herramienta: herramientaActiva, modo: herramientaModo, color: herramientaColor)
+            } else {
+                cursor = herramientaActiva == "comentario" ? CursorHerramienta.nota : .arrow
+            }
         } else {
             if letrasFallidas[k] != t.generacion { pedirLetras(t, p) }
-            cursor = .arrow
+            cursor = herramientaActiva == "comentario" && letrasFallidas[k] == t.generacion ? CursorHerramienta.nota : .arrow
         }
         return retenerRaton(e, cursor)
     }
@@ -2581,6 +2670,7 @@ final class MesaLectura: NSObject {
     /// El movimiento sigue su camino (con el cursor `c`, si se da): como MesaMac.dejarPasar
     private func dejarRaton(_ e: NSEvent?, _ c: NSCursor?) -> NSEvent? {
         ponerEnlaceEncima(nil)
+        if arrastreMarca == nil { ponerSobre(nil) }     // 0.51
         if e != nil { c?.set() }
         ratonRetenido = false
         cursorPuesto = nil
@@ -2931,7 +3021,217 @@ final class MesaLectura: NSObject {
             return
         }
         soltarElegida()
+        // 0.51: con la herramienta Comentario, un clic fuera del texto deja una nota ahí (MesaMac.contarClicNota)
+        if herramientaActiva == "comentario" && !hayLetra(t, p, enPagina) {
+            contarClic("clicNota", t, pagina: p, enPagina: enPagina)
+            return
+        }
         avisar(["tipo": "seleccion", "doc": t.n, "vacia": true])
+    }
+
+    /// 0.51: si hay una letra bajo un punto de una página vista, con 4 puntos de margen (como el cursor); sin sus letras (aún
+    /// no han llegado, o un escaneado sin texto), no
+    private func hayLetra(_ t: Pestana, _ p: Int, _ enPagina: CGPoint) -> Bool {
+        guard let tp = letrasRecientes.letras(doc: t.n, pagina: p) else { return false }
+        return Seleccion.letraEn(tp.geometria.aPDF(enPagina), letras: tp.letras, tolerancia: 4) != nil
+    }
+
+    /// 0.51: un clic para escribir en la página (clicTexto, con la herramienta Texto) o para dejar una nota (clicNota, con la
+    /// herramienta Comentario fuera del texto), como MesaMac.contarClicTexto y contarClicNota: dónde, en el espacio del PDF,
+    /// el sitio en la capa (la «pantalla» de la página web) y, para escribir, el zoom
+    private func contarClic(_ tipo: String, _ t: Pestana, pagina p: Int, enPagina: CGPoint) {
+        conGeometria(t, p) { [weak self] t, g in
+            guard let self = self, self.actual == t.n else { return }
+            let q = g.aPDF(enPagina)
+            guard q.x.isFinite, q.y.isFinite else { return }
+            let m = t.disposicion.marco(p)
+            let punto = self.capaControles.convert(CGPoint(x: enPagina.x + m.minX, y: enPagina.y + m.minY), from: self.vista.lienzo)
+            var datos: [String: Any] = ["tipo": tipo, "doc": t.n, "pagina": p, "x": MesaLectura.redondo(q.x),
+                                        "y": MesaLectura.redondo(q.y),
+                                        "pantalla": ["x": Double(punto.x), "y": Double(punto.y), "ancho": 0.0, "alto": 0.0]]
+            if tipo == "clicTexto" { datos["escala"] = Double(self.vista.zoom) }
+            self.anotar("lectura \(tipo) doc=\(t.n) pág=\(p)")
+            self.avisar(datos)
+        }
+    }
+
+    /// Con dos decimales (como Marcas.caja)
+    static func redondo(_ v: CGFloat) -> Double {
+        let x = Double(v)
+        return x.isFinite ? (x * 100).rounded() / 100 : 0
+    }
+
+    /// 0.51: lo que hay que hacer con la geometría de una página: ya, si se sabe; si no, en cuanto la dé el motor
+    private func conGeometria(_ t: Pestana, _ p: Int, _ hacer: @escaping (Pestana, GeometriaPagina) -> Void) {
+        if let g = geometria(t, p) {
+            hacer(t, g)
+            return
+        }
+        guard let d = t.documento else { return }
+        let n = t.n
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let r = d.geometria(pagina: p)
+            DispatchQueue.main.async {
+                guard let self = self, let t = self.pestanas[n], t.generacion == generacion, case .success(let g) = r else { return }
+                t.geometriasMarcas[p] = g
+                hacer(t, g)
+            }
+        }
+    }
+
+    // MARK: - Notas y cuadros de texto como en una pizarra (0.51; VISOR.md §7b, «Notas y cuadros de texto (0.51)»)
+
+    /// La nota o el cuadro de texto bajo un punto del lienzo (no los escondidos ni los que se están escribiendo) y si el punto
+    /// está en el asa del ancho de un cuadro; antes que nada, el asa del cuadro elegido, que sobresale un poco de él
+    private func movibleEn(_ t: Pestana, _ c: CGPoint) -> (marca: MarcaPDF, asa: Bool)? {
+        if let e = elegida, e.doc == t.n, let m = t.marcas.first(where: { $0.id == e.id }), m.tipo == "texto", !m.oculta,
+           !t.diario.ocultas.contains(m.id), sobreAsa(t, m, c) {
+            return (m, true)
+        }
+        guard let m = marcaEn(t, c), m.tipo == "nota" || m.tipo == "texto", !t.diario.ocultas.contains(m.id) else { return nil }
+        return (m, m.tipo == "texto" && sobreAsa(t, m, c))
+    }
+
+    /// Si un punto del lienzo está sobre el asa del ancho de un cuadro de texto (CajaTexto.sobreAsa, en puntos de la
+    /// pantalla, como MesaMac.sobreAsa). Solo en las páginas sin girar: en las giradas, el ancho del cuadro no va a lo ancho
+    /// de la pantalla
+    private func sobreAsa(_ t: Pestana, _ m: MarcaPDF, _ c: CGPoint) -> Bool {
+        guard m.tipo == "texto", let l = m.lineas.first, let g = geometria(t, l.pagina), g.giro == 0, let r = enCapa(t, l) else {
+            return false
+        }
+        return CajaTexto.sobreAsa(r, capaControles.convert(c, from: vista.lienzo))
+    }
+
+    /// La nota o el cuadro que tiene el ratón encima (su contorno fino), o ninguno
+    private func ponerSobre(_ s: (doc: Int, id: String)?) {
+        if sobreMarca?.doc == s?.doc && sobreMarca?.id == s?.id { return }
+        sobreMarca = s
+        vista.lienzo.adornosCambiados(nil)
+    }
+
+    /// Pulsada una nota o un cuadro: elegida (su contorno) y lista para arrastrar. Un cuadro de otro programa se mueve ya
+    /// como uno de la Mesa (sin fondo y con su ancho: al soltarlo, la página lo rehace así; MesaMac), con su texto medido
+    private func empezarArrastreMarca(_ t: Pestana, _ m: MarcaPDF, en c: CGPoint, ancho: Bool, doble: Bool) {
+        guard let l = m.lineas.first, let g = geometria(t, l.pagina) else { return }
+        let marco = t.disposicion.marco(l.pagina)
+        let q = g.aPDF(CGPoint(x: c.x - marco.minX, y: c.y - marco.minY))
+        var caja = l.caja.standardized
+        if m.tipo == "texto" {
+            caja = CajaTexto.caja(m.texto, arriba: CGPoint(x: caja.minX, y: caja.maxY), ancho: caja.width >= 20 ? caja.width : nil,
+                                  tam: CajaTexto.tamano(m.tamano), limites: g.caja)
+        }
+        ocultarMenu()
+        ponerSobre(nil)
+        arrastreMarca = ArrastreMarca(doc: t.n, generacion: t.generacion, marca: m, pagina: l.pagina, inicio: c, inicioPDF: q,
+                                      original: caja, ancho: ancho, doble: doble, caja: caja)
+        elegida = (doc: t.n, id: m.id)
+        vista.lienzo.adornosCambiados(nil)
+    }
+
+    /// Arrastrando (MesaMac.arrastrar): pasados 3 puntos de la pantalla, la marca deja de pintarse en la página y la enseña
+    /// vistaMovida, que va con el ratón (dentro de la página) o, por el asa, cambia el ancho del cuadro (el texto se recoloca
+    /// al momento)
+    private func moverMarca(_ c0: CGPoint) {
+        guard var a = arrastreMarca, let t = pestanas[a.doc], t.generacion == a.generacion, actual == t.n,
+              let g = geometria(t, a.pagina) else { return }
+        if !a.empezado {
+            let d = hypot(Double(c0.x - a.inicio.x), Double(c0.y - a.inicio.y)) * Double(vista.zoom)
+            guard d >= Double(MesaLectura.umbralArrastre) else { return }
+            a.empezado = true
+            movidaHasta = nil
+            t.diario.ocultar(a.marca.id, true)
+            repintarMarcas(t, [a.pagina])
+            vista.lienzo.adornosCambiados(nil)
+        }
+        let marco = t.disposicion.marco(a.pagina)
+        let q = g.aPDF(CGPoint(x: c0.x - marco.minX, y: c0.y - marco.minY))
+        if q.x.isFinite && q.y.isFinite {
+            let dx = q.x - a.inicioPDF.x, dy = q.y - a.inicioPDF.y
+            a.caja = a.ancho
+                ? CajaTexto.ensanchada(a.marca.texto, original: a.original, dx: dx, tam: CajaTexto.tamano(a.marca.tamano), limites: g.caja)
+                : CajaTexto.movida(a.original, dx: dx, dy: dy, limites: g.caja)
+        }
+        arrastreMarca = a
+        (a.ancho ? NSCursor.resizeLeftRight : NSCursor.closedHand).set()
+        ponerVistaMovida(t, a, geometria: g)
+    }
+
+    /// Al soltar (MesaMac.soltarArrastre): si se ha movido o ensanchado, queda en su sitio nuevo en el diario (se pinta otra vez
+    /// en la página; vistaMovida sigue encima hasta que llega) y se le cuenta a la página (marcaMovida), que lo apunta para
+    /// guardarlo; si no, era un clic: la marca pulsada (su menú, o con doble clic, abrirla)
+    private func soltarMarca() {
+        guard let a = arrastreMarca else { return }
+        arrastreMarca = nil
+        // reabierta o fuera de la vista mientras se arrastraba (otra pestaña con el teclado): se queda donde estaba, otra vez
+        // pintada (el diario, y con él lo que no se pinta, sigue con la pestaña: I14)
+        guard let t = pestanas[a.doc], t.generacion == a.generacion, actual == t.n else {
+            if a.empezado, let t = pestanas[a.doc], t.diario.ocultas.contains(a.marca.id) {
+                t.diario.ocultar(a.marca.id, false)
+                repintarMarcas(t, [a.pagina])
+            }
+            quitarVistaMovida()
+            return
+        }
+        guard a.empezado else {
+            contarMarca(a.marca, t, en: a.inicio, doble: a.doble)
+            return
+        }
+        var m = t.marcas.first { $0.id == a.marca.id } ?? a.marca
+        m.lineas = [LineaMarca(pagina: a.pagina, caja: a.caja)]
+        if m.tipo == "texto" {
+            m.tamano = Double(CajaTexto.tamano(m.tamano))
+            if !ColorMarca.esHex(m.color) { m.color = ColorMarca.tinta }
+        }
+        let anterior = t.marcas.first { $0.id == m.id }
+        t.diario.ocultar(m.id, false)
+        movidaHasta = (doc: t.n, pagina: a.pagina)
+        cambiar(t, m.id, .dibujo(m), anterior: anterior, nueva: m)
+        let n = t.n
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self = self, let h = self.movidaHasta, h.doc == n, h.pagina == a.pagina else { return }
+            self.quitarVistaMovida()
+        }
+        NSCursor.openHand.set()
+        anotar("lectura marca \(a.ancho ? "ensanchada" : "movida") doc=\(t.n) tipo=\(m.tipo)")
+        avisar(["tipo": "marcaMovida", "doc": t.n, "marca": m.id, "caja": Marcas.caja(a.caja, pagina: a.pagina), "ancho": a.ancho])
+    }
+
+    /// La marca que se arrastra, encima de la página: su dibujo (el del motor) con su recuadro de ahora y el contorno de la
+    /// elegida
+    private func ponerVistaMovida(_ t: Pestana, _ a: ArrastreMarca, geometria g: GeometriaPagina) {
+        var m = a.marca
+        m.lineas = [LineaMarca(pagina: a.pagina, caja: a.caja)]
+        guard let pintada = Marcas.pintada(m, pagina: a.pagina), let tr = transformacionCapa(t, a.pagina, g) else { return }
+        if vistaMovida.superview !== capaControles {
+            capaControles.addSubview(vistaMovida, positioned: .below, relativeTo: nil)
+        }
+        if vistaMovida.frame != capaControles.bounds { vistaMovida.frame = capaControles.bounds }
+        vistaMovida.transformacion = tr
+        vistaMovida.marca = pintada
+        vistaMovida.isHidden = false
+    }
+
+    /// Fuera la marca de encima (si no se está arrastrando otra)
+    private func quitarVistaMovida() {
+        movidaHasta = nil
+        guard arrastreMarca?.empezado != true else { return }
+        vistaMovida.marca = nil
+        vistaMovida.isHidden = true
+    }
+
+    /// Del espacio del PDF de una página a la capa de los controles (puntos de la pantalla, de arriba abajo), con su zoom y
+    /// su giro
+    private func transformacionCapa(_ t: Pestana, _ p: Int, _ g: GeometriaPagina) -> CGAffineTransform? {
+        let marco = t.disposicion.marco(p)
+        func c(_ q: CGPoint) -> CGPoint {
+            let v = g.aVista(q)
+            return capaControles.convert(CGPoint(x: v.x + marco.minX, y: v.y + marco.minY), from: vista.lienzo)
+        }
+        let o = c(.zero), x = c(CGPoint(x: 1, y: 0)), y = c(CGPoint(x: 0, y: 1))
+        let tr = CGAffineTransform(a: x.x - o.x, b: x.y - o.y, c: y.x - o.x, d: y.y - o.y, tx: o.x, ty: o.y)
+        guard [tr.a, tr.b, tr.c, tr.d, tr.tx, tr.ty].allSatisfy({ $0.isFinite }), tr.a * tr.d - tr.b * tr.c != 0 else { return nil }
+        return tr
     }
 
     /// Fuera el menú y la marca elegida (su contorno)
@@ -3027,28 +3327,47 @@ final class MesaLectura: NSObject {
         for k in t.marcasPorPagina[p] ?? [] where k < t.marcas.count {
             let m = t.marcas[k]
             guard !m.oculta, m.tipo != "nota", m.tipo != "texto", let ultima = m.lineas.last, ultima.pagina == p,
+                  !t.diario.ocultas.contains(m.id),
                   !m.comentario.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             let b = ultima.caja.standardized
             let hex = ColorMarca.paraDibujar(clase: m.clase, color: m.color, comentario: m.comentario)?.hex
                 ?? ColorMarca.hexDe(tipo: m.tipo, color: ColorMarca.nombre(m.color, tipo: m.tipo))
             r.append(AdornoMarca(caja: g.aVista(CGRect(x: b.maxX + 1, y: b.maxY - 5, width: 8, height: 8)), clase: .senal(hex)))
         }
-        if let e = elegida, e.doc == t.n, let m = t.marcas.first(where: { $0.id == e.id }), !m.oculta {
-            let cajas = m.lineas.filter { $0.pagina == p }.map { $0.caja.standardized }
+        // 0.51: el contorno fino de la nota o el cuadro que tiene el ratón encima, si no es la elegida (que ya lleva el suyo)
+        if let s = sobreMarca, s.doc == t.n, !(elegida?.doc == t.n && elegida?.id == s.id),
+           let m = t.marcas.first(where: { $0.id == s.id }), !m.oculta, !t.diario.ocultas.contains(m.id),
+           let l = m.lineas.first, l.pagina == p {
+            r.append(AdornoMarca(caja: g.aVista(MesaLectura.cajaVista(m, l)).insetBy(dx: -2, dy: -2), clase: .sobre))
+        }
+        // la marca que se arrastra lleva el suyo encima, en vistaMovida (0.51)
+        if let e = elegida, e.doc == t.n, let m = t.marcas.first(where: { $0.id == e.id }), !m.oculta, !t.diario.ocultas.contains(m.id) {
+            let cajas = m.lineas.filter { $0.pagina == p }.map { MesaLectura.cajaVista(m, $0) }
             if let primera = cajas.first {
                 let u = cajas.dropFirst().reduce(primera) { $0.union($1) }
                 r.append(AdornoMarca(caja: g.aVista(u).insetBy(dx: -2, dy: -2), clase: .contorno))
+                // 0.51: el asa del ancho de un cuadro de texto elegido (en una página sin girar), a 6 × 14 puntos de la pantalla
+                if m.tipo == "texto", g.giro == 0 {
+                    let z = max(vista.zoom, 0.01)
+                    let v = g.aVista(u)
+                    r.append(AdornoMarca(caja: CGRect(x: v.maxX, y: v.midY - 7 / z, width: 6 / z, height: 14 / z), clase: .asa))
+                }
             }
         }
         return r
+    }
+
+    /// 0.51: lo que se ve de una marca en un renglón (espacio del PDF): el de una nota, su icono (IconoNota.cuadrado)
+    static func cajaVista(_ m: MarcaPDF, _ l: LineaMarca) -> CGRect {
+        m.tipo == "nota" ? IconoNota.cuadrado(l.caja) : l.caja.standardized
     }
 
     // Hacer, cambiar y borrar marcas (0.49; VISOR.md §7b, «Hecho en la 0.49»)
 
     /// mesaMarcar {doc, marca: {id, tipo, color, lineas, comentario, texto, tamano}} (MesaMac.marcar): pone o rehace una marca
     /// sin guardar en el diario de la pestaña y la pinta. Resaltado, mensaje, subrayado y tachado, nuevos o del PDF; de una
-    /// nota que ya traía el PDF o de una marca de otro programa (otra), solo su comentario. Contesta los renglones que ocupa
-    /// (los de un resaltado, sus franjas: los que pinta la Mesa). Cuadros de texto y notas nuevas: en la 0.51.
+    /// marca de otro programa (otra), solo su comentario. Contesta los renglones que ocupa (los de un resaltado, sus franjas:
+    /// los que pinta la Mesa). Desde la 0.51, también notas y cuadros de texto (marcarNotaOCuadro).
     func marcar(_ c: [String: Any]) -> [String: Any] {
         guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n],
               let m = c["marca"] as? [String: Any], let id = m["id"] as? String, !id.isEmpty else {
@@ -3057,13 +3376,16 @@ final class MesaLectura: NSObject {
         let tipo = m["tipo"] as? String ?? "resaltado"
         let comentario = m["comentario"] as? String ?? ""
         let anterior = t.marcas.first { $0.id == id }
-        if tipo == "otra" || (tipo == "nota" && anterior != nil) {
+        if tipo == "otra" {
             guard var x = anterior else { return ["ok": false, "codigo": "marca", "error": "Esa marca no está en el documento."] }
             x.comentario = comentario
             cambiar(t, id, .comentario(comentario), anterior: anterior, nueva: x)
             return ["ok": true, "lineas": x.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
         }
-        guard let clase = Marcas.claseDe(tipo: tipo) else { return noDisponible("Hacer notas y cuadros de texto") }
+        if tipo == "nota" || tipo == "texto" {
+            return marcarNotaOCuadro(t, id, tipo: tipo, m, comentario: comentario, anterior: anterior)
+        }
+        guard let clase = Marcas.claseDe(tipo: tipo) else { return ["ok": false, "codigo": "tipo", "error": "No sé hacer esa marca."] }
         let pedidas = (m["lineas"] as? [[String: Any]] ?? []).prefix(2000).compactMap { Marcas.zona($0) }
             .filter { $0.pagina <= t.paginas && $0.caja.width > 0.5 && $0.caja.height > 0.5 }
         guard !pedidas.isEmpty else { return ["ok": false, "codigo": "lineas", "error": "La marca no dice dónde va."] }
@@ -3073,6 +3395,64 @@ final class MesaLectura: NSObject {
                              texto: anterior?.texto ?? "", autor: anterior?.autor ?? "", tamano: nil)
         cambiar(t, id, .dibujo(nueva), anterior: anterior, nueva: nueva)
         return ["ok": true, "lineas": lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
+    }
+
+    /// 0.51: mesaMarcar de una nota o un cuadro de texto (MesaMac.marcar). De una nota que ya estaba, su comentario (si se ha
+    /// movido, sigue en su sitio nuevo); una nueva, de 20 × 20, con su esquina de arriba a la izquierda donde diga su primer
+    /// renglón (IconoNota.recuadroNuevo). Un cuadro, nuevo o cambiado (también uno de otro programa, que queda como los de la
+    /// Mesa: sin fondo ni borde), con su texto medido desde la esquina de arriba a la izquierda de su primer renglón, con su
+    /// ancho si es de 20 puntos o más (CajaTexto.caja). Contesta el recuadro que ocupa
+    private func marcarNotaOCuadro(_ t: Pestana, _ id: String, tipo: String, _ m: [String: Any], comentario: String,
+                                   anterior: MarcaPDF?) -> [String: Any] {
+        if tipo == "nota", var x = anterior {
+            x.comentario = comentario
+            if case .dibujo? = t.diario[id] {
+                cambiar(t, id, .dibujo(x), anterior: anterior, nueva: x, repintar: false)
+            } else {
+                cambiar(t, id, .comentario(comentario), anterior: anterior, nueva: x)
+            }
+            return ["ok": true, "lineas": x.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
+        }
+        guard let primera = (m["lineas"] as? [[String: Any]] ?? []).lazy.compactMap({ Marcas.zona($0) }).first,
+              primera.pagina <= t.paginas else {
+            return ["ok": false, "codigo": "lineas", "error": "La marca no dice dónde va."]
+        }
+        let limites = geometria(t, primera.pagina)?.caja
+        let z = primera.caja.standardized
+        let color = m["color"] as? String ?? ""
+        let nueva: MarcaPDF
+        if tipo == "nota" {
+            let r = IconoNota.recuadroNuevo(arriba: CGPoint(x: z.minX, y: z.maxY), limites: limites)
+            nueva = MarcaPDF(id: id, clase: "Text", tipo: "nota", lineas: [LineaMarca(pagina: primera.pagina, caja: r)],
+                             color: ColorMarca.esHex(color) ? color.uppercased() : ColorMarca.de(ColorMarca.colores, "amarillo")!,
+                             comentario: comentario, texto: "", autor: "", tamano: nil)
+        } else {
+            let texto = m["texto"] as? String ?? ""
+            let tam = CajaTexto.tamano((m["tamano"] as? NSNumber)?.doubleValue)
+            let r = CajaTexto.caja(texto, arriba: CGPoint(x: z.minX, y: z.maxY), ancho: z.width >= 20 ? z.width : nil, tam: tam,
+                                   limites: limites)
+            nueva = MarcaPDF(id: id, clase: "FreeText", tipo: "texto", lineas: [LineaMarca(pagina: primera.pagina, caja: r)],
+                             color: ColorMarca.esHex(color) ? color.uppercased() : ColorMarca.tinta, comentario: "",
+                             texto: texto, autor: anterior?.autor ?? "", tamano: Double(tam))
+        }
+        cambiar(t, id, .dibujo(nueva), anterior: anterior, nueva: nueva)
+        return ["ok": true, "lineas": nueva.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
+    }
+
+    /// mesaOcultarMarca {doc, marca, ocultar} (MesaMac.ocultarMarca), desde la 0.51: un cuadro de texto deja de pintarse
+    /// mientras se escribe encima (lo escrito lo enseña la página) o vuelve a pintarse
+    func ocultarMarca(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n], let id = c["marca"] as? String, !id.isEmpty else {
+            return ["ok": false, "codigo": "marca", "error": "Falta la marca o su documento."]
+        }
+        let ocultar = (c["ocultar"] as? Bool) ?? true
+        guard t.diario.ocultas.contains(id) != ocultar else { return ["ok": true] }
+        t.diario.ocultar(id, ocultar)
+        anotar("lectura marca \(ocultar ? "escondida mientras se escribe encima" : "otra vez a la vista") doc=\(n)")
+        let paginas = Set(t.marcas.first { $0.id == id }?.paginas ?? [])
+        if !paginas.isEmpty { repintarMarcas(t, paginas) }
+        if actual == n { vista.lienzo.adornosCambiados(nil) }
+        return ["ok": true]
     }
 
     /// mesaQuitarMarca {doc, marca} (MesaMac.quitarMarca): borra una marca. Una nueva sale del diario; una que ya traía el PDF
@@ -3090,7 +3470,8 @@ final class MesaLectura: NSObject {
 
     /// Un cambio de una marca (nil: fuera del diario): la lista de la pestaña con el diario puesto, la geometría de sus
     /// páginas nuevas, los adornos y, si cambia el dibujo, las páginas que ocupaba y las que ocupa, otra vez (`repintarMarcas`)
-    private func cambiar(_ t: Pestana, _ id: String, _ cambio: CambioMarca?, anterior: MarcaPDF?, nueva: MarcaPDF?) {
+    private func cambiar(_ t: Pestana, _ id: String, _ cambio: CambioMarca?, anterior: MarcaPDF?, nueva: MarcaPDF?,
+                         repintar: Bool = true) {
         if let x = cambio { t.diario.poner(id, x) } else { t.diario.quitar(id) }
         t.marcas = Marcas.aplicar(t.diario, a: t.marcasDelFichero)
         t.marcasPorPagina = Marcas.porPagina(t.marcas)
@@ -3099,6 +3480,7 @@ final class MesaLectura: NSObject {
         }
         var paginas = Set(anterior?.paginas ?? []).union(nueva?.paginas ?? [])
         if case .comentario? = cambio { paginas = [] }      // su dibujo no cambia: solo la señal
+        if !repintar { paginas = [] }                       // 0.51: el comentario de una nota movida (su icono no cambia)
         var cuentas: [String: Int] = [:]
         for m in t.diario.cambios.values {
             switch m {
@@ -3369,7 +3751,8 @@ final class MesaLectura: NSObject {
         // a que se mueva el ratón (con 1, 2, 3 o 4 el ratón sigue quieto), y solo si está dentro de la ventana
         herramientaModo = c["modo"] as? String ?? "resaltar"
         herramientaColor = c["color"] as? String ?? "amarillo"
-        if arrastre == nil, let w = vista.window, let cv = w.contentView, cv.frame.contains(w.mouseLocationOutsideOfEventStream) {
+        if arrastre == nil, arrastreMarca == nil, let w = vista.window, let cv = w.contentView,
+           cv.frame.contains(w.mouseLocationOutsideOfEventStream) {
             ratonEnVentana = w.mouseLocationOutsideOfEventStream
             _ = sobreDocumento(nil)
         }

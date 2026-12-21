@@ -4253,7 +4253,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaQuitarMarca":
             contestar(id, pdfium ? lectura.quitarMarca(cuerpo) : mesa.quitarMarca(cuerpo))
         case "mesaOcultarMarca":
-            contestar(id, pdfium ? lectura.noDisponible("Ocultar una marca") : mesa.ocultarMarca(cuerpo))
+            contestar(id, pdfium ? lectura.ocultarMarca(cuerpo) : mesa.ocultarMarca(cuerpo))     // 0.51: también el visor propio
         case "mesaMenu":
             contestar(id, pdfium ? lectura.ponerMenu(cuerpo) : mesa.ponerMenu(cuerpo))              // 0.48: también en el de prueba
         case "mesaHerramienta":

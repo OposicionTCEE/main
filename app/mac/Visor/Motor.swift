@@ -1623,6 +1623,9 @@ enum AnotacionesPDFium {
     /// como las dibuja PDFium. `primeras`, cómo era cada anotación la primera vez (Primera: su /F, para volver a él si deja de
     /// estar borrada y saber si venía escondida en el fichero, que entonces no se pinta, y su id). Las de texto, la primera
     /// vez, también con el color de la Mesa en la memoria (para quien lea las marcas de la página).
+    /// Desde la 0.51, también las notas: todas con el icono de la Mesa (IconoNota), como las dibuja el visor de Apple; y los
+    /// cuadros de texto cambiados (los del diario) o sobre los que se escribe: los del fichero sin tocar, con su dibujo, el de
+    /// PDFium. Las ocultas del diario (DiarioMarcas.ocultas) no se pintan.
     static func homogeneizar(_ p: FPDF_PAGE, pagina: Int, diario: DiarioMarcas, primeras: inout [Int: Primera]) -> Homogeneizado {
         let n = Int(FPDFPage_GetAnnotCount(p))
         var h = Homogeneizado()
@@ -1646,16 +1649,23 @@ enum AnotacionesPDFium {
             let original = antes?.banderas ?? ahora
             let enFichero = (original & 2) != 0         // FPDF_ANNOT_FLAG_HIDDEN, como venía
             let cambio = diario[id]
+            let oculta = diario.ocultas.contains(id)    // 0.51
             var esconder = enFichero
             if case .borrada? = cambio { esconder = true }
+            var deLaMesa = false
             if let forma = FormaMarca.de(clase: c) {
-                esconder = true                          // las de texto las pinta la Mesa (I13)
-                var delFichero = !enFichero
+                // las de texto y las notas, siempre; un cuadro de texto, si ha cambiado o se escribe encima (0.51)
+                deLaMesa = forma != .texto || oculta
+                if case .dibujo? = cambio { deLaMesa = true }
+            }
+            if let forma = FormaMarca.de(clase: c), deLaMesa {
+                esconder = true                          // las pinta la Mesa (I13)
+                var delFichero = !enFichero && !oculta
                 if case .dibujo? = cambio { delFichero = false }
                 if case .borrada? = cambio { delFichero = false }
                 if delFichero, let dibujo = ColorMarca.paraDibujar(clase: c, color: color(a), comentario: texto(a, "Contents")) {
-                    var cajas = renglones(a)
-                    if cajas.isEmpty { cajas = [rect] }  // sin /QuadPoints, su /Rect (como `leer`)
+                    var cajas = forma.deRenglones ? renglones(a) : []
+                    if cajas.isEmpty { cajas = [rect] }  // sin /QuadPoints, su /Rect (como `leer`); una nota, su /Rect
                     let rs = forma == .resaltado ? Marcas.franjas(cajas) : cajas
                     if !rs.isEmpty {
                         h.pintadas.append(MarcaPintada(forma: forma, franjas: rs, hex: dibujo.hex, opacidad: dibujo.opacidad))
@@ -1671,8 +1681,9 @@ enum AnotacionesPDFium {
             if quiero != ahora { _ = FPDFAnnot_SetFlags(a, quiero) }
             if esconder && !enFichero { h.escondidas.insert(i) }
         }
-        // las nuevas o cambiadas del diario con renglones en esta página, encima y en el orden en que se hicieron
-        for m in diario.dibujos {
+        // las nuevas o cambiadas del diario con renglones en esta página, encima y en el orden en que se hicieron (desde la
+        // 0.51, sin las ocultas)
+        for m in diario.aPintar {
             if let x = Marcas.pintada(m, pagina: pagina) { h.pintadas.append(x) }
         }
         return h
