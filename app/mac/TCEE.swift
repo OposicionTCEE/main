@@ -3998,6 +3998,15 @@ final class MesaMac: NSObject {
             listo(["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."])
             return
         }
+        MesaMac.ejecutarGuardado(pdf: url, poner: c["poner"] as? [Any] ?? [], quitar: c["quitar"] as? [Any] ?? [], raiz: raiz,
+                                 git: git, listo: listo)
+    }
+
+    /// scripts/mesa_guardar.py sobre un PDF, con el Python de ~/.tcee/mesa (PyMuPDF): {poner, quitar} al final del fichero.
+    /// Contesta (en el hilo principal) lo que conteste el script. Desde la 0.50 también lo usa el visor propio
+    /// (MesaLectura.guardar), con la copia «(copia Mesa)»
+    static func ejecutarGuardado(pdf url: URL, poner: [Any], quitar: [Any], raiz: URL, git: GitMac,
+                                 listo: @escaping ([String: Any]) -> Void) {
         let python = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/mesa/bin/python")
         guard FileManager.default.isExecutableFile(atPath: python.path) else {
             listo(["ok": false, "codigo": "sin-instalar",
@@ -4005,7 +4014,7 @@ final class MesaMac: NSObject {
             return
         }
         let script = raiz.appendingPathComponent("main/scripts/mesa_guardar.py")
-        let encargo: [String: Any] = ["pdf": url.path, "poner": c["poner"] as? [Any] ?? [], "quitar": c["quitar"] as? [Any] ?? []]
+        let encargo: [String: Any] = ["pdf": url.path, "poner": poner, "quitar": quitar]
         let fichero = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tcee-mesa-\(UUID().uuidString).json")
         guard JSONSerialization.isValidJSONObject(encargo), let datos = try? JSONSerialization.data(withJSONObject: encargo),
               (try? datos.write(to: fichero)) != nil else {
@@ -4254,7 +4263,11 @@ final class Puente: NSObject, WKScriptMessageHandler {
             contestar(id, mesa.alPortapapeles(cuerpo))
         case "mesaGuardar":
             if pdfium {
-                contestar(id, lectura.noDisponible("Guardar las marcas"))
+                // 0.50: el visor propio guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca
+                let g = git
+                lectura.guardar(cuerpo, ejecutar: { pdf, poner, quitar, hecho in
+                    MesaMac.ejecutarGuardado(pdf: pdf, poner: poner, quitar: quitar, raiz: g.raiz, git: g, listo: hecho)
+                }, listo: { r in self.contestar(id, r) })
             } else {
                 mesa.guardar(cuerpo, raiz: git.raiz, git: git) { r in self.contestar(id, r) }
             }

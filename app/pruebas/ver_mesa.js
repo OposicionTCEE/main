@@ -3,7 +3,8 @@
 // (0.9–0.10): el menú al seleccionar (con el resaltador y su submenú), la paleta (Seleccionar, Comentario, Resaltador, Texto,
 // Recortar y Agente), comentarios y notas, mensajes a la bandeja de los agentes (y dárselos al agente de un tema), escribir en la
 // página, copiar con la cita, recortar, las anotaciones que ya tenía el PDF, el menú de las tres rayas, la lista de marcas y la
-// de mensajes y ⌘S (de prueba no guarda; con TCEE_PRUEBA_GUARDA, sí).
+// de mensajes y ⌘S (de prueba no guarda; con TCEE_PRUEBA_GUARDA, sí). Desde la 0.50, con el visor propio: el menú de una marca
+// encima del renglón pulsado y ⌘S, que guarda en una copia «(copia Mesa)», también con cambios mientras se guarda.
 // Uso: node main/app/pruebas/ver_mesa.js <carpeta TCEE> <carpeta de salida> [tema con PDF compilado]
 'use strict';
 const path = require('path');
@@ -60,7 +61,12 @@ const imitarEnvoltura = () => {
       }
       case 'mesaRecortar': contestar({ ok: true, ancho: 600, alto: 450 }); return;
       case 'mesaPortapapeles': contestar({ ok: true, n: (m.texto || '').length }); return;
-      case 'mesaGuardar': contestar({ ok: true, incremental: true, puestas: (m.poner || []).length, quitadas: (m.quitar || []).length }); return;
+      case 'mesaGuardar': {   // 0.50: __guardarComo, lo que añade la envoltura (la copia); __esperaGuardar, lo que tarda
+        const r = Object.assign({ ok: true, incremental: true, puestas: (m.poner || []).length, quitadas: (m.quitar || []).length },
+          window.__guardarComo || {});
+        setTimeout(() => contestar(r), window.__esperaGuardar || 0);
+        return;
+      }
       default: contestar({ ok: false, codigo: 'op', error: `La app no sabe hacer «${m.op}».` });
     }
   } } } };
@@ -709,6 +715,71 @@ const errores = [], fallos = [];
     r = await ultimo(p, 'mesaReiniciar');
     comprobar(r && r.lienzo === 'capas' && (await p.evaluate(() => localStorage.getItem('tcee.mesaLienzo'))) === '"capas"',
       `y de vuelta, por capas: ${JSON.stringify(r)}`);
+
+    // 0.50, con el visor propio: el menú de una marca pulsada, encima del renglón pulsado y centrado donde se pulsó (el
+    // usuario, 21/12/2026); sin el punto (el visor de Apple), encima de toda la marca
+    await p.waitForSelector('.mesa-pestana.activa');
+    const ev = (e) => p.evaluate((x) => window.PantallaMesa.evento(x), e);
+    const pulsada = (marca, punto) => ev(Object.assign({ tipo: 'marcaPulsada', doc: 1, marca, escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 } },
+      punto ? { punto } : {}));
+    await pulsada('acrobat-1', { pagina: 2, x: 150, y: 506 });
+    await espera(p);
+    let me = await ultimo(p, 'mesaMenu');
+    comprobar(me && me.mostrar && JSON.stringify(me.ancla) === JSON.stringify({ pagina: 2, x: 149.5, y: 500, ancho: 1, alto: 13 }),
+      `0.50: el menú de una marca, encima del renglón pulsado y centrado donde se pulsó: ${JSON.stringify(me && me.ancla)}`);
+    await ev({ tipo: 'seleccion', doc: 1, texto: 'El canal del tipo de interés afecta a la inversión', zona: false,
+      lineas: [{ pagina: 3, x: 72, y: 600, ancho: 300, alto: 14 }, { pagina: 3, x: 72, y: 585, ancho: 200, alto: 14 }],
+      ancla: { pagina: 3, x: 72, y: 585, ancho: 300, alto: 29 }, pantalla: { x: 300, y: 160, ancho: 300, alto: 30 } });
+    await espera(p);
+    await ev({ tipo: 'menu', accion: 'resaltador' });
+    await espera(p);
+    const nueva = (await ultimo(p, 'mesaMarcar')).marca.id;
+    await pulsada(nueva, { pagina: 3, x: 100, y: 590 });
+    await espera(p);
+    const abajo = (await ultimo(p, 'mesaMenu')).ancla;
+    await pulsada(nueva, { pagina: 3, x: 500, y: 640 });
+    await espera(p);
+    const arriba = (await ultimo(p, 'mesaMenu')).ancla;
+    await pulsada(nueva, null);
+    await espera(p);
+    const entera = (await ultimo(p, 'mesaMenu')).ancla;
+    comprobar(abajo.y === 585 && abajo.x === 99.5 && arriba.y === 600 && arriba.x === 371.5
+      && JSON.stringify(entera) === JSON.stringify({ pagina: 3, x: 72, y: 585, ancho: 300, alto: 29 }),
+      `0.50: en una marca de dos renglones, el pulsado (fuera de ellos, el más cercano, sin salirse de él); sin el punto, toda la marca: ${JSON.stringify({ abajo, arriba, entera })}`);
+
+    // ⌘S guarda sin el interruptor de prueba, en una copia junto al original (la envoltura contesta con ella), y la pestaña pasa
+    // a ser la copia; lo cambiado mientras se guarda (el color de la nueva y una del PDF borrada) sigue sin guardar
+    const ruta = '/Users/prueba/Bibliografía/The Channels of Monetary Transmission -- MISHKIN (1996) (copia Mesa).pdf';
+    await p.evaluate((x) => { window.__guardarComo = { copia: true, ruta: x, titulo: x.split('/').pop().replace(/\.pdf$/, '') }; window.__esperaGuardar = 400; }, ruta);
+    await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+    await p.keyboard.press('Meta+s');
+    await espera(p, 60);
+    const g1 = await ultimo(p, 'mesaGuardar');
+    comprobar(g1 && g1.poner.some((x) => x.id === nueva) && !(await p.evaluate(() => window.TCEE_PRUEBA_GUARDA)),
+      `0.50: con el visor propio, ⌘S guarda (sin el interruptor de prueba): ${JSON.stringify(g1 && g1.poner.map((x) => x.id))}`);
+    await pulsada(nueva, { pagina: 3, x: 100, y: 590 });
+    await ev({ tipo: 'menu', accion: 'resaltador', color: 'verde' });
+    await pulsada('acrobat-3', { pagina: 6, x: 100, y: 385 });
+    await ev({ tipo: 'menu', accion: 'borrar' });
+    await espera(p, 600);
+    comprobar(/\(copia Mesa\)/.test(await p.textContent('.mesa-pestana.activa .mesa-p-titulo'))
+      && (await p.evaluate(() => JSON.parse(localStorage.getItem('tcee.mesaDocs') || '[]').some((d) => / \(copia Mesa\)\.pdf$/.test(d.ruta || ''))))
+      && /Guardado en «.*\(copia Mesa\)\.pdf», junto al original, que no se ha tocado\. Lo cambiado mientras se guardaba sigue sin guardar/.test(await p.textContent('.mesa-estado')),
+      `0.50: tras guardar, la pestaña es la copia (y así se recuerda) y lo dice: ${await p.textContent('.mesa-pestana.activa .mesa-p-titulo')} · ${await p.textContent('.mesa-estado')}`);
+    comprobar(!!(await p.$('.mesa-pestana.activa .mesa-p-cambios')), '0.50: lo cambiado mientras se guardaba sigue sin guardar (el punto de la pestaña)');
+    // las marcas que vuelve a leer el visor propio del fichero guardado: la borrada no vuelve
+    await ev({ tipo: 'marcas', doc: 1, marcas: [{ id: 'acrobat-3', tipo: 'subrayado', clase: 'Underline', color: '#2B8A3E',
+      lineas: [{ pagina: 6, x: 72, y: 380, ancho: 120, alto: 13 }], texto: 'el canal del crédito', comentario: '', autor: '' }] });
+    await espera(p);
+    await p.evaluate(() => { window.__esperaGuardar = 0; window.__guardarComo = { copia: false, ruta: 'x', titulo: 'x' }; });
+    await p.keyboard.press('Meta+s');
+    await espera(p, 200);
+    const g2 = await ultimo(p, 'mesaGuardar');
+    comprobar(g2 && g2 !== g1 && g2.poner.length === 1 && g2.poner[0].id === nueva && g2.poner[0].color === '#6FCF97'
+      && g2.quitar.join(',') === 'acrobat-3' && !(await p.$('.mesa-pestana.activa .mesa-p-cambios'))
+      && /Guardado en el PDF\./.test(await p.textContent('.mesa-estado')),
+      `0.50: el siguiente ⌘S manda solo lo cambiado mientras tanto (y la borrada no volvió): ${JSON.stringify(g2 && { poner: g2.poner.map((x) => `${x.id}:${x.color}`), quitar: g2.quitar })}`);
+    await p.evaluate(() => { window.__guardarComo = null; });
     await ctx.close();
   }
 

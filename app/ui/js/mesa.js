@@ -375,9 +375,11 @@ window.PantallaMesa = (() => {
   const MODO = { resaltado: 'resaltar', subrayado: 'subrayar', tachado: 'tachar' };
   const DE_LINEAS = ['resaltado', 'subrayado', 'tachado', 'mensaje'];
   const TAMANOS = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36];
-  /** De prueba: ⌘S aún no escribe en el PDF. Con el visto bueno del usuario, true (basta con ⌘R: la envoltura ya sabe guardar) */
+  /** De prueba: con el visor de Apple, ⌘S aún no escribe en el PDF (lo haría en el original). Con el visto bueno del usuario,
+   *  true (basta con ⌘R: la envoltura ya sabe guardar). Desde la 0.50, con el visor propio sí guarda, de prueba, en una copia
+   *  «(copia Mesa)» junto al original, que no se toca (MesaLectura.guardar) */
   const GUARDA_EN_PDF = false;
-  const guarda = () => GUARDA_EN_PDF || window.TCEE_PRUEBA_GUARDA === true;
+  const guarda = () => GUARDA_EN_PDF || motorActivo === 'pdfium' || window.TCEE_PRUEBA_GUARDA === true;
   /** Un mensaje para un agente es un resaltado magenta cuyo comentario lo dice (con los temas a los que va, entre corchetes): así se
    *  lee también en Acrobat y en Vista Previa. ENCARGO: como lo escribía la 0.9 */
   const MENSAJE = /^Mensaje para (?:un|el) agente(?:\s*\[([^\]]*)\])?:\s*([\s\S]*)$/i;
@@ -495,6 +497,19 @@ window.PantallaMesa = (() => {
     const x0 = Math.min(...ls.map((l) => l.x)), y0 = Math.min(...ls.map((l) => l.y));
     const x1 = Math.max(...ls.map((l) => l.x + l.ancho)), y1 = Math.max(...ls.map((l) => l.y + l.alto));
     return { pagina: ls[0].pagina, x: x0, y: y0, ancho: x1 - x0, alto: y1 - y0 };
+  }
+
+  /** 0.50: dónde va el menú de una marca pulsada: encima del renglón pulsado y centrado donde se pulsó (el usuario,
+   *  21/12/2026), para que quede junto al puntero sin tapar lo que se acaba de tocar. Sin el punto (lo manda el visor
+   *  propio; el de Apple, no), encima de toda la marca, como antes */
+  function anclaPulsada(m, e) {
+    const p = e && e.punto;
+    const ls = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? (m.lineas || []).filter((l) => l.pagina === p.pagina) : [];
+    if (!ls.length) return anclaDe(m.lineas);
+    const lejos = (l) => (p.y < l.y ? l.y - p.y : p.y > l.y + l.alto ? p.y - l.y - l.alto : 0);
+    const l = ls.reduce((a, b) => (lejos(b) < lejos(a) ? b : a));
+    const x = Math.min(Math.max(p.x, l.x), l.x + l.ancho);
+    return { pagina: p.pagina, x: x - 0.5, y: l.y, ancho: 1, alto: l.alto };
   }
 
   // el menú de lo seleccionado y el de una marca: botones como los de la paleta (los dibuja la envoltura)
@@ -646,7 +661,7 @@ window.PantallaMesa = (() => {
       decir(m.tipo === 'texto'
         ? 'Cuadro de texto: arrástralo para moverlo, tira de su borde derecho para ensancharlo y haz doble clic (o ↩) para escribir.'
         : m.comentario ? `Nota: ${corta(m.comentario, 160)}` : 'Nota vacía: doble clic (o ↩) para escribirla; arrástrala para moverla.');
-      abrirMenu(botonesDeMarca(m), anclaDe(m.lineas));
+      abrirMenu(botonesDeMarca(m), anclaPulsada(m, e));
       if (vistaActual() === 'marcas') pintar();
       return;
     }
@@ -654,7 +669,7 @@ window.PantallaMesa = (() => {
     if (herramienta === 'comentario' && m.tipo !== 'mensaje') { cerrarMenu(); abrirDialogo('comentario', d, m); return; }
     if (m.tipo === 'mensaje' && herramienta === 'agente') { cerrarMenu(); abrirDialogo('mensaje', d, m); return; }
     if (m.comentario) decir(`${m.tipo === 'mensaje' ? 'Mensaje para un agente' : 'Comentario'}: ${corta(m.comentario, 160)}`);
-    abrirMenu(botonesDeMarca(m), anclaDe(m.lineas));
+    abrirMenu(botonesDeMarca(m), anclaPulsada(m, e));
     if (vistaActual() === 'marcas') pintar();
   }
 
@@ -730,23 +745,56 @@ window.PantallaMesa = (() => {
   }
 
   /** Guarda en el mismo PDF lo cambiado (⌘S): lo añade al final del fichero, como Acrobat (TCEE.swift → scripts/mesa_guardar.py) */
+  /** Una marca como la pide guardar la envoltura (mesa_guardar.py) */
+  const paraGuardar = (m) => ({ id: m.id, tipo: m.tipo, color: hexDe(m), lineas: m.lineas, comentario: contenido(m),
+    texto: m.tipo === 'texto' ? m.texto : '', tamano: m.tamano || 0 });
+
   async function guardar(d = doc()) {
     if (!d) return false;
     if (!guarda()) {
-      decir('De prueba: las marcas aún no se guardan en el PDF. Con tu visto bueno, ⌘S las guardará en el mismo fichero, como Acrobat.');
+      decir('De prueba: con el visor de Apple, las marcas aún no se guardan en el PDF. Con el visor propio (Ajustes › Mesa), ⌘S las guarda en una copia junto al original.');
       return false;
     }
+    if (d.guardando) { decir('Ya se están guardando sus marcas: espera un momento.'); return false; }
     if (!d.cambios) { decir('No hay cambios que guardar.'); return true; }
-    const poner = d.marcas.filter((m) => d.sucias.has(m.id)).map((m) => ({ id: m.id, tipo: m.tipo, color: hexDe(m), lineas: m.lineas,
-      comentario: contenido(m), texto: m.tipo === 'texto' ? m.texto : '', tamano: m.tamano || 0 }));
-    decir('Guardando en el PDF…');
-    const r = await pedir('mesaGuardar', { doc: d.id, poner, quitar: [...d.borradas] }, 320000);
+    const poner = d.marcas.filter((m) => d.sucias.has(m.id)).map(paraGuardar);
+    const quitar = [...d.borradas];
+    // 0.50: lo que se manda, para saber después qué se cambió mientras se guardaba (eso sigue sin guardar, también en el
+    // diario del visor propio: DiarioMarcas.trasGuardar)
+    const enviadas = new Map(poner.map((x) => [x.id, JSON.stringify(x)]));
+    decir('Guardando las marcas…');
+    d.guardando = true;
+    let r;
+    try {
+      r = await pedir('mesaGuardar', { doc: d.id, poner, quitar }, 320000);
+    } finally {
+      d.guardando = false;
+    }
     if (!r) return false;
-    for (const m of d.marcas) if (d.sucias.has(m.id)) m.enPDF = true;
-    d.sucias.clear();
-    d.borradas.clear();
-    d.cambios = false;
-    decir(r.incremental === false ? 'Guardado en el PDF (entero: estaba dañado y se ha reparado).' : 'Guardado en el PDF.');
+    for (const m of d.marcas) {
+      const f = enviadas.get(m.id);
+      if (f === undefined) continue;
+      m.enPDF = true;
+      if (JSON.stringify(paraGuardar(m)) === f) d.sucias.delete(m.id);
+    }
+    for (const id of enviadas.keys()) if (!d.marcas.some((m) => m.id === id)) d.borradas.add(id);   // guardada y borrada mientras tanto
+    for (const id of quitar) d.borradas.delete(id);
+    d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
+    if (r.copia && r.ruta) {
+      // 0.50, de prueba: se ha guardado en una copia junto al original (que no se toca) y la pestaña es ahora la copia, como
+      // tras «Guardar como»; el título lo dice y los mensajes de la bandeja apuntan a ella
+      const tema = d.datos && temaDe(d.datos);
+      const sufijo = / \(copia Mesa(?: \d+)?\)$/.exec(r.titulo || '');
+      d.ruta = r.ruta;
+      d.datos = null;
+      d.nombre = r.titulo || d.nombre;
+      d.titulo = tema ? `${d.titulo}${sufijo ? sufijo[0] : ' (copia Mesa)'}` : (r.titulo || d.titulo);
+      if (window.Bandeja) for (const m of d.marcas) if (m.tipo === 'mensaje' && window.Bandeja.lista().some((x) => x.id === m.id)) aLaBandeja(d, m);
+      recordarAbiertos();
+    }
+    const donde = r.copia ? `en «${r.titulo}.pdf», junto al original, que no se ha tocado` : 'en el PDF';
+    decir(r.incremental === false ? `Guardado ${donde} (entero: estaba dañado y se ha reparado).`
+      : `Guardado ${donde}.${d.cambios ? ' Lo cambiado mientras se guardaba sigue sin guardar.' : ''}`);
     pintar();
     return true;
   }
@@ -1508,11 +1556,12 @@ window.PantallaMesa = (() => {
       decir(m.tipo === 'nota' ? 'Nota movida.' : e.ancho ? 'Cuadro de texto ensanchado.' : 'Cuadro de texto movido.');
     } else if (e.tipo === 'marcas') {
       // 0.48: las marcas que ya traía el PDF, leídas por el visor propio después de abrirlo (VISOR.md §6); las de la página
-      // (las nuevas, aún no guardadas) se quedan, y si ya tenía alguna del PDF con ese id, la de la página manda
+      // (las nuevas, aún no guardadas) se quedan, y si ya tenía alguna del PDF con ese id, la de la página manda. Desde la
+      // 0.50 también llegan al guardar (leídas otra vez del fichero guardado): las borradas en la página no vuelven
       const d = docs.find((x) => !x.vacia && x.id === e.doc);
       if (!d || !Array.isArray(e.marcas)) return;
       const ya = new Set(d.marcas.map((m) => m.id));
-      for (const x of e.marcas) if (x && x.id && !ya.has(x.id)) d.marcas.push(deLaEnvoltura(x));
+      for (const x of e.marcas) if (x && x.id && !ya.has(x.id) && !d.borradas.has(x.id)) d.marcas.push(deLaEnvoltura(x));
       if (d.id === activo) pintar();
     } else if (e.tipo === 'recortado') {
       trasUsar('recortar');
@@ -1609,7 +1658,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca, sin guardar aún: se pierden al cerrar la pestaña. Para guardar, hacer notas y cuadros de texto o recortar, de momento, el de Apple.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Para hacer notas y cuadros de texto o recortar, de momento, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
       fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
         segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),

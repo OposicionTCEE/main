@@ -263,9 +263,60 @@ private func probarDiario(_ r: inout ResultadoPruebas) {
                 "0.49: PintorMarcas pinta la raya de un subrayado y de un tachado opaca, en sus dos filas y nada más: \(vistos)")
 }
 
+/// 0.50: guardar, de prueba, en una copia (MesaLectura.destinoGuardado y esCopiaMesa) y lo que queda sin guardar después
+/// (DiarioMarcas.trasGuardar)
+private func probarGuardado(_ r: inout ResultadoPruebas) {
+    let carpeta = URL(fileURLWithPath: "/Users/prueba/CECO/Parte B", isDirectory: true)
+    let original = carpeta.appendingPathComponent("9 - Tema (CECO).pdf")
+    func nombre(_ u: URL) -> String { u.lastPathComponent }
+    var hay = Set<String>()
+    let existe: (URL) -> Bool = { hay.contains($0.lastPathComponent) }
+    let a = MesaLectura.destinoGuardado(original, existe: existe)
+    hay.insert("9 - Tema (CECO) (copia Mesa).pdf")
+    let b = MesaLectura.destinoGuardado(original, existe: existe)
+    hay.insert("9 - Tema (CECO) (copia Mesa 2).pdf")
+    let c = MesaLectura.destinoGuardado(original, existe: existe)
+    let enCopia = MesaLectura.destinoGuardado(carpeta.appendingPathComponent("9 - Tema (CECO) (copia Mesa 2).pdf"), existe: existe)
+    let mayusculas = MesaLectura.destinoGuardado(carpeta.appendingPathComponent("Libro.v2.PDF"), existe: { _ in false })
+    r.comprobar(nombre(a.destino) == "9 - Tema (CECO) (copia Mesa).pdf" && a.copiar && a.destino.deletingLastPathComponent().path == carpeta.path
+                && nombre(b.destino) == "9 - Tema (CECO) (copia Mesa 2).pdf" && b.copiar
+                && nombre(c.destino) == "9 - Tema (CECO) (copia Mesa 3).pdf" && c.copiar
+                && enCopia.destino.lastPathComponent == "9 - Tema (CECO) (copia Mesa 2).pdf" && !enCopia.copiar
+                && nombre(mayusculas.destino) == "Libro.v2 (copia Mesa).PDF",
+                "0.50: la copia, junto al original y sin pisar ninguna; en una copia, ella misma: \(nombre(a.destino)), "
+                + "\(nombre(b.destino)), \(nombre(c.destino)), \(nombre(enCopia.destino)), \(nombre(mayusculas.destino))")
+    r.comprobar(MesaLectura.esCopiaMesa("Tema (copia Mesa)") && MesaLectura.esCopiaMesa("Tema (copia Mesa 12)")
+                && !MesaLectura.esCopiaMesa("Tema (copia Mesa) final") && !MesaLectura.esCopiaMesa("Tema (copia)")
+                && !MesaLectura.esCopiaMesa("Tema (copia Mesa x)") && !MesaLectura.esCopiaMesa("(copia Mesa)"),
+                "0.50: qué nombres son de una copia de la Mesa")
+
+    func ma(_ id: String, _ color: String) -> MarcaPDF {
+        MarcaPDF(id: id, clase: "Highlight", tipo: "resaltado", lineas: [LineaMarca(pagina: 1, caja: CGRect(x: 10, y: 10, width: 40, height: 12))],
+                 color: color, comentario: "", texto: "", autor: "", tamano: nil)
+    }
+    var antes = DiarioMarcas()
+    antes.poner("igual", .dibujo(ma("igual", "#F2C94C")))
+    antes.poner("cambiada", .dibujo(ma("cambiada", "#F2C94C")))
+    antes.poner("nueva-borrada", .dibujo(ma("nueva-borrada", "#F2C94C")))
+    antes.poner("del-pdf", .borrada)
+    antes.poner("nota", .comentario("hola"))
+    var ahora = antes
+    ahora.poner("cambiada", .dibujo(ma("cambiada", "#6FCF97")))        // mientras se guardaba
+    ahora.quitar("nueva-borrada")                                      // era nueva y se borró mientras se guardaba
+    ahora.poner("otra", .dibujo(ma("otra", "#56CCF2")))                // nueva mientras se guardaba
+    let queda = ahora.trasGuardar(antes)
+    r.comprobar(queda.orden == ["cambiada", "otra", "nueva-borrada"] && queda["cambiada"] == .dibujo(ma("cambiada", "#6FCF97"))
+                && queda["otra"] == .dibujo(ma("otra", "#56CCF2")) && queda["nueva-borrada"] == .borrada
+                && queda["igual"] == nil && queda["del-pdf"] == nil && queda["nota"] == nil
+                && antes.trasGuardar(antes).vacio && DiarioMarcas().trasGuardar(antes).cambios.count == 3,
+                "0.50: tras guardar, sin guardar solo lo cambiado mientras tanto (una nueva que se guardó y se borró después, "
+                + "borrada): \(queda.orden)")
+}
+
 func probarMarcas(_ r: inout ResultadoPruebas) {
     probarFranjas(&r)
     probarDiario(&r)
+    probarGuardado(&r)
     // La regla de los colores (mesa.js: nombreColor y hexDe)
     var malos: [String] = []
     for (hex, tipo, nombre, dibujo) in casosColorMarca {

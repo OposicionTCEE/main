@@ -187,7 +187,7 @@ final class MesaLectura: NSObject {
     /// Un documento abierto en una pestaña
     private final class Pestana {
         let n: Int
-        let url: URL
+        var url: URL                        // 0.50: al guardar en una copia, pasa a ser ella (pasarA)
         var documento: DocumentoPDFium?     // solo se usa en la cola del motor (I9); nil: vaciada (R3) o reabriéndose
         var paginas: Int
         var disposicion: DisposicionPaginas
@@ -230,6 +230,7 @@ final class MesaLectura: NSObject {
         var versionMarcas: [Int: Int] = [:]
         var paginasConCambios = Set<Int>()
         var anticuadas = Set<ClaveImagen>()
+        var guardando = false               // 0.50: mientras mesa_guardar.py escribe sus marcas
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -2949,6 +2950,17 @@ final class MesaLectura: NSObject {
             datos["caja"] = Marcas.caja(a.caja, pagina: a.pagina)
             if let r = enCapa(t, a) { datos["pantallaMarca"] = MesaLectura.recuadro(r) }
         }
+        // 0.50: el punto pulsado, en el espacio del PDF: la página pone el menú encima del renglón pulsado, centrado en él
+        // (el usuario, 21/12/2026), y no encima de toda la marca
+        if let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), let g = t.geometriasMarcas[p] {
+            let marco = t.disposicion.marco(p)
+            let q = g.aPDF(CGPoint(x: c.x - marco.minX, y: c.y - marco.minY))
+            if q.x.isFinite && q.y.isFinite {
+                let pulsado: [String: Any] = ["pagina": p, "x": (Double(q.x) * 100).rounded() / 100,
+                                              "y": (Double(q.y) * 100).rounded() / 100]
+                datos["punto"] = pulsado
+            }
+        }
         anotar("lectura marca pulsada doc=\(t.n) tipo=\(m.tipo)" + (doble ? " (doble clic)" : ""))
         avisar(datos)
     }
@@ -3131,6 +3143,127 @@ final class MesaLectura: NSObject {
                     self.colocarMenu()
                 }
             }
+        }
+    }
+
+    // MARK: - Guardar las marcas (0.50, de prueba: en una copia)
+
+    /// 0.50: adónde van las marcas de un fichero al guardar, de prueba: a una copia junto a él, «Nombre (copia Mesa).pdf», o
+    /// «(copia Mesa 2)», 3… si ese nombre ya está, sin pisar nunca nada; si el fichero ya es una de esas copias, a él mismo.
+    /// El original no se toca (el usuario, 20/12/2026: «únicamente una solución temporal de prueba, luego se guardará sobre
+    /// el original»)
+    static func destinoGuardado(_ url: URL, existe: (URL) -> Bool) -> (destino: URL, copiar: Bool) {
+        let nombre = url.deletingPathExtension().lastPathComponent
+        if esCopiaMesa(nombre) { return (url, false) }
+        let ext = url.pathExtension.isEmpty ? "pdf" : url.pathExtension
+        let carpeta = url.deletingLastPathComponent()
+        for k in 1...999 {
+            let u = carpeta.appendingPathComponent(nombre + (k == 1 ? " (copia Mesa)" : " (copia Mesa \(k))")).appendingPathExtension(ext)
+            if !existe(u) { return (u, true) }
+        }
+        let otro = " (copia Mesa \(UUID().uuidString.prefix(8)))"
+        return (carpeta.appendingPathComponent(nombre + otro).appendingPathExtension(ext), true)
+    }
+
+    /// Si un nombre (sin la extensión) es el de una copia de la Mesa: acaba en «(copia Mesa)» o «(copia Mesa N)»
+    static func esCopiaMesa(_ nombre: String) -> Bool {
+        nombre.range(of: #" \(copia Mesa( [0-9]+)?\)$"#, options: .regularExpression) != nil
+    }
+
+    /// mesaGuardar {doc, poner, quitar} con el visor propio (0.50): las marcas, en la copia de `destinoGuardado` (la primera
+    /// vez, copiando antes el original), con mesa_guardar.py, que lanza TCEE.swift (`ejecutar`, I2); después, la pestaña es
+    /// ese fichero (pasarA). Contesta lo del script y, si salió bien, {ruta, titulo, copia}. Si el script falla, la copia
+    /// recién hecha va a la Papelera
+    func guardar(_ c: [String: Any],
+                 ejecutar: @escaping (_ pdf: URL, _ poner: [Any], _ quitar: [Any], _ hecho: @escaping ([String: Any]) -> Void) -> Void,
+                 listo: @escaping ([String: Any]) -> Void) {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n] else {
+            listo(["ok": false, "codigo": "doc", "error": "Ese documento ya no está abierto."])
+            return
+        }
+        guard !t.guardando else {
+            listo(["ok": false, "codigo": "guardando", "error": "Ya se están guardando sus marcas: espera un momento."])
+            return
+        }
+        let fm = FileManager.default
+        let (destino, copiar) = MesaLectura.destinoGuardado(t.url) { fm.fileExists(atPath: $0.path) }
+        if copiar {
+            do {
+                try fm.copyItem(at: t.url, to: destino)
+            } catch {
+                anotar("lectura guardar doc=\(n): no se ha podido hacer la copia")
+                listo(["ok": false, "codigo": "copia",
+                       "error": "No he podido hacer la copia «\(destino.lastPathComponent)» junto al original: \(error.localizedDescription)"])
+                return
+            }
+        }
+        t.guardando = true
+        let antes = t.diario
+        let t0 = Medidas.ahora()
+        ejecutar(destino, c["poner"] as? [Any] ?? [], c["quitar"] as? [Any] ?? []) { [weak self] r in
+            guard let self = self else { return }
+            let t = self.pestanas[n]
+            t?.guardando = false
+            guard (r["ok"] as? Bool) == true else {
+                if copiar { try? fm.trashItem(at: destino, resultingItemURL: nil) }     // sin las marcas no sirve
+                self.anotar("lectura guardar doc=\(n): no se ha podido (\(r["codigo"] as? String ?? "?"))")
+                listo(r)
+                return
+            }
+            var respuesta = r
+            respuesta["ruta"] = destino.path
+            respuesta["titulo"] = destino.deletingPathExtension().lastPathComponent
+            respuesta["copia"] = copiar
+            let puestas = (r["puestas"] as? NSNumber)?.intValue ?? 0
+            let quitadas = (r["quitadas"] as? NSNumber)?.intValue ?? 0
+            let entero = (r["incremental"] as? Bool) == false
+            self.anotar("lectura guardar doc=\(n): \(copiar ? "en una copia nueva" : "en la misma copia"); puestas \(puestas), "
+                        + "quitadas \(quitadas); \(entero ? "entero (estaba dañado)" : "al final del fichero") en "
+                        + Medidas.ms(Medidas.ahora() - t0))
+            if let t = t { self.pasarA(t, destino, antes: antes) }
+            listo(respuesta)
+        }
+    }
+
+    /// 0.50: tras guardar en `destino` (la copia nueva o la misma), la pestaña es ese fichero: lo guardado ya está en él (el
+    /// diario se queda con lo cambiado mientras se guardaba), su documento se abre otra vez de él sin que cambie lo que se
+    /// ve (las imágenes de antes son iguales y se quedan) y sus marcas se vuelven a leer de él (el aviso «marcas»). Vaciada
+    /// (R3), se abrirá el fichero guardado al volver a verla
+    private func pasarA(_ t: Pestana, _ destino: URL, antes: DiarioMarcas) {
+        t.url = destino
+        t.huella = HuellaFichero.de(destino)
+        t.libro = nil           // otro fichero, otro libro en disco (0.32)
+        t.preparacion = nil
+        var ids = t.deFichero
+        for id in antes.orden {
+            switch antes[id] {
+            case .dibujo?: ids.insert(id)
+            case .borrada?: ids.remove(id)
+            default: break
+            }
+        }
+        t.marcasDelFichero = Marcas.aplicar(antes, a: t.marcasDelFichero)      // hasta que se lean del fichero
+        t.deFichero = ids
+        t.diario = t.diario.trasGuardar(antes)
+        t.marcas = Marcas.aplicar(t.diario, a: t.marcasDelFichero)
+        t.marcasPorPagina = Marcas.porPagina(t.marcas)
+        var cambiadas = Set<Int>()
+        for id in t.diario.orden {
+            if let m = t.marcasDelFichero.first(where: { $0.id == id }) { cambiadas.formUnion(m.paginas) }
+            if case .dibujo(let m)? = t.diario[id] { cambiadas.formUnion(m.paginas) }
+        }
+        t.paginasConCambios = cambiadas
+        if let viejo = t.documento {
+            t.documento = nil
+            t.generacion += 1       // lo que llegue del documento de antes no vale (reabierto la sube otra vez)
+            if abiertasPedidas?.doc == t.n { abiertasPedidas = nil }
+            MotorPDFium.compartido.en { viejo.cerrar() }
+            reabrir(t)
+        }
+        if leerMarcasAlAbrir { empezarMarcas(t) }
+        if actual == t.n {
+            vista.lienzo.adornosCambiados(nil)
+            colocarMenu()
         }
     }
 
@@ -3670,21 +3803,27 @@ final class MesaLectura: NSObject {
                     if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
                     return
                 }
-                self.reabierto(n, nuevo, tamanos, huella, error, t1 - t0)
+                self.reabierto(n, url, nuevo, tamanos, huella, error, t1 - t0)
             }
         }
     }
 
     /// Ya reabierto (o no se pudo): si el fichero cambió, la disposición nueva, la posición dentro de ella y fuera la foto,
     /// que era de lo de antes; después, pedir lo que se ve
-    private func reabierto(_ n: Int, _ nuevo: DocumentoPDFium?, _ tamanos: [CGSize], _ huella: HuellaFichero?, _ error: String,
-                           _ ms: Double) {
+    private func reabierto(_ n: Int, _ url: URL, _ nuevo: DocumentoPDFium?, _ tamanos: [CGSize], _ huella: HuellaFichero?,
+                           _ error: String, _ ms: Double) {
         guard let t = pestanas[n], t.documento == nil else {
             // se cerró mientras se reabría (o ya tenía documento): este sobra
             if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
             return
         }
         t.reabriendo = false
+        guard url == t.url else {
+            // 0.50: mientras se reabría, sus marcas se guardaron en una copia, que es ahora su fichero: se abre esa
+            if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
+            reabrir(t)
+            return
+        }
         guard let d = nuevo else {
             t.volviendoDesde = nil
             anotar("lectura volver doc=\(n): no se ha podido reabrir «\(t.url.lastPathComponent)» (\(error)); se queda la foto")

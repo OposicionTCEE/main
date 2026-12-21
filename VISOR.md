@@ -41,6 +41,32 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   de Apple con Miniaturas («Vamos a eliminar la opción del Visor Apple al final»), las copias solo para probar («luego se
   guardará sobre el original, como todo el resto de visores») y el recuadro con ⌥, para más adelante si hace falta. Sí:
   el doble clic sobre una marca abre su comentario; el botón derecho, como el clic; sin la chincheta de Acrobat.
+- **0.50, guardar en una copia y el menú en el renglón pulsado** (21/12/2026; F4; el usuario, a las 10:27: el menú «Hazlo
+  con la 0.5», guardar en copias «Perfecto» y, después, sobre el original «Exacto»; «Vamos con ambas implementaciones»):
+  - El menú de una marca pulsada, encima del renglón pulsado y centrado donde se pulsó, no encima de toda la marca. El
+    usuario lo quería «en el punto donde se ha tocado»; justo encima del renglón, para no tapar lo que se acaba de tocar
+    (la queja más repetida del menú flotante de Acrobat, que sale donde se hace clic). `marcaPulsada` trae `punto`
+    {pagina, x, y} en el espacio del PDF; la página (`anclaPulsada`) ancla el menú en el renglón de la marca bajo el punto
+    (fuera de ellos, el más cercano), de 1 punto de ancho; sin `punto` (el visor de Apple), como antes.
+  - Guardar con el visor propio (⌘S, o Guardar al cerrar una pestaña con cambios), de prueba, en una copia junto al original:
+    «Nombre (copia Mesa).pdf», o «(copia Mesa 2)», 3… si ya está, sin pisar nunca nada (`MesaLectura.destinoGuardado`); si
+    la pestaña ya es una copia, en ella. Lo escribe `mesa_guardar.py`, al final del fichero (lo lanza TCEE.swift:
+    `MesaMac.ejecutarGuardado`, lo de MesaMac.guardar, compartido, I2). Si falla, la copia recién hecha va a la Papelera.
+    Después la pestaña es la copia, como tras «Guardar como» (`pasarA`): su documento se abre otra vez de ella (lo que se
+    ve no cambia) y sus marcas se vuelven a leer de ella. I15: el original no se toca nunca. Con el visor de Apple sigue
+    sin guardar (escribiría en el original: `GUARDA_EN_PDF`, false).
+  - Lo cambiado mientras se guarda sigue sin guardar: en el visor, `DiarioMarcas.trasGuardar` (lo igual que al pedir
+    guardar, ya está en el fichero; una nueva guardada y borrada mientras tanto, borrada); en la página, `guardar` compara
+    cada marca con lo que mandó. Un segundo ⌘S mientras se guarda espera («Ya se están guardando sus marcas»).
+  - La página: tras guardar en una copia, el título de la pestaña lo dice (un tema, «Tema X (copia Mesa)»), se recuerda la
+    copia entre aperturas y los mensajes de la bandeja apuntan a ella; el aviso «marcas» ya no trae de vuelta las borradas.
+  - Comprobado en la nube antes de instalar [Seguro]: `scripts/visor/ida_vuelta_guardar.py`, ida y vuelta con el script de
+    verdad (PyMuPDF 2.2 aquí; en el Mac, 1.26.5) y la copia en Python de `LectorMarcas`: renglones, colores, comentarios e
+    ids igual (también en una página girada y en otra con la MediaBox desplazada; un subrayado sin /NM pasado a resaltado,
+    con su id de respaldo; uno de dos páginas, una sola marca), las borradas fuera y el original intacto.
+  - Pruebas: 3 más sin PDFium en `PruebasMarcas.swift` (`probarGuardado`: los nombres de la copia, cuáles son copias y
+    `trasGuardar`). T = 1669 [Probable: contado a mano]. Página: 6 más en `ver_mesa.js` (el menú en el renglón; ⌘S con el
+    visor propio, la pestaña en la copia y lo cambiado mientras se guarda). Sin prueba fija: no toca el dibujo ni la memoria.
 - **0.49, hacer, cambiar y borrar marcas** (20/12/2026; F4; tras la 0.48.1, «Se ve todo genial. Pasamos a lo siguiente»,
   23:14; §7b, «Hecho en la 0.49»):
   - Qué hace, con el visor propio: resaltar, subrayar, tachar y los mensajes para un agente, nuevos o de los que ya traía el
@@ -76,6 +102,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     la página, y 2 más: la página otra vez con un diario (`diarioMarcasPrueba`: una marca del PDF cambiada, otra y el
     trazo a mano borrados, un tachado nuevo y el comentario de una nota) y sin él, como al principio. T = 1666 [Probable:
     contado a mano]. Se pide la prueba fija: toca el dibujo.
+  - Instalada el 21/12/2026 a las 9:46 (1666 de 1666, como se contó) y probada: «El resaltado funciona perfectamente, igual
+    que el resto de instrumentos». En su prueba no hubo borrados ni un segundo documento (`mesa.log`): borrar y que las marcas
+    sigan al vaciar la pestaña quedan para la prueba de la 0.50. Lo que no: el menú de una marca sale encima de toda ella, no
+    donde se toca (la 0.50). La prueba fija, válida: 0 atascos y en uso, como máximo, 398 MB (meta, 400 o menos; los 417 de
+    la 0.48.1 no se repiten: [Probable] ruido).
 - **0.48.1, los resaltados los pinta la Mesa** (20/12/2026; aprobado por el usuario a las 18:43, «Sí», tras su captura de
   las 18:27: «los límites del renglón no están bien delimitados y se solapan con los del siguiente y el anterior»; §7b,
   «Dibujo de los resaltados»):
@@ -1286,6 +1317,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 20/12/2026 | Los resaltados los pinta la Mesa, cada marca de una vez y con los renglones cortados a mitad de lo que se pisan (0.48.1; I13) | El usuario (18:43, «Sí») eligió el arreglo limpio frente al rápido (cortar los renglones y que los pinte PDFium), que deja una raya en cada junta (§7b, «Dibujo de los resaltados»). Así lo hacen Acrobat y Vista Previa: la marca entera en un grupo transparente. Dos marcas distintas que se pisan sí se suman, como en ellos |
 | 20/12/2026 | Los subrayados y los tachados también los pinta la Mesa, con la raya de PDFium (0.49; I13) | Una sola manera de pintar las marcas de texto, las del PDF y las nuevas: así se ven iguales venga de donde venga (la decisión del usuario de F4) y una marca nueva no necesita una anotación en la memoria de PDFium. La raya, la que PDFium les hacía en la 0.48 (medida con la 8193): lo que ya vio el usuario |
 | 20/12/2026 | Las marcas sin guardar, en un diario de la pestaña (0.49; I14), no en anotaciones de PDFium | Las anotaciones hechas en la memoria de un FPDF_DOCUMENT se perderían al reciclarlo (R2) o al vaciar la pestaña (R3); el diario sigue y se vuelve a aplicar al cargar cada página. Y guardar (0.50) lo hace `mesa_guardar.py`, no PDFium: el diario es lo que se le manda (poner y quitar) |
+| 21/12/2026 | El menú de una marca, encima del renglón pulsado y centrado donde se pulsó (0.50) | El usuario lo quería en el punto tocado; encima del renglón, para no tapar lo que se acaba de tocar, como pide la queja más repetida del menú flotante de Acrobat (sale donde se hace clic y tapa lo que se ajusta). «Hazlo con la 0.5» |
+| 21/12/2026 | Guardar con el visor propio, de prueba, en una copia «(copia Mesa)» junto al original, numerada si ya existe y sin pisar nada; después la pestaña es la copia (0.50; I15) | Lo pidió el usuario para probar sin riesgo (20/12: «únicamente una solución temporal de prueba, luego se guardará sobre el original, como todo el resto de visores»; 21/12: «Exacto»). La pestaña pasa a la copia como tras «Guardar como» en Acrobat: si se quedara en el original, el siguiente guardado partiría otra vez de él y perdería lo guardado antes |
+| 21/12/2026 | Lo cambiado mientras se guarda sigue sin guardar, en vez de no dejar cambiar nada mientras tanto (0.50) | Con el bloqueo, un cambio hecho en ese segundo se perdía o había que rechazarlo con un aviso; así el visor (`trasGuardar`) y la página (lo que mandó) saben qué quedó fuera y lo guarda el siguiente ⌘S |
 | 20/12/2026 | En la 0.49, comentar y borrar también las notas, los cuadros de texto y las marcas de otros programas que ya traía el PDF | Más de lo previsto en el plan (crear notas y cuadros, en la 0.51), avisado al usuario al empezar la 0.49 para que pudiera dejarlo para entonces. Es lo mismo que con el visor de Apple (lista de paridad, 19 y 41) y no cambia su dibujo |
 
 ## 3. Mapa de ficheros
@@ -1343,6 +1377,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/PruebasRepetidos.swift` | Pruebas de `Repetidos.swift` (0.45): renglones hechos a mano (lo que da la copia en Python) y, con PDFium, los artefactos de un PDF etiquetado hecho a mano (`pdfArtefactoBase64`) y del PDF de prueba del motor; desde la 0.45.1, la clave, el parecido, la cabecera de un escaneado, el alto en lo parecido y el bloque de un rótulo | 0.45 |
 | `app/mac/Pruebas/PruebasCopiar.swift` | Pruebas de `Copiar.swift` (0.44): letras hechas a mano, la página 1 del PDF de prueba con las letras de `CasosMotor.swift` (lo que da la copia en Python) y, con PDFium, con las del motor; desde la 0.45, de una página a otra (`letraC`, `renglonC` y `entera`, también para PruebasRepetidos) | 0.44 |
 | `app/mac/Visor/PruebaFija.swift` | La prueba fija (§9, «Prueba fija»): `PlanPrueba` (pasos y cuentas de cada instante, sin estado; desde la 0.36.1, calentar antes de medir, fase `calentar`), `MedidaFase` y `ResultadoPrueba` (lo medido, su línea y su JSON) y `PruebaFija` (el panel, su `MesaLectura`, los relojes de 60 y 5 por segundo, el procesador de la app y del Mac, la marca del instalador y el resultado en `~/.tcee/visor/pruebas`; desde la 0.36.1, `elegirPantalla` y `pantallaDePrueba`: la más nítida; desde la 0.36.2, `encajar` y `describir`, y el cambio de pantalla a media prueba; desde la 0.38, las vueltas de más de un fotograma por fase, `MedidaFase.lentas…` y `ResultadoPrueba.lentas`). De prueba: en F5, fuera; desde la 0.42, `estadoMac` (bajo consumo y calor) y una sola corrida | 0.36 |
+| `scripts/visor/ida_vuelta_guardar.py` | 0.50: ida y vuelta de guardar con el visor propio: las marcas como las manda la página, guardadas con `mesa_guardar.py` en una copia de un PDF de prueba (página normal, girada y con la MediaBox desplazada) y leídas otra vez con `casos_marcas.leer` y `juntar`. Va con el Python de PyMuPDF y lanza el de pypdfium2 (`--pdfium`) | 0.50 |
 | `scripts/visor/prueba_fija.py` | Compara los resultados de la prueba fija, una columna por prueba (`--ultimas N`, `--fases`); solo lee; desde la 0.42, la fila `Mac: bajo consumo, calor` | 0.36 |
 | `scripts/visor/nitidez_capturas.py` | Capturas del usuario frente a PDFium solo y a PDFium con una pasada de suavizado: escala, sitio y medidas sobre la tinta (§9, «Nitidez») | 0.19.2 |
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
@@ -1419,6 +1454,10 @@ Invariantes que no se pueden romper:
   cuyo dibujo cambia sube de versión (`versionMarcas`: lo dibujado antes no se pone) y no usa sus pequeñas del disco, que
   están como en el fichero. Las anotaciones se reconocen por el id que tenían la primera vez (`Primera`): PDFium cambia el
   /Rect de algunas al dibujarlas.
+- **I15** (0.50). El visor propio no escribe nunca en el fichero que se abrió si no es una copia «(copia Mesa)»: guardar
+  copia antes el original junto a él (`destinoGuardado`, sin pisar nada) y `mesa_guardar.py` escribe solo en la copia, que
+  pasa a ser el fichero de la pestaña (`pasarA`). Cuando el usuario lo decida, se guardará sobre el original: se cambia aquí
+  y en `destinoGuardado`.
 - **I9** (0.17). Un `DocumentoPDFium` solo se usa en la cola del motor: dentro de `MotorPDFium.en` (lo normal en la app),
   de `esperando` (pruebas) o del `listo` de `abrir`; cada método lo vigila con `dispatchPrecondition`. Se cierra con
   `cerrar()` o, si nadie lo hizo, al soltarlo: el `deinit` manda el cierre a la cola. El motor es uno solo
@@ -1538,6 +1577,12 @@ comentario) y contesta `{lineas}`: las de un resaltado, sus franjas (las que pin
 Una nota o un cuadro de texto nuevos, o escribir en uno, contestan «aún no está» (la 0.51). `mesaQuitarMarca` borra
 cualquier marca: una nueva sale del diario; una del PDF queda borrada en él. Siguen sin estar `mesaOcultarMarca`,
 `mesaRecortar` y `mesaGuardar`. El contrato no cambia (I4).
+
+Desde la 0.50, con el visor propio, `marcaPulsada` trae además `punto` {pagina, x, y}, el punto pulsado en el espacio del PDF
+(la página ancla ahí el menú; el visor de Apple no lo manda). `mesaGuardar` {doc, poner, quitar} guarda en la copia «(copia
+Mesa)» (I15) y contesta lo de `mesa_guardar.py` {incremental, puestas, quitadas} y además {ruta, titulo, copia}: el fichero
+donde se guardó, su nombre sin «.pdf» y si se hizo la copia ahora; errores nuevos: `guardando` (ya se está guardando esa
+pestaña) y `copia` (no se pudo copiar el original). Lo que ya había no cambia (I4).
 
 ## 7. Selección
 
@@ -2117,6 +2162,12 @@ con ⌫: 61; ↩ en una nota o un cuadro, en la 0.51), 68 (las miniaturas enseñ
 vuelve a pedir), 71 (el punto de la pestaña con marcas sin guardar, de la página) y 72 (el mensaje, en magenta). Las de la
 página (menú, ventanitas, teclas, pestaña Marcas, bandeja) ya estaban hechas; estas, por `mesaMarcar` y `mesaQuitarMarca`.
 
+**Hecho en la 0.50** (de la lista de paridad; guardar, de prueba, en una copia: I15): 14 y 15 en el fichero (una
+anotación por página con el mismo /NM; el comentario en /Contents: lo hace `mesa_guardar.py`), 48 (el menú, con el ancla en
+el renglón pulsado), 62 (⌘S), 75–78 (`mesaGuardar` con el script, tal cual), 79 (con el visor propio guarda sin
+`GUARDA_EN_PDF`, que sigue en false para el de Apple) y 80 (la pregunta al cerrar con cambios). La copia en Python de
+`LectorMarcas` lee bien lo guardado (`ida_vuelta_guardar.py`).
+
 **Dibujo de subrayados y tachados (0.49)** (I13). Hasta la 0.48.1 se los dejaba a PDFium sin el dibujo de su programa
 (`FPDFAnnot_SetAP(…, nil)`) y con el color de la Mesa, y PDFium les hacía uno: una raya de 1 punto de lado a lado de cada
 renglón, la del subrayado de 0,5 a 1,5 puntos sobre su pie y la del tachado centrada en su mitad, opaca (medido con la
@@ -2216,8 +2267,11 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1666 desde la 0.49 [Probable: contado a mano]: 10 más en `PruebasMarcas.swift` (8 sin PDFium, `probarDiario`, y 2
-  con él: la página con un diario y sin él). Sin PDFium, T = 1309.
+- T = 1669 desde la 0.50 [Probable: contado a mano]: 3 más en `PruebasMarcas.swift` (`probarGuardado`, sin PDFium). Sin
+  PDFium, T = 1312. En la nube, además, `python3 -I scripts/visor/ida_vuelta_guardar.py --pdfium /tmp/venv-pdfium/bin/python`
+  (guardar y volver a leer) y `python3 -I scripts/prueba_mesa_guardar.py` (el script de guardar).
+- T = 1666 desde la 0.49 (contado a mano y confirmado al instalar): 10 más en `PruebasMarcas.swift` (8 sin PDFium,
+  `probarDiario`, y 2 con él: la página con un diario y sin él). Sin PDFium, T = 1309.
 - T = 1656 desde la 0.48.1 (contado a mano y confirmado al instalar): 4 más en `PruebasMarcas.swift` (`probarFranjas`, sin
   PDFium). Sin PDFium, T = 1301.
 - T = 1652 desde la 0.48 (contado a mano y confirmado al instalar): 19 más en `PruebasMarcas.swift` (13 sin PDFium y 6 con
@@ -3917,6 +3971,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 21/12/2026 | 0.50 | El menú de una marca en el renglón pulsado (`punto` en `marcaPulsada`, `anclaPulsada` en mesa.js) y guardar con el visor propio, de prueba, en una copia «(copia Mesa)» (I15): `MesaLectura.destinoGuardado`, `esCopiaMesa`, `guardar` y `pasarA`; `DiarioMarcas.trasGuardar`; `MesaMac.ejecutarGuardado` (lo de MesaMac.guardar, compartido); en la página, `guardar` con lo cambiado mientras tanto, la pestaña en la copia y el aviso «marcas» sin las borradas; pruebas: `probarGuardado`, `ver_mesa.js` e `ida_vuelta_guardar.py` | Nube: sintaxis y nombres (`--modulos`), instalador simulado 12/12, `ver_mesa.js` «Todo bien», `prueba_mesa_guardar.py` e `ida_vuelta_guardar.py`, «Todo bien» |
+| 21/12/2026 | — | 0.49 instalada (9:46, 1666 de 1666) y probada («El resaltado funciona perfectamente»); la prueba fija, válida: 0 atascos, en uso máx 398 MB | Mac: `mesa.log` y `prueba_fija.py` |
 | 20/12/2026 | 0.49 | Hacer, cambiar y borrar marcas con el visor propio, sin guardar: en `Marcas.swift`, `FormaMarca`, `MarcaPintada`, `CambioMarca`, `DiarioMarcas`, `Marcas.claseDe`, `aplicar`, `franjasPorPagina`, `pintada` y `PintorMarcas.trazos` (subrayados y tachados, pintados por la Mesa: I13); en el motor, `homogeneizar` con el diario, `Primera`, `ponerDiario` y `pintarMarcas`; en `MesaLectura`, `marcar`, `quitarMarca`, el diario de la pestaña, las versiones de las páginas y las imágenes anticuadas (I14); mesaMarcar y mesaQuitarMarca en TCEE.swift; Ajustes › Mesa; pruebas: `probarDiario`, el diario en `CasosMarcas.swift` | Nube: sintaxis y nombres (`--modulos`), instalador simulado, `ver_mesa.js`; los casos con la 8193, y con ellos el fallo del id de los trazos a mano (arreglado: `Primera`) |
 | 20/12/2026 | — | 0.48.1 instalada (19:27, 1656 de 1656) y probada («Se ve todo genial»); la prueba fija, válida: 0 atascos, en uso máx 417 MB | Mac: `mesa.log` y `prueba_fija.py` |
 | 20/12/2026 | 0.48.1 | Los resaltados los pinta la Mesa (aprobado a las 18:43): `Marcas.franjas`, `ResaltadoMesa` y `PintorMarcas` en `Marcas.swift`; en el motor, `homogeneizar` (los esconde a PDFium y guarda sus franjas), `pintarResaltados` tras cada `FPDF_RenderPageBitmap` (I13) y `leer` (sus franjas como renglones); `pequenas-400-resaltados`; pruebas: `probarFranjas` y un resaltado de renglones que se pisan en `CasosMarcas.swift` | Nube: sintaxis y nombres (`--modulos`), los casos con la 8193; el dibujo, imitado con su PDF (tema 9, p. 23): sin bandas ni rayas |

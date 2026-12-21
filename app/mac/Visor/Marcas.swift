@@ -373,6 +373,21 @@ struct DiarioMarcas: Equatable {
     }
 
     /// Las nuevas o cambiadas que pinta la Mesa, en el orden en que se hicieron
+    /// 0.50: lo que sigue sin guardar después de guardar en el fichero lo que había en `antes` (el diario al pedir guardar):
+    /// lo cambiado mientras se guardaba. Lo que sigue igual ya está en el fichero; una marca dibujada en `antes` (guardada) y
+    /// quitada del diario mientras tanto (era nueva y se borró) queda borrada, porque ahora sí está en él
+    func trasGuardar(_ antes: DiarioMarcas) -> DiarioMarcas {
+        var r = DiarioMarcas()
+        for id in orden {
+            guard let c = cambios[id], c != antes[id] else { continue }
+            r.poner(id, c)
+        }
+        for id in antes.orden where cambios[id] == nil {
+            if case .dibujo? = antes[id] { r.poner(id, .borrada) }
+        }
+        return r
+    }
+
     var dibujos: [MarcaPDF] {
         orden.compactMap { id -> MarcaPDF? in
             if case .dibujo(let m)? = cambios[id] { return m }

@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.49, 8-20/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.50, 8-21/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1800,4 +1800,18 @@ después.
   sin mover ni tapar su ventana); en un PDF, resaltar, subrayar y tachar unos renglones (también de dos páginas), cambiar
   el color y el modo de una marca nueva y de una que ya traía, comentar una, borrar otra de cada clase, dejar un mensaje
   para un agente; mirar la pestaña Marcas, las miniaturas y un zoom alto; cambiar a otra pestaña unos segundos y volver
-  (las marcas tienen que seguir). Decir a Claude «hecho» y qué no sale como se esperaba.
+  (las marcas tienen que seguir). Decir a Claude «hecho» y qué no sale como se esperaba. Instalada el 21/12 a las 9:46 (1666
+  de 1666): «El resaltado funciona perfectamente, igual que el resto de instrumentos»; lo que no, el menú de una marca salía
+  encima de toda ella.
+
+  **0.50 (21/12/2026, de prueba)**: el menú de una marca sale encima del renglón que se pulsa, centrado donde se pulsó. Y,
+  con el visor propio, ⌘S guarda las marcas, de prueba, en una copia junto al original, «Nombre (copia Mesa).pdf» (o «(copia
+  Mesa 2)»… si ya hay una; nunca pisa nada): el original no se toca. Tras guardar, la pestaña es la copia, como con «Guardar
+  como»: su título lo dice, lo siguiente se guarda en ella y al volver a abrir la app se abre ella. Lo cambiado mientras se
+  guarda sigue sin guardar. Al cerrar una pestaña con cambios, pregunta. Con el visor de Apple, sigue sin guardar. Cómo
+  probarla: instalar (esta vez sin prueba fija); pulsar en el tercer renglón de un resaltado largo (el menú, encima de ese
+  renglón); hacer y cambiar marcas, también de las que ya traía el PDF, y borrar una nueva y una que ya traía (con Borrar o
+  ⌫); ⌘S y mirar que aparece la copia junto al original y que la pestaña lo dice; otro cambio y ⌘S (la misma copia, sin
+  otra nueva); abrir la copia en Vista Previa (las marcas, en ella); cerrar una pestaña con cambios (pregunta); cambiar a
+  otra pestaña unos segundos y volver; cerrar la app y abrirla (vuelve la copia, con sus marcas). Decir a Claude «hecho» y
+  qué no sale como se esperaba.
