@@ -870,6 +870,18 @@ const errores = [], fallos = [];
       && idSegundo !== 1 && r5 === true && (await nGuardar()) === antesGuardar + 1 && g3.doc === idSegundo
       && !!(await p.$('.mesa-pestana[data-doc="1"] .mesa-p-cambios')) && !(await p.$(`.mesa-pestana[data-doc="${idSegundo}"] .mesa-p-cambios`)),
       `0.50.1: dos documentos con cambios, desde otra sección: la Mesa vuelve y pregunta por cada uno, en orden y con el suyo delante: ${JSON.stringify({ enMesa, q1: q1.titulo, mostrado1, q2: q2.titulo, mostrado2, guardado: g3 && g3.doc, r5 })}`);
+    // 0.51: «Recargar ahora» de Ajustes › Mesa, con marcas sin guardar (las del primero), hace la misma pregunta que ⌘R, con
+    // los ajustes cerrados (antes recargaba sin preguntar y se perdían); Cancelar no recarga
+    await p.evaluate(() => { window.__sinRecargar = true; window.Ajustes.abrir('mesa'); });
+    await p.click('[data-aj-lienzo="ahora"]');
+    await p.waitForSelector('[data-aj-recargar]');
+    await p.click('[data-aj-recargar]');
+    const q6 = await pregunta();
+    const ajustesCerrados = await p.evaluate(() => !window.Ajustes.abierta());
+    await contestar('cancelar');
+    await espera(p);
+    comprobar(ajustesCerrados && /se pierden al recargar la app/.test(q6.texto) && (await p.evaluate(() => window.__sinRecargar === true)) && await hay(),
+      `0.51: «Recargar ahora» de Ajustes › Mesa, con marcas sin guardar, pregunta como ⌘R (con los ajustes cerrados) y Cancelar no recarga: ${JSON.stringify({ ajustesCerrados, q6: q6.texto })}`);
     await p.evaluate(() => { window.__guardarComo = null; });
     await ctx.close();
   }

@@ -1841,7 +1841,7 @@ después.
   de otro programa, al moverlo o escribir en él, queda como los de la Mesa. Todas las notas se ven con el bocadillo de la
   Mesa, también las de Acrobat o Vista Previa. Con Texto, la I; con Comentario fuera del texto, el bocadillo. Con Comentario
   y con Texto, un clic ya no sigue los enlaces. Al guardar, las notas quedan del tamaño con que se ven (antes, el script las
-  encogía un poco). Cómo probarla: instalar (esta vez con prueba fija: dejar que acabe sola); con Comentario, un clic en un
+  encogía un poco). Y «Recargar ahora», en Ajustes › Mesa, también pregunta si hay marcas sin guardar, como ⌘R. Cómo probarla: instalar (esta vez con prueba fija: dejar que acabe sola); con Comentario, un clic en un
   margen y escribir la nota; con Texto, un clic, escribir y hacer clic fuera; elegir, mover y ensanchar el cuadro (el texto
   se recoloca); doble clic para escribir otra vez; mover una nota; abrir un PDF con notas o cuadros de otro programa y
   moverlos; ⌘S y mirar en Vista Previa la copia: las notas y los cuadros, donde se dejaron; con Comentario y con Texto, pasar

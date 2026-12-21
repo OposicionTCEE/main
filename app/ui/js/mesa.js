@@ -1720,7 +1720,14 @@ window.PantallaMesa = (() => {
     cont.addEventListener('click', (ev) => {
       const b = ev.target.closest && ev.target.closest('[data-aj-motor], [data-aj-lienzo], [data-aj-recargar]');
       if (!b) return;
-      if (b.hasAttribute('data-aj-recargar')) { location.reload(); return; }
+      if (b.hasAttribute('data-aj-recargar')) {
+        // 0.51: con marcas sin guardar, la misma pregunta que con ⌘R (antesDeSalir), con los ajustes cerrados para verla;
+        // antes recargaba sin preguntar y se perdían
+        if (!hayCambios()) { location.reload(); return; }
+        window.Ajustes.cerrar();
+        antesDeSalir('recargar').then((seguir) => { if (seguir) location.reload(); });
+        return;
+      }
       if (b.hasAttribute('data-aj-lienzo')) guardado().poner('mesaLienzo', b.dataset.ajLienzo === 'ahora' ? 'ahora' : 'capas');
       else guardado().poner('mesaMotor', b.dataset.ajMotor === 'pdfium' ? 'pdfium' : 'apple');
       window.Ajustes.repintar('mesa');
