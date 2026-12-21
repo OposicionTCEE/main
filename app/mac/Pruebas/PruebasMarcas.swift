@@ -263,6 +263,45 @@ private func probarDiario(_ r: inout ResultadoPruebas) {
                 "0.49: PintorMarcas pinta la raya de un subrayado y de un tachado opaca, en sus dos filas y nada más: \(vistos)")
 }
 
+/// 0.50.1: la insignia del cursor sobre el texto con cada herramienta de la paleta (CursorHerramienta.insignia) y si su
+/// símbolo va en blanco o en casi negro. El cursor mismo, que necesita la pantalla, no se prueba aquí
+private func probarCursorHerramienta(_ r: inout ResultadoPruebas) {
+    typealias Insignia = (simbolos: [String], hex: String)
+    func es(_ x: Insignia?, _ simbolos: [String], _ hex: String) -> Bool { x.map { $0.simbolos == simbolos && $0.hex == hex } == true }
+    func ver(_ x: Insignia?) -> String { x.map { "\($0.simbolos.first ?? "?") \($0.hex)" } ?? "nada" }
+    let resaltar = ["highlighter", "paintbrush.pointed"]
+    var malos: [String] = []
+    for (color, hex) in [("amarillo", "#F2C94C"), ("verde", "#6FCF97"), ("azul", "#56CCF2"), ("rojo", "#E03131")] {
+        let x = CursorHerramienta.insignia(herramienta: "resaltador", modo: "resaltar", color: color)
+        if !es(x, resaltar, hex) { malos.append("resaltar \(color): \(ver(x))") }
+    }
+    r.comprobar(malos.isEmpty, "0.50.1: con el Resaltador al resaltar, el rotulador de la paleta con el color del resaltado: \(malos)")
+    malos = []
+    for (color, raya) in [("amarillo", "#D4A106"), ("verde", "#2B8A3E"), ("azul", "#1971C2"), ("rojo", "#E03131")] {
+        let s = CursorHerramienta.insignia(herramienta: "resaltador", modo: "subrayar", color: color)
+        let t = CursorHerramienta.insignia(herramienta: "resaltador", modo: "tachar", color: color)
+        if !es(s, ["underline"], raya) { malos.append("subrayar \(color): \(ver(s))") }
+        if !es(t, ["strikethrough"], "#E03131") { malos.append("tachar \(color): \(ver(t))") }
+    }
+    r.comprobar(malos.isEmpty, "0.50.1: al subrayar, el color de la raya; al tachar, siempre el rojo, como el tachado: \(malos)")
+    let agente = CursorHerramienta.insignia(herramienta: "agente", modo: "resaltar", color: "verde")
+    let comentario = CursorHerramienta.insignia(herramienta: "comentario", modo: "tachar", color: "azul")
+    let conInsignia = ["seleccionar", "texto", "recortar", "", "otra"].filter {
+        CursorHerramienta.insignia(herramienta: $0, modo: "resaltar", color: "amarillo") != nil
+    }
+    r.comprobar(es(agente, ["sparkles", "wand.and.stars"], "#D6336C") && es(comentario, ["text.bubble", "bubble.left"], "#D1D1D6")
+                && conInsignia.isEmpty,
+                "0.50.1: el Agente, sus chispas en magenta; el Comentario, el bocadillo en gris; Seleccionar, Texto, Recortar y "
+                + "las demás, la I sola: \(ver(agente)), \(ver(comentario)), \(conInsignia)")
+    let raro = CursorHerramienta.insignia(herramienta: "resaltador", modo: "ondular", color: "morado")
+    r.comprobar(es(raro, resaltar, "#F2C94C"), "0.50.1: un modo o un color que no conoce, como resaltar en amarillo: \(ver(raro))")
+    let blancos = ["#F2C94C", "#6FCF97", "#56CCF2", "#D4A106", "#2B8A3E", "#1971C2", "#E03131", "#D6336C", "#D1D1D6", "nada"]
+        .map { CursorHerramienta.simboloBlanco(sobre: $0) }
+    r.comprobar(blancos == [false, false, false, false, true, true, true, true, false, false],
+                "0.50.1: el símbolo, en casi negro sobre los colores claros (los resaltados, la raya amarilla y el gris) y en "
+                + "blanco sobre los oscuros (las rayas verde y azul, el rojo y el magenta): \(blancos)")
+}
+
 /// 0.50: guardar, de prueba, en una copia (MesaLectura.destinoGuardado y esCopiaMesa) y lo que queda sin guardar después
 /// (DiarioMarcas.trasGuardar)
 private func probarGuardado(_ r: inout ResultadoPruebas) {
@@ -316,6 +355,7 @@ private func probarGuardado(_ r: inout ResultadoPruebas) {
 func probarMarcas(_ r: inout ResultadoPruebas) {
     probarFranjas(&r)
     probarDiario(&r)
+    probarCursorHerramienta(&r)
     probarGuardado(&r)
     // La regla de los colores (mesa.js: nombreColor y hexDe)
     var malos: [String] = []

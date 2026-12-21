@@ -334,6 +334,9 @@ final class MesaLectura: NSObject {
     /// 0.48: la herramienta de la paleta (la decide la página: mesaHerramienta), la marca elegida (su contorno; su menú lo
     /// pide la página) con su sitio en la lista, y el ancla del menú (de qué pestaña es, su página y su recuadro del PDF)
     private var herramientaActiva = "seleccionar"
+    /// 0.50.1: el modo y el color del Resaltador (mesaHerramienta), para la insignia del cursor sobre el texto (CursorHerramienta)
+    private var herramientaModo = "resaltar"
+    private var herramientaColor = "amarillo"
     private var elegida: (doc: Int, id: String)?
     private var anclaMenu: (doc: Int, linea: LineaMarca)?
 
@@ -2565,7 +2568,9 @@ final class MesaLectura: NSObject {
         if let x = x, comandoPulsado, Enlaces.seSigue(x.enlace, comando: true) {
             cursor = .pointingHand
         } else if let tp = letrasRecientes.letras(doc: t.n, pagina: p) {
-            cursor = Seleccion.letraEn(tp.geometria.aPDF(enPagina), letras: tp.letras, tolerancia: 4) != nil ? .iBeam : .arrow
+            // 0.50.1: la I, con la insignia de la herramienta de la paleta si la lleva (Resaltador, Comentario, Agente)
+            cursor = Seleccion.letraEn(tp.geometria.aPDF(enPagina), letras: tp.letras, tolerancia: 4) != nil
+                ? CursorHerramienta.cursor(herramienta: herramientaActiva, modo: herramientaModo, color: herramientaColor) : .arrow
         } else {
             if letrasFallidas[k] != t.generacion { pedirLetras(t, p) }
             cursor = .arrow
@@ -3360,6 +3365,14 @@ final class MesaLectura: NSObject {
         let h = c["herramienta"] as? String ?? ""
         herramientaActiva = ["seleccionar", "comentario", "resaltador", "texto", "recortar", "agente"].contains(h) ? h : "seleccionar"
         controles?.ponerHerramienta(herramientaActiva, modo: c["modo"] as? String ?? "resaltar", color: c["color"] as? String ?? "amarillo")
+        // 0.50.1: el cursor sobre el texto lleva la insignia de la herramienta, con su modo y su color; se pone ya, sin esperar
+        // a que se mueva el ratón (con 1, 2, 3 o 4 el ratón sigue quieto), y solo si está dentro de la ventana
+        herramientaModo = c["modo"] as? String ?? "resaltar"
+        herramientaColor = c["color"] as? String ?? "amarillo"
+        if arrastre == nil, let w = vista.window, let cv = w.contentView, cv.frame.contains(w.mouseLocationOutsideOfEventStream) {
+            ratonEnVentana = w.mouseLocationOutsideOfEventStream
+            _ = sobreDocumento(nil)
+        }
         return ["ok": true]
     }
 

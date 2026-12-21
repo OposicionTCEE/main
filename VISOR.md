@@ -41,6 +41,53 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   de Apple con Miniaturas («Vamos a eliminar la opción del Visor Apple al final»), las copias solo para probar («luego se
   guardará sobre el original, como todo el resto de visores») y el recuadro con ⌥, para más adelante si hace falta. Sí:
   el doble clic sobre una marca abre su comentario; el botón derecho, como el clic; sin la chincheta de Acrobat.
+- **0.50.1, preguntar antes de salir o de recargar, y los cursores de las herramientas** (21/12/2026; F4; el usuario, tras
+  probar la 0.50: «El aviso no sale cuando se cierra la APP, por lo que los cambios no quedan guardados y esto no puede
+  suceder. Debería salir el mismo aviso y volver al Gadget Mesa con el aviso»; el diseño de los dos cambios, aprobado el
+  mismo día; §2):
+  - Salir de la app (⌘Q, Salir en el Dock, apagar o reiniciar el Mac, cerrar la sesión: `applicationShouldTerminate`
+    contesta `.terminateLater` y luego `NSApp.reply(toApplicationShouldTerminate:)`), cerrar su ventana con el botón rojo o
+    con Ventana › Cerrar (`windowShouldClose`: la ventana no se cierra mientras se pregunta, porque cerrarla cierra la app y
+    la página tiene que seguir a la vista; si se sigue, `NSApp.terminate`) o recargarla (⌘R, `recargar`) con marcas sin
+    guardar: la misma pregunta que al cerrar una pestaña (No guardar, Cancelar, Guardar), en la Mesa (desde otra sección, la
+    página va a ella con `App.ir`) y con el documento delante, una por documento con cambios y en el orden de las pestañas,
+    como Acrobat. Cancelar en cualquiera, o un guardado que falla, para todo: ni se sale ni se recarga. Solo cuando ⌘S guarda
+    (`guarda()`, el visor propio), como al cerrar una pestaña; sin nada que guardar, se sale o se recarga en el acto. Lo que
+    dice: «… se pierden al cerrar la app» o «… al recargar la app» (`preguntarAlCerrar(d, motivo)`; la de cerrar una
+    pestaña, igual). Un texto a medio escribir en la página (la herramienta Texto) pasa antes a su marca.
+  - La envoltura (`Delegado.preguntarAntesDe`): primero `PantallaMesa.hayCambios()` (`evaluateJavaScript`, 3 s como mucho);
+    si la página no contesta o falla, pregunta la app («¿Salir de TCEE igualmente?» o «¿Recargar…», Cancelar con ↩:
+    `preguntarSinPagina`), para que nunca se quede sin poder salir. Si hay cambios, `PantallaMesa.antesDeSalir(motivo)`
+    (`callAsyncJavaScript`, sin límite: decide el usuario; si falla, también pregunta la app). Con una pregunta abierta,
+    otro ⌘Q, el botón rojo o ⌘R no hacen nada; confirmado, se sale sin volver a preguntar (`salidaConfirmada`). Antes de
+    preguntar, la ventana se trae delante (minimizada, oculta o con la app detrás: `traerVentana`). En `mesa.log`, una línea
+    por decisión («app: salir (botón rojo), preguntado en la Mesa: sigue»; solo palabras, ningún nombre de documento), y al
+    acabar la app, `RegistroMesa.esperar` (la cola del registro escribe aparte y la app podía acabar antes).
+  - En la página, la ventanita de cerrar que se quita sin contestar (al dejar la Mesa con ⌃Tab mientras pregunta, o porque
+    se abre otra) cuenta como Cancelar (`preguntarAlCerrar`, con un `MutationObserver`): quien espera la respuesta (cerrar
+    la pestaña, salir o recargar) no se queda esperando para siempre, ni la envoltura con su pregunta abierta y sin poder
+    salir.
+  - Fuera, para la fase de producción (el usuario, 17:27: «lo dejamos para más adelante»; §2): la tarea de instalar cierra la
+    app con `pkill -x TCEE` sin preguntar (`scripts/instalar_app.sh` no cambia; sin manejador de SIGTERM), y no hay guardado
+    automático ni recuperación tras una caída.
+  - Los cursores (`Visor/CursorHerramienta.swift`): sobre el texto, con el Resaltador, la I del sistema con una insignia
+    abajo a la derecha, un cuadradito con el color de lo que hará (al resaltar, el del resaltado; al subrayar, el de la raya;
+    al tachar, el rojo, como el tachado: mesa.js, `hexDe`), un borde fino oscuro para que se vea en las páginas blancas y el
+    símbolo de su botón de la paleta (rotulador, subrayado o tachado); con el Agente, las chispas en magenta; con Comentario,
+    el bocadillo en gris claro (`#D1D1D6`). El símbolo, en blanco o en el casi negro de la Mesa: el de más contraste (WCAG)
+    con el relleno. Con Seleccionar, Texto y Recortar, la I de siempre; fuera del texto, nada cambia. El punto caliente es el
+    de la I del sistema (la I va arriba a la izquierda de la imagen). Cada insignia se dibuja una vez y se guarda (con
+    `NSImage(size:flipped:drawingHandler:)`: nítida en Retina). `MesaLectura` guarda el modo y el color de `mesaHerramienta`
+    y pone el cursor en el acto (con 1–4 el ratón no se mueve), solo con el ratón dentro de la ventana. El visor de Apple
+    (MesaMac) no cambia: se quitará.
+  - Pruebas: 5 más sin PDFium en `PruebasMarcas.swift` (`probarCursorHerramienta`: la insignia de cada herramienta, modo y
+    color, lo que no conoce y el color del símbolo). T = 1674 [Probable: contado a mano]. Página: 10 más en `ver_mesa.js` (11
+    con los dos esquemas): con el visor de Apple, salir y recargar no preguntan; con el propio, sin cambios no pregunta; el
+    texto al salir y al recargar; Cancelar, No guardar, Guardar que falla y Guardar; dos documentos, desde otra sección (la
+    Mesa vuelve y pregunta por los dos, en orden y con el suyo delante). Sin prueba fija: no toca el dibujo ni la memoria.
+  - Por ver en el Mac [Probable]: que la pregunta de la página se conteste bien con la app esperando para salir
+    (`.terminateLater`: AppKit espera en el modo de los paneles modales; los avisos de WebKit y la cola principal también
+    corren en él [Probable], como las hojas de «¿Guardar…?» de las apps de documentos).
 - **0.50, guardar en una copia y el menú en el renglón pulsado** (21/12/2026; F4; el usuario, a las 10:27: el menú «Hazlo
   con la 0.5», guardar en copias «Perfecto» y, después, sobre el original «Exacto»; «Vamos con ambas implementaciones»):
   - El menú de una marca pulsada, encima del renglón pulsado y centrado donde se pulsó, no encima de toda la marca. El
@@ -1320,6 +1367,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 21/12/2026 | El menú de una marca, encima del renglón pulsado y centrado donde se pulsó (0.50) | El usuario lo quería en el punto tocado; encima del renglón, para no tapar lo que se acaba de tocar, como pide la queja más repetida del menú flotante de Acrobat (sale donde se hace clic y tapa lo que se ajusta). «Hazlo con la 0.5» |
 | 21/12/2026 | Guardar con el visor propio, de prueba, en una copia «(copia Mesa)» junto al original, numerada si ya existe y sin pisar nada; después la pestaña es la copia (0.50; I15) | Lo pidió el usuario para probar sin riesgo (20/12: «únicamente una solución temporal de prueba, luego se guardará sobre el original, como todo el resto de visores»; 21/12: «Exacto»). La pestaña pasa a la copia como tras «Guardar como» en Acrobat: si se quedara en el original, el siguiente guardado partiría otra vez de él y perdería lo guardado antes |
 | 21/12/2026 | Lo cambiado mientras se guarda sigue sin guardar, en vez de no dejar cambiar nada mientras tanto (0.50) | Con el bloqueo, un cambio hecho en ese segundo se perdía o había que rechazarlo con un aviso; así el visor (`trasGuardar`) y la página (lo que mandó) saben qué quedó fuera y lo guarda el siguiente ⌘S |
+| 21/12/2026 | Antes de salir de la app (⌘Q, el Dock, apagar, reiniciar o cerrar la sesión, el botón rojo) o de recargarla (⌘R) con marcas sin guardar, la pregunta de cerrar una pestaña, en la Mesa y con su documento delante, una por documento y en el orden de las pestañas; Cancelar, o un guardado que falla, lo para todo (0.50.1) | El usuario, tras probar la 0.50: «El aviso no sale cuando se cierra la APP, por lo que los cambios no quedan guardados y esto no puede suceder. Debería salir el mismo aviso y volver al Gadget Mesa con el aviso». Una por documento, como Acrobat. Lo decide la página, que sabe qué está sin guardar (`hayCambios`, `antesDeSalir`); la envoltura espera 3 s a lo primero y sin límite a lo segundo (decide el usuario), y si la página no contesta pregunta ella, para que nunca se quede sin poder salir. Solo con el visor propio, el que guarda, como al cerrar una pestaña |
+| 21/12/2026 | Los cursores del visor propio: sobre el texto, la I del sistema con una insignia de la herramienta (el Resaltador, con el color y el símbolo de lo que hará; el Comentario y el Agente) (0.50.1) | Aprobado con la 0.50.1. La I se queda, porque se sigue seleccionando texto, y la insignia dice qué pasará al soltar; el punto caliente, el de la I, para no mover dónde empieza la selección. Al tachar, rojo, porque el tachado es siempre rojo (mesa.js, 0.12). Solo en el visor propio: el de Apple se quitará. Los de las notas, los cuadros y recortar (lista de paridad, 55 y 56), con la 0.51 y la 0.53 |
+| 21/12/2026 | Aplazado a la fase de producción: la tarea de instalar cierra la app sin preguntar (`pkill -x TCEE`, que manda SIGTERM: sin manejador) y no hay guardado automático ni recuperación tras una caída | El usuario (17:27): «lo dejamos para más adelante»; «GUÁRDALO para más adelante y asegúrate que lo solucionemos»; «lo resolveremos más adelante, con la Actualización»: cuando la app se actualice desde su propia pantalla, en vez de con la tarea de instalar, preguntará antes como con ⌘Q. Hasta entonces `scripts/instalar_app.sh` no cambia; antes de instalar conviene guardar las marcas (o salir con ⌘Q, que pregunta) |
 | 20/12/2026 | En la 0.49, comentar y borrar también las notas, los cuadros de texto y las marcas de otros programas que ya traía el PDF | Más de lo previsto en el plan (crear notas y cuadros, en la 0.51), avisado al usuario al empezar la 0.49 para que pudiera dejarlo para entonces. Es lo mismo que con el visor de Apple (lista de paridad, 19 y 41) y no cambia su dibujo |
 
 ## 3. Mapa de ficheros
@@ -1366,6 +1416,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Repetidos.swift` | Cabeceras, pies y números de página entre páginas (0.45, §1 y §7, «Cabeceras y pies (0.45)»): `RenglonFranja`, `BordesPagina` y `Repetidos` (`mascara`, `esRotulo`, `franjas`, `repetidos`, `tramos`, `deLaPagina`, `quitar`); sin AppKit ni PDFium; su copia en Python, en `seleccion_regla`; desde la 0.45.1, `clave`, `parecido`, `delRotulo`, `iguales` y `RenglonFranja.clave` y `.tolerancia` (escaneados) | 0.45 |
 | `app/mac/Visor/Enlaces.swift` | Enlaces (0.47, §1 y §7, «Enlaces (0.47)»): `Enlaces` (`enPunto`, `seSigue(comando:)`, `rotulo`, `sitio`, `url`, `altura`, `izquierda`, `franjaPrevia`), `SitioLectura` y `HistorialSaltos`; sin AppKit ni PDFium | 0.47 |
 | `app/mac/Visor/EnlacesVista.swift` | Lo que se enseña de los enlaces (0.47): `RotuloEnlace`, `BotonVolver` y `VistaPrevia` (AppKit; las pone MesaLectura) | 0.47 |
+| `app/mac/Visor/CursorHerramienta.swift` | El cursor sobre el texto con una herramienta de la paleta (0.50.1, §1): `CursorHerramienta` (`insignia`, la decisión sin ventana: símbolos y color de cada herramienta, modo y color, que prueba `probarCursorHerramienta` en PruebasMarcas.swift; `luminancia` y `simboloBlanco`; `cursor`, la I del sistema con la insignia, dibujada una vez por insignia). Los símbolos, copiados de los de la paleta (TCEE.swift, `BotonesMesa`; I2). AppKit; lo pone MesaLectura (`sobreDocumento`) | 0.50.1 |
 | `app/mac/Pruebas/PruebasEnlaces.swift` | Pruebas de `Enlaces.swift` (0.47), con enlaces y geometrías hechos a mano | 0.47 |
 | `app/mac/Visor/Marcas.swift` | Marcas (0.48, §7b): `MarcaPDF`, `LineaMarca`, `Marcas`, `ColorMarca` (la regla de colores de mesa.js), `AdornoMarca`, `VistaContorno`, `VistaSenal`, `ControlesMesa` (protocolo: la paleta y el menú de TCEE.swift) y `CapaControles`. Desde la 0.48.1, `Marcas.franjas` y `PintorMarcas` (los resaltados, pintados por la Mesa); desde la 0.49, `FormaMarca`, `MarcaPintada` (antes `ResaltadoMesa`), `CambioMarca`, `DiarioMarcas`, `Marcas.claseDe`, `aplicar`, `franjasPorPagina` y `pintada`, y `PintorMarcas.trazos` (también subrayados y tachados) | 0.48 |
 | `app/mac/Pruebas/PruebasMarcas.swift` | Pruebas de `Marcas.swift` y, con PDFium, de leer las marcas y del dibujo de la Mesa (0.48); desde la 0.49, `probarDiario` y la página con un diario | 0.48 |
@@ -1583,6 +1634,15 @@ Desde la 0.50, con el visor propio, `marcaPulsada` trae además `punto` {pagina,
 Mesa)» (I15) y contesta lo de `mesa_guardar.py` {incremental, puestas, quitadas} y además {ruta, titulo, copia}: el fichero
 donde se guardó, su nombre sin «.pdf» y si se hizo la copia ahora; errores nuevos: `guardando` (ya se está guardando esa
 pestaña) y `copia` (no se pudo copiar el original). Lo que ya había no cambia (I4).
+
+Desde la 0.50.1, la envoltura llama también ella a la página, sin `Nativo.pedir`, antes de salir de la app, de cerrar su
+ventana o de recargarla (`Delegado.preguntarAntesDe`, TCEE.swift): `window.PantallaMesa.hayCambios()`, síncrona, con
+`evaluateJavaScript` y 3 s como mucho (true: hay marcas sin guardar que se perderían; solo cuando ⌘S guarda, el visor
+propio), y, si es true, `window.PantallaMesa.antesDeSalir(motivo)` (motivo `salir` | `recargar`), con `callAsyncJavaScript`
+en el mundo de la página y sin límite de tiempo: una promesa que acaba en true (se sigue: todo guardado o descartado) o false
+(Cancelar, o un guardado que falló). Si la página no contesta, falla o no devuelve un booleano, pregunta la app. Para ponerse
+a la vista desde otra sección, la Mesa usa `window.App.ir(seccion)` (app.js). Mientras pregunta, la página usa las órdenes de
+siempre (`mesaMostrar`, `mesaGuardar`, `mesaMarco`). Las órdenes y los avisos no cambian (I4).
 
 ## 7. Selección
 
@@ -2059,6 +2119,7 @@ Punto de partida: de las 22 órdenes, con el propio 5 contestan «aún no está�
    56. Falta: cruz con Recortar, I con Texto, bocadillo con Comentario fuera del texto (T:3096-3109, 3166-3170); la cruz del Resaltador y el Agente fuera del texto se va con el recuadro.
    57. Falta: mano abierta en el asa de la paleta; flecha sobre la paleta, el menú y la tarjeta (T:3057-3066).
    58. Ya está: flecha entre páginas y sobre las barras; el primer movimiento, a la página web (L:2395-2401, 2432-2449).
+   58b. Hecho en la 0.50.1, nuevo (el de Apple no lo tiene): sobre el texto, la I con la insignia de la herramienta: el Resaltador, con el color y el símbolo de lo que hará; el Comentario y el Agente (`CursorHerramienta`, §1). 53, 54 y 58, igual; 55 y 56, con la 0.51 (notas y cuadros) y la 0.53 (recortar).
 8. Teclado (lo atiende la página: M:1383-1424; órdenes, M:1524-1548).
    59. Falta: 1, 2 y 3 dan el color a lo seleccionado o a la marca; si no, ponen el Resaltador con ese color (M:1398-1402).
    60. Falta: Esc suelta lo seleccionado o la marca y, si no hay nada, la herramienta; la orden ya está (L:1062-1065), pero la página no sabe que hay selección.
@@ -2085,6 +2146,7 @@ Punto de partida: de las 22 órdenes, con el propio 5 contestan «aún no está�
    78. No depende del visor: de una nota que ya estaba, solo comentario y /Rect; de «otra», solo el comentario; nada en PDF con contraseña o que no dejan anotar (G:171-187, 299-302).
    79. No depende del visor: `GUARDA_EN_PDF = false` (M:375-376): ⌘S dice «De prueba…»; en las pruebas, `TCEE_PRUEBA_GUARDA`.
    80. En la página: la pregunta al cerrar con cambios, que solo sale con el guardado activo (M:209-213, 1113-1137).
+   80b. Hecho en la 0.50.1, nuevo (con el de Apple no hacía falta: no guarda): la misma pregunta al salir de la app (⌘Q, el Dock, apagar o cerrar la sesión, el botón rojo) y al recargarla (⌘R), en la Mesa y una por documento con cambios (`hayCambios`, `antesDeSalir`; §1 y §6). Para la fase de producción (§2): la tarea de instalar sigue cerrando sin preguntar, sin guardado automático ni recuperación tras una caída.
    81. A medias: leer las marcas al abrir: id = /NM o `p<pág>-<Tipo>-<x0>,<y0>,<x1>,<y1>` (/Rect con un decimal, como el script); tipo, clase, color #RRGGBB, renglones, texto de debajo, comentario y autor; en los cuadros, tamaño y color de la letra; juntar por /NM; fuera Link, Widget y Popup (T:3517-3583; G:101-114). PDFium ya las dibuja, pero abrir contesta `marcas: []` (L:753).
 12. Contrato (T:4111-4190; §6), resumen de lo anterior: `mesaMarcar` {doc, marca} → {lineas}; `mesaQuitarMarca`;
     `mesaOcultarMarca`; `mesaRecortar`; `mesaGuardar`; `mesaMenu` y `mesaHerramienta` de verdad; `mesaAbrir` con las
@@ -2167,6 +2229,9 @@ anotación por página con el mismo /NM; el comentario en /Contents: lo hace `me
 el renglón pulsado), 62 (⌘S), 75–78 (`mesaGuardar` con el script, tal cual), 79 (con el visor propio guarda sin
 `GUARDA_EN_PDF`, que sigue en false para el de Apple) y 80 (la pregunta al cerrar con cambios). La copia en Python de
 `LectorMarcas` lee bien lo guardado (`ida_vuelta_guardar.py`).
+
+**Hecho en la 0.50.1** (dos cosas nuevas, que el de Apple no tiene, apuntadas en la lista como 58b y 80b): el cursor con la
+insignia de la herramienta sobre el texto y la pregunta al salir de la app o recargarla con marcas sin guardar.
 
 **Dibujo de subrayados y tachados (0.49)** (I13). Hasta la 0.48.1 se los dejaba a PDFium sin el dibujo de su programa
 (`FPDFAnnot_SetAP(…, nil)`) y con el color de la Mesa, y PDFium les hacía uno: una raya de 1 punto de lado a lado de cada
@@ -2267,6 +2332,8 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1674 desde la 0.50.1 [Probable: contado a mano]: 5 más en `PruebasMarcas.swift` (`probarCursorHerramienta`, sin
+  PDFium). Sin PDFium, T = 1317.
 - T = 1669 desde la 0.50 [Probable: contado a mano]: 3 más en `PruebasMarcas.swift` (`probarGuardado`, sin PDFium). Sin
   PDFium, T = 1312. En la nube, además, `python3 -I scripts/visor/ida_vuelta_guardar.py --pdfium /tmp/venv-pdfium/bin/python`
   (guardar y volver a leer) y `python3 -I scripts/prueba_mesa_guardar.py` (el script de guardar).
@@ -3971,6 +4038,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 21/12/2026 | 0.50.1 | Preguntar antes de salir de la app, de cerrar su ventana o de recargarla con marcas sin guardar: en TCEE.swift, `Delegado` con `NSWindowDelegate` (`applicationShouldTerminate` con `.terminateLater`, `windowShouldClose`, `recargar`, `preguntarAntesDe`, `preguntarEnLaMesa`, `preguntarSinPagina`, `traerVentana`, `applicationWillTerminate`) y `RegistroMesa.esperar`; en la página, `hayCambios`, `antesDeSalir`, `preguntarAlCerrar(d, motivo)` (quitada sin contestar, como Cancelar) y `App.ir` en app.js. Los cursores de las herramientas en el visor propio: `Visor/CursorHerramienta.swift` y, en `MesaLectura`, el modo y el color de `mesaHerramienta` y el cursor en el acto. Aplazados a la fase de producción (§2): el instalador que cierra sin preguntar, el guardado automático y la recuperación tras una caída. Pruebas: `probarCursorHerramienta` (5; T = 1674) y 10 en `ver_mesa.js` | Nube: sintaxis y nombres (`--modulos`), instalador simulado 12/12, `ver_mesa.js` «Todo bien» (tres veces seguidas) |
 | 21/12/2026 | 0.50 | El menú de una marca en el renglón pulsado (`punto` en `marcaPulsada`, `anclaPulsada` en mesa.js) y guardar con el visor propio, de prueba, en una copia «(copia Mesa)» (I15): `MesaLectura.destinoGuardado`, `esCopiaMesa`, `guardar` y `pasarA`; `DiarioMarcas.trasGuardar`; `MesaMac.ejecutarGuardado` (lo de MesaMac.guardar, compartido); en la página, `guardar` con lo cambiado mientras tanto, la pestaña en la copia y el aviso «marcas» sin las borradas; pruebas: `probarGuardado`, `ver_mesa.js` e `ida_vuelta_guardar.py` | Nube: sintaxis y nombres (`--modulos`), instalador simulado 12/12, `ver_mesa.js` «Todo bien», `prueba_mesa_guardar.py` e `ida_vuelta_guardar.py`, «Todo bien» |
 | 21/12/2026 | — | 0.49 instalada (9:46, 1666 de 1666) y probada («El resaltado funciona perfectamente»); la prueba fija, válida: 0 atascos, en uso máx 398 MB | Mac: `mesa.log` y `prueba_fija.py` |
 | 20/12/2026 | 0.49 | Hacer, cambiar y borrar marcas con el visor propio, sin guardar: en `Marcas.swift`, `FormaMarca`, `MarcaPintada`, `CambioMarca`, `DiarioMarcas`, `Marcas.claseDe`, `aplicar`, `franjasPorPagina`, `pintada` y `PintorMarcas.trazos` (subrayados y tachados, pintados por la Mesa: I13); en el motor, `homogeneizar` con el diario, `Primera`, `ponerDiario` y `pintarMarcas`; en `MesaLectura`, `marcar`, `quitarMarca`, el diario de la pestaña, las versiones de las páginas y las imágenes anticuadas (I14); mesaMarcar y mesaQuitarMarca en TCEE.swift; Ajustes › Mesa; pruebas: `probarDiario`, el diario en `CasosMarcas.swift` | Nube: sintaxis y nombres (`--modulos`), instalador simulado, `ver_mesa.js`; los casos con la 8193, y con ellos el fallo del id de los trazos a mano (arreglado: `Primera`) |

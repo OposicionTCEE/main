@@ -1185,21 +1185,35 @@ window.PantallaMesa = (() => {
     lista.hidden = false;
   }
 
-  /** Cerrar un documento con marcas sin guardar (solo cuando ⌘S ya guarda): Guardar, No guardar o Cancelar */
-  function preguntarAlCerrar(d) {
+  /** Cerrar un documento con marcas sin guardar (solo cuando ⌘S ya guarda): Guardar, No guardar o Cancelar. Desde la 0.50.1,
+   *  también al salir de la app o al recargarla (antesDeSalir): motivo 'salir' | 'recargar' solo cambia lo que dice que se pierde */
+  const SE_PIERDEN = { salir: 'al cerrar la app', recargar: 'al recargar la app' };
+  function preguntarAlCerrar(d, motivo) {
     return new Promise((listo) => {
       cerrarDialogo();
       const el = document.createElement('div');
       el.className = 'mesa-dlg-fondo';
       el.innerHTML = `<section class="mesa-dlg" role="alertdialog" aria-modal="true" aria-labelledby="mesa-dlg-titulo" aria-describedby="mesa-dlg-texto" data-modo="cerrar">
         <h2 id="mesa-dlg-titulo">¿Guardar las marcas de «${esc(corta(d.titulo, 60))}»?</h2>
-        <p id="mesa-dlg-texto" class="mesa-dlg-texto">Si no las guardas, los cambios en sus marcas se pierden al cerrarlo.</p>
+        <p id="mesa-dlg-texto" class="mesa-dlg-texto">Si no las guardas, los cambios en sus marcas se pierden ${SE_PIERDEN[motivo] || 'al cerrarlo'}.</p>
         <footer><button type="button" class="mesa-boton" data-dlg="descartar">No guardar</button><span class="mesa-dlg-hueco"></span>
           <button type="button" class="mesa-boton" data-dlg="cancelar">Cancelar</button>
           <button type="button" class="mesa-boton mesa-dlg-principal" data-dlg="guardar">Guardar</button></footer>
       </section>`;
       document.body.appendChild(el);
-      const fin = (que) => { cerrarDialogo(); listo(que); };
+      // 0.50.1: si la ventanita se quita sin contestar (al dejar la Mesa con ⌃Tab, o porque se abre otra), cuenta como
+      // Cancelar: quien espera la respuesta (cerrar la pestaña, salir de la app o recargarla) no se queda esperando siempre
+      let contestada = false;
+      let vigia = null;
+      const fin = (que) => {
+        if (contestada) return;
+        contestada = true;
+        if (vigia) vigia.disconnect();
+        if (dialogo && dialogo.el === el) cerrarDialogo(); else el.remove();
+        listo(que);
+      };
+      vigia = new MutationObserver(() => { if (!el.isConnected) fin('cancelar'); });
+      vigia.observe(document.body, { childList: true });
       dialogo = { modo: 'cerrar', d, el, cerrar: fin };
       el.addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-dlg]');
@@ -1210,6 +1224,46 @@ window.PantallaMesa = (() => {
       colocarDialogo();
       el.querySelector('.mesa-dlg-principal').focus();
     });
+  }
+
+  // ---------------------------------------------------------------- salir de la app o recargarla (0.50.1)
+  // Lo pide la envoltura (TCEE.swift, Delegado.preguntarAntesDe) con ⌘Q, al apagar el Mac o cerrar la sesión, con el botón
+  // rojo de la ventana y con ⌘R: primero hayCambios() y, si hay, antesDeSalir(motivo). El usuario (21/12/2026): «Debería salir
+  // el mismo aviso y volver al Gadget Mesa con el aviso». La misma pregunta que al cerrar una pestaña, en la Mesa y con su
+  // documento delante, una por documento con cambios y en el orden de las pestañas, como Acrobat. Como al cerrar una pestaña,
+  // solo cuando ⌘S guarda (con el visor propio)
+  const conCambios = () => (guarda() ? docs.filter((d) => !d.vacia && d.cambios) : []);
+  /** ¿Se perdería algo al salir o al recargar? Marcas sin guardar o un texto a medio escribir en la página */
+  const hayCambios = () => guarda() && (conCambios().length > 0 || !!editorTexto);
+
+  /** La Mesa a la vista: si se está en otra sección, se va a ella (App.ir, app.js) y se espera a que esté puesta, 2 s como
+   *  mucho (si no llega a tiempo, se pregunta igual: la ventanita va encima de todo) */
+  async function traerMesa() {
+    const puesta = () => !!(raiz && raiz.isConnected && raiz.querySelector('.mesa'));
+    if (!puesta() && window.App && window.App.ir) window.App.ir('mesa');
+    const hasta = Date.now() + 2000;
+    while (!puesta() && Date.now() < hasta) await new Promise((listo) => setTimeout(listo, 50));
+  }
+
+  let saliendo = null;   // la pregunta en curso: una sola a la vez
+  /** true: se sigue (todo guardado o descartado); false: Cancelar en alguna pregunta, o no se pudo guardar (como Cancelar) */
+  function antesDeSalir(motivo) {
+    if (!saliendo) saliendo = preguntarAntesDeSalir(motivo === 'recargar' ? 'recargar' : 'salir').finally(() => { saliendo = null; });
+    return saliendo;
+  }
+
+  async function preguntarAntesDeSalir(motivo) {
+    if (!hayCambios()) return true;
+    await traerMesa();
+    if (editorTexto) await terminarTexto();   // el texto a medio escribir pasa a su marca (o se va, si está vacío)
+    for (const d of conCambios()) {
+      if (!docs.includes(d) || !d.cambios) continue;   // cerrado o guardado mientras tanto
+      if (d.id !== activo) await mostrarDoc(d.id);
+      const que = await preguntarAlCerrar(d, motivo);
+      if (que === 'cancelar') return false;
+      if (que === 'guardar' && !(await guardar(d))) return false;
+    }
+    return true;
   }
 
   // ---------------------------------------------------------------- pintar
@@ -1674,5 +1728,5 @@ window.PantallaMesa = (() => {
   }
   if (window.Ajustes) window.Ajustes.registrar('mesa', { titulo: 'Mesa', orden: 2.5, pintar: pintarAjustes });
 
-  return { mostrar, ocultar, tecla, evento, resumen: () => ({ activa: doc() ? doc().titulo : null, n: docs.length, marcas: doc() ? doc().marcas.length : 0 }) };
+  return { mostrar, ocultar, tecla, evento, hayCambios, antesDeSalir, resumen: () => ({ activa: doc() ? doc().titulo : null, n: docs.length, marcas: doc() ? doc().marcas.length : 0 }) };
 })();

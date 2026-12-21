@@ -536,6 +536,13 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     comprobar((await p.$$('.mesa-pestana')).length === 1 && !(await ops(p, 'mesaCerrar')).length, 'cerrar con marcas sin guardar pregunta; Cancelar no cierra');
     await p.evaluate(() => { window.TCEE_PRUEBA_GUARDA = false; });
+    // 0.50.1: con el visor de Apple, ⌘S no guarda: salir de la app o recargarla no pregunta, aunque haya marcas sin guardar
+    // (como cerrar una pestaña)
+    const sinPregunta = await p.evaluate(async () => ({ hay: window.PantallaMesa.hayCambios(),
+      salir: await window.PantallaMesa.antesDeSalir('salir'), recargar: await window.PantallaMesa.antesDeSalir('recargar') }));
+    comprobar(sinPregunta.hay === false && sinPregunta.salir === true && sinPregunta.recargar === true && !(await p.$('.mesa-dlg'))
+      && !!(await p.$('.mesa-pestana.activa .mesa-p-cambios')),
+      `0.50.1: con el visor de Apple, salir o recargar la app no pregunta (⌘S aún no guarda): ${JSON.stringify(sinPregunta)}`);
     await panel(p, 'indice');
 
     // algo encima (Ajustes): la vista nativa pasa por debajo de la página y el hueco se vuelve transparente (se sigue viendo)
@@ -779,6 +786,90 @@ const errores = [], fallos = [];
       && g2.quitar.join(',') === 'acrobat-3' && !(await p.$('.mesa-pestana.activa .mesa-p-cambios'))
       && /Guardado en el PDF\./.test(await p.textContent('.mesa-estado')),
       `0.50: el siguiente ⌘S manda solo lo cambiado mientras tanto (y la borrada no volvió): ${JSON.stringify(g2 && { poner: g2.poner.map((x) => `${x.id}:${x.color}`), quitar: g2.quitar })}`);
+
+    // 0.50.1: salir de la app o recargarla con marcas sin guardar. Lo pide la envoltura (TCEE.swift, preguntarAntesDe):
+    // PantallaMesa.hayCambios() y, si hay, antesDeSalir(motivo), que hace la pregunta de cerrar una pestaña, una por documento
+    // con cambios, y contesta true (se sigue) o false (Cancelar, o no se pudo guardar)
+    const hay = () => p.evaluate(() => window.PantallaMesa.hayCambios());
+    const nGuardar = async () => (await ops(p, 'mesaGuardar')).length;
+    const salir = (motivo) => p.evaluate((x) => { window.__salir = undefined; window.PantallaMesa.antesDeSalir(x).then((v) => { window.__salir = v; }); }, motivo);
+    const resultado = async () => { await p.waitForFunction(() => window.__salir !== undefined); return p.evaluate(() => window.__salir); };
+    // cada pregunta nueva se apunta (data-visto) para no confundirla con la anterior, que se va justo antes
+    const pregunta = async () => {
+      const h = await p.waitForSelector('.mesa-dlg[data-modo="cerrar"]:not([data-visto])');
+      return h.evaluate((x) => { x.dataset.visto = '1'; return { titulo: x.querySelector('h2').textContent, texto: x.querySelector('.mesa-dlg-texto').textContent }; });
+    };
+    const contestar = (b) => p.click(`.mesa-dlg[data-modo="cerrar"][data-visto] [data-dlg="${b}"]`);
+    const marcarEn = async (doc) => {
+      await ev({ tipo: 'seleccion', doc, texto: 'Otra frase para salir', zona: false, lineas: [{ pagina: 4, x: 72, y: 500, ancho: 200, alto: 14 }],
+        ancla: { pagina: 4, x: 72, y: 500, ancho: 200, alto: 14 }, pantalla: { x: 300, y: 160, ancho: 200, alto: 16 } });
+      await espera(p);
+      await ev({ tipo: 'menu', accion: 'resaltador' });
+      await espera(p);
+    };
+    const sinNada = await p.evaluate(async () => ({ hay: window.PantallaMesa.hayCambios(), sigue: await window.PantallaMesa.antesDeSalir('salir') }));
+    comprobar(sinNada.hay === false && sinNada.sigue === true && !(await p.$('.mesa-dlg')),
+      `0.50.1: sin nada que guardar, salir no pregunta: ${JSON.stringify(sinNada)}`);
+    await marcarEn(1);
+    comprobar(await hay(), '0.50.1: con una marca sin guardar, hayCambios() es true');
+    let antesGuardar = await nGuardar();
+    await salir('salir');
+    let q = await pregunta();
+    comprobar(/^¿Guardar las marcas de «.*MISHKIN \(1996\).*»\?$/.test(q.titulo) && q.texto === 'Si no las guardas, los cambios en sus marcas se pierden al cerrar la app.',
+      `0.50.1: al salir, la pregunta de cerrar una pestaña, con «al cerrar la app»: ${JSON.stringify(q)}`);
+    await p.screenshot({ path: path.join(salida, 'salir-sin-guardar.png') });
+    await contestar('cancelar');
+    comprobar((await resultado()) === false && (await nGuardar()) === antesGuardar && await hay() && !(await p.$('.mesa-dlg')),
+      '0.50.1: Cancelar: no se sale (false) y no se guarda nada');
+    await salir('recargar');
+    q = await pregunta();
+    comprobar(q.texto === 'Si no las guardas, los cambios en sus marcas se pierden al recargar la app.',
+      `0.50.1: al recargar, «al recargar la app»: ${JSON.stringify(q)}`);
+    await contestar('descartar');
+    comprobar((await resultado()) === true && (await nGuardar()) === antesGuardar,
+      '0.50.1: No guardar: se sigue (true) sin guardar');
+    await p.evaluate(() => { window.__guardarComo = { ok: false, codigo: 'prueba', error: 'No se ha podido guardar (prueba).' }; });
+    await salir('salir');
+    await pregunta();
+    await contestar('guardar');
+    comprobar((await resultado()) === false && (await nGuardar()) === antesGuardar + 1 && await hay(),
+      '0.50.1: Guardar, si no se puede guardar: no se sale (false), como Cancelar');
+    await p.evaluate(() => { window.__guardarComo = { copia: false, ruta: 'x', titulo: 'x' }; });
+    antesGuardar = await nGuardar();
+    await salir('salir');
+    await pregunta();
+    await contestar('guardar');
+    const r4 = await resultado();
+    const gs = await ultimo(p, 'mesaGuardar');
+    comprobar(r4 === true && (await nGuardar()) === antesGuardar + 1 && gs.doc === 1 && gs.poner.length === 1 && !(await hay()),
+      `0.50.1: Guardar: se guarda (mesaGuardar), se sigue (true) y ya no hay cambios: ${JSON.stringify(gs && gs.poner.map((x) => x.id))}`);
+    // dos documentos con cambios, desde otra sección: la Mesa vuelve a la vista y pregunta por cada uno, en el orden de las
+    // pestañas, con el suyo delante
+    await marcarEn(1);
+    await ev({ tipo: 'soltar', rutas: ['/Users/prueba/Descargas/Informe BCE.pdf'] });
+    await p.waitForFunction(() => document.querySelectorAll('.mesa-pestana').length === 2);
+    const segundo = await p.evaluate(() => window.PantallaMesa.resumen().activa);
+    const idSegundo = Number(await p.getAttribute('.mesa-pestana.activa', 'data-doc'));
+    await marcarEn(idSegundo);
+    // a Relaciones, que se pinta en el acto (Temas carga el temario la primera vez, y dejarla antes de que acabe ya daba un
+    // error en la consola, de temas.js)
+    await p.evaluate(() => { location.hash = '#relaciones'; });
+    await p.waitForFunction(() => !document.querySelector('.mesa') && !!document.querySelector('.vacia h1'));
+    antesGuardar = await nGuardar();
+    await salir('salir');
+    const q1 = await pregunta();
+    const mostrado1 = (await ultimo(p, 'mesaMostrar')).doc;
+    const enMesa = await p.evaluate(() => location.hash.startsWith('#mesa') && !!document.querySelector('.mesa'));
+    await contestar('descartar');
+    const q2 = await pregunta();
+    const mostrado2 = (await ultimo(p, 'mesaMostrar')).doc;
+    await contestar('guardar');
+    const r5 = await resultado();
+    const g3 = await ultimo(p, 'mesaGuardar');
+    comprobar(enMesa && /MISHKIN/.test(q1.titulo) && mostrado1 === 1 && q2.titulo === `¿Guardar las marcas de «${segundo}»?` && mostrado2 === idSegundo
+      && idSegundo !== 1 && r5 === true && (await nGuardar()) === antesGuardar + 1 && g3.doc === idSegundo
+      && !!(await p.$('.mesa-pestana[data-doc="1"] .mesa-p-cambios')) && !(await p.$(`.mesa-pestana[data-doc="${idSegundo}"] .mesa-p-cambios`)),
+      `0.50.1: dos documentos con cambios, desde otra sección: la Mesa vuelve y pregunta por cada uno, en orden y con el suyo delante: ${JSON.stringify({ enMesa, q1: q1.titulo, mostrado1, q2: q2.titulo, mostrado2, guardado: g3 && g3.doc, r5 })}`);
     await p.evaluate(() => { window.__guardarComo = null; });
     await ctx.close();
   }

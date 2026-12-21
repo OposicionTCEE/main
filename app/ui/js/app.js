@@ -123,6 +123,7 @@
     if (s === actual) return;
     location.hash = ultimo[s] || `#${s}`;
   }
+  window.App.ir = ir;   // 0.50.1: la Mesa se pone a la vista para preguntar antes de salir de la app (mesa.js, antesDeSalir)
   // ir a cada sección: órdenes sin atajo de fábrica (se le puede poner uno en Ajustes › General › Atajos de teclado)
   for (const [s, n] of SECCIONES) {
     window.Comandos.definir({ id: `app.ir.${s}`, titulo: `Ir a ${n}`, descripcion: 'Donde la dejaste (la misma pestaña del editor, el mismo mes…).',

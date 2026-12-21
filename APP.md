@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.50, 8-21/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.50.1, 8-21/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1815,3 +1815,20 @@ después.
   otra nueva); abrir la copia en Vista Previa (las marcas, en ella); cerrar una pestaña con cambios (pregunta); cambiar a
   otra pestaña unos segundos y volver; cerrar la app y abrirla (vuelve la copia, con sus marcas). Decir a Claude «hecho» y
   qué no sale como se esperaba.
+
+  **0.50.1 (21/12/2026, de prueba)**: con marcas sin guardar (con el visor propio), al salir de la app (⌘Q, Salir en el
+  Dock, apagar o reiniciar el Mac, cerrar la sesión), al cerrarla con el botón rojo o al recargarla (⌘R) sale la misma
+  pregunta que al cerrar una pestaña, en la Mesa (si estabas en otra sección, la app vuelve a ella) y con el documento
+  delante: una por cada documento con cambios, por el orden de las pestañas. Guardar guarda y pasa al siguiente; No guardar
+  pasa al siguiente sin guardar; Cancelar, en cualquiera, deja la app abierta (o sin recargar), igual que si un guardado
+  falla. Sin nada que guardar, sale o recarga sin preguntar. Si la página no contestara, pregunta la propia app si salir (o
+  recargar) igualmente. Ojo: la tarea de instalar sigue cerrando la app sin preguntar (lo decidiste para más adelante, cuando
+  la app se actualice sola): guarda las marcas antes de instalar. Y, sobre el texto, el cursor dice qué herramienta tienes:
+  con el Resaltador, la I con un cuadradito del color que vas a poner y el dibujo de Resaltar, Subrayar o Tachar (tachar,
+  siempre en rojo, como el tachado); con el Agente, unas chispas en magenta; con Comentario, un bocadillo en gris; con
+  Seleccionar, la I de siempre. Cómo probarla: instalar (sin prueba fija); hacer marcas sin guardar en dos documentos; ⌘Q y,
+  en la primera pregunta, Cancelar (la app sigue abierta y no se guarda nada); ⌘Q otra vez: No guardar en el primero y
+  Guardar en el segundo (la app se cierra; al abrirla, el segundo vuelve con sus marcas y el primero sin las que no
+  guardaste); lo mismo con el botón rojo y con ⌘R (dice «al recargar la app»), también estando en otra sección, como Temas;
+  con el Resaltador puesto, pasar el ratón por el texto con cada color (1, 2, 3 y 4) y cada modo, y luego con el Agente, con
+  Comentario y con Seleccionar. Decir a Claude «hecho» y qué no sale como se esperaba.

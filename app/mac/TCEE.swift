@@ -2068,6 +2068,9 @@ enum RegistroMesa {
 
     /// Un punto con un decimal
     static func p(_ x: NSPoint) -> String { String(format: "(%.1f,%.1f)", Double(x.x), Double(x.y)) }
+
+    /// Espera a que esté escrito todo lo anotado (0.50.1: al salir de la app, que si no podría acabar antes que la cola)
+    static func esperar() { cola.sync {} }
 }
 
 /// Si la app se cae (0.12): lo que dice Swift al caerse («Fatal error: …», que va a stderr) y la pila de llamadas quedan en
@@ -4286,7 +4289,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     var ventana: NSWindow!
     var web: WKWebView!
     var esquema: Esquema!   // se guarda aquí para que viva tanto como la app
@@ -4313,6 +4316,7 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
                            styleMask: [.titled, .closable, .miniaturizable, .resizable],
                            backing: .buffered, defer: false)
         ventana.isReleasedWhenClosed = false   // la ventana la guarda esta clase: sin esto, cerrarla la liberaría dos veces
+        ventana.delegate = self                // 0.50.1: el botón rojo pregunta antes si hay marcas sin guardar (windowShouldClose)
         ventana.title = "TCEE"
         ventana.titleVisibility = .hidden
         ventana.titlebarAppearsTransparent = true
@@ -4384,6 +4388,132 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
+    // MARK: - Salir o recargar con marcas sin guardar (0.50.1)
+    // El usuario (21/12/2026): «El aviso no sale cuando se cierra la APP, por lo que los cambios no quedan guardados y esto no
+    // puede suceder. Debería salir el mismo aviso y volver al Gadget Mesa con el aviso». Antes de salir (⌘Q, el Dock, apagar
+    // el Mac o cerrar la sesión: applicationShouldTerminate; el botón rojo: windowShouldClose, y luego se sale) o de recargar
+    // (⌘R), se le pregunta a la página si en la Mesa hay marcas sin guardar (PantallaMesa.hayCambios, 3 s como mucho) y, si
+    // las hay, ella hace la misma pregunta que al cerrar una pestaña, en la Mesa y una por documento (PantallaMesa.antesDeSalir,
+    // sin límite de tiempo: decide el usuario). Si la página no contesta, pregunta la app (preguntarSinPagina). Fuera, para la
+    // fase de producción (VISOR.md §2): el instalador cierra la app sin preguntar (pkill) y no hay guardado automático ni
+    // recuperación tras una caída
+
+    /// Una pregunta abierta: otro ⌘Q, el botón rojo o ⌘R, mientras tanto, no hacen nada
+    private var preguntandoSalida = false
+    /// Ya se ha preguntado y el usuario sigue: se sale sin volver a preguntar
+    private var salidaConfirmada = false
+    /// La consulta de hayCambios en curso: lo que llega tarde (la respuesta tras los 3 s, o el reloj tras la respuesta) no cuenta
+    private var consultaSalida = 0
+    static let jsHayCambios = "!!(window.PantallaMesa && window.PantallaMesa.hayCambios && window.PantallaMesa.hayCambios())"
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if salidaConfirmada { return .terminateNow }
+        if preguntandoSalida {
+            RegistroMesa.anotar("app: salir, ya hay una pregunta abierta: no se hace nada")
+            return .terminateCancel
+        }
+        preguntarAntesDe("salir", origen: "⌘Q, el Dock o el Mac") { seguir in
+            if seguir { self.salidaConfirmada = true }
+            NSApp.reply(toApplicationShouldTerminate: seguir)
+        }
+        return .terminateLater
+    }
+
+    /// El botón rojo (y Ventana › Cerrar): cerrar la ventana cierra la app (applicationShouldTerminateAfterLastWindowClosed), así
+    /// que la ventana no se cierra mientras se pregunta (la página tiene que seguir a la vista) y, si se sigue, se sale
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === ventana, !salidaConfirmada else { return true }
+        if preguntandoSalida {
+            RegistroMesa.anotar("app: salir, ya hay una pregunta abierta: no se hace nada")
+            return false
+        }
+        preguntarAntesDe("salir", origen: "botón rojo") { seguir in
+            guard seguir else { return }
+            self.salidaConfirmada = true
+            NSApp.terminate(nil)
+        }
+        return false
+    }
+
+    /// Lo anotado en mesa.log, escrito antes de que acabe la app (la cola del registro escribe aparte)
+    func applicationWillTerminate(_ aviso: Notification) { RegistroMesa.esperar() }
+
+    /// motivo: "salir" o "recargar" (lo que dice la pregunta); origen, para el registro (solo palabras, nunca nombres de
+    /// documentos). `listo(true)`: se sigue
+    private func preguntarAntesDe(_ motivo: String, origen: String, _ listo: @escaping (Bool) -> Void) {
+        preguntandoSalida = true
+        consultaSalida += 1
+        let n = consultaSalida
+        let acabar: (Bool, String) -> Void = { seguir, como in
+            self.preguntandoSalida = false
+            RegistroMesa.anotar("app: \(motivo) (\(origen)), \(como)")
+            listo(seguir)
+        }
+        // si en 3 s la página no contesta (colgada o sin cargar), pregunta la app
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard self.consultaSalida == n else { return }
+            self.consultaSalida += 1
+            self.preguntarSinPagina(motivo, "la página no contesta en 3 s", acabar)
+        }
+        web.evaluateJavaScript(Delegado.jsHayCambios) { valor, error in
+            guard self.consultaSalida == n else { return }
+            self.consultaSalida += 1
+            guard error == nil, let hay = valor as? Bool else {
+                self.preguntarSinPagina(motivo, "la página no sabe si hay cambios", acabar)
+                return
+            }
+            if hay {
+                self.preguntarEnLaMesa(motivo, acabar)
+            } else {
+                acabar(true, "sin marcas sin guardar: sigue")
+            }
+        }
+    }
+
+    /// La pregunta de la Mesa (mesa.js, antesDeSalir): en la Mesa, con cada documento con cambios delante; contesta cuando el
+    /// usuario ha decidido en todos (true) o ha cancelado (false). Si la página falla, pregunta la app
+    private func preguntarEnLaMesa(_ motivo: String, _ acabar: @escaping (Bool, String) -> Void) {
+        traerVentana()
+        web.callAsyncJavaScript("return await window.PantallaMesa.antesDeSalir(motivo)", arguments: ["motivo": motivo],
+                                in: nil, in: .page) { resultado in
+            switch resultado {
+            case .success(let v):
+                let seguir = (v as? Bool) == true
+                acabar(seguir, seguir ? "preguntado en la Mesa: sigue" : "preguntado en la Mesa: cancelado")
+            case .failure:
+                self.preguntarSinPagina(motivo, "la pregunta de la Mesa ha fallado", acabar)
+            }
+        }
+    }
+
+    /// Sin respuesta de la página: la app pregunta si se sigue igualmente, avisando de que las marcas sin guardar de la Mesa,
+    /// si las hay, se perderían. Cancelar es lo que hace ↩
+    private func preguntarSinPagina(_ motivo: String, _ porque: String, _ acabar: @escaping (Bool, String) -> Void) {
+        traerVentana()
+        let salir = motivo == "salir"
+        let alerta = NSAlert()
+        alerta.alertStyle = .warning
+        alerta.messageText = salir ? "¿Salir de TCEE igualmente?" : "¿Recargar TCEE igualmente?"
+        alerta.informativeText = "No se ha podido saber si en la Mesa hay marcas sin guardar. Si las hay, se pierden al "
+            + (salir ? "cerrar la app." : "recargar la app.")
+        alerta.addButton(withTitle: "Cancelar")
+        let seguir = alerta.addButton(withTitle: salir ? "Salir" : "Recargar")
+        seguir.hasDestructiveAction = true
+        alerta.beginSheetModal(for: ventana) { respuesta in
+            let si = respuesta == .alertSecondButtonReturn
+            acabar(si, "\(porque): \(si ? "el usuario sigue" : "cancelado")")
+        }
+    }
+
+    /// La ventana, delante y a la vista (minimizada, oculta o con la app detrás, al salir desde el Dock o al apagar el Mac),
+    /// para que se vea la pregunta
+    private func traerVentana() {
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        if ventana.isMiniaturized { ventana.deminiaturize(nil) }
+        ventana.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     /// Carpeta TCEE: la que dejó el instalador; si no hay, ~/TCEE
     static func carpetaTCEE() -> URL {
         if let ruta = Bundle.main.object(forInfoDictionaryKey: "TCEERaiz") as? String, !ruta.isEmpty {
@@ -4392,7 +4522,16 @@ final class Delegado: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("TCEE", isDirectory: true)
     }
 
-    @objc func recargar(_ emisor: Any?) { web.reloadFromOrigin() }
+    /// Visualización › Recargar (⌘R). Desde la 0.50.1, antes pregunta si hay marcas sin guardar en la Mesa (preguntarAntesDe)
+    @objc func recargar(_ emisor: Any?) {
+        guard !preguntandoSalida else {
+            RegistroMesa.anotar("app: recargar, ya hay una pregunta abierta: no se hace nada")
+            return
+        }
+        preguntarAntesDe("recargar", origen: "⌘R") { seguir in
+            if seguir { self.web.reloadFromOrigin() }
+        }
+    }
 
     /// Visualización › Mostrar u ocultar el menú lateral (⌥S; queda solo el botón del menú): lo hace la página (app.js, App.alternarMenu)
     @objc func alternarMenu(_ emisor: Any?) {
