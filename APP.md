@@ -361,6 +361,32 @@ usuario a mano: él, a las 23:34). Desde la 0.56.1, sin cambios en la envoltura:
   caracteres). Si vuelve a pasar, esas líneas dicen cuál de las dos causas fue.
 - **Pruebas**: `ver_arrastre.js` (§9).
 
+### El clic que vuelve al editor (0.56.2)
+
+La 0.56.1 no lo arregló: el usuario lo volvió a ver a las 23:44 y lo grabó (vídeo de 58 s, de las 23:45), y en `editor.log` no
+hubo ninguna línea de arrastre acabado solo, así que no era un arrastre que se quedara pegado. Lo que enseñan los dos vídeos,
+fotograma a fotograma [Seguro]: el usuario pulsa un botón de la app (el de los agentes, que abre su menú, o una entrada del
+índice) y el editor se queda sin el foco; luego hace un solo clic en el texto y, en el mismo fotograma, lo que se ve salta unas
+40 líneas hacia la selección de antes y queda seleccionado todo lo que va de allí a donde pulsó (a las 23:45:39, de la 1051 a
+la 1096 de 3.B.9). Por qué [Probable]: al ponerle el foco con ese clic, CodeMirror llama a `focus({preventScroll: true})`, que
+WebKit 26 no respeta y desplaza el editor; CodeMirror mide el clic antes del salto y lo vuelve a medir después (con el más
+mínimo movimiento del dedo al pulsar), y lo toma por un arrastre entre los dos sitios. CodeMirror trae un arreglo para eso en
+Safari 26 (guarda lo desplazado, pone el foco sin `preventScroll` y lo devuelve en el acto: `va` en su paquete), pero lo decide
+por el «Version/26» del agente de usuario, y el de WKWebView no lo lleva: en la app, ese arreglo no se aplicaba. Una prueba que
+imita a WebKit 26 (el salto al poner el foco, en el acto o 30 ms después) repite el síntoma con el código de la 0.56.1 (7340
+caracteres seleccionados y lo que se ve, de 4212 a 588 px) y lo evita con el de la 0.56.2.
+
+- **El arreglo** (`latexcm.js`, «el clic que vuelve al editor»): antes de que CodeMirror vea un clic en el texto con el editor
+  sin el foco, se le pone el foco y se devuelve en el acto lo desplazado (como el arreglo de CodeMirror para Safari 26); y,
+  mientras dura esa pulsación y 0,3 s después de soltar, un desplazamiento que no venga de la rueda, del teclado ni del
+  arrastre junto al borde se deshace. Con el foco ya puesto no se hace nada (no hay salto); lo acaban la rueda, el teclado y
+  cualquier pulsación fuera del texto (el índice o un botón mueven lo que se ve a propósito).
+- **Registro** (solo cuentas): cada salto evitado o deshecho, con los píxeles y el número de clics que dio WebKit; y, una vez
+  al abrir, si el agente de usuario lleva «Version/» (lo que decide el arreglo de CodeMirror).
+- **Otra vía, no tomada**: poner «Version/26.0 Safari/605.1.15» en el agente de usuario de la app (`applicationNameForUserAgent`)
+  haría que CodeMirror aplicara su arreglo solo, pero toca la envoltura (instalar) y cambia lo que creen de la app las demás
+  páginas; queda para si el arreglo de la página no bastara.
+
 ### CodeMirror en la app
 
 `app/ui/lib/codemirror/codemirror.js` es un único fichero clásico con lo que usa la app (`window.CM`, §5), fabricado con esbuild
@@ -505,7 +531,8 @@ imitada; tema inventado): *Para Claude* deja el cursor al principio de la nota, 
 sustituye; arrastrar selecciona como siempre sin dejar nada en el registro; un arrastre cuyo soltar se pierde sigue con el puntero
 quieto y se acaba con el primer movimiento sin botón (y el texto deja de desplazarse), con el menú contextual y con la ventana sin el
 foco; al Mac no se le pregunta nada; los arrastres largos y el texto movido arrastrándolo, al registro, y el registro sin texto del
-tema.
+tema. Desde la 0.56.2, también el clic que vuelve al editor (§8): con WebKit 26 imitado (el salto al poner el foco, en el acto o
+30 ms después), el clic deja el cursor donde se pulsó y lo que se ve no se mueve, y con el foco ya puesto un clic sigue igual.
 
 ## 10. Siguientes pasos
 
@@ -2060,3 +2087,12 @@ después.
   si pasa, decir a Claude la hora aproximada (en `editor.log` queda una línea «arrastre con el ratón…» que dice qué lo acabó).
   Después, las comprobaciones de la 0.56 que quedan (la 2, lo de Claude Code que se junta, ya salió sola en `editor.log` de las
   20:31 a las 20:34: cuatro cambios de otra sesión en 3.B.7, 0 choques). Decir a Claude «hecho» y qué no sale como se esperaba.
+  Trasladada a las 23:41 (solo la página: sin instalar). Probada a las 23:44: el usuario, «Ha vuelto a pasar», con un vídeo.
+
+  **0.56.2 (23/12/2026; el clic que vuelve al editor)**: qué pasaba de verdad y qué cambia, en §8, «El clic que vuelve al editor
+  (0.56.2)». Solo la página, como la 0.56.1; se traslada con la 0.57, que sí se instala.
+  Cómo probarla: abrir la app. En *LaTeX*, (1) seleccionar unas palabras, desplazarse lejos, pulsar el botón de los agentes (el
+  del destello, junto al buscador) y luego un solo clic en el texto: el cursor queda donde se pulsa, nada más seleccionado y
+  sin moverse lo que se ve. (2) Lo mismo pulsando antes una entrada del índice o *Para Claude*. (3) Un clic con el editor ya
+  en uso, seleccionar arrastrando y arrastrar hasta el borde (el texto se desplaza): igual que siempre. Si vuelve a pasar,
+  decir a Claude la hora aproximada (en `editor.log` queda una línea «salto…» por cada salto evitado).

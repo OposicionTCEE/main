@@ -937,6 +937,69 @@ window.EditorLatex = (() => {
       [document, 'visibilitychange', () => { if (document.hidden) acabarArrastre('la página oculta'); }],
     ];
     for (const [donde, tipo, f] of escuchas) donde.addEventListener(tipo, f, true);
+
+    // ------------------------------------------------ 0.56.2: el clic que vuelve al editor, sin saltos
+    // Lo que se vio de verdad (vídeos del 22/12/2026, 20:18 y 23:45): con el editor sin el foco (se acababa de pulsar un botón,
+    // el menú de los agentes o el índice), el primer clic en el texto hacía saltar lo que se ve a otro sitio (a la selección
+    // de antes) y dejaba seleccionado todo lo que había entre donde se pulsó y lo que quedó bajo el puntero tras el salto
+    // (`editor.log`, 23:44–23:46: ningún arrastre que se acabara solo). Es que, al ponerle el foco, WebKit 26 desplaza el
+    // editor aunque se le pida que no (preventScroll), y CodeMirror mide el clic antes del salto y lo vuelve a medir después.
+    // CodeMirror lo evita en Safari 26 (guarda lo desplazado, pone el foco y lo devuelve en el acto), pero lo decide por el
+    // «Version/26» del agente de usuario, que la app (WKWebView) no lleva: aquí no se aplicaba. Lo mismo, hecho aquí: antes
+    // de que CodeMirror vea el clic, se le pone el foco y se devuelve lo desplazado; y, mientras dura la pulsación (y 0,3 s
+    // después de soltar), un desplazamiento que no venga de la rueda, del teclado o del propio arrastre se deshace. Lo que se
+    // corrige así va al registro, solo con cuentas (main/APP.md §8, «El clic que vuelve al editor»)
+    const desplazables = () => {
+      const r = [];
+      for (let n = vista.contentDOM; n; n = n.nodeType === 11 ? n.host : n.parentNode) if (n.nodeType === 1) r.push([n, n.scrollTop, n.scrollLeft]);
+      const d = document.scrollingElement;
+      if (d && !r.some(([n]) => n === d)) r.push([d, d.scrollTop, d.scrollLeft]);
+      return r;
+    };
+    /** Devuelve cada elemento a como estaba; cuántos píxeles se había movido lo que más */
+    const devolver = (guardados) => {
+      let mas = 0;
+      for (const [n, arriba, izq] of guardados) {
+        mas = Math.max(mas, Math.abs(n.scrollTop - arriba), Math.abs(n.scrollLeft - izq));
+        if (n.scrollTop !== arriba) n.scrollTop = arriba;
+        if (n.scrollLeft !== izq) n.scrollLeft = izq;
+      }
+      return mas;
+    };
+    // solo la pulsación que le pone el foco (con el foco ya puesto no hay salto), mientras dura y 0,3 s después de soltar; la
+    // acaban la rueda, el teclado y cualquier pulsación fuera del texto (el índice, un botón: mueven lo que se ve a propósito)
+    const pulsacion = { activa: false, viva: false, hasta: 0, guardados: null, detalle: 0 };
+    const arrastrandoAlBorde = () => { const ms = vivo(); return !!(ms && ms.scrolling > -1); };
+    const enGuardia = () => pulsacion.activa && (pulsacion.viva || Date.now() < pulsacion.hasta);
+    const escuchasSalto = [
+      [window, 'mousedown', (ev) => {
+        pulsacion.activa = false;
+        if (ev.button !== 0 || !vista.contentDOM.contains(ev.target) || vista.hasFocus) return;
+        const g = desplazables();
+        vista.contentDOM.focus();   // como CodeMirror en Safari 26: sin preventScroll, y lo desplazado, de vuelta en el acto
+        const mas = devolver(g);
+        if (mas > 2) anotar(`salto al volver al editor evitado al poner el foco: ${Math.round(mas)} px (clic de ${ev.detail})`);
+        Object.assign(pulsacion, { activa: true, viva: true, hasta: 0, guardados: desplazables(), detalle: ev.detail });
+      }],
+      [window, 'mouseup', () => { if (pulsacion.viva) { pulsacion.viva = false; pulsacion.hasta = Date.now() + 300; } }],
+      [window, 'wheel', () => { pulsacion.activa = false; }],
+      [window, 'keydown', () => { pulsacion.activa = false; }],
+    ];
+    for (const [donde, tipo, f] of escuchasSalto) donde.addEventListener(tipo, f, true);
+    const alDesplazarseSolo = () => {
+      if (!enGuardia()) return;
+      if (arrastrandoAlBorde()) { pulsacion.guardados = desplazables(); return; }   // el arrastre junto al borde: de verdad
+      const mas = devolver(pulsacion.guardados);
+      if (mas > 2) anotar(`salto durante un clic en el editor deshecho: ${Math.round(mas)} px (clic de ${pulsacion.detalle})`);
+    };
+    vista.scrollDOM.addEventListener('scroll', alDesplazarseSolo, { passive: true });
+    // una vez por página: si CodeMirror ve un Safari 26 (con «Version/» en el agente de usuario, que es como decide su arreglo)
+    if (!window.__tceeNavegadorAnotado) {
+      window.__tceeNavegadorAnotado = true;
+      const ua = navigator.userAgent;
+      const webkit = (/\bAppleWebKit\/(\d+)/.exec(ua) || [0, '?'])[1];
+      anotar(`navegador: WebKit ${webkit}, ${/\bVersion\/\d/.test(ua) ? 'con' : 'sin'} «Version/» en el agente de usuario`);
+    }
     let relojDestello = null;
     let destruida = false;
 
@@ -1035,6 +1098,7 @@ window.EditorLatex = (() => {
         destruida = true;
         clearTimeout(relojDestello);
         for (const [donde, tipo, f] of escuchas) donde.removeEventListener(tipo, f, true);
+        for (const [donde, tipo, f] of escuchasSalto) donde.removeEventListener(tipo, f, true);
         if (obs) obs.disconnect();
         vista.destroy();
       },

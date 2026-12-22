@@ -6,6 +6,9 @@
 //  - un arrastre cuyo soltar se ha perdido se acaba con el primer movimiento sin botón (y el texto deja de desplazarse solo),
 //    con el menú contextual y con la ventana sin el foco; con el puntero quieto sigue (al Mac no se le pregunta nada: el
 //    usuario, 22/12/2026 a las 23:34, «Esto creo que es excesivo por ahora»);
+//  - 0.56.2, el clic que vuelve al editor: con WebKit imitado (al poner el foco salta a la selección de antes, en el acto o
+//    un poco después), el clic deja el cursor donde se pulsó, sin selección grande y sin moverse lo que se ve; un clic con el
+//    editor ya enfocado y arrastrar junto al borde siguen igual;
 //  - el registro: solo cuentas y el código del tema, nunca texto del tema.
 // Uso: node main/app/pruebas/ver_arrastre.js [carpeta de salida]   (Chromium si no hay WebKit)
 'use strict';
@@ -225,6 +228,66 @@ const imitarEnvoltura = () => {
     await p.waitForTimeout(700);
     comprobar((await registro()).some((l) => /^3\.A\.98: arrastre con el ratón de \d+ ms, acabado al soltar el botón \(selección de \d+ líneas\)$/.test(l)),
       'un arrastre de más de 4 s acabado al soltar: al registro');
+
+    // ------------------------------------------------ 0.56.2: el clic que vuelve al editor, con el salto de WebKit 26 imitado
+    // al poner el foco en el texto sin él, el desplazamiento salta a la selección de antes (la línea 20), en el acto o tras
+    // un momento (como WebKit 26 en la app, donde CodeMirror no aplica su arreglo para Safari 26)
+    await p.evaluate(() => {
+      const original = HTMLElement.prototype.focus;
+      window.__saltos = 0;
+      HTMLElement.prototype.focus = function (op) {
+        const r = original.call(this, op);
+        if (window.__salto && this.classList && this.classList.contains('cm-content') && !window.__dentro) {
+          const sc = this.closest('.cm-scroller');
+          const v = window.CM.EditorView.findFromDOM(this.closest('.cm-editor'));
+          const saltar = () => { window.__saltos++; sc.scrollTop = v.lineBlockAt(v.state.doc.line(20).from).top; };
+          if (window.__salto === 'ya') saltar(); else setTimeout(saltar, 30);
+        }
+        return r;
+      };
+    });
+    const vistaDe = (a2) => window.CM.EditorView.findFromDOM(document.querySelector(`${a2} .cm-editor`));
+    for (const modo of ['ya', 'luego']) {
+      // la selección de antes, en la línea 20; lo que se ve, más abajo; el editor sin el foco (como tras pulsar un botón)
+      await p.evaluate(([a2, f]) => {
+        const v = (new Function('a2', `return (${f})(a2)`))(a2);
+        const l = v.state.doc.line(20);
+        v.dispatch({ selection: window.CM.EditorSelection.range(l.from, l.from + 30) });
+      }, [A, vistaDe.toString()]);
+      await irALinea(110);
+      await p.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+      await p.evaluate((m) => { window.__salto = m; }, modo);
+      const antesClic = (await estado()).arriba;
+      const nAntes = (await registro()).length;
+      a = await puntoLinea(114, 120);
+      await p.mouse.move(a.x, a.y);
+      await p.mouse.down();
+      await p.waitForTimeout(60);
+      await p.mouse.move(a.x + 1, a.y + 1);   // lo que se mueve un dedo al pulsar
+      await p.mouse.up();
+      await p.waitForTimeout(400);
+      await p.evaluate(() => { window.__salto = null; });
+      s = await estado();
+      const lineaCab = await p.evaluate(([a2, h]) => {
+        const v = window.CM.EditorView.findFromDOM(document.querySelector(`${a2} .cm-editor`));
+        return v.state.doc.lineAt(h).number;
+      }, [A, s.head]);
+      const saltos = await p.evaluate(() => window.__saltos);
+      comprobar(saltos >= 1, `(${modo}) el salto de WebKit imitado ocurre (${saltos})`);
+      comprobar(s.to - s.from <= 2 && lineaCab === 114, `(${modo}) el clic deja el cursor donde se pulsó (línea ${lineaCab}, ${s.to - s.from} caracteres seleccionados)`);
+      comprobar(Math.abs(s.arriba - antesClic) <= 2, `(${modo}) lo que se ve no se mueve (${antesClic} → ${s.arriba})`);
+      const nuevas = (await registro()).slice(nAntes);
+      comprobar(nuevas.length === 1 && /^3\.A\.98: salto (al volver al editor evitado al poner el foco|durante un clic en el editor deshecho): \d+ px \(clic de \d+\)$/.test(nuevas[0]),
+        `(${modo}) al registro, solo cuentas: ${JSON.stringify(nuevas)}`);
+    }
+    // con el editor ya enfocado, un clic no deja nada en el registro y pone el cursor donde se pulsa
+    await irALinea(70);
+    const nEnf = (await registro()).length;
+    a = await puntoLinea(72, 80);
+    await p.mouse.click(a.x, a.y);
+    await p.waitForTimeout(100);
+    s = await estado();
+    comprobar(s.from === s.to && (await registro()).length === nEnf, 'con el foco ya en el editor, un clic sigue igual y no va al registro');
 
     // ------------------------------------------------ texto movido arrastrándolo: al registro, con cuántos caracteres
     await p.evaluate((a2) => {

@@ -65,6 +65,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   envoltura, la Mesa y las pruebas del instalador no cambian (T = 1715) y no hace falta instalar. Preguntar al Mac por el botón
   (una orden más del puente con `NSEvent.pressedMouseButtons`) se hizo y se quitó antes de trasladarla: el usuario lo dejó para si
   vuelve a pasar (23:34).
+- **0.56.2: el clic que vuelve al editor** (23/12/2026; tampoco es del visor: APP.md §8). La 0.56.1 no lo arregló (el usuario,
+  23:44: «Ha vuelto a pasar»). La causa [Probable]: el primer clic con el editor sin el foco salta con WebKit 26, porque el
+  arreglo de CodeMirror para Safari 26 se decide por el «Version/» del agente de usuario, que WKWebView no lleva. Solo la página
+  (`latexcm.js`): el foco se pone antes que CodeMirror, devolviendo lo desplazado, y los saltos de esa pulsación se deshacen.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -4542,6 +4546,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.56.2 | El clic que vuelve al editor (§1; APP.md §8): el foco, antes que CodeMirror y sin salto, y los saltos de esa pulsación deshechos (`latexcm.js`); el registro, con los saltos evitados y si el agente de usuario lleva «Version/». Solo la página: sin instalar, T = 1715 | Nube: `ver_arrastre.js` (con WebKit 26 imitado: sin el arreglo, 7340 caracteres seleccionados y el salto; con él, el cursor donde se pulsa) y `ver_guardado.js` «Todo bien» |
+| 22/12/2026 | — | 0.56.1 trasladada (23:41) y probada (23:44): «Ha vuelto a pasar» (vídeo; en `editor.log`, ningún arrastre acabado solo): la 0.56.2 | El usuario y `editor.log` |
 | 22/12/2026 | 0.56.1 | Arrastrar para seleccionar y notas de color en el Editor (§1; APP.md §8): en la página, `siguienteColor` sin seleccionar (`campoDestello`, `cm-destello`) y el arrastre de CodeMirror acabado con cualquier señal de botón suelto (`latexcm.js`, «arrastrar para seleccionar»). Solo la página: sin instalar, T = 1715 | Nube: sintaxis y nombres (`--modulos`), `ver_arrastre.js` y `ver_guardado.js` «Todo bien»; traslado ensayado dos veces |
 | 22/12/2026 | — | 0.56 instalada (20:06, 1715 de 1715); al probarla (20:18), selecciones que se hacían solas en el Editor: la 0.56.1 | Mac: `app/.instalacion.log`, `editor.log` y el vídeo del usuario |
 | 22/12/2026 | 0.56 | E1, el guardado del Editor (§1; APP.md §8, «Guardado»): `Visor/GuardarTemas.swift` y `TemasEditor` (TCEE.swift), con cuatro órdenes nuevas del puente y la espera al Editor antes de salir o recargar; en la página, `guardado.js`, `editor.js` y `latexcm.js` (`aplicarCambios`). Pruebas: `PruebasGuardar.swift` (42; T = 1715, sin PDFium 1356) | Nube: sintaxis y nombres (`--modulos`), instalador simulado, `ver_mesa.js` y `ver_guardado.js` «Todo bien», `prueba_guardado.js`: 10.000 historias, 0 con pérdidas; traslado ensayado dos veces |
