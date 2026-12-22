@@ -1,7 +1,7 @@
-// La Mesa con el visor propio (0.19, F2, primera parte): lo que el puente le pide a la Mesa cuando en Ajustes › Mesa se elige
-// el visor de prueba con PDFium (mesaReiniciar {motor: "pdfium"}). Cumple las órdenes y los avisos de lectura del contrato del
-// puente (VISOR.md §6: abrir, mostrar, cerrar, marco, ir, desplazar, zoom, buscar —desde la 0.29— y el aviso «pagina»); las
-// demás contestan que en el visor de prueba aún no están (marcar, F4). Desde la 0.44, copiar (F3).
+// La Mesa con el visor propio (0.19, F2, primera parte): lo que el puente le pide a la Mesa. Hasta la 0.54, cuando en Ajustes ›
+// Mesa se elegía el visor de prueba con PDFium (mesaReiniciar {motor: "pdfium"}); desde la 0.55 (F5), siempre: el visor de
+// Apple se quitó (VISOR.md §1). Cumple las órdenes y los avisos del contrato del puente (VISOR.md §6: abrir, mostrar, cerrar,
+// marco, ir, desplazar, zoom, buscar —desde la 0.29—, copiar —0.44—, las marcas —F4— y el aviso «pagina»).
 //
 // Seleccionar (0.40, F3): arrastrar con el ratón selecciona texto con la regla de Seleccion.swift, de una página a otra si
 // se ven las dos, y lo seleccionado se pinta partido en los huecos grandes. Un clic sin arrastrar lo quita. La letra de cada
@@ -16,9 +16,9 @@
 // ya a lo más deprisa.
 //
 // Memoria (VISOR.md §9, «Memoria»): R1 (el cupo; desde la 0.27, también con trozos), R2 (reciclar a las 100 páginas leídas, en el motor),
-// R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s de prueba, 120 s en F5), R4
-// (desde la 0.23: los avisos de memoria de macOS; el menú Pruebas los finge), R5 (abiertas solo las páginas visibles) y R8
-// (las líneas «memoria» del registro).
+// R3 (desde la 0.22: vaciar las pestañas que llevan `esperaVaciar` sin estar a la vista; 5 s en las versiones de prueba y,
+// desde la 0.55, 60 s), R4 (desde la 0.23: los avisos de memoria de macOS; hasta la 0.54, el menú Pruebas los fingía) y R5
+// (abiertas solo las páginas visibles). R8 (las líneas «memoria» del registro, de prueba) se quitó en la 0.55.
 //
 // R3 (0.22): la pestaña a la vista es la activa con la Mesa en pantalla (`aLaVista`). La que deja de verse hace su foto
 // (FotoPestana, Vaciado.swift) y empieza a contar (VaciadoPestanas); a su hora, se vacía: su documento se cierra en PDFium
@@ -26,8 +26,8 @@
 // fichero cambió, el nuevo; si ya no tiene esa página, la última) y la foto se va cuando llega cada página. Lo que llega del
 // motor lleva la `generacion` de la pestaña: lo de un documento ya cerrado no se usa.
 //
-// Nitidez (0.19.1, I12): la vista va en píxeles enteros de la ventana y, junto a cada línea «memoria», una línea «nitidez» dice
-// cómo cayeron las páginas en los píxeles (de prueba, como las de memoria: se quita en F5).
+// Nitidez (0.19.1, I12): la vista va en píxeles enteros de la ventana. Hasta la 0.54, junto a cada línea «memoria», una
+// línea «nitidez» decía cómo cayeron las páginas en los píxeles (de prueba: se quitó en F5).
 //
 // Pellizco (0.19.3): mientras dura, las páginas que se ven se piden al zoom del momento cada `pausaPellizco` como mucho, sin
 // esperar a que se levanten los dedos (`pedirDuranteElPellizco`).
@@ -66,20 +66,14 @@
 // motor también se guardan. Las letras más negras de la 0.32, con su carpeta de pequeñas aparte, se quitaron en la 0.33
 // (VISOR.md §2): la carpeta vieja la borra LibrosEnDisco.preparar.
 //
-// Fluidez (0.25, de prueba: se quita en F5): cada racha de desplazamiento o de zoom deja una línea «medida desplazar doc=N
-// (visor propio)» con la misma regla que la del visor de Apple (0.15; `SesionDesplazamiento`), los atascos del hilo principal
-// mientras dura (`VigiaAtascos`, igual que en el de Apple), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo
-// pellizco, para comparar los dos visores en la puerta 2. Desde la 0.33 (también de prueba), las vueltas largas del hilo
-// principal durante la racha (`VigiaVueltas`: en qué parte de la vuelta se va el tiempo, lo nuestro de cada parte y qué
-// páginas se pintaron estiradas), cada una con su línea «lectura vuelta larga», y, en la línea de la racha y en la de la
-// memoria, las imágenes del motor vivas fuera del cupo (el lienzo preparado de la 0.33 salía vacío y se quitó en la 0.34).
-//
-// La 0.35 ajustaba el cupo a lo que la vista retiene fuera de él; vació el cupo y dejó páginas en blanco sin bajar la
-// memoria, y la 0.36 lo quitó (VISOR.md §9, «Resultado de la 0.35»): lo retenido se sigue midiendo (lo más que hubo en
-// cada racha). Desde la 0.36, para la prueba fija (PruebaFija.swift): `alCerrarRacha`, `alAcabarPreparacion` y `retirar`.
+// Fluidez: de la 0.25 a la 0.54, de prueba, cada racha de desplazamiento o de zoom dejaba una línea «medida desplazar doc=N
+// (visor propio)» (con los atascos del hilo principal, `VigiaAtascos`, y, desde la 0.33, las vueltas largas, `VigiaVueltas`,
+// y lo retenido fuera del cupo), para comparar los dos visores en la puerta 2; en la 0.55 (F5) se quitó con la prueba fija
+// (PruebaFija.swift y sus enganches). Se queda lo que la racha mandaba de verdad: mientras se desplaza o se hace zoom, y
+// hasta `pausaMovimiento` después, no se prepara el libro ni se leen marcas por tandas (`moviendose`).
 // Desde la 0.36.2, de las imágenes que hay de una página se pinta la que mejor cabe (`mejorQueCabe`), no la más grande: nunca
-// una que haya que encoger más de 4 veces (VISOR.md §9, «Resultado de la 0.36.1 a ×2»). Desde la 0.37, `ponerLienzo`: el
-// lienzo por capas (LienzoCapas.swift) o el de ahora.
+// una que haya que encoger más de 4 veces (VISOR.md §9, «Resultado de la 0.36.1 a ×2»). Desde la 0.55, siempre con el
+// lienzo por capas (LienzoCapas.swift; de la 0.37 a la 0.54, `ponerLienzo` elegía entre él y el de antes).
 //
 // No depende de TCEE.swift (I2): el registro y los avisos a la página entran como funciones (`anotar`, `avisar`), y la vista
 // web, como una NSView cualquiera.
@@ -116,9 +110,9 @@ final class MesaLectura: NSObject {
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
     static let pausaPellizco: TimeInterval = 0.15   // 0.19.3: durante un pellizco, pedir imágenes como mucho cada 0,15 s
-    /// R3: segundos seguidos sin estar a la vista para vaciar una pestaña. De prueba, 5 s (0.22, pedido por el usuario el
-    /// 10/12/2026); en F5, VaciadoPestanas.esperaProduccion (120 s)
-    static let esperaVaciar: TimeInterval = VaciadoPestanas.esperaPrueba
+    /// R3: segundos seguidos sin estar a la vista para vaciar una pestaña. De la 0.22 a la 0.54, de prueba, 5 s (pedido por
+    /// el usuario el 10/12/2026); desde la 0.55 (F5), VaciadoPestanas.esperaProduccion (60 s, el usuario, 22/12/2026)
+    static let esperaVaciar: TimeInterval = VaciadoPestanas.esperaProduccion
     let cupo = CupoImagenes<CGImage>(limite: MesaLectura.limiteCupo)
     /// 0.29: páginas que se recorren en cada trabajo de la búsqueda en la cola del motor, y hasta cuántos hallazgos
     static let paginasPorTanda = 4
@@ -290,54 +284,22 @@ final class MesaLectura: NSObject {
     private var abiertasPedidas: (doc: Int, paginas: Set<Int>)?
     private var pellizcando = false
     private var pedidoPellizco: DispatchWorkItem?   // 0.19.3: la próxima petición durante el pellizco, si hay una programada
-    private var pedidasEnPellizco = 0               // para la línea «nitidez» (de prueba)
-    // Memoria (0.20, de prueba): imágenes que han llegado del motor desde la última línea y líneas periódicas que quedan con
-    // todo quieto
-    private var dibujadas = 0
-    private var quietas = 0
     private var ajustarPendiente = false    // se mostró antes de saber el tamaño del hueco: ajustar al ancho en marco
     private var debajo = false
-    private var cambios = false
-    private var reloj: Timer?
     private weak var contenedor: NSView?
     private weak var web: NSView?
-    // Nitidez (0.19.1, de prueba): lo pintado desde la última línea «nitidez» y lo que se apartaba de un píxel entero
-    private var pintadasExactas = 0
-    private var pintadasEstiradas = 0
-    private var peorAntes: CGFloat = 0
-    private var peorPagina: CGFloat = 0
-    private var peorLienzo: CGFloat = 0
-    private var desvioHueco: CGFloat = 0
-    private var ultimaMedida: MedidaNitidez?
-    // Fluidez (0.25, de prueba): la racha de desplazamiento o de zoom en marcha, de qué pestaña es, cuándo se cierra, lo que
-    // tardó cada pintado del lienzo mientras dura y si hubo pellizco
-    private var racha: SesionDesplazamiento?
-    private var rachaDoc = 0
-    private var finRacha: DispatchWorkItem?
-    private var pintadoEnRacha: [Double] = []
-    private var pellizcoEnRacha = false
-    private var zoomRacha: CGFloat = 1              // el del último cambio de la racha
-    private let vigia = VigiaAtascos()
-    // 0.26 (de prueba): en la racha, las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron
-    private var enBlancoEnRacha = 0
-    private var pequenasEnRacha = 0
-    private var buenasEnRacha = 0
-    private var trozosEnRacha = 0               // 0.27
-    private var delDiscoEnRacha = 0             // 0.32: de las pequeñas, las que llegaron del disco
-    // 0.33 (de prueba): las vueltas largas del hilo principal y las claves del cupo cuya imagen llegó del disco (no son del
-    // motor: para contar las imágenes del motor vivas fuera del cupo)
-    private let vueltas = VigiaVueltas()
-    private var delDiscoEnCupo = Set<ClaveImagen>()
-    // 0.35 (de prueba, para el registro): en la racha, lo más que hubo retenido fuera del cupo
-    private var maxFueraEnRacha = 0
+    /// 0.55: si se está desplazando o haciendo zoom (hasta `pausaMovimiento` después del último cambio). Mientras, el motor
+    /// queda para lo que se ve: ni se prepara el libro ni se leen marcas por tandas. Hasta la 0.54 lo decía la racha de las
+    /// medidas de prueba (`racha != nil`), con la misma pausa de 600 ms
+    private var moviendose = false
+    private var finMovimiento: DispatchWorkItem?
+    static let pausaMovimiento: TimeInterval = 0.6
     /// 0.48 (F4): la paleta y el menú de la Mesa, que pone la app (ControlesDeLaMesa, TCEE.swift; por I2, con el protocolo
     /// ControlesMesa); sin ellos (las pruebas), el visor no los enseña. Van en `capaControles`, encima de la vista
     var controles: ControlesMesa? {
         didSet { ponerControles() }
     }
     let capaControles = CapaControles(frame: .zero)
-    /// 0.48: si se leen las marcas del PDF al abrirlo (la prueba fija no: mide el desplazamiento)
-    var leerMarcasAlAbrir = true
     /// 0.48: páginas de cada tanda de la lectura de las marcas (MotorPDFium.leerMarcas): cada una abre y cierra el PDF
     /// (VISOR.md §7b); pocas, para que lo que se dibuja no espere mucho detrás de una
     static let paginasPorTandaMarcas = 16
@@ -394,9 +356,6 @@ final class MesaLectura: NSObject {
     private var relojTarjeta: Timer?
     private let vistaArrastreRecorte = VistaZonaRecorte(frame: .zero)
 
-    /// 0.36 (de prueba): lo de cada racha al cerrarse y el fin de la preparación de una pestaña, para la prueba fija
-    var alCerrarRacha: ((ResumenRacha) -> Void)?
-    var alAcabarPreparacion: ((Int) -> Void)?
     // 0.40 (F3): lo seleccionado (de la pestaña `seleccionDoc`) y sus recuadros en la página vista de las páginas de la zona,
     // con el tramo de letras, la franja (0.41) y cuántas letras tiene la página (para saber sin sus letras si siguen
     // valiendo) y cuántos trozos deja fuera la regla de columnas (para el registro); la pulsación en curso; las letras de las
@@ -537,24 +496,15 @@ final class MesaLectura: NSObject {
         super.init()
         vista.isHidden = true
         vista.lienzo.imagenDe = { [weak self] p in self?.imagenPara(p) }
-        vista.lienzo.alMedir = { [weak self] m in self?.medido(m) }
-        vista.lienzo.alPintar = { [weak self] ms in self?.pintado(ms) }
-        vista.lienzo.alPintarEnBlanco = { [weak self] in self?.pintadoEnBlanco() }
         vista.lienzo.trozosDe = { [weak self] p in self?.trozosPara(p) }
         vista.lienzo.hallazgosDe = { [weak self] p in self?.marcasBusqueda(p) ?? [] }
         vista.lienzo.seleccionDe = { [weak self] p in self?.recuadrosSeleccion(p) ?? [] }     // 0.40
         vista.lienzo.alRaton = { [weak self] gesto, punto, evento in self?.raton(gesto, punto, evento) }
         vista.lienzo.adornosDe = { [weak self] p in self?.adornosMarcas(p) ?? [] }      // 0.48
         vista.lienzo.alSecundario = { [weak self] punto, _ in _ = self?.secundario(punto) }
-        vista.alMoverse = { [weak self] in
-            guard let self = self else { return }
-            self.medirNuestro { self.movido() }
-        }
+        vista.alMoverse = { [weak self] in self?.movido() }
         vista.alEmpezarZoom = { [weak self] in self?.pellizcando = true }
-        vista.alAcabarZoom = { [weak self] in
-            guard let self = self else { return }
-            self.medirNuestro { self.zoomAcabado() }
-        }
+        vista.alAcabarZoom = { [weak self] in self?.zoomAcabado() }
         vista.alSoltar = { [weak self] urls in
             self?.anotar("lectura soltar \(urls.count) ficheros")
             self?.avisar(["tipo": "soltar", "rutas": urls.map { $0.path }])
@@ -566,76 +516,9 @@ final class MesaLectura: NSObject {
         miniaturas.alMoverse = { [weak self] in
             // durante un pellizco, solo lo suyo (pedirDuranteElPellizco)
             guard let self = self, !self.pellizcando else { return }
-            self.medirNuestro { self.pedirDibujos() }
+            self.pedirDibujos()
         }
         miniaturas.alSoltar = vista.alSoltar
-    }
-
-    /// 0.36 (de prueba): lo de una racha al cerrarse, para la prueba fija (PruebaFija.swift)
-    struct ResumenRacha {
-        let atascos: Int
-        let parado: Double
-        let peorAtasco: Double
-        let vueltasLargas: Int
-        let paradoVueltas: Double
-        let peorVuelta: Double
-        let enBlanco: Int
-        let pequenas: Int
-        let buenas: Int
-        let trozos: Int
-        let retenidoMax: Int
-        let pellizco: Bool
-        /// 0.38: las vueltas de más de un fotograma y sus partes (en ms)
-        var lentas = 0
-        var lentasAtender: Double = 0
-        var lentasNuestro: Double = 0
-        var lentasDibujo: Double = 0
-        var lentasCA: Double = 0
-        var lentasOtras: Double = 0
-    }
-
-    /// 0.36 (de prueba): deja de escuchar y de medir, sin documentos y fuera de su contenedor. La prueba fija crea un
-    /// MesaLectura suyo y lo retira al acabar; el de la Mesa no se retira nunca.
-    func retirar() {
-        alCerrarRacha = nil
-        alAcabarPreparacion = nil
-        cerrarRacha()
-        _ = reiniciar()
-        reloj?.invalidate()
-        reloj = nil
-        fuenteAvisos?.cancel()
-        fuenteAvisos = nil
-        pedidoPellizco?.cancel()
-        pedidoPellizco = nil
-        vueltas.desinstalar()
-        vigia.parar()
-        if let m = monitorRaton { NSEvent.removeMonitor(m) }     // 0.47
-        monitorRaton = nil
-        vista.removeFromSuperview()
-        miniaturas.removeFromSuperview()
-    }
-
-    /// 0.39: qué lienzo pide la página (`lienzo` de mesaReiniciar): por capas, el de siempre, salvo que pida el de antes
-    /// ("ahora", de reserva hasta F5). Sin estado, para probarlo.
-    static func lienzoPorCapas(_ pedido: String?) -> Bool {
-        return pedido != "ahora"
-    }
-
-    /// 0.37: el lienzo por capas (LienzoCapas) o el de ahora (desde la 0.39, el de antes, de reserva). Lo pide el puente al
-    /// cargar la página (mesaReiniciar {lienzo}) y la prueba fija para cada pasada. La vista cambia su lienzo por uno nuevo
-    /// del tipo pedido y, si había un documento a la vista, se vuelve a poner (como al cambiar de pestaña).
-    func ponerLienzo(porCapas: Bool) {
-        vista.porCapas = porCapas
-        guard (vista.lienzo is LienzoCapas) != porCapas else { return }
-        vista.renovarLienzo()
-        anotar("lectura lienzo: " + (porCapas ? "por capas" : "el de antes (de reserva)"))
-        if let n = actual { _ = mostrar(n) }
-    }
-
-    /// 0.36 (de prueba): lo que la prueba fija mide de este visor: las imágenes del motor vivas fuera de su cupo (en bytes;
-    /// cuenta también las de otro MesaLectura, que la prueba descuenta con lo que había al empezar) y lo que ocupa el cupo
-    func memoriaParaPrueba() -> (fuera: Int, cupo: Int) {
-        return (fueraDelCupo().bytes, cupo.usado)
     }
 
     // MARK: - Lo que pide el puente
@@ -665,24 +548,10 @@ final class MesaLectura: NSObject {
         }
         contenedor.window?.acceptsMouseMovedEvents = true
         instalarMonitorRaton()
-        // 0.33 (de prueba): las vueltas largas del hilo principal, con línea propia mientras dura una racha
-        vueltas.alAcabarLarga = { [weak self] v in self?.vueltaLarga(v) }
-        vueltas.instalar()
-        // R8: cada 30 s, si algo cambió y la Mesa se ve
-        reloj = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            guard let self = self, !self.vista.isHidden else { return }
-            if self.cambios {
-                self.cambios = false
-                self.quietas = 2        // 0.20: dos líneas más con todo quieto, para ver cuándo se suelta la memoria
-                self.registrar("periodica")
-            } else if self.quietas > 0 {
-                self.quietas -= 1
-                self.registrar("periodica, quieto")
-            }
-        }
     }
 
-    /// La página se ha vuelto a cargar (⌘R) o se cambia de motor: fuera los documentos y la vista, oculta
+    /// La página se ha vuelto a cargar (⌘R): fuera los documentos y la vista, oculta (hasta la 0.54, también al cambiar de
+    /// motor en Ajustes › Mesa)
     func reiniciar() -> [String: Any] {
         dejarBusqueda()         // 0.29
         borrarSeleccion()       // 0.40
@@ -735,7 +604,7 @@ final class MesaLectura: NSObject {
         miniaturas.poner([])
         miniaturas.isHidden = true
         miniaturasSeVen = false
-        if !todas.isEmpty { registrar("reiniciar") }
+        acabarMovimiento()      // 0.55
         return ["ok": true]
     }
 
@@ -755,10 +624,6 @@ final class MesaLectura: NSObject {
         if let contenedor = contenedor {
             let r = NSRect(x: hueco.minX, y: contenedor.bounds.height - hueco.maxY, width: hueco.width, height: hueco.height)
             // 0.19.1 (nitidez): en píxeles enteros de la ventana (la página web puede dar medios puntos)
-            let s = contenedor.window?.backingScaleFactor ?? 1
-            let w = contenedor.convert(r, to: nil)
-            desvioHueco = max(Encaje.desvio(w.minX * s), Encaje.desvio(w.minY * s), Encaje.desvio(w.maxX * s),
-                              Encaje.desvio(w.maxY * s))
             vista.frame = contenedor.backingAlignedRect(r, options: .alignAllEdgesNearest)
         }
         if ajustarPendiente, hueco.width > 0, let t = pestanaActual() {
@@ -864,10 +729,9 @@ final class MesaLectura: NSObject {
                 _ = self.mostrar(n)
                 listo(["ok": true, "doc": n, "ruta": fichero.path, "titulo": fichero.deletingPathExtension().lastPathComponent,
                        "conTexto": conTexto, "paginas": t.paginas, "indice": indice, "marcas": [] as [[String: Any]]])
-                self.registrar("abrir")
                 // 0.48 (F4): las marcas que ya trae, por tandas en la cola del motor, sin hacer esperar a la página: llegan
                 // con el aviso «marcas»
-                if self.leerMarcasAlAbrir { self.empezarMarcas(t) }
+                self.empezarMarcas(t)
             }
         }
     }
@@ -987,11 +851,6 @@ final class MesaLectura: NSObject {
             vista.hayDocumento = false
         }
         anotar("lectura cerrar doc=\(n): \(fuera) imágenes fuera del cupo")
-        registrar("cerrar")
-        // como MesaMac (medida de la 0.15): la memoria que queda un segundo después
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            self?.registrar("cerrar, un segundo después")
-        }
         return ["ok": true]
     }
 
@@ -1120,14 +979,9 @@ final class MesaLectura: NSObject {
             let fallo = hechoTexto.fallo
             var hecho: (texto: String, cuentas: CuentasCopia)? = nil
             if let texto = hechoTexto.texto, let cuentas = hechoTexto.cuentas { hecho = (texto: texto, cuentas: cuentas) }
-            var antes: Double? = nil
-            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
-            let reciclado = d.reciclarSiToca(umbral: umbral)
-            var despues: Double? = nil
-            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                if let r = reciclado { self.anotarReciclado(n, r, antes, despues) }
                 let ms = Medidas.ms(Medidas.ahora() - t0)
                 guard let h = hecho else {
                     self.anotar("lectura copiar doc=\(n): no se ha podido (\(fallo ?? "¿?")); \(ms)")
@@ -1727,15 +1581,10 @@ final class MesaLectura: NSObject {
                     hechos.append((clave: k, bordes: BordesPagina(franjas: [], artefactos: IndexSet())))
                 }
             }
-            var antes: Double? = nil
-            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
-            let reciclado = d.reciclarSiToca(umbral: umbral)
-            var despues: Double? = nil
-            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 for k in faltan { self.bordesPedidos.remove(k) }
-                if let r = reciclado { self.anotarReciclado(doc, r, antes, despues) }
                 guard let t = self.pestanas[doc], t.generacion == generacion, t.documento != nil else { return }
                 if self.bordesPaginas.count + hechos.count > MesaLectura.paginasConBordes {
                     self.soltarBordes(salvo: doc)
@@ -1767,20 +1616,14 @@ final class MesaLectura: NSObject {
         let umbral = MesaLectura.umbralReciclado
         MotorPDFium.compartido.en { [weak self] in
             let leido = d.texto(pagina: p)
-            var antes: Double? = nil
-            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
-            let reciclado = d.reciclarSiToca(umbral: umbral)
-            var despues: Double? = nil
-            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.letrasPedidas.remove(k)
-                if let r = reciclado { self.anotarReciclado(k.doc, r, antes, despues) }
                 guard let t = self.pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
                 switch leido {
                 case .success(let tp):
                     self.letrasRecientes.poner(tp, doc: k.doc)
-                    self.cambios = true
                 case .failure(let fallo):
                     self.anotar("lectura letras doc=\(k.doc) página \(p): \(fallo)")
                     self.letrasFallidas[k] = generacion         // 0.47: el ratón sin pulsar no las vuelve a pedir
@@ -1886,14 +1729,9 @@ final class MesaLectura: NSObject {
                     }
                 }
             }
-            var antes: Double? = nil
-            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
-            let reciclado = d.reciclarSiToca(umbral: umbral)
-            var despues: Double? = nil
-            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                if let r = reciclado { self.anotarReciclado(b.doc, r, antes, despues) }
                 // R7: el texto se guarda aunque la búsqueda ya no siga, si el documento es el mismo y sigue abierto
                 if let t = self.pestanas[b.doc], t.generacion == b.generacionPestana, t.documento != nil {
                     for (k, pl) in nuevos { t.plegados[k] = pl }
@@ -1920,7 +1758,6 @@ final class MesaLectura: NSObject {
         encontradoActual = MesaLectura.primerHallado(encontrados.map { $0.pagina }, desde: t.pagina)
         irAEncontrado()
         vista.lienzo.needsDisplay = true
-        cambios = true
         var linea = "lectura buscar doc=\(b.doc): «\(String(b.texto.prefix(40)))» → \(encontrados.count) hallazgos en"
         linea += " \(porPagina.count) páginas, en \(Medidas.ms(Medidas.ahora() - b.inicio)) (cargadas en PDFium \(b.desdePDFium),"
         linea += " con el texto guardado \(b.desdeTexto); páginas sin letras \(b.sinLetras)"
@@ -2316,9 +2153,9 @@ final class MesaLectura: NSObject {
         enCamino[k] = generacion
         let queridas = deseadas
         let umbral = MesaLectura.umbralReciclado
-        // 0.43.2: con el lienzo por capas, las buenas y los trozos, en IOSurface (la capa la enseña sin copiarla); las
-        // versiones pequeñas no (cuestan poco de enseñar y van también al disco y a las miniaturas)
-        let enSuperficie = vista.lienzo is LienzoCapas && !esVersionPequena(k)
+        // 0.43.2: las buenas y los trozos, en IOSurface (la capa del lienzo por capas la enseña sin copiarla); las versiones
+        // pequeñas no (cuestan poco de enseñar y van también al disco y a las miniaturas)
+        let enSuperficie = !esVersionPequena(k)
         MotorPDFium.compartido.en { [weak self] in
             var imagen: CGImage? = nil
             var fallo: String? = nil
@@ -2331,15 +2168,10 @@ final class MesaLectura: NSObject {
                 case .failure(let f): fallo = f.description
                 }
             }
-            var antes: Double? = nil
-            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
-            let reciclado = d.reciclarSiToca(umbral: umbral)
-            var despues: Double? = nil
-            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.medirNuestro { self.llego(k, generacion, imagen, fallo, version: version) }
-                if let r = reciclado { self.anotarReciclado(k.doc, r, antes, despues) }
+                self.llego(k, generacion, imagen, fallo, version: version)
             }
         }
     }
@@ -2364,11 +2196,6 @@ final class MesaLectura: NSObject {
         // 0.28: la versión pequeña (también la miniatura) se queda aunque la página ya tenga otra imagen
         let pequena = escalaPequenaDe(t, k.pagina)
         let esPequena = k.trozo == 0 && k.escala == pequena
-        dibujadas += 1
-        if racha != nil {
-            if esPequena { pequenasEnRacha += 1 } else if k.trozo > 0 { trozosEnRacha += 1 } else { buenasEnRacha += 1 }
-            if delDisco { delDiscoEnRacha += 1 }
-        }
         // 0.32: la pequeña que ha dibujado el motor, también al disco (0.49: no la de una página con marcas sin guardar)
         if esPequena, !delDisco, let libro = t.libro, !libro.pequenas.contains(k.pagina), !t.paginasConCambios.contains(k.pagina) {
             guardarPequena(img, libro, k.pagina)
@@ -2377,15 +2204,11 @@ final class MesaLectura: NSObject {
         t.anticuadas.remove(k)                      // 0.49: ya es la de ahora
         // 0.51: la página de una nota o un cuadro soltados, ya con ellos en su sitio: fuera la copia de encima
         if !esPequena, let h = movidaHasta, h.doc == k.doc, h.pagina == k.pagina { quitarVistaMovida() }
-        if delDisco { delDiscoEnCupo.insert(k) } else { delDiscoEnCupo.remove(k) }     // 0.33 (de prueba)
-        if !esPequena { vueltas.anotarLlegada() }
         // R1: llegada la imagen de esta escala, las de otras escalas de la misma página sobran, salvo la pequeña (0.28)
         for vieja in MesaLectura.sobranAlLlegar(k, cupo.claves(doc: k.doc, pagina: k.pagina), pequena: pequena) {
             cupo.quitar(vieja)
         }
-        anotarRetenido()                            // 0.35–0.36: lo retenido fuera del cupo, para la racha
         t.fotos.removeValue(forKey: k.pagina)       // R3: con la página dibujada, su foto ya no hace falta
-        cambios = true
         if actual == k.doc {
             // con su borde y el píxel que puede pasar el sitio encajado (Encaje.sitio)
             vista.lienzo.setNeedsDisplay(t.disposicion.marco(k.pagina).insetBy(dx: -3, dy: -3))
@@ -2405,7 +2228,7 @@ final class MesaLectura: NSObject {
         if let antes = ultimaArriba, abs(arriba - antes) > 0.5 { direccion = arriba > antes ? 1 : -1 }
         ultimaArriba = arriba
         let p = t.disposicion.actual(en: vista.zonaVisible)
-        anotarRacha(doc: t.n, pagina: p > 0 ? p : t.pagina)
+        anotarMovimiento()      // 0.55
         if p > 0, p != t.pagina {
             t.pagina = p
             avisar(["tipo": "pagina", "doc": t.n, "pagina": p, "paginas": t.paginas])
@@ -2428,137 +2251,29 @@ final class MesaLectura: NSObject {
             guard let self = self else { return }
             self.pedidoPellizco = nil
             guard self.pellizcando else { return }
-            self.pedidasEnPellizco += 1
-            self.medirNuestro { self.pedirDibujos(conAdelanto: false) }
+            self.pedirDibujos(conAdelanto: false)
         }
         pedidoPellizco = trabajo
         DispatchQueue.main.asyncAfter(deadline: .now() + MesaLectura.pausaPellizco, execute: trabajo)
     }
 
-    /// Fluidez (0.25, de prueba): una racha de desplazamiento o de zoom, como la del visor de Apple
-    /// (`MesaMac.anotarDesplazamiento`); a los 600 ms sin cambios, su línea en el registro. Si cambia la pestaña, la racha de la
-    /// anterior se cierra antes.
-    private func anotarRacha(doc n: Int, pagina: Int) {
-        if racha != nil, rachaDoc != n { cerrarRacha() }
-        let ms = Medidas.ahora()
-        if racha == nil {
-            racha = SesionDesplazamiento(ms: ms, pagina: pagina)
-            rachaDoc = n
-            pintadoEnRacha = []
-            pellizcoEnRacha = false
-            enBlancoEnRacha = 0
-            pequenasEnRacha = 0
-            buenasEnRacha = 0
-            trozosEnRacha = 0
-            delDiscoEnRacha = 0
-            vigia.empezar(ahora: ms)
-            vueltas.empezar()       // 0.33
-            maxFueraEnRacha = 0     // 0.35
-        } else {
-            racha?.anotar(ms: ms, pagina: pagina)
-        }
-        if pellizcando { pellizcoEnRacha = true }
-        zoomRacha = vista.zoom
-        finRacha?.cancel()
-        let fin = DispatchWorkItem { [weak self] in self?.cerrarRacha() }
-        finRacha = fin
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(SesionDesplazamiento.fin)), execute: fin)
+    /// 0.55: un cambio de lo que se ve (desplazar o zoom): `moviendose` hasta `pausaMovimiento` sin cambios. Hasta la 0.54
+    /// hacía lo mismo la racha de las medidas de prueba (`anotarRacha`, con su línea «medida desplazar»), que se quitó en F5.
+    private func anotarMovimiento() {
+        moviendose = true
+        finMovimiento?.cancel()
+        let fin = DispatchWorkItem { [weak self] in self?.acabarMovimiento() }
+        finMovimiento = fin
+        DispatchQueue.main.asyncAfter(deadline: .now() + MesaLectura.pausaMovimiento, execute: fin)
     }
 
-    private func cerrarRacha() {
-        finRacha?.cancel()
-        finRacha = nil
-        vigia.parar()
-        vueltas.activa = false     // 0.33
-        guard let s = racha else { return }
-        racha = nil
-        anotar(MesaLectura.lineaRacha(doc: rachaDoc, s, atascos: vigia.resumen, pintado: pintadoEnRacha, enBlanco: enBlancoEnRacha,
-                                      pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha, zoom: zoomRacha,
-                                      pellizco: pellizcoEnRacha, delDisco: delDiscoEnRacha,
-                                      extra: [vueltas.resumen, vueltas.resumenLentas, lineaFueraDelCupo(), lineaRetenido()]))
-        // 0.36: para la prueba fija
-        alCerrarRacha?(ResumenRacha(atascos: vigia.atascos, parado: vigia.parado, peorAtasco: vigia.peor,
-                                    vueltasLargas: vueltas.largas, paradoVueltas: vueltas.parado,
-                                    peorVuelta: vueltas.peor?.total ?? 0, enBlanco: enBlancoEnRacha,
-                                    pequenas: pequenasEnRacha, buenas: buenasEnRacha, trozos: trozosEnRacha,
-                                    retenidoMax: maxFueraEnRacha, pellizco: pellizcoEnRacha,
-                                    lentas: vueltas.lentas, lentasAtender: vueltas.partesLentas.atender,
-                                    lentasNuestro: vueltas.partesLentas.nuestro, lentasDibujo: vueltas.partesLentas.dibujo,
-                                    lentasCA: vueltas.partesLentas.coreAnimation,
-                                    lentasOtras: vueltas.partesLentas.antesCA + vueltas.partesLentas.despues))
-        pintadoEnRacha = []
-        seguirPreparando()      // 0.32: quieto otra vez
-    }
-
-    /// Cada pintado del lienzo (0.25, de prueba): si hay racha, cuenta para su línea
-    private func pintado(_ ms: Double) {
-        if racha != nil { pintadoEnRacha.append(ms) }
-        vueltas.anotarDibujo(ms)        // 0.33
-    }
-
-    /// Cada página pintada sin imagen (0.26, de prueba): si hay racha, cuenta para su línea
-    private func pintadoEnBlanco() {
-        if racha != nil { enBlancoEnRacha += 1 }
-    }
-
-    /// La línea de una racha del visor propio (0.25): la del visor de Apple (`SesionDesplazamiento.resumen` y los atascos,
-    /// `VigiaAtascos.resumen`), lo que tardó en pintarse el lienzo, el zoom al acabar y si hubo pellizco; desde la 0.26,
-    /// también las páginas pintadas en blanco y las imágenes pequeñas y buenas que llegaron; desde la 0.27, también los
-    /// trozos; desde la 0.32, de las pequeñas, cuántas llegaron del disco (si alguna); desde la 0.33, al final, `extra` (las
-    /// vueltas largas y las imágenes vivas fuera del cupo; el lienzo preparado de la 0.33 se quitó en la 0.34: salía vacío)
-    static func lineaRacha(doc n: Int, _ s: SesionDesplazamiento, atascos: String, pintado: [Double], enBlanco: Int,
-                           pequenas: Int, buenas: Int, trozos: Int, zoom: CGFloat, pellizco: Bool, delDisco: Int = 0,
-                           extra: [String] = []) -> String {
-        var linea = "medida desplazar doc=\(n) (visor propio): \(s.resumen); \(atascos)"
-        linea += "; pintar el lienzo \(Medidas.resumen(pintado)); páginas pintadas en blanco \(enBlanco)"
-        linea += "; imágenes llegadas: pequeñas \(pequenas)" + (delDisco > 0 ? " (del disco \(delDisco))" : "")
-        linea += ", buenas \(buenas), trozos \(trozos)"
-        linea += String(format: "; zoom %.2f", Double(zoom))
-        if pellizco { linea += "; con pellizco" }
-        for e in extra where !e.isEmpty { linea += "; " + e }
-        return linea
-    }
-
-    /// 0.33 (de prueba): lo nuestro en el hilo principal (llegadas, movimiento, pellizco), para la vuelta en que ocurre
-    private func medirNuestro(_ trabajo: () -> Void) {
-        let t0 = Medidas.ahora()
-        trabajo()
-        vueltas.anotarNuestro(Medidas.ahora() - t0)
-    }
-
-    /// 0.33 (de prueba): una vuelta larga del hilo principal durante la racha, con su línea (como mucho
-    /// VigiaVueltas.maximoLineas por racha)
-    private func vueltaLarga(_ v: VigiaVueltas.Vuelta) {
-        guard vueltas.tocaLinea() else { return }
-        anotar(VigiaVueltas.linea(doc: rachaDoc, v, pellizco: pellizcando || pellizcoEnRacha, zoom: vista.zoom))
-    }
-
-    /// 0.33 (de prueba): las imágenes del motor vivas que no están en el cupo (las retiene otro, sobre todo la vista, o van
-    /// de camino): las vivas menos las del motor que hay en el cupo (las del disco no son del motor)
-    private func lineaFueraDelCupo() -> String {
-        delDiscoEnCupo = delDiscoEnCupo.filter { cupo.valor($0) != nil }
-        let f = fueraDelCupo()
-        return "imágenes del motor vivas fuera del cupo \(f.cuantas) (" + String(format: "%.0f", Double(f.bytes) / 1_048_576) + " MB)"
-    }
-
-    /// 0.33–0.35: las imágenes del motor vivas que no están en el cupo, en número y bytes: las vivas menos las del motor que
-    /// hay en el cupo (las del disco no son del motor: `delDiscoEnCupo`; una clave vieja ahí no estorba, porque solo cuentan
-    /// las que están en el cupo). Son las que retiene la vista y las que van de camino.
-    private func fueraDelCupo() -> (cuantas: Int, bytes: Int) {
-        let vivas = ImagenesVivas.ahora()
-        let enCupo = cupo.suma { !self.delDiscoEnCupo.contains($0) }
-        return (max(0, vivas.cuantas - enCupo.cuantas), max(0, vivas.bytes - enCupo.bytes))
-    }
-
-    /// 0.35–0.36 (de prueba): lo más que hubo retenido fuera del cupo en la racha (se mira al llegar cada imagen)
-    private func anotarRetenido() {
-        guard racha != nil else { return }
-        maxFueraEnRacha = max(maxFueraEnRacha, fueraDelCupo().bytes)
-    }
-
-    /// 0.35 (de prueba): para la línea de la racha, lo más que hubo retenido fuera del cupo
-    private func lineaRetenido() -> String {
-        return "retenido fuera del cupo, como mucho " + String(format: "%.0f", Double(maxFueraEnRacha) / 1_048_576) + " MB"
+    /// 0.55: quieto otra vez (o la Mesa se reinicia): sigue la preparación del libro (0.32)
+    private func acabarMovimiento() {
+        finMovimiento?.cancel()
+        finMovimiento = nil
+        guard moviendose else { return }
+        moviendose = false
+        seguirPreparando()
     }
 
     private func zoomAcabado() {
@@ -2984,7 +2699,7 @@ final class MesaLectura: NSObject {
                               t0: Double, msMotor: Double) {
         // la tanda siguiente, con el motor libre de lo que se ve: si hay imágenes en camino, desplazando o pellizcando,
         // espera un poco (como la preparación en los ratos libres, 0.32)
-        if desde > 1 && (!enCamino.isEmpty || racha != nil || pellizcando) {
+        if desde > 1 && (!enCamino.isEmpty || moviendose || pellizcando) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                 guard let self = self, let t = self.pestanas[n], t.lecturaMarcas == lectura else { return }
                 self.seguirMarcas(n: n, url: url, lectura: lectura, desde: desde, sueltas: sueltas, geometrias: geometrias,
@@ -3377,10 +3092,9 @@ final class MesaLectura: NSObject {
         let umbral = MesaLectura.umbralReciclado
         MotorPDFium.compartido.en { [weak self] in
             let r = MesaLectura.textoDeSeleccion(s, d)
-            let reciclado = d.reciclarSiToca(umbral: umbral)
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                if let x = reciclado { self.anotarReciclado(n, x, nil, nil) }
                 guard let t = self.pestanas[n], t.generacion == generacion, self.actual == n, self.seleccion == s,
                       self.seleccionDoc == n, let primera = r.lineas.first else { return }
                 let delAncla = r.lineas.filter { $0.pagina == primera.pagina }.map { $0.caja }
@@ -3834,7 +3548,7 @@ final class MesaLectura: NSObject {
             MotorPDFium.compartido.en { viejo.cerrar() }
             reabrir(t)
         }
-        if leerMarcasAlAbrir { empezarMarcas(t) } else if t.recarga != nil { acabarRecargaSinMarcas(t) }
+        empezarMarcas(t)
         if actual == t.n {
             vista.lienzo.adornosCambiados(nil)
             colocarMenu()
@@ -4027,7 +3741,6 @@ final class MesaLectura: NSObject {
             t.fotos = [:]
         }
         MotorPDFium.compartido.en { viejo.cerrar() }
-        cambios = true
         if actual == n {
             vista.lienzo.needsDisplay = true
             miniaturas.lienzo.needsDisplay = true
@@ -4035,9 +3748,8 @@ final class MesaLectura: NSObject {
         }
         anotar("lectura recargada doc=\(n): el fichero ha cambiado fuera de la Mesa; \(t.paginas) páginas"
                + (otraDisposicion ? " (antes \(paginasAntes))" : "") + "; abierto en \(Medidas.ms(ms))")
-        registrar("recargar")
         t.recarga = (antes: t.marcasDelFichero, paginas: paginasAntes)
-        if leerMarcasAlAbrir { empezarMarcas(t) } else { acabarRecargaSinMarcas(t) }
+        empezarMarcas(t)
         if aLaVista == n {
             pedirDibujos()
             adjuntarLibro(t)
@@ -4067,7 +3779,7 @@ final class MesaLectura: NSObject {
         return (antes: (marcas: r.antes.count, paginas: r.paginas), fusion: f)
     }
 
-    /// Acaba la recarga sin leer las marcas (las pruebas que no las leen, o si no se han podido leer): el aviso, igual
+    /// Acaba la recarga sin leer las marcas (si no se han podido leer): el aviso, igual
     private func acabarRecargaSinMarcas(_ t: Pestana) {
         guard let r = t.recarga else { return }
         t.recarga = nil
@@ -4514,11 +4226,11 @@ final class MesaLectura: NSObject {
     /// El paso siguiente de la preparación de la pestaña a la vista, si el motor está libre: nada que dibujar ni en camino
     /// (tampoco del disco), sin desplazar ni hacer zoom y sin búsqueda. Una página cada vez: su texto, si falta, y su versión
     /// pequeña, si no está en disco (la guarda LibrosEnDisco.colaEscribir); al acabar el paso, vuelve a mirar. Si no está
-    /// libre, espera: la llaman otra vez `despachar` (al acabar de dibujar), `cerrarRacha` y `acabarBusqueda`.
+    /// libre, espera: la llaman otra vez `despachar` (al acabar de dibujar), `acabarMovimiento` y `acabarBusqueda`.
     private func seguirPreparando() {
         guard let n = aLaVista, let t = pestanas[n], let d = t.documento, let libro = t.libro,
               let prep = t.preparacion, prep.generacion == t.generacion, !prep.acabada, !prep.enMarcha else { return }
-        guard racha == nil, !pellizcando, busqueda == nil, enCamino.isEmpty, enDisco.isEmpty else {
+        guard !moviendose, !pellizcando, busqueda == nil, enCamino.isEmpty, enDisco.isEmpty else {
             if !prep.esperando {
                 prep.esperando = true
                 prep.pausas += 1
@@ -4550,11 +4262,7 @@ final class MesaLectura: NSObject {
             var img: CGImage? = nil
             if faltaPequena, case .success(let i) = d.imagen(pagina: p, escala: escala) { img = i }
             let ms = Medidas.ahora() - t0
-            var antes: Double? = nil
-            if d.paginasLeidas >= umbral { antes = Medidas.memoriaMB() }
-            let reciclado = d.reciclarSiToca(umbral: umbral)
-            var despues: Double? = nil
-            if reciclado?.hecho == true { despues = Medidas.memoriaMB() }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
             if let i = img {
                 LibrosEnDisco.colaEscribir.async {
                     let bien = LibrosEnDisco.guardarPequena(i, en: url)
@@ -4564,7 +4272,6 @@ final class MesaLectura: NSObject {
             let hecha = img != nil
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                if let r = reciclado { self.anotarReciclado(n, r, antes, despues) }
                 self.pasoPreparado(n, generacion, p, escalares, faltaTexto: faltaTexto, conPequena: hecha, ms: ms)
             }
         }
@@ -4600,7 +4307,6 @@ final class MesaLectura: NSObject {
     /// Preparado todo: el texto al disco, si no estaba y está completo, y la línea «lectura preparada» con lo que ocupa
     private func acabarPreparacion(_ t: Pestana, _ prep: Preparacion) {
         prep.acabada = true
-        alAcabarPreparacion?(t.n)       // 0.36: para la prueba fija
         guard let libro = t.libro else { return }
         let n = t.n
         let paginas = t.paginas
@@ -4641,7 +4347,7 @@ final class MesaLectura: NSObject {
             let img = LibrosEnDisco.leerPequena(url)
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.medirNuestro { self.llegoDelDisco(k, generacion, img, libro, version: version) }
+                self.llegoDelDisco(k, generacion, img, libro, version: version)
             }
         }
     }
@@ -4787,7 +4493,6 @@ final class MesaLectura: NSObject {
         let fuera = cupo.soltar(doc: n)
         t.anticuadas = []       // 0.49: el cupo ya no tiene nada suyo (el diario se queda)
         MotorPDFium.compartido.en { d.cerrar() }
-        cambios = true
         // 0.22.2: si es la actual (la Mesa está oculta), el lienzo, nuevo: el viejo se lleva las imágenes que AppKit aún
         // tenía de lo que dibujó (VISOR.md §9, «Las imágenes vivas»)
         var notaLienzo = ""
@@ -4798,7 +4503,8 @@ final class MesaLectura: NSObject {
             notaLienzo = "; lienzo nuevo"
         }
         let kb = (t.bytesFotos + 1023) / 1024
-        registrar("vaciar pestaña doc=\(n) (\(fuera) imágenes fuera del cupo; foto de \(t.fotos.count) páginas, \(kb) KB\(notaLienzo))")
+        anotar("lectura vaciar doc=\(n) (\(Int(MesaLectura.esperaVaciar)) s sin verse): \(fuera) imágenes fuera del cupo; "
+               + "foto de \(t.fotos.count) páginas, \(kb) KB\(notaLienzo)")
     }
 
     /// Vuelve a abrir el documento de una pestaña vaciada (en la cola del motor) y sigue en `reabierto`
@@ -4908,7 +4614,7 @@ final class MesaLectura: NSObject {
             // 0.54: lo ha cambiado otro programa con la pestaña vaciada: sus marcas, otra vez, y las de la Mesa encima (como
             // al recargar: marcasLeidas)
             if t.recarga == nil { t.recarga = (antes: t.marcasDelFichero, paginas: paginasAntes) }
-            if leerMarcasAlAbrir { empezarMarcas(t) } else { acabarRecargaSinMarcas(t) }
+            empezarMarcas(t)
         }
         if aLaVista == n {
             pedirDibujos()
@@ -4921,15 +4627,15 @@ final class MesaLectura: NSObject {
         }
     }
 
-    /// Si la pestaña volvió vaciada y ya se ven nítidas todas sus páginas visibles: fuera la foto y al registro el tiempo
+    /// Si la pestaña volvió vaciada y ya se ven nítidas todas sus páginas visibles: fuera la foto (hasta la 0.54, también al
+    /// registro el tiempo, en una línea «memoria», de prueba)
     private func comprobarVuelta(_ t: Pestana) {
-        guard let desde = t.volviendoDesde, aLaVista == t.n else { return }
+        guard t.volviendoDesde != nil, aLaVista == t.n else { return }
         for p in t.disposicion.paginas(en: vista.zonaVisible) {
             if cupo.valor(ClaveImagen(doc: t.n, pagina: p, escala: escalaPara(t, p))) == nil { return }
         }
         t.volviendoDesde = nil
         t.fotos = [:]
-        registrar("volver pestaña doc=\(t.n) (\(Medidas.ms(Medidas.ahora() - desde)) hasta la página nítida)")
     }
 
     // MARK: - R4: los avisos de memoria de macOS (0.23)
@@ -4941,9 +4647,9 @@ final class MesaLectura: NSObject {
         fuente.setEventHandler { [weak self] in
             guard let self = self, let evento = self.fuenteAvisos?.data else { return }
             if evento.contains(.critical) {
-                self.avisoMemoria(grave: true, fingido: false)
+                self.avisoMemoria(grave: true)
             } else if evento.contains(.warning) {
-                self.avisoMemoria(grave: false, fingido: false)
+                self.avisoMemoria(grave: false)
             }
         }
         fuenteAvisos = fuente
@@ -4954,10 +4660,9 @@ final class MesaLectura: NSObject {
     /// protegido (lo que se ve se queda), reciclar los documentos abiertos que tengan algo leído (R2, con sus mismas
     /// comprobaciones, sin esperar a las 100 páginas) y devolver al sistema lo que malloc guarda ya soltado. El grave, además:
     /// vaciar ya, sin esperar (R3), las pestañas que no están a la vista y, desde la 0.40, soltar las letras (R6) salvo las de
-    /// la pestaña a la vista (los textos de R7 se van con las pestañas vaciadas). `fingido`: desde el menú Pruebas (0.23, de
-    /// prueba; en F5, fuera con él).
-    func avisoMemoria(grave: Bool, fingido: Bool) {
-        let antes = Medidas.memoriaMB()
+    /// la pestaña a la vista (los textos de R7 se van con las pestañas vaciadas). De la 0.23 a la 0.54, el menú Pruebas los
+    /// fingía (`fingido`); desde la 0.55 (F5), solo los de verdad, con una línea «lectura aviso de memoria» sin medidas.
+    func avisoMemoria(grave: Bool) {
         let fuera = cupo.soltarNoProtegidas()
         var vaciadas = 0
         if grave {
@@ -4971,7 +4676,6 @@ final class MesaLectura: NSObject {
             }
             programarVaciado()
         }
-        cambios = true
         var docs: [DocumentoPDFium] = []
         for t in pestanas.values {
             if let d = t.documento { docs.append(d) }
@@ -4981,18 +4685,13 @@ final class MesaLectura: NSObject {
             for d in docs {
                 if let r = d.reciclarSiToca(umbral: 1), r.hecho { reciclados += 1 }
             }
-            let devueltos = Alivio.devolver()
+            _ = Alivio.devolver()
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                var evento = grave ? "aviso grave de macOS" : "aviso de macOS"
-                if fingido { evento += ", fingido" }
-                evento += " (\(fuera) imágenes fuera del cupo"
-                if grave { evento += "; \(vaciadas) pestañas vaciadas" }
-                evento += "; \(reciclados) documentos reciclados; devueltos al sistema "
-                evento += String(format: "%.0f", Double(devueltos) / 1_048_576) + " MB"
-                if let a = antes { evento += "; huella antes " + String(format: "%.0f", a) + " MB" }
-                evento += ")"
-                self.registrar(evento)
+                var linea = "lectura aviso de memoria" + (grave ? " grave" : "") + " de macOS: \(fuera) imágenes fuera del cupo"
+                if grave { linea += "; \(vaciadas) pestañas vaciadas" }
+                linea += "; \(reciclados) documentos reciclados"
+                self.anotar(linea)
             }
         }
     }
@@ -5002,135 +4701,6 @@ final class MesaLectura: NSObject {
     static func posicionReabierta(_ p: (pagina: Int, fraccion: CGFloat), paginas: Int) -> (pagina: Int, fraccion: CGFloat) {
         if p.pagina > paginas { return (max(1, paginas), 0) }
         return (max(1, p.pagina), p.fraccion)
-    }
-
-    // MARK: - Nitidez (0.19.1, I12; de prueba: se quita en F5 con las líneas «memoria» y «medida»)
-
-    private func medido(_ m: MedidaNitidez) {
-        vueltas.anotarPagina(ancho: m.ancho, alto: m.alto, exacta: m.exacta, encogida: m.encogida, usados: m.usados)
-        if m.exacta {
-            pintadasExactas += 1
-            peorAntes = max(peorAntes, m.desvioAntes)
-            peorPagina = max(peorPagina, m.desvioPagina)
-        } else {
-            pintadasEstiradas += 1
-        }
-        peorLienzo = max(peorLienzo, m.desvioLienzo)
-        ultimaMedida = m
-    }
-
-    /// Línea «nitidez» del registro, si se pintó algo desde la anterior. La escala al pintar debe ser la de las imágenes (el
-    /// zoom por la de la pantalla; si no, la pantalla estira lo pintado). «Sin encajar» dice cuánto se apartarían de un píxel
-    /// entero la página, lo desplazado y el hueco de la página web, como en la 0.19; «encajadas», cuánto se apartan ahora
-    /// (0,00: caen justas).
-    private func escribirNitidez() {
-        guard let m = ultimaMedida, pintadasExactas + pintadasEstiradas > 0 else { return }
-        let clip = vista.desplazamiento.contentView as? ClipCentrado
-        let desplazado = clip?.desvioAntes ?? 0
-        var linea = "nitidez: pantalla ×" + String(format: "%.0f", Double(m.pantalla))
-        linea += "; al pintar, " + String(format: "%.3f", Double(m.escala)) + " píxeles por punto"
-        linea += " (zoom × pantalla: " + String(format: "%.3f", Double(m.esperada))
-        linea += "; lo que enseña ctm: " + String(format: "%.3f", Double(m.escalaCTM)) + ")"
-        linea += "; páginas pintadas píxel a píxel \(pintadasExactas) veces, estiradas \(pintadasEstiradas)"
-        linea += "; peticiones durante el pellizco \(pedidasEnPellizco)"
-        linea += "; sin encajar, lo más que se apartarían de un píxel entero: página " + String(format: "%.2f", Double(peorAntes))
-        linea += ", desplazamiento " + String(format: "%.2f", Double(desplazado))
-        linea += ", hueco " + String(format: "%.2f", Double(desvioHueco)) + " px"
-        linea += "; encajadas: página " + String(format: "%.2f", Double(peorPagina))
-        linea += ", lienzo " + String(format: "%.2f", Double(peorLienzo)) + " px"
-        anotar(linea)
-        pintadasExactas = 0
-        pintadasEstiradas = 0
-        pedidasEnPellizco = 0
-        peorAntes = 0
-        peorPagina = 0
-        peorLienzo = 0
-        clip?.desvioAntes = 0
-    }
-
-    // MARK: - Registro (R8)
-
-    /// Línea «memoria» del registro: la huella de la app, el cupo y, de cada documento abierto en PDFium, sus páginas leídas
-    /// (se cuentan en la cola del motor) y las abiertas. Antes, la línea «nitidez» (0.19.1), si toca.
-    private func registrar(_ evento: String) {
-        escribirNitidez()
-        let lista = pestanas.values.sorted { $0.n < $1.n }
-        var docs: [DocumentoPDFium] = []
-        var numeros: [Int] = []
-        for t in lista {
-            if let d = t.documento {
-                docs.append(d)
-                numeros.append(t.n)
-            }
-        }
-        let vaciadas = lista.count - docs.count     // R3: sin documento en PDFium (vaciadas o reabriéndose)
-        MotorPDFium.compartido.en { [weak self] in
-            var leidas: [Int] = []
-            var abiertas = 0
-            for d in docs {
-                leidas.append(d.paginasLeidas)
-                abiertas += d.paginasAbiertas
-            }
-            DispatchQueue.main.async { self?.escribir(evento, numeros, leidas, abiertas, vaciadas) }
-        }
-    }
-
-    private func escribir(_ evento: String, _ numeros: [Int], _ leidas: [Int], _ abiertas: Int, _ vaciadas: Int) {
-        let huella = Medidas.memoriaMB().map { String(format: "%.0f MB", $0) } ?? "¿?"
-        let usado = String(format: "%.0f", Double(cupo.usado) / 1_048_576)
-        var cuentas: [String] = []
-        for (i, n) in numeros.enumerated() where i < leidas.count { cuentas.append("\(n):\(leidas[i])") }
-        var linea = "memoria \(evento): huella \(huella); cupo \(usado)/256 MB"
-        linea += " (\(cupo.cuenta) imágenes, \(cupo.cuentaProtegidas) protegidas)"
-        if cupo.pasado > 0 { linea += "; lo protegido no cupo \(cupo.pasado) veces" }
-        let leidasTexto = cuentas.isEmpty ? "-" : cuentas.joined(separator: ", ")
-        linea += "; pdfium \(numeros.count) docs (leídas \(leidasTexto)); páginas abiertas \(abiertas)"
-        linea += "; vaciadas \(vaciadas)"
-        let kbTexto = pestanas.values.reduce(0) { $0 + $1.bytesPlegados } / 1024
-        if kbTexto > 0 { linea += "; texto \(kbTexto) KB" }     // 0.29, R7
-        if letrasRecientes.paginas > 0 {                          // 0.40, R6
-            linea += "; letras \(letrasRecientes.paginas) págs. (\((letrasRecientes.bytes + 1023) / 1024) KB)"
-        }
-        anotar(linea)
-        escribirDesglose()
-    }
-
-    /// Línea «memoria desglose» (0.20, de prueba: se quita en F5), justo después de cada línea «memoria»: en qué se va la
-    /// huella (VISOR.md §9, «Memoria: lo que sobra»). Desde la 0.24, «en uso» = malloc en uso (PDFium y la app) + las
-    /// imágenes de página vivas, que van fuera de malloc (el cupo y las que retenga otro). Si lo que sobra está en «malloc
-    /// retenida», es memoria ya soltada que el Mac no ha recogido; en «fuera de malloc» (sin las páginas) o en «resto», son
-    /// copias o cachés del sistema (CoreGraphics, Core Animation) o lo soltado que el asignador aún aparta.
-    private func escribirDesglose() {
-        // 0.22.1: las imágenes de página que aún tienen su memoria, y cuántas de ellas están en el cupo; las demás las retiene
-        // otro (la vista, macOS) o están de camino entre el motor y el cupo
-        let vivas = ImagenesVivas.ahora()
-        guard let d = Medidas.desglose(paginas: vivas.bytes) else { return }
-        func mb(_ x: Double) -> String { String(format: "%.0f", x) }
-        var linea = "memoria desglose: huella " + mb(d.huella) + " MB = anónima " + mb(d.anonima)
-        linea += " (en uso " + mb(d.enUso) + " = malloc " + mb(d.mallocEnUso) + " + páginas " + mb(d.paginas)
-        linea += "; malloc retenida " + mb(d.mallocRetenida)
-        linea += "; fuera de malloc " + mb(d.anonimaFueraDeMalloc) + ") + resto " + mb(d.resto) + " (gráficos y cachés)"
-        linea += "; cupo " + mb(Double(cupo.usado) / 1_048_576)
-        linea += "; imágenes vivas \(vivas.cuantas) (" + mb(Double(vivas.bytes) / 1_048_576) + " MB), en el cupo \(cupo.cuenta)"
-        let sup = Superficies.ahora()       // 0.43.2: de ellas, en IOSurface
-        linea += "; en IOSurface \(sup.cuantas) (" + mb(Double(sup.bytes) / 1_048_576) + " MB)"
-        linea += "; imágenes llegadas desde la línea anterior \(dibujadas), en camino \(enCamino.count)"
-        linea += "; " + lineaFueraDelCupo()      // 0.33
-        linea += "; alivio " + (Alivio.disponible ? "encontrado" : "no encontrado")
-        anotar(linea)
-        dibujadas = 0
-    }
-
-    private func anotarReciclado(_ n: Int, _ r: Reciclado, _ antes: Double?, _ despues: Double?) {
-        if r.hecho {
-            let a = antes.map { String(format: "%.0f", $0) } ?? "¿?"
-            let b = despues.map { String(format: "%.0f", $0) } ?? "¿?"
-            let devueltos = String(format: "%.0f", Double(r.devueltos) / 1_048_576)
-            anotar("memoria reciclar doc=\(n): leídas \(r.leidas); huella \(a) → \(b) MB; devueltos al sistema \(devueltos) MB")
-        } else {
-            anotar("memoria reciclado omitido doc=\(n): \(r.motivo) (leídas \(r.leidas))")
-        }
-        cambios = true
     }
 
     // MARK: - Ayudas

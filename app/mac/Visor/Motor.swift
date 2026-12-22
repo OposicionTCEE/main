@@ -152,9 +152,6 @@ enum Alivio {
         guard let f = funcion else { return 0 }
         return f(nil, 0)
     }
-
-    /// Si se encontró malloc_zone_pressure_relief (0.20, para la línea «memoria desglose»: si no, «devueltos 0 MB» no dice nada)
-    static var disponible: Bool { funcion != nil }
 }
 
 enum FalloMotor: Error, Equatable, CustomStringConvertible {
@@ -208,36 +205,6 @@ enum MemoriaPagina {
     }
 }
 
-/// 0.22.1 (medida; en F5, fuera con las líneas `memoria desglose`): las imágenes de página hechas sin copia
-/// (`MotorPDFium.imagen(sinCopia:)`) cuya memoria aún no se ha soltado, porque alguien sigue teniendo la imagen: el cupo, la
-/// vista o el propio macOS. Si hay más vivas que en el cupo, las demás las retiene otro (VISOR.md §9, «R3: resultado de la
-/// 0.22»). Se suelta desde cualquier hilo: con candado.
-enum ImagenesVivas {
-    private static let candado = NSLock()
-    private static var cuantas = 0
-    private static var bytes = 0
-
-    static func sumar(_ b: Int) {
-        candado.lock()
-        cuantas += 1
-        bytes += b
-        candado.unlock()
-    }
-
-    static func restar(_ b: Int) {
-        candado.lock()
-        cuantas -= 1
-        bytes -= b
-        candado.unlock()
-    }
-
-    static func ahora() -> (cuantas: Int, bytes: Int) {
-        candado.lock()
-        defer { candado.unlock() }
-        return (cuantas, bytes)
-    }
-}
-
 /// 0.43.2: las IOSurface de las imágenes de página: memoria que el servidor de ventanas lee tal cual, sin que Core Animation
 /// copie ni convierta la imagen en el hilo principal (los atascos del lienzo por capas; VISOR.md §9, «IOSurface y la memoria:
 /// lo que hacen otros»). En el MacBook Air no es otra memoria: el procesador y la tarjeta gráfica comparten la misma.
@@ -269,7 +236,8 @@ enum SuperficiePagina {
 
 /// 0.43.2: quien tiene la superficie de una imagen del motor: el proveedor de datos de la imagen, que vive lo que ella. Al
 /// soltarse, la imagen deja de estar apuntada en `Superficies` y la superficie se suelta (si el servidor de ventanas aún la
-/// enseña, la suelta él al dejar de hacerlo). Cuenta en ImagenesVivas, como la memoria de `MemoriaPagina`.
+/// enseña, la suelta él al dejar de hacerlo). Hasta la 0.54 contaba también en `ImagenesVivas`, una medida de prueba que se
+/// quitó en F5.
 final class DuenoSuperficie {
     let superficie: IOSurfaceRef
     let bytes: Int
@@ -280,11 +248,9 @@ final class DuenoSuperficie {
     init(_ s: IOSurfaceRef) {
         superficie = s
         bytes = IOSurfaceGetAllocSize(s)
-        ImagenesVivas.sumar(bytes)
     }
 
     deinit {
-        ImagenesVivas.restar(bytes)
         if let i = imagen, let p = proveedor { Superficies.borrar(i, proveedor: p) }
     }
 }
@@ -530,13 +496,12 @@ final class MotorPDFium {
         guard let proveedor = CGDataProvider(dataInfo: nil, data: memoria, size: tam,
                                              releaseData: { _, datos, tamano in
                                                  MemoriaPagina.soltar(UnsafeMutableRawPointer(mutating: datos), tamano)
-                                                 ImagenesVivas.restar(tamano)
                                              })
         else {
             MemoriaPagina.soltar(memoria, tam)
             return nil
         }
-        ImagenesVivas.sumar(tam)        // 0.22.1: desde aquí, la memoria es del proveedor hasta que lo suelte quien lo tenga
+        // desde aquí, la memoria es del proveedor hasta que lo suelte quien lo tenga
         let orden = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         return CGImage(width: ancho, height: alto, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: fila,
                        space: MotorPDFium.espacioColor, bitmapInfo: CGBitmapInfo(rawValue: orden), provider: proveedor,

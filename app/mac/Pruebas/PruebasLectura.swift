@@ -21,6 +21,9 @@
 // ve en el Mac, con la prueba fija). Desde la 0.38, las vueltas de más de un fotograma (VigiaVueltas.lentas) y su paso a la
 // prueba fija. Desde la 0.43.2, las IOSurface de las imágenes del motor (sin PDFium: la superficie, la imagen sobre ella, su
 // apunte, lo que se da a la capa y que todo se suelta con la imagen; con él, la página y un trozo dibujados en una).
+// En la 0.55 (F5) se quitaron con lo que probaban, que era de prueba, las de la línea de malloc, las líneas de la racha, las
+// vueltas largas, el suavizado y el recorte del lienzo de antes, la prueba fija, la cuenta de imágenes vivas y la elección
+// del lienzo (23 comprobaciones); R3 espera ya los 60 s de producción.
 
 import Foundation
 import CoreGraphics
@@ -43,12 +46,7 @@ func probarLectura(_ r: inout ResultadoPruebas) {
     probarMiniaturas(&r)
     probarBuscarLectura(&r)
     probarDespacho(&r)
-    probarLineaMalloc(&r)
     probarLibrosEnDisco(&r)
-    probarVueltas(&r)
-    probarSuavizado(&r)
-    probarRecorte(&r)
-    probarPruebaFija(&r)
     probarImagenQueCabe(&r)
     probarLienzoCapas(&r)
 }
@@ -145,23 +143,6 @@ private func probarDisposicion(_ r: inout ResultadoPruebas) {
 /// Memoria (0.21): la imagen sin copia enseña la memoria que se le da y la suelta cuando nadie la usa ya. Desde la 0.24, esa
 /// memoria es de `MemoriaPagina`: no pasa por malloc y, al soltar la imagen, vuelve al sistema en el acto.
 private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
-    // 0.22.1: la cuenta de imágenes vivas sube con la imagen y baja al soltarla (hasta tres intentos, por si en medio otro
-    // hilo soltara una imagen de antes y movería la cuenta)
-    var cuentaExacta = false
-    for _ in 0..<3 where !cuentaExacta {
-        let vivasAntes = ImagenesVivas.ahora()
-        var vivasDurante = vivasAntes
-        guard let memoriaPrueba = MemoriaPagina.reservar(64) else { break }
-        memoriaPrueba.initializeMemory(as: UInt8.self, repeating: 0xFF, count: 64)
-        if let imagenPrueba = MotorPDFium.imagen(sinCopia: memoriaPrueba, ancho: 4, alto: 4, fila: 16) {
-            withExtendedLifetime(imagenPrueba) { vivasDurante = ImagenesVivas.ahora() }
-        }
-        let vivasDespues = ImagenesVivas.ahora()
-        cuentaExacta = vivasDurante.cuantas == vivasAntes.cuantas + 1 && vivasDurante.bytes == vivasAntes.bytes + 64
-            && vivasDespues.cuantas == vivasAntes.cuantas && vivasDespues.bytes == vivasAntes.bytes
-    }
-    r.comprobar(cuentaExacta, "0.22.1: una imagen sin copia cuenta como viva mientras existe y deja de contar al soltarla")
-
     let bytes: [UInt8] = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255]
     var img: CGImage? = nil
     if let memoria = MemoriaPagina.reservar(bytes.count) {
@@ -221,8 +202,9 @@ private func probarImagenSinCopia(_ r: inout ResultadoPruebas) {
 }
 
 /// 0.43.2: las IOSurface de las imágenes del motor, sin PDFium: una superficie nueva (BGRA, filas alineadas, color marcado),
-/// una imagen sobre ella con sus píxeles, apuntada en Superficies y contada entre las vivas, lo que se da a la capa y, al
-/// soltar la imagen, fuera del apunte y de la cuenta (hasta tres intentos, por si otro hilo soltara algo en medio)
+/// una imagen sobre ella con sus píxeles, apuntada en Superficies, lo que se da a la capa y, al soltar la imagen, fuera del
+/// apunte (hasta tres intentos, por si otro hilo soltara algo en medio). Hasta la 0.54, también contada entre las vivas
+/// (`ImagenesVivas`, de prueba)
 private func probarSuperficies(_ r: inout ResultadoPruebas) {
     guard let s = SuperficiePagina.crear(ancho: 37, alto: 5) else {
         r.comprobar(false, "0.43.2: el sistema no da una IOSurface de 37 × 5")
@@ -241,7 +223,6 @@ private func probarSuperficies(_ r: inout ResultadoPruebas) {
     var suelta = false
     for _ in 0..<3 where !suelta {
         let supAntes = Superficies.ahora()
-        let vivasAntes = ImagenesVivas.ahora()
         autoreleasepool {
             guard let nueva = SuperficiePagina.crear(ancho: 37, alto: 5) else { return }
             let filaNueva = IOSurfaceGetBytesPerRow(nueva)
@@ -258,18 +239,17 @@ private func probarSuperficies(_ r: inout ResultadoPruebas) {
             pixeles = datos.map { Array($0.prefix(4)) } ?? []
             bien = img.width == 37 && img.height == 5 && img.bytesPerRow == filaNueva && pixeles == [0x11, 0x22, 0x33, 0xFF]
             contada = Superficies.de(img) === nueva && Superficies.ahora().cuantas == supAntes.cuantas + 1
-                && ImagenesVivas.ahora().bytes == vivasAntes.bytes + IOSurfaceGetAllocSize(nueva)
             let normal = MotorPDFium.imagen([UInt8](repeating: 0xFF, count: 16), ancho: 2, alto: 2, fila: 8)
             aLaCapa = mismoObjeto(VistaPagina.contenido(para: img), nueva)
                 && normal.map { mismoObjeto(VistaPagina.contenido(para: $0), $0) } == true
                 && normal.map { Superficies.de($0) == nil } == true && VistaPagina.contenido(para: nil) == nil
         }
-        suelta = Superficies.ahora().cuantas == supAntes.cuantas && ImagenesVivas.ahora().bytes == vivasAntes.bytes
+        suelta = Superficies.ahora().cuantas == supAntes.cuantas
     }
     r.comprobar(bien, "0.43.2: la imagen sobre la IOSurface, con sus píxeles (\(pixeles))")
-    r.comprobar(contada, "0.43.2: la imagen, apuntada con su superficie y contada entre las vivas")
+    r.comprobar(contada, "0.43.2: la imagen, apuntada con su superficie")
     r.comprobar(aLaCapa, "0.43.2: a la capa, la superficie; sin superficie, la imagen")
-    r.comprobar(suelta, "0.43.2: soltada la imagen, su superficie deja de estar apuntada y de contar")
+    r.comprobar(suelta, "0.43.2: soltada la imagen, su superficie deja de estar apuntada")
 }
 
 /// 0.43.2: si lo que se da a una capa es justo ese objeto (la superficie o la imagen)
@@ -345,26 +325,6 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
     try? FileManager.default.createDirectory(at: raiz.appendingPathComponent("x"), withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: raiz) }
 
-    // 0.25: la línea de una racha del visor propio, como la del visor de Apple más el pintado, el zoom y el pellizco
-    var s = SesionDesplazamiento(ms: 1000, pagina: 3)
-    s.anotar(ms: 1016, pagina: 3)
-    s.anotar(ms: 1090, pagina: 4)
-    let atascos = "atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms"
-    let racha = MesaLectura.lineaRacha(doc: 2, s, atascos: atascos, pintado: [4, 2, 6], enBlanco: 7, pequenas: 3, buenas: 2,
-                                       trozos: 4, zoom: 1.25, pellizco: true)
-    r.comprobar(racha == "medida desplazar doc=2 (visor propio): 0.1 s, 3 cambios, peor hueco 74.0 ms, tirones (> 50 ms): 1, "
-                + "páginas 3→4; atascos (> 16.7 ms): 1, parado 20.0 ms, peor retraso 20.0 ms; "
-                + "pintar el lienzo n=3, p50 4.0 ms, p95 5.8 ms, peor 6.0 ms; páginas pintadas en blanco 7; "
-                + "imágenes llegadas: pequeñas 3, buenas 2, trozos 4; zoom 1.25; con pellizco",
-                "0.25: línea de una racha: «\(racha)»")
-    let sola = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
-                                      pintado: [], enBlanco: 0, pequenas: 0, buenas: 0, trozos: 0, zoom: 1, pellizco: false)
-    r.comprobar(sola == "medida desplazar doc=1 (visor propio): 0.0 s, 1 cambios, peor hueco 0.0 ms, tirones (> 50 ms): 0, "
-                + "páginas 1→1; atascos (> 16.7 ms): 0, parado 0.0 ms, peor retraso 0.0 ms; pintar el lienzo n=0; "
-                + "páginas pintadas en blanco 0; imágenes llegadas: pequeñas 0, buenas 0, trozos 0; zoom 1.00",
-                "0.25: línea de una racha de un solo cambio, sin pintar: «\(sola)»")
-
-    // 0.26: la versión pequeña (400 px en el lado mayor), el orden de lo que se pide y la cola que salta lo que sobra
     r.comprobar(MesaLectura.escalaPequena(lado: 842) == 475 && MesaLectura.escalaPequena(lado: 400) == 1000
                 && MesaLectura.escalaPequena(lado: 0) == 400_000,
                 "0.26: escala de la versión pequeña de una página de 842 pt: \(MesaLectura.escalaPequena(lado: 842))")
@@ -425,8 +385,8 @@ private func probarAyudasMesaLectura(_ r: inout ResultadoPruebas) {
 /// R3 (0.22): las cuentas de las pestañas que no están a la vista, con un reloj de mentira (en segundos), y dónde se queda
 /// la posición al reabrir
 private func probarVaciado(_ r: inout ResultadoPruebas) {
-    r.comprobar(VaciadoPestanas.esperaProduccion == 120, "R3: en producción, 120 s sin estar a la vista")
-    r.comprobar(MesaLectura.esperaVaciar == 5, "R3: en las versiones de prueba, 5 s (en F5 vuelve a 120: VISOR.md §1)")
+    r.comprobar(VaciadoPestanas.esperaProduccion == 60, "R3: 60 s sin estar a la vista (F5; el usuario, 22/12/2026)")
+    r.comprobar(MesaLectura.esperaVaciar == 60, "R3: la Mesa espera los 60 s (desde la 0.55; hasta la 0.54, 5 s de prueba)")
 
     let v = VaciadoPestanas(espera: 5)
     r.comprobar(v.siguiente(ahora: 0) == nil && v.tocaVaciar(ahora: 1000).isEmpty, "R3: sin pestañas contando, nada que vaciar")
@@ -935,17 +895,8 @@ private func probarDespacho(_ r: inout ResultadoPruebas) {
                 "0.30: con una buena o un trozo en camino, solo una pequeña: \(pedidas), \(String(describing: trasTrozo))")
 }
 
-/// 0.31: la línea del registro dice si la app arrancó con el ajuste de malloc (Info.plist lo pone con LSEnvironment)
-private func probarLineaMalloc(_ r: inout ResultadoPruebas) {
-    let puesto = Medidas.lineaMalloc(["MallocSpaceEfficient": "1", "HOME": "/Users/x"])
-    let sin = Medidas.lineaMalloc(["HOME": "/Users/x"])
-    let otro = Medidas.lineaMalloc(["MallocSpaceEfficient": "0"])
-    r.comprobar(puesto.contains("=1 puesto al arrancar") && sin.contains("como viene") && otro.contains("no lo activa"),
-                "0.31: la línea de malloc dice si el ajuste está puesto: «\(puesto)», «\(sin)», «\(otro)»")
-}
-
-/// 0.32: el orden de la preparación, los libros en disco y la línea de la racha con las del disco; desde la 0.33, sin las
-/// letras más negras y con la carpeta vieja de sus pequeñas borrada al preparar el libro
+/// 0.32: el orden de la preparación y los libros en disco; desde la 0.33, sin las letras más negras y con la carpeta vieja
+/// de sus pequeñas borrada al preparar el libro (hasta la 0.54, también la línea de la racha con las del disco, de prueba)
 private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
     // el orden de la preparación: desde la página que se lee hacia delante y luego hacia atrás
     r.comprobar(MesaLectura.ordenPreparar(paginas: 5, desde: 3) == [3, 4, 5, 2, 1]
@@ -1010,229 +961,6 @@ private func probarLibrosEnDisco(_ r: inout ResultadoPruebas) {
                 && quedan == [h, String(repeating: "d", count: 64), String(repeating: "e", count: 64)]
                 && LibrosEnDisco.cuenta(raiz: raiz).libros == 3,
                 "0.32: el recorte deja los tres libros usados más recientemente: fuera \(fuera.map { $0.prefix(1) })")
-    // la línea de la racha, con las pequeñas que llegaron del disco
-    let racha = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
-                                       pintado: [], enBlanco: 0, pequenas: 9, buenas: 1, trozos: 0, zoom: 1, pellizco: false,
-                                       delDisco: 7)
-    r.comprobar(racha.contains("imágenes llegadas: pequeñas 9 (del disco 7), buenas 1, trozos 0"),
-                "0.32: la racha dice cuántas pequeñas llegaron del disco: «\(racha)»")
-}
-
-/// 0.33: las vueltas largas del hilo principal, con un reloj de prueba (los observadores del bucle de verdad solo se ven en el
-/// Mac, en el registro): las partes de cada vuelta, lo nuestro, las páginas estiradas, que solo cuente con una racha, sus
-/// líneas, el tope de líneas por racha, la suma del cupo y la línea de la racha con lo de más
-private func probarVueltas(_ r: inout ResultadoPruebas) {
-    let v = VigiaVueltas()
-    var largas: [VigiaVueltas.Vuelta] = []
-    v.alAcabarLarga = { largas.append($0) }
-    v.empezar()
-    // una vuelta corta (12 ms): nada
-    v.despertar(1000)
-    v.antesDeDormir(0, 1005)
-    v.antesDeDormir(1, 1006)
-    v.antesDeDormir(2, 1010)
-    v.antesDeDormir(3, 1012)
-    // una larga (312 ms): 10 atendiendo (4 nuestros, llegó una nítida), 3 antes de Core Animation, 290 en Core Animation y 9
-    // después; se pintaron dos páginas, una estirada de 2895×4096 y otra píxel a píxel
-    v.despertar(2000)
-    v.anotarNuestro(4)
-    v.anotarLlegada()
-    v.antesDeDormir(0, 2010)
-    v.anotarDibujo(0.5)
-    v.anotarPagina(ancho: 2895, alto: 4096, exacta: false, encogida: true)
-    v.anotarPagina(ancho: 1667, alto: 2358, exacta: true)
-    v.antesDeDormir(1, 2013)
-    v.antesDeDormir(2, 2303)
-    v.antesDeDormir(3, 2312)
-    let l = largas.first
-    r.comprobar(largas.count == 1 && v.largas == 1 && v.parado == 312 && l?.total == 312 && l?.atender == 10 && l?.antesCA == 3
-                && l?.coreAnimation == 290 && l?.despues == 9,
-                "0.33: una vuelta larga se parte en atender, antes de Core Animation, Core Animation y después: \(String(describing: l))")
-    r.comprobar(l?.nuestro == 4 && l?.dibujo == 0.5 && l?.llegadas == 1 && l?.paginas == 2 && l?.estiradas == 1
-                && l?.pixelesEstirados == 2895 * 4096 && l?.mayorAncho == 2895 && l?.mayorAlto == 4096
-                && l?.suavizadoBajo == 1 && l?.pixelesUsados == 2895 * 4096,
-                "0.33: la vuelta larga lleva lo nuestro, lo pintado y la mayor estirada")
-    // sin racha no cuenta; sin despertar antes, tampoco; sin las marcas de en medio, todo es atender
-    v.activa = false
-    v.despertar(3000)
-    v.antesDeDormir(3, 3400)
-    v.activa = true
-    v.antesDeDormir(3, 5000)
-    v.despertar(6000)
-    v.antesDeDormir(3, 6100)
-    r.comprobar(largas.count == 2 && v.largas == 2 && largas[1].atender == 100 && largas[1].coreAnimation == 0
-                && largas[1].paginas == 0 && v.peor?.total == 312,
-                "0.33: sin racha o sin despertar no cuenta; sin marcas, todo es atender: \(largas.count), \(v.largas)")
-    // 0.38: una de 20 ms (más de un fotograma, no larga): cuenta entre las de más de un fotograma, con sus partes
-    v.despertar(7000)
-    v.anotarNuestro(2)
-    v.antesDeDormir(0, 7015)
-    v.antesDeDormir(1, 7016)
-    v.antesDeDormir(2, 7019)
-    v.antesDeDormir(3, 7020)
-    let pl = v.partesLentas
-    r.comprobar(v.lentas == 3 && v.largas == 2 && pl.total == 432 && pl.atender == 125 && pl.nuestro == 6 && pl.antesCA == 4
-                && pl.coreAnimation == 293 && pl.despues == 10
-                && pl.dibujo == 0.5
-                && v.resumenLentas == "vueltas de más de un fotograma (> 16.7 ms): 3 (432.0 ms: atender 125.0 ms, nuestro 6.0 ms, pintar el lienzo 0.5 ms, antes de Core Animation 4.0 ms, Core Animation 293.0 ms, después 10.0 ms)",
-                "0.38: las vueltas de más de un fotograma y sus partes: «\(v.resumenLentas)»")
-    let linea = VigiaVueltas.linea(doc: 1, largas[0], pellizco: true, zoom: 1.62)
-    r.comprobar(linea.hasPrefix("lectura vuelta larga doc=1: 312.0 ms (con pellizco, zoom 1.62): atender 10.0 ms (nuestro 4.0 ms, llegaron 1 nítidas)")
-                && linea.contains("Core Animation 290.0 ms, después 9.0 ms; pintar el lienzo 0.5 ms: 2 páginas, 1 estiradas (11.9 Mpx, la mayor 2895×4096; con suavizado bajo 1; usados tras recortar 11.9 Mpx)"),
-                "0.33: la línea de una vuelta larga: «\(linea)»")
-    r.comprobar(v.resumen == "vueltas largas (> 50 ms): 2, parado 412.0 ms, la peor 312.0 ms (atender 10.0, antes de Core Animation 3.0, Core Animation 290.0, después 9.0)",
-                "0.33: el resumen para la racha: «\(v.resumen)»")
-    // como mucho maximoLineas líneas por racha; empezar otra vez lo pone todo a cero
-    var conLinea = 0
-    for _ in 0..<(VigiaVueltas.maximoLineas + 5) where v.tocaLinea() { conLinea += 1 }
-    v.empezar()
-    r.comprobar(conLinea == VigiaVueltas.maximoLineas && v.tocaLinea() && v.largas == 0 && v.parado == 0 && v.peor == nil
-                && v.resumen == "vueltas largas (> 50 ms): 0, parado 0.0 ms" && v.lentas == 0
-                && v.resumenLentas == "vueltas de más de un fotograma (> 16.7 ms): 0",
-                "0.33: \(VigiaVueltas.maximoLineas) líneas por racha y una racha nueva empieza a cero: \(conLinea)")
-    // la suma del cupo (las imágenes del motor que hay en él) y la línea de la racha con lo de más
-    let cupo = CupoImagenes<Int>(limite: 1000)
-    cupo.poner(clave(1, 1), 1, coste: 10)
-    cupo.poner(clave(1, 2), 2, coste: 20)
-    cupo.poner(clave(1, 3), 3, coste: 30)
-    let suma = cupo.suma { $0.pagina != 2 }
-    let racha = MesaLectura.lineaRacha(doc: 1, SesionDesplazamiento(ms: 5000, pagina: 1), atascos: VigiaAtascos().resumen,
-                                       pintado: [], enBlanco: 0, pequenas: 0, buenas: 0, trozos: 0, zoom: 1, pellizco: true,
-                                       extra: ["vueltas largas (> 50 ms): 0, parado 0.0 ms", "", "lienzo preparado: x"])
-    r.comprobar(suma.cuantas == 2 && suma.bytes == 40
-                && racha.hasSuffix("; con pellizco; vueltas largas (> 50 ms): 0, parado 0.0 ms; lienzo preparado: x"),
-                "0.33: la suma del cupo y la línea de la racha con lo de más: \(suma), «\(racha)»")
-}
-
-/// 0.34: el suavizado con que se pinta la imagen de una página: ninguno si cae píxel a píxel; el bajo si hay que encogerla
-/// (como la de 4096 px a zoom 1,74 o la de 3529 px a zoom 0,52, en la prueba de la 0.33); el alto si hay que agrandarla o
-/// cabe casi igual (solo se aparta del píxel entero)
-private func probarSuavizado(_ r: inout ResultadoPruebas) {
-    let s = LienzoLectura.suavizado
-    let exacta = s(true, CGSize(width: 1298, height: 1836), CGSize(width: 1298, height: 1836))
-    let encoge = s(false, CGSize(width: 2895, height: 4096), CGSize(width: 2071, height: 2930))
-    let encogeMucho = s(false, CGSize(width: 2494, height: 3529), CGSize(width: 619, height: 876))
-    let agranda = s(false, CGSize(width: 283, height: 400), CGSize(width: 1298, height: 1836))
-    let casiIgual = s(false, CGSize(width: 1298, height: 1836), CGSize(width: 1298.4, height: 1836.3))
-    let volteado = s(false, CGSize(width: 2895, height: 4096), CGSize(width: 2071, height: -2930))
-    r.comprobar(exacta == CGInterpolationQuality.none && encoge == .low && encogeMucho == .low && agranda == .high
-                && casiIgual == .high && volteado == .low,
-                "0.34: el suavizado: ninguno si es exacta, bajo al encoger, alto al agrandar o casi igual")
-}
-
-/// 0.35: el trozo de la imagen que cae en lo que se pinta, con 4 píxeles de margen, y dónde va (a la misma escala); entera
-/// si lo pintado abarca casi toda la página o no la toca
-private func probarRecorte(_ r: inout ResultadoPruebas) {
-    let imagen = CGSize(width: 400, height: 800)
-    let sitio = CGRect(x: 0, y: 0, width: 100, height: 200)
-    let arriba = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: 0, y: 0, width: 100, height: 50), imagen: imagen)
-    let medio = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: 10, y: 100, width: 30, height: 20), imagen: imagen)
-    let lejos = LienzoLectura.recorte(sitio: sitio.offsetBy(dx: 50, dy: 1000),
-                                      pintado: CGRect(x: 60, y: 1100, width: 30, height: 20), imagen: imagen)
-    let toda = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: -10, y: -10, width: 200, height: 400), imagen: imagen)
-    let fuera = LienzoLectura.recorte(sitio: sitio, pintado: CGRect(x: 300, y: 300, width: 10, height: 10), imagen: imagen)
-    r.comprobar(arriba?.fuente == CGRect(x: 0, y: 0, width: 400, height: 204)
-                && arriba?.destino == CGRect(x: 0, y: 0, width: 100, height: 51)
-                && medio?.fuente == CGRect(x: 36, y: 396, width: 128, height: 88)
-                && medio?.destino == CGRect(x: 9, y: 99, width: 32, height: 22)
-                && lejos?.fuente == CGRect(x: 36, y: 396, width: 128, height: 88)
-                && lejos?.destino == CGRect(x: 59, y: 1099, width: 32, height: 22)
-                && toda == nil && fuera == nil,
-                "0.35: el trozo que cae en lo que se pinta: \(String(describing: medio)), \(String(describing: lejos))")
-}
-
-/// 0.36: la prueba fija: el plan (las fases en orden, tres pellizcos de cada clase, entre 75 y 100 s, y baja hasta 0,6; desde la
-/// 0.36.1, antes, calentar sin medir), la pantalla (0.36.1: la más nítida; entre ellas, la de la app), el
-/// procesador del Mac entre dos lecturas, las cuentas de cada instante (el desplazamiento, recto; el zoom, igual de deprisa
-/// en cada duplicación; las dos, sin pasarse del final), lo medido por fases y el resumen (su línea y el JSON de ida y vuelta)
-private func probarPruebaFija(_ r: inout ResultadoPruebas) {
-    let pasos = PlanPrueba.pasos()
-    let total = pasos.reduce(0) { $0 + $1.segundos }
-    var orden: [String] = []
-    for p in pasos where orden.last != p.fase { orden.append(p.fase) }
-    let pellizcos = pasos.filter { if case .pellizco = $0.accion { return true } else { return false } }
-    let medidos = pellizcos.filter { $0.fase != PlanPrueba.calentar }
-    let alejar = pellizcos.filter { $0.fase == "alejar" }
-    let calentar = pasos.prefix { $0.fase == PlanPrueba.calentar }
-    var esperado = [PlanPrueba.calentar, "bajar", "subir"]
-    for _ in 0..<3 { esperado += ["acercar", "alejar", "volver"] }
-    esperado.append("quieto")
-    let bajar = pasos.first { $0.fase == "bajar" }
-    let tiempos = total >= 75 && total <= 100 && medidos.count == 9 && alejar.count == 3
-    let alejarBien = alejar.allSatisfy { $0.accion == .pellizco(desde: PlanPrueba.zoomMaximo, hasta: PlanPrueba.zoomMinimo) }
-    let bajarBien = bajar?.accion == .desplazar(desde: 0, hasta: PlanPrueba.bajarHasta) && PlanPrueba.bajarHasta == 0.6
-    let calentarBien = calentar.count == 5 && calentar.last?.accion == .esperar
-    r.comprobar(tiempos && alejarBien && orden == esperado && bajarBien && calentarBien,
-                "0.36: el plan de la prueba fija (0.36.1: calentar antes, sin medir): \(total) s, \(medidos.count) pellizcos medidos, fases \(orden)")
-    let dos = PruebaFija.elegirPantalla(escalas: [1, 2], deLaApp: 0)
-    let laDeLaApp = PruebaFija.elegirPantalla(escalas: [2, 1, 2], deLaApp: 2)
-    let primera = PruebaFija.elegirPantalla(escalas: [2, 2], deLaApp: nil)
-    let ninguna = PruebaFija.elegirPantalla(escalas: [], deLaApp: 0)
-    let cabe = PruebaFija.encajar(tamano: CGSize(width: 1000, height: 720), titulo: 22,
-                                  en: CGRect(x: 0, y: 0, width: 1920, height: 1055))
-    let pequena = PruebaFija.encajar(tamano: CGSize(width: 1000, height: 720), titulo: 22,
-                                     en: CGRect(x: 0, y: 0, width: 1133, height: 700))
-    let izquierda = PruebaFija.encajar(tamano: CGSize(width: 1000, height: 720), titulo: 22,
-                                       en: CGRect(x: -1194, y: 100, width: 1194, height: 800))
-    r.comprobar(cabe == CGRect(x: 904, y: 297, width: 1000, height: 720)
-                && pequena == CGRect(x: 220, y: 16, width: 897, height: 646)
-                && izquierda == CGRect(x: -1016, y: 142, width: 1000, height: 720),
-                "0.36.2: el panel, arriba a la derecha y, si no cabe, más pequeño: \(cabe), \(pequena), \(izquierda)")
-    r.comprobar(dos == 1 && laDeLaApp == 2 && primera == 0 && ninguna == nil,
-                "0.36.1: la pantalla de la prueba, la más nítida y, entre ellas, la de la app: \(String(describing: dos)), \(String(describing: laDeLaApp))")
-    let a = PruebaFija.TicsMac(usuario: UInt32.max - 49, sistema: 10, nice: 0)
-    let b2 = PruebaFija.TicsMac(usuario: 50, sistema: 110, nice: 100)
-    let mac = PruebaFija.segundosMac(desde: a, hasta: b2, ticsPorSegundo: 100)
-    r.comprobar(mac == 3, "0.36: los segundos de procesador del Mac, también si el contador da la vuelta: \(mac)")
-    let medio = PlanPrueba.fraccion(t: 8.5, desde: 0, hasta: 1, segundos: 17)
-    let pasado = PlanPrueba.fraccion(t: 30, desde: 1, hasta: 0, segundos: 17)
-    let antes = PlanPrueba.fraccion(t: -1, desde: 0, hasta: 1, segundos: 17)
-    let z0 = PlanPrueba.zoomEn(t: 0, desde: 8, hasta: 0.1, segundos: 2.5)
-    let zMedio = PlanPrueba.zoomEn(t: 1.25, desde: 8, hasta: 0.1, segundos: 2.5)
-    let zFin = PlanPrueba.zoomEn(t: 9, desde: 8, hasta: 0.1, segundos: 2.5)
-    r.comprobar(abs(medio - 0.5) < 1e-9 && pasado == 0 && antes == 0 && abs(z0 - 8) < 1e-9
-                && abs(zMedio - (8 * 0.1).squareRoot()) < 1e-9 && abs(zFin - 0.1) < 1e-9,
-                "0.36: las cuentas de cada instante: \(medio), \(pasado), \(zMedio), \(zFin)")
-    func racha(_ atascos: Int, _ vueltas: Int, _ peor: Double, _ blanco: Int) -> MesaLectura.ResumenRacha {
-        return MesaLectura.ResumenRacha(atascos: atascos, parado: Double(atascos) * 20, peorAtasco: 20 + Double(atascos),
-                                        vueltasLargas: vueltas, paradoVueltas: peor, peorVuelta: peor, enBlanco: blanco,
-                                        pequenas: 2, buenas: 3, trozos: 0, retenidoMax: 0, pellizco: vueltas > 0)
-    }
-    var f = MedidaFase(nombre: "alejar")
-    f.sumar(racha(1, 2, 120, 0))
-    f.sumar(racha(0, 1, 80, 3))
-    f.sumar(MesaLectura.ResumenRacha(atascos: 0, parado: 0, peorAtasco: 0, vueltasLargas: 0, paradoVueltas: 0, peorVuelta: 0,
-                                     enBlanco: 0, pequenas: 0, buenas: 0, trozos: 0, retenidoMax: 0, pellizco: false,
-                                     lentas: 4, lentasAtender: 50, lentasNuestro: 2, lentasDibujo: 1, lentasCA: 20,
-                                     lentasOtras: 6))
-    f.memoria(huella: 300, enUso: 200, retenido: 50)
-    f.memoria(huella: 250, enUso: 260, retenido: 10)
-    f.segundos = 7.5
-    f.procesador = 3.3
-    r.comprobar(f.rachas == 3 && f.atascos == 1 && f.vueltasLargas == 3 && f.peorVuelta == 120 && f.enBlanco == 3
-                && f.buenas == 6 && f.huellaMax == 300 && f.enUsoMax == 260 && f.retenidoMax == 50
-                && f.lentas == 4 && f.lentasAtender == 50 && f.lentasNuestro == 2 && f.lentasDibujo == 1 && f.lentasCA == 20
-                && f.lentasOtras == 6,
-                "0.36: lo medido en una fase suma las rachas y se queda con lo más alto de la memoria: \(f)")
-    var res = ResultadoPrueba(version: "0.36", lienzo: "de ahora", fecha: "2026-12-11T12-00-00")
-    var b = MedidaFase(nombre: "bajar")
-    b.procesador = 4.5
-    b.memoria(huella: 100, enUso: 120, retenido: 0)
-    res.fases = [b, f]
-    res.baseEnUso = 180
-    res.valida = false
-    res.motivo = "el panel no se vio 3.0 s"
-    let lineas = res.lineas()
-    let resumen = lineas.last ?? ""
-    let datos = try? JSONEncoder().encode(res)
-    let vuelta = datos.flatMap { try? JSONDecoder().decode(ResultadoPrueba.self, from: $0) }
-    r.comprobar(lineas.count == 3 && lineas[0].hasPrefix("prueba fija · bajar: ")
-                && resumen.hasPrefix("prueba fija 0.36 (lienzo de ahora): no válida (el panel no se vio 3.0 s)")
-                && resumen.contains("procesador 7.8 s") && resumen.contains("en uso máx +260 MB (al empezar 180)")
-                && resumen.contains("alejar: vueltas largas 3") && resumen.contains("vueltas de más de un fotograma 4")
-                && lineas[1].contains("vueltas de más de un fotograma 4 (atender 50.0 ms, nuestro 2.0 ms, pintar el lienzo 1.0 ms, Core Animation 20.0 ms, lo demás 6.0 ms)")
-                && vuelta == res,
-                "0.36: el resumen de la prueba fija y su JSON: \(resumen)")
 }
 
 /// 0.36.2: la imagen que mejor cabe en una página: la más pequeña que llega sin encogerla más de 4 veces (la pequeña al
@@ -1255,8 +983,8 @@ private func probarImagenQueCabe(_ r: inout ResultadoPruebas) {
 
 /// 0.37: el lienzo por capas: las páginas con vista son las que tocan lo que se ve y media pantalla más arriba y abajo, y es
 /// un LienzoLectura (MesaLectura le pone y le pide lo mismo; si no lo fuera, no compilaría). Sin crear vistas: lo de AppKit
-/// se ve en el Mac, con la prueba fija. Desde la 0.38, dónde van los trozos y los hallazgos; desde la 0.39, que es el de
-/// siempre
+/// se ve en el Mac. Desde la 0.38, dónde van los trozos y los hallazgos; de la 0.39 a la 0.54, que era el de siempre (desde
+/// la 0.55, el único: ya no se elige)
 private func probarLienzoCapas(_ r: inout ResultadoPruebas) {
     let z = LienzoCapas.zona(visible: CGRect(x: 0, y: 1000, width: 800, height: 600))
     let tipo: LienzoLectura.Type = LienzoCapas.self
@@ -1271,8 +999,4 @@ private func probarLienzoCapas(_ r: inout ResultadoPruebas) {
     r.comprobar(t == CGRect(x: 522, y: 276, width: 256, height: 256) && h == CGRect(x: 72, y: 1000, width: 40, height: 12)
                 && LienzoCapas.reservaHallazgosMaxima > 0 && VistaHallazgo.opacidad > 0 && VistaHallazgo.opacidad < 1,
                 "0.38: dónde van un trozo y un hallazgo en el lienzo por capas: \(t), \(h)")
-    // 0.39: por capas es el de siempre; el de antes, solo si la página lo pide ("ahora")
-    r.comprobar(MesaLectura.lienzoPorCapas(nil) && MesaLectura.lienzoPorCapas("capas") && MesaLectura.lienzoPorCapas("")
-                && !MesaLectura.lienzoPorCapas("ahora"),
-                "0.39: el lienzo por capas, por defecto; el de antes, solo si se pide")
 }

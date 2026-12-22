@@ -17,8 +17,9 @@
 // Solo recuerda, en este Mac, qué documentos tenías abiertos, el panel lateral (abierto o no y su vista), el color y el modo del resaltador, el tamaño
 // de la letra del texto y los últimos temas de los mensajes. Ojo: «id» lo usa el puente para casar pregunta y respuesta (nativo.js);
 // cada documento va como «doc», cada marca como «marca».
-// El PDF lo dibuja la envoltura (PDFKit, clase MesaMac de main/app/mac/TCEE.swift) en una vista nativa puesta encima del hueco que
-// deja esta página, con la paleta y el menú. La página pone la cabecera, el índice, la lista de marcas, las ventanitas y las teclas,
+// El PDF lo dibuja la envoltura (desde la 0.55, solo el visor propio, con PDFium: Visor/MesaLectura.swift; hasta la 0.54, también
+// el de Apple, con PDFKit, clase MesaMac de main/app/mac/TCEE.swift) en una vista nativa puesta encima del hueco que deja esta
+// página, con la paleta y el menú. La página pone la cabecera, el índice, la lista de marcas, las ventanitas y las teclas,
 // decide qué marcas hay y le dice a la envoltura dónde está el hueco y si se ve (op «mesaMarco»): con algo de la página encima
 // (Ajustes, la hoja de atajos, ⌃Tab, la ventanita de un comentario, el menú de las tres rayas, el texto que se está escribiendo) la
 // vista nativa pasa por debajo y se sigue viendo.
@@ -31,24 +32,14 @@ window.PantallaMesa = (() => {
   const corta = (s, n = 110) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
   const guardado = () => (window.App && window.App.guardado) || { leer: (k, d) => d, poner() {} };
   const nativo = () => !!(window.Nativo && window.Nativo.disponible());
-  // El visor de la Mesa (0.19, VISOR.md §6): 'apple' (el de siempre) o 'pdfium' (el visor de prueba de F2). Se elige en Ajustes ›
-  // Mesa y se aplica al cargar la página (mesaReiniciar {motor}); motorActivo es el que la envoltura dice que está usando
-  // (se lee de localStorage directamente, con la clave de App.guardado: al cargar, mesa.js puede ir antes que app.js)
-  const motorElegido = () => {
-    let v = 'apple';
-    try { v = JSON.parse(localStorage.getItem('tcee.mesaMotor') || '"apple"'); } catch { v = 'apple'; }
-    return v === 'pdfium' ? 'pdfium' : 'apple';
-  };
+  // El visor de la Mesa (0.19, VISOR.md §6). De la 0.19 a la 0.54 se elegía en Ajustes › Mesa: 'apple' (PDFKit) o 'pdfium' (el
+  // propio) y, desde la 0.37, su lienzo. Desde la 0.55 (F5), siempre el propio con el lienzo por capas: al cargarse, la página
+  // lo pide como antes (mesaReiniciar {motor: 'pdfium', lienzo: 'capas'}: una app de antes de la 0.55 con PDFium también lo
+  // usa así) y la app contesta con el que usa de verdad (motorActivo): 'pdfium'; 'ninguno', si se fabricó sin PDFium (no
+  // abre PDF y lo dice, `aviso`), o 'apple', una app de antes sin PDFium (o sin `motor`, de antes de la 0.19). Mientras no
+  // contesta, y con 'apple', ⌘S no guarda (con el de Apple lo haría en el original) ni ⌘Z deshace las marcas
+  const MOTORES = ['pdfium', 'apple', 'ninguno'];
   let motorActivo = 'apple';
-  // 0.37: el lienzo del visor de prueba: 'capas' (por capas) o 'ahora' (el que pinta todas las páginas con el procesador).
-  // Igual que el motor: se elige en Ajustes › Mesa y se aplica al cargar la página (mesaReiniciar {motor, lienzo}). Desde la
-  // 0.39, por capas es el de siempre; el de antes ('ahora'), de reserva hasta F5
-  const lienzoElegido = () => {
-    let v = 'capas';
-    try { v = JSON.parse(localStorage.getItem('tcee.mesaLienzo') || '"capas"'); } catch { v = 'capas'; }
-    return v === 'ahora' ? 'ahora' : 'capas';
-  };
-  let lienzoActivo = 'capas';
   const LUPA = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ASPA = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAS = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -191,6 +182,7 @@ window.PantallaMesa = (() => {
     return d;
   }
 
+  // (con una app de antes de la 0.55 que dibuje con el visor de Apple)
   const SIN_TEXTO_APPLE = 'Este PDF es una imagen (escaneado): no tiene texto que seleccionar. Puedes recortar, dejar notas, escribir y resaltar recuadros arrastrando con ⌥.';
   // 0.48: el visor propio no tiene el recuadro con ⌥ (decisión 4 de F3; el usuario, 20/12/2026: «Esto lo recuperaremos, si es
   // necesario, más adelante»)
@@ -383,9 +375,10 @@ window.PantallaMesa = (() => {
   const MODO = { resaltado: 'resaltar', subrayado: 'subrayar', tachado: 'tachar' };
   const DE_LINEAS = ['resaltado', 'subrayado', 'tachado', 'mensaje'];
   const TAMANOS = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36];
-  /** De prueba: con el visor de Apple, ⌘S aún no escribe en el PDF (lo haría en el original). Con el visto bueno del usuario,
+  /** De prueba: con el visor de Apple, ⌘S no escribía en el PDF (lo haría en el original). Con el visto bueno del usuario,
    *  true (basta con ⌘R: la envoltura ya sabe guardar). Desde la 0.50, con el visor propio sí guarda, de prueba, en una copia
-   *  «(copia Mesa)» junto al original, que no se toca (MesaLectura.guardar) */
+   *  «(copia Mesa)» junto al original, que no se toca (MesaLectura.guardar); desde la 0.55, el único (el de Apple solo queda en
+   *  una app de antes sin PDFium, y con él sigue sin guardar) */
   const GUARDA_EN_PDF = false;
   const guarda = () => GUARDA_EN_PDF || motorActivo === 'pdfium' || window.TCEE_PRUEBA_GUARDA === true;
   /** Un mensaje para un agente es un resaltado magenta cuyo comentario lo dice (con los temas a los que va, entre corchetes): así se
@@ -836,7 +829,7 @@ window.PantallaMesa = (() => {
   async function guardar(d = doc()) {
     if (!d) return false;
     if (!guarda()) {
-      decir('De prueba: con el visor de Apple, las marcas aún no se guardan en el PDF. Con el visor propio (Ajustes › Mesa), ⌘S las guarda en una copia junto al original.');
+      decir('De prueba: esta app aún dibuja con el visor de Apple, que no guarda las marcas en el PDF. Instala la 0.55 (tarea «Instalar o actualizar la app TCEE»): con el visor propio, ⌘S las guarda en una copia junto al original.');
       return false;
     }
     if (d.guardando) { decir('Ya se están guardando sus marcas: espera un momento.'); return false; }
@@ -1746,8 +1739,8 @@ window.PantallaMesa = (() => {
     const t = ev.target;
     if (t && (t.matches('input, textarea, select, [contenteditable="true"]'))) return false;
     if (t && t.closest && t.closest('button, [role="tab"], [role="button"]') && (ev.key === ' ' || ev.key === 'Enter')) return false;   // pulsar el botón
-    // 0.52: ⌘Z y ⇧⌘Z deshacen y rehacen en la pestaña a la vista. Si no le toca a la Mesa (con el visor de Apple), lo de
-    // siempre: el menú de la app
+    // 0.52: ⌘Z y ⇧⌘Z deshacen y rehacen en la pestaña a la vista. Si no le toca a la Mesa (con el visor de Apple de una app de
+    // antes de la 0.55), lo de siempre: el menú de la app
     if (ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'z' || ev.key === 'Z')) {
       if (!puedeDeshacer()) return false;
       deshacer(ev.shiftKey);
@@ -1947,48 +1940,25 @@ window.PantallaMesa = (() => {
   if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && doc()) pintar(); });
 
   // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida;
-  // desde la 0.19, también elige el visor (el de Apple o el de prueba con PDFium) y contesta cuál usa
+  // de la 0.19 a la 0.54, también elegía el visor; desde la 0.55, siempre el propio, y contesta cuál usa de verdad
   if (nativo()) {
-    window.Nativo.pedir('mesaReiniciar', { motor: motorElegido(), lienzo: lienzoElegido() }).then((r) => {
-      motorActivo = r && r.motor === 'pdfium' ? 'pdfium' : 'apple';
-      lienzoActivo = r && r.lienzo === 'ahora' ? 'ahora' : 'capas';
+    window.Nativo.pedir('mesaReiniciar', { motor: 'pdfium', lienzo: 'capas' }).then((r) => {
+      motorActivo = r && MOTORES.includes(r.motor) ? r.motor : 'apple';
       if (r && r.aviso) decir(r.aviso);
       if (window.Ajustes && window.Ajustes.visible('mesa')) window.Ajustes.repintar('mesa');
     }).catch(() => {});
   }
 
-  /** Ajustes › Mesa (0.19): qué visor usa la Mesa y, desde la 0.37, con qué lienzo (el del visor de prueba). Se aplica al
-   * recargar la app (⌘R) */
+  /** Ajustes › Mesa (0.19). De la 0.19 a la 0.54, qué visor usaba la Mesa y, desde la 0.37, con qué lienzo (se aplicaba al
+   * recargar la app). Desde la 0.55 (F5) no hay nada que elegir: solo dice qué hace el visor y con cuál dibuja la app */
   function pintarAjustes(cont) {
-    const { grupo, fila, segmentos } = window.Ajustes.piezas;
-    const elegido = motorElegido();
-    const lienzo = lienzoElegido();
-    const pendiente = nativo() && (elegido !== motorActivo || (motorActivo === 'pdfium' && lienzo !== lienzoActivo));
-    let ahora = motorActivo === 'pdfium' ? 'el de prueba con PDFium' : 'el de Apple';
-    if (motorActivo === 'pdfium') ahora += lienzoActivo === 'capas' ? ', con el lienzo por capas' : ', con el lienzo de antes';
-    let nota = `Ahora la Mesa usa ${ahora}.`;
-    if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
+    const { grupo, fila } = window.Ajustes.piezas;
+    let nota = 'La Mesa dibuja con el visor propio, con PDFium. Desde la 0.55, el único: el visor de Apple y el lienzo de antes se quitaron, y con ellos su elección aquí.';
+    if (nativo() && motorActivo === 'ninguno') nota = 'Esta app se fabricó sin PDFium, el motor que dibuja los PDF de la Mesa, así que no puede abrirlos. Vuelve a instalarla con la tarea «Instalar o actualizar la app TCEE».';
+    else if (nativo() && motorActivo === 'apple') nota = 'Esta app es de antes de la 0.55 y dibuja con el visor de Apple, que no guarda las marcas. Instálala otra vez con la tarea «Instalar o actualizar la app TCEE».';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Desde la 0.53, también recorta: un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles. Desde la 0.54, si otro programa (Acrobat, Vista Previa) cambia el PDF abierto, se recarga solo, en el mismo sitio y sin perder las marcas sin guardar.',
-        segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
-      fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
-        segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),
+      fila('Visor de la Mesa', 'El visor propio, con PDFium: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Desde la 0.53, también recorta: un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles. Desde la 0.54, si otro programa (Acrobat, Vista Previa) cambia el PDF abierto, se recarga solo, en el mismo sitio y sin perder las marcas sin guardar. Desde la 0.55, una pestaña que lleva un minuto sin verse suelta su memoria (antes, a los 5 s, de prueba): al volver a ella se ve al instante, algo borrosa, hasta que llega cada página nítida.', ''),
     ], nota);
-    cont.addEventListener('click', (ev) => {
-      const b = ev.target.closest && ev.target.closest('[data-aj-motor], [data-aj-lienzo], [data-aj-recargar]');
-      if (!b) return;
-      if (b.hasAttribute('data-aj-recargar')) {
-        // 0.51: con marcas sin guardar, la misma pregunta que con ⌘R (antesDeSalir), con los ajustes cerrados para verla;
-        // antes recargaba sin preguntar y se perdían
-        if (!hayCambios()) { location.reload(); return; }
-        window.Ajustes.cerrar();
-        antesDeSalir('recargar').then((seguir) => { if (seguir) location.reload(); });
-        return;
-      }
-      if (b.hasAttribute('data-aj-lienzo')) guardado().poner('mesaLienzo', b.dataset.ajLienzo === 'ahora' ? 'ahora' : 'capas');
-      else guardado().poner('mesaMotor', b.dataset.ajMotor === 'pdfium' ? 'pdfium' : 'apple');
-      window.Ajustes.repintar('mesa');
-    });
   }
   if (window.Ajustes) window.Ajustes.registrar('mesa', { titulo: 'Mesa', orden: 2.5, pintar: pintarAjustes });
 

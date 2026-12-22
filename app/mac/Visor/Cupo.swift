@@ -170,15 +170,4 @@ final class CupoImagenes<Valor> {
     func claves(doc: Int, pagina: Int) -> [ClaveImagen] {
         return entradas.keys.filter { $0.doc == doc && $0.pagina == pagina }
     }
-
-    /// 0.33: cuántas imágenes guardadas cumplen `incluir` y lo que cuestan (para medir lo retenido fuera del cupo)
-    func suma(_ incluir: (ClaveImagen) -> Bool) -> (cuantas: Int, bytes: Int) {
-        var n = 0
-        var b = 0
-        for (k, e) in entradas where incluir(k) {
-            n += 1
-            b += e.coste
-        }
-        return (n, b)
-    }
 }

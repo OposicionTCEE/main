@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.54, 8-22/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.55, 8-22/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1917,3 +1917,15 @@ después.
   volver a la Mesa y ver que se ve el cambio, que la marca sin guardar sigue y lo que dice la línea de estado; ⌘S y abrirlo
   otra vez en Vista Previa: están las dos cosas. Mirar que el panel lateral ya no tiene Mensajes y que un mensaje sale en
   Marcas. Decir a Claude «hecho» y qué no sale como se esperaba.
+
+  **0.55 (22/12/2026; F5: la Mesa, solo con el visor propio)**: el visor de Apple y el lienzo de antes se quitaron, y con
+  ellos su elección en Ajustes › Mesa, que ahora solo explica qué hace el visor. También todo lo que era de prueba: las
+  líneas de medida de `~/.tcee/mesa.log` (`medida`, `memoria`, `memoria desglose`, `nitidez`, `pdfium`), el menú Pruebas
+  (los avisos de memoria fingidos y la prueba fija del visor) y la prueba fija al instalar. Una pestaña que lleva un minuto
+  sin verse suelta su memoria (antes, a los 5 segundos): al volver a ella se ve al instante, algo borrosa, hasta que llega
+  cada página nítida. Si la app se fabricara sin PDFium, la Mesa diría que no puede abrir PDF y qué hacer. Lo demás, igual.
+  Cómo probarla: instalar. Abrir PDF como siempre (el botón, soltarlos encima, el botón Mesa de un tema): se ven y se marcan
+  como en la 0.54. En Ajustes › Mesa no hay ya «Motor del visor» ni «Lienzo» y, en la barra de menús, no hay menú Pruebas.
+  Abrir dos PDF, dejar uno detrás un minuto y volver a él: se ve en el acto y se pone nítido en seguida (en `mesa.log`, una
+  línea «lectura vaciar» a los 60 s). En `mesa.log` no salen ya líneas «medida», «memoria» ni «nitidez». Decir a Claude
+  «hecho» y qué no sale como se esperaba.

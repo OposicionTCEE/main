@@ -8,6 +8,8 @@
 # tocar la app instalada, compila y corre las pruebas de app/mac/Pruebas; si no compilan o fallan, no instala nada.
 # Desde la 0.16 (main/VISOR.md §10): enlaza PDFium (versión y sumas en app/mac/pdfium.conf; la biblioteca, en
 # ~/.tcee/pdfium/<versión>/, fuera de git) y lo mete en la app con sus licencias. Si no puede, fabrica la app sin PDFium y lo dice.
+# Desde la 0.55 (F5, main/VISOR.md §1): sin PDFium, la Mesa no puede abrir PDF (ya no queda el visor de Apple de reserva), y la
+# prueba fija del visor (0.36–0.54, el antiguo paso 5) se quitó con todo lo de prueba.
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_app.sh
 
 MAIN="$(cd "$(dirname "$0")/.." && pwd)"
@@ -49,8 +51,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 #     Vive en ~/.tcee/pdfium/<versión>/. Si la biblioteca no está, se saca del paquete que haya en esa carpeta y, si tampoco
 #     está, se descarga una vez de GitHub (bblanchon/pdfium-binaries); se comprueban la suma del paquete y la de la biblioteca.
 #     Las cabeceras se copian a $TMP/CPDFium con un mapa de módulo, y Visor/Motor.swift la importa como el módulo «CPDFium».
-#     Si algo no cuadra (o el Mac no tiene chip de Apple), la app se fabrica sin PDFium: funciona igual (la Mesa aún dibuja con
-#     PDFKit) y la primera línea de las pruebas lo dice.
+#     Si algo no cuadra (o el Mac no tiene chip de Apple), la app se fabrica sin PDFium: lo demás funciona, pero la Mesa no
+#     puede abrir PDF (hasta la 0.54 dibujaba con PDFKit; desde la 0.55 no hay de reserva) y lo dice, como la primera línea de
+#     las pruebas.
 PDFIUM_LISTO=""
 PDFIUM_MOTIVO="falta app/mac/pdfium.conf"
 PDFIUM_FLAGS=()
@@ -276,8 +279,8 @@ if [ -n "$PDFIUM_LISTO" ]; then
   codesign --force --sign - "$APP/Contents/Frameworks/libpdfium.dylib" >/dev/null 2>&1 || fallo "No se pudo firmar PDFium."
 else
   echo ""
-  echo "Aviso: la app se fabrica sin PDFium ($PDFIUM_MOTIVO). La Mesa funciona igual, porque aún dibuja con el visor de Apple;"
-  echo "díselo a Claude (el registro está en main/app/.instalacion.log)."
+  echo "Aviso: la app se fabrica sin PDFium ($PDFIUM_MOTIVO). Lo demás funciona, pero la Mesa no podrá abrir PDF hasta que"
+  echo "se instale con PDFium: díselo a Claude (el registro está en main/app/.instalacion.log)."
 fi
 
 # firma local (sin ella, macOS no deja abrir una app recién fabricada en un Mac con chip de Apple)
@@ -304,17 +307,4 @@ echo "✅ TCEE $VERSION está en $DESTINO y se abre ahora."
 echo "   Para tenerla en el Dock: con la app abierta, clic derecho en su icono del Dock › Opciones › Mantener en el Dock."
 echo "   Cuando cambien sus pantallas no hace falta repetir esta tarea: basta con volver a abrirla o pulsar ⌘R."
 
-# 5) La prueba fija del visor (desde la 0.36; main/VISOR.md §9, «Prueba fija»): la app la hace sola al abrirse (a los 15 s desde la 0.36.1), una vez, si
-#    trae PDFium y está el libro del corpus. La marca la quita la app al empezar. Desde el 20/12/2026, solo si se ha pedido
-#    (lo pidió el usuario: «lo llamaremos cuando lo creamos conveniente»): Claude deja ~/.tcee/visor/prueba-fija-tras-instalar
-#    antes de una instalación que la necesite, y el instalador la quita al dejarla pendiente. Sin pedirla, se lanza a mano en
-#    Pruebas › Prueba fija del visor.
-if [ -n "$PDFIUM_LISTO" ] && [ -f "$HOME/.tcee/corpus/libro-degrauwe.pdf" ] && [ -f "$HOME/.tcee/visor/prueba-fija-tras-instalar" ]; then
-  mkdir -p "$HOME/.tcee/visor" && : > "$HOME/.tcee/visor/prueba-fija-pendiente"
-  rm -f "$HOME/.tcee/visor/prueba-fija-tras-instalar"
-  echo ""
-  echo "   A los 15 s de abrirse, la app hace sola la prueba fija del visor (unos 2 minutos, con el lienzo por capas), en una"
-  echo "   ventana suya arriba a la derecha de la pantalla más nítida (la Retina, si tienes otra conectada)."
-  echo "   Puedes seguir trabajando en otras apps mientras tanto; solo no muevas ni tapes esa ventana. Se cierra sola."
-fi
 open "$DESTINO/TCEE.app"

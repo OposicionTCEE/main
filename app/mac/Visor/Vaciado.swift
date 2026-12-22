@@ -13,11 +13,10 @@ import IOSurface
 /// R3: cuándo toca vaciar cada pestaña. Los momentos, en segundos de un reloj que solo avanza (MesaLectura usa
 /// `ProcessInfo.systemUptime`). Solo en el hilo principal.
 final class VaciadoPestanas {
-    /// La espera de R3 en producción (VISOR.md §9)
-    static let esperaProduccion: TimeInterval = 120
-    /// La espera de las versiones de prueba (0.22): el usuario la pidió el 10/12/2026 para ver R3 sin esperar dos minutos
-    /// («luego lo aumentamos»). En F5, `MesaLectura.esperaVaciar` vuelve a `esperaProduccion` (VISOR.md §1).
-    static let esperaPrueba: TimeInterval = 5
+    /// La espera de R3 (VISOR.md §9): 60 s desde la 0.55 (F5), como pidió el usuario el 22/12/2026 («Pestañas vacías a los
+    /// 60 segundos, no 120 s»). De la 0.22 a la 0.54, las versiones de prueba esperaban 5 s (lo pidió el 10/12/2026 para ver
+    /// R3 sin esperar) y la de producción iba a ser de 120 s.
+    static let esperaProduccion: TimeInterval = 60
 
     let espera: TimeInterval
     /// Las pestañas que no están a la vista y aún no se han vaciado: desde cuándo

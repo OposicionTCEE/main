@@ -520,7 +520,8 @@ const errores = [], fallos = [];
     await p.keyboard.press('Meta+s');
     await espera(p);
     comprobar(!(await ops(p, 'mesaGuardar')).length && /De prueba/.test(await p.textContent('.mesa-estado')), '⌘S, de prueba: aún no escribe en el PDF y lo dice');
-    // 0.52: con el visor de Apple, ⌘Z no es de la Mesa (como ⌘S, solo con el visor propio): lo de siempre, el menú de la app
+    // 0.52: con el visor de Apple (desde la 0.55, solo en una app de antes sin PDFium: la envoltura imitada de este bloque no
+    // dice `motor`), ⌘Z no es de la Mesa (como ⌘S, solo con el visor propio): lo de siempre, el menú de la app
     const quitadasAntes = (await ops(p, 'mesaQuitarMarca')).length;
     await libre();
     await p.keyboard.press('Meta+z');
@@ -548,7 +549,7 @@ const errores = [], fallos = [];
     await p.waitForSelector('.mesa-dlg', { state: 'detached' });
     comprobar((await p.$$('.mesa-pestana')).length === 1 && !(await ops(p, 'mesaCerrar')).length, 'cerrar con marcas sin guardar pregunta; Cancelar no cierra');
     await p.evaluate(() => { window.TCEE_PRUEBA_GUARDA = false; });
-    // 0.50.1: con el visor de Apple, ⌘S no guarda: salir de la app o recargarla no pregunta, aunque haya marcas sin guardar
+    // 0.50.1: con el visor de Apple (una app de antes sin PDFium), ⌘S no guarda: salir de la app o recargarla no pregunta, aunque haya marcas sin guardar
     // (como cerrar una pestaña)
     const sinPregunta = await p.evaluate(async () => ({ hay: window.PantallaMesa.hayCambios(),
       salir: await window.PantallaMesa.antesDeSalir('salir'), recargar: await window.PantallaMesa.antesDeSalir('recargar') }));
@@ -655,8 +656,10 @@ const errores = [], fallos = [];
     await ctx.close();
   }
 
-  // el visor de prueba (0.19): Ajustes › Mesa elige el motor, que se aplica al recargar (mesaReiniciar {motor}); la envoltura
-  // imitada contesta con el que se le pide, como el puente cuando la app trae PDFium
+  // el visor propio. De la 0.19 a la 0.54, Ajustes › Mesa elegía el motor y, desde la 0.37, el lienzo, que se aplicaban al
+  // recargar (mesaReiniciar {motor, lienzo}); desde la 0.55 (F5), la Mesa pide siempre el propio con el lienzo por capas y
+  // Ajustes › Mesa ya no tiene nada que elegir. La envoltura imitada de este bloque contesta como la de la 0.55 con PDFium
+  // (la de siempre, arriba, como una app de antes sin PDFium, con el visor de Apple: así se prueba que la página no guarda)
   {
     const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
     await ctx.addInitScript(imitarEnvoltura);
@@ -668,8 +671,7 @@ const errores = [], fallos = [];
       tcee.postMessage = (m) => {
         if (!m || m.op !== 'mesaReiniciar') return antes(m);
         window.__mesa.push(JSON.parse(JSON.stringify(m)));
-        setTimeout(() => window.Nativo.respuesta({ ok: true, motor: m.motor === 'pdfium' ? 'pdfium' : 'apple',
-          lienzo: m.lienzo === 'ahora' ? 'ahora' : 'capas', id: m.id }), 5);
+        setTimeout(() => window.Nativo.respuesta({ ok: true, motor: 'pdfium', lienzo: 'capas', id: m.id }), 5);
         return undefined;
       };
     });
@@ -678,62 +680,30 @@ const errores = [], fallos = [];
     await p.goto(`${base}#mesa`);
     await p.waitForSelector('.mesa-vacia');
     let r = await ultimo(p, 'mesaReiniciar');
-    comprobar(r && r.motor === 'apple', `por defecto, la Mesa pide el visor de Apple: ${JSON.stringify(r)}`);
+    comprobar(r && r.motor === 'pdfium' && r.lienzo === 'capas', `0.55: al cargarse, la Mesa pide siempre el visor propio, con el lienzo por capas: ${JSON.stringify(r)}`);
     comprobar(r && !('letras' in r), `0.33: la Mesa ya no pide letras (se quitaron las más negras): ${JSON.stringify(r)}`);
-    comprobar(r && r.lienzo === 'capas', `0.39: por defecto, la Mesa pide el lienzo por capas: ${JSON.stringify(r)}`);
     await p.evaluate(() => window.Ajustes.abrir('mesa'));
-    await p.waitForSelector('[data-aj-motor="pdfium"]');
-    comprobar((await p.getAttribute('[data-aj-motor="apple"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el motor elegido es el de Apple');
-    comprobar(!(await p.$('[data-aj-letras]')), '0.33: Ajustes › Mesa ya no tiene la fila Letras');
-    comprobar(!(await p.$('[data-aj-recargar]')), 'Ajustes › Mesa: sin cambios, no pide recargar');
-    await p.click('[data-aj-motor="pdfium"]');
-    await p.waitForSelector('[data-aj-recargar]');
-    comprobar((await p.evaluate(() => localStorage.getItem('tcee.mesaMotor'))) === '"pdfium"', 'Ajustes › Mesa: elegir PDFium se guarda en este Mac');
-    comprobar(/Ahora la Mesa usa el de Apple/.test(await p.textContent('.aj-nota')), 'Ajustes › Mesa: dice que se aplica al recargar');
-    await Promise.all([p.waitForNavigation(), p.click('[data-aj-recargar]')]);
-    await p.waitForSelector('.mesa-vacia');
-    await espera(p);
-    r = await ultimo(p, 'mesaReiniciar');
-    comprobar(r && r.motor === 'pdfium', `tras recargar, la Mesa pide el visor de prueba: ${JSON.stringify(r)}`);
+    await p.waitForSelector('.aj-nota');
+    comprobar(!(await p.$('[data-aj-motor], [data-aj-lienzo], [data-aj-recargar], [data-aj-letras]')),
+      '0.55: Ajustes › Mesa ya no elige el motor ni el lienzo, ni pide recargar');
+    comprobar(/La Mesa dibuja con el visor propio, con PDFium/.test(await p.textContent('.aj-nota')),
+      `0.55: Ajustes › Mesa dice con qué visor dibuja: ${await p.textContent('.aj-nota')}`);
+    await p.screenshot({ path: path.join(salida, 'ajustes-visor.png') });
+    await p.evaluate(() => window.Ajustes.cerrar());
     await p.click('[data-mesa="abrir"]');
     await p.waitForSelector('.mesa-pestana.activa');
     await panel(p, 'miniaturas');
     await espera(p);
     const mm = await ultimo(p, 'mesaMarco');
     comprobar(!/aún no tiene miniaturas/.test(await p.textContent('.mesa-lado')) && mm && mm.lado && mm.lado.ancho > 0,
-      `con el visor de prueba (0.28), las miniaturas también las pone la envoltura en el panel: ${JSON.stringify(mm)}`);
-    await p.evaluate(() => window.Ajustes.abrir('mesa'));
-    await p.waitForSelector('[data-aj-motor="pdfium"][aria-pressed="true"]');
-    comprobar(/Ahora la Mesa usa el de prueba con PDFium, con el lienzo por capas/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
-      'Ajustes › Mesa: dice que la Mesa ya usa el de prueba, con el lienzo por capas (0.39: el de siempre)');
-    await p.screenshot({ path: path.join(salida, 'ajustes-motor.png') });
-    // 0.37: el lienzo, igual que el motor: se guarda en este Mac y se aplica al recargar (mesaReiniciar {lienzo}). Desde la
-    // 0.39, por capas es el de siempre y el de antes queda de reserva
-    comprobar((await p.getAttribute('[data-aj-lienzo="capas"]', 'aria-pressed')) === 'true', 'Ajustes › Mesa: el lienzo elegido es por capas (0.39)');
-    comprobar(/Por capas/.test(await p.textContent('[data-aj-lienzo="capas"]')) && /de reserva/.test(await p.textContent('[data-aj-lienzo="ahora"]')),
-      'Ajustes › Mesa: «Por capas» y «El de antes (de reserva)»');
-    await p.click('[data-aj-lienzo="ahora"]');
-    await p.waitForSelector('[data-aj-recargar]');
-    comprobar((await p.evaluate(() => localStorage.getItem('tcee.mesaLienzo'))) === '"ahora"', 'Ajustes › Mesa: elegir el de antes se guarda en este Mac');
-    await Promise.all([p.waitForNavigation(), p.click('[data-aj-recargar]')]);
-    await p.waitForSelector('.mesa-pestana, .mesa-vacia');      // el documento abierto antes vuelve solo
-    await espera(p);
-    r = await ultimo(p, 'mesaReiniciar');
-    comprobar(r && r.motor === 'pdfium' && r.lienzo === 'ahora', `tras recargar, la Mesa pide el lienzo de antes: ${JSON.stringify(r)}`);
-    await p.evaluate(() => window.Ajustes.abrir('mesa'));
-    await p.waitForSelector('[data-aj-lienzo="ahora"][aria-pressed="true"]');
-    comprobar(/con el lienzo de antes/.test(await p.textContent('.aj-nota')) && !(await p.$('[data-aj-recargar]')),
-      'Ajustes › Mesa: dice que la Mesa usa el lienzo de antes');
-    await p.screenshot({ path: path.join(salida, 'ajustes-lienzo.png') });
-    // y vuelta a por capas, el de siempre
-    await p.click('[data-aj-lienzo="capas"]');
-    await p.waitForSelector('[data-aj-recargar]');
-    await Promise.all([p.waitForNavigation(), p.click('[data-aj-recargar]')]);
+      `con el visor propio (0.28), las miniaturas también las pone la envoltura en el panel: ${JSON.stringify(mm)}`);
+    // al recargar (⌘R), lo mismo, y el documento abierto antes vuelve solo
+    await Promise.all([p.waitForNavigation(), p.evaluate(() => location.reload())]);
     await p.waitForSelector('.mesa-pestana, .mesa-vacia');
     await espera(p);
     r = await ultimo(p, 'mesaReiniciar');
-    comprobar(r && r.lienzo === 'capas' && (await p.evaluate(() => localStorage.getItem('tcee.mesaLienzo'))) === '"capas"',
-      `y de vuelta, por capas: ${JSON.stringify(r)}`);
+    comprobar(r && r.motor === 'pdfium' && r.lienzo === 'capas' && !!(await p.$('.mesa-pestana')),
+      `0.55: tras recargar, otra vez el visor propio, y el documento abierto vuelve solo: ${JSON.stringify(r)}`);
 
     // 0.50, con el visor propio: el menú de una marca pulsada, encima del renglón pulsado y centrado donde se pulsó (el
     // usuario, 21/12/2026); sin el punto (el visor de Apple), encima de toda la marca
@@ -882,18 +852,19 @@ const errores = [], fallos = [];
       && idSegundo !== 1 && r5 === true && (await nGuardar()) === antesGuardar + 1 && g3.doc === idSegundo
       && !!(await p.$('.mesa-pestana[data-doc="1"] .mesa-p-cambios')) && !(await p.$(`.mesa-pestana[data-doc="${idSegundo}"] .mesa-p-cambios`)),
       `0.50.1: dos documentos con cambios, desde otra sección: la Mesa vuelve y pregunta por cada uno, en orden y con el suyo delante: ${JSON.stringify({ enMesa, q1: q1.titulo, mostrado1, q2: q2.titulo, mostrado2, guardado: g3 && g3.doc, r5 })}`);
-    // 0.51: «Recargar ahora» de Ajustes › Mesa, con marcas sin guardar (las del primero), hace la misma pregunta que ⌘R, con
-    // los ajustes cerrados (antes recargaba sin preguntar y se perdían); Cancelar no recarga
+    // 0.51–0.54: «Recargar ahora» de Ajustes › Mesa, con marcas sin guardar, hacía la misma pregunta que ⌘R; desde la 0.55 no
+    // hay botón (no hay nada que elegir). ⌘R, con las marcas sin guardar del primero, sigue preguntando, y Cancelar no recarga
     await p.evaluate(() => { window.__sinRecargar = true; window.Ajustes.abrir('mesa'); });
-    await p.click('[data-aj-lienzo="ahora"]');
-    await p.waitForSelector('[data-aj-recargar]');
-    await p.click('[data-aj-recargar]');
+    await p.waitForSelector('.aj-nota');
+    const sinBoton = !(await p.$('[data-aj-recargar]'));
+    await p.evaluate(() => window.Ajustes.cerrar());
+    await salir('recargar');
     const q6 = await pregunta();
-    const ajustesCerrados = await p.evaluate(() => !window.Ajustes.abierta());
     await contestar('cancelar');
+    const r6 = await resultado();
     await espera(p);
-    comprobar(ajustesCerrados && /se pierden al recargar la app/.test(q6.texto) && (await p.evaluate(() => window.__sinRecargar === true)) && await hay(),
-      `0.51: «Recargar ahora» de Ajustes › Mesa, con marcas sin guardar, pregunta como ⌘R (con los ajustes cerrados) y Cancelar no recarga: ${JSON.stringify({ ajustesCerrados, q6: q6.texto })}`);
+    comprobar(sinBoton && /se pierden al recargar la app/.test(q6.texto) && r6 === false && (await p.evaluate(() => window.__sinRecargar === true)) && await hay(),
+      `0.55: Ajustes › Mesa, sin «Recargar ahora»; ⌘R con marcas sin guardar pregunta y Cancelar no recarga: ${JSON.stringify({ sinBoton, q6: q6.texto, r6 })}`);
 
     // 0.52: deshacer y rehacer, con el visor propio. Cada pestaña lleva su historial: un paso por cambio de una marca; ⌘Z y ⇧⌘Z
     // lo recorren (y Edición › Deshacer y Rehacer, con su nombre: mesaHistorial); escribiendo en un campo, ⌘Z es de lo escrito.
@@ -1131,7 +1102,7 @@ const errores = [], fallos = [];
       comprobar(conRecortar === 'recortar' && (await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar' && /Recorte copiado/.test(await estado()),
         '0.53: con la herramienta Recortar del visor propio, lo recortado lo cuenta el visor y la herramienta vuelve a Seleccionar');
       await p.evaluate(() => window.Ajustes.abrir('mesa'));
-      await p.waitForSelector('[data-aj-motor]');
+      await p.waitForSelector('.aj-nota');
       const ajustes = await p.evaluate(() => document.body.innerText);
       await p.evaluate(() => window.Ajustes.cerrar());
       comprobar(/Desde la 0\.53, también recorta/.test(ajustes) && !/Para recortar, de momento, el de Apple/.test(ajustes),

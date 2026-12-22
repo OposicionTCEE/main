@@ -11,14 +11,16 @@
 // la página 1 arriba) y su capa enseña la imagen derecha, sin depender de cómo voltea Core Animation las capas que se añaden
 // a mano. Cada página cae en píxeles enteros de la pantalla (I12) con Encaje.sitio, como en el lienzo de ahora.
 //
-// Es una subclase de LienzoLectura: MesaLectura le pone lo mismo (imagenDe, alMedir, alPintar, alPintarEnBlanco) y le pide
-// lo mismo (needsDisplay al llegar una imagen o acabar un pellizco); VistaLectura la avisa al desplazar (`actualizar`).
+// Es una subclase de LienzoLectura: MesaLectura le pone lo mismo (imagenDe, trozosDe, hallazgosDe…) y le pide lo mismo
+// (needsDisplay al llegar una imagen o acabar un pellizco); VistaLectura la avisa al desplazar (`actualizar`).
 // Desde la 0.38, también los trozos del zoom alto (vistas como las de página, sin papel ni borde, encima de su página y
 // píxel a píxel, como en el lienzo de ahora) y lo hallado al buscar (VistaHallazgo: un recuadro de color transparente por
 // hallazgo, encima de todo). El lienzo de ahora multiplica el color con la página (la letra sigue negra); aquí no: con un
 // filtro de Core Image en una capa, AppKit dejaría de dibujar la ventana en el servidor de ventanas y la dibujaría dentro
-// de la app (documentación de NSView.layerUsesCoreImageFilters), justo lo que este lienzo quiere evitar. De prueba: se
-// elige en Ajustes › Mesa › Lienzo; el de ahora queda de reserva hasta F5. No depende de TCEE.swift (I2).
+// de la app (documentación de NSView.layerUsesCoreImageFilters), justo lo que este lienzo quiere evitar. De la 0.37 a la
+// 0.38 se elegía en Ajustes › Mesa › Lienzo; desde la 0.39, el de siempre, con el de antes de reserva, y desde la 0.55 (F5),
+// el único: el de antes se quitó con su interruptor y con las medidas de prueba que se le daban (`alMedir`, `alPintar`,
+// `alPintarEnBlanco`). No depende de TCEE.swift (I2).
 // Desde la 0.40 (F3), lo seleccionado: una VistaSeleccion por recuadro (el color de acento del Mac, transparente, como lo
 // hallado), encima de todo; mientras se arrastra, MesaLectura avisa con `seleccionCambiada` y solo se ponen al día esas.
 // Desde la 0.43.2, si el motor dibujó la imagen en una IOSurface, la capa enseña la superficie tal cual
@@ -170,7 +172,6 @@ final class LienzoCapas: LienzoLectura {
     private var reserva: [VistaPagina] = []
     private var reservaHallazgos: [VistaHallazgo] = []
     private var reservaSeleccion: [VistaSeleccion] = []
-    private var enBlanco = Set<Int>()
     private var pendiente = false
     /// Cuántas vistas de página vacías se guardan para volver a usarlas
     static let reservaMaxima = 24
@@ -236,8 +237,6 @@ final class LienzoCapas: LienzoLectura {
     /// sitio con la escala de ahora y le da la mejor imagen que haya (imagenDe). Lo llama VistaLectura al desplazar o hacer
     /// zoom y, en la vuelta siguiente, cuando AppKit pide repintar (updateLayer). Barato: solo cambia lo que cambió.
     func actualizar() {
-        let inicio = Medidas.ahora()
-        defer { alPintar(Medidas.ahora() - inicio) }
         let visible = visibleRect
         guard visible.width > 0, visible.height > 0, !disposicion.marcos.isEmpty else {
             quitarTodas()
@@ -266,23 +265,9 @@ final class LienzoCapas: LienzoLectura {
             let tam = img.map { CGSize(width: $0.width, height: $0.height) }
             let trozos = trozosDe(p)                        // 0.38
             // I12: la página empieza en un píxel entero y, con la imagen de esta escala, mide lo que la imagen
-            let (sitio, exacta) = Encaje.sitio(disposicion.marco(p), escala: escala, imagen: tam)
+            let (sitio, _) = Encaje.sitio(disposicion.marco(p), escala: escala, imagen: tam)
             if v.frame != sitio { v.frame = sitio }
-            let nueva = img !== v.imagen
             v.imagen = img
-            if let i = img {
-                enBlanco.remove(p)
-                if nueva {
-                    let encogida = !exacta && (CGFloat(i.width) > sitio.width * escala * 1.01)
-                    alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, escalaCTM: 1, esperada: escala, exacta: exacta,
-                                          desvioAntes: 0, desvioPagina: 0, desvioLienzo: 0, ancho: i.width, alto: i.height,
-                                          encogida: encogida, usados: 0))
-                }
-            } else if sitio.intersects(visible), !enBlanco.contains(p), trozos == nil {
-                // cada vez que una página se ve en blanco (no en cada puesta al día mientras sigue así)
-                enBlanco.insert(p)
-                alPintarEnBlanco()
-            }
             // 0.38: los trozos, encima de su página, solo si caen píxel a píxel con la escala de ahora (durante un pellizco
             // no: se ve la página entera estirada), como en el lienzo de ahora
             if let tz = trozos {
@@ -478,7 +463,6 @@ final class LienzoCapas: LienzoLectura {
         v.vaciar()
         v.removeFromSuperview()
         vistas[p] = nil
-        enBlanco.remove(p)
         if reserva.count < LienzoCapas.reservaMaxima { reserva.append(v) }
     }
 
@@ -493,12 +477,5 @@ final class LienzoCapas: LienzoLectura {
         vistasContorno = [:]
         vistasSenal = [:]
         vistasAsa = [:]
-        enBlanco.removeAll()
-    }
-
-    /// Para la prueba fija y el registro: cuántas vistas de página hay ahora y cuántas con imagen; desde la 0.38, también las
-    /// de trozo y las de lo hallado
-    var cuentaVistas: (vistas: Int, conImagen: Int, trozos: Int, hallazgos: Int) {
-        return (vistas.count, vistas.values.filter { $0.imagen != nil }.count, vistasTrozos.count, vistasHallazgos.count)
     }
 }

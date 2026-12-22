@@ -15,16 +15,16 @@
 // lo usa si se lo piden (`porCapas`, al renovar el lienzo) y le avisa al desplazar o hacer zoom. Nada más cambia aquí.
 // Desde la 0.40 (F3), el ratón: el lienzo cuenta a MesaLectura cuándo se pulsa, se arrastra y se suelta (`alRaton`), y pinta
 // lo seleccionado que le da (`seleccionDe`), encima de la página, multiplicando, como lo hallado.
+// Desde la 0.55 (F5), solo queda el lienzo por capas: LienzoLectura ya no pinta (se quitaron su dibujo, el suavizado de la
+// 0.34 y el recorte de la 0.35, que solo usaba él) y se queda como la base de LienzoCapas, con lo que MesaLectura le pone y
+// el ratón; también se quitaron las medidas de prueba (`alMedir` y la línea «nitidez», `alPintar`, `alPintarEnBlanco` y
+// `ClipCentrado.desvioAntes`). El encaje en píxeles enteros (I12) se queda.
 
 import AppKit
 
 /// La vista de desplazamiento centra el lienzo cuando es más estrecho (o más bajo) que ella, como Vista Previa, y deja lo que
 /// se ve empezando en un píxel entero de la pantalla (0.19.1)
 final class ClipCentrado: NSClipView {
-    /// Lo más que se apartaba de un píxel entero lo desplazado antes de encajarlo, para la línea «nitidez» (la lee y la pone
-    /// a 0 MesaLectura; de prueba, se quita en F5)
-    var desvioAntes: CGFloat = 0
-
     override func constrainBoundsRect(_ propuesto: NSRect) -> NSRect {
         var r = super.constrainBoundsRect(propuesto)
         guard let documento = documentView else { return r }
@@ -35,7 +35,6 @@ final class ClipCentrado: NSClipView {
         // las páginas con sus vecinos al ponerlas en su sitio
         if r.width > 0, frame.width > 0 {
             let escala = frame.width / r.width * (window?.backingScaleFactor ?? 1)
-            desvioAntes = max(desvioAntes, Encaje.desvio(r.origin.x * escala), Encaje.desvio(r.origin.y * escala))
             if r.width < f.width {
                 r.origin.x = Encaje.alPixel(r.origin.x, escala, dentroDe: f.minX, f.maxX - r.width)
             } else {
@@ -51,34 +50,6 @@ final class ClipCentrado: NSClipView {
     }
 }
 
-/// Cómo cayó en los píxeles una página pintada con su imagen (0.19.1), para la línea «nitidez» del registro. De prueba: se
-/// quita en F5 con las demás líneas de medida.
-struct MedidaNitidez {
-    /// Píxeles por punto de la pantalla (1 sin Retina, 2 con Retina)
-    var pantalla: CGFloat
-    /// Píxeles por punto del lienzo al pintar, según el contexto (toda su transformación, base incluida; 0.19.2)
-    var escala: CGFloat
-    /// La parte que enseña `ctm`, sin la base (la que se usó, por error, en la 0.19.1)
-    var escalaCTM: CGFloat
-    /// La escala de las imágenes: el zoom por la de la pantalla
-    var esperada: CGFloat
-    /// La imagen se pintó píxel a píxel, sin suavizar
-    var exacta: Bool
-    /// Lo que la esquina de la página se apartaría de un píxel entero sin encajarla, y lo que se aparta encajada (0: justa)
-    var desvioAntes: CGFloat
-    var desvioPagina: CGFloat
-    /// Lo mismo, del lienzo en la ventana (con lo desplazado)
-    var desvioLienzo: CGFloat
-    /// 0.33: la imagen pintada, en píxeles (para las vueltas largas: VigiaVueltas.anotarPagina)
-    var ancho = 0
-    var alto = 0
-    /// 0.34: se encogió con el suavizado bajo (LienzoLectura.suavizado)
-    var encogida = false
-    /// 0.35: los píxeles de la imagen que se usaron de verdad (lo recortado; la imagen entera si no se recortó; 0 si no se
-    /// dibujó por no caer en lo que se pintaba)
-    var usados = 0
-}
-
 /// 0.40: lo que cuenta el lienzo del ratón (el botón izquierdo)
 enum GestoRaton {
     case pulsar
@@ -86,19 +57,14 @@ enum GestoRaton {
     case soltar
 }
 
-/// El lienzo: todas las páginas, una debajo de otra (DisposicionPaginas). De cada página que toca lo que hay que pintar,
-/// el papel y la mejor imagen que haya (la de la escala buena, píxel a píxel; mientras llega, otra estirada); sin ninguna, la
-/// página en blanco.
+/// La base del lienzo: todas las páginas, una debajo de otra (DisposicionPaginas), con lo que MesaLectura le pone (las
+/// imágenes, los trozos, lo hallado, lo seleccionado y los adornos de las marcas de cada página) y el ratón. Desde la 0.55
+/// (F5) no pinta: lo hace su subclase, el lienzo por capas (LienzoCapas.swift), con una vista por página. Hasta la 0.54
+/// pintaba todas las páginas en un solo lienzo con el procesador (el lienzo «de antes», de reserva desde la 0.39).
 class LienzoLectura: NSView {
     var disposicion = DisposicionPaginas(tamanos: [])
     /// La imagen que pintar en una página (desde 1); la da MesaLectura, que la busca en el cupo
     var imagenDe: (Int) -> CGImage? = { _ in nil }
-    /// Cada página pintada con imagen, para la línea «nitidez» (0.19.1; de prueba)
-    var alMedir: (MedidaNitidez) -> Void = { _ in }
-    /// Lo que tardó cada pintado, en ms, para la línea «medida desplazar» (0.25; de prueba, en F5 fuera)
-    var alPintar: (Double) -> Void = { _ in }
-    /// Cada página pintada sin imagen, en blanco, para la misma línea (0.26; de prueba, en F5 fuera)
-    var alPintarEnBlanco: () -> Void = { }
     /// 0.27: los trozos de una página a la escala de la pantalla (la página entera a esa escala, en píxeles, y cada trozo con
     /// su sitio en ella), que se pintan encima de la página entera, píxel a píxel
     var trozosDe: (Int) -> (ancho: Int, alto: Int, trozos: [(CGImage, CGRect)])? = { _ in nil }
@@ -149,221 +115,20 @@ class LienzoLectura: NSView {
         for p in ps { setNeedsDisplay(disposicion.marco(p).insetBy(dx: -12, dy: -12)) }
     }
 
-    /// 0.48: el color de acento del Mac, para el contorno de la marca elegida en este lienzo
-    static func colorContorno() -> CGColor {
-        return NSColor.controlAccentColor.usingColorSpace(.sRGB)?.cgColor ?? CGColor(srgbRed: 0, green: 0.48, blue: 1, alpha: 1)
-    }
-
     /// 0.40: lo seleccionado cambió en esas páginas: se repintan (el lienzo por capas, en cambio, pone al día sus vistas)
     func seleccionCambiada(_ paginas: Set<Int>) {
         for p in paginas { setNeedsDisplay(disposicion.marco(p).insetBy(dx: -3, dy: -3)) }
     }
-
-    /// 0.40: el color de lo seleccionado en este lienzo, que multiplica: el de selección del Mac, opaco
-    static func colorSeleccion() -> CGColor {
-        return NSColor.selectedTextBackgroundColor.usingColorSpace(.sRGB)?.cgColor
-            ?? CGColor(srgbRed: 0.7, green: 0.84, blue: 1, alpha: 1)
-    }
-
-    /// 0.34: el suavizado con el que se pinta la imagen de una página. Ninguno si cae píxel a píxel (I12). Si hay que
-    /// encogerla (tiene más píxeles que su sitio: solo durante un zoom y hasta que llega la exacta), el bajo, que cuesta lo
-    /// que su sitio y no lo que la imagen: con el alto, cada repintado al alejar con pellizco tardaba hasta 0,33 s en el
-    /// hilo principal (VISOR.md §9, «Resultado de la 0.33»). Si hay que agrandarla, el alto, como siempre. `sitio`, en
-    /// píxeles del contexto. Sin estado, para probarlo.
-    static func suavizado(exacta: Bool, imagen: CGSize, sitio: CGSize) -> CGInterpolationQuality {
-        if exacta { return CGInterpolationQuality.none }
-        let ancho = abs(sitio.width)
-        let alto = abs(sitio.height)
-        if imagen.width > ancho * 1.01 || imagen.height > alto * 1.01 { return .low }
-        return .high
-    }
-
-    /// 0.35: el trozo de la imagen de una página que cae en lo que se pinta (`pintado`, en puntos del lienzo), con `margen`
-    /// píxeles más por cada lado para el suavizado, y dónde va en el lienzo; nil si conviene dibujar la imagen entera (lo que
-    /// se pinta abarca casi toda la página, o no toca la página). `sitio`: donde va la página entera; `imagen`: su tamaño en
-    /// píxeles. La fila 0 de la imagen es la de arriba del sitio (el lienzo está volteado), como en `CGImage.cropping`. El
-    /// trozo se pinta con la misma escala que la imagen entera: se ven los mismos píxeles. Sin estado, para probarlo.
-    static func recorte(sitio: CGRect, pintado: CGRect, imagen: CGSize, margen: CGFloat = 4) -> (fuente: CGRect, destino: CGRect)? {
-        guard sitio.width > 0, sitio.height > 0, imagen.width > 0, imagen.height > 0 else { return nil }
-        let v = sitio.intersection(pintado)
-        guard !v.isNull, v.width > 0, v.height > 0 else { return nil }
-        if v.width * v.height >= 0.9 * sitio.width * sitio.height { return nil }
-        let sx = imagen.width / sitio.width
-        let sy = imagen.height / sitio.height
-        let x0 = max(0, ((v.minX - sitio.minX) * sx).rounded(.down) - margen)
-        let x1 = min(imagen.width, ((v.maxX - sitio.minX) * sx).rounded(.up) + margen)
-        let y0 = max(0, ((v.minY - sitio.minY) * sy).rounded(.down) - margen)
-        let y1 = min(imagen.height, ((v.maxY - sitio.minY) * sy).rounded(.up) + margen)
-        guard x1 > x0, y1 > y0 else { return nil }
-        let fuente = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
-        let destino = CGRect(x: sitio.minX + x0 / sx, y: sitio.minY + y0 / sy, width: (x1 - x0) / sx, height: (y1 - y0) / sy)
-        return (fuente, destino)
-    }
-
-    override func draw(_ zona: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let inicio = Medidas.ahora()
-        defer { alPintar(Medidas.ahora() - inicio) }
-        let borde = NSColor(calibratedWhite: 0, alpha: 0.14)
-        // Píxeles por punto del lienzo al pintar, con la transformación entera del contexto (0.19.2). AppKit guarda el zoom y
-        // los píxeles de la pantalla en la base del contexto, que `ctm` no enseña: en la 0.19.1, con `ctm`, salía 1 y ninguna
-        // página se pintaba píxel a píxel (VISOR.md §11).
-        let d = ctx.userSpaceToDeviceSpaceTransform
-        let escala = (d.a * d.a + d.b * d.b).squareRoot()
-        let t = ctx.ctm
-        let escalaCTM = (t.a * t.a + t.b * t.b).squareRoot()
-        let pantalla = window?.backingScaleFactor ?? 0
-        let esperada = (enclosingScrollView?.magnification ?? 1) * pantalla
-        let enVentana = convert(NSPoint.zero, to: nil)
-        let desvioLienzo = max(Encaje.desvio(enVentana.x * pantalla), Encaje.desvio(enVentana.y * pantalla))
-        // 0.35: lo que se pinta de verdad en esta llamada (AppKit pinta el lienzo por partes): la zona dentro del recorte
-        let clip = ctx.boundingBoxOfClipPath
-        let enClip = zona.intersection(clip)
-        let pintado = (enClip.isNull || enClip.isEmpty) ? zona : enClip
-        // un poco más que la zona: el sitio encajado de una página puede pasar de su marco hasta un píxel
-        for p in disposicion.paginas(en: zona.insetBy(dx: -2, dy: -2)) {
-            let m = disposicion.marco(p)
-            let img = imagenDe(p)
-            let tam = img.map { CGSize(width: $0.width, height: $0.height) }
-            // el encaje, en los píxeles del propio contexto (escala 1), y de vuelta a puntos del lienzo
-            let enPixeles = ctx.convertToDeviceSpace(m)
-            let (sitioPx, exacta) = Encaje.sitio(enPixeles, escala: 1, imagen: tam)
-            let sitio = ctx.convertToUserSpace(sitioPx)
-            borde.setFill()
-            NSBezierPath(rect: sitio.insetBy(dx: -0.75, dy: -0.75)).fill()
-            NSColor.white.setFill()
-            NSBezierPath(rect: sitio).fill()
-            let trozos = trozosDe(p)
-            if let imagen = img {
-                // el lienzo está volteado: la imagen se endereza alrededor de su sitio
-                ctx.saveGState()
-                let suavizado = LienzoLectura.suavizado(exacta: exacta,
-                                                        imagen: CGSize(width: imagen.width, height: imagen.height),
-                                                        sitio: sitioPx.size)
-                ctx.interpolationQuality = suavizado
-                var usados = imagen.width * imagen.height
-                if exacta {
-                    // píxel a píxel (I12): entera, como siempre (no cuesta)
-                    ctx.translateBy(x: sitio.minX, y: sitio.maxY)
-                    ctx.scaleBy(x: 1, y: -1)
-                    ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
-                } else if !sitio.intersects(pintado) {
-                    usados = 0      // 0.35: no cae en lo que se pinta: nada que dibujar
-                } else if let r = LienzoLectura.recorte(sitio: sitio, pintado: pintado,
-                                                        imagen: CGSize(width: imagen.width, height: imagen.height)),
-                          let trozo = imagen.cropping(to: r.fuente) {
-                    // 0.35: solo el trozo que cae en lo que se pinta, a la misma escala
-                    ctx.translateBy(x: r.destino.minX, y: r.destino.maxY)
-                    ctx.scaleBy(x: 1, y: -1)
-                    ctx.draw(trozo, in: CGRect(x: 0, y: 0, width: r.destino.width, height: r.destino.height))
-                    usados = trozo.width * trozo.height
-                } else {
-                    ctx.translateBy(x: sitio.minX, y: sitio.maxY)
-                    ctx.scaleBy(x: 1, y: -1)
-                    ctx.draw(imagen, in: CGRect(x: 0, y: 0, width: sitio.width, height: sitio.height))
-                }
-                ctx.restoreGState()
-                let despues = ctx.convertToDeviceSpace(sitio)
-                alMedir(MedidaNitidez(pantalla: pantalla, escala: escala, escalaCTM: escalaCTM, esperada: esperada,
-                                      exacta: exacta,
-                                      desvioAntes: max(Encaje.desvio(enPixeles.minX), Encaje.desvio(enPixeles.minY)),
-                                      desvioPagina: max(Encaje.desvio(despues.minX), Encaje.desvio(despues.minY)),
-                                      desvioLienzo: desvioLienzo, ancho: imagen.width, alto: imagen.height,
-                                      encogida: suavizado == .low, usados: usados))
-            } else if trozos == nil {
-                alPintarEnBlanco()
-            }
-            // 0.27: los trozos, encima, en el sitio encajado de la página entera a la escala de la pantalla: cada uno cae en
-            // píxeles enteros y junto al de al lado, sin costura. Si la escala ya no es la de la pantalla (un pellizco), no se
-            // pintan: se ve la página entera estirada
-            if let tz = trozos {
-                let (sitioTrozos, exactos) = Encaje.sitio(enPixeles, escala: 1,
-                                                          imagen: CGSize(width: tz.ancho, height: tz.alto))
-                if exactos {
-                    let entera = ctx.convertToUserSpace(sitioTrozos)
-                    let porPixel = entera.width / CGFloat(tz.ancho)
-                    for (imagenTrozo, r) in tz.trozos {
-                        let u = CGRect(x: entera.minX + r.minX * porPixel, y: entera.minY + r.minY * porPixel,
-                                       width: r.width * porPixel, height: r.height * porPixel)
-                        ctx.saveGState()
-                        ctx.interpolationQuality = CGInterpolationQuality.none
-                        ctx.translateBy(x: u.minX, y: u.maxY)
-                        ctx.scaleBy(x: 1, y: -1)
-                        ctx.draw(imagenTrozo, in: CGRect(x: 0, y: 0, width: u.width, height: u.height))
-                        ctx.restoreGState()
-                    }
-                }
-            }
-            // 0.29: lo hallado, encima de la página
-            let hallados = hallazgosDe(p)
-            if !hallados.isEmpty {
-                ctx.saveGState()
-                ctx.setBlendMode(.multiply)
-                for (r, esActual) in hallados {
-                    ctx.setFillColor(esActual ? LienzoLectura.colorHallazgoActual : LienzoLectura.colorHallazgo)
-                    ctx.fill(CGRect(x: m.minX + r.minX, y: m.minY + r.minY, width: r.width, height: r.height))
-                }
-                ctx.restoreGState()
-            }
-            // 0.40: lo seleccionado, encima, también multiplicando (la letra sigue negra)
-            let seleccionados = seleccionDe(p)
-            if !seleccionados.isEmpty {
-                ctx.saveGState()
-                ctx.setBlendMode(.multiply)
-                ctx.setFillColor(LienzoLectura.colorSeleccion())
-                for r in seleccionados {
-                    ctx.fill(CGRect(x: m.minX + r.minX, y: m.minY + r.minY, width: r.width, height: r.height))
-                }
-                ctx.restoreGState()
-            }
-            // 0.48: los adornos de las marcas, encima de todo
-            let adornos = adornosDe(p)
-            if !adornos.isEmpty {
-                ctx.saveGState()
-                for a in adornos {
-                    let r = CGRect(x: m.minX + a.caja.minX, y: m.minY + a.caja.minY, width: a.caja.width, height: a.caja.height)
-                    switch a.clase {
-                    case .contorno:
-                        ctx.setStrokeColor(LienzoLectura.colorContorno())
-                        ctx.setLineWidth(1.5)
-                        ctx.stroke(r)
-                    case .sobre:            // 0.51
-                        ctx.setStrokeColor(LienzoLectura.colorContorno().copy(alpha: 0.55) ?? LienzoLectura.colorContorno())
-                        ctx.setLineWidth(1)
-                        ctx.stroke(r)
-                    case .asa:              // 0.51
-                        guard r.width > 0, r.height > 0 else { continue }
-                        let radio = min(r.width, r.height) / 2
-                        let pastilla = CGPath(roundedRect: r, cornerWidth: radio, cornerHeight: radio, transform: nil)
-                        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
-                        ctx.addPath(pastilla)
-                        ctx.fillPath()
-                        ctx.setStrokeColor(LienzoLectura.colorContorno())
-                        ctx.setLineWidth(1.5)
-                        ctx.addPath(pastilla)
-                        ctx.strokePath()
-                    case .senal(let hex):
-                        ctx.setFillColor(VistaSenal.color(hex))
-                        ctx.fillEllipse(in: r.insetBy(dx: 1, dy: 1))
-                        ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.95))
-                        ctx.setLineWidth(1)
-                        ctx.strokeEllipse(in: r.insetBy(dx: 1, dy: 1))
-                    }
-                }
-                ctx.restoreGState()
-            }
-        }
-    }
 }
 
 /// La vista entera: una vista de desplazamiento con zoom, con el lienzo dentro. Cuenta a MesaLectura cuándo se mueve y cuándo
-/// empieza y acaba un pellizco (mientras dura, no se piden imágenes nuevas: se estiran las que hay). Como VistaMesa, se ve
-/// mientras la Mesa está a la vista aunque no haya documento (entonces, transparente), para recibir los PDF que se sueltan.
+/// empieza y acaba un pellizco (mientras dura, no se piden imágenes nuevas: se estiran las que hay). Se ve mientras la Mesa
+/// está a la vista aunque no haya documento (entonces, transparente), para recibir los PDF que se sueltan.
 final class VistaLectura: NSView {
     let desplazamiento = NSScrollView()
-    private(set) var lienzo = LienzoLectura(frame: .zero)  // 0.22.2: se cambia por uno nuevo con renovarLienzo
-    /// 0.37: el lienzo por capas (LienzoCapas) en vez del de ahora, desde el próximo renovarLienzo
-    var porCapas = false
+    /// 0.22.2: se cambia por uno nuevo con renovarLienzo. Desde la 0.55, siempre el lienzo por capas (hasta la 0.54, el de
+    /// antes o el por capas, según `porCapas`)
+    private(set) var lienzo = LienzoCapas(frame: .zero)
     var alMoverse: () -> Void = {}
     var alEmpezarZoom: () -> Void = {}
     var alAcabarZoom: () -> Void = {}
@@ -413,7 +178,7 @@ final class VistaLectura: NSView {
         NotificationCenter.default.removeObserver(self)
     }
 
-    /// Los ficheros del Mac que trae lo que se arrastra (como VistaMesa.ficheros)
+    /// Los ficheros del Mac que trae lo que se arrastra
     static func ficheros(_ info: NSDraggingInfo) -> [URL] {
         let opciones: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
         return (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: opciones) as? [URL]) ?? []
@@ -431,7 +196,7 @@ final class VistaLectura: NSView {
     }
 
     @objc private func movido(_ aviso: Notification) {
-        (lienzo as? LienzoCapas)?.actualizar()      // 0.37: las vistas de página, al día con lo que se ve
+        lienzo.actualizar()         // 0.37: las vistas de página, al día con lo que se ve
         alMoverse()
     }
     @objc private func empiezaZoom(_ aviso: Notification) { alEmpezarZoom() }
@@ -456,14 +221,11 @@ final class VistaLectura: NSView {
 
     /// 0.22.2: cambia el lienzo por uno nuevo, sin nada dibujado. AppKit sigue teniendo las imágenes que el lienzo dibujó (lo
     /// que se ve y lo que prepara arriba y abajo) hasta que lo redibuja entero, y oculto no lo redibuja (VISOR.md §9, «Las
-    /// imágenes vivas»): con el lienzo viejo se van. El nuevo saca las imágenes del mismo sitio y avisa al mismo al medir; se
-    /// queda sin disposición: después hay que ponérsela (poner) y colocar el zoom y la posición.
+    /// imágenes vivas»): con el lienzo viejo se van. El nuevo saca las imágenes del mismo sitio; se queda sin disposición:
+    /// después hay que ponérsela (poner) y colocar el zoom y la posición.
     func renovarLienzo() {
-        let nuevo: LienzoLectura = porCapas ? LienzoCapas(frame: .zero) : LienzoLectura(frame: .zero)     // 0.37
+        let nuevo = LienzoCapas(frame: .zero)
         nuevo.imagenDe = lienzo.imagenDe
-        nuevo.alMedir = lienzo.alMedir
-        nuevo.alPintar = lienzo.alPintar
-        nuevo.alPintarEnBlanco = lienzo.alPintarEnBlanco
         nuevo.trozosDe = lienzo.trozosDe
         nuevo.hallazgosDe = lienzo.hallazgosDe
         nuevo.seleccionDe = lienzo.seleccionDe      // 0.40
