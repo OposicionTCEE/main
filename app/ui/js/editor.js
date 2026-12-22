@@ -770,6 +770,7 @@ window.PantallaEditor = (() => {
         notas: notasInfo, base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, alDesplazar: () => espiar(e),
         alCambiar: () => { programar(e); if (e.g) e.g.alEscribir(); },
         escritura: window.Escritura ? window.Escritura.codemirror({ avisar: (t) => avisar(e, t) }) : null,
+        anotar: (t) => anotar(`${e.codigo}: ${t}`),   // 0.56.1: arrastres con el ratón que se acaban solos (solo cuentas)
       });
     } else {
       e.cm.ponerTexto(e.doc.texto());   // lo cambiado en «Limpio»

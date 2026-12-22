@@ -765,6 +765,10 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .cm-nota-vista .katex { font-size: 1.12em; }
 .cm-nota-destello .cm-nota-fuente { animation: ed-destello 1.4s ease-out; }
 @media (prefers-reduced-motion: reduce) { .cm-nota-destello .cm-nota-fuente { animation: none; } }
+/* 0.56.1: la nota de color a la que lleva su botón, iluminada un momento (sin seleccionarla; latexcm.js, siguienteColor) */
+.ed-cm .cm-content .cm-destello { border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; animation: cm-destello 1.6s ease-out; }
+@keyframes cm-destello { from { box-shadow: 0 0 0 2px var(--nc); } to { box-shadow: 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ed-cm .cm-content .cm-destello { animation: none; box-shadow: 0 0 0 2px var(--nc); } }
 
 /* ---------------------------------------------------------------- un bloque abierto para editar */
 .ed-bloque.ed-editando { cursor: default; }

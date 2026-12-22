@@ -333,6 +333,34 @@ vuelve a probar a los 5 s). La pestaña lleva el punto mientras queda algo sin g
 - **Pruebas**: `prueba_guardado.js` y `ver_guardado.js` (§9) y, al instalar, `Pruebas/PruebasGuardar.swift` (el intercambio de
   dos ficheros de verdad, en el disco del Mac; `VISOR.md` §8).
 
+### Arrastrar para seleccionar y notas de color (0.56.1)
+
+El 22/12/2026 a las 20:18, con la 0.56 recién instalada, el usuario vio en *LaTeX* selecciones grandes que se hacían solas y lo
+grabó. En el vídeo hay dos cosas. Una, de siempre: los botones de *Notas de color* (*Para Claude*, *Por verificar*…) seleccionaban
+la nota entera; con el guardado solo, lo primero que se escribiera la sustituía entera y se guardaba. La otra: una selección que,
+con el botón suelto, seguía al puntero y, con el puntero arriba, desplazaba el texto hacia arriba ella sola; es lo que hace
+CodeMirror mientras dura un arrastre para seleccionar (su `MouseSelection`, que solo acaba con su `mouseup` o con un movimiento sin
+botón; con el puntero quieto junto al borde sigue desplazando cada 50 ms con el último sitio conocido), así que se le había perdido
+el final. Qué lo perdió no se pudo saber con el vídeo ni los registros [Probable: un soltar que no llegó a la página; no se
+descarta el arrastre del trackpad, con el botón pulsado de verdad]. Nada se perdió: los guardados de las 20:19 devolvieron 3.B.9
+a como estaba a las 20:09 (las 4 líneas en blanco de menos de las 20:09 y lo de 3.B.7 de las 20:10 a las 20:13 los borró el
+usuario a mano: él, a las 23:34). Desde la 0.56.1, sin cambios en la envoltura:
+
+- **Notas de color**: su botón lleva a la siguiente nota de ese color por debajo del cursor y de lo que se ve arriba, con el cursor
+  al principio de lo que dice y la nota iluminada 1,7 s (un aro de su color, `cm-destello`; quieto si el Mac pide menos
+  movimiento), sin seleccionarla (`EditorLatex.siguienteColor`). En *Limpio* ya era así.
+- **Arrastrar para seleccionar** (`latexcm.js`): además de lo de CodeMirror, el arrastre se acaba con cualquier señal de que el
+  botón no está pulsado: un movimiento sin botón, soltarlo en cualquier sitio (si CodeMirror no se enteró), el menú contextual, el
+  final de arrastrar texto, la ventana sin el foco y la página oculta. Un arrastre de verdad sigue igual. Con el puntero quieto no
+  llega ninguna señal y sigue hasta que se mueve. Preguntar al Mac por el botón de verdad cada medio segundo mientras dura
+  (`NSEvent.pressedMouseButtons`, con una orden nueva del puente) lo cubriría, y se llegó a hacer, pero el usuario lo dejó para si
+  vuelve a pasar (23:34: «Esto creo que es excesivo por ahora, solo lo haremos si volvemos a experimentar esto»).
+- **Registro** (`editor.log`, solo cuentas, como el guardado): cada arrastre que se acaba así, con el motivo, lo que duró y cuántas
+  líneas quedaron seleccionadas (los de menos de 0,4 s no: son clics); cada arrastre de más de 4 s acabado al soltar (la pista del
+  botón pulsado de verdad); y cada texto movido arrastrándolo con el ratón (`move.drop`, que cambia el tema sin escribir: cuántos
+  caracteres). Si vuelve a pasar, esas líneas dicen cuál de las dos causas fue.
+- **Pruebas**: `ver_arrastre.js` (§9).
+
 ### CodeMirror en la app
 
 `app/ui/lib/codemirror/codemirror.js` es un único fichero clásico con lo que usa la app (`window.CM`, §5), fabricado con esbuild
@@ -471,6 +499,13 @@ vez); para el día a día, `--corto` (100 de cada variante, un minuto). `node ma
 página en Chromium con la envoltura imitada y un tema inventado en una carpeta temporal: guarda solo, junta lo de fuera sin perder lo
 escrito ni mover el cursor (en *LaTeX* y en *Limpio* con un bloque abierto), ⌘Z no deshace lo del agente, la lista de choques, ⌘S, el
 fichero que falta y vuelve, `guardarTodo` y el registro sin texto del tema.
+
+Arrastrar para seleccionar y notas de color (0.56.1, §8): `node main/app/pruebas/ver_arrastre.js [carpeta de capturas]`, igual (envoltura
+imitada; tema inventado): *Para Claude* deja el cursor al principio de la nota, iluminada y sin seleccionar, y lo escrito no la
+sustituye; arrastrar selecciona como siempre sin dejar nada en el registro; un arrastre cuyo soltar se pierde sigue con el puntero
+quieto y se acaba con el primer movimiento sin botón (y el texto deja de desplazarse), con el menú contextual y con la ventana sin el
+foco; al Mac no se le pregunta nada; los arrastres largos y el texto movido arrastrándolo, al registro, y el registro sin texto del
+tema.
 
 ## 10. Siguientes pasos
 
@@ -2010,3 +2045,18 @@ después.
   estado: abrirlo y probar *Usar la del agente* y, con otro, *Descartar*. (5) Escribir algo y, sin esperar, salir con ⌘Q:
   al abrir otra vez, está guardado. En `~/.tcee/editor.log`, una línea por guardado y por cambio de fuera, sin texto del tema.
   Decir a Claude «hecho» y qué no sale como se esperaba.
+  Instalada a las 20:06 (1715 de 1715). Al probarla, a las 20:18, el usuario vio en *LaTeX* selecciones que se hacían solas
+  y lo grabó: 0.56.1.
+
+  **0.56.1 (22/12/2026; arrastrar para seleccionar y notas de color)**: tampoco es de la Mesa; qué pasó y qué cambia, en §8,
+  «Arrastrar para seleccionar y notas de color (0.56.1)». Los botones de *Notas de color* llevan a la nota sin seleccionarla
+  (cursor al principio y la nota iluminada un momento), y un arrastre para seleccionar se acaba en cuanto hay cualquier señal
+  de que el botón está suelto, con lo que se acaba así en `editor.log`, solo con cuentas. Solo cambia la página: no hace falta
+  instalar (la app lee las pantallas al abrirse); *Acerca de* seguirá diciendo 0.56 hasta la próxima instalación.
+  Cómo probarla: abrir la app. (1) En *LaTeX*, un tema con notas para Claude: pulsar *Para Claude*: el cursor va al principio de
+  la nota, que se ilumina un momento con un aro de su color, y no queda nada seleccionado; escribir una letra: entra delante y la
+  nota sigue entera (⌘Z la quita). (2) Seleccionar arrastrando, como siempre: funciona igual. (3) Trabajar un rato como cuando
+  pasó: si una selección vuelve a seguir al puntero con el botón suelto, basta con mover el ratón o hacer un clic para que pare;
+  si pasa, decir a Claude la hora aproximada (en `editor.log` queda una línea «arrastre con el ratón…» que dice qué lo acabó).
+  Después, las comprobaciones de la 0.56 que quedan (la 2, lo de Claude Code que se junta, ya salió sola en `editor.log` de las
+  20:31 a las 20:34: cuatro cambios de otra sesión en 3.B.7, 0 choques). Decir a Claude «hecho» y qué no sale como se esperaba.

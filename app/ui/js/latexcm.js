@@ -660,6 +660,23 @@ window.EditorLatex = (() => {
       provide: (f) => EditorView.decorations.from(f),
     });
 
+    // 0.56.1: la nota a la que lleva su botón de «Notas de color» (siguienteColor), iluminada un momento en vez de
+    // seleccionada: con el guardado solo, una nota entera seleccionada se cambiaba toda por lo primero que se escribiera
+    const destello = CM.StateEffect.define();
+    const campoDestello = StateField.define({
+      create: () => Decoration.none,
+      update(v, tr) {
+        v = v.map(tr.changes);
+        for (const ef of tr.effects) {
+          if (!ef.is(destello)) continue;
+          const r = ef.value;
+          v = r && r.hasta > r.desde ? Decoration.set([Decoration.mark({ class: 'cm-destello', attributes: { 'data-nota': r.color } }).range(r.desde, r.hasta)]) : Decoration.none;
+        }
+        return v;
+      },
+      provide: (f) => EditorView.decorations.from(f),
+    });
+
     const colores = ViewPlugin.fromClass(class {
       constructor(v) { this.decorations = this.calcular(v); }
       update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.calcular(u.view); }
@@ -795,6 +812,7 @@ window.EditorLatex = (() => {
     });
 
     let silencio = false;   // cambios hechos desde fuera (ponerTexto, reiniciar): no cuentan como escritos aquí
+    const anotar = (t) => { if (opciones.anotar) opciones.anotar(t); };   // 0.56.1: el registro del Editor (solo cuentas)
     const extensiones = () => [
       CM.lineNumbers(),
       CM.foldGutter({
@@ -842,6 +860,7 @@ window.EditorLatex = (() => {
       compartimento.of(conMargen ? notasEnMargen : []),
       campoMates,
       campoAire,
+      campoDestello,
       estilos,
       colores,
       tema,
@@ -855,13 +874,71 @@ window.EditorLatex = (() => {
         CM.indentWithTab,
       ]),
       EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'LaTeX del tema' }),
-      EditorView.updateListener.of((u) => { if (u.docChanged && !silencio && opciones.alCambiar) opciones.alCambiar(); }),
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged && !silencio && opciones.alCambiar) opciones.alCambiar();
+        // 0.56.1: texto movido arrastrándolo con el ratón (se nota poco y cambia el tema): al registro, solo cuántos caracteres
+        for (const tr of u.transactions) {
+          if (!tr.isUserEvent('move.drop')) continue;
+          let n = 0;
+          tr.changes.iterChanges((a, b, c, d, ins) => { n += ins.length; });
+          anotar(`texto movido arrastrándolo con el ratón (${n} caracteres)`);
+        }
+      }),
     ];
 
     const vista = new EditorView({ state: EditorState.create({ doc: textoInicial, extensions: extensiones() }), parent: sitio });
     const plegar = () => { const r = preambulo(vista.state); if (r) vista.dispatch({ effects: CM.foldEffect.of(r) }); };
     plegar();
     if (opciones.alDesplazar) vista.scrollDOM.addEventListener('scroll', opciones.alDesplazar, { passive: true });
+
+    // ------------------------------------------------ 0.56.1: arrastrar para seleccionar, solo con el botón pulsado
+    // CodeMirror acaba una selección con el ratón (su MouseSelection) al soltar el botón o al moverse el ratón sin él; mientras
+    // dura, la punta de la selección sigue al puntero y, cerca del borde, el texto se desplaza solo. En la app se la vio seguir
+    // así con el botón suelto (22/12/2026, vídeo del usuario): se le había escapado ese final. Aquí la acaba también cualquier
+    // otra señal de que el botón no está pulsado: un movimiento sin él, soltarlo en cualquier sitio, el menú contextual, el
+    // final de arrastrar texto, la ventana sin el foco y la página oculta. Con el puntero quieto no llega ninguna, así que
+    // sigue hasta que se mueve (preguntar al Mac por el botón, que lo cubriría, quedó para si vuelve a pasar: el usuario,
+    // 22/12/2026 a las 23:34, «Esto creo que es excesivo por ahora»). Lo que se acaba así y los arrastres largos van al
+    // registro del Editor, solo con cuentas: son la pista si vuelve a pasar (main/APP.md §8, «Arrastrar para seleccionar»)
+    const arrastre = { desde: 0 };
+    const vivo = () => (vista.inputState && vista.inputState.mouseSelection) || null;
+    const lineasSel = () => {
+      const s = vista.state.selection.main;
+      return s.empty ? 0 : vista.state.doc.lineAt(s.to).number - vista.state.doc.lineAt(s.from).number + 1;
+    };
+    /** Acaba el arrastre que siga vivo; al registro, si ha durado más que un clic */
+    function acabarArrastre(porque) {
+      const ms = vivo();
+      if (!ms) return;
+      ms.destroy();
+      const dura = Date.now() - arrastre.desde;
+      if (dura >= 400) anotar(`arrastre con el ratón acabado por ${porque}, a los ${dura} ms (selección de ${lineasSel()} líneas)`);
+    }
+    /** Al soltar el botón: si CodeMirror no se enteró, se acaba; si se enteró y el arrastre fue largo, al registro (la otra
+     *  pista: el botón pulsado de verdad tanto rato, como con el arrastre con tres dedos del trackpad) */
+    function alSoltar() {
+      const ms = vivo();
+      if (!ms) return;
+      const dura = Date.now() - arrastre.desde;
+      setTimeout(() => {
+        if (vivo() === ms) acabarArrastre('soltar el botón fuera del alcance del editor');
+        else if (dura > 4000) anotar(`arrastre con el ratón de ${dura} ms, acabado al soltar el botón (selección de ${lineasSel()} líneas)`);
+      }, 0);
+    }
+    /** Si sigue vivo después del evento (CodeMirror lo acaba él mismo con el siguiente movimiento), se acaba */
+    const despues = (porque) => { const ms = vivo(); if (ms) setTimeout(() => { if (vivo() === ms) acabarArrastre(porque); }, 0); };
+    const escuchas = [
+      [window, 'mousedown', (ev) => { if (ev.button === 0 && vista.contentDOM.contains(ev.target)) arrastre.desde = Date.now(); }],
+      [window, 'mousemove', (ev) => { if (vivo() && ev.buttons === 0) acabarArrastre('un movimiento sin el botón pulsado'); }],
+      [window, 'mouseup', alSoltar],
+      [window, 'dragend', () => despues('el final de arrastrar texto')],
+      [window, 'contextmenu', () => acabarArrastre('el menú contextual')],
+      [window, 'blur', (ev) => { if (ev.target === window) acabarArrastre('la ventana sin el foco'); }],
+      [document, 'visibilitychange', () => { if (document.hidden) acabarArrastre('la página oculta'); }],
+    ];
+    for (const [donde, tipo, f] of escuchas) donde.addEventListener(tipo, f, true);
+    let relojDestello = null;
+    let destruida = false;
 
     const ajustar = () => {
       const ahora = sitio.clientWidth >= ANCHO_MARGEN;
@@ -926,7 +1003,9 @@ window.EditorLatex = (() => {
       posArriba,
       irA,
       enfocar() { vista.focus(); },
-      /** Selecciona la siguiente nota de ese color por debajo de lo que se ve arriba (o vuelve a la primera) */
+      /** La siguiente nota de ese color por debajo del cursor y de lo que se ve arriba (o vuelve a la primera): el cursor, al
+       *  principio de lo que dice, y la nota entera iluminada un momento. Hasta la 0.56 se seleccionaba entera; con el guardado
+       *  solo, lo primero que se escribiera la cambiaba toda (0.56.1) */
       siguienteColor(color) {
         const t = vista.state.doc.toString();
         const rx = new RegExp(`\\\\textcolor\\s*\\{\\s*${color}\\s*\\}\\s*\\{`, 'g');
@@ -942,12 +1021,23 @@ window.EditorLatex = (() => {
         if (!elegida) return false;
         const abre = elegida.index + elegida[0].length - 1;
         const c = window.LatexHTML.cierre(t, abre);
-        vista.dispatch({ selection: EditorSelection.range(abre + 1, c > 0 ? c : abre + 1), effects: EditorView.scrollIntoView(abre, { y: 'center' }) });
+        vista.dispatch({
+          selection: EditorSelection.cursor(abre + 1),
+          effects: [EditorView.scrollIntoView(abre, { y: 'center' }), destello.of({ desde: abre + 1, hasta: c > 0 ? c : abre + 1, color })],
+        });
         vista.focus();
+        clearTimeout(relojDestello);
+        relojDestello = setTimeout(() => { if (!destruida) vista.dispatch({ effects: destello.of(null) }); }, 1700);
         return true;
       },
       ajustar,
-      destruir() { if (obs) obs.disconnect(); vista.destroy(); },
+      destruir() {
+        destruida = true;
+        clearTimeout(relojDestello);
+        for (const [donde, tipo, f] of escuchas) donde.removeEventListener(tipo, f, true);
+        if (obs) obs.disconnect();
+        vista.destroy();
+      },
     };
   }
 

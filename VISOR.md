@@ -57,6 +57,14 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   `editorAnotar` (clase `TemasEditor` en TCEE.swift); lo de la Mesa (§6) no cambia. Al salir o recargar, antes de la pregunta de
   la Mesa, el Editor guarda lo pendiente (`Delegado.guardarEditorAntes`). Pruebas: 42 más (§8): T = 1715; sin PDFium, 1356
   [Probable: contado a mano].
+- **22/12/2026, la 0.56 instalada a las 20:06 (1715 de 1715)**. Al probarla, a las 20:18, el usuario vio en el Editor selecciones
+  que se hacían solas (vídeo de 74 s): la 0.56.1.
+- **0.56.1: arrastrar para seleccionar y notas de color** (22/12/2026; tampoco es del visor: APP.md §8, «Arrastrar para seleccionar
+  y notas de color»). En la página: los botones de *Notas de color* ya no seleccionan la nota (cursor al principio y la nota
+  iluminada 1,7 s) y el arrastre para seleccionar de CodeMirror se acaba con cualquier señal de botón suelto. Solo la página: la
+  envoltura, la Mesa y las pruebas del instalador no cambian (T = 1715) y no hace falta instalar. Preguntar al Mac por el botón
+  (una orden más del puente con `NSEvent.pressedMouseButtons`) se hizo y se quitó antes de trasladarla: el usuario lo dejó para si
+  vuelve a pasar (23:34).
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -4534,6 +4542,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 22/12/2026 | 0.56.1 | Arrastrar para seleccionar y notas de color en el Editor (§1; APP.md §8): en la página, `siguienteColor` sin seleccionar (`campoDestello`, `cm-destello`) y el arrastre de CodeMirror acabado con cualquier señal de botón suelto (`latexcm.js`, «arrastrar para seleccionar»). Solo la página: sin instalar, T = 1715 | Nube: sintaxis y nombres (`--modulos`), `ver_arrastre.js` y `ver_guardado.js` «Todo bien»; traslado ensayado dos veces |
+| 22/12/2026 | — | 0.56 instalada (20:06, 1715 de 1715); al probarla (20:18), selecciones que se hacían solas en el Editor: la 0.56.1 | Mac: `app/.instalacion.log`, `editor.log` y el vídeo del usuario |
 | 22/12/2026 | 0.56 | E1, el guardado del Editor (§1; APP.md §8, «Guardado»): `Visor/GuardarTemas.swift` y `TemasEditor` (TCEE.swift), con cuatro órdenes nuevas del puente y la espera al Editor antes de salir o recargar; en la página, `guardado.js`, `editor.js` y `latexcm.js` (`aplicarCambios`). Pruebas: `PruebasGuardar.swift` (42; T = 1715, sin PDFium 1356) | Nube: sintaxis y nombres (`--modulos`), instalador simulado, `ver_mesa.js` y `ver_guardado.js` «Todo bien», `prueba_guardado.js`: 10.000 historias, 0 con pérdidas; traslado ensayado dos veces |
 | 22/12/2026 | — | 0.55 instalada (18:21, 1673 de 1673) y probada por el usuario (18:23): «Todo funciona perfectamente». F5, hecha | Mac: `app/.instalacion.log`; el usuario |
 | 22/12/2026 | 0.55 | F5 (§1): solo el visor propio (fuera el de Apple de TCEE.swift, con PDFKit, y el lienzo de antes; el puente, todo a `MesaLectura`; sin PDFium, `sin-pdfium`), nada de prueba (las líneas `medida`, `memoria`, `memoria desglose`, `nitidez` y `pdfium`, el modo de medida, el menú Pruebas, la prueba fija, `VigiaVueltas`, `VigiaAtascos`, las rachas, `ImagenesVivas`, `--apartada`), R3 a 60 s, `moviendose` en vez de la racha, Ajustes › Mesa sin elegir nada; `PruebaFija.swift` y `MedidaApartada.swift`, vacíos; `memoriaMB` y `desglose()`, a `Pruebas/MemoriaPrueba.swift`. Pruebas: T = 1673 (sin PDFium, 1314) | Nube: sintaxis y nombres (`--modulos`), 0 y 0; instalador simulado, 11/11 (contra el de la 0.54, 5 fallan); `ver_mesa.js`, «Todo bien» (283); traslado ensayado dos veces |
