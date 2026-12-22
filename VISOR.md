@@ -68,6 +68,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     Comprobado con el PDFium de la nube [Seguro]: la página de prueba sin anotaciones es blanca en todos los puntos de las
     marcas. Sin prueba fija: no toca el dibujo de las páginas ni su memoria (la imagen se suelta al copiarla).
   - Con ella, la lista entera para la puerta 4 (§7b, «Puerta 4») y su prueba a mano (APP.md §21).
+  - Instalada el 22/12/2026 a las 13:52, a la primera: 1699 de 1699 (como se contó), el corpus 4822 de 4822, la selección 44
+    de 44 y copiar 27 de 27. Queda la prueba a mano de la puerta 4.
 - **0.52, deshacer y rehacer** (22/12/2026; F4; el usuario, a las 12:05, sobre la propuesta de seis puntos: «Genial.
   Impleméntalo»; §2; §7b, «Deshacer y rehacer (0.52)»):
   - Qué se deshace: cada cambio de una marca, uno a uno. Hacerla (resaltar, subrayar, tachar; un comentario o un mensaje
@@ -2610,7 +2612,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1699 desde la 0.53 [Probable: contado a mano]: 6 más en `PruebasMarcas.swift` sin PDFium (`probarRecorte`) y 1 con él
+- T = 1699 desde la 0.53 (contado a mano y confirmado al instalar): 6 más en `PruebasMarcas.swift` sin PDFium (`probarRecorte`) y 1 con él
   (el recorte sin marcas). Sin PDFium, T = 1341.
 - T = 1692 desde la 0.52 (contado a mano y confirmado al instalar): 4 más en `PruebasMarcas.swift` (`probarDeshacer`, sin
   PDFium). Sin PDFium, T = 1335. El historial de deshacer es de la página: lo prueba `ver_mesa.js` (18 más).
@@ -4323,6 +4325,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 22/12/2026 | — | 0.53 instalada (13:52, 1699 de 1699, a la primera); queda la prueba de la puerta 4 | Mac: `app/.instalacion.log` |
 | 22/12/2026 | 0.53 | Recortar con el visor propio, como el de Apple (§1): la herramienta (el recuadro, `VistaZonaRecorte`, y la cruz) y `mesaRecortar`; la imagen sin marcas a 3 px por punto, hasta 40 Mpx (`DocumentoPDFium.recorte` con `marcas` y `maximo`; `Recorte.swift`), en PNG y TIFF; lo recortado marcado y la tarjeta de la app por `ControlesMesa` mientras siga en el portapapeles; la línea del recorte en `mesa.log`; Ajustes › Mesa. La lista de la puerta 4 (§7b). Pruebas: `probarRecorte` (6) y el recorte sin marcas con PDFium (1; T = 1699), y 3 en `ver_mesa.js` | Nube: sintaxis y nombres (`--modulos`), instalador simulado 12/12, `ver_mesa.js` «Todo bien» (con Chromium), la página de prueba sin anotaciones con el PDFium de la nube |
 | 22/12/2026 | — | 0.52 instalada (12:49, 1692 de 1692) y probada («Todo funciona perfectamente»): deshacer y rehacer resaltados, uno del PDF de vuelta a como en el fichero y deshacer después de guardar | Mac: `app/.instalacion.log` y `mesa.log` |
 | 22/12/2026 | 0.52 | Deshacer y rehacer los cambios de las marcas (§1; §7b, «Deshacer y rehacer (0.52)»): el historial de cada pestaña en mesa.js (`apuntarPaso`, `foto`, `canon`, `ponerEstado`, `deshacer`, `destacarPaso`, `publicarHistorial`; `d.historial`, `d.fichero`, `d.apartados`), ⌘Z y ⇧⌘Z en `tecla`, `PantallaMesa.deshacer` y `rehacer`; también después de guardar; la marca del PDF que vuelve a como en el fichero, como allí (`mesaRestaurarMarca`, `MesaLectura.restaurarMarca`); lo deshecho, a la vista (`mesaDestacar`, `destacar`, `irHasta`, `destacada`); la nota que vuelve a su sitio (`sitioPedido`) y la del fichero borrada, de base, en `marcar`; Edición › Deshacer y Rehacer con el nombre del paso (`mesaHistorial`, `HistorialMesa`, `Delegado.deshacerMenu`, `rehacerMenu` y `validateMenuItem`). Pruebas: `probarDeshacer` (4; T = 1692) y 18 en `ver_mesa.js` | Nube: sintaxis y nombres (`--modulos`), instalador simulado 12/12, `ver_mesa.js` «Todo bien» (con Chromium) |

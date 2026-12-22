@@ -50,6 +50,20 @@
     // ---- Vista previa de fórmulas: la hace el Panel TCEE (main/FORMULAS.md). La de LaTeX Workshop se apaga porque
     //      no dibuja un aligned que contiene otros aligned y saldrían dos ventanitas.
     "latex-workshop.hover.preview.enabled": false,
+    // ---- LaTeX Workshop no lee los temas (22/12/2026). Su lector necesita más de 1,6 GB de memoria para un tema de más de
+    //      1 MB (medido con el 3.A.20: 1,2 MB) y lo releía entero cada vez que un agente cambiaba el fichero; cuando pasaba
+    //      del límite, se caía el «host de extensiones» de VS Code y con él Claude Code (las tandas) y Revisar (12:57, 13:00
+    //      y 13:37). Sin esto se pierde solo el autocompletado de \ref y \cite dentro del tema; compilar, el PDF y SyncTeX
+    //      siguen igual. La lista es la de fábrica más la última línea.
+    "latex-workshop.latex.watch.files.ignore": [
+      "**/*.aux", "**/*.bbx", "**/*.bbl", "**/*.cbx", "**/*.cfg", "**/*.clo", "**/*.cnf", "**/*.def", "**/*.dfu",
+      "**/*.enc", "**/*.fd", "**/*.fmt", "**/*.gls", "**/*.lbx", "**/*.map", "**/*.mkii", "**/*.out", "**/*.pfb",
+      "**/*.tfm", "**/*.vf", "**/*.code.tex", "**/*.sty", "**/texmf-{dist,var}/**", "**/Local/MiKTeX/**",
+      "**/Local/Programs/MiKTeX/**", "**/Roaming/MiKTeX/**", "**/Program*/MiKTeX*/**", "**/.miktex/texmfs/**",
+      "/var/cache/miktex-texmf/**", "/usr/local/share/miktex-texmf/**", "**/Library/Application Support/MiKTeX/texmfs/**",
+      "/dev/null",
+      "**/temario/**/*.tex"
+    ],
 
     // ---- Git / GitHub ----
     "git.autoRepositoryDetection": "subFolders",
@@ -58,6 +72,11 @@
     "git.confirmSync": false,
     "git.enableSmartCommit": true,
     "git.terminalAuthentication": true,
+    // Sin «quién cambió esta línea» de VS Code (22/12/2026): con la autoría automática, cada tema tiene miles de versiones y
+    // VS Code repasaba la historia entera del tema abierto tras cada cambio (de 9 a 13 s cada vez, unas 90 por hora con un
+    // agente trabajando). La autoría de cada cambio sigue en git y en el historial del panel y de la app.
+    "git.blame.statusBarItem.enabled": false,
+    "git.blame.editorDecoration.enabled": false,
 
     // ---- Ocultar archivos de compilación ----
     "files.exclude": {

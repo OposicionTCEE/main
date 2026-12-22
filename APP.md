@@ -1877,7 +1877,7 @@ después.
   «Copiado al portapapeles», con una miniatura, sin tapar la paleta; se va al copiar otra cosa o con su ×, y vuelve al
   volver al documento mientras la imagen siga en el portapapeles. Un clic sin arrastrar, con Recortar, elige la marca que
   haya debajo y no sigue los enlaces. Cómo probarla: instalar (sin prueba fija) y hacer la prueba de la puerta 4, aquí
-  debajo. Decir a Claude «hecho» y qué no sale como se esperaba.
+  debajo. Decir a Claude «hecho» y qué no sale como se esperaba. Instalada el 22/12 a las 13:52 (1699 de 1699).
 
   **Prueba de la puerta 4** (22/12/2026: con ella y el visto bueno del usuario, F4 se da por acabada; la lista de lo que
   hay, punto por punto, en `VISOR.md` §7b, «Puerta 4»). Con el visor propio, lo que nadie ha probado aún a mano:
