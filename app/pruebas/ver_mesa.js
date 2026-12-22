@@ -4,7 +4,9 @@
 // Recortar y Agente), comentarios y notas, mensajes a la bandeja de los agentes (y dárselos al agente de un tema), escribir en la
 // página, copiar con la cita, recortar, las anotaciones que ya tenía el PDF, el menú de las tres rayas, la lista de marcas y la
 // de mensajes y ⌘S (de prueba no guarda; con TCEE_PRUEBA_GUARDA, sí). Desde la 0.50, con el visor propio: el menú de una marca
-// encima del renglón pulsado y ⌘S, que guarda en una copia «(copia Mesa)», también con cambios mientras se guarda.
+// encima del renglón pulsado y ⌘S, que guarda en una copia «(copia Mesa)», también con cambios mientras se guarda. Desde la 0.54,
+// sin la pestaña Mensajes del panel lateral (la bandeja, en el panel del Agente del editor) y, con el visor propio, el PDF
+// recargado porque otro programa lo cambió: las marcas de ahora, sin perder las que siguen sin guardar, y el aviso.
 // Uso: node main/app/pruebas/ver_mesa.js <carpeta TCEE> <carpeta de salida> [tema con PDF compilado]
 'use strict';
 const path = require('path');
@@ -87,8 +89,8 @@ const errores = [], fallos = [];
   const ops = (p, op) => p.evaluate((o) => window.__mesa.filter((m) => !o || m.op === o), op);
   const ultimo = async (p, op) => { const xs = await ops(p, op); return xs[xs.length - 1] || null; };
   const espera = (p, ms = 120) => p.waitForTimeout(ms);
-  /** El panel lateral (0.11): lo abre con las tres rayas si estaba cerrado y elige la vista que se pida (índice, miniaturas, marcas o
-   *  mensajes) en sus pestañas */
+  /** El panel lateral (0.11): lo abre con las tres rayas si estaba cerrado y elige la vista que se pida (índice, miniaturas o
+   *  marcas; la de mensajes, hasta la 0.53) en sus pestañas */
   const panel = async (p, cual) => {
     if (!(await p.evaluate(() => !!document.querySelector('.mesa.con-lado')))) {
       await p.click('.mesa-tres');
@@ -138,9 +140,9 @@ const errores = [], fallos = [];
     await p.click('.mesa-tres');
     await p.waitForSelector('.mesa.con-lado');
     await espera(p, 260);
-    comprobar((await p.$$eval('.mesa-lado-pestana', (xs) => xs.map((x) => x.dataset.vista).join(','))) === 'indice,miniaturas,marcas,mensajes'
+    comprobar((await p.$$eval('.mesa-lado-pestana', (xs) => xs.map((x) => x.dataset.vista).join(','))) === 'indice,miniaturas,marcas'
       && (await p.getAttribute('.mesa-lado-pestana[data-vista="indice"]', 'aria-selected')) === 'true' && (await p.getAttribute('.mesa-tres', 'aria-pressed')) === 'true',
-      'las tres rayas abren el panel lateral, con sus vistas fijas arriba: Índice, Miniaturas, Marcas y Mensajes');
+      'las tres rayas abren el panel lateral, con sus vistas fijas arriba: Índice, Miniaturas y Marcas (0.54: sin Mensajes)');
     comprobar((await p.$$('.mesa-ind')).length === 5, 'el índice del PDF, en el panel');
     await espera(p);
     m = await ultimo(p, 'mesaMarco');
@@ -311,11 +313,11 @@ const errores = [], fallos = [];
       && bandeja[0].cita.referencia === '(MISHKIN, 1996, p. 3)' && bandeja[0].vinculos.some((v) => v.tipo === 'tema' && v.codigo === '3.B.15'),
       `queda en la bandeja, pendiente, con su cita y su tema: ${JSON.stringify(bandeja)}`);
     comprobar(/en la bandeja/.test(await p.textContent('.mesa-estado')), 'lo dice en la línea de estado');
-    await panel(p, 'mensajes');
-    comprobar(/Comprobar el dato/.test(await p.textContent('.mesa-lado')) && /1\s*mensaje en la bandeja/.test(await p.textContent('.mesa-marcas-cab')),
-      'las tres rayas › Mensajes: la bandeja, a la izquierda');
-    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `bandeja-${esquema}.png`) });
     await panel(p, 'marcas');
+    comprobar(/Comprobar el dato/.test(await p.textContent('.mesa-lado')) && !(await p.$('.mesa-lado-pestana[data-vista="mensajes"]'))
+      && /panel del Agente del editor/.test(await p.textContent('.mesa-estado')),
+      '0.54: el mensaje sale en las marcas del documento; sin pestaña Mensajes (la bandeja, en el panel del Agente del editor)');
+    if (esquema === 'light') await p.screenshot({ path: path.join(salida, `mensaje-en-marcas-${esquema}.png`) });
 
     await pulsar('acrobat-1');
     await espera(p);
@@ -575,7 +577,7 @@ const errores = [], fallos = [];
     await p.waitForFunction(() => document.querySelectorAll('.mesa-pestana').length === 2);
     comprobar(/Informe BCE/.test(await p.textContent('.mesa-pestana.activa')), 'un PDF soltado con otro abierto se abre en otra pestaña (lo que no es PDF, no)');
     await espera(p);
-    comprobar((await p.$$eval('.mesa-lado-pestana', (xs) => xs.map((x) => x.dataset.vista).join(','))) === 'miniaturas,marcas,mensajes',
+    comprobar((await p.$$eval('.mesa-lado-pestana', (xs) => xs.map((x) => x.dataset.vista).join(','))) === 'miniaturas,marcas',
       'un PDF sin índice: su panel no ofrece Índice');
     // cada documento, su panel: en el nuevo se cierra; al volver al de antes, sigue abierto en su vista
     const antes = await p.evaluate(() => ({ abierto: !!document.querySelector('.mesa.con-lado') }));
@@ -1134,6 +1136,100 @@ const errores = [], fallos = [];
       await p.evaluate(() => window.Ajustes.cerrar());
       comprobar(/Desde la 0\.53, también recorta/.test(ajustes) && !/Para recortar, de momento, el de Apple/.test(ajustes),
         '0.53: Ajustes › Mesa dice que el visor propio también recorta');
+      comprobar(/Desde la 0\.54, si otro programa .* cambia el PDF abierto, se recarga solo/.test(ajustes),
+        '0.54: Ajustes › Mesa dice que el PDF cambiado por otro programa se recarga solo');
+
+      // 0.54: otro programa cambia el PDF abierto y el visor propio lo recarga: le manda las marcas del fichero de ahora
+      // («marcas» con «recarga») y el aviso «recargado». Sin cambios en la Mesa, la página se queda con las de ahora (la
+      // cambiada fuera, como está ahora; la borrada fuera, fuera; la nueva de fuera, dentro) y lo dice, sin botones
+      await ev({ tipo: 'soltar', rutas: ['/Users/prueba/Bibliografía/Recargar -- MISHKIN (1996).pdf'] });
+      await p.waitForFunction(() => /Recargar/.test(document.querySelector('.mesa-pestana.activa .mesa-p-titulo').textContent));
+      await espera(p);
+      const idR = Number(await p.getAttribute('.mesa-pestana.activa', 'data-doc'));
+      const MISHKIN = [
+        { id: 'acrobat-1', tipo: 'resaltado', clase: 'Highlight', color: '#F5CC4A', lineas: [{ pagina: 2, x: 72, y: 500, ancho: 240, alto: 13 }], texto: 'La política monetaria actúa con retardos', comentario: 'Muy importante', autor: 'Marcelo' },
+        { id: 'acrobat-2', tipo: 'resaltado', clase: 'Highlight', color: '#D6336C', lineas: [{ pagina: 6, x: 72, y: 400, ancho: 180, alto: 13 }], texto: 'tipos reales', comentario: 'Encargo para el 3.B.15: añadir este canal', autor: '' },
+        { id: 'acrobat-3', tipo: 'subrayado', clase: 'Underline', color: '#2B8A3E', lineas: [{ pagina: 6, x: 72, y: 380, ancho: 120, alto: 13 }], texto: 'el canal del crédito', comentario: '', autor: '' },
+        { id: 'p7-Text-500.0,700.0,520.0,720.0', tipo: 'nota', clase: 'Text', color: '#FFFF00', lineas: [{ pagina: 7, x: 500, y: 700, ancho: 20, alto: 20 }], texto: '', comentario: 'nota de Vista Previa', autor: '' },
+        { id: 'tinta-1', tipo: 'otra', clase: 'Ink', color: '#E03131', lineas: [{ pagina: 8, x: 100, y: 100, ancho: 50, alto: 50 }], texto: '', comentario: '', autor: '' },
+      ];
+      const conCambio = (id, cambio) => MISHKIN.map((x) => (x.id === id ? Object.assign(JSON.parse(JSON.stringify(x)), cambio) : x));
+      const lado = async () => { await panel(p, 'marcas'); return p.textContent('.mesa-lado'); };
+      let fuera1 = conCambio('acrobat-1', { color: '#6FCF97', comentario: 'Cambiado fuera' }).filter((x) => x.id !== 'acrobat-3');
+      fuera1 = fuera1.concat([{ id: 'fuera-1', tipo: 'resaltado', clase: 'Highlight', color: '#56CCF2', lineas: [{ pagina: 9, x: 72, y: 300, ancho: 100, alto: 13 }], texto: 'nuevo de fuera', comentario: 'Hecho en Acrobat', autor: '' }]);
+      await ev({ tipo: 'marcas', doc: idR, marcas: fuera1, recarga: true, soloComentario: [] });
+      await ev({ tipo: 'recargado', doc: idR, paginas: 12, antes: 12, sinGuardar: 0, choques: 0, perdidas: 0 });
+      await espera(p);
+      const l1 = await lado();
+      comprobar((await estado()) === 'El PDF ha cambiado fuera de la Mesa: recargado.' && /Cambiado fuera/.test(l1) && !/Muy importante/.test(l1)
+        && /Hecho en Acrobat/.test(l1) && !(await p.$('.mesa-marca[data-marca="acrobat-3"]')) && !(await sucia()),
+        `0.54: recargado sin cambios en la Mesa: las marcas de ahora (cambiada, borrada y nueva fuera) y el aviso, sin botones: ${await estado()}`);
+      // deshacer tras recargar parte del fichero de ahora: cambiar el color de la cambiada fuera y deshacerlo la deja como en él
+      await ev({ tipo: 'marcaPulsada', doc: idR, marca: 'acrobat-1', escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 }, punto: { pagina: 2, x: 150, y: 506 } });
+      await ev({ tipo: 'menu', accion: 'resaltador', color: 'azul' });
+      await espera(p);
+      const nR = (await ops(p, 'mesaRestaurarMarca')).length;
+      await zeta();
+      comprobar((await ops(p, 'mesaRestaurarMarca')).length === nR + 1 && (await ultimo(p, 'mesaRestaurarMarca')).marca === 'acrobat-1' && !(await sucia()),
+        '0.54: tras recargar, la foto «como en el fichero» es la del fichero de ahora (deshacer la devuelve a él, sin dibujarla)');
+
+      // con cambios sin guardar: una nueva, una del PDF con otro color, otra borrada y la nota con otro comentario; fuera
+      // cambian las tres del PDF, mueven la nota y borran el trazo. Gana la Mesa, marca a marca; la nota, en su sitio de
+      // ahora con el comentario de la Mesa (soloComentario); el trazo, sin cambios en la Mesa, fuera
+      const nuevaR = await (async () => {
+        await ev({ tipo: 'seleccion', doc: idR, texto: 'Una frase nueva', zona: false, lineas: [{ pagina: 4, x: 72, y: 300, ancho: 220, alto: 14 }],
+          ancla: { pagina: 4, x: 72, y: 300, ancho: 220, alto: 14 }, pantalla: { x: 300, y: 160, ancho: 220, alto: 16 } });
+        await espera(p);
+        await ev({ tipo: 'menu', accion: 'resaltador' });
+        await espera(p);
+        return (await ultimo(p, 'mesaMarcar')).marca;
+      })();
+      await ev({ tipo: 'marcaPulsada', doc: idR, marca: 'acrobat-1', escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 }, punto: { pagina: 2, x: 150, y: 506 } });
+      await ev({ tipo: 'menu', accion: 'resaltador', color: 'azul' });
+      await espera(p);
+      await ev({ tipo: 'marcaPulsada', doc: idR, marca: 'acrobat-2', escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 }, punto: { pagina: 6, x: 100, y: 405 } });
+      await ev({ tipo: 'menu', accion: 'borrar' });
+      await espera(p);
+      const notaId = 'p7-Text-500.0,700.0,520.0,720.0';
+      await ev({ tipo: 'marcaPulsada', doc: idR, marca: notaId, escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 }, punto: { pagina: 7, x: 505, y: 705 }, doble: true });
+      await p.waitForSelector('.mesa-dlg textarea');
+      await p.fill('.mesa-dlg textarea', 'nota de la Mesa');
+      await p.click('[data-dlg="guardar"]');
+      await p.waitForSelector('.mesa-dlg', { state: 'detached' });
+      await espera(p);
+      const antesFuera = await sucia();
+      let fuera2 = conCambio('acrobat-1', { color: '#E03131', comentario: 'Otra vez fuera' });
+      fuera2 = fuera2.map((x) => (x.id === 'acrobat-2' ? Object.assign({}, x, { comentario: 'Cambiado fuera' }) : x));
+      fuera2 = fuera2.map((x) => (x.id === notaId ? Object.assign({}, x, { lineas: [{ pagina: 7, x: 400, y: 650, ancho: 20, alto: 20 }] }) : x));
+      fuera2 = fuera2.filter((x) => x.id !== 'tinta-1');
+      await ev({ tipo: 'marcas', doc: idR, marcas: fuera2, recarga: true, soloComentario: [notaId] });
+      await ev({ tipo: 'recargado', doc: idR, paginas: 12, antes: 12, sinGuardar: 4, choques: 2, perdidas: 0 });
+      await espera(p);
+      const l2 = await lado();
+      comprobar(antesFuera && await sucia() && (await estado()) === 'El PDF ha cambiado fuera de la Mesa: recargado. Tus marcas sin guardar siguen. 2 marcas cambiadas también fuera se quedan como en la Mesa.'
+        && !!(await p.$(`.mesa-marca[data-marca="${nuevaR.id}"]`)) && !/Otra vez fuera/.test(l2) && !(await p.$('.mesa-marca[data-marca="acrobat-2"]'))
+        && /nota de la Mesa/.test(l2) && !(await p.$('.mesa-marca[data-marca="tinta-1"]')),
+        `0.54: recargado con marcas sin guardar: siguen (gana la Mesa) y lo dice: ${await estado()}`);
+      await p.evaluate(() => { window.__guardarComo = { copia: false, ruta: 'x', titulo: 'x' }; window.__esperaGuardar = 0; if (document.activeElement) document.activeElement.blur(); });
+      await p.keyboard.press('Meta+s');
+      await espera(p, 200);
+      const gR = await ultimo(p, 'mesaGuardar');
+      const nota2 = gR && gR.poner.find((x) => x.id === notaId);
+      const a1 = gR && gR.poner.find((x) => x.id === 'acrobat-1');
+      comprobar(gR && gR.doc === idR && gR.poner.some((x) => x.id === nuevaR.id) && a1 && a1.color === '#56CCF2'
+        && nota2 && nota2.comentario === 'nota de la Mesa' && nota2.lineas[0].x === 400 && nota2.lineas[0].y === 650
+        && gR.quitar.join(',') === 'acrobat-2' && !gR.poner.some((x) => x.id === 'tinta-1'),
+        `0.54: el ⌘S de después guarda lo de la Mesa sobre el fichero de ahora (la nota, en su sitio nuevo con su comentario): ${JSON.stringify(gR && { poner: gR.poner.map((x) => x.id), quitar: gR.quitar })}`);
+
+      // el aviso con las páginas cambiadas y un comentario perdido; y el de otra pestaña no se dice en esta
+      await ev({ tipo: 'recargado', doc: idR, paginas: 14, antes: 12, sinGuardar: 1, choques: 0, perdidas: 1 });
+      await espera(p);
+      comprobar((await estado()) === 'El PDF ha cambiado fuera de la Mesa: recargado. Tus marcas sin guardar siguen. El comentario de 1 marca de otro programa, borrada fuera, se ha perdido. Ahora tiene 14 páginas (antes 12): revisa tus marcas sin guardar.'
+        && /14/.test(await p.textContent('.mesa-pagina')),
+        `0.54: el aviso, con las páginas de ahora y el comentario perdido: ${await estado()}`);
+      await ev({ tipo: 'recargado', doc: idD, paginas: 12, antes: 12, sinGuardar: 0, choques: 0, perdidas: 0 });
+      await espera(p);
+      comprobar(/Ahora tiene 14 páginas/.test(await estado()), '0.54: el aviso de otra pestaña no se dice en la que se ve');
     }
     await p.evaluate(() => { window.__guardarComo = null; });
     await ctx.close();

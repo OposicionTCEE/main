@@ -209,6 +209,7 @@ final class MesaLectura: NSObject {
         // llegaron del disco y la preparación en los ratos libres
         var libro: LibroEnDisco?
         var calculandoHuella = false
+        var vezLibro = 0                    // 0.54: sube al recargar: la huella que se calculaba del fichero de antes no vale
         var textoDelDisco = 0
         var preparacion: Preparacion?
         // 0.47: los saltos de sus enlaces, para volver y adelante
@@ -231,6 +232,13 @@ final class MesaLectura: NSObject {
         var paginasConCambios = Set<Int>()
         var anticuadas = Set<ClaveImagen>()
         var guardando = false               // 0.50: mientras mesa_guardar.py escribe sus marcas
+        // 0.54 (Recarga.swift): el vigía de su fichero (cuándo recargarlo si lo cambia otro programa), si se está mirando su
+        // firma o recargando, y la recarga en curso hasta leer las marcas del fichero de ahora (marcasLeidas): las del de
+        // antes y cuántas páginas tenía
+        var vigia = VigiaFichero(conocida: nil)
+        var mirandoFichero = false
+        var recargando = false
+        var recarga: (antes: [MarcaPDF], paginas: Int)?
 
         init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
             self.n = n
@@ -271,6 +279,8 @@ final class MesaLectura: NSObject {
     private let vaciado = VaciadoPestanas(espera: MesaLectura.esperaVaciar)
     private var pedidoVaciar: DispatchWorkItem?
     private var horaVaciar: TimeInterval?           // para cuándo está programado pedidoVaciar (segundos del reloj de R3)
+    /// 0.54 (Recarga.swift): el reloj que mira cada segundo el fichero de la pestaña a la vista (solo mientras hay una)
+    private var relojFichero: Timer?
     // 0.22.2: el lienzo se cambió por uno nuevo al vaciar la pestaña actual sin estar a la vista; al volver a ella, hay que
     // ponerle su disposición, el zoom y la posición (`mostrar` y `reiniciar` ponen la suya)
     private var lienzoRenovado = false
@@ -369,9 +379,9 @@ final class MesaLectura: NSObject {
     /// 0.52: la marca deshecha o rehecha, con su contorno un momento (mesaDestacar), y cuántas van (la de antes ya no se quita)
     private var destacada: (doc: Int, id: String)?
     private var destacadaVez = 0
-    /// 0.53 (Recorte.swift): el recuadro que se arrastra con la herramienta Recortar (en puntos del lienzo); lo último recortado
-    /// mientras la imagen siga en el portapapeles (de qué pestaña, su página y su zona en el espacio del PDF; nil al cerrar su
-    /// pestaña: la tarjeta sigue), si hay recorte (la tarjeta), el changeCount del portapapeles al copiarlo y su vigilancia
+    /// 0.53 (Recorte.swift): el recuadro que se arrastra con la herramienta Recortar (en puntos del lienzo) y si está la
+    /// tarjeta. Desde la 0.54, como ⇧⌘4: al soltar, el recuadro se va (lo recortado ya no queda marcado) y la tarjeta se queda
+    /// 5 s, más mientras tenga el puntero encima (PlazoTarjeta, con su reloj); ya no se mira el portapapeles
     fileprivate struct ArrastreRecorte {
         let doc: Int
         let generacion: Int
@@ -379,12 +389,10 @@ final class MesaLectura: NSObject {
         var actual: CGPoint
     }
     private var arrastreRecorte: ArrastreRecorte?
-    private var recorte: (doc: Int, pagina: Int, zona: CGRect)?
     private var conRecorte = false
-    private var cambioRecorte = -1
-    private var relojRecorte: Timer?
+    private var plazoTarjeta: PlazoTarjeta?
+    private var relojTarjeta: Timer?
     private let vistaArrastreRecorte = VistaZonaRecorte(frame: .zero)
-    private let vistaRecortado = VistaZonaRecorte(frame: .zero)
 
     /// 0.36 (de prueba): lo de cada racha al cerrarse y el fin de la preparación de una pestaña, para la prueba fija
     var alCerrarRacha: ((ResumenRacha) -> Void)?
@@ -711,6 +719,8 @@ final class MesaLectura: NSObject {
         pedidoVaciar?.cancel()
         pedidoVaciar = nil
         horaVaciar = nil
+        relojFichero?.invalidate()      // 0.54
+        relojFichero = nil
         for t in todas {
             cupo.soltar(doc: t.n)
             t.fotos = [:]
@@ -833,6 +843,7 @@ final class MesaLectura: NSObject {
                 if case .success(let t) = d.tieneTexto() { conTexto = t }
             }
             let huella = HuellaFichero.de(fichero)      // R3: para saber, al reabrirlo, si el fichero cambió
+            let firma = FirmaFichero.de(fichero)        // 0.54: y si lo cambia otro programa mientras está abierto
             let t1 = Medidas.ahora()
             DispatchQueue.main.async {
                 guard let d = abierto, error.isEmpty else {
@@ -845,6 +856,7 @@ final class MesaLectura: NSObject {
                 let t = Pestana(n: n, url: fichero, documento: d, paginas: d.paginas,
                                 disposicion: DisposicionPaginas(tamanos: tamanos))
                 t.huella = huella
+                t.vigia = VigiaFichero(conocida: firma)
                 self.pestanas[n] = t
                 var linea = "lectura abrir doc=\(n) páginas=\(t.paginas) texto=\(conTexto ? "sí" : "no")"
                 linea += " índice=\(indice.count) en \(Medidas.ms(t1 - t0)) «\(fichero.lastPathComponent)»"
@@ -882,6 +894,7 @@ final class MesaLectura: NSObject {
         abiertasPedidas = nil
         if anclaMenu != nil && anclaMenu?.doc != n { ocultarMenu() }       // 0.48
         if elegida != nil && elegida?.doc != n { elegida = nil }
+        if actual != n { olvidarRecorte() }     // 0.54: la tarjeta del recorte es de la pestaña que se deja (como ⇧⌘4)
         if n == 0 {
             actual = nil
             cupo.proteger([])
@@ -952,7 +965,6 @@ final class MesaLectura: NSObject {
         if elegida?.doc == n { elegida = nil }
         if anclaMenu?.doc == n { ocultarMenu() }
         if arrastreRecorte?.doc == n { arrastreRecorte = nil; quitarArrastreRecorte() }        // 0.53
-        if recorte?.doc == n { recorte = nil; colocarZonaRecortada() }    // la tarjeta sigue (MesaMac.cerrar)
         t.plegados = [:]
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
@@ -2388,7 +2400,6 @@ final class MesaLectura: NSObject {
         if previaDe != nil { quitarPrevia() }           // 0.47: lo que se ve se ha movido bajo el ratón
         if enlaceEncima != nil { ponerEnlaceEncima(nil) }
         if anclaMenu != nil { colocarMenu() }           // 0.48: el menú sigue a lo suyo al desplazar y al hacer zoom
-        if recorte != nil { colocarZonaRecortada() }    // 0.53: y lo recortado
         // 0.27: hacia dónde se va, para pedir las pequeñas por delante
         let arriba = vista.zonaVisible.minY
         if let antes = ultimaArriba, abs(arriba - antes) > 0.5 { direccion = arriba > antes ? 1 : -1 }
@@ -2991,6 +3002,7 @@ final class MesaLectura: NSObject {
                 switch r {
                 case .failure(let f):
                     self.anotar("lectura marcas doc=\(n): no se han podido leer (\(f)); \(Medidas.ms(Medidas.ahora() - t0))")
+                    self.acabarRecargaSinMarcas(t)      // 0.54
                 case .success(let tanda):
                     let todas = sueltas + tanda.marcas
                     let gs = geometrias.merging(tanda.geometrias) { viejo, _ in viejo }
@@ -3010,6 +3022,7 @@ final class MesaLectura: NSObject {
     /// solo cuántas de cada tipo (nunca su texto)
     private func marcasLeidas(_ t: Pestana, _ lista: [MarcaPDF], _ geometrias: [Int: GeometriaPagina], paginas: Int, ms: Double,
                               msMotor: Double) {
+        let recarga = fusionarRecarga(t, lista)         // 0.54: tras recargar, antes de poner el diario encima
         t.marcasDelFichero = lista
         t.deFichero = Set(lista.map { $0.id })
         t.marcas = Marcas.aplicar(t.diario, a: lista)       // 0.49: con lo que ya se haya cambiado
@@ -3022,8 +3035,21 @@ final class MesaLectura: NSObject {
         var linea = "lectura marcas doc=\(t.n): \(lista.count)" + (tipos.isEmpty ? "" : " (\(tipos))")
         linea += " en \(t.marcasPorPagina.count) de \(paginas) páginas; \(Medidas.ms(ms)) (motor \(Medidas.ms(msMotor)))"
         anotar(linea)
-        avisar(["tipo": "marcas", "doc": t.n, "marcas": lista.map { Marcas.diccionario($0) }])
-        if actual == t.n { vista.lienzo.adornosCambiados(nil) }
+        guard let r = recarga else {
+            avisar(["tipo": "marcas", "doc": t.n, "marcas": lista.map { Marcas.diccionario($0) }])
+            if actual == t.n { vista.lienzo.adornosCambiados(nil) }
+            return
+        }
+        // 0.54: recargada: la página cambia sus marcas por las de ahora, salvo las que siguen sin guardar (recarga), y lo dice
+        anotar("lectura recargada doc=\(t.n): marcas del fichero \(r.antes.marcas) → \(lista.count); sin guardar "
+               + "\(t.diario.cambios.count) (choques \(r.fusion.choques), perdidas \(r.fusion.perdidas))")
+        avisar(["tipo": "marcas", "doc": t.n, "marcas": lista.map { Marcas.diccionario($0) }, "recarga": true,
+                "soloComentario": r.fusion.soloComentario])
+        avisarRecargado(t, paginasAntes: r.antes.paginas, choques: r.fusion.choques, perdidas: r.fusion.perdidas)
+        if actual == t.n {
+            vista.lienzo.adornosCambiados(nil)
+            colocarMenu()
+        }
     }
 
     /// La geometría de una página, si se sabe sin preguntar al motor: la de sus marcas, sus letras o sus enlaces
@@ -3729,6 +3755,9 @@ final class MesaLectura: NSObject {
         }
         let fm = FileManager.default
         let (destino, copiar) = MesaLectura.destinoGuardado(t.url) { fm.fileExists(atPath: $0.path) }
+        // 0.54: si otro programa ya lo había cambiado y aún no se ha recargado, lo guardado lleva también su cambio (la copia
+        // y mesa_guardar.py parten del fichero de ahora): lo que se lea después es una recarga
+        let fuera = t.vigia.conocida != nil && FirmaFichero.de(t.url) != t.vigia.conocida
         if copiar {
             do {
                 try fm.copyItem(at: t.url, to: destino)
@@ -3762,7 +3791,7 @@ final class MesaLectura: NSObject {
             self.anotar("lectura guardar doc=\(n): \(copiar ? "en una copia nueva" : "en la misma copia"); puestas \(puestas), "
                         + "quitadas \(quitadas); \(entero ? "entero (estaba dañado)" : "al final del fichero") en "
                         + Medidas.ms(Medidas.ahora() - t0))
-            if let t = t { self.pasarA(t, destino, antes: antes) }
+            if let t = t { self.pasarA(t, destino, antes: antes, cambiadoFuera: fuera) }
             listo(respuesta)
         }
     }
@@ -3770,10 +3799,12 @@ final class MesaLectura: NSObject {
     /// 0.50: tras guardar en `destino` (la copia nueva o la misma), la pestaña es ese fichero: lo guardado ya está en él (el
     /// diario se queda con lo cambiado mientras se guardaba), su documento se abre otra vez de él sin que cambie lo que se
     /// ve (las imágenes de antes son iguales y se quedan) y sus marcas se vuelven a leer de él (el aviso «marcas»). Vaciada
-    /// (R3), se abrirá el fichero guardado al volver a verla
-    private func pasarA(_ t: Pestana, _ destino: URL, antes: DiarioMarcas) {
+    /// (R3), se abrirá el fichero guardado al volver a verla. Desde la 0.54, su firma es la conocida (no se recarga por lo que
+    /// escribe la Mesa) y, con `cambiadoFuera` (otro programa lo cambió antes de guardar), lo leído es una recarga
+    private func pasarA(_ t: Pestana, _ destino: URL, antes: DiarioMarcas, cambiadoFuera: Bool = false) {
         t.url = destino
         t.huella = HuellaFichero.de(destino)
+        t.vigia.conocer(FirmaFichero.de(destino))
         t.libro = nil           // otro fichero, otro libro en disco (0.32)
         t.preparacion = nil
         var ids = t.deFichero
@@ -3795,6 +3826,7 @@ final class MesaLectura: NSObject {
             if case .dibujo(let m)? = t.diario[id] { cambiadas.formUnion(m.paginas) }
         }
         t.paginasConCambios = cambiadas
+        if cambiadoFuera && t.recarga == nil { t.recarga = (antes: t.marcasDelFichero, paginas: t.paginas) }     // 0.54
         if let viejo = t.documento {
             t.documento = nil
             t.generacion += 1       // lo que llegue del documento de antes no vale (reabierto la sube otra vez)
@@ -3802,11 +3834,251 @@ final class MesaLectura: NSObject {
             MotorPDFium.compartido.en { viejo.cerrar() }
             reabrir(t)
         }
-        if leerMarcasAlAbrir { empezarMarcas(t) }
+        if leerMarcasAlAbrir { empezarMarcas(t) } else if t.recarga != nil { acabarRecargaSinMarcas(t) }
         if actual == t.n {
             vista.lienzo.adornosCambiados(nil)
             colocarMenu()
         }
+    }
+
+    // MARK: - Recargar (0.54; Recarga.swift; VISOR.md §7b, «Recargar (0.54)»)
+
+    /// Cada segundo, con una pestaña a la vista, se mira su fichero (`mirarFichero`); sin ninguna, el reloj para
+    private func vigilarFicheros() {
+        if aLaVista != nil {
+            guard relojFichero == nil else { return }
+            let reloj = Timer(timeInterval: Recarga.cadaCuanto, repeats: true) { [weak self] _ in self?.mirarFichero() }
+            reloj.tolerance = 0.25
+            RunLoop.main.add(reloj, forMode: .common)
+            relojFichero = reloj
+        } else if let reloj = relojFichero {
+            reloj.invalidate()
+            relojFichero = nil
+        }
+    }
+
+    /// La firma del fichero de la pestaña a la vista, fuera del hilo principal (un disco lento no lo para), y lo que diga su
+    /// vigía: si toca, recargarla. No mientras se abre, se guarda o se recarga, ni a medio gesto (seleccionar, arrastrar una
+    /// marca, recortar): se mira en el siguiente segundo
+    private func mirarFichero() {
+        guard let n = aLaVista, let t = pestanas[n], t.documento != nil, !t.reabriendo, !t.guardando, !t.recargando,
+              !t.mirandoFichero else { return }
+        t.mirandoFichero = true
+        let url = t.url
+        let generacion = t.generacion
+        DispatchQueue.global(qos: .utility).async {
+            let firma = FirmaFichero.de(url)
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let t = self.pestanas[n] else { return }
+                t.mirandoFichero = false
+                guard t.generacion == generacion, t.url == url, t.documento != nil, !t.reabriendo, !t.guardando, !t.recargando,
+                      self.aLaVista == n else { return }
+                guard case .recargar(let f) = t.vigia.mirar(firma, ahora: self.segundos(), pared: Date()) else { return }
+                if self.arrastre != nil || self.arrastreMarca != nil || self.arrastreRecorte != nil { return }
+                self.recargar(t, firma: f)
+            }
+        }
+    }
+
+    /// Recarga una pestaña cuyo fichero ha cambiado fuera: si parece completo (`%%EOF` al final), lo abre en la cola del motor
+    /// sin cerrar el de antes, que se sigue viendo, y sigue en `recargado`. Si mientras se abría cambió otra vez, ese no vale:
+    /// el vigía verá la firma nueva
+    private func recargar(_ t: Pestana, firma: FirmaFichero) {
+        t.recargando = true
+        let n = t.n
+        let url = t.url
+        let generacion = t.generacion
+        let t0 = Medidas.ahora()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let completo = Recarga.ultimos(url, bytes: firma.bytes).map { Recarga.pareceCompleto($0) } ?? false
+            guard completo else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.recargaFallida(n, generacion, "aún no parece completo: sin «%%EOF» al final", contar: true)
+                }
+                return
+            }
+            MotorPDFium.compartido.abrir(url) { resultado in
+                // en la cola del motor
+                var nuevo: DocumentoPDFium? = nil
+                var tamanos: [CGSize] = []
+                var error = ""
+                switch resultado {
+                case .failure(let fallo):
+                    error = "PDFium no lo abre (\(fallo))"
+                case .success(let d):
+                    switch d.tamanos() {
+                    case .success(let ts):
+                        nuevo = d
+                        tamanos = ts
+                    case .failure(let fallo):
+                        error = "PDFium no lee sus páginas (\(fallo))"
+                        d.cerrar()
+                    }
+                }
+                let despues = FirmaFichero.de(url)
+                var otraVez = false
+                if nuevo != nil && despues != firma {
+                    nuevo?.cerrar()
+                    nuevo = nil
+                    otraVez = true
+                }
+                let huella = HuellaFichero.de(url)
+                let ms = Medidas.ahora() - t0
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self else {
+                        if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
+                        return
+                    }
+                    if otraVez {
+                        self.recargaFallida(n, generacion, "ha vuelto a cambiar mientras se abría", contar: false)
+                    } else if let d = nuevo {
+                        self.recargado(n, generacion, url, firma, d, tamanos, huella, ms)
+                    } else {
+                        self.recargaFallida(n, generacion, error, contar: true)
+                    }
+                }
+            }
+        }
+    }
+
+    /// No se ha podido recargar: el vigía lo vuelve a probar (si `contar`, es un intento fallido: tras VigiaFichero.intentos, se
+    /// deja hasta que cambie otra vez). Al registro, el primero y el último, solo el motivo (nunca el nombre ni el texto)
+    private func recargaFallida(_ n: Int, _ generacion: Int, _ motivo: String, contar: Bool) {
+        guard let t = pestanas[n] else { return }
+        t.recargando = false
+        guard t.generacion == generacion, contar else { return }
+        if t.vigia.fallo(ahora: segundos()) {
+            anotar("lectura recarga doc=\(n): el fichero ha cambiado fuera de la Mesa, pero tras \(VigiaFichero.intentos) intentos "
+                   + "no se puede abrir (\(motivo)); se queda como estaba hasta que vuelva a cambiar")
+        } else if t.vigia.fallos == 1 {
+            anotar("lectura recarga doc=\(n): el fichero ha cambiado fuera de la Mesa, pero aún no se puede abrir (\(motivo)); "
+                   + "se vuelve a probar")
+        }
+    }
+
+    /// Ya abierto el fichero de ahora: pasa a ser el documento de la pestaña, en el mismo sitio. Lo de antes ya no vale (lo
+    /// que llegue del documento viejo, sus letras, bordes, enlaces, texto guardado, libro en disco, lo seleccionado y lo
+    /// hallado); sus imágenes se siguen viendo hasta que llegan las de ahora (como al cambiar una marca, 0.49), salvo si
+    /// cambiaron las páginas, que no caben; el diario (I14) va al documento nuevo antes de que dibuje nada y sus marcas se leen
+    /// otra vez (marcasLeidas acaba la recarga). Si entretanto se cerró, se vació, se guardó o cambió de fichero, este sobra
+    private func recargado(_ n: Int, _ generacion: Int, _ url: URL, _ firma: FirmaFichero, _ d: DocumentoPDFium,
+                           _ tamanos: [CGSize], _ huella: HuellaFichero?, _ ms: Double) {
+        guard let t = pestanas[n], t.generacion == generacion, t.url == url, !t.guardando, let viejo = t.documento else {
+            pestanas[n]?.recargando = false
+            MotorPDFium.compartido.en { d.cerrar() }
+            return
+        }
+        t.recargando = false
+        let paginasAntes = t.paginas
+        let nueva = DisposicionPaginas(tamanos: tamanos)
+        let otraDisposicion = nueva.marcos != t.disposicion.marcos
+        if actual == n { guardarPosicion() }
+        t.documento = d
+        t.generacion += 1
+        t.huella = huella
+        t.vigia.conocer(firma)
+        // lo del documento de antes
+        if abiertasPedidas?.doc == n { abiertasPedidas = nil }
+        enCamino = enCamino.filter { $0.key.doc != n }      // lo pedido al viejo llega con su generación y no vale
+        enDisco = enDisco.filter { $0.key.doc != n }
+        t.plegados = [:]
+        t.textoDelDisco = 0
+        t.libro = nil
+        t.preparacion = nil
+        t.calculandoHuella = false
+        t.vezLibro += 1
+        t.geometriasMarcas = [:]
+        letrasRecientes.soltar(doc: n)
+        letrasFallidas = letrasFallidas.filter { $0.key.doc != n }
+        soltarBordes(doc: n)
+        enlacesPaginas = enlacesPaginas.filter { $0.key.doc != n }
+        enlacesFallidos = enlacesFallidos.filter { $0.key.doc != n }
+        if clicPendiente?.doc == n { clicPendiente = nil }
+        if previaDe?.doc == n { quitarPrevia() }
+        if enlaceEncima?.doc == n { ponerEnlaceEncima(nil) }
+        if seleccionDoc == n && (seleccion != nil || !cajasSeleccion.isEmpty) {
+            borrarSeleccion()
+            avisar(["tipo": "seleccion", "doc": n, "vacia": true])
+        }
+        if actual == n || busqueda?.doc == n { dejarBusqueda() }
+        if !t.diario.vacio {
+            let diario = t.diario
+            MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: nil) }
+        }
+        if otraDisposicion {
+            cupo.soltar(doc: n)         // las imágenes de antes no caben en las páginas de ahora
+            t.anticuadas = []
+            t.fotos = [:]
+            t.disposicion = nueva
+            t.paginas = d.paginas
+            t.posicion = MesaLectura.posicionReabierta(t.posicion, paginas: d.paginas)
+            t.pagina = t.posicion.pagina
+            if actual == n {
+                vista.poner(nueva)
+                vista.irA(y: nueva.altura(de: t.posicion) - DisposicionPaginas.hueco / 2, centroX: t.centroX)
+                miniaturas.poner(nueva.marcos.map { $0.size })
+                miniaturas.marcar(t.pagina, seguir: true)
+            }
+            avisar(["tipo": "pagina", "doc": n, "pagina": t.pagina, "paginas": t.paginas])
+        } else {
+            for p in 1...max(1, t.paginas) {
+                for k in cupo.claves(doc: n, pagina: p) { t.anticuadas.insert(k) }
+            }
+            t.fotos = [:]
+        }
+        MotorPDFium.compartido.en { viejo.cerrar() }
+        cambios = true
+        if actual == n {
+            vista.lienzo.needsDisplay = true
+            miniaturas.lienzo.needsDisplay = true
+            vista.lienzo.adornosCambiados(nil)
+        }
+        anotar("lectura recargada doc=\(n): el fichero ha cambiado fuera de la Mesa; \(t.paginas) páginas"
+               + (otraDisposicion ? " (antes \(paginasAntes))" : "") + "; abierto en \(Medidas.ms(ms))")
+        registrar("recargar")
+        t.recarga = (antes: t.marcasDelFichero, paginas: paginasAntes)
+        if leerMarcasAlAbrir { empezarMarcas(t) } else { acabarRecargaSinMarcas(t) }
+        if aLaVista == n {
+            pedirDibujos()
+            adjuntarLibro(t)
+        } else {
+            vaciado.dejaDeVerse(n, ahora: segundos())
+            programarVaciado()
+        }
+    }
+
+    /// Las marcas del fichero de ahora, leídas tras recargar (o reabrir, o guardar, si otro programa lo había cambiado):
+    /// el diario frente a las del fichero de antes y las de ahora (Recarga.fusionar: marca a marca, gana la Mesa); lo que la
+    /// fusión cambia del diario, al documento y a la pantalla. Devuelve las cuentas para el aviso «recargado»
+    private func fusionarRecarga(_ t: Pestana, _ ahora: [MarcaPDF]) -> (antes: (marcas: Int, paginas: Int), fusion: Recarga.Fusion)? {
+        guard let r = t.recarga else { return nil }
+        t.recarga = nil
+        let f = Recarga.fusionar(t.diario, antes: r.antes, ahora: ahora)
+        if f.diario != t.diario {
+            let paginas = Recarga.paginasCambiadas(de: t.diario, a: f.diario, marcas: ahora + r.antes)
+            t.diario = f.diario
+            if !paginas.isEmpty {
+                repintarMarcas(t, paginas)
+            } else if let d = t.documento {
+                let diario = t.diario
+                MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: nil) }
+            }
+        }
+        return (antes: (marcas: r.antes.count, paginas: r.paginas), fusion: f)
+    }
+
+    /// Acaba la recarga sin leer las marcas (las pruebas que no las leen, o si no se han podido leer): el aviso, igual
+    private func acabarRecargaSinMarcas(_ t: Pestana) {
+        guard let r = t.recarga else { return }
+        t.recarga = nil
+        avisarRecargado(t, paginasAntes: r.paginas, choques: 0, perdidas: 0)
+    }
+
+    /// A la página, el aviso «recargado» {doc, paginas, antes, sinGuardar, choques, perdidas}: la línea de estado lo dice,
+    /// sin botones
+    private func avisarRecargado(_ t: Pestana, paginasAntes: Int, choques: Int, perdidas: Int) {
+        avisar(["tipo": "recargado", "doc": t.n, "paginas": t.paginas, "antes": paginasAntes,
+                "sinGuardar": t.diario.cambios.count, "choques": choques, "perdidas": perdidas])
     }
 
     // MARK: - Recortar (0.53; Recorte.swift; VISOR.md §7b, «Recortar (0.53)»)
@@ -3852,8 +4124,8 @@ final class MesaLectura: NSObject {
     /// Una zona de la página `p` como imagen al portapapeles (MesaMac.copiarRecorte): `zona`, en el espacio del PDF o, con
     /// `enVista`, en puntos de la página vista (lo arrastrado). En la cola del motor, la geometría de la página (si no se sabe
     /// ya), la zona dentro de la página (Recorte.zona) y su dibujo, sin marcas, a Recorte.escala y de Recorte.maximoPixeles
-    /// como mucho; aparte, el PNG, el TIFF y la miniatura (Recorte.preparar); y, en el hilo principal, el portapapeles, lo
-    /// recortado y la tarjeta (ponerRecorte). listo(true) si la imagen está en el portapapeles
+    /// como mucho; aparte, el PNG, el TIFF y la miniatura (Recorte.preparar); y, en el hilo principal, el portapapeles y la
+    /// tarjeta (ponerRecorte). listo(true) si la imagen está en el portapapeles
     private func copiarRecorte(_ t: Pestana, pagina p: Int, zona: CGRect, enVista: Bool, listo: @escaping (Bool) -> Void) {
         guard let d = t.documento else {
             listo(false)
@@ -3865,100 +4137,125 @@ final class MesaLectura: NSObject {
         MotorPDFium.compartido.en { [weak self] in
             var geo = sabida
             if geo == nil, case .success(let g) = d.geometria(pagina: p) { geo = g }
-            var dibujo: (zona: CGRect, imagen: CGImage)?
+            var dibujo: CGImage?
             if let g = geo, let z = Recorte.zona(enVista ? g.aPDF(zona) : zona, caja: g.caja),
                case .success(let img) = d.recorte(pagina: p, escala: Recorte.escala, zona: g.aVista(z), marcas: false,
                                                   maximo: Recorte.maximoPixeles) {
-                dibujo = (z, img)
+                dibujo = img
             }
-            let hechoDibujo = dibujo, geoSabida = geo
+            let hechoDibujo = dibujo
             DispatchQueue.global(qos: .userInitiated).async {
-                let hecho = hechoDibujo.flatMap { Recorte.preparar($0.imagen) }
+                let hecho = hechoDibujo.flatMap { Recorte.preparar($0) }
                 DispatchQueue.main.async {
                     guard let self = self else { return }
-                    guard let h = hecho, let z = hechoDibujo?.zona else {
+                    guard let h = hecho else {
                         self.anotar("lectura recorte doc=\(n) pág=\(p): no se ha podido")
                         listo(false)
                         return
                     }
-                    if let t = self.pestanas[n], t.geometriasMarcas[p] == nil, let g = geoSabida { t.geometriasMarcas[p] = g }
-                    self.ponerRecorte(n, pagina: p, zona: z, h, ms: Medidas.ahora() - t0)
+                    self.ponerRecorte(n, pagina: p, h, ms: Medidas.ahora() - t0)
                     listo(true)
                 }
             }
         }
     }
 
-    /// La imagen, al portapapeles (PNG y TIFF, como MesaMac); lo recortado queda marcado y sale la tarjeta, mientras nadie
-    /// copie otra cosa (vigilarPortapapeles). En `mesa.log`, su tamaño (nunca la imagen)
-    private func ponerRecorte(_ n: Int, pagina p: Int, zona: CGRect, _ h: Recorte.Hecho, ms: Double) {
+    /// La imagen, al portapapeles (PNG y TIFF, como MesaMac), y la tarjeta con su miniatura, abajo a la derecha: la de un
+    /// recorte anterior se cambia por esta y el plazo vuelve a empezar (0.54, PlazoTarjeta: 5 s, más mientras tenga el puntero
+    /// encima). En `mesa.log`, su tamaño (nunca la imagen)
+    private func ponerRecorte(_ n: Int, pagina p: Int, _ h: Recorte.Hecho, ms: Double) {
         let tablero = NSPasteboard.general
         tablero.clearContents()
         tablero.setData(h.png, forType: .png)
         if let tiff = h.tiff { tablero.setData(tiff, forType: .tiff) }
-        cambioRecorte = tablero.changeCount
-        recorte = (doc: n, pagina: p, zona: zona)
         let estaba = conRecorte
         conRecorte = true
         if let k = controles {
             if let m = h.miniatura { k.ponerTarjeta(NSImage(cgImage: m, size: NSSize(width: h.ancho, height: h.alto))) }
             colocarTarjeta()
-            if !estaba && conDocumentoVisible { k.aparecerTarjeta() }    // sale deslizándose (VistaMesa.conRecorte)
+            if conDocumentoVisible && (!estaba || !k.tarjetaVisible) { k.aparecerTarjeta() }    // sale deslizándose
         }
-        colocarZonaRecortada()
-        vigilarPortapapeles()
+        if conRecorte { empezarPlazoTarjeta() }     // sin documento a la vista, colocarTarjeta ya la ha quitado
         anotar("lectura recorte doc=\(n) pág=\(p) \(h.ancho)×\(h.alto) px; png \(h.png.count / 1024) KB; "
                + String(format: "%.0f ms", ms))
     }
 
-    /// Mientras nadie copie otra cosa (el changeCount del portapapeles no cambia), lo recortado sigue marcado y la tarjeta,
-    /// a la vista (MesaMac.vigilarPortapapeles)
-    private func vigilarPortapapeles() {
-        relojRecorte?.invalidate()
-        relojRecorte = Timer.scheduledTimer(withTimeInterval: Recorte.vigilancia, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            if NSPasteboard.general.changeCount != self.cambioRecorte { self.olvidarRecorte() }
-        }
+    /// 0.54: el plazo de la tarjeta empieza (si el puntero ya está encima, cuenta como dentro)
+    private func empezarPlazoTarjeta() {
+        var plazo = PlazoTarjeta(ahora: segundos())
+        if ratonSobreTarjeta() { plazo.entra() }
+        plazoTarjeta = plazo
+        programarTarjeta()
     }
 
-    /// Fuera lo recortado y la tarjeta (otra cosa en el portapapeles, la × de la tarjeta o la página recargada)
+    /// 0.54: el puntero entra en la tarjeta o sale de ella (su área de seguimiento, por ControlesMesa.alRatonTarjeta)
+    private func ratonTarjeta(_ dentro: Bool) {
+        guard var plazo = plazoTarjeta else { return }
+        if dentro { plazo.entra() } else { plazo.sale(ahora: segundos()) }
+        plazoTarjeta = plazo
+        programarTarjeta()
+    }
+
+    /// 0.54: cuándo volver a mirar la tarjeta: al acabar su plazo; con el puntero encima, cada segundo, por si se fue sin que
+    /// llegara el aviso de salir (la ventana dejó de ser la de delante, otro espacio…)
+    private func programarTarjeta() {
+        relojTarjeta?.invalidate()
+        relojTarjeta = nil
+        guard let plazo = plazoTarjeta else { return }
+        let falta = plazo.falta(ahora: segundos()) ?? PlazoTarjeta.trasSalir
+        let reloj = Timer(timeInterval: falta + 0.02, repeats: false) { [weak self] _ in self?.mirarTarjeta() }
+        reloj.tolerance = 0.05
+        RunLoop.main.add(reloj, forMode: .common)
+        relojTarjeta = reloj
+    }
+
+    /// 0.54: si la tarjeta tiene el puntero encima (mirándolo, no solo por los avisos de entrar y salir) y, si se acabó su
+    /// plazo, fuera
+    private func mirarTarjeta() {
+        guard var plazo = plazoTarjeta else { return }
+        let ahora = segundos()
+        let sobre = ratonSobreTarjeta()
+        if sobre && !plazo.encima { plazo.entra() } else if !sobre && plazo.encima { plazo.sale(ahora: ahora) }
+        plazoTarjeta = plazo
+        if plazo.seVa(ahora: ahora) {
+            olvidarRecorte()
+            return
+        }
+        programarTarjeta()
+    }
+
+    /// 0.54: si el puntero está ahora sobre la tarjeta, que está a la vista
+    private func ratonSobreTarjeta() -> Bool {
+        guard let k = controles, !k.tarjeta.isHidden, let w = capaControles.window else { return false }
+        let enCapa = capaControles.convert(w.mouseLocationOutsideOfEventStream, from: nil)
+        return k.tarjeta.frame.contains(enCapa)
+    }
+
+    /// Fuera la tarjeta (su plazo acabó, su ×, otra pestaña, la Mesa oculta o la página recargada); la imagen sigue en el
+    /// portapapeles
     private func olvidarRecorte() {
-        relojRecorte?.invalidate()
-        relojRecorte = nil
-        recorte = nil
-        colocarZonaRecortada()
+        relojTarjeta?.invalidate()
+        relojTarjeta = nil
+        plazoTarjeta = nil
         guard conRecorte else { return }
         conRecorte = false
         controles?.ocultarTarjeta()
     }
 
-    /// La tarjeta, abajo a la derecha (Recorte.sitioTarjeta, sin pisar la paleta); solo con un documento a la vista. Si se
-    /// vuelve a un documento con el recorte aún en el portapapeles, vuelve (VistaMesa.colocarTarjeta)
+    /// La tarjeta, abajo a la derecha (Recorte.sitioTarjeta, sin pisar la paleta); solo con un documento a la vista: sin él
+    /// (la Mesa oculta, otra sección, ningún documento), fuera (0.54; antes volvía al volver al documento)
     private func colocarTarjeta() {
         guard let k = controles else { return }
         let o = Recorte.sitioTarjeta(k.tarjeta.frame.size, en: capaControles.bounds, paleta: k.paleta.isHidden ? nil : k.paleta.frame)
         k.tarjeta.setFrameOrigin(o)
         if !conDocumentoVisible {
             k.tarjeta.isHidden = true
-        } else if conRecorte && k.tarjetaVisible && k.tarjeta.isHidden {
-            k.tarjeta.isHidden = false
+            olvidarRecorte()
         }
     }
 
     /// Con un documento a la vista (la paleta y la tarjeta solo se ven así)
     private var conDocumentoVisible: Bool { !vista.isHidden && vista.hayDocumento && actual != nil }
-
-    /// Lo recortado, marcado en su sitio de la página a la vista (si es la suya), en la capa de los controles
-    private func colocarZonaRecortada() {
-        guard let r = recorte, let t = pestanaActual(), t.n == r.doc, !vista.isHidden, vista.hayDocumento,
-              let c = enCapa(t, LineaMarca(pagina: r.pagina, caja: r.zona)) else {
-            vistaRecortado.isHidden = true
-            return
-        }
-        ponerEnCapa(vistaRecortado)
-        if vistaRecortado.frame != c { vistaRecortado.frame = c }
-        vistaRecortado.isHidden = false
-    }
 
     /// El recuadro que se arrastra, en la capa de los controles, cuando ya es un recuadro (Recorte.esRecuadro)
     private func ponerArrastreRecorte(_ a: ArrastreRecorte) {
@@ -3996,6 +4293,7 @@ final class MesaLectura: NSObject {
         k.limitesPaleta = { [weak self] in self?.capaControles.bounds ?? .zero }
         k.alMoverPaleta = { [weak self] in self?.paletaMovida() }
         k.alCerrarTarjeta = { [weak self] in self?.olvidarRecorte() }
+        k.alRatonTarjeta = { [weak self] dentro in self?.ratonTarjeta(dentro) }       // 0.54
         colocarControles()
     }
 
@@ -4007,7 +4305,6 @@ final class MesaLectura: NSObject {
         if conDocumento { colocarPaleta() }
         if !conDocumento { k.menu.isHidden = true } else { colocarMenu() }
         colocarTarjeta()                    // 0.53
-        colocarZonaRecortada()
     }
 
     /// Donde la dejó el usuario (a tantos puntos del borde derecho y de arriba), la misma que con el visor de Apple
@@ -4108,6 +4405,7 @@ final class MesaLectura: NSObject {
     private func adjuntarLibro(_ t: Pestana) {
         guard t.libro == nil, !t.calculandoHuella else { return }
         t.calculandoHuella = true
+        let vez = t.vezLibro
         let n = t.n
         let url = t.url
         let raiz = raizDisco
@@ -4125,14 +4423,14 @@ final class MesaLectura: NSObject {
                 fuera = LibrosEnDisco.recortar(raiz: raiz).filter { $0 != h }
                 cuenta = LibrosEnDisco.cuenta(raiz: raiz)
             }
-            DispatchQueue.main.async { self?.libroListo(n, libro, fuera, cuenta, msHuella: t1 - t0) }
+            DispatchQueue.main.async { self?.libroListo(n, vez, libro, fuera, cuenta, msHuella: t1 - t0) }
         }
     }
 
-    private func libroListo(_ n: Int, _ libro: LibroEnDisco?, _ fuera: [String], _ cuenta: (libros: Int, bytes: Int64),
+    private func libroListo(_ n: Int, _ vez: Int, _ libro: LibroEnDisco?, _ fuera: [String], _ cuenta: (libros: Int, bytes: Int64),
                             msHuella: Double) {
         olvidarLibros(fuera)
-        guard let t = pestanas[n] else { return }
+        guard let t = pestanas[n], t.vezLibro == vez else { return }     // 0.54: de antes de recargar: no vale
         t.calculandoHuella = false
         guard let libro = libro else {
             anotar("lectura disco doc=\(n): no se ha podido leer «\(t.url.lastPathComponent)» para su huella; sin disco")
@@ -4381,6 +4679,7 @@ final class MesaLectura: NSObject {
         let ahora = segundos()
         for (n, t) in pestanas where n != aLaVista && t.documento != nil { vaciado.dejaDeVerse(n, ahora: ahora) }
         programarVaciado()
+        vigilarFicheros()       // 0.54
     }
 
     /// La pestaña `n` deja de estar a la vista: su foto (de lo que enseña la vista, si es la suya), sus páginas abiertas
@@ -4418,6 +4717,7 @@ final class MesaLectura: NSObject {
             reabrir(t)
         } else {
             t.fotos = [:]
+            mirarFichero()      // 0.54: si su fichero cambió fuera mientras no se veía, se recarga ya
         }
     }
 
@@ -4527,21 +4827,23 @@ final class MesaLectura: NSObject {
                 }
             }
             let huella = HuellaFichero.de(url)
+            let firma = FirmaFichero.de(url)            // 0.54
             let t1 = Medidas.ahora()
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else {
                     if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
                     return
                 }
-                self.reabierto(n, url, nuevo, tamanos, huella, error, t1 - t0)
+                self.reabierto(n, url, nuevo, tamanos, huella, firma, error, t1 - t0)
             }
         }
     }
 
     /// Ya reabierto (o no se pudo): si el fichero cambió, la disposición nueva, la posición dentro de ella y fuera la foto,
-    /// que era de lo de antes; después, pedir lo que se ve
+    /// que era de lo de antes; desde la 0.54, también sus marcas otra vez, como al recargar (el fichero lo cambió otro
+    /// programa: las de la Mesa lo guardan antes, en `pasarA`, con su firma); después, pedir lo que se ve
     private func reabierto(_ n: Int, _ url: URL, _ nuevo: DocumentoPDFium?, _ tamanos: [CGSize], _ huella: HuellaFichero?,
-                           _ error: String, _ ms: Double) {
+                           _ firma: FirmaFichero?, _ error: String, _ ms: Double) {
         guard let t = pestanas[n], t.documento == nil else {
             // se cerró mientras se reabría (o ya tenía documento): este sobra
             if let d = nuevo { MotorPDFium.compartido.en { d.cerrar() } }
@@ -4562,10 +4864,13 @@ final class MesaLectura: NSObject {
         let nueva = DisposicionPaginas(tamanos: tamanos)
         let otraDisposicion = nueva.marcos != t.disposicion.marcos
         let cambio = otraDisposicion || huella == nil || huella != t.huella
+            || (t.vigia.conocida != nil && firma != t.vigia.conocida)          // 0.54: también sustituido por otro
+        let paginasAntes = t.paginas
         if actual == n { guardarPosicion() }
         t.documento = d
         t.generacion += 1
         t.huella = huella
+        t.vigia.conocer(firma)      // 0.54
         if !t.diario.vacio {    // 0.49: las marcas sin guardar, antes de que dibuje nada
             let diario = t.diario
             MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: nil) }
@@ -4598,6 +4903,12 @@ final class MesaLectura: NSObject {
         if cambio {
             t.libro = nil
             t.preparacion = nil
+            t.calculandoHuella = false      // 0.54: la huella que se calculaba era del fichero de antes
+            t.vezLibro += 1
+            // 0.54: lo ha cambiado otro programa con la pestaña vaciada: sus marcas, otra vez, y las de la Mesa encima (como
+            // al recargar: marcasLeidas)
+            if t.recarga == nil { t.recarga = (antes: t.marcasDelFichero, paginas: paginasAntes) }
+            if leerMarcasAlAbrir { empezarMarcas(t) } else { acabarRecargaSinMarcas(t) }
         }
         if aLaVista == n {
             pedirDibujos()

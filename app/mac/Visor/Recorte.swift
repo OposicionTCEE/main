@@ -2,13 +2,15 @@
 // Apple (MesaMac.copiarRecorte e imagen, en TCEE.swift; «F4 copia la Mesa tal cual»): un recuadro arrastrado, o lo
 // seleccionado o una marca desde su menú, como imagen al portapapeles, para pegarla en GoodNotes o donde se quiera. La imagen,
 // a 3 píxeles por punto (216 por pulgada, sea cual sea el zoom), sobre blanco y sin las marcas, derecha aunque la página vaya
-// girada y de 40 Mpx como mucho; en PNG y en TIFF. Lo recortado queda marcado y sale la tarjeta (TarjetaRecorte, de la app,
-// por ControlesMesa) mientras la imagen siga en el portapapeles.
+// girada y de 40 Mpx como mucho; en PNG y en TIFF. Desde la 0.54, como ⇧⌘4 del Mac (el usuario, 22/12/2026): al soltar, el
+// recuadro se va, y la tarjeta (TarjetaRecorte, de la app, por ControlesMesa) se queda 5 s abajo a la derecha con su
+// miniatura; con el puntero encima no se va (PlazoTarjeta). Ya no se mira el portapapeles.
 //
 // Aquí, lo que no necesita PDFium ni la pantalla, para probarlo (PruebasMarcas.swift, probarRecorte): el recuadro y si es un
 // recuadro o un clic, la zona dentro de su página, si la imagen cabe, lo que va al portapapeles y la miniatura de la tarjeta,
-// y dónde va la tarjeta; y la vista del recuadro (VistaZonaRecorte). El dibujo lo hace el motor (DocumentoPDFium.recorte, con
-// `marcas` false: sin FPDF_ANNOT ni las marcas de la Mesa, I1) y lo demás, MesaLectura (bloque «Recortar»).
+// dónde va la tarjeta y cuánto se queda (PlazoTarjeta, 0.54); y la vista del recuadro (VistaZonaRecorte). El dibujo lo hace
+// el motor (DocumentoPDFium.recorte, con `marcas` false: sin FPDF_ANNOT ni las marcas de la Mesa, I1) y lo demás,
+// MesaLectura (bloque «Recortar»).
 
 import AppKit
 
@@ -25,9 +27,6 @@ enum Recorte {
     /// La miniatura de la tarjeta: el doble de lo que se ve en ella (TarjetaRecorte: 184 × 130 puntos como mucho), para que
     /// salga nítida en las pantallas Retina sin guardar la imagen entera
     static let miniaturaMaxima = CGSize(width: 368, height: 260)
-    /// Cada cuánto se mira si la imagen sigue en el portapapeles (MesaMac.vigilarPortapapeles)
-    static let vigilancia: TimeInterval = 0.8
-
     /// El recuadro entre dos puntos
     static func recuadro(_ a: CGPoint, _ b: CGPoint) -> CGRect {
         CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
@@ -101,9 +100,48 @@ enum Recorte {
     }
 }
 
+/// 0.54: cuánto se queda la tarjeta del recorte, como la miniatura de ⇧⌘4 del Mac: `dura` (5 s) desde el recorte; con el
+/// puntero encima no se va, y al salir de ella, al cabo de `trasSalir` (1 s, para que no parpadee al pasar por encima) o de
+/// lo que quede de los 5 s, si es más. Un recorte nuevo empieza otro plazo. Sin reloj propio: se le da la hora (segundos de
+/// un reloj que solo avanza), para probarlo
+struct PlazoTarjeta: Equatable {
+    static let dura: TimeInterval = 5
+    static let trasSalir: TimeInterval = 1
+
+    /// Cuándo se va, si el puntero no está encima
+    private(set) var hasta: TimeInterval
+    private(set) var encima = false
+
+    init(ahora: TimeInterval) {
+        hasta = ahora + PlazoTarjeta.dura
+    }
+
+    /// El puntero entra en la tarjeta: mientras siga encima, no se va
+    mutating func entra() {
+        encima = true
+    }
+
+    /// El puntero sale de la tarjeta (si no estaba encima, nada)
+    mutating func sale(ahora: TimeInterval) {
+        guard encima else { return }
+        encima = false
+        hasta = max(hasta, ahora + PlazoTarjeta.trasSalir)
+    }
+
+    /// Si toca quitarla ya
+    func seVa(ahora: TimeInterval) -> Bool {
+        !encima && ahora >= hasta
+    }
+
+    /// Lo que falta para quitarla (0 si ya toca); nil con el puntero encima: hasta que salga
+    func falta(ahora: TimeInterval) -> TimeInterval? {
+        encima ? nil : max(0, hasta - ahora)
+    }
+}
+
 /// El recuadro de Recortar, como RecuadroMesa en el visor de Apple: el color de acento del Mac al 8 % y un filo discontinuo de
-/// 1 punto (4 y 3), en la capa de los controles (en puntos de la pantalla): el que se arrastra y lo recortado, mientras la
-/// imagen siga en el portapapeles. No recibe el ratón
+/// 1 punto (4 y 3), en la capa de los controles (en puntos de la pantalla), mientras se arrastra (desde la 0.54, al soltar se
+/// va, como en ⇧⌘4: lo recortado ya no queda marcado). No recibe el ratón
 final class VistaZonaRecorte: NSView {
     private let filo = CAShapeLayer()
 

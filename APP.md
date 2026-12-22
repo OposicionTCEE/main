@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.53, 8-22/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.54, 8-22/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1068,7 +1068,8 @@ después.
   de las pestañas, abren y cierran el **panel de la izquierda** (0.11): fijo junto al documento, que se estrecha, y deslizándose.
   En lo alto, sus pestañas, siempre las mismas: Índice (los marcadores del PDF; solo si los tiene), Miniaturas (nativas; desde la 0.12, una por fila y sobre el blanco del panel, como las otras vistas: el usuario, «solo una por
   fila, como un continuo scroll»), Marcas y
-  Mensajes (para agentes), con su número. Cada documento recuerda si lo tenía abierto y en qué pestaña. El usuario (8/12/2026):
+  Mensajes (para agentes), con su número (desde la 0.54, sin Mensajes: los mensajes del documento salen en Marcas y la bandeja,
+  en el panel del Agente del editor). Cada documento recuerda si lo tenía abierto y en qué pestaña. El usuario (8/12/2026):
   «quiero que las vistas disponibles queden fijas» y «tiene poco sentido ofrecer la vista del Índice si no hay índice»; en la 0.10
   era un menú que se desplegaba encima del documento. «pág. N de M» para ir a una página; ⌘P lleva al buscador (↩
   siguiente, ⇧↩ anterior, Esc lo borra); flechas, Av/Re Pág, espacio, Inicio y Fin mueven el documento; ⌘+, ⌘− y ⌘0 lo acercan,
@@ -1126,8 +1127,10 @@ después.
     un tema; el de su carpeta de CECO o del Repositorio— y los últimos usados, o cualquiera buscándolo) y a otros documentos abiertos
     en la Mesa. *A la bandeja*: **no se ejecuta nada** (bandeja.js, §20); se lo das a un agente desde su panel, cuando quieras. En el
     PDF, el comentario del resaltado dice «Mensaje para un agente [3.B.15]: …», así que se entiende también en Acrobat y en Vista
-    Previa (los «Encargo para el X.Y.N: …» de la 0.9 se leen como mensajes). La pestaña *Mensajes* del panel de la izquierda enseña la
-    bandeja entera (de todos los documentos): un clic va a su marca; la × la borra (marca incluida);
+    Previa (los «Encargo para el X.Y.N: …» de la 0.9 se leen como mensajes). La pestaña *Mensajes* del panel de la izquierda enseñaba la
+    bandeja entera (de todos los documentos): un clic iba a su marca; la × la borraba (marca incluida). Desde la 0.54 no está (el
+    usuario: la bandeja «debería verse en otro lugar, aún por definir»): los mensajes del documento salen en Marcas, como las demás
+    marcas, y la bandeja se ve en el panel del Agente del editor;
   - al **abrir** un PDF salen en la lista las anotaciones que ya tenía (de Acrobat, de Vista Previa o de la Mesa): resaltados,
     subrayados, tachados, cuadros de texto y notas se pueden cambiar; las demás (subrayado ondulado, trazos a mano, sellos…) solo se
     comentan o se borran. Cada marca se reconoce por su /NM o, si no lo tiene, por «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>» (su
@@ -1891,3 +1894,26 @@ después.
   6. En Ajustes › General › Atajos, poner un atajo propio a una herramienta (por ejemplo, Recortar) y usarlo en la Mesa.
   7. En la pestaña Mensajes del panel lateral, ir a un mensaje con un clic y borrarlo con su ×.
   8. Copiar texto de una factura (de la puerta 3): seleccionar una parte, ⌘C, pegar en Notas y ver que sale en orden.
+  Hecha el 22/12 de 13:53 a 14:16 y aprobada a las 16:11: «Todo funciona perfectamente». Con cuatro retoques, la 0.54: el
+  recorte como ⇧⌘4; el PDF cambiado en Acrobat, que no se veía hasta cerrar y abrir la pestaña; rehacer (es la regla del Mac:
+  lo que se hace después de deshacer borra lo que se podía rehacer; sin cambios); y fuera la pestaña Mensajes. F4, hecha.
+
+  **0.54 (22/12/2026, de prueba; los cuatro retoques de la puerta 4)**: tres cambios en la Mesa con el visor propio.
+  - **Recortar, como ⇧⌘4 del Mac.** Al soltar el recuadro, se va: lo recortado ya no queda marcado. La tarjeta de abajo a la
+    derecha, con su miniatura, se queda 5 segundos y se va sola; mientras el puntero esté encima, no se va, y al quitarlo se va
+    al segundo. Otro recorte la cambia y vuelve a contar; la × la quita, y también cambiar de pestaña o salir de la Mesa. La
+    imagen sigue en el portapapeles aunque la tarjeta se vaya.
+  - **El PDF que cambia otro programa se recarga solo.** Si con un PDF abierto en la Mesa se guarda en Acrobat o en Vista
+    Previa (mover una nota, añadir un resaltado, quitar una página), la Mesa lo recarga sola al segundo, sin preguntar, en la
+    misma página y con el mismo zoom; si la pestaña no estaba a la vista, al volver a ella. Las marcas sin guardar de la Mesa
+    no se pierden: se quedan encima del PDF de ahora, y si una marca se cambió en los dos sitios, se queda como en la Mesa. La
+    línea de estado lo dice («El PDF ha cambiado fuera de la Mesa: recargado.» y, si hay, «Tus marcas sin guardar siguen.»).
+    Lo que guarda la propia Mesa con ⌘S no hace recargar, y mientras Acrobat aún está escribiendo el fichero, la Mesa espera.
+  - **Sin la pestaña Mensajes** en el panel lateral: los mensajes para los agentes salen en Marcas, con las demás marcas; la
+    bandeja, en el editor (botón Agente).
+  Cómo probarla: instalar (sin prueba fija). Recortar un recuadro: el recuadro se va al soltar y la tarjeta, a los 5 s; otra
+  vez, con el puntero sobre la tarjeta: se queda hasta quitarlo. Abrir en la Mesa un PDF (mejor una copia), hacer una marca
+  sin guardar y, sin cerrarlo, abrirlo en Vista Previa o Acrobat, cambiar algo (un resaltado, mover una nota) y guardar:
+  volver a la Mesa y ver que se ve el cambio, que la marca sin guardar sigue y lo que dice la línea de estado; ⌘S y abrirlo
+  otra vez en Vista Previa: están las dos cosas. Mirar que el panel lateral ya no tiene Mensajes y que un mensaje sale en
+  Marcas. Decir a Claude «hecho» y qué no sale como se esperaba.

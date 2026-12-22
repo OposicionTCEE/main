@@ -11,7 +11,7 @@
 // código de salida. Desde la 0.30, con `--apartada <pdf> <ajuste>` no prueba nada: solo mide la memoria apartada
 // (MedidaApartada.swift, de prueba), que el instalador pide después de las pruebas. Desde la 0.40, la selección
 // (PruebasSeleccion.swift) y, tras la comparación con el corpus, los casos de selección del usuario (seleccion.json), que
-// también solo informan.
+// también solo informan. Desde la 0.54, la recarga del PDF cambiado por otro programa (PruebasRecarga.swift).
 
 import Foundation
 
@@ -50,6 +50,7 @@ struct PruebasVisor {
         probarClics(&r)         // 0.46
         probarEnlaces(&r)       // 0.47
         probarMarcas(&r)        // 0.48 (F4)
+        probarRecarga(&r)       // 0.54
         let motor = MotorPDFium.disponible ? "motor probado con PDFium" : "sin PDFium: el motor no se prueba"
         print("Pruebas del visor: \(r.aciertos) de \(r.total) aciertan (casos de \(origenCasosCoordenadas); \(motor))")
         for f in r.fallos.prefix(30) { print("  ✘ \(f)") }

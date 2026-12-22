@@ -1942,6 +1942,11 @@ final class ControlesDeLaMesa: ControlesMesa {
         get { tarjetaRecorte.alCerrar }
         set { tarjetaRecorte.alCerrar = newValue }
     }
+    // 0.54: el puntero sobre la tarjeta (con él encima, el visor propio no la quita)
+    var alRatonTarjeta: ((Bool) -> Void)? {
+        get { tarjetaRecorte.alRaton }
+        set { tarjetaRecorte.alRaton = newValue }
+    }
 }
 
 /// El recuadro sobre una figura: el que se está arrastrando, el que queda elegido (mientras su menú esté abierto) y el recortado
@@ -2000,10 +2005,14 @@ final class RecuadroMesa: NSView {
     }
 }
 
-/// La tarjetita del recorte, abajo a la derecha (como la de Acrobat): la imagen y «Copiado al portapapeles». Se queda mientras la
-/// imagen siga en el portapapeles (MesaMac.mirarPortapapeles) o hasta que se cierre con la ×
+/// La tarjetita del recorte, abajo a la derecha (como la de Acrobat): la imagen y «Copiado al portapapeles». Con el visor de
+/// Apple, se queda mientras la imagen siga en el portapapeles (MesaMac.mirarPortapapeles) o hasta que se cierre con la ×; con
+/// el propio, desde la 0.54, 5 s, como la miniatura de ⇧⌘4, y más mientras tenga el puntero encima (lo cuenta `alRaton`)
 final class TarjetaRecorte: TarjetaMesa {
     var alCerrar: (() -> Void)?
+    /// 0.54: el puntero entra (true) o sale (false) de la tarjeta
+    var alRaton: ((Bool) -> Void)?
+    private var seguimiento: NSTrackingArea?
     private let imagen = NSImageView(frame: .zero)
     private let rotulo = NSTextField(labelWithString: "Copiado al portapapeles")
     private let cerrar = NSButton(frame: .zero)
@@ -2047,6 +2056,18 @@ final class TarjetaRecorte: TarjetaMesa {
     @objc private func cerrarla(_ sender: Any?) { alCerrar?() }
 
     override func mouseDown(with evento: NSEvent) {}
+
+    // 0.54: el área de seguimiento de toda la tarjeta, también con la app detrás (como la miniatura de ⇧⌘4)
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let s = seguimiento { removeTrackingArea(s) }
+        let s = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(s)
+        seguimiento = s
+    }
+
+    override func mouseEntered(with evento: NSEvent) { alRaton?(true) }
+    override func mouseExited(with evento: NSEvent) { alRaton?(false) }
 }
 
 /// El registro de la Mesa (~/.tcee/mesa.log): qué documentos se abren y qué pasa con cada clic sobre ellos, para entender un fallo

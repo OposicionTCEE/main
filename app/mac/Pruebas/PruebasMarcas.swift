@@ -632,6 +632,22 @@ private func probarRecorte(_ r: inout ResultadoPruebas) {
                 && encima == CGPoint(x: 578, y: 194),
                 "0.53: la tarjeta, abajo a la derecha; si pisa la paleta, a su izquierda o, si no cabe, encima: \(libre), "
                 + "\(alLado), \(encima)")
+    // 0.54: cuánto se queda la tarjeta, como la miniatura de ⇧⌘4: 5 s; con el puntero encima, no se va; al salir, al cabo de 1 s
+    var plazo = PlazoTarjeta(ahora: 100)
+    let cinco = !plazo.seVa(ahora: 104.9) && plazo.seVa(ahora: 105) && plazo.falta(ahora: 101) == 4
+    plazo.entra()
+    let encimaNo = !plazo.seVa(ahora: 200) && plazo.falta(ahora: 200) == nil
+    plazo.sale(ahora: 200)
+    let trasSalir = !plazo.seVa(ahora: 200.5) && plazo.seVa(ahora: 201) && plazo.falta(ahora: 200.5) == 0.5
+    r.comprobar(cinco && encimaNo && trasSalir && PlazoTarjeta.dura == 5 && PlazoTarjeta.trasSalir == 1,
+                "0.54: la tarjeta del recorte se va a los 5 s; con el puntero encima, no; al salir, al cabo de 1 s")
+    var paso = PlazoTarjeta(ahora: 0)
+    paso.entra()
+    paso.sale(ahora: 1.5)
+    var otraVez = paso
+    otraVez.sale(ahora: 3)
+    r.comprobar(paso.hasta == 5 && !paso.seVa(ahora: 4.9) && paso.seVa(ahora: 5) && otraVez == paso,
+                "0.54: si el puntero solo pasa por encima, siguen los 5 s; salir sin estar encima no cambia nada")
 }
 
 func probarMarcas(_ r: inout ResultadoPruebas) {

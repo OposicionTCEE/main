@@ -6,7 +6,11 @@
 //   cuatro colores desde la 0.48 y Resaltar, Subrayar o Tachar), Texto (se escribe en la página), Recortar y Agente (un mensaje a la bandeja de los
 //   agentes, bandeja.js: no se ejecuta nada). El menú que sale al seleccionar texto, al arrastrar con ⌥ o al pulsar una marca tiene
 //   el mismo aspecto. Las tres rayas abren y cierran el panel lateral de cada documento (0.11), con sus vistas siempre a la vista
-//   arriba: Índice (si el PDF lo trae), Miniaturas, Marcas y Mensajes; las miniaturas las pone la envoltura justo en él.
+//   arriba: Índice (si el PDF lo trae), Miniaturas y Marcas (los mensajes del documento salen en Marcas; la pestaña Mensajes, con
+//   la bandeja de los agentes, se quitó en la 0.54: la bandeja sigue en el panel del Agente del editor hasta decidir su sitio);
+//   las miniaturas las pone la envoltura justo en él. Desde la 0.54, con el visor propio, si otro programa cambia el PDF de una
+//   pestaña, la envoltura lo recarga y la página cambia sus marcas por las del fichero de ahora, salvo las que siguen sin guardar
+//   (evento «marcas» con «recarga», «recargado»).
 //   Las marcas son anotaciones normales del PDF, como en Acrobat: al abrir un PDF salen también las que ya tenía (de Acrobat o de
 //   Vista Previa). Se guardan en el mismo PDF con ⌘S, añadiendo al final del fichero (scripts/mesa_guardar.py); de prueba, ⌘S aún
 //   no escribe (GUARDA_EN_PDF).
@@ -56,7 +60,8 @@ window.PantallaMesa = (() => {
                             // fichero, apartados} o vacías {id, vacia}; los tres últimos, de deshacer y rehacer (0.52)
   let activo = null;        // id de la pestaña a la vista
   let vacias = 0;           // las pestañas vacías llevan ids negativos (los documentos, el número que les da la envoltura)
-  // el panel lateral es de cada documento (d.lado = {abierto, vista}): vista 'indice' | 'miniaturas' | 'marcas' | 'mensajes' (0.11)
+  // el panel lateral es de cada documento (d.lado = {abierto, vista}): vista 'indice' | 'miniaturas' | 'marcas' (0.11; 'mensajes',
+  // hasta la 0.53: guardada de antes, empieza en la primera que tenga)
   let leidos = false;       // preferencias y documentos de la última vez, ya leídos
   let abriendo = 0;         // documentos que se están abriendo (los de iCloud pueden tardar en bajar)
   let aviso = '';           // el texto de la línea de estado
@@ -315,7 +320,7 @@ window.PantallaMesa = (() => {
   }
 
   // ---------------------------------------------------------------- el panel lateral (0.11): de cada documento, con sus vistas fijas
-  const VISTAS = { indice: 'Índice', miniaturas: 'Miniaturas', marcas: 'Marcas', mensajes: 'Mensajes' };
+  const VISTAS = { indice: 'Índice', miniaturas: 'Miniaturas', marcas: 'Marcas' };   // 0.54: sin Mensajes
   /** Las vistas que tiene el documento: el Índice, solo si el PDF lo trae */
   const vistasDe = (d) => Object.keys(VISTAS).filter((v) => v !== 'indice' || (d.indice && d.indice.length));
   /** Cómo empieza el panel de un documento: como se dejó el último (abierto o no, y en qué vista que tenga) */
@@ -398,7 +403,7 @@ window.PantallaMesa = (() => {
       : `Resaltador: lo que selecciones se ${VERBO[modo]} en ${colorPincel} (1, 2, 3 y 4 cambian el color; Esc lo suelta).`),
     texto: () => 'Texto: haz clic donde quieras escribir en la página (Esc lo suelta).',
     recortar: () => 'Recortar: arrastra un recuadro y se copia como imagen, para pegarla donde quieras (Esc lo suelta).',
-    agente: () => 'Agente: selecciona algo y escribe lo que quieras que sepa o haga un agente; queda en la bandeja (Esc lo suelta).',
+    agente: () => 'Agente: selecciona algo y escribe lo que quieras que sepa o haga un agente; queda en la bandeja de los agentes, en el panel del Agente del editor (Esc lo suelta).',
   };
   let herramienta = 'seleccionar';  // la de la paleta
   let modo = 'resaltar';            // lo que hace el resaltador
@@ -492,6 +497,69 @@ window.PantallaMesa = (() => {
     return !!r;
   }
   function cambiada(d, m) { d.sucias.add(m.id); d.cambios = true; }
+
+  /** 0.54: las marcas del fichero recargado (otro programa lo cambió; evento «marcas» con «recarga»). Como un «merge» de git en
+   *  el que, si chocan, se queda lo de la Mesa (lo mismo que hace el visor con su diario: Recarga.fusionar): las que siguen sin
+   *  guardar se quedan como en la página (si fuera las borraron, vuelven: al guardar se ponen otra vez), salvo que solo cambiara
+   *  su comentario (soloComentario, y las de otro programa): el dibujo de ahora con el comentario de la página; borrada fuera,
+   *  la de otro programa se pierde (la Mesa no sabe dibujarla). Las borradas en la página siguen borradas. Las demás, como
+   *  están ahora en el fichero (las borradas fuera, fuera; las nuevas de fuera, dentro). d.fichero, el de ahora (deshacer) */
+  function recargadas(d, e) {
+    const solo = new Set(Array.isArray(e.soloComentario) ? e.soloComentario : []);
+    const nuevas = new Map();
+    for (const x of e.marcas) if (x && x.id && !nuevas.has(x.id)) nuevas.set(x.id, deLaEnvoltura(x));
+    const lista = [];
+    const vistas = new Set();
+    for (const m of d.marcas) {
+      const x = nuevas.get(m.id);
+      vistas.add(m.id);
+      if (d.sucias.has(m.id)) {
+        if (!x) {
+          if (m.tipo === 'otra') { d.sucias.delete(m.id); continue; }   // de otro programa, borrada fuera: su comentario se pierde
+          m.enPDF = false;   // borrada fuera: la de la Mesa vuelve
+          lista.push(m);
+          continue;
+        }
+        if (solo.has(m.id) || m.tipo === 'otra') {
+          const comentario = m.comentario;
+          ponerFoto(m, foto(x));
+          m.comentario = comentario;
+        }
+        m.enPDF = true;
+        lista.push(m);
+        continue;
+      }
+      if (!x || d.borradas.has(m.id)) continue;   // del fichero y borrada fuera
+      ponerFoto(m, foto(x));   // sin cambios en la Mesa: como está ahora en el fichero
+      m.enPDF = true;
+      lista.push(m);
+    }
+    for (const [id, x] of nuevas) if (!vistas.has(id) && !d.borradas.has(id)) lista.push(x);
+    for (const id of [...d.borradas]) if (!nuevas.has(id)) d.borradas.delete(id);   // borrada aquí y fuera: nada que quitar
+    d.marcas = lista;
+    d.fichero = new Map([...nuevas].map(([id, x]) => [id, canon(foto(x))]));
+    d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
+    if (elegida && !d.marcas.some((m) => m.id === elegida) && d.id === activo) { elegida = null; cerrarMenu(); }
+    if (d.id === activo) pintar();
+  }
+
+  /** 0.54: lo que dice la línea de estado al recargar ({paginas, antes, sinGuardar, choques, perdidas}, evento «recargado») */
+  function avisoRecarga(e) {
+    const n = (k, uno, varios) => (k === 1 ? uno : `${k} ${varios}`);
+    let t = 'El PDF ha cambiado fuera de la Mesa: recargado.';
+    if (e.sinGuardar > 0) t += ' Tus marcas sin guardar siguen.';
+    if (e.choques > 0) {
+      t += ` ${n(e.choques, '1 marca cambiada también fuera se queda', 'marcas cambiadas también fuera se quedan')} como en la Mesa.`;
+    }
+    if (e.perdidas > 0) {
+      t += ` ${n(e.perdidas, 'El comentario de 1 marca de otro programa, borrada fuera, se ha perdido',
+        'comentarios de marcas de otro programa, borradas fuera, se han perdido')}.`;
+    }
+    if (e.paginas && e.antes && e.paginas !== e.antes) {
+      t += ` Ahora tiene ${e.paginas} páginas (antes ${e.antes})${e.sinGuardar > 0 ? ': revisa tus marcas sin guardar' : ''}.`;
+    }
+    return t;
+  }
 
   /** El recuadro de las líneas de la primera página de una marca o de lo seleccionado */
   function anclaDe(lineas) {
@@ -1176,7 +1244,7 @@ window.PantallaMesa = (() => {
         <input type="search" class="mesa-dlg-buscar" placeholder="Otro tema: número o palabras del título" aria-label="Buscar otro tema" spellcheck="false" autocorrect="off">
         <ul class="mesa-dlg-lista" role="listbox" aria-label="Temas" hidden></ul>
       </div>
-      <p class="mesa-dlg-nota">No se ejecuta nada: queda en la bandeja hasta que se lo des a un agente, desde su panel.</p>` : ''}
+      <p class="mesa-dlg-nota">No se ejecuta nada: queda en la bandeja hasta que se lo des a un agente, desde su panel (en el editor, el botón Agente).</p>` : ''}
       <p class="mesa-dlg-aviso" aria-live="polite"></p>
       <footer>${quitar ? `<button type="button" class="mesa-boton mesa-dlg-quitar" data-dlg="quitar">${quitar}</button>` : ''}<span class="mesa-dlg-hueco"></span>
         <button type="button" class="mesa-boton" data-dlg="cancelar">Cancelar</button>
@@ -1268,7 +1336,7 @@ window.PantallaMesa = (() => {
       if (m.temas.length) guardado().poner('mesaTemasRecientes', [...m.temas, ...guardado().leer('mesaTemasRecientes', []).filter((c) => !m.temas.includes(c))].slice(0, 6));
       const en = aLaBandeja(d, m);
       apuntarPaso(d, g.nueva ? 'Nuevo mensaje' : 'Cambiar el mensaje', m.id, antes, foto(m));
-      decir(en ? `Mensaje en la bandeja${m.temas.length ? ` (${m.temas.join(', ')})` : ''}: no se ejecuta nada hasta que se lo des a un agente.` : 'Mensaje apuntado en el documento.');
+      decir(en ? `Mensaje en la bandeja${m.temas.length ? ` (${m.temas.join(', ')})` : ''}: no se ejecuta nada hasta que se lo des a un agente, desde el panel del Agente del editor.` : 'Mensaje apuntado en el documento.');
       pintar();
       return;
     }
@@ -1481,10 +1549,10 @@ window.PantallaMesa = (() => {
     const listaAntes = raiz.querySelector('.mesa-lado-dentro');
     const desplazado = listaAntes ? listaAntes.scrollTop : 0;
     const vistaAntes = vistaPintada;
-    const cuenta = { marcas: conDoc ? d.marcas.length : 0, mensajes: window.Bandeja ? window.Bandeja.pendientes() : 0 };
+    const cuenta = { marcas: conDoc ? d.marcas.length : 0 };
     raiz.innerHTML = `<section class="mesa${abierto ? ' con-lado' : ''}${conDoc ? '' : ' sin-barra'}">
       <header class="mesa-pestanas">
-        ${conDoc ? `<button type="button" class="mesa-tres" data-mesa="lado" aria-pressed="${abierto}" aria-controls="mesa-lado" aria-label="Panel lateral: índice, miniaturas, marcas y mensajes" title="Panel lateral: índice, miniaturas, marcas y mensajes">${TRES}</button>` : ''}
+        ${conDoc ? `<button type="button" class="mesa-tres" data-mesa="lado" aria-pressed="${abierto}" aria-controls="mesa-lado" aria-label="Panel lateral: índice, miniaturas y marcas" title="Panel lateral: índice, miniaturas y marcas">${TRES}</button>` : ''}
         <div class="mesa-lista" role="tablist" aria-label="Documentos abiertos">${docs.map((x) => `
           <div class="mesa-pestana${x.id === activo ? ' activa' : ''}${x.vacia ? ' vacia' : ''}" role="tab" tabindex="0" aria-selected="${x.id === activo}" data-doc="${x.id}"${x.vacia ? '' : ` title="${esc(x.ruta)}"`}>
             <span class="mesa-p-titulo">${esc(x.titulo)}</span>${!x.vacia && x.cambios ? '<span class="mesa-p-cambios" title="Marcas sin guardar en el PDF" aria-label="marcas sin guardar"></span>' : ''}
@@ -1512,8 +1580,8 @@ window.PantallaMesa = (() => {
         </div>
       </div>` : ''}
       <div class="mesa-cuerpo">
-        ${conDoc ? `<aside class="mesa-lado" id="mesa-lado" role="tabpanel" aria-label="${{ indice: 'Índice del documento', miniaturas: 'Miniaturas', marcas: 'Marcas del documento', mensajes: 'Mensajes para agentes' }[L.vista]}" aria-hidden="${!abierto}"${abierto ? '' : ' inert'}>
-          <div class="mesa-lado-dentro mesa-lado-${L.vista}">${L.vista === 'marcas' ? pintarMarcas(d) : L.vista === 'mensajes' ? pintarMensajes() : L.vista === 'miniaturas' ? pintarMiniaturas() : pintarIndice(d)}</div>
+        ${conDoc ? `<aside class="mesa-lado" id="mesa-lado" role="tabpanel" aria-label="${{ indice: 'Índice del documento', miniaturas: 'Miniaturas', marcas: 'Marcas del documento' }[L.vista]}" aria-hidden="${!abierto}"${abierto ? '' : ' inert'}>
+          <div class="mesa-lado-dentro mesa-lado-${L.vista}">${L.vista === 'marcas' ? pintarMarcas(d) : L.vista === 'miniaturas' ? pintarMiniaturas() : pintarIndice(d)}</div>
         </aside>` : ''}
         <div class="mesa-hueco">${conDoc ? '' : pintarVacia()}</div>
       </div>
@@ -1572,43 +1640,6 @@ window.PantallaMesa = (() => {
     }).join('')}</ol>`;
   }
 
-  /** La bandeja de los agentes (bandeja.js): los mensajes dejados desde la Mesa, de todos los documentos */
-  function pintarMensajes() {
-    const xs = window.Bandeja ? window.Bandeja.lista() : [];
-    const n = xs.filter((m) => m.estado === 'pendiente').length;
-    const cab = `<div class="mesa-marcas-cab"><p class="mesa-marcas-n"><b>${n}</b> ${n === 1 ? 'mensaje' : 'mensajes'} en la bandeja</p>`
-      + '<p class="mesa-marcas-prueba">No se ejecuta nada: se los das a un agente desde su panel, cuando quieras. De prueba: la bandeja se vacía al cerrar la app.</p></div>';
-    if (!xs.length) {
-      return `${cab}<p class="mesa-indice-vacio">Con la herramienta Agente (o el botón del agente en el menú), selecciona algo y escribe lo que quieras que sepa o haga un agente. Queda aquí, con su cita, hasta que se lo des.</p>`;
-    }
-    return `${cab}<ol class="mesa-marcas-lista">${xs.map((m) => {
-      const vs = (m.vinculos || []).map((v) => `<span class="mesa-chip${v.tipo === 'documento' ? ' doc' : ''}" title="${esc(v.titulo || v.ruta || '')}">${esc(v.tipo === 'tema' ? v.codigo : corta(v.titulo, 28))}</span>`).join('');
-      const cita = m.cita && m.cita.texto ? `<span class="mesa-marca-texto">«${esc(corta(m.cita.texto, 150))}» <span class="mesa-mensaje-ref">${esc(m.cita.referencia || '')}</span></span>` : '';
-      return `<li><div class="mesa-marca mensaje${m.estado === 'entregado' ? ' entregado' : ''}" data-mensaje="${esc(m.id)}" role="button" tabindex="0" style="--marca:${COLORES.magenta}" aria-label="${esc(`Mensaje: ${corta(m.texto, 80)}`)}">
-          <span class="mesa-marca-tipo">${m.estado === 'entregado' ? `Dado al agente del ${esc(m.entregadoA)}` : esc(corta(m.cita && m.cita.documento ? m.cita.documento : 'Mensaje', 40))}</span>
-          <span class="mesa-marca-comentario">${esc(corta(m.texto, 220))}</span>${cita}
-          <span class="mesa-chips">${vs || '<span class="mesa-chip sin">Sin vincular</span>'}</span>
-          <button type="button" class="mesa-marca-borrar" data-quitar-mensaje="${esc(m.id)}" aria-label="Borrar el mensaje" title="Borrar el mensaje">${ASPA}</button>
-        </div></li>`;
-    }).join('')}</ol>`;
-  }
-
-  /** Desde la lista de mensajes: su documento (si está abierto) y su marca */
-  async function irAMensaje(id) {
-    const x = window.Bandeja && window.Bandeja.lista().find((m) => m.id === id);
-    if (!x || !x.cita || !x.cita.ruta) return;
-    const d = docs.find((y) => !y.vacia && y.ruta === x.cita.ruta);
-    if (!d) { decir(`Su documento no está abierto: «${corta(x.cita.documento || x.cita.ruta, 60)}».`); return; }
-    if (d.id !== activo) await mostrarDoc(d.id);
-    if (d.marcas.some((m) => m.id === id)) irAMarca(id); else irA(x.cita.pagina);
-  }
-
-  function quitarMensaje(id) {
-    const d = docs.find((y) => !y.vacia && y.marcas.some((m) => m.id === id));
-    const m = d && d.marcas.find((y) => y.id === id);
-    if (m) borrar(d, m); else if (window.Bandeja) window.Bandeja.quitar(id);
-  }
-
   function pintarVacia() {
     if (!nativo()) {
       return `<div class="mesa-vacia"><h1>Mesa</h1><p>Esta pantalla necesita la app del Mac: el documento lo dibuja la envoltura, no la página.</p></div>`;
@@ -1656,10 +1687,6 @@ window.PantallaMesa = (() => {
     if (b) { siguiente(Number(b.dataset.buscar)); return; }
     const ind = t.closest('.mesa-ind');
     if (ind && ind.dataset.pagina) { irA(ind.dataset.pagina); return; }
-    const quitarM = t.closest('[data-quitar-mensaje]');
-    if (quitarM) { quitarMensaje(quitarM.dataset.quitarMensaje); return; }
-    const mensaje = t.closest('[data-mensaje]');
-    if (mensaje) { irAMensaje(mensaje.dataset.mensaje); return; }
     const borrarB = t.closest('[data-borrar]');
     if (borrarB) { const d = doc(); const m = d && d.marcas.find((x) => x.id === borrarB.dataset.borrar); if (m) borrar(d, m); return; }
     const marca = t.closest('[data-marca]');
@@ -1707,7 +1734,7 @@ window.PantallaMesa = (() => {
     if (t.matches('.mesa-pestana') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); mostrarDoc(Number(t.dataset.doc)); return; }
     if (t.matches('.mesa-marca') && (ev.key === 'Enter' || ev.key === ' ')) {
       ev.preventDefault();
-      if (t.dataset.mensaje) irAMensaje(t.dataset.mensaje); else irAMarca(t.dataset.marca);
+      irAMarca(t.dataset.marca);
     }
   }
 
@@ -1828,6 +1855,7 @@ window.PantallaMesa = (() => {
       // 0.50 también llegan al guardar (leídas otra vez del fichero guardado): las borradas en la página no vuelven
       const d = docs.find((x) => !x.vacia && x.id === e.doc);
       if (!d || !Array.isArray(e.marcas)) return;
+      if (e.recarga) { recargadas(d, e); return; }   // 0.54: otro programa cambió el PDF
       const ya = new Set(d.marcas.map((m) => m.id));
       for (const x of e.marcas) {
         if (!x || !x.id || ya.has(x.id) || d.borradas.has(x.id)) continue;
@@ -1836,6 +1864,16 @@ window.PantallaMesa = (() => {
         if (!d.fichero.has(m.id)) d.fichero.set(m.id, canon(foto(m)));   // 0.52: como está en el fichero
       }
       if (d.id === activo) pintar();
+    } else if (e.tipo === 'recargado') {
+      // 0.54: el visor propio ha recargado el PDF, cambiado por otro programa: lo dice la línea de estado, sin botones; lo
+      // buscado se busca otra vez en el de ahora
+      const d = docs.find((x) => !x.vacia && x.id === e.doc);
+      if (!d) return;
+      if (e.paginas) d.paginas = e.paginas;
+      if (d.id !== activo) return;
+      decir(avisoRecarga(e));
+      if (busca.texto) buscar(busca.texto);
+      pintar();
     } else if (e.tipo === 'recortado') {
       trasUsar('recortar');
       seleccion = null;
@@ -1886,11 +1924,10 @@ window.PantallaMesa = (() => {
     ['mesa.nueva', 'Nueva pestaña en la Mesa', 'Una pestaña vacía, donde abrir o soltar otro documento.', '⌘T', () => !!raiz, nueva],
     ['mesa.cerrar', 'Cerrar la pestaña', 'Cierra la pestaña a la vista de la Mesa.', '⌘W', () => !!(raiz && pestana()), () => cerrar(activo)],
     ['mesa.guardar', 'Guardar las marcas en el PDF', 'Guarda las marcas en el mismo PDF, añadiendo los cambios al final del fichero, como Acrobat.', '⌘S', conDoc, () => guardar()],
-    ['mesa.lado', 'Panel lateral', 'Abre o cierra el panel lateral del documento (índice, miniaturas, marcas y mensajes), como las tres rayas.', null, conDoc, () => alternarLado()],
+    ['mesa.lado', 'Panel lateral', 'Abre o cierra el panel lateral del documento (índice, miniaturas y marcas), como las tres rayas.', null, conDoc, () => alternarLado()],
     ['mesa.indice', 'Índice del documento', 'Enseña el índice en el panel lateral (o lo cierra, si ya lo enseña).', null, conDoc, () => elegirVista('indice', { cerrarSiYa: true })],
     ['mesa.miniaturas', 'Miniaturas del documento', 'Enseña las miniaturas de las páginas en el panel lateral (o lo cierra, si ya las enseña).', null, conDoc, () => elegirVista('miniaturas', { cerrarSiYa: true })],
     ['mesa.marcas', 'Marcas del documento', 'Enseña la lista de marcas en el panel lateral (o lo cierra, si ya la enseña).', null, conDoc, () => elegirVista('marcas', { cerrarSiYa: true })],
-    ['mesa.mensajes', 'Mensajes para agentes', 'Enseña la bandeja de mensajes para los agentes en el panel lateral (o lo cierra, si ya la enseña).', null, conDoc, () => elegirVista('mensajes', { cerrarSiYa: true })],
     ['mesa.seleccionar', 'Herramienta Seleccionar', 'Seleccionar texto y marcas (con ⌥, un recuadro).', null, conDoc, () => { herramienta = 'seleccionar'; ponerHerramienta(); }],
     ['mesa.comentario', 'Herramienta Comentario', 'Lo que selecciones se comenta; un clic fuera del texto deja una nota. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('comentario')],
     ['mesa.resaltador', 'Herramienta Resaltador', 'Lo que selecciones se resalta, subraya o tacha. Con la Mesa a la vista, 1, 2, 3 y 4 eligen amarillo, verde, azul o rojo y Esc suelta la herramienta.', null, conDoc, elegirHerramienta('resaltador')],
@@ -1898,7 +1935,7 @@ window.PantallaMesa = (() => {
     ['mesa.recortar', 'Herramienta Recortar', 'Arrastra un recuadro: se copia como imagen. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('recortar')],
     ['mesa.volver', 'Volver', 'Tras seguir un enlace del documento, vuelve adonde estabas, como Atrás en un navegador (también el botón «Volver a la página N»).', '⌃⌘←', conDoc, () => pedir('mesaVolver', { como: 'atras' })],
     ['mesa.adelante', 'Adelante', 'Tras volver, lleva otra vez al sitio del enlace, como Adelante en un navegador.', '⌃⌘→', conDoc, () => pedir('mesaVolver', { como: 'adelante' })],
-    ['mesa.agente', 'Herramienta Agente', 'Lo que selecciones va, con un mensaje tuyo, a la bandeja de los agentes. Esc suelta la herramienta.', null, conDoc, elegirHerramienta('agente')],
+    ['mesa.agente', 'Herramienta Agente', 'Lo que selecciones va, con un mensaje tuyo, a la bandeja de los agentes (en el panel del Agente del editor). Esc suelta la herramienta.', null, conDoc, elegirHerramienta('agente')],
   ];
   for (const [id, titulo, descripcion, teclas, puede, hacer] of ORDENES) {
     const o = { id, titulo, descripcion, seccion: 'Mesa', donde: 'mesa', puede, hacer };
@@ -1906,8 +1943,8 @@ window.PantallaMesa = (() => {
     window.Comandos.definir(o);
   }
 
-  // la bandeja de los agentes cambia (también desde el panel de un agente): su lista, al día
-  if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && doc()) pintar(); });   // también la cuenta de su pestaña
+  // la bandeja de los agentes cambia (también desde el panel de un agente): los mensajes de la lista de marcas, al día
+  if (window.Bandeja) window.Bandeja.escuchar(() => { if (raiz && doc()) pintar(); });
 
   // al cargar la página (también con ⌘R), la envoltura olvida los documentos de antes y oculta su vista hasta que la Mesa la pida;
   // desde la 0.19, también elige el visor (el de Apple o el de prueba con PDFium) y contesta cuál usa
@@ -1932,7 +1969,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Desde la 0.53, también recorta: un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Desde la 0.53, también recorta: un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles. Desde la 0.54, si otro programa (Acrobat, Vista Previa) cambia el PDF abierto, se recarga solo, en el mismo sitio y sin perder las marcas sin guardar.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
       fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
         segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),

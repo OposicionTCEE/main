@@ -1103,6 +1103,9 @@ protocol ControlesMesa: AnyObject {
     func aparecerTarjeta()
     func ocultarTarjeta()
     var alCerrarTarjeta: (() -> Void)? { get set }
+    /// 0.54: el puntero entra en la tarjeta (true) o sale de ella (false), por su área de seguimiento: mientras está encima, la
+    /// tarjeta no se va (PlazoTarjeta, Recorte.swift)
+    var alRatonTarjeta: ((Bool) -> Void)? { get set }
 }
 
 /// 0.48: la capa de los controles del visor (la paleta y el menú), encima de la vista de desplazamiento: volteada, como
