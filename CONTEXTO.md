@@ -589,6 +589,122 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   0.45.2 instalada (18/12, 15:38; 1613 de 1613): «Todo parece bien». **0.46 (18/12/2026)**: doble clic, la palabra;
   triple clic, el párrafo (en una tabla, la celda); arrastrando después, por palabras o párrafos; ⇧+clic alarga o
   acorta lo seleccionado (Clics.swift; aprobado a las 16:46).
+  0.46 instalada (18/12, 17:13; 1618 de 1618): «Todo genial». **0.47 (18/12/2026)**: enlaces (un clic en los internos,
+  ⌘+clic en las webs, la mano solo con ⌘), volver y adelante con órdenes de atajo modificable y el botón «Volver a la
+  página N», y la vista previa del destino (Enlaces.swift y EnlacesVista.swift; aprobado a las 18:08).
+  0.47 instalada (20/12, 12:08; 1633 de 1633): «Todo funciona bien». Desde el 20/12, la prueba fija del visor ya no se
+  hace sola tras cada instalación (lo pidió el usuario): Pruebas › Prueba fija del visor, o pedida por Claude antes de
+  instalar (~/.tcee/visor/prueba-fija-tras-instalar) en las versiones que toquen el dibujo o la memoria.
+- 20/12/2026, F4 (marcas): lista de paridad con la Mesa de Apple (VISOR.md §7b, 100 puntos) y plan de seis versiones
+  aprobado a las 16:50 con cambios del usuario: 0.48, ver y elegir las marcas que ya hay; 0.49, resaltar, subrayar,
+  tachar y mensajes; 0.50, guardar, primero en copias (luego, sobre el original); 0.51, notas y cuadros de texto; 0.52,
+  deshacer y rehacer; 0.53, recortar y la puerta 4. Todas las marcas se ven con el dibujo de la Mesa, vengan de donde
+  vengan (solo en la memoria; «el visor no debe mostrar diferente un subrayado según su origen»), y el rojo es el cuarto
+  color (tecla 4). No se arregla el visor de Apple (se quitará en F5). Desde las 17:47, sin agente que revise el código
+  en cada versión (el usuario: si no compila, se ve al instalar). 0.48 instalada el 20/12 a las 18:22 (1652 de 1652,
+  tras arreglar unas pruebas que no compilaban: commit f3e0ad4) y probada: «Por lo demás, todo perfecto»; lo que no,
+  bandas más oscuras en los resaltados de varios renglones de los escaneados con OCR (tema 9 de CECO, p. 23).
+- 20/12/2026, 0.48.1 (aprobada a las 18:43, «Sí»): los resaltados los pinta la Mesa, no PDFium, cada marca de una vez
+  y con los renglones cortados a mitad de lo que se pisan. En los escaneados, Acrobat guarda renglones de 22,4 puntos
+  para 13 de un renglón al siguiente y los pinta en un grupo transparente; PDFium los repintaba uno a uno y el color iba
+  dos veces donde se pisaban. Descartado el arreglo rápido (cortar y que pinte PDFium): deja una raya en cada junta.
+  Instalada el 20/12 a las 19:27 (1656 de 1656) y probada: «Se ve todo genial» (23:14); la prueba fija, válida: 0
+  atascos y en uso máx 417 MB (la 0.47, 401; se vuelve a mirar en la 0.49).
+- 20/12/2026, 0.49: con el visor propio se hacen, cambian, comentan y borran resaltados, subrayados, tachados y
+  mensajes, nuevos o del PDF; de las notas y las marcas de otros programas, su comentario; y se borra cualquiera. Sin
+  guardar (la 0.50): en un diario de la pestaña que sigue al vaciarla (R3) y al reciclar su documento (R2), I14. Los
+  subrayados y tachados también los pinta la Mesa, con la raya de PDFium. Arreglado antes de instalar, con la copia en
+  Python: el id de un trazo a mano cambiaba al dibujarlo (PDFium le agranda el /Rect) y no se podía borrar.
+  Instalada el 21/12 a las 9:46 (1666 de 1666) y probada: «El resaltado funciona perfectamente, igual que el resto de
+  instrumentos»; la prueba fija, válida: 0 atascos y en uso máx 398 MB. Lo que no: el menú de una marca salía encima de
+  toda ella, no donde se toca.
+- 21/12/2026, 0.50 («Vamos con ambas implementaciones», 10:27): el menú de una marca, encima del renglón pulsado y
+  centrado donde se pulsó (lo pedía en el punto tocado; encima del renglón para no tapar lo tocado: «Hazlo con la 0.5»),
+  y ⌘S con el visor propio guarda, de prueba, en una copia «Nombre (copia Mesa).pdf» junto al original, que no se toca
+  (I15); después la pestaña es la copia. Guardar sobre el original, después de probar con copias («Exacto»). Lo cambiado
+  mientras se guarda sigue sin guardar. Comprobado en la nube con el script de guardar de verdad y volviendo a leer.
+  Instalada el 21/12 a las 13:28 (1669 de 1669) y probada: «Los guardados funcionan perfectamente, y el aviso sale cuando
+  se cierra la pestaña sin guardado y con cambios». Lo que no: al cerrar la app no avisaba («esto no puede suceder»), y
+  pidió un cursor que diga la herramienta.
+- 21/12/2026, 0.50.1 (17:27: «Exacto. Eso si hay que implementarlo»; la hizo un agente, a la vez que la 0.51): al salir
+  de la app (⌘Q, el Dock, apagar el Mac, el botón rojo) o recargarla (⌘R) con marcas sin guardar, la misma pregunta que
+  al cerrar una pestaña, en la Mesa y una por documento; Cancelar lo para todo. Sobre el texto, el cursor con la insignia
+  de la herramienta (el Resaltador con su color y su modo, el Comentario y el Agente).
+  PENDIENTE para la fase de producción, cuando la app se actualice desde su propia interfaz (el usuario, 17:27:
+  «GUÁRDALO para más adelante y asegurate que lo solucionemos»): la tarea de instalar cierra la app sin preguntar
+  (pkill) y se pierden las marcas sin guardar; y no hay guardado automático ni recuperación tras una caída o un cierre
+  forzado (VISOR.md §2).
+- 21/12/2026, 0.51 («encárgate tú de 0.51»): notas y cuadros de texto con el visor propio, como con el de Apple:
+  hacerlos (Comentario fuera del texto, Texto), elegirlos, moverlos, ensancharlos y escribir encima, también en los de
+  otros programas; todas las notas con el icono de la Mesa; los cursores de la mano, el asa, la I y el bocadillo. Al
+  guardar, las notas quedan de 20 × 20 (PyMuPDF las hacía de 16 × 16: hallado al comprobar la ida y vuelta).
+  Y «Recargar ahora», en Ajustes › Mesa, también pregunta si hay marcas sin guardar, como ⌘R (se le escapó a la 0.50.1;
+  lo apuntó su agente).
+  Instaladas juntas el 21/12 a las 19:36 (1688 de 1688) y probadas: «Todo parece funcionar perfectamente»; la prueba
+  fija, válida: 0 atascos y en uso máx 418 MB. Sin probar a mano: ensanchar un cuadro, escribir encima de uno que ya
+  estaba y las notas y los cuadros de otros programas.
+- 22/12/2026, 0.52 («Genial. Impleméntalo», 12:05): ⌘Z y ⇧⌘Z deshacen y rehacen, uno a uno y por pestaña, los
+  cambios de las marcas (hacerlas, cambiarlas, moverlas o ensancharlas y borrarlas, también las del PDF), también
+  después de guardar (Acrobat no); Edición › Deshacer y Rehacer dicen qué deshacen. Una marca del PDF que vuelve a
+  estar como en el fichero deja de contar como cambiada. Escribiendo en un campo, ⌘Z es de lo escrito. Hasta 500
+  pasos por pestaña; al cerrarla, se pierden. Sin botones nuevos. Solo con el visor propio.
+  Instalada el 22/12 a las 12:49 (1692 de 1692) y probada: «Todo funciona perfectamente». Sin probar a mano:
+  deshacer notas, cuadros y mensajes, Edición › Deshacer con el ratón y ⌘Z escribiendo un comentario (a la
+  prueba de la puerta 4).
+- 22/12/2026, 0.53, la última de F4 («Sí, procede», 13:10): recortar con el visor propio, como el de Apple: con la
+  herramienta Recortar, un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles
+  (3 píxeles por punto, sobre blanco, sin las marcas, derecha aunque la página vaya girada, hasta 40 Mpx, PNG y
+  TIFF); lo recortado queda marcado y sale la tarjeta mientras la imagen siga en el portapapeles, con una
+  miniatura. Y la lista de la puerta 4, punto por punto (VISOR.md §7b), con su prueba a mano (APP.md §21). Con
+  el visto bueno del usuario tras esa prueba, F4 se da por acabada; luego, F5.
+  Hecha en la nube (commit 8693afd) e instalada el 22/12 a las 13:52 (1699 de 1699, a la primera). Queda la prueba
+  a mano de la puerta 4.
+- 22/12/2026, VS Code (commit 8ac2eaa): el «host de extensiones» se cayó solo tres veces (12:57, 13:00 y 13:37) y con
+  él las tandas de Claude Code y Revisar. Causa: LaTeX Workshop releía entero el 3.A.20 (1,2 MB) tras cada cambio de
+  un agente, y su lector necesita más de 1,6 GB para ese tema (medido). Arreglo en TCEE.code-workspace: LaTeX
+  Workshop no lee los temas (latex.watch.files.ignore) y sin git blame de VS Code. Pendiente, por decidir con el
+  usuario: el temario tiene 61 712 objetos sueltos (1,6 GB) porque objects/maintenance.lock lleva atascado desde el
+  8/11; desatascarlo dejaría a git recogerlos, pero su poda borraría los blobs que la autoría guarda sin commit si
+  tienen más de dos semanas (habría que poner antes gc.pruneExpire=never). Y el Mac: 8 GB, 14 GB de intercambio y
+  Spotlight (mds) con 10 GB tras 21 días sin reiniciar.
+- 22/12/2026, puerta 4 superada: F4 hecha. Prueba a mano de APP.md §21 de 13:53 a 14:16 y visto bueno a las 16:11:
+  «Todo funciona perfectamente», con cuatro retoques. Rehacer «parece tener más límites que deshacer»: es la regla
+  del Mac (lo que se hace después de deshacer borra lo que se podía rehacer); explicado, el usuario: «no incorpores
+  nada». Lo siguiente, F5, con las pestañas vaciadas a los 60 s (no 120: el usuario, 16:41).
+- 22/12/2026, 0.54, los otros tres retoques («Que implementes YA, mediante Agente, los cuatro retoques propuestos»,
+  16:41; la hizo un agente): el recorte como ⇧⌘4 (al soltar, el recuadro se va; la tarjeta, 5 s y sin irse con el
+  puntero encima; ya no se mira el portapapeles); el PDF que cambia otro programa (Acrobat, Vista Previa) se recarga
+  solo, sin preguntar, en el mismo sitio y sin perder las marcas sin guardar, que ganan marca a marca, como un merge
+  de git en el que se queda lo de la Mesa (el usuario: «No salte cada dos por tres» y «No se pierdan las cosas No
+  guardadas»: solo cuando el fichero lleva 1 s sin cambiar, está completo y PDFium lo abre; lo que guarda la Mesa no
+  cuenta; VISOR.md §7b, «Recargar (0.54)»); y fuera la pestaña Mensajes del panel lateral (la bandeja, en el panel del
+  Agente del editor hasta decidir su sitio). Hecha en la nube (commit 902b77b), por instalar, sin prueba fija.
+- 22/12/2026, la 0.54 instalada a las 17:47, a la primera (1715 de 1715).
+- 22/12/2026, 0.55, F5 («Que ejecutes F5 … Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»,
+  16:41; la hizo un agente): la Mesa, solo con el visor propio. Fuera el visor de Apple (PDFKit; MesaMac se queda con
+  el aviso a la página, el panel de abrir, el portapapeles y el guardado) y el lienzo de antes, con su elección en
+  Ajustes › Mesa, que ahora solo explica; fuera todo lo de prueba (las líneas de medida de mesa.log, el modo de
+  medida, el menú Pruebas, la prueba fija y su paso del instalador); las pestañas que no se ven se vacían a los 60 s.
+  Sin PDFium, la Mesa dice que no puede abrir PDF. PruebaFija.swift y MedidaApartada.swift quedan vacíos (en el Mac
+  no se puede borrar; VISOR.md §3). T = 1673 (sin PDFium, 1314). Las pruebas al instalar se quedan, a falta de
+  preguntárselo al usuario. Hecha en la nube (commit e9b94ba), por instalar.
+- 22/12/2026, dos pestañas nuevas en el documento del Plan, las dos pendientes del visto bueno del usuario:
+  «Guardado del Editor» (guardar el Editor sin pérdidas: fusión a tres bandas por palabras, guardar con intercambio
+  atómico RENAME_SWAP y comprobación, versiones recordadas; prototipo y simulación de 10.000 historias con 0
+  pérdidas, copia en /mnt/user-data/outputs/prototipo-guardado, que entra en el repositorio con E1) y «F6: iPad»
+  (subpestaña de «Visor propio»: orden, lo que hace el usuario, cuatro decisiones F6-1 a F6-4, versiones 0.56–0.61 y
+  puerta 6; probado que PDFium no debe guardar marcas, porque las escribe dentro de /Annots y MuPDF no las ve).
+- 22/12/2026, la 0.55 instalada a las 18:21 (1673 de 1673) y probada por el usuario a las 18:23: «Todo funciona
+  perfectamente». F5, hecha.
+- 22/12/2026, 19:00, el usuario aprueba el guardado del Editor («Aprobado, ejecútalo con Agente si hace falta para
+  empezar a trabajar sobre nuestra App»).
+- 22/12/2026, 0.56 = E1, el guardado del Editor (la hizo un agente; APP.md §8, «Guardado»): guarda solo a los 1,5 s de
+  dejar de escribir, con ⌘S, al cambiar o cerrar pestaña y al salir o recargar la app (si no puede, la app pregunta);
+  lo que cambie fuera (Claude Code) se junta por palabras sin mover el cursor ni entrar en ⌘Z; choques en una lista
+  («Usar la del agente», «Descartar»); intercambio atómico (renamex_np con RENAME_SWAP) y lo apartado, comprobado;
+  firma de autoría como el panel (origen app). guardado.js, Visor/GuardarTemas.swift y TemasEditor (TCEE.swift);
+  ~/.tcee/editor.log, solo con cuentas. Pruebas: 10.000 historias al azar, 0 con pérdidas; ver_guardado.js; y
+  PruebasGuardar.swift: T = 1715 (sin PDFium, 1356), contado a mano. Hecha en la nube (commit bd1e194), por instalar.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

@@ -332,27 +332,179 @@
   ],
   "3.A.20": [
    {
-    "familia": "Imposición / tarificación óptima de Ramsey",
-    "area": "Sector público",
-    "forma": "Ramsey-Boiteux (1956)",
-    "epigrafes": "Precios RAMSEY-BOITEAUX",
+    "familia": "Test del monopolista hipotético (pérdida crítica)",
+    "area": "Microeconomía",
+    "forma": "Pérdida crítica de HARRIS y SIMONS (1989), su versión corregida con el desvío (KATZ y SHAPIRO, 2003) y la falacia del celofán formulada sobre ella",
+    "epigrafes": "Pérdida crítica: ¿cuánta sustitución hace falta para que la subida no compense? | Precio de partida: ¿sobre qué nivel se formula la pregunta?",
+    "bloques": 2,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Presión al alza sobre los precios (UPP y GUPPI)",
+    "area": "Microeconomía",
+    "forma": "Razón de desvío, UPP y GUPPI (FARRELL y SHAPIRO, 2010)",
+    "epigrafes": "Presión sobre los precios: ¿qué mide el desvío de ventas?",
     "bloques": 1,
-    "grado": "Parcial"
+    "grado": "Completo"
    },
    {
     "familia": "Monopolio",
     "area": "Microeconomía",
-    "forma": "Versión original",
-    "epigrafes": "Poder de mercado",
-    "bloques": 2,
-    "grado": "Parcial"
+    "forma": "Monopolio natural: déficit del precio eficiente y sus tres salidas (subvención, coste medio y segundo óptimo)",
+    "epigrafes": "El déficit: ¿de dónde sale y cuánto vale? | La subvención: ¿qué cuesta mantener el precio eficiente? | El coste medio: ¿qué se pierde cuando paga el usuario?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Monopolio",
+    "area": "Microeconomía",
+    "forma": "Tarifas reguladas en dos partes y no lineales (COASE, 1946; OI, 1971), con tipos no observables",
+    "epigrafes": "La tarifa en dos partes: ¿cómo se recupera el coste fijo sin tocar el margen? | Los tipos distintos: ¿a quién deja fuera la cuota? | El menú de opciones: ¿por qué dos tarifas valen más que una? | La tarifa plenamente no lineal: ¿cuál es el óptimo cuando el tipo no se observa?",
+    "bloques": 4,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Monopolio",
+    "area": "Microeconomía",
+    "forma": "Vinculación estratégica y cierre del paso: beneficio único del monopolio y WHINSTON (1990)",
+    "epigrafes": "La vinculación: ¿puede cerrarse el paso vendiendo dos cosas juntas?",
+    "bloques": 1,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Imposición / tarificación óptima de Ramsey",
+    "area": "Sector público",
+    "forma": "RAMSEY-BOITEUX (1956): monopolio regulado multiproducto con restricción presupuestaria, número de RAMSEY, demandas interdependientes y desviación proporcional",
+    "epigrafes": "El planteamiento: ¿qué se maximiza y con qué restricción? | La solución: ¿qué condición cumplen los precios óptimos? | El número de RAMSEY: ¿qué mide $R$ y entre qué extremos se mueve? | Las demandas interdependientes: ¿por qué deja de valer la elasticidad propia? | La desviación proporcional: ¿qué formulación no depende de la independencia?",
+    "bloques": 5,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Tarificación de carga punta",
+    "area": "Microeconomía",
+    "forma": "BOITEUX (1949) y STEINER (1957): pico firme y desplazamiento del pico",
+    "epigrafes": "El programa: ¿qué condiciones cumplen los precios por periodos? | El pico firme: ¿quién paga la capacidad? | El desplazamiento del pico: ¿qué ocurre cuando la regla invierte los periodos?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Regulación de la tasa de rendimiento (AVERCH y JOHNSON)",
+    "area": "Regulación",
+    "forma": "AVERCH y JOHNSON (1962): sobrecapitalización; retribución por costes y desfase regulatorio",
+    "epigrafes": "El esquema: ¿cómo se determina lo que el servicio ha costado? | El desfase regulatorio: ¿quién se queda lo que se ahorra entre dos revisiones? | La tasa de retorno: ¿qué hace la empresa cuando se le limita su rendimiento sobre el capital?",
+    "bloques": 3,
+    "grado": "Completo"
    },
    {
     "familia": "Regulación con información asimétrica",
     "area": "Regulación",
-    "forma": "Versión original",
-    "epigrafes": "Desarrollo formal: Empresa publica",
+    "forma": "LOEB y MAGAT (1979) y BARON y MYERSON (1982)",
+    "epigrafes": "El mecanismo de LOEB y MAGAT: ¿puede alcanzarse el primer óptimo sin conocer los costes? | El monopolista de costes desconocidos: ¿cómo se plantea el programa cuando la renta cuesta? | La regla de BARON y MYERSON: ¿por qué el regulador acepta una ineficiencia que podría evitar?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Regulación con información asimétrica",
+    "area": "Regulación",
+    "forma": "LAFFONT y TIROLE (1986, 1993): dos tipos, continuo, menú de contratos lineales y propiedad dicotómica",
+    "epigrafes": "El marco: ¿qué cambia cuando el coste se observa pero no se descompone? | Los dos tipos: ¿qué compra el regulador distorsionando al ineficiente? | El continuo y el menú de contratos lineales: ¿por qué bastan unas pocas reglas sencillas? | La propiedad dicotómica: ¿distorsiona la asimetría los precios o la retribución?",
+    "bloques": 4,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Regulación con información asimétrica",
+    "area": "Regulación",
+    "forma": "Dinámica: efecto trinquete (FREIXAS, GUESNERIE y TIROLE, 1985), renegociación e inversión hundida",
+    "epigrafes": "El efecto trinquete: ¿qué pierde la empresa por ser eficiente? | La renegociación: ¿qué cambia si el contrato solo puede alterarse de mutuo acuerdo? | La inversión hundida: ¿puede prometerse que no se expropiará lo ya invertido?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Regulación con información asimétrica",
+    "area": "Regulación",
+    "forma": "Captura como problema de agencia (LAFFONT y TIROLE) y auditoría (BARON y BESANKO)",
+    "epigrafes": "La captura como problema de agencia: ¿qué cuesta impedir que el regulador se venda? | La auditoría: ¿cuánto cuesta comprar la información en vez de pagarla con renta?",
     "bloques": 2,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Regulación con información asimétrica",
+    "area": "Regulación",
+    "forma": "Competencia por referencia (SHLEIFER, 1985)",
+    "epigrafes": "La competencia por referencia: ¿cómo se compite contra quien no compite?",
+    "bloques": 1,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Regulación con información asimétrica",
+    "area": "Regulación",
+    "forma": "Esquemas de potencia en la práctica: precio máximo RPI-X y descomposición de la exigencia de mejora",
+    "epigrafes": "El extremo de alta potencia: ¿qué se compra con el precio fijo y el precio máximo? | La práctica: ¿qué hacen los reguladores que comparan?",
+    "bloques": 2,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Teoría económica de la regulación (STIGLER, PELTZMAN y BECKER)",
+    "area": "Regulación",
+    "forma": "Equilibrio político de PELTZMAN (1976) y BECKER (1983)",
+    "epigrafes": "El equilibrio político: ¿por qué el regulador no entrega todo a la industria?",
+    "bloques": 1,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Precio de acceso (ECPR y acceso de RAMSEY)",
+    "area": "Regulación",
+    "forma": "Regla de los componentes eficientes (WILLIG, 1979) y acceso de RAMSEY (LAFFONT y TIROLE, 1994; ARMSTRONG, DOYLE y VICKERS, 1996)",
+    "epigrafes": "El coste de oportunidad: ¿qué pierde quien deja pasar? | Los límites de la regla: ¿y si el precio minorista no está regulado? | El acceso de RAMSEY: ¿y si se eligen a la vez los dos precios?",
+    "bloques": 3,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Precio de acceso (ECPR y acceso de RAMSEY)",
+    "area": "Regulación",
+    "forma": "Acceso recíproco entre redes y colusión por el peaje",
+    "epigrafes": "El acceso recíproco: ¿y si cada uno necesita al otro?",
+    "bloques": 1,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Precio de acceso (ECPR y acceso de RAMSEY)",
+    "area": "Regulación",
+    "forma": "Acceso e inversión: coste incremental de largo plazo",
+    "epigrafes": "El acceso y la inversión: ¿quién paga la red nueva?",
+    "bloques": 1,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Precio de acceso (ECPR y acceso de RAMSEY)",
+    "area": "Regulación",
+    "forma": "Conductas del integrado: reasignación de costes comunes y estrechamiento de márgenes",
+    "epigrafes": "Las conductas del incumbente: ¿cómo se derrota una obligación de acceso?",
+    "bloques": 1,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Mercados de dos lados (ROCHET y TIROLE)",
+    "area": "Microeconomía",
+    "forma": "Modelo de participación con externalidades cruzadas (ROCHET y TIROLE, 2006; ARMSTRONG, 2006) y test del monopolista hipotético con dos lados",
+    "epigrafes": "La estructura de precios: ¿por qué un precio por debajo del coste no prueba nada? | Las plataformas multilaterales: ¿un mercado o uno por cada lado?",
+    "bloques": 2,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Análisis envolvente de datos (DEA)",
+    "area": "Regulación",
+    "forma": "Aplicación regulatoria: eficiencia de coste radial y regla del mejor valor de la ARegV alemana",
+    "epigrafes": "La comparación de costes: ¿cómo se normalizan las diferencias exógenas?",
+    "bloques": 1,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Frontera estocástica (SFA)",
+    "area": "Regulación",
+    "forma": "Aplicación regulatoria: descomposición del error compuesto y regla del mejor valor de la ARegV alemana",
+    "epigrafes": "La comparación de costes: ¿cómo se normalizan las diferencias exógenas?",
+    "bloques": 1,
     "grado": "Parcial"
    }
   ],
@@ -1232,26 +1384,162 @@
    {
     "familia": "Arancel en equilibrio parcial / arancel óptimo",
     "area": "Comercio internacional",
-    "forma": "Versión original",
-    "epigrafes": "Aranceles | Politica Comercial optima",
+    "forma": "Arancel en equilibrio parcial: la cuña, la descomposición completa del bienestar en las áreas a, b, c, d y e (país pequeño, ΔW = −(b+d); país grande, ΔW = e − (b+d)), magnitud de la pérdida, incidencia y forma específica o ad valorem",
+    "epigrafes": "Arbitraje: ¿qué queda del precio único cuando algo se interpone? | Reparto: ¿quién gana y quién pierde lo que la cuña mueve? | Precio mundial: ¿hay alguna excepción al veredicto? | Margen y renta: ¿qué distingue entonces a unos instrumentos de otros? | Excedentes: ¿con qué se mide el bienestar en equilibrio parcial? | País pequeño: ¿qué altera un arancel y en cuánto? | Las cuatro áreas: ¿cómo se reparte lo que pierde el consumidor? | Magnitud: ¿de qué depende el tamaño de la pérdida? | País grande: ¿por qué el signo pasa a ser ambiguo? | Elasticidades: ¿de qué depende el reparto? | Equivalencia puntual: ¿cuándo son el mismo arancel? | Precio mundial: ¿qué los separa cuando el precio se mueve?",
+    "bloques": 24,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Barreras no arancelarias en equilibrio parcial: arancel implícito de la cuota, destino de la renta y coste de la barrera (ΔW = −(b+d) − ρc), contenido local y barreras de coste, búsqueda de rentas (KRUEGER, 1974) y equivalencia entre arancel y cuota (BHAGWATI, 1965) con sus rupturas",
+    "epigrafes": "Barreras no arancelarias: ¿quién se queda la renta cuando no hay tipo que la fije? | Equivalencia: ¿son instrumentos distintos o el mismo con otro nombre? | Arancel implícito: ¿quién fija el precio cuando lo fijado es la cantidad? | Destino de la renta: ¿quién cobra el rectángulo? | Los instrumentos que actúan sobre el coste: ¿y si la cuña no crea renta alguna? | Contenido local: ¿por qué el precio del insumo es una media y no un límite? | Disipación: ¿por qué cuestan más que el arancel que los iguala? | El teorema: ¿en qué sentido son equivalentes? | Monopolio interior: ¿por qué protege más la cuota? | Perturbaciones: ¿qué asegura cada instrumento? | Crecimiento de la demanda: ¿por qué se endurece la cuota sin que nadie la toque? | Concentración entre los licenciatarios: ¿y si tampoco compiten quienes importan? | Disipación: ¿qué parte del rectángulo sobrevive al reparto?",
+    "bloques": 21,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Instrumentos del lado exportador en equilibrio parcial: subvención e impuesto a la exportación en el país pequeño y en el grande, e impuesto óptimo a la exportación",
+    "epigrafes": "Otros instrumentos tradicionales: ¿qué cambia cuando la cuña se abre sobre lo que se vende fuera? | Subvención a la exportación: ¿qué precio interior sostiene un pago por vender fuera? | Relación real de intercambio: ¿por qué el tamaño del país agrava en vez de compensar? | Impuesto a la exportación: ¿y si en lugar de pagar por exportar se cobra?",
+    "bloques": 15,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Arancel óptimo del país grande con oferta recíproca: t* = 1/ε*, con ε* la elasticidad de la oferta de exportación extranjera (EDGEWORTH, 1894; BICKERDIKE, 1907; JOHNSON, 1950-51), su lectura como monopsonio, tipo frente a factor y medición (BRODA, LIMÃO y WEINSTEIN, 2008)",
+    "epigrafes": "Oferta recíproca: ¿cómo se escribe el mercado mundial de un bien? | La condición de óptimo: ¿dónde se agota la ganancia? | Monopsonio: ¿por qué es exactamente eso un arancel óptimo? | Tipo o factor: ¿por qué la misma fórmula se escribe de dos maneras? | Medición: ¿qué valores toma la elasticidad ajena en los datos? | Relación real de intercambio: ¿qué queda del único motivo que vive en la frontera?",
+    "bloques": 14,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Arancel óptimo con empresas heterogéneas en equilibrio general: término de relación real de intercambio y término de selección, puente con el equilibrio parcial y casos conocidos (DEMIDOVA y RODRÍGUEZ-CLARE, 2009; FELBERMAYR, JUNG y LARCH, 2013; COSTINOT, RODRÍGUEZ-CLARE y WERNING, 2020)",
+    "epigrafes": "La perturbación: ¿en qué se diferencia un arancel de un coste real? | El bienestar: ¿dónde estaba el término que faltaba? | La condición de óptimo: ¿qué fija el arancel que conviene? | El puente con el equilibrio parcial: ¿es el mismo arancel óptimo de siempre? | Los casos conocidos: ¿qué resultados contiene la fórmula? | El diferencial de márgenes: ¿bastan los dos estadísticos también para la política? | El tamaño del mercado: ¿sube o baja el arancel que conviene?",
+    "bloques": 12,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Criterio de BHAGWATI y RAMASWAMI (1963): demostración general del instrumento más próximo a la distorsión (beneficio externo δ, s* = δ) y sus excepciones",
+    "epigrafes": "La demostración: ¿por qué el instrumento eficiente actúa sobre el margen exacto? | Las excepciones: ¿cuándo es la frontera el margen exacto? | Fallos de mercado: ¿por qué piden casi siempre un instrumento interior?",
+    "bloques": 6,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Arancel en equilibrio parcial / arancel óptimo",
+    "area": "Comercio internacional",
+    "forma": "Coste medido de la protección: los triángulos como fracción de la renta y su subestimación",
+    "epigrafes": "La pregunta: ¿qué se mide cuando se mide el coste de la protección? | Los triángulos: ¿por qué sale tan pequeño el coste neto? | La subestimación: ¿qué deja fuera la cifra convencional y en qué dirección la mueve?",
+    "bloques": 6,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Protección efectiva (CORDEN)",
+    "area": "Comercio internacional",
+    "forma": "Tasa de protección efectiva con coeficientes técnicos fijos (CORDEN, 1966), ejemplo del automóvil y sus componentes, escalada arancelaria y supuestos",
+    "epigrafes": "Efectiva: ¿qué protege realmente el tipo que figura en la lista arancelaria? | Valor añadido: ¿sobre qué magnitud decide quien produce? | La tasa efectiva: ¿cómo se mide la protección del valor añadido? | El automóvil y sus componentes: ¿cuánto protege un arancel del $25\\%$? | Escalada arancelaria: ¿por qué el tipo crece con el grado de elaboración? | Supuestos: ¿qué no ve la tasa de protección efectiva?",
+    "bloques": 6,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Equivalentes ad valorem e índices de restricción comercial",
+    "area": "Comercio internacional",
+    "forma": "Equivalente ad valorem de una barrera no arancelaria a partir de su efecto sobre las importaciones (KEE, NICITA y OLARREAGA, 2009), con su lectura en el mercado de importación, media arancelaria, índice de ANDERSON y NEARY (1996) y OTRI (ANDERSON y NEARY, 2003) en su aproximación de primer orden, partido en un sumando arancelario y otro no arancelario (KEE, NICITA y OLARREAGA, 2006)",
+    "epigrafes": "Equivalente ad valorem: ¿por qué la literatura mide así toda barrera? | La conversión: ¿cómo se pone un tipo a lo que no lo tiene? | La media arancelaria: ¿por qué no sirve para ordenar países? | El índice de ANDERSON y NEARY: ¿qué arancel uniforme equivale a una estructura? | La medición de KEE, NICITA y OLARREAGA: ¿cuánta protección hay y de qué clase? | Restrictividad: ¿cuánta protección hay en total y en qué instrumentos reside? | Conversión: ¿qué arancel haría lo mismo que una barrera sin tipo? | Agregación: ¿por qué no basta con promediar? | Composición: ¿qué parte de la protección no está en el arancel?",
+    "bloques": 9,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Aranceles en equilibrio general de dos bienes (LERNER, METZLER)",
+    "area": "Comercio internacional",
+    "forma": "Simetría de LERNER (1936), sesgo antiexportador, paradoja de METZLER (1949) y caso de LERNER en el modelo de dos bienes; el teorema de STOLPER-SAMUELSON, remitido al 3.B.5",
+    "epigrafes": "El teorema: ¿qué iguala exactamente la simetría? | El sesgo antiexportador: ¿a quién grava de verdad un arancel? | La premisa: ¿qué convierte un precio relativo en un reparto? | La paradoja de METZLER: ¿puede un arancel abaratar el bien que protege? | El caso de LERNER: ¿puede un arancel empeorar la relación real de intercambio?",
+    "bloques": 7,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Monopolio",
+    "area": "Comercio internacional",
+    "forma": "Discriminación de precios entre mercados: el dumping (VINER, 1923), su efecto sobre el país importador y la venta por debajo del coste",
+    "epigrafes": "El dumping: ¿qué conducta describe exactamente la prueba de precios? | El daño: ¿qué le hace al país importador un precio en frontera más bajo? | La venta por debajo del coste: ¿prueba de predación o respuesta normal a una recesión?",
+    "bloques": 8,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Empresas heterogéneas",
+    "area": "Comercio internacional",
+    "forma": "MELITZ y OTTAVIANO (2008): demanda cuasilineal con margen variable, umbral de costes y libre entrada, economía cerrada y abierta con PARETO y efecto procompetitivo (estructura mínima; el modelo completo, en el 3.B.6)",
+    "epigrafes": "Preferencias: ¿por qué no sirve aquí la función de utilidad habitual? | Demanda residual: ¿de qué depende el precio al que una variedad deja de venderse? | Precios: ¿por qué el margen deja de ser una proporción fija del coste? | Umbral: ¿quién llega a producir y quién no? | Libre entrada: ¿qué fija el nivel del umbral? | Tamaño: ¿por qué selecciona más un mercado mayor? | Supervivencia: ¿cómo pueden convivir más empresas y menos probabilidad de sobrevivir? | Bienestar: ¿por qué basta el umbral para medirlo? | PARETO: ¿qué se está suponiendo al elegir esa distribución? | Forma cerrada: ¿qué se gana con el supuesto? | Dos mercados: ¿cómo decide una empresa a quién vende? | Los dos umbrales: ¿quién produce y quién exporta? | La cuña: ¿es esta la misma cuña del equilibrio parcial? | Entrada: ¿dónde se fija el umbral cuando hay dos mercados? | Efecto procompetitivo: ¿por qué endurece la competencia abrir el mercado?",
+    "bloques": 53,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Empresas heterogéneas",
+    "area": "Comercio internacional",
+    "forma": "Política comercial en MELITZ y OTTAVIANO (2008): composición de la barrera y recaudación, efecto de la protección sobre el umbral, los márgenes y la variedad, tamaño del mercado, liberalización simétrica, asimétrica y preferencial, corto plazo y ventaja comparativa",
+    "epigrafes": "Composición de la barrera: ¿se suma el arancel al coste de transporte o se multiplica por él? | La recaudación ausente: ¿qué se tira al tratar el arancel como un coste de transporte? | Composición de la oferta: ¿cuántas de las variedades que se venden vienen de fuera? | Agregados: ¿por qué todos dependen de un solo número? | El signo: ¿endurece o ablanda la protección el mercado que protege? | Dumping recíproco: ¿por qué vende más barato fuera quien exporta? | El umbral del país grande: ¿qué queda bajo comercio de la ventaja de tamaño? | El tamaño del socio: ¿por qué no aparece en el umbral propio? | Acceso y especialización: ¿puede un mercado pequeño compensar su dimensión? | El caso simétrico: ¿qué ocurre cuando los dos países abren a la vez? | La entrada bajo apertura simétrica: ¿dónde se instalan las empresas? | El caso asimétrico: ¿qué le ocurre a quien abre su mercado y no obtiene nada a cambio? | La relocalización de la entrada: ¿por qué el bienestar se mueve en ese sentido? | Las empresas instaladas: ¿qué queda del equilibrio cuando nadie entra ni sale del sector? | La liberalización a entrada dada: ¿quién gana en cada horizonte? | El sistema con tres países: ¿cómo se generaliza la condición de entrada? | El acuerdo preferencial: ¿quién gana y quién pierde cuando dos de los tres se entienden? | El índice tecnológico: ¿cómo entra una ventaja de costes en el umbral? | La retroalimentación: ¿por qué la ventaja se refuerza en lugar de agotarse?",
+    "bloques": 51,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Empresas heterogéneas",
+    "area": "Comercio internacional",
+    "forma": "Estadísticos suficientes de ARKOLAKIS, COSTINOT y RODRÍGUEZ-CLARE (2012) en el modelo de MELITZ con PARETO y aranceles: cuota de gasto doméstico, elasticidad comercial y sus dos márgenes, crítica de MELITZ y REDDING (2015), equilibrio en variaciones y contraste con MELITZ y OTTAVIANO",
+    "epigrafes": "Preferencias: ¿por qué vuelve la CES después de haberse descartado? | Tecnología y selección: ¿qué queda del umbral cuando el coste lo fija el salario? | El arancel: ¿sobre qué base se liquida y adónde va lo recaudado? | El cierre: ¿qué condición convierte el salario en un precio de equilibrio? | Definición: ¿qué mide exactamente la cuota de gasto doméstico? | La derivación: ¿por qué bastan dos números? | La magnitud: ¿cuánto resulta ser entonces la ganancia? | El argumento: ¿qué añade la selección que los dos números no recogen? | Los dos márgenes: ¿quién ajusta cuando encarece comerciar? | La distribución de PARETO: ¿qué hace constante la elasticidad? | Las tres ecuaciones: ¿qué queda del modelo al diferenciarlo? | Los dos coeficientes: ¿qué miden exactamente las dos letras nuevas? | El bienestar: ¿sigue resumiendo el umbral lo que se gana? | La liberalización unilateral: ¿por qué gana el país que abre? | La expansión del mercado: ¿endurece el tamaño la selección? | El contraste con MELITZ y OTTAVIANO: ¿cuál de los dos signos describe el mundo?",
+    "bloques": 49,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Modelo de gravedad",
+    "area": "Comercio internacional",
+    "forma": "Ecuación de gravedad derivada del modelo de MELITZ con aranceles: gasto bilateral, capacidad tecnológica que alcanza el destino y margen extensivo",
+    "epigrafes": "Gravedad: ¿de dónde sale la forma que la literatura estima?",
+    "bloques": 4,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Protección en venta (GROSSMAN y HELPMAN)",
+    "area": "Comercio internacional",
+    "forma": "GROSSMAN y HELPMAN (1994): agencia común con contribuciones veraces (BERNHEIM y WHINSTON, 1986), arancel de equilibrio político t_i/(1+t_i) = [(I_i − α_L)/(ω + α_L)]·z_i/ε_M,i y su contraste (GOLDBERG y MAGGI, 1999; GAWANDE y BANDYOPADHYAY, 2000)",
+    "epigrafes": "Protección en venta: ¿cuánta obtiene cada sector? | El antecedente: ¿qué dejaban sin resolver los modelos anteriores? | La economía: ¿sobre qué estructura se monta el juego? | Las preferencias del gobierno: ¿qué maximiza quien decide? | El juego: ¿qué clase de interacción es la compra de protección? | El equilibrio: ¿qué tipo resulta de la puja? | La lectura: ¿qué dice cada pieza de la fórmula? | Las predicciones: ¿qué dice este modelo que no dijera ninguno anterior? | El contraste: ¿resiste el modelo los datos?",
+    "bloques": 29,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Protección en venta (GROSSMAN y HELPMAN)",
+    "area": "Comercio internacional",
+    "forma": "GROSSMAN y HELPMAN (1995): guerra arancelaria entre gobiernos políticamente motivados (apoyo político más 1/ε*), acuerdo comercial y valor del compromiso (MAGGI y RODRÍGUEZ-CLARE, 1998); consolidación como techo",
+    "epigrafes": "Compromiso: ¿por qué dejó el arancel de ser un instrumento disponible? | El compromiso: ¿por qué aceptaría atarse las manos un gobierno que vende protección? | La consolidación: ¿por qué es el tipo consolidado lo que saca el arancel de la política interior?",
+    "bloques": 3,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Coordinación internacional (juego de cooperación)",
+    "area": "Comercio internacional",
+    "forma": "Guerra arancelaria entre países grandes: el libre comercio no es equilibrio y el mundo pierde (JOHNSON, 1953-54), y su versión políticamente motivada (GROSSMAN y HELPMAN, 1995)",
+    "epigrafes": "Guerra arancelaria: ¿qué queda del argumento cuando el otro responde? | El compromiso: ¿por qué aceptaría atarse las manos un gobierno que vende protección?",
+    "bloques": 3,
+    "grado": "Parcial"
+   },
+   {
+    "familia": "Acción colectiva (OLSON)",
+    "area": "Comercio internacional",
+    "forma": "OLSON (1965) aplicado a la protección: ganadores concentrados frente a perdedores difusos sobre las áreas del diagrama, el polizón, el tamaño del grupo y la inversión de la escala",
+    "epigrafes": "Organización: ¿por qué se imponen los que ganan menos en total? | Supervivencia: ¿por qué dura lo que cuesta tan poco, y con el instrumento más caro? | El reparto de las áreas: ¿qué se juega exactamente cada parte? | El polizón: ¿por qué es la presión política un bien público? | El tamaño del grupo: ¿basta con ser pocos? | La inversión de la escala: ¿por qué se elige el instrumento que más cuesta al país?",
     "bloques": 2,
     "grado": "Parcial"
    },
    {
-    "familia": "Empresas heterogéneas",
+    "familia": "Votante mediano (MAYER)",
     "area": "Comercio internacional",
-    "forma": "Marco ACR / \"modelo ARA\" (Arkolakis-Costinot-Rodríguez-Clare 2012)",
-    "epigrafes": "Modelo ARA: Equilibrio General",
-    "bloques": 35,
-    "grado": "Completo"
-   },
-   {
-    "familia": "Empresas heterogéneas",
-    "area": "Comercio internacional",
-    "forma": "Melitz-Ottaviano (2008)",
-    "epigrafes": "Productor | Condicion de libre entrada: Beneficio esperado | Modelo MELITZ-OTTAVIANO: Comercio intrasectorial y aranceles",
-    "bloques": 43,
-    "grado": "Completo"
+    "forma": "MAYER (1984): arancel que elige el votante mediano, con factores específicos y en HECKSCHER-OHLIN, propiedad concentrada y coste de votar",
+    "epigrafes": "El votante mediano en frontera: ¿qué tipo elige una mayoría? | La propiedad concentrada: ¿qué vota la mayoría cuando el factor pertenece a unos pocos? | El coste de votar: ¿quién decide realmente? | Lo que queda en pie: ¿explica algo la regla de la mayoría?",
+    "bloques": 3,
+    "grado": "Parcial"
    }
   ],
   "3.B.10": [
@@ -2164,22 +2452,25 @@
   ],
   "Imposición / tarificación óptima de Ramsey": [
    "3.A.16",
-   "3.A.20",
    "3.B.16",
-   "4.B.11"
+   "4.B.11",
+   "3.A.20"
   ],
   "Tablas input-output": [
    "3.A.31"
   ],
   "Análisis envolvente de datos (DEA)": [
-   "3.A.12"
+   "3.A.12",
+   "3.A.20"
   ],
   "Frontera estocástica (SFA)": [
-   "3.A.12"
+   "3.A.12",
+   "3.A.20"
   ],
   "Monopolio": [
    "3.A.17",
-   "3.A.20"
+   "3.A.20",
+   "3.B.7"
   ],
   "Regulación con información asimétrica": [
    "3.A.20"
@@ -2380,7 +2671,8 @@
   ],
   "Modelo de gravedad": [
    "3.B.10",
-   "3.B.16"
+   "3.B.16",
+   "3.B.7"
   ],
   "Enfoque de elasticidades": [
    "3.B.12"
@@ -2453,7 +2745,8 @@
   "Coordinación internacional (juego de cooperación)": [
    "3.B.16",
    "3.B.19",
-   "3.B.41"
+   "3.B.41",
+   "3.B.7"
   ],
   "Valoración de bonos: valor actual y TIR": [
    "3.B.24"
@@ -2518,6 +2811,45 @@
   ],
   "Jugadores con veto": [
    "3.B.36"
+  ],
+  "Test del monopolista hipotético (pérdida crítica)": [
+   "3.A.20"
+  ],
+  "Presión al alza sobre los precios (UPP y GUPPI)": [
+   "3.A.20"
+  ],
+  "Tarificación de carga punta": [
+   "3.A.20"
+  ],
+  "Regulación de la tasa de rendimiento (AVERCH y JOHNSON)": [
+   "3.A.20"
+  ],
+  "Teoría económica de la regulación (STIGLER, PELTZMAN y BECKER)": [
+   "3.A.20"
+  ],
+  "Precio de acceso (ECPR y acceso de RAMSEY)": [
+   "3.A.20"
+  ],
+  "Mercados de dos lados (ROCHET y TIROLE)": [
+   "3.A.20"
+  ],
+  "Protección efectiva (CORDEN)": [
+   "3.B.7"
+  ],
+  "Equivalentes ad valorem e índices de restricción comercial": [
+   "3.B.7"
+  ],
+  "Aranceles en equilibrio general de dos bienes (LERNER, METZLER)": [
+   "3.B.7"
+  ],
+  "Protección en venta (GROSSMAN y HELPMAN)": [
+   "3.B.7"
+  ],
+  "Acción colectiva (OLSON)": [
+   "3.B.7"
+  ],
+  "Votante mediano (MAYER)": [
+   "3.B.7"
   ]
  }
 }
