@@ -270,7 +270,7 @@ window.EditorLatex = (() => {
   /**
    * Crea el editor en «sitio» con el texto del tema. opciones: {notas: significado de cada color, base: '/datos/<carpeta del tema>'
    * (para las imágenes), alCambiar(), alDesplazar()}
-   * Devuelve un mando: {vista, texto(), ponerTexto(t), reiniciar(t), posArriba(), irA(pos), siguienteColor(color), ajustar(), destruir()}
+   * Devuelve un mando: {vista, texto(), ponerTexto(t), aplicarCambios(eds), reiniciar(t), posArriba(), irA(pos), siguienteColor(color), ajustar(), destruir()}
    */
   function crear(sitio, textoInicial, opciones) {
     const CM = window.CM;
@@ -901,6 +901,18 @@ window.EditorLatex = (() => {
         silencio = true;
         vista.dispatch({ changes: d, annotations: Transaction.addToHistory.of(false) });
         silencio = false;
+      },
+      /** 0.56 (E1): lo que llega de fuera, ya junto con lo escrito (guardado.js): solo esos trozos (eds: [{desde, hasta,
+       *  texto}], sobre el texto de ahora), sin mover el cursor (lo puesto justo en él queda detrás) ni entrar en el
+       *  deshacer: ⌘Z sigue deshaciendo lo tuyo */
+      aplicarCambios(eds) {
+        if (!eds || !eds.length) return;
+        silencio = true;
+        try {
+          vista.dispatch({ changes: eds.map((x) => ({ from: x.desde, to: x.hasta, insert: x.texto })), annotations: Transaction.addToHistory.of(false) });
+        } finally {
+          silencio = false;
+        }
       },
       /** Vuelve a empezar con este texto (y sin nada que deshacer), donde se estaba leyendo */
       reiniciar(t) {

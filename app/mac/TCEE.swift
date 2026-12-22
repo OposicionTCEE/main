@@ -2133,6 +2133,245 @@ final class MesaMac: NSObject {
     }
 }
 
+// MARK: - Temas del Editor (0.56, E1)
+
+/// 0.56 (E1): los temas que el Editor tiene abiertos (main/APP.md §8 y main/EDICION_SIMULTANEA.md, «En la app»). Lee cada uno
+/// con su huella de git, lo guarda sin pisar nada (TemaDisco y FirmaAutoria, en Visor/GuardarTemas.swift) y lo vigila para
+/// avisar a la página (PantallaEditor.evento, editor.js) de lo que cambia fuera: la carpeta del tema (Claude Code guarda
+/// escribiendo otro fichero y cambiándole el nombre, así que vigilar solo el fichero lo perdería de vista), el propio fichero
+/// (lo que se escribe dentro) y, de respaldo, una mirada cada segundo, como la Mesa con sus PDF (Recarga.swift). Lo que
+/// escribe la app no se avisa: su firma se da por conocida (VigiaTema.conocer). Guardar y leer van por turnos, en una cola
+/// aparte (un disco lento no para la app); lo demás, en el hilo principal
+final class TemasEditor {
+    weak var web: WKWebView?
+    let raiz: URL
+
+    private final class Abierto {
+        let ruta: String
+        let url: URL
+        var vigia: VigiaTema
+        var carpeta: DispatchSourceFileSystemObject?
+        var fichero: DispatchSourceFileSystemObject?
+        var numero: UInt64 = 0
+        var guardando = 0
+        var leyendo = false
+        var otraMirada = false
+        init(ruta: String, url: URL, firma: FirmaFichero?) {
+            self.ruta = ruta
+            self.url = url
+            vigia = VigiaTema(conocida: firma)
+        }
+    }
+
+    private var abiertos: [String: Abierto] = [:]
+    private var reloj: Timer?
+    private let cola = DispatchQueue(label: "tcee.editor.temas", qos: .userInitiated)
+
+    init(raiz: URL) { self.raiz = raiz.standardizedFileURL }
+
+    private static func ahora() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// La ruta de la página (temario/…/main.tex, relativa a la carpeta TCEE), si es la de un .tex del temario
+    private func url(de ruta: String) -> URL? {
+        let partes = ruta.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard ruta.hasPrefix("temario/"), ruta.hasSuffix(".tex"), !partes.contains(".."), !partes.contains("."),
+              !partes.contains(""), !partes.contains(".git") else { return nil }
+        return raiz.appendingPathComponent(ruta)
+    }
+
+    /// Para el registro: el código del tema (la carpeta), nunca su texto
+    private static func codigo(_ ruta: String) -> String {
+        let p = ruta.split(separator: "/")
+        return p.count >= 2 ? String(p[p.count - 2]) : ruta
+    }
+
+    /// temaAbrir {ruta} → {ok, texto, huella, completo}; {ok:false, codigo: "falta" | "utf8" | "ruta"}
+    func abrir(_ c: [String: Any], _ listo: @escaping ([String: Any]) -> Void) {
+        guard let ruta = c["ruta"] as? String, let url = self.url(de: ruta) else {
+            listo(["ok": false, "codigo": "ruta", "error": "Esa ruta no es la de un tema del temario."])
+            return
+        }
+        cola.async {
+            guard let l = TemaDisco.leer(url) else {
+                DispatchQueue.main.async { listo(["ok": false, "codigo": "falta", "error": "No encuentro el fichero del tema."]) }
+                return
+            }
+            guard let texto = String(data: l.datos, encoding: .utf8) else {
+                RegistroEditor.anotar("\(TemasEditor.codigo(ruta)): abierto sin guardar: no es UTF-8 (\(l.datos.count) bytes)")
+                DispatchQueue.main.async {
+                    listo(["ok": false, "codigo": "utf8", "error": "El fichero del tema no está en UTF-8: el Editor no lo guarda."])
+                }
+                return
+            }
+            let huella = TemaDisco.huella(l.datos)
+            let completo = TemaDisco.completo(l.datos)
+            DispatchQueue.main.async {
+                self.dejar(ruta)
+                let a = Abierto(ruta: ruta, url: url, firma: l.firma)
+                self.abiertos[ruta] = a
+                self.vigilar(a)
+                RegistroEditor.anotar("\(TemasEditor.codigo(ruta)): abierto, \(l.datos.count) bytes\(completo ? "" : ", sin \\end{document}")")
+                listo(["ok": true, "texto": texto, "huella": huella, "completo": completo])
+            }
+        }
+    }
+
+    /// temaCerrar {ruta}: deja de vigilarlo
+    func cerrar(_ c: [String: Any]) -> [String: Any] {
+        guard let ruta = c["ruta"] as? String else { return ["ok": false, "codigo": "ruta"] }
+        if abiertos[ruta] != nil { RegistroEditor.anotar("\(TemasEditor.codigo(ruta)): cerrado") }
+        dejar(ruta)
+        return ["ok": true]
+    }
+
+    /// temaGuardar {ruta, texto, esperado} → {ok, escrito, cambiado, huella, apartado?, huellaApartado, metodo}; o {ok:false,
+    /// codigo: "falta" | "error" | "ruta", error}. La marca de autoría, justo antes de escribir, y la firma, después
+    func guardar(_ c: [String: Any], _ listo: @escaping ([String: Any]) -> Void) {
+        guard let ruta = c["ruta"] as? String, let url = self.url(de: ruta), let texto = c["texto"] as? String else {
+            listo(["ok": false, "codigo": "ruta", "error": "Esa ruta no es la de un tema del temario."])
+            return
+        }
+        let esperado = c["esperado"] as? String ?? ""
+        let a = abiertos[ruta]
+        a?.guardando += 1
+        let datos = Data(texto.utf8)
+        cola.async {
+            let empezar = Date()
+            FirmaAutoria.marcar(url)
+            let huellaNueva = TemaDisco.huella(datos)
+            let r = TemaDisco.guardar(url, datos, esperado: esperado, escrito: { FirmaAutoria.firmar(url, huella: huellaNueva) })
+            let ms = Int(Date().timeIntervalSince(empezar) * 1000)
+            let cod = TemasEditor.codigo(ruta)
+            if r.ok {
+                // por partes (una sola expresión con tantas sumas tarda demasiado en compilar)
+                var linea = "\(cod): guardar, \(datos.count) bytes, \(r.metodo), \(ms) ms"
+                if !r.escrito { linea += ", no escrito: el tema tenía otra cosa" }
+                if r.cambiado {
+                    let apartados = r.apartado?.count ?? 0
+                    let esperando = Int(r.espera * 1000)
+                    linea += ", había cambiado (\(apartados) bytes apartados, \(esperando) ms esperando)"
+                }
+                var firmado = false
+                if let s = FirmaAutoria.situar(url) { firmado = FirmaAutoria.automatica(s.raiz) }
+                linea += firmado ? ", firmado" : ", sin firma (autoría no automática)"
+                RegistroEditor.anotar(linea)
+            } else {
+                RegistroEditor.anotar("\(cod): guardar, \(datos.count) bytes, no guardado: \(r.codigo)")
+            }
+            var d: [String: Any] = ["ok": r.ok, "escrito": r.escrito, "cambiado": r.cambiado, "huella": r.huella,
+                                    "huellaApartado": r.huellaApartado, "metodo": r.metodo]
+            if let ap = r.apartado { d["apartado"] = String(decoding: ap, as: UTF8.self) }
+            if !r.ok { d["codigo"] = r.codigo; d["error"] = r.error }
+            DispatchQueue.main.async {
+                if let a = a {
+                    a.guardando -= 1
+                    if r.escrito, let f = r.firma { a.vigia.conocer(f) }
+                    if r.codigo == "falta" { a.vigia.darPorPerdido() }   // si vuelve, se entrega y la página sigue guardando
+                }
+                listo(d)
+                if let a = a, a.guardando == 0 { self.mirar(a) }   // lo que haya llegado mientras tanto
+            }
+        }
+    }
+
+    private func dejar(_ ruta: String) {
+        guard let a = abiertos.removeValue(forKey: ruta) else { return }
+        a.carpeta?.cancel()
+        a.fichero?.cancel()
+        a.carpeta = nil
+        a.fichero = nil
+        if abiertos.isEmpty { reloj?.invalidate(); reloj = nil }
+    }
+
+    private func vigilar(_ a: Abierto) {
+        let dir = a.url.deletingLastPathComponent()
+        let fd = Darwin.open(dir.path, O_EVTONLY)
+        if fd >= 0 {
+            let fuente = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete, .link], queue: .main)
+            fuente.setEventHandler { [weak self, weak a] in if let a = a { self?.mirar(a) } }
+            fuente.setCancelHandler { Darwin.close(fd) }
+            fuente.resume()
+            a.carpeta = fuente
+        }
+        vigilarFichero(a)
+        if reloj == nil {
+            let r = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.mirarTodos() }
+            r.tolerance = 0.25
+            RunLoop.main.add(r, forMode: .common)
+            reloj = r
+        }
+    }
+
+    /// El propio fichero (lo que se escribe dentro). Cuando lo sustituyen por otro (otro número), se vuelve a vigilar el nuevo
+    private func vigilarFichero(_ a: Abierto) {
+        a.fichero?.cancel()
+        a.fichero = nil
+        a.numero = FirmaFichero.de(a.url)?.numero ?? 0
+        let fd = Darwin.open(a.url.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let fuente = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .extend, .delete, .rename, .attrib], queue: .main)
+        fuente.setEventHandler { [weak self, weak a] in if let a = a { self?.mirar(a) } }
+        fuente.setCancelHandler { Darwin.close(fd) }
+        fuente.resume()
+        a.fichero = fuente
+    }
+
+    private func mirarTodos() {
+        for a in abiertos.values { mirar(a) }
+    }
+
+    private func mirar(_ a: Abierto) {
+        guard abiertos[a.ruta] === a else { return }
+        if a.guardando > 0 || a.leyendo { a.otraMirada = true; return }
+        let firma = FirmaFichero.de(a.url)
+        if let f = firma, f.numero != a.numero { vigilarFichero(a) }
+        switch a.vigia.mirar(firma, ahora: TemasEditor.ahora()) {
+        case .nada:
+            return
+        case .falta:
+            RegistroEditor.anotar("\(TemasEditor.codigo(a.ruta)): el fichero ya no está")
+            avisar(["tipo": "falta", "ruta": a.ruta])
+        case .leer:
+            a.leyendo = true
+            cola.async {
+                let l = TemaDisco.leer(a.url)
+                let huella = l.map { TemaDisco.huella($0.datos) } ?? ""
+                DispatchQueue.main.async {
+                    a.leyendo = false
+                    self.entregar(a, l, huella)
+                    if a.otraMirada { a.otraMirada = false; self.mirar(a) }
+                }
+            }
+        }
+    }
+
+    private func entregar(_ a: Abierto, _ l: TemaDisco.Lectura?, _ huella: String) {
+        guard abiertos[a.ruta] === a, let l = l else { return }   // cerrado, o ya no está: lo dirá la siguiente mirada
+        if a.guardando > 0 { a.otraMirada = true; return }
+        if l.firma == a.vigia.conocida && !a.vigia.faltaAvisada { return }
+        let completo = TemaDisco.completo(l.datos)
+        // a medias: solo cuando lleva 2 s quieto, y si lo leído es lo que se miró (si cambió entre medias, la siguiente mirada)
+        guard completo || l.firma == a.vigia.vista else { return }
+        guard a.vigia.entregar(completo: completo, ahora: TemasEditor.ahora()) else { return }
+        a.vigia.conocer(l.firma)
+        guard let texto = String(data: l.datos, encoding: .utf8) else {
+            RegistroEditor.anotar("\(TemasEditor.codigo(a.ruta)): cambio de fuera que no es UTF-8 (\(l.datos.count) bytes): no se junta")
+            return
+        }
+        var linea = "\(TemasEditor.codigo(a.ruta)): cambio de fuera, \(l.datos.count) bytes"
+        if !completo { linea += ", sin \\end{document}: entregado tras 2 s quieto" }
+        RegistroEditor.anotar(linea)
+        avisar(["tipo": "cambio", "ruta": a.ruta, "texto": texto, "huella": huella])
+    }
+
+    private func avisar(_ datos: [String: Any]) {
+        guard JSONSerialization.isValidJSONObject(datos),
+              let json = try? JSONSerialization.data(withJSONObject: datos),
+              let texto = String(data: json, encoding: .utf8) else { return }
+        web?.evaluateJavaScript("window.PantallaEditor && window.PantallaEditor.evento && window.PantallaEditor.evento(\(texto))", completionHandler: nil)
+    }
+}
+
 final class Puente: NSObject, WKScriptMessageHandler {
     weak var web: WKWebView?
     weak var esquema: Esquema?   // para la carpeta de los audios del cante (op «onda»)
@@ -2144,6 +2383,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
     /// El visor propio con PDFium (0.19, F2): de la 0.19 a la 0.54, la Mesa lo usaba si la página lo pedía al cargarse
     /// (mesaReiniciar {motor}); desde la 0.55 (F5), siempre: el de Apple se quitó
     let lectura = MesaLectura()
+    /// 0.56 (E1): los temas que el Editor tiene abiertos: leerlos, guardarlos y vigilarlos
+    let temas: TemasEditor
     private var sincronizando = false
     /// 0.52: lo que se puede deshacer y rehacer en la Mesa (mesaHistorial, de la página): Edición › Deshacer y Rehacer
     /// (Delegado.validateMenuItem)
@@ -2153,6 +2394,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
         let c = CuentaGitHub(raiz: raiz)
         cuenta = c
         git = GitMac(raiz: raiz, cuenta: c)
+        temas = TemasEditor(raiz: raiz)
         super.init()
         lectura.anotar = { texto in RegistroMesa.anotar(texto) }
         lectura.avisar = { [weak self] datos in self?.mesa.avisar(datos) }
@@ -2362,6 +2604,17 @@ final class Puente: NSObject, WKScriptMessageHandler {
             lectura.guardar(cuerpo, ejecutar: { pdf, poner, quitar, hecho in
                 MesaMac.ejecutarGuardado(pdf: pdf, poner: poner, quitar: quitar, raiz: g.raiz, git: g, listo: hecho)
             }, listo: { r in self.contestar(id, r) })
+        case "temaAbrir":
+            // 0.56 (E1): el Editor abre un tema para guardarlo (TemasEditor)
+            temas.abrir(cuerpo) { r in self.contestar(id, r) }
+        case "temaCerrar":
+            contestar(id, temas.cerrar(cuerpo))
+        case "temaGuardar":
+            temas.guardar(cuerpo) { r in self.contestar(id, r) }
+        case "editorAnotar":
+            // 0.56: una línea de la página en ~/.tcee/editor.log (solo cuentas: la página nunca manda texto de un tema)
+            RegistroEditor.anotar("página: " + String((cuerpo["texto"] as? String ?? "").prefix(300)))
+            contestar(id, ["ok": true])
         default:
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }
@@ -2405,6 +2658,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         web.setValue(false, forKey: "drawsBackground")   // sin destello blanco al abrir en modo oscuro
         if #available(macOS 13.3, *) { web.isInspectable = true }
         puente.web = web
+        puente.temas.web = web      // 0.56: los avisos del Editor (lo que cambia fuera en un tema abierto)
 
         ventana = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -2492,11 +2746,85 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
     }
 
     /// Lo anotado en mesa.log, escrito antes de que acabe la app (la cola del registro escribe aparte)
-    func applicationWillTerminate(_ aviso: Notification) { RegistroMesa.esperar() }
+    func applicationWillTerminate(_ aviso: Notification) {
+        RegistroMesa.esperar()
+        RegistroEditor.esperar()
+    }
 
     /// motivo: "salir" o "recargar" (lo que dice la pregunta); origen, para el registro (solo palabras, nunca nombres de
-    /// documentos). `listo(true)`: se sigue
+    /// documentos). `listo(true)`: se sigue. Desde la 0.56, primero guarda el Editor lo que tenga pendiente
+    /// (guardarEditorAntes) y, después, lo de la Mesa (preguntarMesaAntesDe)
     private func preguntarAntesDe(_ motivo: String, origen: String, _ listo: @escaping (Bool) -> Void) {
+        preguntandoSalida = true
+        guardarEditorAntes(motivo, origen: origen) { seguir in
+            guard seguir else {
+                self.preguntandoSalida = false
+                listo(false)
+                return
+            }
+            self.preguntarMesaAntesDe(motivo, origen: origen, listo)
+        }
+    }
+
+    // MARK: - Salir o recargar con temas sin guardar en el Editor (0.56, E1)
+    // Antes de salir o recargar, el Editor guarda lo que le quede (PantallaEditor.guardarTodo, editor.js: espera a lo que se
+    // esté guardando y guarda lo escrito; 8 s como mucho). Si no puede (el fichero de un tema ya no está, el freno de un texto
+    // vacío o sin \end{document}, un error del disco) o no contesta, pregunta la app, con el Editor a la vista
+
+    /// La consulta del Editor en curso: lo que llega tarde no cuenta
+    private var consultaEditor = 0
+    static let jsGuardarEditor = "return (window.PantallaEditor && window.PantallaEditor.guardarTodo) ? await window.PantallaEditor.guardarTodo() : true"
+
+    private func guardarEditorAntes(_ motivo: String, origen: String, _ listo: @escaping (Bool) -> Void) {
+        consultaEditor += 1
+        let n = consultaEditor
+        let acabar: (Bool?, String) -> Void = { ok, como in
+            guard self.consultaEditor == n else { return }
+            self.consultaEditor += 1
+            RegistroEditor.anotar("app: \(motivo) (\(origen)), \(como)")
+            if ok == true { listo(true); return }
+            self.preguntarEditor(motivo, sinRespuesta: ok == nil, listo)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { acabar(nil, "el Editor no ha acabado de guardar en 8 s") }
+        web.callAsyncJavaScript(Delegado.jsGuardarEditor, arguments: [:], in: nil, in: .page) { resultado in
+            switch resultado {
+            case .success(let v):
+                let ok = (v as? Bool) ?? (v as? NSNumber)?.boolValue ?? false
+                acabar(ok, ok ? "el Editor lo tiene todo guardado" : "el Editor no ha podido guardarlo todo")
+            case .failure:
+                acabar(nil, "la página no contesta al guardado del Editor")
+            }
+        }
+    }
+
+    /// El Editor tiene algo sin guardar (o no se sabe): volver (lo que hace ↩) o seguir igualmente
+    private func preguntarEditor(_ motivo: String, sinRespuesta: Bool, _ listo: @escaping (Bool) -> Void) {
+        traerVentana()
+        web.evaluateJavaScript("window.App && window.App.ir && window.App.ir('editor')", completionHandler: nil)
+        let salir = motivo == "salir"
+        let alerta = NSAlert()
+        alerta.alertStyle = .warning
+        alerta.messageText = sinRespuesta ? "No se ha podido comprobar si el Editor lo tiene todo guardado"
+            : "Hay temas del Editor sin guardar"
+        let cuando = salir ? "cerrar la app." : "recargar la app."
+        if sinRespuesta {
+            alerta.informativeText = "Si algún tema tiene cambios sin guardar, se pierden al " + cuando
+        } else {
+            alerta.informativeText = "El Editor no ha podido guardar algún tema (lo dice arriba, en cada uno). Si sigues, lo que "
+                + "no se ha guardado se pierde al " + cuando
+        }
+        alerta.addButton(withTitle: "Volver")
+        let seguir = alerta.addButton(withTitle: salir ? "Salir igualmente" : "Recargar igualmente")
+        seguir.hasDestructiveAction = true
+        alerta.beginSheetModal(for: ventana) { respuesta in
+            let si = respuesta == .alertSecondButtonReturn
+            RegistroEditor.anotar("app: \(motivo), sin guardar en el Editor: \(si ? "el usuario sigue" : "vuelve")")
+            listo(si)
+        }
+    }
+
+    /// Lo de la Mesa (0.50.1)
+    private func preguntarMesaAntesDe(_ motivo: String, origen: String, _ listo: @escaping (Bool) -> Void) {
         preguntandoSalida = true
         consultaSalida += 1
         let n = consultaSalida

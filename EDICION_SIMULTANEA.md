@@ -37,6 +37,26 @@ Nada se pierde en ningún caso: además, el hook de autoría guarda en git cada 
   `files.saveConflictResolution` a `askUser` en `TCEE.code-workspace`, para que VS Code vuelva a preguntar «Comparar / Sobrescribir» en
   lugar de sobrescribir lo de Claude; al encenderlo, lo devuelve a `overwriteFileOnDisk`. Ese cambio sale después en «Sincronizar».
 
+## En la app (desde la 0.56)
+
+El Editor de la app TCEE guarda los temas por su cuenta y resuelve lo mismo sin VS Code (detalle en `APP.md` §8, «Guardado»):
+
+- **Guarda solo**, a los 1,5 s de dejar de escribir (y con ⌘S, al cambiar de pestaña y al salir), así que lo pendiente dura poco.
+- **Junta por palabras**, no por líneas: en un tema cada párrafo suele ser una línea larga, y dos cambios en frases distintas del
+  mismo párrafo no chocan. Lo que llega de fuera entra en el texto en cuanto está completo, sin esperar a guardar, sin mover el
+  cursor y sin entrar en ⌘Z.
+- **Un choque** (los dos cambiasteis el mismo trozo) deja lo tuyo en el texto y lo del otro en una lista aparte, con *Usar la del
+  agente* y *Descartar*, en vez de dejarlo comentado debajo, como el panel. Si los dos añadisteis algo en el mismo sitio, quedan los
+  dos, primero lo tuyo.
+- **Recuerda las 12 últimas versiones del disco**: si lo que llega parte de una anterior (un programa que guardó una copia vieja), sus
+  añadidos entran y lo que quita o cambia queda aparte como choque, para que nunca deshaga lo tuyo ni lo de otro.
+- **Guarda sin dejar hueco**: el fichero se intercambia de un solo gesto del sistema (`RENAME_SWAP`) y lo que había justo antes vuelve
+  a la página, que lo junta si alguien escribió entre medias.
+- **Autoría**: firma lo guardado a nombre del usuario, como el panel (`AUTORIA.md` §2).
+
+Probado con 10.000 historias al azar (el usuario, dos agentes como Claude Code, un guion, copias viejas), sin perder nada
+(`app/pruebas/prueba_guardado.js`). La fusión de VS Code (lo de arriba) sigue igual para quien trabaje allí.
+
 ## Lo que falló en la versión 0.48 (corregido en la 0.49)
 
 La base se actualizaba en cada cambio del editor que llegaba con `document.isDirty === false`, dando por hecho que entonces el editor

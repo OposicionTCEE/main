@@ -42,6 +42,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/latexcm.js` | Modo *LaTeX* del editor sobre CodeMirror: el fichero entero editable, con las notas al pie en el margen (§8). |
 | `app/ui/lib/codemirror/` | CodeMirror 6 en un solo fichero (`codemirror.js`, deja lo que usa la app en `window.CM`), la receta para fabricarlo (`entrada.js`) y sus licencias (§8). |
 | `app/ui/js/editor.js`, `app/ui/css/editor.css` | Pantalla del editor: pestañas, *Limpio* y *LaTeX* (§8). |
+| `app/ui/js/guardado.js` | Guardado del Editor (0.56, §8, «Guardado»): la fusión a tres bandas por palabras y la máquina que guarda un tema sin pisar nada; también para Node (`prueba_guardado.js`). |
 | `app/ui/js/barra.js` | Barra de pestañas del editor, a la derecha: nota nueva por pasos (⌘⇧N) y buscador de temas (⌘P) (§8). |
 | `app/ui/js/nativo.js` | El lado de la página del puente con la envoltura: `Nativo.pedir(op, datos)` y `Nativo.respuesta` (§13). |
 | `app/ui/js/modulos.js` | Carga tal cual los módulos de lógica pura del panel (`main/extension/calendario.js`, `progreso.js`, `inferencia.js`, `parser.js`…): admiten `require('./otro')` y, si quien los carga se los da, `fs` y `path` (Idiomas da a `idiomasPanel.js` un `fs` de solo lectura en memoria, §14). |
@@ -57,6 +58,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/prueba_guardado.js`, `app/pruebas/ver_guardado.js` | Guardado del Editor (0.56, §9): la fusión, la máquina y 10.000 historias al azar con un disco de mentira; y la página con la envoltura imitada. |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
 ## 3. El esquema tcee:// (una sola procedencia, solo lectura)
@@ -70,7 +72,7 @@ Arquitectura del prototipo 0.1:
 
 Las rutas que salen de TCEE (`..` o enlaces) dan 403. Nada se guarda en caché (`no-store`). Como todo viene de la misma procedencia,
 las pantallas usan `fetch('/datos/…')` sin más. Lo que no es leer ficheros va por el puente con la envoltura (mensajes de la página a
-Swift, §13), nunca por este esquema: el Calendario del Mac (§13) y git (§15).
+Swift, §13), nunca por este esquema: el Calendario del Mac (§13), git (§15) y, desde la 0.56, guardar los temas del Editor (§8).
 
 ## 4. Instalar y ver cambios
 
@@ -176,7 +178,7 @@ la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScr
   `.build/cuerpo` y `main/config/bloques.json`.
 - Secciones aún vacías (Cante, Test, Idiomas, Relaciones): dicen que siguen en el Panel Oposición de VS Code.
 
-## 8. Editor (v0.6, fase visual: no guarda)
+## 8. Editor (v0.6, fase visual; desde la 0.56, guarda los temas)
 
 Para que el usuario vea cómo sería escribir los temas en la app. v0.2 (6/12/2026): la primera versión, con tres modos. v0.3
 (6/12/2026), con lo que pidió al verla: *LaTeX* editable de corrido, como en VS Code, con las notas al pie a la derecha y también
@@ -184,11 +186,12 @@ editables; fuera *Con marcas*; varios temas abiertos en pestañas, con la barra 
 (6/12/2026): en *LaTeX*, fórmulas e imágenes dibujadas como en *Limpio*; el índice con su propia barra de desplazamiento. v0.5
 (6/12/2026): estructura resaltada, negrita y cursiva a la vista, pliegues, buscador de temas y nota nueva en la barra de pestañas. v0.6
 (6/12/2026): la nota y el buscador a la derecha, la nota por pasos como en VS Code, el editor como sección del menú.
-**No guarda nada**: se puede escribir para probar; lo cambiado vive en memoria mientras la app está abierta (también si se cierra la
-pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuenta los cambios de prueba y tiene *Deshacer*; ⌘S lo recuerda.
+**Desde la 0.56 (E1), guarda los temas**: solo, al dejar de escribir, y sin pisar lo que Claude Code u otro programa cambie a la vez
+(abajo, «Guardado»). Hasta la 0.55 no guardaba nada: lo cambiado vivía en memoria y se perdía al cerrar la app. Fuera de la app (las
+pruebas en Chromium, un navegador) sigue como entonces: los cambios son de prueba, la barra los cuenta y tiene *Deshacer*.
 
 - **Pestañas** (primer nivel, arriba): una por tema abierto, con su código y su título corto, y un punto en vez del aspa si tiene
-  cambios de prueba. Se abren desde la ficha de Temas (*Abrir en el editor*, o doble clic en el lomo o la fila); si el tema ya está
+  algo sin guardar (fuera de la app, cambios de prueba). Se abren desde la ficha de Temas (*Abrir en el editor*, o doble clic en el lomo o la fila); si el tema ya está
   abierto, se va a su pestaña. ⌘⌥→ y ⌘⌥← pasan de una a otra (⌃Tab es ahora el carrusel de secciones, §6); ⌘W, el aspa o el botón
   central del ratón la cierran; con el foco en las pestañas, ← → Inicio Fin y Supr. Al cerrar la última, el editor se queda vacío
   («Ningún tema abierto», con ⌘P y ⌘⇧N a mano): es una sección del menú, que vuelve a sus temas abiertos.
@@ -281,6 +284,54 @@ pestaña de un tema y se vuelve a abrir) y se pierde al cerrarla. La barra cuent
   `main/extension/escritura.js` se carga tal cual (`modulos.js`), así que una regla cambiada allí cambia aquí. Desde el 7/12/2026,
   ⌃H, ⌃C y ⌘⌥U, y los atajos del editor (⌘P, ⇧⌘N, ⌘Y, ⌘1, ⌘2, ⌥⌘E, ⌥⌘K, ⌥⌘← ⌥⌘→, ⌘W), se cambian en Ajustes › General › Atajos
   de teclado (§19), de prueba; ⌘B y ⌘I quedan fijos. Prueba: `ver_escritura.js` (§9).
+
+### Guardado (0.56, E1; diseño en la pestaña «Guardado del Editor» del Plan)
+
+Aprobado por el usuario el 22/12/2026 a las 19:00 («Aprobado, ejecútalo con Agente si hace falta para empezar a trabajar sobre
+nuestra App»). Lo que se ve: junto a *Limpio · LaTeX*, un indicador discreto: «Guardado» (punto verde), «Sin guardar» y
+«Guardando…» (punto del color de la app) y, en rojo, lo que pide atención (el freno, el fichero que ya no está, un error, que se
+vuelve a probar a los 5 s). La pestaña lleva el punto mientras queda algo sin guardar.
+
+- **Cuándo guarda**: a los 1,5 s de dejar de escribir (en *LaTeX* y en el bloque abierto de *Limpio*); con ⌘S, en el acto; al
+  cambiar de pestaña o cerrarla; antes de *Compilar* y de *Claude* (que de momento solo avisan de que llegarán); al añadir una
+  nota (⇧⌘N; si el tema no está abierto, se guarda y se deja de vigilar); y al salir de la app o recargarla (⌘Q, el Dock, el
+  botón rojo, apagar el Mac, ⌘R): la envoltura pide a la página que guarde lo pendiente (`PantallaEditor.guardarTodo`, 8 s como
+  mucho) y, si no puede o no contesta, pregunta, con el Editor a la vista (*Volver* o *Salir igualmente*); después viene la
+  pregunta de la Mesa (§21, 0.50.1).
+- **Lo que llega de fuera** (Claude Code, un guion, otra app): la envoltura vigila cada tema abierto (su carpeta, porque Claude
+  Code guarda escribiendo otro fichero y cambiándole el nombre; el propio fichero; y una mirada cada segundo de respaldo) y se lo
+  da a la página cuando está completo: con `\end{document}` en sus 2 últimos KB (los 146 temas lo tienen) o, si no, cuando lleva
+  2 s sin cambiar. La página lo junta con lo escrito (`app/ui/js/guardado.js`): fusión a tres bandas **por palabras** desde la
+  versión del disco de la que parte lo llegado, que busca entre las 12 últimas que ha visto. Entra en el texto sin mover el
+  cursor y sin entrar en ⌘Z (`Transaction.addToHistory` a falso, `EditorLatex.aplicarCambios`); en *Limpio*, el bloque que se
+  está escribiendo sigue abierto si lo de fuera no lo toca y, si lo toca, se vuelve a abrir con lo junto y el cursor en su sitio.
+- **Choques**: si los dos cambiaron el mismo trozo, en el texto queda lo tuyo y lo del otro, en la lista de choques (el botón rojo
+  «N choques» junto al estado: *Usar la del agente* o *Descartar*; los de una misma llegada, juntos, con *Descartar todos*). Si los
+  dos añadieron algo en el mismo sitio, quedan los dos, primero lo tuyo. Si lo llegado parte de una versión anterior a la última
+  conocida (una copia vieja), sus añadidos entran y lo que quita o cambia queda aparte, como choque «copia vieja» (gana lo tuyo);
+  si parte de la última, se junta entero.
+- **Guardar sin pisar nada** (`TemaDisco.guardar`, `app/mac/Visor/GuardarTemas.swift`): la envoltura escribe el texto entero en un
+  fichero temporal (en `temario/.git/autoria/editor`, que git nunca guarda; fuera del temario, junto al fichero) y lo intercambia
+  con el del tema de un solo gesto del sistema (`renamex_np` con `RENAME_SWAP`). Lo que había justo antes queda en el temporal: se
+  lee (si alguien lo estaba escribiendo a medias, se espera a que acabe, 10 s como mucho), se borra y, si no era lo que la página
+  esperaba (se compara su huella de git), vuelve a la página, que lo junta y guarda otra vez. Si el disco no admite el
+  intercambio, se comprueba que el tema sigue como se esperaba y se cambia de nombre (`guardarSinIntercambio`), y se apunta.
+- **Freno**: nunca guarda solo un texto vacío, ni uno sin `\end{document}` si el del disco lo tenía: lo dice y espera (⌘S lo
+  guarda igual).
+- **Si el fichero desaparece** (borrado o con otro nombre, y 2 s sin volver): deja de guardar, lo dice y conserva el texto
+  (*Copiar el texto*; cerrar la pestaña pide una segunda vez). Si vuelve, junta y sigue guardando.
+- **Autoría**, como el panel (`AUTORIA.md` §2): justo antes de escribir, la marca en `guardando.tsv`; en cuanto lo nuevo está en
+  el tema (antes de leer lo apartado), la firma en `usuario.tsv` (huella de git, ruta, fecha y origen `app`); solo si
+  `temario/.git/autoria/modo` dice `automatico`.
+- **Registro**: `~/.tcee/editor.log` (se recorta solo, como `mesa.log`), solo con cuentas (bytes, método, milisegundos, choques),
+  nunca con texto de un tema; la página manda lo suyo por la op `editorAnotar`. Claude lo lee por el puente si algo falla.
+- **Puente** (ampliado, nunca cambiado; clase `TemasEditor` de TCEE.swift): `temaAbrir {ruta}` → `{texto, huella, completo}` (o
+  `codigo: falta | utf8 | ruta`); `temaGuardar {ruta, texto, esperado}` → `{escrito, cambiado, huella, apartado, huellaApartado,
+  metodo}` (o `codigo: falta | error | ruta`); `temaCerrar {ruta}`; `editorAnotar {texto}`. Avisos a la página:
+  `PantallaEditor.evento({tipo: 'cambio', ruta, texto, huella})` y `{tipo: 'falta', ruta}`. Solo rutas `temario/…/*.tex`.
+- **Sin la envoltura** (las pruebas en Chromium, un navegador), como antes de la 0.56: cambios de prueba, en memoria.
+- **Pruebas**: `prueba_guardado.js` y `ver_guardado.js` (§9) y, al instalar, `Pruebas/PruebasGuardar.swift` (el intercambio de
+  dos ficheros de verdad, en el disco del Mac; `VISOR.md` §8).
 
 ### CodeMirror en la app
 
@@ -406,6 +457,20 @@ búsqueda y luego cierra la ventana, y General cuenta 4 cambiados. Después los 
 resalta y ⌃H ya no; la hoja ⌥⌘K enseña ⌃⌥H. Al recargar, vuelven los de fábrica (también en el menú de la app). Con la app anterior:
 los del menú, desactivados, y ⌘, no se le puede poner a otra acción.
 Usan WebKit si está instalado y, si no, Chromium. En la nube WebKit no se puede descargar: la prueba real de WebKit es la app en el Mac.
+
+Guardado del Editor (0.56, §8, «Guardado»): `node main/app/pruebas/prueba_guardado.js [--corto | --historias N] [--desde a --hasta b]
+[--variantes regex] [tema.tex]` prueba la fusión por palabras, la máquina del guardado paso a paso (choques, *Usar la del agente* y
+*Descartar*, el freno, el fichero que falta y vuelve, `guardarTodo`) y, con el módulo de verdad, historias al azar con un disco de
+mentira que se comporta como el de verdad (números de fichero, cambios de nombre, el intercambio, escrituras a medias): el usuario
+escribiendo a ráfagas, dos agentes como Edit, un guion que reescribe el fichero dentro (a veces despacio), un programa que guarda
+copias viejas y una copia muy vieja (más que las 12 versiones recordadas), con variantes (guardar a los 10 y 60 s, sin intercambio, y
+una que recuerda solo la última versión y debe fallar, para saber que la prueba detecta pérdidas). Con un tema como argumento usa un
+trozo de él (solo se lee); si no, uno inventado. Antes de publicar un cambio de `guardado.js`, 10.000 historias de la variante de
+diseño con 0 pérdidas, repartidas en los dos núcleos (`--historias 10000 --desde 1 --hasta 5000` y `--desde 5001 --hasta 10000`, a la
+vez); para el día a día, `--corto` (100 de cada variante, un minuto). `node main/app/pruebas/ver_guardado.js [carpeta de capturas]`: la
+página en Chromium con la envoltura imitada y un tema inventado en una carpeta temporal: guarda solo, junta lo de fuera sin perder lo
+escrito ni mover el cursor (en *LaTeX* y en *Limpio* con un bloque abierto), ⌘Z no deshace lo del agente, la lista de choques, ⌘S, el
+fichero que falta y vuelve, `guardarTodo` y el registro sin texto del tema.
 
 ## 10. Siguientes pasos
 
@@ -1929,3 +1994,19 @@ después.
   Abrir dos PDF, dejar uno detrás un minuto y volver a él: se ve en el acto y se pone nítido en seguida (en `mesa.log`, una
   línea «lectura vaciar» a los 60 s). En `mesa.log` no salen ya líneas «medida», «memoria» ni «nitidez». Decir a Claude
   «hecho» y qué no sale como se esperaba.
+  Instalada a las 18:21 (1673 de 1673) y probada por el usuario a las 18:23 (22/12/2026): «Todo funciona perfectamente».
+  F5, hecha.
+
+  **0.56 (22/12/2026; E1: el Editor guarda los temas)**: no es de la Mesa (va aquí porque aquí está el registro de versiones
+  de la app); qué hace y cómo, en §8, «Guardado». El Editor guarda solo a los 1,5 s de dejar de escribir, con ⌘S, al cambiar
+  o cerrar una pestaña y al salir o recargar la app; lo que Claude Code cambie a la vez en el mismo tema entra en el texto sin
+  perder lo tuyo ni mover el cursor, y si los dos cambiáis el mismo trozo, se queda lo tuyo y lo suyo va a la lista de choques.
+  Firma lo guardado a nombre del usuario, como el panel de VS Code.
+  Cómo probarla: instalar. (1) Abrir un tema en el Editor, escribir una frase y parar: a los 1,5 s pone «Guardado»; en VS Code
+  (o en el historial del tema) se ve la frase. (2) Pedir a Claude Code que cambie algo en otro párrafo del mismo tema y, mientras
+  lo hace, seguir escribiendo: lo suyo aparece sin que se mueva el cursor ni se pierda lo tuyo, y se guarda lo de los dos.
+  (3) ⌘Z: deshace lo tuyo, no lo de Claude. (4) La lista de choques: pedir a Claude Code que cambie una frase concreta y, mientras
+  lo hace, cambiar tú las mismas palabras sin parar de escribir; si los dos tocáis las mismas, sale «1 choque» en rojo junto al
+  estado: abrirlo y probar *Usar la del agente* y, con otro, *Descartar*. (5) Escribir algo y, sin esperar, salir con ⌘Q:
+  al abrir otra vez, está guardado. En `~/.tcee/editor.log`, una línea por guardado y por cambio de fuera, sin texto del tema.
+  Decir a Claude «hecho» y qué no sale como se esperaba.

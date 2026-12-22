@@ -11,6 +11,9 @@ window.PantallaEditor = (() => {
   const ANCHO_CON_MARGEN = 1000;   // «Limpio»: a partir de aquí, las notas al pie van en el margen
   const ESPERA = 260;              // «LaTeX»: ms sin escribir antes de rehacer el índice y los recuentos
   const CODIGO = /^[34]\.[AB]\.\d+$/;
+  // 0.56 (E1): con la envoltura de la app, el Editor guarda los temas (guardado.js; main/APP.md §8). Sin ella (las pruebas en
+  // Chromium, un navegador), como antes: los cambios son de prueba y se quedan en la memoria
+  const conPuente = () => !!(window.Guardado && window.Nativo && window.Nativo.disponible());
 
   let raiz = null;                 // #editor
   let barra = null;                // buscador y nota nueva (barra.js)
@@ -75,7 +78,8 @@ window.PantallaEditor = (() => {
       e = { codigo, tema: null, datos: null, doc: null, original: null, modo: ajusteModo() === 'ultimo' ? modoPreferido : ajusteModo(),
         pdf: !!guardado().leer('editorPdf', false), editando: null, pagina: null,
         cm: null, reloj: null, abriendo: null, sucio: false, hojaVieja: false, hojaPintada: false, titulos: [], titulosI: [],
-        firmaIndice: '', firmaLeyenda: '', aviso: null };
+        firmaIndice: '', firmaLeyenda: '', aviso: null,
+        g: null, ruta: null, preparando: null, soloLectura: '', panelChoques: false, cerrarIgual: false };
       estados.set(codigo, e);
     }
     return e;
@@ -131,18 +135,29 @@ window.PantallaEditor = (() => {
     return e;
   }
 
-  /** Al dejar un tema a la vista de otro: lo que se estaba escribiendo queda hecho */
+  /** Al dejar un tema a la vista de otro: lo que se estaba escribiendo queda hecho (y, desde la 0.56, se guarda ya) */
   function soltar(e) {
     if (e.editando != null) terminar(e);
     sincronizarYa(e);
+    if (e.g) e.g.guardar();
   }
 
   function cerrar(codigo) {
     const k = pestanas.indexOf(codigo);
     if (k < 0) return;
     const e = estados.get(codigo);
+    if (e && e.g && e.g.estado() === 'falta' && e.g.pendiente() && !e.cerrarIgual) {
+      e.cerrarIgual = true;
+      avisar(e, 'El fichero de este tema ya no está: lo escrito no se ha guardado. Cópialo con «Copiar el texto» o vuelve a cerrar para cerrarlo igualmente.');
+      return;
+    }
     if (e) {
       soltar(e);
+      if (e.g) {
+        // se guarda lo que quede; si sale bien, se deja de vigilar el fichero (al volver a abrirlo se lee del disco)
+        const g = e.g;
+        g.guardarTodo().then((ok) => { if (ok && e.g === g && !pestanas.includes(codigo)) soltarDisco(e); });
+      }
       if (window.AgenteTema) window.AgenteTema.soltar(codigo);   // el agente sigue; solo se olvida su panel
       clearTimeout(e.aviso);
       e.aviso = null;
@@ -196,11 +211,11 @@ window.PantallaEditor = (() => {
   }
 
   function titlePestana(c, t, sucia) {
-    return `${t ? `Tema ${c}. ${t.titulo}` : `Tema ${c}`}${sucia ? '\nCon cambios de prueba sin guardar' : ''}`;
+    return `${t ? `Tema ${c}. ${t.titulo}` : `Tema ${c}`}${sucia ? (conPuente() ? '\nCon cambios sin guardar' : '\nCon cambios de prueba sin guardar') : ''}`;
   }
 
   function marcarSucio(e) {
-    const s = contarCambios(e) > 0;
+    const s = e.g ? e.g.pendiente() || ['falta', 'freno', 'error'].includes(e.g.estado()) : contarCambios(e) > 0;
     if (s === e.sucio) return;
     e.sucio = s;
     const p = raiz && raiz.querySelector(`.ed-pestana[data-codigo="${e.codigo}"]`);
@@ -251,6 +266,7 @@ window.PantallaEditor = (() => {
     if (e.abriendo) return e.abriendo;
     e.abriendo = (async () => {
       const [tema] = await Promise.all([pedirDatos(e), cargarKatex(), cargarNotas()]);
+      if (tema && !e.doc) await prepararDoc(e, tema);
       e.abriendo = null;
       if (!e.pagina) return;   // se cerró mientras tanto
       if (!tema) {
@@ -259,15 +275,286 @@ window.PantallaEditor = (() => {
         e.pagina.querySelector('.ed-cm').innerHTML = aviso;
         return;
       }
-      if (!e.doc) crearDoc(e, tema);
       presentar(e);
     })();
     return e.abriendo;
   }
 
-  function crearDoc(e, tema) {
-    e.doc = new window.LatexHTML.Documento(tema.texto, { base: `/datos/${window.Datos.ruta(tema.ruta)}`, notas: notasInfo }).render();
+  function crearDoc(e, tema, texto) {
+    e.doc = new window.LatexHTML.Documento(texto != null ? texto : tema.texto, { base: `/datos/${window.Datos.ruta(tema.ruta)}`, notas: notasInfo }).render();
     e.original = { antes: e.doc.antes, final: e.doc.cola + e.doc.despues };
+  }
+
+  // ------------------------------------------------------------------ guardar (0.56, E1; guardado.js y main/APP.md §8)
+  /** El documento del tema. Con la envoltura, con lo que hay ahora en el disco (y su huella), y su guardado */
+  function prepararDoc(e, tema) {
+    if (e.doc) return Promise.resolve();
+    if (!e.preparando) {
+      e.preparando = (async () => {
+        let disco = null;
+        const ruta = `${tema.ruta}/main.tex`;
+        if (conPuente()) {
+          try {
+            disco = await window.Nativo.pedir('temaAbrir', { ruta }, 30000);
+            e.soloLectura = '';
+          } catch (err) {
+            e.soloLectura = err && err.codigo === 'utf8' ? 'Este tema no está en UTF-8: el Editor no lo guarda.'
+              : `No he podido abrir el fichero del tema para guardarlo (${(err && err.message) || 'error'}): lo que cambies aquí no se guarda.`;
+          }
+        }
+        if (!e.doc) {
+          crearDoc(e, tema, disco ? disco.texto : null);
+          if (disco) iniciarGuardado(e, ruta, disco);
+        }
+        e.preparando = null;
+      })();
+    }
+    return e.preparando;
+  }
+
+  function iniciarGuardado(e, ruta, disco) {
+    e.ruta = ruta;
+    e.cerrarIgual = false;
+    e.g = window.Guardado.crear({
+      editor: { texto: () => textoActual(e), poner: (nuevo, eds) => ponerDeFuera(e, nuevo, eds) },
+      puente: { guardar: (texto, esperado) => window.Nativo.pedir('temaGuardar', { ruta, texto, esperado }, 30000) },
+      avisar: (tipo, datos) => alGuardado(e, tipo, datos),
+    });
+    e.g.abrir(disco.texto, disco.huella);
+  }
+
+  /** Deja de guardar y de vigilar el tema (cerrado y guardado): al volver a abrirlo, se lee del disco */
+  function soltarDisco(e) {
+    if (!e.g) return;
+    e.g.cerrar();
+    e.g = null;
+    if (conPuente()) window.Nativo.pedir('temaCerrar', { ruta: e.ruta }).catch(() => {});
+    if (!pestanas.includes(e.codigo)) { e.doc = null; e.original = null; e.choquesVistos = 0; e.panelChoques = false; }
+  }
+
+  /** Lo que hay ahora en el Editor: el LaTeX y, en «Limpio», también el bloque que se está escribiendo */
+  function textoActual(e) {
+    if (e.modo === 'latex' && e.cm) return e.cm.texto();
+    const t = e.doc.texto();
+    const ta = textareaAbierta(e);
+    const b = ta && e.doc.bloques[e.editando];
+    if (!b) return t;
+    const ini = e.doc.inicioBloque(e.editando);
+    return t.slice(0, ini) + ta.value + /\s*$/.exec(b.src)[0] + t.slice(ini + b.src.length);
+  }
+
+  function textareaAbierta(e) {
+    if (e.editando == null || !e.pagina) return null;
+    return e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${e.editando}"] textarea`);
+  }
+
+  /** Lo que llega de fuera, ya junto con lo tuyo (guardado.js): entra sin mover el cursor y sin entrar en tu ⌘Z. eds: los
+   *  trozos que cambian, sobre el texto de ahora (textoActual) */
+  function ponerDeFuera(e, nuevo, eds) {
+    if (e.modo === 'latex' && e.cm) {
+      e.cm.aplicarCambios(eds);
+      if (e.cm.texto() !== nuevo) e.cm.ponerTexto(nuevo);   // no debería hacer falta: los trozos son exactos
+      clearTimeout(e.reloj);
+      e.reloj = null;
+      e.doc.cargar(nuevo);
+      e.doc.resumen();
+      e.hojaVieja = true;
+      if (e.pagina) { pintarIndice(e); pintarLeyenda(e); espiar(e); }
+      marcarSucio(e);
+      return;
+    }
+    const ta = textareaAbierta(e);
+    if (ta && e.doc.bloques[e.editando]) {
+      // «Limpio» con un bloque abierto: si lo de fuera no lo toca, el bloque sigue abierto tal cual (con lo que estás
+      // escribiendo, el cursor y su deshacer); si lo toca, se vuelve a abrir con lo junto y el cursor en su sitio
+      const i = e.editando;
+      const b = e.doc.bloques[i];
+      const cola = /\s*$/.exec(b.src)[0];
+      const ini = e.doc.inicioBloque(i);
+      const fin = ini + ta.value.length + cola.length;
+      const nodo = ta.closest('.ed-bloque');
+      const foco = document.activeElement === ta;
+      const sel = [ta.selectionStart, ta.selectionEnd];
+      if (eds.every((x) => x.hasta <= ini || x.desde >= fin)) {
+        let nuevoIni = ini;
+        for (const x of eds) if (x.hasta <= ini) nuevoIni += x.texto.length - (x.hasta - x.desde);
+        e.doc.cargar(nuevo);
+        const i2 = e.doc.bloqueEn(nuevoIni);
+        const b2 = e.doc.bloques[i2];
+        if (b2 && e.doc.inicioBloque(i2) === nuevoIni && b2.src === ta.value + cola) {
+          e.doc.render();
+          e.hojaVieja = false;
+          e.editando = null;
+          pintarIndice(e);
+          pintarLeyenda(e);
+          pintarHoja(e, true);
+          const sitio = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i2}"]`);
+          if (sitio) {
+            nodo.dataset.i = String(i2);
+            sitio.replaceWith(nodo);
+            e.editando = i2;
+            ajustar(e);
+            if (foco) { ta.focus({ preventScroll: true }); ta.setSelectionRange(sel[0], sel[1]); }
+            marcarSucio(e);
+            return;
+          }
+        }
+      }
+      const p = window.Guardado.mover(ini + sel[0], eds);
+      const q = window.Guardado.mover(ini + sel[1], eds);
+      e.editando = null;
+      e.doc.cargar(nuevo);
+      e.doc.render();
+      e.hojaVieja = false;
+      pintarIndice(e);
+      pintarLeyenda(e);
+      pintarHoja(e, true);
+      const j = e.doc.bloqueEn(p);
+      editar(e, j);
+      const t2 = textareaAbierta(e);
+      if (t2) {
+        const k = e.doc.inicioBloque(j);
+        const dentro = (x) => Math.max(0, Math.min(t2.value.length, x - k));
+        t2.setSelectionRange(dentro(p), dentro(q));
+        if (!foco) t2.blur();
+      }
+      avisar(e, 'Ha cambiado fuera el trozo que estabas escribiendo: ya está junto con lo tuyo.');
+      marcarSucio(e);
+      return;
+    }
+    e.doc.cargar(nuevo);
+    e.doc.render();
+    e.hojaVieja = false;
+    if (e.pagina) {
+      pintarIndice(e);
+      pintarLeyenda(e);
+      if (e.modo === 'limpio' && e.hojaPintada) pintarHoja(e, true); else e.hojaPintada = false;
+    }
+    marcarSucio(e);
+  }
+
+  /** Una línea en ~/.tcee/editor.log (solo cuentas, nunca texto del tema) */
+  function anotar(texto) {
+    if (conPuente()) window.Nativo.pedir('editorAnotar', { texto }).catch(() => {});
+  }
+
+  function alGuardado(e, tipo, d) {
+    if (tipo === 'juntado') {
+      anotar(`${e.codigo}: juntado lo de fuera: ${d.cambios} trozos en el Editor, ${d.choques} choques, ${d.juntados} añadidos en el mismo sitio${d.vieja ? ', de una copia vieja' : ''}`);
+      if (d.choques) avisar(e, d.choques === 1 ? 'Ha llegado un cambio que choca con lo tuyo: se queda lo tuyo, y el otro, en la lista de choques.'
+        : `Han llegado ${d.choques} cambios que chocan con lo tuyo: se queda lo tuyo, y los otros, en la lista de choques.`);
+    } else if (tipo === 'falta') anotar(`${e.codigo}: el fichero ya no está: deja de guardar`);
+    else if (tipo === 'vuelve') anotar(`${e.codigo}: el fichero ha vuelto: sigue guardando`);
+    else if (tipo === 'freno') anotar(`${e.codigo}: freno: texto vacío o sin final (${textoActual(e).length} caracteres)`);
+    else if (tipo === 'error') anotar(`${e.codigo}: no se ha podido guardar: se vuelve a probar`);
+    else if (tipo === 'guardado') { if (d.carrera) anotar(`${e.codigo}: guardado, con algo de fuera llegado justo a la vez`); return; }
+    if (tipo === 'choques' && e.panelChoques) pintarChoques(e);
+    pintarEstado(e);
+    marcarSucio(e);
+  }
+
+  /** Guarda el tema ya (⌘S, Compilar, Claude): true si el disco queda como el Editor */
+  function guardarYa(e, forzar) {
+    if (!e || !e.g) return Promise.resolve(!(e && e.soloLectura));
+    if (e.editando == null) sincronizarYa(e);
+    return e.g.guardar({ forzar: !!forzar }).then(() => e.g ? e.g.guardarTodo() : true);
+  }
+
+  /** Para la envoltura (al salir o recargar la app, TCEE.swift) y para quien vaya a usar el tema (un agente, compilar):
+   *  guarda lo pendiente; true si todo queda guardado */
+  async function guardarTodo() {
+    let ok = true;
+    for (const e of estados.values()) if (e.g && !(await e.g.guardarTodo())) ok = false;
+    return ok;
+  }
+
+  function guardarTema(codigo) {
+    const e = estados.get(codigo);
+    return e && e.g ? e.g.guardarTodo() : Promise.resolve(true);
+  }
+
+  /** Avisos de la envoltura (TemasEditor, TCEE.swift): {tipo: 'cambio', ruta, texto, huella} o {tipo: 'falta', ruta} */
+  function evento(d) {
+    if (!d || !d.ruta) return;
+    for (const e of estados.values()) {
+      if (!e.g || e.ruta !== d.ruta) continue;
+      if (d.tipo === 'cambio') e.g.alDisco(d.texto, d.huella);
+      else if (d.tipo === 'falta') e.g.alFaltar();
+    }
+  }
+
+  // ------------------------------------------------------------------ choques
+  const TIPO_CHOQUE = {
+    'mismo-sitio': 'Los dos cambiasteis el mismo trozo',
+    'copia-vieja': 'Una copia vieja del tema quitaba o cambiaba esto',
+    traslado: 'Se movió un trozo que tú también cambiaste',
+  };
+  const RECORTE = 280;
+  const recortar = (t) => (t.length > RECORTE ? `${t.slice(0, RECORTE)}…` : t);
+  const haceRato = (hora) => {
+    const m = Math.round((Date.now() - hora) / 60000);
+    return m < 1 ? 'ahora mismo' : m === 1 ? 'hace 1 minuto' : m < 60 ? `hace ${m} minutos` : `hace ${Math.round(m / 60)} h`;
+  };
+
+  function choqueHTML(c) {
+    const trozo = (t) => (t ? `<mark>${esc(recortar(t))}</mark>` : '<span class="ed-ch-nada">(nada)</span>');
+    const contexto = (t) => `<code>${c.antes ? `…${esc(c.antes.slice(-30))}` : ''}${trozo(t)}${c.despues ? `${esc(c.despues.slice(0, 30))}…` : ''}</code>`;
+    return `<li class="ed-ch" data-id="${c.id}">
+        <div class="ed-ch-lados"><div><span class="ed-ch-quien">Tuyo, en el texto</span>${contexto(c.mio)}</div>
+        <div><span class="ed-ch-quien">Del agente, aparte</span>${contexto(c.suyo)}</div></div>
+        <div class="ed-ch-botones"><button type="button" class="ed-boton" data-ch-usar="${c.id}">Usar la del agente</button>
+        <button type="button" class="ed-boton" data-ch-descartar="${c.id}">Descartar</button></div></li>`;
+  }
+
+  /** La lista de choques: lo tuyo se quedó en el texto; lo del otro, aquí. Los de una misma llegada van juntos */
+  function pintarChoques(e) {
+    let panel = e.pagina && e.pagina.querySelector('.ed-choques');
+    const lista = e.g ? e.g.choques() : [];
+    if (!e.panelChoques || !lista.length || !e.pagina) { if (panel) panel.remove(); e.panelChoques = e.panelChoques && lista.length > 0; return; }
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.className = 'ed-choques';
+      panel.setAttribute('aria-label', 'Choques');
+      e.pagina.appendChild(panel);
+    }
+    const grupos = [];
+    for (const c of lista) {
+      const g = grupos[grupos.length - 1];
+      if (g && g.hora === c.hora && g.tipo === c.tipo) g.lista.push(c); else grupos.push({ hora: c.hora, tipo: c.tipo, lista: [c] });
+    }
+    panel.innerHTML = `<header class="ed-ch-cabeza"><p class="ed-ch-titulo">${lista.length === 1 ? '1 choque' : `${lista.length} choques`}</p>
+        <p class="ed-ch-ayuda">En el texto se ha quedado lo tuyo; lo que llegó de fuera, aquí, por si lo quieres.</p>
+        <button type="button" class="ed-ch-cerrar" aria-label="Cerrar la lista de choques">×</button></header>
+      <ol class="ed-ch-grupos">${grupos.map((g) => `<li class="ed-ch-grupo">
+        <p class="ed-ch-tipo">${esc(TIPO_CHOQUE[g.tipo] || 'Choque')}${g.lista.length > 1 ? ` (${g.lista.length} trozos)` : ''} · ${haceRato(g.hora)}
+          ${g.lista.length > 1 ? `<button type="button" class="ed-ch-todos" data-ch-descartar-todos="${g.lista.map((c) => c.id).join(',')}">Descartar todos</button>` : ''}</p>
+        <ol>${g.lista.map(choqueHTML).join('')}</ol></li>`).join('')}</ol>`;
+  }
+
+  function alternarChoques(e) {
+    e.panelChoques = !e.panelChoques;
+    pintarChoques(e);
+    pintarEstado(e);
+  }
+
+  /** El texto del tema al portapapeles (si su fichero ya no está, para no perderlo) */
+  function copiarTexto(e) {
+    const t = textoActual(e);
+    const aMano = () => {
+      const ta = document.createElement('textarea');
+      ta.value = t;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      return ok;
+    };
+    const hecho = (ok) => avisar(e, ok ? 'Copiado: el texto del tema está en el portapapeles.' : 'No he podido copiarlo: selecciónalo en «LaTeX» y cópialo con ⌘C.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => hecho(true), () => hecho(aMano()));
+    else hecho(aMano());
   }
 
   /** Abre un tema en su pestaña (la crea si no está). opciones.modificaciones: llevar a «Modificaciones a realizar» */
@@ -289,7 +576,8 @@ window.PantallaEditor = (() => {
     const e = estado(codigo);
     const [tema] = await Promise.all([pedirDatos(e), cargarKatex(), cargarNotas()]);
     if (!tema) return { ok: false, aviso: `No encuentro el tema ${codigo} en la carpeta TCEE.` };
-    if (!e.doc) crearDoc(e, tema);
+    if (!e.doc) await prepararDoc(e, tema);
+    if (e.editando != null) terminar(e);
     sincronizarYa(e);   // lo escrito en «LaTeX» pasa al documento, que es el que manda (también tras cambios en «Limpio»)
     const actual = e.doc.texto();
     const ins = I.insercion(actual, I.lineaNota(texto, origen));
@@ -305,7 +593,14 @@ window.PantallaEditor = (() => {
       if (e.modo === 'limpio' && e.hojaPintada) pintarHoja(e, true); else e.hojaPintada = false;
     }
     marcarSucio(e);
-    return { ok: true, aviso: `Nota añadida a ${codigo}${origen ? ` (desde ${origen})` : ''}, de prueba.` };
+    const donde = `${codigo}${origen ? ` (desde ${origen})` : ''}`;
+    if (!e.g) return { ok: true, aviso: e.soloLectura ? `Nota añadida a ${donde}, sin guardar: ${e.soloLectura}` : `Nota añadida a ${donde}, de prueba.` };
+    e.g.alEscribir();
+    if (pestanas.includes(codigo)) return { ok: true, aviso: `Nota añadida a ${donde}.` };
+    // un tema que no está abierto: se guarda ya y se deja de vigilar
+    const ok = await e.g.guardarTodo();
+    if (ok && !pestanas.includes(codigo)) soltarDisco(e);
+    return { ok: true, aviso: ok ? `Nota añadida a ${donde}.` : `Nota añadida a ${donde}, pero no se ha podido guardar: ábrelo para verlo.` };
   }
 
   function presentar(e) {
@@ -389,9 +684,29 @@ window.PantallaEditor = (() => {
     return n;
   }
 
+  const ESTADO_GUARDADO = {
+    guardado: ['ok', 'Guardado'],
+    'sin-guardar': ['sin', 'Sin guardar'],
+    guardando: ['sin', 'Guardando…'],
+    freno: ['mal', 'No se guarda solo: el texto está vacío o le falta \\end{document}. Con ⌘S se guarda igual'],
+    falta: ['mal', 'No se guarda: el fichero del tema ya no está'],
+    error: ['mal', 'No se ha podido guardar: se vuelve a probar'],
+    cerrado: ['sin', ''],
+  };
+
   function pintarEstado(e) {
     const p = $(e, '.ed-estado');
     if (!p || e.aviso) return;
+    if (e.g || e.soloLectura) {
+      if (!e.g) { p.innerHTML = `<span class="ed-g ed-g-mal"><span class="ed-g-punto" aria-hidden="true"></span>${esc(e.soloLectura)}</span>`; return; }
+      const [clase, texto] = ESTADO_GUARDADO[e.g.estado()] || ['sin', ''];
+      const n = e.g.choques().length;
+      p.innerHTML = `<span class="ed-g ed-g-${clase}"><span class="ed-g-punto" aria-hidden="true"></span>${esc(texto)}</span>`
+        + (e.g.estado() === 'falta' ? ' <button type="button" class="ed-deshacer ed-copiar">Copiar el texto</button>' : '')
+        + (n ? ` <button type="button" class="ed-deshacer ed-choques-boton" aria-expanded="${e.panelChoques}">${n === 1 ? '1 choque' : `${n} choques`}</button>` : '');
+      p.title = texto;
+      return;
+    }
     const n = contarCambios(e);
     p.innerHTML = n ? `<span class="ed-estado-punto" aria-hidden="true"></span>${n} ${n === 1 ? 'cambio' : 'cambios'} de prueba, sin guardar <button type="button" class="ed-deshacer">Deshacer</button>` : '';
   }
@@ -452,7 +767,8 @@ window.PantallaEditor = (() => {
       if (!ok || !window.CM || !window.EditorLatex) { capa.innerHTML = '<p class="ed-aviso">No he podido cargar el editor de LaTeX (lib/codemirror).</p>'; return; }
       capa.innerHTML = '';
       e.cm = window.EditorLatex.crear(capa, e.doc.texto(), {
-        notas: notasInfo, base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, alCambiar: () => programar(e), alDesplazar: () => espiar(e),
+        notas: notasInfo, base: `/datos/${window.Datos.ruta(e.tema.ruta)}`, alDesplazar: () => espiar(e),
+        alCambiar: () => { programar(e); if (e.g) e.g.alEscribir(); },
         escritura: window.Escritura ? window.Escritura.codemirror({ avisar: (t) => avisar(e, t) }) : null,
       });
     } else {
@@ -639,8 +955,14 @@ window.PantallaEditor = (() => {
     if (!e.doc) return;
     if (nombre === 'pdf') alternarPdf(e);
     else if (nombre === 'mesa') abrirEnMesa(e);
-    else if (nombre === 'compilar') avisar(e, 'Compilar llegará cuando el editor pueda guardar. De momento, compila en VS Code.');
-    else if (nombre === 'claude') avisar(e, 'Encargarle las notas a Claude desde aquí llegará más adelante. De momento, en VS Code.');
+    else if (nombre === 'compilar' || nombre === 'claude') {
+      // antes que nada, lo escrito, guardado (compilar y Claude leen el fichero)
+      guardarYa(e).then((ok) => {
+        const guardado = e.g ? (ok ? 'Guardado. ' : 'No se ha podido guardar todo (lo dice arriba). ') : '';
+        avisar(e, nombre === 'compilar' ? `${guardado}Compilar desde aquí llegará más adelante: de momento, compila en VS Code.`
+          : `${guardado}Encargarle las notas a Claude desde aquí llegará más adelante: de momento, en VS Code.`);
+      });
+    }
   }
 
   /** El PDF compilado del tema, en la Mesa (mesa.js): la dirección /datos/… pasa a la ruta dentro de TCEE */
@@ -697,14 +1019,14 @@ window.PantallaEditor = (() => {
         <button type="button" class="ed-atajo ed-ver-atajos" title="${esc(conTecla('Todos los atajos', 'editor.hojaAtajos'))}">${teclaDe('editor.hojaAtajos') ? `<kbd>${esc(teclaDe('editor.hojaAtajos'))}</kbd> más atajos` : 'Más atajos'}</button>
         <button type="button" class="ed-listo" title="Esc">Listo</button></div>
       <div class="ed-fuente"><pre class="ed-fuente-color" aria-hidden="true"></pre><textarea class="ed-fuente-texto" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="LaTeX del bloque"></textarea></div>
-      <p class="ed-edicion-nota">Esta versión todavía no guarda: lo que cambies aquí se pierde al cerrar la app.</p>
+      <p class="ed-edicion-nota">${e.g ? 'Se guarda solo al dejar de escribir (con ⌘S, en el acto).' : e.soloLectura ? esc(e.soloLectura) : 'Sin la app, lo que cambies aquí es de prueba: se pierde al cerrarla.'}</p>
     </div>`;
     const ta = nodo.querySelector('textarea');
     ta.value = b.src.replace(/\s+$/, '');
     colorear(ta);
     // las ayudas de escritura van antes que las teclas del bloque (si usan una tecla, el bloque no la ve)
-    if (window.Escritura) window.Escritura.textarea(ta, { avisar: (t) => avisar(e, t), documento: () => e.doc.texto(), alCambiar: () => colorear(ta) });
-    ta.addEventListener('input', () => colorear(ta));
+    if (window.Escritura) window.Escritura.textarea(ta, { avisar: (t) => avisar(e, t), documento: () => e.doc.texto(), alCambiar: () => { colorear(ta); if (e.g) e.g.alEscribir(); } });
+    ta.addEventListener('input', () => { colorear(ta); if (e.g) e.g.alEscribir(); });
     ta.addEventListener('keydown', (ev) => teclaFuente(e, ev));
     nodo.querySelector('.ed-ver-atajos').addEventListener('mousedown', (ev) => ev.preventDefault());
     nodo.querySelector('.ed-ver-atajos').addEventListener('click', () => { if (window.Escritura) window.Escritura.abrirAtajos(); });
@@ -736,6 +1058,7 @@ window.PantallaEditor = (() => {
         pintarIndice(e);
         pintarLeyenda(e);
         pintarHoja(e, true);
+        if (e.g) e.g.alEscribir();
         pintarEstado(e);
         marcarSucio(e);
         const el = e.pagina.querySelector(`.ed-hoja .ed-bloque[data-i="${i}"]`);
@@ -853,6 +1176,20 @@ window.PantallaEditor = (() => {
     if (ir) { irA(e, Number(ir.dataset.i)); return; }
     const ley = t.closest('.ed-ley');
     if (ley) { siguienteNota(e, ley.dataset.nota); return; }
+    if (t.closest('.ed-choques-boton') || t.closest('.ed-ch-cerrar')) { alternarChoques(e); return; }
+    if (t.closest('.ed-copiar')) { copiarTexto(e); return; }
+    const usar = t.closest('[data-ch-usar]');
+    if (usar) {
+      if (!e.g.usarSuya(Number(usar.dataset.chUsar))) avisar(e, 'Ese trozo ya no está como estaba: cámbialo a mano (lo del agente sigue en la lista).');
+      pintarChoques(e);
+      pintarEstado(e);
+      return;
+    }
+    const desc = t.closest('[data-ch-descartar]');
+    if (desc) { e.g.descartar(Number(desc.dataset.chDescartar)); pintarChoques(e); pintarEstado(e); return; }
+    const todos = t.closest('[data-ch-descartar-todos]');
+    if (todos) { for (const id of todos.dataset.chDescartarTodos.split(',')) e.g.descartar(Number(id)); pintarChoques(e); pintarEstado(e); return; }
+    if (t.closest('.ed-choques')) return;
     if (t.closest('.ed-deshacer')) { deshacerTodo(e); return; }
     if (t.closest('.ed-cm')) return;   // el modo LaTeX se ocupa de lo suyo
     const llamada = t.closest('.ed-llamada');
@@ -909,7 +1246,7 @@ window.PantallaEditor = (() => {
     ['editor.hojaAtajos', 'Hoja de atajos', 'Los atajos del editor y las ayudas de escritura, a mano.', '⌥⌘K', () => !!(temaVista() && window.Escritura), () => window.Escritura.abrirAtajos()],
     ['editor.temaAnterior', 'Tema anterior', 'La pestaña de la izquierda (de la primera, a la última).', '⌥⌘←', () => !!temaVista(), () => saltar(-1)],
     ['editor.temaSiguiente', 'Tema siguiente', 'La pestaña de la derecha (de la última, a la primera).', '⌥⌘→', () => !!temaVista(), () => saltar(1)],
-    ['editor.cerrarTema', 'Cerrar el tema', 'Cierra la pestaña del tema a la vista (sus cambios de prueba siguen ahí si lo vuelves a abrir).', '⌘W', () => !!temaVista(), () => cerrar(activa)],
+    ['editor.cerrarTema', 'Cerrar el tema', 'Cierra la pestaña del tema a la vista (antes guarda lo escrito).', '⌘W', () => !!temaVista(), () => cerrar(activa)],
   ];
   for (const [id, titulo, descripcion, teclas, puede, hacer, boton] of ORDENES) {
     window.Comandos.definir({ id, titulo, descripcion, seccion: 'Editor', donde: 'editor', teclas, puede, hacer, boton });
@@ -924,7 +1261,8 @@ window.PantallaEditor = (() => {
     if (!e) return false;
     if (window.HistorialTema.tecla(ev, e.pagina)) return true;
     if (cmd && !ev.altKey && !ev.shiftKey && (ev.key === 's' || ev.key === 'S')) {
-      avisar(e, 'Esta versión todavía no guarda: lo cambiado sigue aquí mientras la app esté abierta.');
+      if (e.g) guardarYa(e, true).then((ok) => { if (!ok && e.g && e.g.estado() === 'falta') avisar(e, 'El fichero de este tema ya no está: no se puede guardar. Copia el texto para no perderlo.'); });
+      else avisar(e, e.soloLectura || 'Sin la app, el editor no guarda: lo cambiado sigue aquí mientras esté abierta.');
       return true;
     }
     if (ev.key === 'Escape' && e.editando != null) { terminar(e); return true; }
@@ -958,5 +1296,5 @@ window.PantallaEditor = (() => {
   }
   window.Ajustes.registrar('editor', { titulo: 'Editor', orden: 1, pintar: pintarAjustes });
 
-  return { mostrar, tecla, resumen };
+  return { mostrar, tecla, resumen, evento, guardarTodo, guardarTema };
 })();

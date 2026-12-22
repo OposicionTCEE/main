@@ -38,6 +38,10 @@ firma desde que se escribe. La firma es la huella de git del contenido exacto de
    *Nueva nota*) y lo que crea, renombra o borra en el Explorador de VS Code (por ejemplo, una imagen arrastrada a `Img/`). Justo antes de
    que VS Code escriba deja una marca: si el gancho ve un cambio sin firma de un fichero con marca reciente, espera a la firma (hasta 1,5 s).
 4. **Claude desde la nube** (puente con el Mac) → `bash main/scripts/autoria.sh firmar <ficheros>` (apartado 3).
+5. **El usuario en el Editor de la app TCEE** (desde la 0.56) → la envoltura (`FirmaAutoria`, `app/mac/Visor/GuardarTemas.swift`)
+   firma igual que el panel: la marca en `guardando.tsv` justo antes de escribir y, en cuanto lo nuevo está en el tema, la firma en `usuario.tsv` (huella de
+   git, ruta dentro del temario en NFC, fecha y origen `app`, que el gancho guarda pero no mira). Solo si `modo` dice `automatico`
+   (con el sistema anterior no hace falta).
 
 **Lo que nadie ha firmado** (por ejemplo, un cambio hecho fuera de VS Code): si apareció mientras una herramienta de Claude estaba en
 marcha (hay una foto abierta que no lo tenía), es de Claude; si no, del usuario, como en el sistema anterior.
@@ -64,7 +68,7 @@ está apagado). Sin ese fichero, el gancho llama al sistema anterior, intacto en
 `TCEE/.claude/settings.json` no cambian.
 
 **Ficheros** (en `temario/.git/autoria/`, que no viaja con git): `modo`; `claude.tsv` (firmas de Claude: huella, ruta, fecha, origen);
-`usuario.tsv` (firmas del panel); `guardando.tsv` (marcas del panel); `fotos/` (una por herramienta de Claude en marcha: lo pendiente al
+`usuario.tsv` (firmas del panel y, desde la 0.56, del Editor de la app, con origen `app`); `guardando.tsv` (marcas del panel y de la app); `fotos/` (una por herramienta de Claude en marcha: lo pendiente al
 empezar); `cerrojo/` (el turno); `registro.log` (avisos: turno no conseguido, índice ocupado, commit a mano bloqueado…). Para ver cómo
 está: `bash main/scripts/autoria.sh estado`.
 
@@ -84,7 +88,7 @@ está: `bash main/scripts/autoria.sh estado`.
 
 ## 4. Límites conocidos
 
-- Un cambio hecho **fuera de VS Code** (Finder, otro programa) no lleva firma: va a nombre del usuario, salvo que coincida con una
+- Un cambio hecho **fuera de VS Code y del Editor de la app** (Finder, otro programa) no lleva firma: va a nombre del usuario, salvo que coincida con una
   herramienta de Claude en marcha, y entonces a nombre de Claude (sobre todo, imágenes copiadas a `Img/` con Finder mientras Claude
   trabaja; con el sistema anterior pasaba lo mismo con las imágenes).
 - Una **orden cancelada** (sin gancho «después») se reparte cuando esa misma sesión usa otra herramienta, al sincronizar o, como mucho,

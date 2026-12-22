@@ -380,6 +380,46 @@ body.en-editor > #editor { display: grid; grid-template-rows: auto minmax(0, 1fr
 .ed-estado-punto { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--acento); vertical-align: 1px; }
 .ed-deshacer { margin-left: 6px; padding: 1px 6px; border: 0; border-radius: 5px; background: none; color: var(--acento); font-size: 12px; cursor: pointer; }
 .ed-deshacer:hover { background: var(--realce); }
+/* 0.56 (E1): guardado, guardando, sin guardar (discreto); en rojo, lo que pide atención */
+.ed-g { color: var(--gris); }
+.ed-g-punto { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--gris-claro); vertical-align: 1px; }
+.ed-g-ok .ed-g-punto { background: #3F9E6A; }
+.ed-g-sin .ed-g-punto { background: var(--acento); }
+.ed-g-mal { color: var(--n-red, #C0392B); }
+.ed-g-mal .ed-g-punto { background: var(--n-red, #C0392B); }
+.ed-choques-boton { color: var(--n-red, #C0392B); font-weight: 600; }
+
+/* la lista de choques: encima del tema, bajo la barra */
+.ed-choques {
+  position: absolute;
+  top: 46px;
+  right: 20px;
+  z-index: 30;
+  width: min(620px, calc(100% - 320px));
+  max-height: min(70%, 640px);
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.16);
+  font-size: 12.5px;
+}
+.ed-ch-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 10px; }
+.ed-ch-titulo { margin: 0; font-weight: 600; }
+.ed-ch-ayuda { grid-column: 1; margin: 2px 0 0; color: var(--gris); }
+.ed-ch-cerrar { grid-column: 2; grid-row: 1 / span 2; padding: 0 6px; border: 0; background: none; color: var(--gris); font-size: 18px; line-height: 1; cursor: pointer; }
+.ed-ch-grupos, .ed-ch-grupo > ol { margin: 0; padding: 0; list-style: none; }
+.ed-ch-grupo { margin-top: 12px; }
+.ed-ch-tipo { margin: 0 0 6px; color: var(--gris); }
+.ed-ch-todos { margin-left: 6px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: var(--acento); font-size: 12px; cursor: pointer; }
+.ed-ch { padding: 8px 0; border-top: 1px solid var(--linea); }
+.ed-ch-lados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ed-ch-quien { display: block; margin-bottom: 3px; color: var(--gris); font-size: 11.5px; }
+.ed-ch-lados code { display: block; max-height: 9.5em; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 var(--mono, ui-monospace, monospace); color: var(--gris); }
+.ed-ch-lados mark { background: var(--realce); color: var(--tinta); }
+.ed-ch-nada { font-style: italic; }
+.ed-ch-botones { display: flex; gap: 6px; margin-top: 6px; }
 .ed-acciones { display: flex; gap: 6px; }
 .ed-boton {
   padding: 3px 11px;
