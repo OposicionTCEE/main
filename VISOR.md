@@ -69,6 +69,32 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   23:44: «Ha vuelto a pasar»). La causa [Probable]: el primer clic con el editor sin el foco salta con WebKit 26, porque el
   arreglo de CodeMirror para Safari 26 se decide por el «Version/» del agente de usuario, que WKWebView no lleva. Solo la página
   (`latexcm.js`): el foco se pone antes que CodeMirror, devolviendo lo desplazado, y los saltos de esa pulsación se deshacen.
+- **0.57, la primera de F6 (iPad): MuPDF en C guarda las marcas y el núcleo del visor, sin piezas del Mac** (23/12/2026, hecha el 22/12 y rehecha encima de la 0.56.2; el
+  plan de F6, con sus cuatro decisiones F6-1 a F6-4, «De acuerdo» del usuario; F6 empezada; las versiones de F6, en el Plan:
+  0.57 en el Mac, 0.58–0.60 con el simulador del iPad, 0.61–0.62 en el iPad). Por instalar.
+  - **Guardar con MuPDF en C** (§10b): `app/mac/MuPDF/guardar.c` hace lo mismo que `scripts/mesa_guardar.py` llamando a las
+    mismas funciones de MuPDF que PyMuPDF 1.26.5, en el mismo orden: el mismo encargo, la misma respuesta y el mismo PDF
+    (las seis clases; poner y quitar por /NM o por el id de respaldo; autor y fecha conservados al rehacer; al final del
+    fichero y, si no se puede, entero en un temporal comprobado). Lo que no copia (redibujar las marcas de otros programas,
+    encargos con datos raros, un fallo de MuPDF antes de guardar) lo contesta con «usar-python», sin haber escrito nada. La
+    herramienta `tcee-guardar` (`principal.c`) la fabrica el instalador con la biblioteca que trae PyMuPDF (no se descarga
+    nada; §2) y la aprueba solo si sale igual que Python (paso 5, `scripts/instalar_mupdf.sh`: `guardar_dos_caminos.py` con
+    PDFium por `pruebas-visor --comparar-pdf`, y `prueba_mesa_guardar.py --c`); si no, la Mesa guarda con Python, como hasta
+    ahora. La app la usa si está aprobada (`Visor/GuardarMarcas.swift`, en `MesaMac.ejecutarGuardado`) y, si pide Python,
+    `mesa_guardar.py`; en `mesa.log`, una línea «guardar: con …» por guardado. I15 no cambia: de momento, la copia
+    «(copia Mesa)». El puente no cambia (I4). Ni PDFium escribe marcas ni MuPDF dibuja (I1).
+  - **El núcleo** (§3): 20 ficheros de Visor/ sin AppKit, que el proyecto del iPad (0.58) usará tal cual; lo del Mac que les
+    quedaba, en `#if canImport(AppKit)` (las vistas de `Marcas.swift` y `Recorte.swift`, y `Recorte.preparar`) o
+    `#if os(macOS)` (la carpeta de `LibrosEnDisco`). Lo comprueba `sintaxis_swift.py --nucleo`. Ningún fichero movido (en el
+    Mac no se puede borrar).
+  - Pruebas: 8 más, sin PDFium (`PruebasGuardarMarcas.swift`): T = 1723; sin PDFium, 1364 [Probable: contado a mano]. Al
+    instalar, además, el paso 5 (no cuenta en T). En la nube (§8): los dos caminos, iguales en las 24 comprobaciones del PDF
+    de prueba y en las 65 del corpus (13 PDF); la prueba de la 0.9–0.11, «Todo bien» por los dos.
+  - Hallazgo, sin tocar [Seguro]: con PyMuPDF 1.26.5, el del Mac, las notas nuevas quedan de 18 × 18 y no de 20 × 20 (MuPDF
+    1.26 encoge su /Rect un punto por lado; con PyMuPDF 2.2, en la nube, quedan de 20 × 20). Pasa igual por los dos caminos:
+    `ida_vuelta_guardar.py` (0.51) falla esas dos comprobaciones con 1.26.5 y acierta con 2.2. En la Mesa apenas se nota
+    [Probable: la dibuja con su icono, `IconoNota`, y el usuario no lo ha visto al probar la 0.51]; se decide en la 0.58, con
+    MuPDF desde las fuentes.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1629,6 +1655,12 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 22/12/2026 | Los ficheros que sobran, vacíos, con un comentario (0.55) | En el Mac no se puede borrar sin el permiso del usuario y el traslado no borra; se borran cuando se pueda (§3) |
 | 22/12/2026 | `memoriaMB` y `desglose()`, solo en las pruebas (`Pruebas/MemoriaPrueba.swift`) (0.55) | Las pruebas de `MemoriaPagina` (fuera de malloc y de vuelta al sistema en el acto), que se queda, los necesitan; la app, ya no |
 | 22/12/2026 | Se quedan Ajustes › Mesa (solo explica) y los scripts de análisis (`prueba_fija.py`, `medidas_registro.py`, `nitidez_capturas.py`, `memoria_pdfium.py`) (0.55) | ⌘, abre los ajustes en la pestaña de la sección a la vista y allí se veía qué hace el visor. Los scripts no son de la app y sirven para lo medido antes |
+| 22/12/2026 | MuPDF en C con la biblioteca que trae PyMuPDF (1.26.10, de PyMuPDF 1.26.5 en `~/.tcee/mesa`), no fabricado desde sus fuentes; las bibliotecas estáticas, en la 0.58 (0.57) | Se aparta de lo pedido («la descarga una vez y la compila como bibliotecas estáticas») por tres razones: (1) es el mismo motor que el de `mesa_guardar.py`, y solo así los dos caminos dan el mismo PDF objeto a objeto; (2) no hay que descargar nada nuevo (pediría el visto bueno del usuario) y mupdf.com no se puede bajar desde la nube (403 del proxy), así que no se habría podido probar aquí; (3) la instalación tarda segundos. El iPad no puede cargar bibliotecas de fuera: allí sí, estáticas desde las fuentes de la misma versión (0.58) |
+| 22/12/2026 | La C, en una herramienta aparte (`tcee-guardar`) con el contrato de `mesa_guardar.py`, y no dentro de la app (0.57) | La app la lanza como a Python; un fallo de MuPDF (que salta con `longjmp`) no tira la app; si no se fabrica, la app es la misma (como I8 con PDFium); la prueba al instalar compara dos programas con la misma entrada y la misma salida; y MuPDF (AGPL) queda, como PyMuPDF, fuera de la app (TERCEROS.md). El mapa de módulo (`CMuPDFGuardar`, en `app/mac/MuPDF`) queda para el iPad, que la enlazará dentro |
+| 22/12/2026 | Lo que la C no copia exactamente lo guarda Python: «usar-python» antes de escribir nada (0.57) | Redibujar con `Annot.update()` las marcas de otros programas (la clase «otra») es lo más largo de PyMuPDF y con más casos; también los datos raros del encargo (números en un texto, booleanos, ids de respaldo con cifras de otras escrituras). Mejor menos C idéntica a Python que más C distinta |
+| 22/12/2026 | «Igual» quiere decir: todos los objetos del PDF, con sus flujos comprimidos y sin comprimir, salvo las fechas de ahora (/M y /CreationDate) y el /ID; y, con PDFium, el dibujo de cada página tal cual y las marcas como las lee la Mesa (0.57) | Las fechas y el /ID cambian solos en cada guardado (el /ID, al azar, también en los flujos XRef); todo lo demás tiene que salir igual. La prueba lo nota: probado con un 0,46 en vez de 0,45 de opacidad y con «14» en vez de «14.0» en el /DA |
+| 22/12/2026 | Los NS* de Foundation que también tiene iOS (NSLock, NSNumber, NSRange, NSAttributedString…) se quedan en el núcleo (0.57) | No son del Mac, y quitarlos tocaría código delicado (los candados del motor) sin compilador. `--nucleo` prohíbe AppKit, los NS* que no son de Foundation, lo que solo tiene macOS (`homeDirectoryForCurrentUser`, `Process()`) y los tipos que solo se declaran fuera del núcleo |
+| 22/12/2026 | `GuardarTemas.swift` fuera del núcleo (0.57) | Es del Editor (E1), no del visor, y usa lo que solo tiene macOS (`homeDirectoryForCurrentUser`, `renamex_np`); se mira cuando el Editor vaya al iPad |
 
 ## 3. Mapa de ficheros
 
@@ -1712,6 +1744,30 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `~/.tcee/pdfium/ultima-pagina-1.png` (Mac) | De la 0.16 a la 0.54, la página 1 del último PDF abierto en la Mesa, dibujada por PDFium (`probarPDFium`, con su línea `pdfium`). Desde la 0.55 no se escribe (la última se queda) | 0.16 |
 | `TCEE.app/Contents/Frameworks/libpdfium.dylib` y `Contents/Resources/PDFium/` | La biblioteca dentro de la app y sus licencias (`LICENSE`, `VERSION`, `licenses/`) | 0.16 |
 | `TERCEROS.md` | Origen y licencia de lo usado o reutilizado | F0 |
+| `app/mac/MuPDF/guardar.c`, `guardar.h` | Guardar las marcas con MuPDF en C (§10b): `tcee_guardar(encargo) → respuesta`, lo mismo que `mesa_guardar.py`, llamada a llamada como PyMuPDF 1.26.5; lo que no copia, «usar-python». Núcleo sin Swift: el iPad lo enlazará dentro (0.58) | 0.57 |
+| `app/mac/MuPDF/principal.c` | La herramienta `tcee-guardar <encargo.json>` (y `--version`): lee el encargo y escribe la respuesta, siempre con código 0, como el script | 0.57 |
+| `app/mac/MuPDF/module.modulemap` | `CMuPDFGuardar`, para el iPad (0.58); en el Mac no se usa | 0.57 |
+| `app/mac/mupdf.conf` | Versión de MuPDF y de PyMuPDF, y bytes y sumas de la biblioteca del Mac y de la de Linux (§10b) | 0.57 |
+| `app/mac/Visor/GuardarMarcas.swift` | Por qué camino se guardan las marcas: la herramienta si está aprobada (`enC`: su suma, la de `~/.tcee/mupdf/aprobado`) y `pidePython`. Núcleo | 0.57 |
+| `app/mac/Pruebas/PruebasGuardarMarcas.swift` | Pruebas de `GuardarMarcas` (8, sin PDFium) | 0.57 |
+| `app/mac/Pruebas/CompararPDF.swift` | `pruebas-visor --comparar-pdf a b`: las marcas (`leerMarcas` + `juntar`) y el dibujo tal cual (`MotorPDFium.dibujoTalCual`) de dos PDF, iguales o no; lo usa el paso 5 del instalador | 0.57 |
+| `scripts/instalar_mupdf.sh` | Paso 5 del instalador: la copia de MuPDF de PyMuPDF, la herramienta, la prueba de los dos caminos y la aprobación; nunca para la instalación | 0.57 |
+| `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas | 0.57 |
+| `scripts/visor/mupdf_nube.sh` | En la nube: PyMuPDF 1.26.5 en un entorno (`/tmp/venv-pymupdf1265`), la suma de su biblioteca y `tcee-guardar` fabricada con ella | 0.57 |
+| `~/.tcee/mupdf/` (Mac, fuera de git) | `1.26.10/lib/libmupdf.dylib` y `1.26.10/include/` (la copia de PyMuPDF), `tcee-guardar` y `aprobado` (`herramienta=` su suma, `mupdf=`, `pymupdf=`, `fecha=`) | 0.57 |
+
+**Núcleo del visor** (0.57, F6). Los ficheros de Visor/ que el proyecto del iPad (0.58) usará tal cual, sin AppKit: AlBorde,
+Busqueda, Clics, Coordenadas, Copiar, Cupo, Disposicion, Enlaces, GuardarMarcas, LibrosEnDisco, Marcas, Medidas, Motor, Notas,
+Recarga, Recorte, Repetidos, Seleccion, Trozos y Vaciado (`NUCLEO` en `scripts/visor/sintaxis_swift.py`), con `app/mac/MuPDF`.
+Lo del Mac que les quedaba va en bloques `#if canImport(AppKit)` (las vistas `NSView` del final de `Marcas.swift` —contorno,
+asa, marca movida, señal, `ControlesMesa` y `CapaControles`—, `VistaZonaRecorte` y `Recorte.preparar`, con
+`NSBitmapImageRep`) o `#if os(macOS)` (la carpeta de `LibrosEnDisco.raizPorDefecto`); en el Mac compilan igual que antes. La
+vista del Mac (`VISTA_MAC`): CursorHerramienta, EnlacesVista, GuardarTemas (del Editor), Lectura, LienzoCapas, MesaLectura,
+Miniaturas y PruebaFija (vacío). `python3 scripts/visor/sintaxis_swift.py --nucleo` comprueba, fuera de esos bloques y sin
+comentarios ni textos: ni AppKit (ni Cocoa, UIKit, SwiftUI, WebKit, PDFKit o QuartzCore), ni NS* que no sean de Foundation, ni
+lo que solo tiene macOS, ni tipos declarados solo fuera del núcleo; y que cada fichero de Visor/ esté en una de las dos
+listas (un fichero nuevo hay que ponerlo en una). Con los ficheros de la 0.56 da 47 piezas fuera de su sitio; con los de la
+0.57, 0. No compila para iOS: eso, en la 0.58, con el simulador.
 
 **Ficheros vacíos que hay que borrar** (0.55, F5). En el Mac no se pueden borrar ficheros sin el permiso del usuario (§11,
 «En las carpetas conectadas no se puede borrar»; ni `rm` ni lo que borra git), y el traslado no sabe borrar: quedan con un comentario que dice desde cuándo y por qué. El
@@ -2808,6 +2864,15 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
+- T = 1723 desde la 0.57 [Probable: contado a mano]: 8 más, todas sin PDFium, en `PruebasGuardarMarcas.swift` (la herramienta
+  en C solo con su aprobación: sin la herramienta 1, sin aprobación 1, la suma 1, aprobada 1, otra suma 1, sin permiso 1; lo
+  que dice la aprobación 1; cuándo se pide Python 1). Sin PDFium, T = 1364. `--comparar-pdf` (CompararPDF.swift) no cuenta: solo lo lanza el paso 5.
+  Al instalar, el paso 5 (`scripts/instalar_mupdf.sh`), aparte de T: `guardar_dos_caminos.py --visor` y
+  `prueba_mesa_guardar.py --c`; si fallan, no se aprueba la herramienta y se instala igual. En la nube (`mupdf_nube.sh`, con la
+  rueda de Linux de PyMuPDF 1.26.5, la misma versión de MuPDF que el Mac): `guardar_dos_caminos.py --pdfium` 24 de 24 (la C
+  hizo 4 encargos y pasó 1 a Python), con el corpus de la nube (13 PDF) 89 de 89 (17 y 1); `prueba_mesa_guardar.py`, «Todo
+  bien» por los dos caminos; `ida_vuelta_guardar.py`, las mismas 2 de las notas (18 × 18) por los dos caminos con 1.26.5 (§1);
+  `app/pruebas/instalador.sh`, 16 de 16 (5 casos nuevos); `sintaxis_swift.py --modulos` y `--nucleo`, sin errores.
 - T = 1715 desde la 0.56 [Probable: contado a mano]: 42 más, todas sin PDFium, en `PruebasGuardar.swift` (E1, el guardado
   del Editor: la huella 3, completo 4, el intercambio de verdad 12, sin intercambio 4, el temporal dentro de temario/.git 2,
   la firma 9 y el vigía 8; las 3 que solo cuentan si no se puede escribir el fichero de prueba, fuera). Sin PDFium, T = 1356 (las mismas
@@ -4428,6 +4493,52 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   5. Instalar en el Mac: pruebas en verde y la línea `pdfium` en el registro.
   6. Anotarlo aquí (§10 y §12) y en `TERCEROS.md`.
 
+## 10b. MuPDF en C: versión, cómo copia a PyMuPDF y actualización (desde la 0.57)
+
+- **En uso (0.57):** MuPDF 1.26.10, la de PyMuPDF 1.26.5, la versión que tiene el Mac en `~/.tcee/mesa` (`app/mac/mupdf.conf`):
+  | Biblioteca | Bytes | sha256 |
+  | --- | --- | --- |
+  | `pymupdf/libmupdf.dylib` (rueda de macOS arm64) | 31 865 120 | `f53d1420…6878aa0` |
+  | `pymupdf/libmupdf.so.26.10` (rueda de Linux x86_64, la nube) | 34 255 000 | `c2761391…b3efc88` |
+  Con las cabeceras de la propia rueda (`pymupdf/mupdf-devel/include`, `FZ_VERSION "1.26.10"`). No se descarga nada aparte:
+  la rueda la instala `instalar_mesa.sh` (PyPI) desde la 0.9. En el Mac, la copia en `~/.tcee/mupdf/1.26.10/` (`lib`,
+  `include`), la herramienta en `~/.tcee/mupdf/tcee-guardar` (enlazada a esa copia por su ruta entera: el instalador le cambia
+  el nombre de la biblioteca con `install_name_tool` y la vuelve a firmar) y su aprobación en `~/.tcee/mupdf/aprobado`.
+- **Cómo copia a PyMuPDF** (lo que hay que saber para no romper la igualdad; el código de cada método de PyMuPDF se lee con
+  `inspect.getsource` en el entorno de `mupdf_nube.sh`):
+  - Poner una clave (`/C`, `/NM`) es `Document.xref_set_key`: se pone el texto «fitz: replace me!», se imprime el objeto, se
+    cambia ese texto por el valor y se lee otra vez (`pdf_parse_stm_obj` y `pdf_update_object`). Los reales enteros salen
+    como enteros; los números del color, con el %g de MuPDF (`fz_snprintf`: «.9490196»). El /NM, con `get_pdf_str` (octales
+    para las letras de hasta 255; si hay alguna mayor, UTF-16 en hexadecimal).
+  - Antes, cada marca nueva lleva un /NM «fitz-A<n>» (`JM_add_annot_id`) y `resynth_required = 0`.
+  - Resaltados, subrayados y tachados: la página, sin girar mientras se crean (/Rotate 0 en la propia página, y luego el de
+    antes, también en ella, aunque fuera heredado). Notas y cuadros: igual, con `set_rotation`.
+  - `Annot.update()` sin argumentos: fuera /IC (y de vuelta en una nota que lo traía), `pdf_dirty_annot` y `pdf_update_annot`;
+    con /CA por debajo de 1 o un /BM (el de la apariencia de MuPDF para los resaltados, Multiply), un /ExtGState /H con CA,
+    ca y BM, /BM también en la propia anotación, y la apariencia envuelta en «q / /H gs / … / Q», comprimida con zlib al
+    máximo si así ocupa menos (`JM_update_stream`).
+  - Cuadro de texto: el /DA con el tamaño como lo escribe Python (`str(12)` = «12» al crearlo; tras `update()`, que lo vuelve a
+    leer como float, «12.0»); su alto, con `get_text_length` y su rareza: tras una letra de varios bytes en UTF-8 se salta
+    tantos caracteres como bytes tenía (en Python, `pos` cuenta caracteres y `fz_chartorune` devuelve bytes).
+  - Las páginas se cargan y se sueltan donde Python deja de usarlas; los fallos que PyMuPDF calla (`set_rect`, `_setAP`, el
+    índice y los datos del documento al abrirlo) se callan.
+  - Al guardar: `resynth_required = 0`, `JM_embedded_clean` (con ficheros adjuntos, /PageMode /UseAttachments) y, si no hay
+    /ID, uno de 16 bytes al azar (pasados por Python a UTF-8 y cortados a 16, como en PyMuPDF). Al final del fichero
+    (`do_incremental`, el cifrado como esté); si MuPDF no lo deja (PDF reparado), entero (`garbage=1`, comprimido, sin
+    cifrar) en un temporal de `TMPDIR` comprobado con sus páginas, que sustituye al de antes.
+- **Lo que va a Python** («usar-python», sin escribir nada): las marcas de clase «otra» que están en el PDF; una «nota» que
+  ya está y no es una nota, o lleva /Rotate; una anotación con rayas en el borde, de otra clase o sin apariencia; un cuadro con
+  relleno o con un /DA raro; los datos del encargo que Python leería de otra forma (un texto o un booleano donde va un
+  número, un texto con \u0000 o un sustituto suelto, un id para quitar que no es un texto, `quitar` o `poner` que no son
+  listas); un id de respaldo con cifras de otras escrituras o que `float()` no lee; y cualquier fallo de MuPDF antes de
+  guardar. Lo que falla al guardar se contesta tal cual («guardar»), como el script.
+- **Actualizar** (si cambia PyMuPDF en el Mac): el instalador dice «no» (otra versión) y la Mesa sigue con Python. Para la nueva:
+  `mupdf.conf` (versión, bytes y sumas), volver a leer en PyMuPDF cada método que usa `mesa_guardar.py`, cambiar lo que haga
+  falta en `guardar.c` y repetir en la nube `guardar_dos_caminos.py` (y con `--corpus`) hasta que salga igual.
+- **iPad (0.58):** MuPDF 1.26.10 desde sus fuentes, en bibliotecas estáticas (solo la biblioteca, sin X11 ni GLUT), el mismo
+  `guardar.c` dentro de la app con el mapa de módulo `CMuPDFGuardar`, y la misma prueba de los dos caminos (contra Python en
+  el Mac) antes de usarlo.
+
 ## 11. Entorno y trampas
 
 - **Nube:** no hay swiftc ni macOS.
@@ -4546,6 +4657,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.57 | La primera de F6 (§1): las marcas las guarda MuPDF en C (`app/mac/MuPDF`, herramienta `tcee-guardar` con la biblioteca de PyMuPDF 1.26.5; §10b) si el instalador la aprobó (paso 5, `scripts/instalar_mupdf.sh`), y si no o si ella lo pide, Python; `Visor/GuardarMarcas.swift`, `MesaMac.ejecutarGuardado`, `MotorPDFium.dibujoTalCual` y `pruebas-visor --comparar-pdf`. El núcleo (§3): 20 ficheros sin AppKit (`#if canImport(AppKit)` en `Marcas.swift` y `Recorte.swift`, `#if os(macOS)` en `LibrosEnDisco.swift`) y `sintaxis_swift.py --nucleo`. Pruebas: `PruebasGuardarMarcas.swift` (8; T = 1723, sin PDFium 1364) | Nube: `guardar_dos_caminos.py` 24 de 24 y con el corpus 89 de 89; `prueba_mesa_guardar.py` por los dos caminos; instalador simulado 16 de 16; sintaxis, nombres y núcleo; traslado ensayado dos veces |
 | 23/12/2026 | 0.56.2 | El clic que vuelve al editor (§1; APP.md §8): el foco, antes que CodeMirror y sin salto, y los saltos de esa pulsación deshechos (`latexcm.js`); el registro, con los saltos evitados y si el agente de usuario lleva «Version/». Solo la página: sin instalar, T = 1715 | Nube: `ver_arrastre.js` (con WebKit 26 imitado: sin el arreglo, 7340 caracteres seleccionados y el salto; con él, el cursor donde se pulsa) y `ver_guardado.js` «Todo bien» |
 | 22/12/2026 | — | 0.56.1 trasladada (23:41) y probada (23:44): «Ha vuelto a pasar» (vídeo; en `editor.log`, ningún arrastre acabado solo): la 0.56.2 | El usuario y `editor.log` |
 | 22/12/2026 | 0.56.1 | Arrastrar para seleccionar y notas de color en el Editor (§1; APP.md §8): en la página, `siguienteColor` sin seleccionar (`campoDestello`, `cm-destello`) y el arrastre de CodeMirror acabado con cualquier señal de botón suelto (`latexcm.js`, «arrastrar para seleccionar»). Solo la página: sin instalar, T = 1715 | Nube: sintaxis y nombres (`--modulos`), `ver_arrastre.js` y `ver_guardado.js` «Todo bien»; traslado ensayado dos veces |

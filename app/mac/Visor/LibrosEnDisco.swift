@@ -63,8 +63,14 @@ enum LibrosEnDisco {
     static let colaLeer = DispatchQueue(label: "tcee.visor.disco.leer", qos: .userInitiated)
 
     static var raizPorDefecto: URL {
+        #if os(macOS)
         return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".tcee/visor/libros", isDirectory: true)
+        #else
+        // 0.57 (F6): fuera del Mac no hay carpeta de usuario; la de cachés de la app (el iPad, desde la 0.58)
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("visor/libros", isDirectory: true)
+        #endif
     }
 
     /// La carpeta de las pequeñas: `pequenas-400` (lado de 400 px). Hasta la 0.33 había otra con las letras más negras.

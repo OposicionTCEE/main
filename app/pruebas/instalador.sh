@@ -9,6 +9,10 @@
 # 20/12/2026, se había pedido (~/.tcee/visor/prueba-fija-tras-instalar). Desde la 0.55 (F5) ya no hay prueba fija: en ningún
 # caso la deja pendiente ni habla de ella, aunque quede una petición de antes (SIM_PIDE_PRUEBA_FIJA=1; el caso «sin el libro
 # del corpus» se quitó). Y, sin PDFium, el aviso dice que la Mesa no podrá abrir PDF (ya no hay visor de Apple de reserva).
+# Desde la 0.57 (F6), el paso 5, MuPDF en C (scripts/instalar_mupdf.sh), con un PyMuPDF falso en el Python de la Mesa
+# (SIM_MESA=1): sin el Python de la Mesa, no; con él, copia MuPDF, fabrica la herramienta con clang, la prueba y la aprueba con
+# su suma; si los dos caminos no salen iguales, no la aprueba (y quita la aprobación de antes); otra versión de PyMuPDF, no; si
+# la herramienta no compila, no; sin PDFium, no (no hay con qué comparar el dibujo). En ningún caso para la instalación.
 # Comprueba el código de salida, si la app «anterior» sigue instalada, qué se pasa a swiftc (la app sin Pruebas/; las pruebas
 # sin TCEE.swift; con PDFium, el módulo CPDFium, -lpdfium y el rpath de cada uno), si la app lleva la biblioteca y sus licencias
 # y lo que dice Info.plist de PDFium. No compila Swift de verdad: eso solo se ve en el Mac (VISOR.md §8 y §11).
@@ -22,6 +26,14 @@ mkdir -p "$SIM/bin" "$SIM/home" "$SIM/sdk/MacOSX.sdk" "$SIM/TCEE/main/scripts" "
 cp -r "$MAIN/app/mac" "$SIM/TCEE/main/app/mac"
 cp "$MAIN/scripts/instalar_app.sh" "$SIM/TCEE/main/scripts/"
 printf '#!/bin/bash\necho "(instalar_mesa simulado)"\n' > "$SIM/TCEE/main/scripts/instalar_mesa.sh"
+cp "$MAIN/scripts/instalar_mupdf.sh" "$SIM/TCEE/main/scripts/"
+
+# 0.57: un PyMuPDF falso (su biblioteca y sus cabeceras) y su suma en la copia de mupdf.conf del Mac simulado
+mkdir -p "$SIM/pymupdf/mupdf-devel/include/mupdf/fitz"
+echo "mupdf falsa" > "$SIM/pymupdf/libmupdf.dylib"
+echo '#define FZ_VERSION "1.26.10"' > "$SIM/pymupdf/mupdf-devel/include/mupdf/fitz/version.h"
+sed -i "s|^MUPDF_SHA256_DYLIB=.*|MUPDF_SHA256_DYLIB=\"$(sha256sum "$SIM/pymupdf/libmupdf.dylib" | cut -d' ' -f1)\"|" \
+  "$SIM/TCEE/main/app/mac/mupdf.conf"
 
 # Un paquete de PDFium falso, con la forma del de verdad, y sus sumas en la copia de pdfium.conf del Mac simulado
 P="$SIM/paquete"
@@ -68,7 +80,7 @@ esac
 EOF
 cat > "$SIM/bin/xcrun" <<EOF
 #!/bin/bash
-case "\$1" in --find) echo "$SIM/bin/swiftc" ;; --show-sdk-path) echo "$SIM/sdk/MacOSX.sdk" ;; --show-sdk-version) echo 26.0 ;; esac
+case "\$1" in --find) [ "\${2:-}" = clang ] && echo "$SIM/bin/clang" || echo "$SIM/bin/swiftc" ;; --show-sdk-path) echo "$SIM/sdk/MacOSX.sdk" ;; --show-sdk-version) echo 26.0 ;; esac
 EOF
 cat > "$SIM/bin/curl" <<EOF
 #!/bin/bash
@@ -85,6 +97,30 @@ EOF
 printf '#!/bin/bash\necho /Library/Developer/CommandLineTools\n' > "$SIM/bin/xcode-select"
 printf '#!/bin/bash\necho 26.5.2\n' > "$SIM/bin/sw_vers"
 for c in plutil iconutil codesign pkill open xattr; do printf '#!/bin/bash\nexit 0\n' > "$SIM/bin/$c"; done
+# 0.57: clang (la herramienta falsa dice su versión), otool e install_name_tool, y el Python de la Mesa con su PyMuPDF falso
+cat > "$SIM/bin/clang" <<EOF
+#!/bin/bash
+echo "clang \$*" >> "$SIM/llamadas.txt"
+[ -n "\${SIM_FALLO_CLANG:-}" ] && { echo "error: simulado en guardar.c"; exit 1; }
+salida=""; prev=""; for a in "\$@"; do [ "\$prev" = "-o" ] && salida="\$a"; prev="\$a"; done
+printf '#!/bin/bash\\necho "tcee-guardar con MuPDF 1.26.10"\\n' > "\$salida"; chmod +x "\$salida"
+EOF
+printf '#!/bin/bash\necho "$2:"\necho "@rpath/libmupdf.dylib"\n' > "$SIM/bin/otool"
+cat > "$SIM/bin/install_name_tool" <<EOF
+#!/bin/bash
+echo "install_name_tool \$*" >> "$SIM/llamadas.txt"
+EOF
+cat > "$SIM/python-mesa-falso" <<EOF
+#!/bin/bash
+case "\$*" in
+  *"pymupdf.__file__"*) echo "$SIM/pymupdf" ;;
+  *VersionBind*) echo "\${SIM_PYMUPDF:-1.26.5}" ;;
+  *guardar_dos_caminos.py*) echo "python \$*" >> "$SIM/llamadas.txt"
+    [ -n "\${SIM_DOS_CAMINOS_MAL:-}" ] && { echo "  ✗ simulado"; echo "Guardar por los dos caminos: 0 de 1 iguales"; exit 1; }
+    echo "Guardar por los dos caminos: 1 de 1 iguales (simulado)" ;;
+  *prueba_mesa_guardar.py*) echo "Todo bien." ;;
+esac
+EOF
 printf '#!/bin/bash\nexit 1\n' > "$SIM/bin/pgrep"
 chmod +x "$SIM/bin/"*
 
@@ -99,6 +135,10 @@ caso() {
   mkdir -p "$SIM/home/.tcee/corpus"; echo "pdf falso" > "$SIM/home/.tcee/corpus/libro-degrauwe.pdf"
   local peticion="$SIM/home/.tcee/visor/prueba-fija-tras-instalar"
   case " $* " in *" SIM_PIDE_PRUEBA_FIJA=1 "*) mkdir -p "$SIM/home/.tcee/visor"; : > "$peticion" ;; esac
+  local con_mesa=""
+  case " $* " in *" SIM_MESA=1 "*) con_mesa=1; mkdir -p "$SIM/home/.tcee/mesa/bin"
+    cp "$SIM/python-mesa-falso" "$SIM/home/.tcee/mesa/bin/python"; chmod +x "$SIM/home/.tcee/mesa/bin/python" ;; esac
+  case " $* " in *" SIM_APROBADO_VIEJO=1 "*) mkdir -p "$SIM/home/.tcee/mupdf"; echo "herramienta=vieja" > "$SIM/home/.tcee/mupdf/aprobado" ;; esac
   case "$preparar" in
     sacado) tar -xzf "$SIM/pdfium-mac-arm64.tgz" -C "$DIRPDF" ;;
     paquete) cp "$SIM/pdfium-mac-arm64.tgz" "$DIRPDF/" ;;
@@ -147,6 +187,29 @@ caso() {
   # 0.55: ya no hay prueba fija del visor (0.36–0.54): nunca la deja pendiente ni habla de ella, aunque se haya pedido
   [ -e "$SIM/home/.tcee/visor/prueba-fija-pendiente" ] && motivo="$motivo dejó pendiente la prueba fija, que ya no existe;"
   grep -qi "prueba fija" "$SIM/salida.txt" && motivo="$motivo habla de la prueba fija, que ya no existe;"
+  # 0.57: el paso 5 (MuPDF en C) nunca para la instalación; sin el Python de la Mesa, no aprueba nada
+  local M="$SIM/home/.tcee/mupdf" esperado="" v
+  if [ "$quedo" = "nueva" ]; then
+    for v in "$@"; do case "$v" in SIM_ESPERA_MUPDF=*) esperado="${v#SIM_ESPERA_MUPDF=}" ;; esac; done
+    [ -z "$con_mesa" ] && [ -z "$esperado" ] && esperado="no (falta el Python de la Mesa"
+    if [ "$esperado" = "sí" ]; then
+      grep -q "MuPDF en C: sí (MuPDF 1.26.10, de PyMuPDF 1.26.5" "$SIM/salida.txt" || motivo="$motivo no dice que aprueba MuPDF en C;"
+      [ -f "$M/aprobado" ] && grep -q "^herramienta=$(sha256sum "$M/tcee-guardar" 2>/dev/null | cut -d' ' -f1)$" "$M/aprobado" \
+        || motivo="$motivo la aprobación no lleva la suma de la herramienta;"
+      grep -q "^mupdf=1.26.10$" "$M/aprobado" 2>/dev/null || motivo="$motivo la aprobación no dice la versión de MuPDF;"
+      [ -f "$M/1.26.10/lib/libmupdf.dylib" ] && [ -f "$M/1.26.10/include/mupdf/fitz/version.h" ] \
+        || motivo="$motivo no copió MuPDF a ~/.tcee/mupdf/1.26.10;"
+      grep -q "^clang .*MuPDF/guardar.c .*MuPDF/principal.c .*/.tcee/mupdf/1.26.10/lib/libmupdf.dylib" "$SIM/llamadas.txt" \
+        || motivo="$motivo no fabricó la herramienta con su MuPDF;"
+      grep -q "^install_name_tool -change @rpath/libmupdf.dylib $M/1.26.10/lib/libmupdf.dylib" "$SIM/llamadas.txt" \
+        || motivo="$motivo la herramienta no carga su copia de MuPDF por la ruta entera;"
+      grep -q "^python .*guardar_dos_caminos.py --c .* --visor .*/pruebas-visor" "$SIM/llamadas.txt" \
+        || motivo="$motivo no comparó los dos caminos con el programa de las pruebas del visor;"
+    else
+      grep -qF "MuPDF en C: $esperado" "$SIM/salida.txt" || motivo="$motivo no dice «MuPDF en C: $esperado»;"
+      [ -e "$M/aprobado" ] && motivo="$motivo dejó una aprobación;"
+    fi
+  fi
   case "$preparar" in
     nada) grep -q "pdfium-mac-arm64.tgz" "$SIM/descargas.txt" 2>/dev/null || motivo="$motivo no descargó el paquete;" ;;
     sacado) [ -f "$SIM/descargas.txt" ] && motivo="$motivo descargó sin hacer falta;" ;;
@@ -159,11 +222,20 @@ caso "todo bien con una petición de prueba fija de antes: ya no la hay (0.55)" 
 caso "solo el paquete de PDFium: lo saca" 0 nueva con paquete
 caso "sin PDFium en el Mac: lo descarga" 0 nueva con nada
 caso "paquete con la suma mal y sin red: sin PDFium" 0 nueva sin malo SIM_SIN_RED=1
-caso "Mac sin chip de Apple: sin PDFium" 0 nueva sin sacado SIM_UNAME=x86_64
+caso "Mac sin chip de Apple: sin PDFium" 0 nueva sin sacado SIM_UNAME=x86_64 "SIM_ESPERA_MUPDF=no (este Mac no tiene chip de Apple"
 caso "con PDFium no compila la app: sin PDFium" 0 nueva sin sacado SIM_FALLO_APP_CON_PDFIUM=1
 caso "con PDFium fallan las pruebas: sin PDFium" 0 nueva sin sacado SIM_FALLO_PRUEBAS_CON_PDFIUM=1
 caso "fallan las pruebas" 1 anterior - sacado SIM_FALLO_PRUEBAS=1
 caso "no compilan las pruebas" 1 anterior - sacado SIM_FALLO_COMPILAR_PRUEBAS=1
 caso "no compila la app" 1 anterior - sacado SIM_FALLO_APP=1
+caso "0.57: MuPDF en C, probado igual que Python: aprobado" 0 nueva con sacado SIM_MESA=1 SIM_ESPERA_MUPDF=sí
+caso "0.57: los dos caminos no salen iguales: sin aprobar (y fuera la de antes)" 0 nueva con sacado SIM_MESA=1 \
+  SIM_DOS_CAMINOS_MAL=1 SIM_APROBADO_VIEJO=1 "SIM_ESPERA_MUPDF=no (los dos caminos no dan el mismo PDF"
+caso "0.57: otra versión de PyMuPDF: sin aprobar" 0 nueva con sacado SIM_MESA=1 SIM_PYMUPDF=1.27.0 \
+  "SIM_ESPERA_MUPDF=no (en ~/.tcee/mesa está PyMuPDF 1.27.0"
+caso "0.57: la herramienta no compila: sin aprobar" 0 nueva con sacado SIM_MESA=1 SIM_FALLO_CLANG=1 \
+  "SIM_ESPERA_MUPDF=no (la herramienta no compila"
+caso "0.57: sin PDFium no hay con qué comparar el dibujo: sin aprobar" 0 nueva sin sacado SIM_MESA=1 \
+  SIM_FALLO_APP_CON_PDFIUM=1 "SIM_ESPERA_MUPDF=no (sin el programa de las pruebas del visor"
 [ $MALOS = 0 ] && echo "Instalador: $TOTAL de $TOTAL" || echo "Instalador: $MALOS de $TOTAL casos fallan"
 exit $MALOS

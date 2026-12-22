@@ -12,7 +12,9 @@
 // (MedidaApartada.swift, de prueba; sin usar desde la 0.32 y quitada en la 0.55, F5). Desde la 0.40, la selección
 // (PruebasSeleccion.swift) y, tras la comparación con el corpus, los casos de selección del usuario (seleccion.json), que
 // también solo informan. Desde la 0.54, la recarga del PDF cambiado por otro programa (PruebasRecarga.swift). Desde la 0.56, el
-// guardado de los temas del Editor (PruebasGuardar.swift: el intercambio de dos ficheros de verdad, en el disco del Mac).
+// guardado de los temas del Editor (PruebasGuardar.swift: el intercambio de dos ficheros de verdad, en el disco del Mac). Desde
+// la 0.57 (F6), por qué camino se guardan las marcas de la Mesa (PruebasGuardarMarcas.swift) y, con `--comparar-pdf a b`, no
+// prueba nada: compara con PDFium dos PDF guardados por los dos caminos (CompararPDF.swift; lo lanza el instalador).
 
 import Foundation
 
@@ -30,6 +32,10 @@ struct ResultadoPruebas {
 @main
 struct PruebasVisor {
     static func main() {
+        let argumentos = CommandLine.arguments
+        if argumentos.count == 4 && argumentos[1] == "--comparar-pdf" {
+            exit(compararPDF(argumentos[2], argumentos[3]))      // 0.57 (F6): CompararPDF.swift
+        }
         var r = ResultadoPruebas()
         probarCoordenadas(&r)
         probarMedidas(&r)
@@ -46,6 +52,7 @@ struct PruebasVisor {
         probarMarcas(&r)        // 0.48 (F4)
         probarRecarga(&r)       // 0.54
         probarGuardar(&r)       // 0.56 (E1): el guardado del Editor (Visor/GuardarTemas.swift)
+        probarGuardarMarcas(&r) // 0.57 (F6): por qué camino se guardan las marcas (Visor/GuardarMarcas.swift)
         let motor = MotorPDFium.disponible ? "motor probado con PDFium" : "sin PDFium: el motor no se prueba"
         print("Pruebas del visor: \(r.aciertos) de \(r.total) aciertan (casos de \(origenCasosCoordenadas); \(motor))")
         for f in r.fallos.prefix(30) { print("  ✘ \(f)") }

@@ -10,6 +10,8 @@
 # ~/.tcee/pdfium/<versión>/, fuera de git) y lo mete en la app con sus licencias. Si no puede, fabrica la app sin PDFium y lo dice.
 # Desde la 0.55 (F5, main/VISOR.md §1): sin PDFium, la Mesa no puede abrir PDF (ya no queda el visor de Apple de reserva), y la
 # prueba fija del visor (0.36–0.54, el antiguo paso 5) se quitó con todo lo de prueba.
+# Desde la 0.57 (F6, main/VISOR.md §10b), el paso 5: la herramienta que guarda las marcas de la Mesa con MuPDF en C
+# (scripts/instalar_mupdf.sh, con la biblioteca de PyMuPDF): solo si sale igual que Python la aprueba; si no, sigue Python.
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_app.sh
 
 MAIN="$(cd "$(dirname "$0")/.." && pwd)"
@@ -301,6 +303,11 @@ mv "$APP" "$DESTINO/TCEE.app" || fallo "No se pudo copiar la app a $DESTINO."
 #    solo la Mesa no podrá guardar en el PDF hasta que se instale.
 echo ""
 bash "$MAIN/scripts/instalar_mesa.sh" || echo "Aviso: la Mesa no podrá guardar las marcas en el PDF hasta que esto se instale (repite la tarea)."
+
+# 5) La herramienta que guarda las marcas con MuPDF en C (0.57): la prueba compara lo que guarda con lo de Python, con el dibujo
+#    y las marcas de PDFium que da el programa de las pruebas del visor (si se fabricó con PDFium). Nunca para la instalación.
+VISOR_PDFIUM=""; [ -n "$PDFIUM_LISTO" ] && [ -x "$TMP/pruebas-visor" ] && VISOR_PDFIUM="$TMP/pruebas-visor"
+bash "$MAIN/scripts/instalar_mupdf.sh" "$VISOR_PDFIUM"
 
 echo ""
 echo "✅ TCEE $VERSION está en $DESTINO y se abre ahora."

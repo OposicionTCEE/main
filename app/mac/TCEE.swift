@@ -2102,13 +2102,18 @@ final class MesaMac: NSObject {
 
     /// scripts/mesa_guardar.py sobre un PDF, con el Python de ~/.tcee/mesa (PyMuPDF): {poner, quitar} al final del fichero.
     /// Contesta (en el hilo principal) lo que conteste el script. Desde la 0.50 lo usa el visor propio (MesaLectura.guardar),
-    /// con la copia «(copia Mesa)»; desde la 0.55, solo él
+    /// con la copia «(copia Mesa)»; desde la 0.55, solo él. Desde la 0.57 (F6), primero la herramienta en C (tcee-guardar, con
+    /// MuPDF: VISOR.md §10b) si el instalador la aprobó (GuardarMarcas.enC): el mismo encargo y la misma respuesta; si contesta
+    /// «usar-python» (lo que no sabe hacer igual, sin haber escrito nada), el script. En mesa.log, por qué camino y cuántas
     static func ejecutarGuardado(pdf url: URL, poner: [Any], quitar: [Any], raiz: URL, git: GitMac,
                                  listo: @escaping ([String: Any]) -> Void) {
-        let python = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tcee/mesa/bin/python")
-        guard FileManager.default.isExecutableFile(atPath: python.path) else {
-            listo(["ok": false, "codigo": "sin-instalar",
-                   "error": "Falta lo que guarda en el PDF: ejecuta la tarea «Instalar o actualizar la app TCEE»."])
+        let casa = FileManager.default.homeDirectoryForCurrentUser
+        let python = casa.appendingPathComponent(".tcee/mesa/bin/python")
+        let enC = GuardarMarcas.enC(casa: casa)
+        let sinInstalar: [String: Any] = ["ok": false, "codigo": "sin-instalar",
+                                          "error": "Falta lo que guarda en el PDF: ejecuta la tarea «Instalar o actualizar la app TCEE»."]
+        guard enC != nil || FileManager.default.isExecutableFile(atPath: python.path) else {
+            listo(sinInstalar)
             return
         }
         let script = raiz.appendingPathComponent("main/scripts/mesa_guardar.py")
@@ -2120,15 +2125,36 @@ final class MesaMac: NSObject {
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            let r = git.ejecutar([script.path, fichero.path], en: raiz, espera: 300, programa: python.path)
-            try? FileManager.default.removeItem(at: fichero)
-            let ultima = r.salida.split(separator: "\n").last.map(String.init) ?? ""
-            var respuesta: [String: Any] = ["ok": false, "codigo": "script",
-                                            "error": "No se ha podido guardar en el PDF. \(String(r.error.suffix(300)))"]
-            if let d = ultima.data(using: .utf8), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
-                respuesta = j
+            /// La respuesta: la última línea de la salida, si es JSON
+            func respuesta(_ salida: String, _ error: String) -> [String: Any] {
+                let ultima = salida.split(separator: "\n").last.map(String.init) ?? ""
+                if let d = ultima.data(using: .utf8), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+                    return j
+                }
+                return ["ok": false, "codigo": "script", "error": "No se ha podido guardar en el PDF. \(String(error.suffix(300)))"]
             }
-            DispatchQueue.main.async { listo(respuesta) }
+            var r: [String: Any] = [:]
+            var camino = "Python"
+            if let c = enC {
+                let x = git.ejecutar([fichero.path], en: raiz, espera: 300, programa: c.path)
+                r = respuesta(x.salida, x.error)
+                camino = "MuPDF en C"
+            }
+            if enC == nil || GuardarMarcas.pidePython(r) {
+                if enC != nil { camino = "Python (la herramienta en C se lo pasó)" }
+                if FileManager.default.isExecutableFile(atPath: python.path) {
+                    let x = git.ejecutar([script.path, fichero.path], en: raiz, espera: 300, programa: python.path)
+                    r = respuesta(x.salida, x.error)
+                } else {
+                    r = sinInstalar
+                }
+            }
+            try? FileManager.default.removeItem(at: fichero)
+            let bien = (r["ok"] as? Bool) == true
+            RegistroMesa.anotar("guardar: con \(camino): " + (bien
+                ? "\(r["puestas"] as? Int ?? 0) puestas, \(r["quitadas"] as? Int ?? 0) quitadas"
+                : "no (\(r["codigo"] as? String ?? "?"))"))
+            DispatchQueue.main.async { listo(r) }
         }
     }
 }

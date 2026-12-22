@@ -1,0 +1,8 @@
+// Para el iPad (desde la 0.58; main/VISOR.md §10b): la app enlazará guardar.c con MuPDF (en bibliotecas estáticas, fabricado
+// desde sus fuentes) y lo importará como el módulo «CMuPDFGuardar», con la misma llamada que la herramienta del Mac:
+// tcee_guardar(encargo) → respuesta. En el Mac no se usa: la herramienta tcee-guardar (principal.c) se lanza aparte, como
+// Python, y la fabrica scripts/instalar_mupdf.sh con la biblioteca de PyMuPDF.
+module CMuPDFGuardar {
+    header "guardar.h"
+    export *
+}

@@ -5,7 +5,9 @@ Comprueba que se guarda al final del fichero (lo de antes, intacto), que el /Rec
 PDF que usa la Mesa (también con la página girada y con la MediaBox desplazada), el /NM, el comentario, los tipos de la 0.10
 (resaltado, subrayado, tachado de color, mensaje para un agente, texto sin fondo con su tamaño de letra, que crece si no cabe,
 y nota nueva), borrar y cambiar anotaciones de otro programa (con y sin /NM) y el guardado entero cuando el PDF está dañado.
-Uso: python prueba_mesa_guardar.py [carpeta de salida]   (necesita PyMuPDF: el Python de ~/.tcee/mesa lo tiene)
+Uso: python prueba_mesa_guardar.py [carpeta de salida] [--c tcee-guardar]   (necesita PyMuPDF: el Python de ~/.tcee/mesa lo tiene)
+Desde la 0.57, con --c, por el camino en C (app/mac/MuPDF, main/VISOR.md §10b): la herramienta y, si contesta «usar-python»,
+mesa_guardar.py, como la app. Lo hace también scripts/instalar_app.sh antes de aprobar ese camino.
 """
 import json
 import os
@@ -72,17 +74,34 @@ def por_nm(doc):
     return hallados
 
 
+HERRAMIENTA = None   # --c: la herramienta en C (0.57)
+
+
 def lanzar(encargo, carpeta):
     fichero = os.path.join(carpeta, "encargo.json")
     with open(fichero, "w", encoding="utf-8") as f:
         json.dump(encargo, f, ensure_ascii=False)
-    r = subprocess.run([sys.executable, GUARDAR, fichero], capture_output=True, text=True, timeout=120)
-    lineas = [x for x in r.stdout.splitlines() if x.strip()]
-    return json.loads(lineas[-1]) if lineas else {"ok": False, "error": r.stderr}
+
+    def correr(programa):
+        r = subprocess.run(programa + [fichero], capture_output=True, text=True, timeout=120)
+        lineas = [x for x in r.stdout.splitlines() if x.strip()]
+        return json.loads(lineas[-1]) if lineas else {"ok": False, "error": r.stderr}
+
+    if HERRAMIENTA:
+        r = correr([HERRAMIENTA])
+        if r.get("codigo") != "usar-python":
+            return r
+    return correr([sys.executable, GUARDAR])
 
 
 def main():
-    carpeta = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="prueba-mesa-")
+    global HERRAMIENTA
+    args = sys.argv[1:]
+    if "--c" in args:
+        k = args.index("--c")
+        HERRAMIENTA = args[k + 1]
+        del args[k:k + 2]
+    carpeta = args[0] if args else tempfile.mkdtemp(prefix="prueba-mesa-")
     os.makedirs(carpeta, exist_ok=True)
     ruta = os.path.join(carpeta, "Prueba -- AUTOR (2024).pdf")
     crear(ruta)

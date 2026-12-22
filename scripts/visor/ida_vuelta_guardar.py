@@ -10,7 +10,8 @@ también notas y cuadros de texto: una nota y un cuadro nuevos (en una página n
 programa movida (en la página con la MediaBox desplazada) y un cuadro de otro programa movido, que queda como los de la Mesa.
 
 Este script va con un Python que tenga PyMuPDF (el de mesa_guardar.py); para leer, lanza el que tenga pypdfium2:
-  python3 scripts/visor/ida_vuelta_guardar.py --pdfium /tmp/venv-pdfium/bin/python [--carpeta /tmp/ida-vuelta]
+  python3 scripts/visor/ida_vuelta_guardar.py --pdfium /tmp/venv-pdfium/bin/python [--carpeta /tmp/ida-vuelta] [--c tcee-guardar]
+Desde la 0.57, con --c, guarda por el camino en C (app/mac/MuPDF, main/VISOR.md §10b), como la app.
 """
 import argparse
 import hashlib
@@ -115,6 +116,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("--pdfium", required=True, help="el Python con pypdfium2 (el de las pruebas de casos_marcas.py)")
     a.add_argument("--carpeta", default="")
+    a.add_argument("--c", default="", help="0.57: la herramienta en C (tcee-guardar), como la app; si contesta «usar-python», Python")
     args = a.parse_args()
     carpeta = args.carpeta or tempfile.mkdtemp(prefix="ida-vuelta-")
     os.makedirs(carpeta, exist_ok=True)
@@ -158,7 +160,10 @@ def main():
     encargo = os.path.join(carpeta, "encargo.json")
     with open(encargo, "w", encoding="utf-8") as f:
         json.dump({"pdf": copia, "poner": poner, "quitar": quitar}, f, ensure_ascii=False)
-    r = subprocess.run([sys.executable, "-I", GUARDAR, encargo], capture_output=True, text=True, timeout=300)
+    r = subprocess.run([args.c or sys.executable] + ([] if args.c else ["-I", GUARDAR]) + [encargo], capture_output=True,
+                       text=True, timeout=300)
+    if args.c and '"usar-python"' in r.stdout:
+        r = subprocess.run([sys.executable, "-I", GUARDAR, encargo], capture_output=True, text=True, timeout=300)
     respuesta = json.loads((r.stdout.strip().splitlines() or ["{}"])[-1])
     comprobar(respuesta.get("ok") and respuesta.get("incremental") and respuesta.get("puestas") == 9 and respuesta.get("quitadas") == 2,
               f"mesa_guardar.py guarda en la copia, al final del fichero: {respuesta}")

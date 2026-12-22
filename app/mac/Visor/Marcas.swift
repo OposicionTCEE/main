@@ -26,8 +26,12 @@
 // - ControlesMesa y CapaControles: la paleta y el menú de la Mesa son de la app (TCEE.swift: PaletaMesa, MenuMesa); por I2
 //   entran por este protocolo, y el visor los pone en su capa, encima de la página.
 
-import AppKit
+import Foundation
+import CoreGraphics
 import CoreText
+#if canImport(AppKit)
+import AppKit
+#endif
 
 /// 0.48: un renglón de una marca (o el recuadro de una nota, un cuadro de texto o una marca de otro tipo), con su página
 /// (desde 1), en el espacio del PDF
@@ -942,6 +946,8 @@ struct AdornoMarca: Equatable {
     let clase: Clase
 }
 
+// 0.57 (F6): de aquí al final, la vista del Mac (NSView): fuera del núcleo, que el iPad usa tal cual (VISOR.md §3)
+#if canImport(AppKit)
 /// 0.48: el contorno de la marca elegida, encima de todo: un filo del color de acento del Mac (1,5 puntos), sin relleno,
 /// como RecuadroMesa en el visor de Apple. Lo dibuja el servidor de ventanas (sin imagen)
 final class VistaContorno: NSView {
@@ -1119,3 +1125,4 @@ final class CapaControles: NSView {
         return v === self ? nil : v
     }
 }
+#endif

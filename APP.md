@@ -2096,3 +2096,18 @@ después.
   sin moverse lo que se ve. (2) Lo mismo pulsando antes una entrada del índice o *Para Claude*. (3) Un clic con el editor ya
   en uso, seleccionar arrastrando y arrastrar hasta el borde (el texto se desplaza): igual que siempre. Si vuelve a pasar,
   decir a Claude la hora aproximada (en `editor.log` queda una línea «salto…» por cada salto evitado).
+
+  **0.57 (23/12/2026; la primera de F6, el iPad; hecha el 22/12 y rehecha encima de la 0.56.2)**: por fuera, la Mesa no cambia. Por dentro, ⌘S ya no guarda las marcas con
+  Python sino con un programa en C sobre MuPDF, el mismo motor que usaba Python (PyMuPDF), que deja el mismo PDF: es la pieza
+  que el iPad necesita, porque allí no hay Python (VISOR.md §10b). El instalador lo fabrica con lo que ya trae PyMuPDF (no
+  descarga nada) y solo lo da por bueno si, con unos PDF de prueba, guarda exactamente lo mismo que Python; si no, la Mesa
+  sigue guardando con Python, como hasta ahora, y el registro de la instalación lo dice («MuPDF en C: no (…)»). Las marcas
+  de otros programas que hay que redibujar las sigue guardando Python. Además, la parte del visor que servirá tal cual en el
+  iPad queda sin piezas del Mac (VISOR.md §3, «Núcleo del visor»).
+  Cómo probarla: instalar (la primera vez tarda algo más: copia MuPDF a `~/.tcee/mupdf` y prueba los dos caminos, unos
+  segundos). En el registro de la instalación debe salir «MuPDF en C: sí». (1) En la Mesa, en un PDF cualquiera, hacer como
+  siempre un resaltado, un subrayado, un tachado, una nota, un cuadro de texto y un mensaje para un agente, y ⌘S: se guarda en
+  la copia «(copia Mesa)», como siempre. (2) Abrir esa copia en Acrobat o en Vista Previa: tienen que salir las seis marcas,
+  en su sitio, con sus colores y sus comentarios. (3) En la Mesa, borrar una y mover la nota, ⌘S, y volver a abrirla en
+  Acrobat: lo mismo. Decir a Claude «hecho» y qué no sale como se esperaba (en `mesa.log`, cada guardado dice «guardar: con
+  MuPDF en C» o «con Python»).

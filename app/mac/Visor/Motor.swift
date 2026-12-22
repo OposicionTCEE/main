@@ -1402,6 +1402,50 @@ extension MotorPDFium {
     }
 }
 
+/// 0.57 (F6): una página dibujada por PDFium tal cual, con las apariencias de sus anotaciones y sin el dibujo de la Mesa: BGRA,
+/// fondo blanco y filas de `ancho` × 4 bytes
+struct DibujoTalCual: Equatable {
+    let ancho: Int
+    let alto: Int
+    let datos: [UInt8]
+}
+
+extension MotorPDFium {
+    /// 0.57 (F6): la página `pagina` (desde 1) de un PDF dibujada por PDFium tal cual (sin la Mesa, que pinta sus marcas por
+    /// encima en la vista, I13: esto es para comparar dos ficheros, las pruebas de guardar por los dos caminos de VISOR.md §10b),
+    /// en un FPDF_DOCUMENT que se abre y se cierra aquí mismo, como leerMarcas. Solo en la cola del motor (I1).
+    func dibujoTalCual(url: URL, pagina: Int, escala: Double) -> Result<DibujoTalCual, FalloMotor> {
+        dispatchPrecondition(condition: .onQueue(cola))
+        #if canImport(CPDFium)
+        iniciar()
+        guard let d = FPDF_LoadDocument(url.path, nil) else { return .failure(.abrir(codigo: Int(FPDF_GetLastError()))) }
+        defer { FPDF_CloseDocument(d) }
+        guard pagina >= 1, pagina <= Int(FPDF_GetPageCount(d)), let p = FPDF_LoadPage(d, Int32(pagina - 1)) else {
+            return .failure(.pagina(pagina))
+        }
+        defer { FPDF_ClosePage(p) }
+        let tamano = CGSize(width: CGFloat(FPDF_GetPageWidthF(p)), height: CGFloat(FPDF_GetPageHeightF(p)))
+        let m = MotorPDFium.medidasMapa(tamano, escala: escala)
+        let fila = m.ancho * 4
+        var datos = [UInt8](repeating: 255, count: fila * m.alto)
+        let hecho: Bool = datos.withUnsafeMutableBytes { buf -> Bool in
+            guard let base = buf.baseAddress,
+                  let mapa = FPDFBitmap_CreateEx(Int32(m.ancho), Int32(m.alto), Int32(FPDFBitmap_BGRA), base, Int32(fila)) else {
+                return false
+            }
+            defer { FPDFBitmap_Destroy(mapa) }
+            _ = FPDFBitmap_FillRect(mapa, 0, 0, Int32(m.ancho), Int32(m.alto), 0xFFFFFFFF)
+            FPDF_RenderPageBitmap(mapa, p, 0, 0, Int32(m.ancho), Int32(m.alto), 0, Int32(FPDF_ANNOT))
+            return true
+        }
+        guard hecho else { return .failure(.mapaDeBits(ancho: m.ancho, alto: m.alto)) }
+        return .success(DibujoTalCual(ancho: m.ancho, alto: m.alto, datos: datos))
+        #else
+        return .failure(.sinPDFium)
+        #endif
+    }
+}
+
 #if canImport(CPDFium)
 /// 0.48 (F4): las anotaciones de una página cargada, con PDFium (solo aquí: I1): leerlas como marcas (Marcas.swift) y
 /// ponerles el dibujo de la Mesa (VISOR.md §7b). Solo en la cola del motor.

@@ -12,7 +12,11 @@
 // el motor (DocumentoPDFium.recorte, con `marcas` false: sin FPDF_ANNOT ni las marcas de la Mesa, I1) y lo demás,
 // MesaLectura (bloque «Recortar»).
 
+import Foundation
+import CoreGraphics
+#if canImport(AppKit)
 import AppKit
+#endif
 
 enum Recorte {
     /// Píxeles por punto de la imagen (MesaMac.imagen)
@@ -60,12 +64,15 @@ enum Recorte {
         let alto: Int
     }
 
-    /// La imagen, lista para el portapapeles (fuera del hilo principal: con una grande, tarda)
+    #if canImport(AppKit)
+    /// La imagen, lista para el portapapeles (fuera del hilo principal: con una grande, tarda). Solo en el Mac (0.57: fuera del
+    /// núcleo, VISOR.md §3)
     static func preparar(_ img: CGImage) -> Hecho? {
         let rep = NSBitmapImageRep(cgImage: img)
         guard let png = rep.representation(using: .png, properties: [:]) else { return nil }
         return Hecho(png: png, tiff: rep.tiffRepresentation, miniatura: miniatura(img), ancho: img.width, alto: img.height)
     }
+    #endif
 
     /// El tamaño de la miniatura: la imagen entera dentro de `miniaturaMaxima`, sin agrandarla
     static func tamanoMiniatura(ancho: Int, alto: Int) -> (ancho: Int, alto: Int) {
@@ -139,6 +146,8 @@ struct PlazoTarjeta: Equatable {
     }
 }
 
+// 0.57 (F6): la vista del Mac (NSView), fuera del núcleo (VISOR.md §3)
+#if canImport(AppKit)
 /// El recuadro de Recortar, como RecuadroMesa en el visor de Apple: el color de acento del Mac al 8 % y un filo discontinuo de
 /// 1 punto (4 y 3), en la capa de los controles (en puntos de la pantalla), mientras se arrastra (desde la 0.54, al soltar se
 /// va, como en ⇧⌘4: lo recortado ya no queda marcado). No recibe el ratón
@@ -180,3 +189,4 @@ final class VistaZonaRecorte: NSView {
         CATransaction.commit()
     }
 }
+#endif
