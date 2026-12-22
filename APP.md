@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.51, 8-21/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.52, 8-22/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1846,3 +1846,22 @@ después.
   se recoloca); doble clic para escribir otra vez; mover una nota; abrir un PDF con notas o cuadros de otro programa y
   moverlos; ⌘S y mirar en Vista Previa la copia: las notas y los cuadros, donde se dejaron; con Comentario y con Texto, pasar
   el ratón por un margen y por el texto (los cursores). Decir a Claude «hecho» y qué no sale como se esperaba.
+  Instaladas juntas el 21/12 a las 19:36 (1688 de 1688): «Todo parece funcionar perfectamente». Sin probar a mano: ensanchar
+  un cuadro, escribir encima de uno que ya estaba y las notas y los cuadros de otros programas.
+
+  **0.52 (22/12/2026, de prueba)**: con el visor propio, ⌘Z deshace el último cambio de las marcas de la pestaña a la vista
+  y ⇧⌘Z lo rehace, uno a uno: hacer una marca (resaltar, subrayar, tachar, un comentario, un mensaje, una nota, un cuadro de
+  texto), cambiarla (el color o el modo, su comentario, lo escrito), moverla o ensancharla y borrarla, también las que ya
+  traía el PDF. Guardar, recortar, seleccionar o moverse por el documento no se deshacen. Edición › Deshacer y Rehacer, en
+  el menú de la app, dicen qué deshacen («Deshacer Resaltar»). Cada pestaña lleva lo suyo (hasta 500 cambios) y, al
+  cerrarla, se pierde. Funciona también después de guardar: lo deshecho vuelve a dejar la pestaña con cambios y el siguiente
+  ⌘S lo guarda; si una marca del PDF vuelve a estar justo como en el fichero, deja de contar como cambiada. Si lo deshecho
+  no se ve, el documento va a ello, y la marca se recuadra un momento; la línea de estado dice qué se ha deshecho.
+  Escribiendo un comentario, una nota, un cuadro o en el buscador, ⌘Z deshace lo escrito, como siempre. Una marca de otro
+  programa (un trazo a mano, un sello) que se borró y ya se quitó del PDF al guardar no se puede recuperar: lo dice. Cómo
+  probarla: instalar (sin prueba fija); hacer unas marcas de varias clases y deshacerlas y rehacerlas con ⌘Z y ⇧⌘Z; cambiar
+  el color de una que ya traía el PDF y deshacerlo (el punto de la pestaña se va si no hay más cambios); borrar una y
+  deshacerlo; mover una nota y deshacerlo; mirar Edición en el menú de la app; deshacer algo que no se ve (el documento va
+  a ello); ⌘S y luego ⌘Z (vuelve el punto) y ⌘S otra vez; escribir un comentario y, sin cerrarlo, ⌘Z (deshace lo
+  escrito, no las marcas); cambiar de pestaña y ⌘Z (deshace lo de esa). Decir a Claude «hecho» y qué no sale como se
+  esperaba.

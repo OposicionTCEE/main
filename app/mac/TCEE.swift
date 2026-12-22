@@ -4050,6 +4050,9 @@ final class Puente: NSObject, WKScriptMessageHandler {
     let lectura = MesaLectura()
     private var pdfium = false
     private var sincronizando = false
+    /// 0.52: lo que se puede deshacer y rehacer en la Mesa (mesaHistorial, de la página): Edición › Deshacer y Rehacer
+    /// (Delegado.validateMenuItem)
+    private(set) var historialMesa = HistorialMesa()
 
     init(raiz: URL) {
         let c = CuentaGitHub(raiz: raiz)
@@ -4237,6 +4240,7 @@ final class Puente: NSObject, WKScriptMessageHandler {
             let capas = MesaLectura.lienzoPorCapas(cuerpo["lienzo"] as? String)
             lectura.ponerLienzo(porCapas: capas)
             _ = lectura.reiniciar()
+            historialMesa = HistorialMesa()     // 0.52: la página empieza sin nada que deshacer
             var r = mesa.reiniciar()
             r["motor"] = pdfium ? "pdfium" : "apple"
             r["lienzo"] = capas ? "capas" : "ahora"
@@ -4254,6 +4258,14 @@ final class Puente: NSObject, WKScriptMessageHandler {
             contestar(id, pdfium ? lectura.quitarMarca(cuerpo) : mesa.quitarMarca(cuerpo))
         case "mesaOcultarMarca":
             contestar(id, pdfium ? lectura.ocultarMarca(cuerpo) : mesa.ocultarMarca(cuerpo))     // 0.51: también el visor propio
+        // 0.52: deshacer y rehacer las marcas (el historial es de la página, mesa.js), solo con el visor propio, como ⌘S
+        case "mesaRestaurarMarca":
+            contestar(id, pdfium ? lectura.restaurarMarca(cuerpo) : Puente.soloVisorPropio)
+        case "mesaDestacar":
+            contestar(id, pdfium ? lectura.destacar(cuerpo) : Puente.soloVisorPropio)
+        case "mesaHistorial":
+            historialMesa = HistorialMesa(cuerpo)
+            contestar(id, ["ok": true])
         case "mesaMenu":
             contestar(id, pdfium ? lectura.ponerMenu(cuerpo) : mesa.ponerMenu(cuerpo))              // 0.48: también en el de prueba
         case "mesaHerramienta":
@@ -4278,6 +4290,10 @@ final class Puente: NSObject, WKScriptMessageHandler {
             contestar(id, ["ok": false, "codigo": "op", "error": "La app no sabe hacer «\(op)»."])
         }
     }
+
+    /// 0.52: lo que contesta el visor de Apple a lo que solo hace el visor propio
+    static let soloVisorPropio: [String: Any] = ["ok": false, "codigo": "motor",
+        "error": "Deshacer y rehacer las marcas, de momento, solo con el visor propio (Ajustes › Mesa)."]
 
     private func contestar(_ id: Int, _ datos: [String: Any]) {
         var respuesta = datos
@@ -4538,6 +4554,23 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         web.evaluateJavaScript("window.App && window.App.alternarMenu && window.App.alternarMenu()", completionHandler: nil)
     }
 
+    /// Edición › Deshacer (⌘Z) y Rehacer (⇧⌘Z), desde la 0.52. Con la Mesa (visor propio) a la vista y sin escribir en un
+    /// campo, deshacen y rehacen las marcas de la pestaña (PantallaMesa.deshacer y rehacer, mesa.js), con el nombre del paso
+    /// en el menú (validateMenuItem); si no, lo escrito en la página, como siempre: undo: y redo: por la cadena de respuesta
+    /// (la de WKWebView). ⌘Z en la Mesa lo coge antes la página (mesa.js, tecla): aquí llega solo con el ratón o si la
+    /// página no lo quiere
+    @objc func deshacerMenu(_ emisor: Any?) { deshacerORehacer(rehacer: false, emisor) }
+    @objc func rehacerMenu(_ emisor: Any?) { deshacerORehacer(rehacer: true, emisor) }
+
+    private func deshacerORehacer(rehacer: Bool, _ emisor: Any?) {
+        let comoSiempre = { _ = NSApp.sendAction(Selector((rehacer ? "redo:" : "undo:")), to: nil, from: emisor) }
+        guard puente?.historialMesa.activo == true, let web = web else { comoSiempre(); return }
+        let orden = rehacer ? "rehacer" : "deshacer"
+        web.evaluateJavaScript("!!(window.PantallaMesa && window.PantallaMesa.\(orden) && window.PantallaMesa.\(orden)())") { r, _ in
+            if (r as? Bool) != true { comoSiempre() }   // no le tocaba a la Mesa (la página lo sabe mejor que lo publicado)
+        }
+    }
+
     /// Pruebas › Fingir aviso de memoria (⌃⌥⌘M) y aviso grave (⌃⌥⇧⌘M), 0.23, de prueba (en F5, fuera): R4 del visor de
     /// prueba sin tener que dejar el Mac sin memoria (VISOR.md §9)
     @objc func fingirAvisoMemoria(_ emisor: Any?) { puente?.lectura.avisoMemoria(grave: false, fingido: true) }
@@ -4602,8 +4635,9 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
             elemento("Salir de TCEE", #selector(NSApplication.terminate(_:)), "q"),
         ])
         submenu("Edición", [
-            elemento("Deshacer", Selector(("undo:")), "z"),
-            elemento("Rehacer", Selector(("redo:")), "z", [.command, .shift]),
+            // 0.52: con el nombre de lo que se deshace en la Mesa (Delegado.validateMenuItem); fuera de ella, undo: y redo:
+            elemento("Deshacer", #selector(Delegado.deshacerMenu(_:)), "z"),
+            elemento("Rehacer", #selector(Delegado.rehacerMenu(_:)), "z", [.command, .shift]),
             NSMenuItem.separator(),
             elemento("Cortar", #selector(NSText.cut(_:)), "x"),
             elemento("Copiar", #selector(NSText.copy(_:)), "c"),
@@ -4630,6 +4664,29 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
             elemento("Prueba fija del visor", #selector(Delegado.lanzarPruebaFija(_:)), ""),
         ])
         return principal
+    }
+}
+
+/// 0.52: Edición › Deshacer y Rehacer. Con la Mesa a la vista (lo dice la página: mesaHistorial), «Deshacer Resaltar» o, sin
+/// nada que deshacer, «Deshacer», apagado; fuera de ella, lo de siempre: encendido si lo escrito en la página se puede deshacer
+/// (el gestor de deshacer de la ventana, donde lo apunta WKWebView). Lo demás del menú, encendido, como sin este método
+extension Delegado: NSMenuItemValidation {
+    func validateMenuItem(_ elemento: NSMenuItem) -> Bool {
+        let rehacer: Bool
+        switch elemento.action {
+        case #selector(Delegado.deshacerMenu(_:))?: rehacer = false
+        case #selector(Delegado.rehacerMenu(_:))?: rehacer = true
+        default: return true
+        }
+        let h = puente?.historialMesa ?? HistorialMesa()
+        if h.activo {
+            let nombre = rehacer ? h.rehacer : h.deshacer
+            elemento.title = HistorialMesa.titulo(rehacer: rehacer, nombre: nombre)
+            return !nombre.isEmpty
+        }
+        elemento.title = HistorialMesa.titulo(rehacer: rehacer, nombre: "")
+        guard let gestor = NSApp.keyWindow?.firstResponder?.undoManager else { return false }
+        return rehacer ? gestor.canRedo : gestor.canUndo
     }
 }
 

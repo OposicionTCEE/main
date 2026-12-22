@@ -52,7 +52,8 @@ window.PantallaMesa = (() => {
   const FLECHA = (d) => `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   let raiz = null;          // <main> mientras la Mesa está a la vista
-  let docs = [];            // pestañas: documentos {id, ruta, titulo, paginas, pagina, indice, marcas, sucias, borradas, cambios} o vacías {id, vacia}
+  let docs = [];            // pestañas: documentos {id, ruta, titulo, paginas, pagina, indice, marcas, sucias, borradas, cambios, historial,
+                            // fichero, apartados} o vacías {id, vacia}; los tres últimos, de deshacer y rehacer (0.52)
   let activo = null;        // id de la pestaña a la vista
   let vacias = 0;           // las pestañas vacías llevan ids negativos (los documentos, el número que les da la envoltura)
   // el panel lateral es de cada documento (d.lado = {abierto, vista}): vista 'indice' | 'miniaturas' | 'marcas' | 'mensajes' (0.11)
@@ -169,7 +170,9 @@ window.PantallaMesa = (() => {
     if (!r) { pintar(); return null; }
     const t = temaDe(donde.datos);
     const d = { id: r.doc, ruta: r.ruta, datos: donde.datos || null, titulo: t ? `Tema ${t}` : r.titulo, nombre: r.titulo, paginas: r.paginas, pagina: 1,
-      indice: r.indice || [], marcas: (r.marcas || []).map(deLaEnvoltura), sucias: new Set(), borradas: new Set(), cambios: false };
+      indice: r.indice || [], marcas: (r.marcas || []).map(deLaEnvoltura), sucias: new Set(), borradas: new Set(), cambios: false,
+      historial: { atras: [], adelante: [] }, fichero: new Map(), apartados: new Map() };
+    for (const m of d.marcas) d.fichero.set(m.id, canon(foto(m)));   // 0.52: cómo está cada una en el fichero
     d.lado = ladoInicial(d);
     // con una pestaña vacía a la vista, el documento va en ella; si no, en otra nueva
     const k = docs.findIndex((x) => x.id === activo && x.vacia);
@@ -543,8 +546,9 @@ window.PantallaMesa = (() => {
     if (conEnvoltura) pedir('mesaSeleccion');
   }
 
-  /** Una marca nueva con lo seleccionado */
-  async function crear(tipo, color) {
+  /** Una marca nueva con lo seleccionado. apuntar false: la apunta en el historial su ventanita, al aceptarla (0.52: un
+   *  comentario o un mensaje nuevos son un solo paso, con su resaltado) */
+  async function crear(tipo, color, { apuntar = true } = {}) {
     const d = doc(), s = seleccion;
     if (!d || !s || s.doc !== d.id || !s.lineas || !s.lineas.length) return null;
     if (s.zona && (tipo === 'subrayado' || tipo === 'tachado')) tipo = 'resaltado';   // un recuadro (una figura) solo se resalta
@@ -555,19 +559,23 @@ window.PantallaMesa = (() => {
     cambiada(d, m);
     olvidarSeleccion();
     await dibujar(d, m);
+    if (apuntar) apuntarPaso(d, NOMBRE_TIPO[m.tipo] || 'Marcar', m.id, null, foto(m));
     pintar();
     return m;
   }
 
+  /** callado: la marca era solo para su ventanita, que se ha cancelado (no se dice ni se apunta en el historial) */
   async function borrar(d, m, { callado = false } = {}) {
     if (editorTexto && editorTexto.m === m) cerrarEditorTexto();
+    const antes = callado ? null : foto(m);
     await pedir('mesaQuitarMarca', { doc: d.id, marca: m.id });
     d.marcas = d.marcas.filter((x) => x !== m);
     d.sucias.delete(m.id);
     if (m.enPDF) d.borradas.add(m.id);
     d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
     if (elegida === m.id) elegida = null;
-    if (m.tipo === 'mensaje' && window.Bandeja) window.Bandeja.quitar(m.id);
+    if (m.tipo === 'mensaje') ponerEnBandeja(d, m.id, null, false);   // también fuera de la bandeja (apartado, por si se deshace)
+    if (!callado) apuntarPaso(d, 'Borrar', m.id, antes, null);
     cerrarMenu();
     pintar();
     if (!callado) decir(m.tipo === 'mensaje' ? 'Mensaje borrado (también de la bandeja).' : 'Marca borrada.');
@@ -582,11 +590,11 @@ window.PantallaMesa = (() => {
     abrirMenu(botonesDeSeleccion(s), s.ancla);
   }
   async function comentarSeleccion() {
-    const m = await crear('resaltado', colorPincel);
+    const m = await crear('resaltado', colorPincel, { apuntar: false });
     if (m) abrirDialogo('comentario', doc(), m, { nueva: true });
   }
   async function mensajeConSeleccion() {
-    const m = await crear('mensaje');
+    const m = await crear('mensaje', null, { apuntar: false });
     if (m) abrirDialogo('mensaje', doc(), m, { nueva: true });
   }
 
@@ -614,7 +622,15 @@ window.PantallaMesa = (() => {
       if (m) {
         if (MODO[m.tipo]) {
           const tipo = md ? TIPO[md] : m.tipo, color = c || m.color;
-          if (tipo !== m.tipo || color !== m.color) { m.tipo = tipo; m.color = color; cambiada(d, m); await dibujar(d, m); pintar(); }
+          if (tipo !== m.tipo || color !== m.color) {
+            const antes = foto(m);
+            m.tipo = tipo;
+            m.color = color;
+            cambiada(d, m);
+            await dibujar(d, m);
+            apuntarPaso(d, tipo !== antes.tipo ? NOMBRE_TIPO[tipo] : 'Cambiar el color', m.id, antes, foto(m));
+            pintar();
+          }
         }
         elegida = null;
         cerrarMenu();
@@ -762,6 +778,8 @@ window.PantallaMesa = (() => {
     // 0.50: lo que se manda, para saber después qué se cambió mientras se guardaba (eso sigue sin guardar, también en el
     // diario del visor propio: DiarioMarcas.trasGuardar)
     const enviadas = new Map(poner.map((x) => [x.id, JSON.stringify(x)]));
+    // 0.52: y cómo queda cada una en el fichero si se guarda bien (para deshacer después de guardar)
+    const fotos = new Map(d.marcas.filter((m) => d.sucias.has(m.id)).map((m) => [m.id, canon(foto(m))]));
     decir('Guardando las marcas…');
     d.guardando = true;
     let r;
@@ -771,6 +789,8 @@ window.PantallaMesa = (() => {
       d.guardando = false;
     }
     if (!r) return false;
+    for (const [id, f] of fotos) d.fichero.set(id, f);
+    for (const id of quitar) d.fichero.delete(id);
     for (const m of d.marcas) {
       const f = enviadas.get(m.id);
       if (f === undefined) continue;
@@ -796,6 +816,175 @@ window.PantallaMesa = (() => {
     decir(r.incremental === false ? `Guardado ${donde} (entero: estaba dañado y se ha reparado).`
       : `Guardado ${donde}.${d.cambios ? ' Lo cambiado mientras se guardaba sigue sin guardar.' : ''}`);
     pintar();
+    return true;
+  }
+
+  // ---------------------------------------------------------------- deshacer y rehacer (0.52)
+  // Cada pestaña lleva su historial (d.historial): cada paso, un cambio de una marca (hacerla, cambiarla, moverla o borrarla),
+  // con cómo estaba antes y cómo quedó (fotos de la marca; null: no estaba). ⌘Z y ⇧⌘Z, y Edición › Deshacer y Rehacer con el
+  // nombre del paso, lo recorren. Guardar no lo borra (a diferencia de Acrobat; el usuario, 22/12/2026): deshacer lo guardado
+  // vuelve a dejar cambios sin guardar, y una marca del PDF que vuelve justo a como está en el fichero (d.fichero) deja de
+  // contar como cambiada (la envoltura la pinta otra vez como allí: mesaRestaurarMarca). Escribiendo en un campo (un
+  // comentario, un cuadro de texto, el buscador), ⌘Z deshace lo escrito, como siempre. Solo con el visor propio, como ⌘S.
+  // Hasta 500 pasos por pestaña; al cerrarla, se pierden
+  const LIMITE_PASOS = 500;
+  const NOMBRE_TIPO = { resaltado: 'Resaltar', subrayado: 'Subrayar', tachado: 'Tachar', mensaje: 'Nuevo mensaje' };
+  const enBandeja = (id) => !!(window.Bandeja && window.Bandeja.lista().some((x) => x.id === id));
+  /** Cómo está una marca: todo lo suyo salvo la versión de su dibujo y si ya está en el PDF (eso lo dice d.fichero) y, si es un
+   *  mensaje, si está en la bandeja de los agentes */
+  function foto(m) {
+    if (!m) return null;
+    const { version, enPDF, ...resto } = m;
+    const f = JSON.parse(JSON.stringify(resto));
+    if (m.tipo === 'mensaje' && enBandeja(m.id)) f.bandeja = true;
+    return f;
+  }
+  /** Una foto como texto, con las claves en orden, para compararlas */
+  const canon = (x) => JSON.stringify(x === undefined ? null : x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map((c) => [c, v[c]])) : v));
+
+  /** Un paso más en el historial de la pestaña, si cambia algo; lo que se podía rehacer se va, como en el Mac */
+  function apuntarPaso(d, nombre, id, antes, despues) {
+    if (!d || !d.historial || canon(antes) === canon(despues)) return;
+    const h = d.historial;
+    h.atras.push({ nombre, id, antes, despues });
+    if (h.atras.length > LIMITE_PASOS) h.atras.splice(0, h.atras.length - LIMITE_PASOS);
+    h.adelante.length = 0;
+    publicarHistorial();
+  }
+
+  /** Deja una marca como dice una foto (la misma marca: quien la tenga a mano la sigue teniendo) */
+  function ponerFoto(m, f) {
+    for (const k of Object.keys(m)) if (k !== 'id' && k !== 'version') delete m[k];
+    const { bandeja, ...resto } = JSON.parse(JSON.stringify(f));
+    Object.assign(m, resto);
+  }
+
+  /** El mensaje de una marca, en la bandeja de los agentes o fuera (quiere), como dice la foto. Al quitarlo se aparta tal cual
+   *  estaba (también si ya se le dio a un agente), para volver a ponerlo así si se deshace */
+  function ponerEnBandeja(d, id, m, quiere) {
+    if (!window.Bandeja) return;
+    const ahora = window.Bandeja.lista().find((x) => x.id === id);
+    if (!m || m.tipo !== 'mensaje' || !quiere) {
+      if (ahora) { d.apartados.set(id, ahora); window.Bandeja.quitar(id); }
+      return;
+    }
+    if (!ahora && d.apartados.has(id)) window.Bandeja.poner(d.apartados.get(id));
+    aLaBandeja(d, m);
+  }
+
+  /** Deja la marca id como dice la foto f (null: fuera), en la página y en la envoltura. true si se ha podido; 'otra' si es
+   *  de otro programa y ya no está en el fichero (se quitó al guardar: no se puede volver a hacer); false si la envoltura
+   *  no ha podido */
+  async function ponerEstado(d, id, f) {
+    const m = d.marcas.find((x) => x.id === id) || null;
+    if (!f) {
+      if (m && !(await pedir('mesaQuitarMarca', { doc: d.id, marca: id }))) return false;
+      d.marcas = d.marcas.filter((x) => x.id !== id);
+      if (elegida === id) elegida = null;
+      d.sucias.delete(id);
+      if (d.fichero.has(id)) d.borradas.add(id); else d.borradas.delete(id);
+      ponerEnBandeja(d, id, null, false);
+    } else {
+      if (f.tipo === 'otra' && !d.fichero.has(id)) return 'otra';
+      const x = m || { id };
+      ponerFoto(x, f);
+      x.enPDF = d.fichero.has(id);
+      if (!m) d.marcas.push(x);
+      d.borradas.delete(id);
+      let bien;
+      if (d.fichero.get(id) === canon(f)) {
+        // justo como en el fichero: ya no cuenta como cambiada, y la envoltura la pinta como allí
+        d.sucias.delete(id);
+        x.version = (x.version || 0) + 1;   // lo que conteste un dibujo de antes ya no vale
+        bien = !!(await pedir('mesaRestaurarMarca', { doc: d.id, marca: id }));
+      } else {
+        d.sucias.add(id);
+        bien = await dibujar(d, x);
+      }
+      d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
+      if (!bien) return false;
+      ponerEnBandeja(d, id, x, !!f.bandeja);
+    }
+    d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
+    return true;
+  }
+
+  /** ¿Le toca a la Mesa ⌘Z? Con un documento a la vista, el visor propio (como ⌘S) y sin escribir en ningún campo ni nada encima */
+  function puedeDeshacer() {
+    if (!raiz || !raiz.isConnected || !doc() || !guarda() || dialogo || editorTexto) return false;
+    if (window.Comandos && window.Comandos.capaEncima && window.Comandos.capaEncima()) return false;
+    const a = document.activeElement;
+    return !(a && a.matches && a.matches('input, textarea, select, [contenteditable="true"]'));
+  }
+
+  let deshaciendo = false;   // un paso a la vez
+  /** Deshace (o rehace) el último paso de la pestaña a la vista y lo enseña */
+  async function deshacer(rehacer = false) {
+    const d = doc();
+    if (!d || deshaciendo) return;
+    const verbo = rehacer ? 'rehacer' : 'deshacer';
+    if (d.guardando) { decir(`Espera a que acaben de guardarse las marcas para ${verbo}.`); return; }
+    const h = d.historial;
+    const paso = (rehacer ? h.adelante : h.atras).pop();
+    if (!paso) { decir(`No hay nada que ${verbo}.`); publicarHistorial(); return; }
+    deshaciendo = true;
+    let hecho = false;
+    try {
+      olvidarSeleccion();
+      cerrarMenu();
+      hecho = await ponerEstado(d, paso.id, rehacer ? paso.despues : paso.antes);
+    } finally {
+      deshaciendo = false;
+    }
+    if (!docs.includes(d)) return;
+    if (hecho !== true) {
+      // el paso se va (no se puede deshacer ni rehacer): el siguiente ⌘Z sigue con el de antes
+      decir(hecho === 'otra'
+        ? `No se puede ${verbo} «${paso.nombre}»: esa marca, de otro programa, ya se quitó del PDF al guardar.`
+        : `No se ha podido ${verbo} «${paso.nombre}».`);
+      pintar();
+      return;
+    }
+    (rehacer ? h.atras : h.adelante).push(paso);
+    pintar();
+    destacarPaso(d, paso);
+    decir(`${rehacer ? 'Rehecho' : 'Deshecho'}: ${paso.nombre}.`);
+  }
+
+  /** Lo deshecho o rehecho, a la vista: si no se ve, la Mesa va a ello, y la marca, si sigue, lleva su contorno un momento */
+  function destacarPaso(d, paso) {
+    const m = d.marcas.find((x) => x.id === paso.id);
+    const f = m || paso.antes || paso.despues;   // si ya no está, adonde estaba
+    const z = f && f.lineas && f.lineas.length ? anclaDe(f.lineas) : null;
+    if (!z || !nativo()) return;
+    window.Nativo.pedir('mesaDestacar', { doc: d.id, marca: m ? m.id : '', pagina: z.pagina, x: z.x, y: z.y, ancho: z.ancho, alto: z.alto })
+      .catch(() => {});
+  }
+
+  let historialPublicado = '';
+  /** Lo que se puede deshacer y rehacer, a la envoltura, cuando cambia: Edición › Deshacer y Rehacer llevan su nombre
+   *  (TCEE.swift, Delegado.validateMenuItem); si no le toca a la Mesa, deshacen lo escrito, como siempre */
+  function publicarHistorial() {
+    if (!nativo()) return;
+    const d = doc();
+    const activa = puedeDeshacer();
+    const ultimo = (xs) => (activa && xs.length ? xs[xs.length - 1].nombre : '');
+    const e = { activo: activa, deshacer: d ? ultimo(d.historial.atras) : '', rehacer: d ? ultimo(d.historial.adelante) : '' };
+    const clave = JSON.stringify(e);
+    if (clave === historialPublicado) return;
+    historialPublicado = clave;
+    window.Nativo.pedir('mesaHistorial', e).catch(() => {});
+  }
+  // escribir en un campo, o dejar de hacerlo, cambia a quién le toca ⌘Z (y lo que dice el menú)
+  document.addEventListener('focusin', () => publicarHistorial());
+  document.addEventListener('focusout', () => setTimeout(publicarHistorial, 0));
+
+  /** Edición › Deshacer y Rehacer del menú de la app (TCEE.swift, Delegado.deshacerMenu): true si lo hace la Mesa; false si no
+   *  le toca (fuera de la Mesa, escribiendo en un campo…): entonces la envoltura deshace lo escrito, como siempre */
+  function desdeMenu(rehacer) {
+    if (!puedeDeshacer()) return false;
+    deshacer(rehacer);
     return true;
   }
 
@@ -865,6 +1054,7 @@ window.PantallaMesa = (() => {
     programarMarco();   // la vista nativa, por debajo
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
+    publicarHistorial();   // 0.52: escribiendo en el cuadro, ⌘Z deshace lo escrito
   }
 
   /** Donde está el cuadro en el hueco (de arriba a la izquierda): la barrita, encima */
@@ -924,6 +1114,7 @@ window.PantallaMesa = (() => {
     document.removeEventListener('mousedown', g.fuera, true);
     g.el.remove();
     programarMarco();
+    publicarHistorial();
     return g;
   }
 
@@ -940,6 +1131,7 @@ window.PantallaMesa = (() => {
     if (!docs.includes(d)) return;
     if (!texto.trim()) { if (m) await borrar(d, m); return; }
     if (m && texto === m.texto && g.tamano === m.tamano && !g.movido) return;
+    const antes = foto(m);   // 0.52: null, un cuadro nuevo
     if (!m) {
       m = { id: nuevoId(), tipo: 'texto', color: TINTA, texto: '', comentario: '', enPDF: false };
       d.marcas.push(m);
@@ -949,6 +1141,7 @@ window.PantallaMesa = (() => {
     m.lineas = [{ pagina: g.lugar.pagina, x: g.lugar.x, y: g.lugar.y, ancho: g.ancho || 0, alto: 0 }];
     cambiada(d, m);
     await dibujar(d, m);
+    apuntarPaso(d, antes ? 'Escribir' : 'Nuevo cuadro de texto', m.id, antes, foto(m));
     pintar();
   }
 
@@ -1001,6 +1194,7 @@ window.PantallaMesa = (() => {
     const area = el.querySelector('textarea');
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
+    publicarHistorial();   // 0.52: escribiendo en ella, ⌘Z deshace lo escrito
   }
 
   function cerrarDialogo() {
@@ -1010,6 +1204,7 @@ window.PantallaMesa = (() => {
     trasUsar('comentario');   // la nota o el comentario ya están: la herramienta vuelve a Seleccionar
     trasUsar('agente');
     if (document.activeElement && document.activeElement !== document.body && !document.activeElement.isConnected) document.body.focus();
+    publicarHistorial();
   }
 
   /** Junto a lo seleccionado (debajo o, si no cabe, encima), dentro de la ventana; si no se sabe dónde, en medio del documento */
@@ -1060,6 +1255,8 @@ window.PantallaMesa = (() => {
     if (!g || g.modo === 'cerrar') return;
     const texto = g.el.querySelector('textarea').value.trim();
     const { d, m } = g;
+    // 0.52: para deshacerlo. Lo nuevo (una nota, o lo seleccionado con su comentario o su mensaje) es un solo paso
+    const antes = g.nueva ? null : foto(m);
     if (g.modo === 'mensaje') {
       if (!texto) { avisoDialogo('Escribe el mensaje: lo que quieras que sepa o haga el agente.'); return; }
       m.comentario = texto;
@@ -1070,6 +1267,7 @@ window.PantallaMesa = (() => {
       await dibujar(d, m);
       if (m.temas.length) guardado().poner('mesaTemasRecientes', [...m.temas, ...guardado().leer('mesaTemasRecientes', []).filter((c) => !m.temas.includes(c))].slice(0, 6));
       const en = aLaBandeja(d, m);
+      apuntarPaso(d, g.nueva ? 'Nuevo mensaje' : 'Cambiar el mensaje', m.id, antes, foto(m));
       decir(en ? `Mensaje en la bandeja${m.temas.length ? ` (${m.temas.join(', ')})` : ''}: no se ejecuta nada hasta que se lo des a un agente.` : 'Mensaje apuntado en el documento.');
       pintar();
       return;
@@ -1081,6 +1279,9 @@ window.PantallaMesa = (() => {
     m.comentario = texto;
     cambiada(d, m);
     await dibujar(d, m);
+    const nombre = m.tipo === 'nota' ? (g.nueva ? 'Nueva nota' : 'Cambiar la nota')
+      : g.nueva ? 'Nuevo comentario' : !antes.comentario ? 'Comentar' : texto ? 'Cambiar el comentario' : 'Quitar el comentario';
+    apuntarPaso(d, nombre, m.id, antes, foto(m));
     decir(texto ? (m.tipo === 'nota' ? 'Nota puesta.' : 'Comentario puesto.') : 'Comentario quitado.');
     pintar();
   }
@@ -1110,9 +1311,11 @@ window.PantallaMesa = (() => {
     if (!g || !g.m) return;
     cerrarDialogo();
     if (g.modo === 'comentario' && g.m.tipo !== 'nota') {
+      const antes = foto(g.m);
       g.m.comentario = '';
       cambiada(g.d, g.m);
       await dibujar(g.d, g.m);
+      apuntarPaso(g.d, 'Quitar el comentario', g.m.id, antes, foto(g.m));
       decir('Comentario quitado.');
       pintar();
     } else await borrar(g.d, g.m);
@@ -1324,6 +1527,7 @@ window.PantallaMesa = (() => {
     if (editorTexto) colocarEditorTexto(editorTexto);
     ultimoMarco = '';
     programarMarco();
+    publicarHistorial();   // 0.52: otra pestaña, otro paso o el foco en otro sitio
   }
 
   /** Las miniaturas las dibuja la envoltura en este sitio (marco › lado), con los dos visores (el de prueba, desde la 0.28);
@@ -1515,6 +1719,13 @@ window.PantallaMesa = (() => {
     const t = ev.target;
     if (t && (t.matches('input, textarea, select, [contenteditable="true"]'))) return false;
     if (t && t.closest && t.closest('button, [role="tab"], [role="button"]') && (ev.key === ' ' || ev.key === 'Enter')) return false;   // pulsar el botón
+    // 0.52: ⌘Z y ⇧⌘Z deshacen y rehacen en la pestaña a la vista. Si no le toca a la Mesa (con el visor de Apple), lo de
+    // siempre: el menú de la app
+    if (ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'z' || ev.key === 'Z')) {
+      if (!puedeDeshacer()) return false;
+      deshacer(ev.shiftKey);
+      return true;
+    }
     const m = ev.metaKey || ev.ctrlKey;
     if (m && !ev.altKey && (ev.key === 'c' || ev.key === 'C')) {
       if (String(window.getSelection ? window.getSelection() : '').length) return false;   // texto de la página: copia normal
@@ -1601,12 +1812,15 @@ window.PantallaMesa = (() => {
       const d = doc();
       const m = d && e.doc === d.id && d.marcas.find((x) => x.id === e.marca);
       if (!m || !e.caja) return;
+      const antes = foto(m);   // 0.52: para deshacerlo
       m.version = (m.version || 0) + 1;
       m.lineas = [e.caja];
       if (m.tipo === 'texto' && e.ancho) m.ancho = e.caja.ancho;
       cambiada(d, m);
+      const nombre = m.tipo === 'nota' ? 'Mover la nota' : e.ancho ? 'Ensanchar el cuadro' : 'Mover el cuadro';
+      const listo = () => { apuntarPaso(d, nombre, m.id, antes, foto(m)); pintar(); };
       // uno de otro programa (o ensanchado) se rehace como los de la Mesa, sin fondo y con su ancho; los demás ya están en su sitio
-      if (m.tipo === 'texto' && (m.enPDF || e.ancho)) dibujar(d, m).then(pintar); else pintar();
+      if (m.tipo === 'texto' && (m.enPDF || e.ancho)) dibujar(d, m).then(listo); else listo();
       decir(m.tipo === 'nota' ? 'Nota movida.' : e.ancho ? 'Cuadro de texto ensanchado.' : 'Cuadro de texto movido.');
     } else if (e.tipo === 'marcas') {
       // 0.48: las marcas que ya traía el PDF, leídas por el visor propio después de abrirlo (VISOR.md §6); las de la página
@@ -1615,7 +1829,12 @@ window.PantallaMesa = (() => {
       const d = docs.find((x) => !x.vacia && x.id === e.doc);
       if (!d || !Array.isArray(e.marcas)) return;
       const ya = new Set(d.marcas.map((m) => m.id));
-      for (const x of e.marcas) if (x && x.id && !ya.has(x.id) && !d.borradas.has(x.id)) d.marcas.push(deLaEnvoltura(x));
+      for (const x of e.marcas) {
+        if (!x || !x.id || ya.has(x.id) || d.borradas.has(x.id)) continue;
+        const m = deLaEnvoltura(x);
+        d.marcas.push(m);
+        if (!d.fichero.has(m.id)) d.fichero.set(m.id, canon(foto(m)));   // 0.52: como está en el fichero
+      }
       if (d.id === activo) pintar();
     } else if (e.tipo === 'recortado') {
       trasUsar('recortar');
@@ -1655,6 +1874,7 @@ window.PantallaMesa = (() => {
     raiz = null;
     ultimoMarco = '';
     marco();   // fuera de la Mesa: la vista nativa, oculta (y encima); luego, la página opaca
+    publicarHistorial();   // 0.52: fuera de la Mesa, ⌘Z y el menú deshacen lo escrito, como siempre
   }
 
   // ---------------------------------------------------------------- atajos (comandos.js: se cambian en Ajustes › General)
@@ -1712,7 +1932,7 @@ window.PantallaMesa = (() => {
     let nota = `Ahora la Mesa usa ${ahora}.`;
     if (pendiente) nota += ' El elegido se aplica al recargar la app; los documentos que tenías abiertos se vuelven a abrir solos, con él. <button type="button" class="aj-boton" data-aj-recargar>Recargar ahora</button>';
     cont.innerHTML = grupo('Visor', [
-      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Para recortar, de momento, el de Apple.',
+      fila('Motor del visor', 'El de Apple es el de siempre. El de prueba (PDFium) es el visor propio: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Para recortar, de momento, el de Apple.',
         segmentos('data-aj-motor', [['apple', 'Apple'], ['pdfium', 'PDFium (de prueba)']], elegido, 'Motor del visor de la Mesa')),
       fila('Lienzo', 'Solo con el motor PDFium. Por capas, el de siempre: cada página es una capa que amplía y encoge la tarjeta gráfica, y su memoria se suelta al salir de la pantalla. El de antes, de reserva hasta acabar las pruebas: pinta todas las páginas con el procesador.',
         segmentos('data-aj-lienzo', [['capas', 'Por capas'], ['ahora', 'El de antes (de reserva)']], lienzo, 'Lienzo del visor de prueba')),
@@ -1735,5 +1955,11 @@ window.PantallaMesa = (() => {
   }
   if (window.Ajustes) window.Ajustes.registrar('mesa', { titulo: 'Mesa', orden: 2.5, pintar: pintarAjustes });
 
-  return { mostrar, ocultar, tecla, evento, hayCambios, antesDeSalir, resumen: () => ({ activa: doc() ? doc().titulo : null, n: docs.length, marcas: doc() ? doc().marcas.length : 0 }) };
+  return { mostrar, ocultar, tecla, evento, hayCambios, antesDeSalir,
+    deshacer: () => desdeMenu(false), rehacer: () => desdeMenu(true),   // 0.52: Edición › Deshacer y Rehacer
+    resumen: () => {
+      const d = doc();
+      return { activa: d ? d.titulo : null, n: docs.length, marcas: d ? d.marcas.length : 0,
+        deshacer: d ? d.historial.atras.length : 0, rehacer: d ? d.historial.adelante.length : 0 };
+    } };
 })();

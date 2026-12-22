@@ -22,6 +22,7 @@
 // - Notas y cuadros de texto (desde la 0.51): también los pinta la Mesa (PintorMarcas: el icono de la nota, IconoNota, y la
 //   letra del cuadro, CajaTexto, que además mide su sitio como MesaMac.cuadroDeTexto); mientras se arrastran, VistaMarcaMovida
 //   los enseña encima, con el mismo dibujo, y lo que se escribe encima de un cuadro no se pinta (DiarioMarcas.ocultas).
+// - HistorialMesa (desde la 0.52): lo que cuenta la página de su deshacer y rehacer, para el menú Edición de la app.
 // - ControlesMesa y CapaControles: la paleta y el menú de la Mesa son de la app (TCEE.swift: PaletaMesa, MenuMesa); por I2
 //   entran por este protocolo, y el visor los pone en su capa, encima de la página.
 
@@ -433,6 +434,36 @@ struct DiarioMarcas: Equatable {
 
     /// 0.51: las que pinta la Mesa ahora: `dibujos` sin las ocultas
     var aPintar: [MarcaPDF] { dibujos.filter { !ocultas.contains($0.id) } }
+}
+
+/// 0.52: lo que cuenta la página del deshacer y rehacer de la Mesa (mesaHistorial; el historial es suyo, mesa.js): si le toca
+/// a la Mesa (con un documento a la vista, el visor propio y sin escribir en ningún campo) y el nombre del paso que se
+/// desharía y del que se reharía (vacío: ninguno). Con él, TCEE.swift pone Edición › Deshacer y Rehacer (Delegado)
+struct HistorialMesa: Equatable {
+    var activo = false
+    var deshacer = ""
+    var rehacer = ""
+
+    init() {}
+
+    init(_ c: [String: Any]) {
+        activo = (c["activo"] as? Bool) ?? false
+        deshacer = HistorialMesa.nombre(c["deshacer"])
+        rehacer = HistorialMesa.nombre(c["rehacer"])
+    }
+
+    /// El nombre de un paso, en un renglón y como mucho de 60 letras
+    private static func nombre(_ x: Any?) -> String {
+        let s = (x as? String ?? "").components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return String(s.prefix(60))
+    }
+
+    /// El título de Edición › Deshacer o Rehacer: «Deshacer Resaltar»; sin nada que hacer, «Deshacer» (y se apaga)
+    static func titulo(rehacer: Bool, nombre: String) -> String {
+        let verbo = rehacer ? "Rehacer" : "Deshacer"
+        return nombre.isEmpty ? verbo : "\(verbo) \(nombre)"
+    }
 }
 
 /// 0.48.1: pinta las marcas de texto en el mapa de bits en el que PDFium acaba de dibujar una página (BGRA de 32 bits en

@@ -366,6 +366,9 @@ final class MesaLectura: NSObject {
     /// que tiene que llegar dibujada otra vez para quitarlo (si no, a los 1,5 s)
     private let vistaMovida = VistaMarcaMovida(frame: .zero)
     private var movidaHasta: (doc: Int, pagina: Int)?
+    /// 0.52: la marca deshecha o rehecha, con su contorno un momento (mesaDestacar), y cuántas van (la de antes ya no se quita)
+    private var destacada: (doc: Int, id: String)?
+    private var destacadaVez = 0
 
     /// 0.36 (de prueba): lo de cada racha al cerrarse y el fin de la preparación de una pestaña, para la prueba fija
     var alCerrarRacha: ((ResumenRacha) -> Void)?
@@ -672,6 +675,7 @@ final class MesaLectura: NSObject {
         ponerEnlaceEncima(nil)
         botonVolver.isHidden = true
         elegida = nil           // 0.48
+        destacada = nil         // 0.52
         ocultarMenu()
         herramientaActiva = "seleccionar"
         controles?.ponerHerramienta("seleccionar", modo: "resaltar", color: "amarillo")
@@ -3354,6 +3358,15 @@ final class MesaLectura: NSObject {
                 }
             }
         }
+        // 0.52: lo deshecho o rehecho, con el contorno de la elegida un momento (si no es ella, que ya lo lleva)
+        if let d = destacada, d.doc == t.n, !(elegida?.doc == t.n && elegida?.id == d.id),
+           let m = t.marcas.first(where: { $0.id == d.id }), !m.oculta, !t.diario.ocultas.contains(m.id) {
+            let cajas = m.lineas.filter { $0.pagina == p }.map { MesaLectura.cajaVista(m, $0) }
+            if let primera = cajas.first {
+                let u = cajas.dropFirst().reduce(primera) { $0.union($1) }
+                r.append(AdornoMarca(caja: g.aVista(u).insetBy(dx: -2, dy: -2), clase: .contorno))
+            }
+        }
         return r
     }
 
@@ -3377,9 +3390,14 @@ final class MesaLectura: NSObject {
         let comentario = m["comentario"] as? String ?? ""
         let anterior = t.marcas.first { $0.id == id }
         if tipo == "otra" {
-            guard var x = anterior else { return ["ok": false, "codigo": "marca", "error": "Esa marca no está en el documento."] }
+            // 0.52: también una del fichero borrada en el diario (deshacer su borrado, con otro comentario que el del fichero):
+            // vuelve a verse con él
+            guard var x = anterior ?? t.marcasDelFichero.first(where: { $0.id == id }) else {
+                return ["ok": false, "codigo": "marca", "error": "Esa marca no está en el documento."]
+            }
             x.comentario = comentario
             cambiar(t, id, .comentario(comentario), anterior: anterior, nueva: x)
+            if anterior == nil { repintarMarcas(t, Set(x.paginas)) }
             return ["ok": true, "lineas": x.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
         }
         if tipo == "nota" || tipo == "texto" {
@@ -3401,15 +3419,24 @@ final class MesaLectura: NSObject {
     /// movido, sigue en su sitio nuevo); una nueva, de 20 × 20, con su esquina de arriba a la izquierda donde diga su primer
     /// renglón (IconoNota.recuadroNuevo). Un cuadro, nuevo o cambiado (también uno de otro programa, que queda como los de la
     /// Mesa: sin fondo ni borde), con su texto medido desde la esquina de arriba a la izquierda de su primer renglón, con su
-    /// ancho si es de 20 puntos o más (CajaTexto.caja). Contesta el recuadro que ocupa
+    /// ancho si es de 20 puntos o más (CajaTexto.caja). Contesta el recuadro que ocupa.
+    /// 0.52 (deshacer y rehacer): una nota que ya estaba va al sitio que mande la página si es otro (sitioPedido: deshacer un
+    /// arrastre), y una del fichero borrada en el diario vale también de base (vuelve a verse)
     private func marcarNotaOCuadro(_ t: Pestana, _ id: String, tipo: String, _ m: [String: Any], comentario: String,
                                    anterior: MarcaPDF?) -> [String: Any] {
-        if tipo == "nota", var x = anterior {
+        let delFichero: MarcaPDF? = anterior == nil ? t.marcasDelFichero.first(where: { $0.id == id }) : nil
+        if tipo == "nota", var x = anterior ?? delFichero {
             x.comentario = comentario
-            if case .dibujo? = t.diario[id] {
-                cambiar(t, id, .dibujo(x), anterior: anterior, nueva: x, repintar: false)
+            let sitio = MesaLectura.sitioPedido(x, m["lineas"], paginas: t.paginas)
+            if let l = sitio { x.lineas = [l] }
+            let vuelve = anterior == nil
+            if sitio != nil {
+                cambiar(t, id, .dibujo(x), anterior: anterior, nueva: x)
+            } else if case .dibujo? = t.diario[id] {
+                cambiar(t, id, .dibujo(x), anterior: anterior, nueva: x, repintar: vuelve)
             } else {
                 cambiar(t, id, .comentario(comentario), anterior: anterior, nueva: x)
+                if vuelve { repintarMarcas(t, Set(x.paginas)) }
             }
             return ["ok": true, "lineas": x.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
         }
@@ -3433,7 +3460,7 @@ final class MesaLectura: NSObject {
                                    limites: limites)
             nueva = MarcaPDF(id: id, clase: "FreeText", tipo: "texto", lineas: [LineaMarca(pagina: primera.pagina, caja: r)],
                              color: ColorMarca.esHex(color) ? color.uppercased() : ColorMarca.tinta, comentario: "",
-                             texto: texto, autor: anterior?.autor ?? "", tamano: Double(tam))
+                             texto: texto, autor: (anterior ?? delFichero)?.autor ?? "", tamano: Double(tam))
         }
         cambiar(t, id, .dibujo(nueva), anterior: anterior, nueva: nueva)
         return ["ok": true, "lineas": nueva.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
@@ -3466,6 +3493,89 @@ final class MesaLectura: NSObject {
         if let e = elegida, e.doc == n, e.id == id { elegida = nil }
         ocultarMenu()
         return ["ok": true]
+    }
+
+    // Deshacer y rehacer (0.52; VISOR.md §7b, «Deshacer y rehacer (0.52)»): el historial es de la página (mesa.js, d.historial);
+    // aquí, volver a como está una marca en el fichero, enseñar lo cambiado y, en mesaMarcar, mover una nota adonde estaba
+
+    /// mesaRestaurarMarca {doc, marca}: deshacer o rehacer han dejado una marca justo como está en el fichero: sale del diario
+    /// (estuviera cambiada, con otro comentario o borrada) y se pinta otra vez como allí. Contesta sus renglones
+    func restaurarMarca(_ c: [String: Any]) -> [String: Any] {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n], let id = c["marca"] as? String, !id.isEmpty else {
+            return ["ok": false, "codigo": "marca", "error": "Falta la marca o su documento."]
+        }
+        guard let x = t.marcasDelFichero.first(where: { $0.id == id }) else {
+            return ["ok": false, "codigo": "marca", "error": "Esa marca no está en el fichero."]
+        }
+        let anterior = t.marcas.first { $0.id == id }
+        anotar("lectura marca otra vez como en el fichero doc=\(n) tipo=\(x.tipo)")
+        cambiar(t, id, nil, anterior: anterior, nueva: x)
+        return ["ok": true, "lineas": x.lineas.map { Marcas.caja($0.caja, pagina: $0.pagina) }]
+    }
+
+    /// Lo que dura el contorno de lo deshecho o rehecho (mesaDestacar)
+    static let destacadaDura: TimeInterval = 1.5
+
+    /// mesaDestacar {doc, marca, pagina, x, y, ancho, alto}: tras deshacer o rehacer, lo cambiado a la vista. Si su recuadro
+    /// (el de la marca o, si ya no está, el de donde estaba) no se ve entero, el documento va a él, como `ir` con un recuadro;
+    /// la marca, si está, lleva su contorno 1,5 s. Contesta si se ha movido el documento
+    func destacar(_ c: [String: Any]) -> [String: Any] {
+        guard let t = pestanaActual(), (c["doc"] as? NSNumber)?.intValue == t.n else { return ["ok": true, "ido": false] }
+        var ido = false
+        if let z = Marcas.zona(c), z.pagina <= t.paginas {
+            let marco = t.disposicion.marco(z.pagina)
+            if let g = geometria(t, z.pagina) {
+                let caja = g.aVista(z.caja.standardized).offsetBy(dx: marco.minX, dy: marco.minY)
+                let margen = g.aVista(z.caja.standardized.insetBy(dx: -20, dy: -60)).offsetBy(dx: marco.minX, dy: marco.minY)
+                if let destino = MesaLectura.irHasta(caja: caja, conMargen: margen, zona: vista.zonaVisible) {
+                    vista.irA(y: destino.y, centroX: destino.centroX)
+                    ido = true
+                }
+            } else if !vista.zonaVisible.intersects(marco) {
+                vista.irA(y: marco.minY - DisposicionPaginas.hueco / 2)
+                ido = true
+            }
+        }
+        if let id = c["marca"] as? String, !id.isEmpty, t.marcas.contains(where: { $0.id == id }) {
+            destacadaVez += 1
+            let vez = destacadaVez
+            destacada = (doc: t.n, id: id)
+            vista.lienzo.adornosCambiados(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + MesaLectura.destacadaDura) { [weak self] in
+                guard let self = self, self.destacadaVez == vez, self.destacada != nil else { return }
+                self.destacada = nil
+                self.vista.lienzo.adornosCambiados(nil)
+            }
+        }
+        return ["ok": true, "ido": ido]
+    }
+
+    /// Adónde ir para que se vea `caja` (en el lienzo) si no se ve entera en `zona`: como `ir` con un recuadro, `conMargen` (el
+    /// recuadro con 20 puntos a los lados y 60 arriba y abajo) arriba de lo que se ve si cabe (si no, la caja a 60 puntos de
+    /// arriba) y, si se sale a lo ancho y cabe, centrado. nil: ya se ve entera
+    static func irHasta(caja: CGRect, conMargen r: CGRect, zona: CGRect) -> (y: CGFloat, centroX: CGFloat?)? {
+        if zona.contains(caja) { return nil }
+        let centro: CGFloat? = r.width <= zona.width && (r.minX < zona.minX || r.maxX > zona.maxX) ? r.midX : nil
+        return (r.height <= zona.height ? r.minY : caja.minY - 60, centro)
+    }
+
+    /// El sitio que pide la página para una nota (su primer renglón) si es otro que el suyo: deshacer o rehacer un arrastre la
+    /// devuelven adonde estaba. nil si no manda ninguno válido (de más de 0,5 puntos de lado, en una página del documento) o
+    /// es el mismo (a menos de 0,01 puntos)
+    static func sitioPedido(_ x: MarcaPDF, _ pedidas: Any?, paginas: Int) -> LineaMarca? {
+        guard let z = (pedidas as? [[String: Any]] ?? []).lazy.compactMap({ Marcas.zona($0) }).first, z.pagina <= paginas else {
+            return nil
+        }
+        let caja = z.caja.standardized
+        guard caja.width > 0.5, caja.height > 0.5 else { return nil }
+        if let l = x.lineas.first, l.pagina == z.pagina {
+            let a = l.caja.standardized
+            if abs(a.minX - caja.minX) < 0.01, abs(a.minY - caja.minY) < 0.01, abs(a.width - caja.width) < 0.01,
+               abs(a.height - caja.height) < 0.01 {
+                return nil
+            }
+        }
+        return LineaMarca(pagina: z.pagina, caja: caja)
     }
 
     /// Un cambio de una marca (nil: fuera del diario): la lista de la pestaña con el diario puesto, la geometría de sus

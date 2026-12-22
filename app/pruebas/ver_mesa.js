@@ -51,12 +51,13 @@ const imitarEnvoltura = () => {
       case 'mesaIr': contestar(m.ancho != null ? { ok: true, escala: 1.5, pantalla: { x: 410, y: 230, ancho: 195, alto: 33 } } : { ok: true }); return;
       case 'mesaMarco': case 'mesaDesplazar': case 'mesaZoom': case 'mesaCerrar': case 'mesaReiniciar':
       case 'mesaQuitarMarca': case 'mesaMenu': case 'mesaHerramienta': case 'mesaSeleccion': case 'mesaOcultarMarca':
+      case 'mesaHistorial': case 'mesaDestacar': case 'mesaRestaurarMarca':   // 0.52: deshacer y rehacer
         contestar({ ok: true }); return;
       case 'mesaMarcar': {   // un cuadro de texto: la envoltura calcula su sitio por el tamaño del texto
         const mk = m.marca || {};
         const l = (mk.lineas || [])[0] || {};
         contestar({ ok: true, lineas: mk.tipo === 'texto' ? [{ pagina: l.pagina, x: l.x, y: l.y - 22, ancho: 130, alto: 22 }]
-          : mk.tipo === 'nota' ? [{ pagina: l.pagina, x: l.x, y: l.y - 20, ancho: 20, alto: 20 }] : mk.lineas || [] });
+          : mk.tipo === 'nota' ? (l.ancho > 0 ? mk.lineas : [{ pagina: l.pagina, x: l.x, y: l.y - 20, ancho: 20, alto: 20 }]) : mk.lineas || [] });
         return;
       }
       case 'mesaRecortar': contestar({ ok: true, ancho: 600, alto: 450 }); return;
@@ -517,6 +518,15 @@ const errores = [], fallos = [];
     await p.keyboard.press('Meta+s');
     await espera(p);
     comprobar(!(await ops(p, 'mesaGuardar')).length && /De prueba/.test(await p.textContent('.mesa-estado')), '⌘S, de prueba: aún no escribe en el PDF y lo dice');
+    // 0.52: con el visor de Apple, ⌘Z no es de la Mesa (como ⌘S, solo con el visor propio): lo de siempre, el menú de la app
+    const quitadasAntes = (await ops(p, 'mesaQuitarMarca')).length;
+    await libre();
+    await p.keyboard.press('Meta+z');
+    await espera(p);
+    const hApple = await ultimo(p, 'mesaHistorial');
+    comprobar((await ops(p, 'mesaQuitarMarca')).length === quitadasAntes && !!hApple && hApple.activo === false
+      && (await p.evaluate(() => window.PantallaMesa.deshacer())) === false,
+      `0.52: con el visor de Apple, ⌘Z no deshace las marcas y el menú de la app hace lo de siempre: ${JSON.stringify(hApple)}`);
     await p.evaluate(() => { window.TCEE_PRUEBA_GUARDA = true; });
     await p.keyboard.press('Meta+s');
     await espera(p, 200);
@@ -882,6 +892,222 @@ const errores = [], fallos = [];
     await espera(p);
     comprobar(ajustesCerrados && /se pierden al recargar la app/.test(q6.texto) && (await p.evaluate(() => window.__sinRecargar === true)) && await hay(),
       `0.51: «Recargar ahora» de Ajustes › Mesa, con marcas sin guardar, pregunta como ⌘R (con los ajustes cerrados) y Cancelar no recarga: ${JSON.stringify({ ajustesCerrados, q6: q6.texto })}`);
+
+    // 0.52: deshacer y rehacer, con el visor propio. Cada pestaña lleva su historial: un paso por cambio de una marca; ⌘Z y ⇧⌘Z
+    // lo recorren (y Edición › Deshacer y Rehacer, con su nombre: mesaHistorial); escribiendo en un campo, ⌘Z es de lo escrito.
+    // Un documento con las marcas de Acrobat y Vista Previa del de MISHKIN (la envoltura imitada se las da por su nombre)
+    {
+      await p.evaluate(() => { window.__sinRecargar = false; window.__guardarComo = { copia: false, ruta: 'x', titulo: 'x' }; window.__esperaGuardar = 0; });
+      const pestanasAntes = (await p.$$('.mesa-pestana')).length;
+      await ev({ tipo: 'soltar', rutas: ['/Users/prueba/Bibliografía/Deshacer -- MISHKIN (1996).pdf'] });
+      await p.waitForFunction((n) => document.querySelectorAll('.mesa-pestana').length === n + 1, pestanasAntes);
+      await espera(p);
+      const idD = Number(await p.getAttribute('.mesa-pestana.activa', 'data-doc'));
+      const pasos = () => p.evaluate(() => window.PantallaMesa.resumen());
+      const zeta = async (con = '') => { await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }); await p.keyboard.press(`${con}Meta+z`); await espera(p, 90); };
+      const estado = () => p.textContent('.mesa-estado');
+      const sucia = async () => !!(await p.$('.mesa-pestana.activa .mesa-p-cambios'));
+      const pulsadaD = (marca, punto) => ev({ tipo: 'marcaPulsada', doc: idD, marca, escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 }, punto });
+      const resaltarD = async (texto, pagina, y) => {
+        await ev({ tipo: 'seleccion', doc: idD, texto, zona: false, lineas: [{ pagina, x: 72, y, ancho: 220, alto: 14 }],
+          ancla: { pagina, x: 72, y, ancho: 220, alto: 14 }, pantalla: { x: 300, y: 160, ancho: 220, alto: 16 } });
+        await espera(p);
+        await ev({ tipo: 'menu', accion: 'resaltador' });
+        await espera(p);
+        return (await ultimo(p, 'mesaMarcar')).marca;
+      };
+      const VERBO_TIPO = { resaltado: 'Resaltar', subrayado: 'Subrayar', tachado: 'Tachar' };
+      const h0 = await ultimo(p, 'mesaHistorial');
+      comprobar(h0 && h0.activo === true && h0.deshacer === '' && h0.rehacer === '',
+        `0.52: con un documento a la vista, la página dice a la envoltura que ⌘Z es de la Mesa, sin nada que deshacer: ${JSON.stringify(h0)}`);
+      const hecha = await resaltarD('Una frase para deshacer', 5, 300);
+      const h1 = await ultimo(p, 'mesaHistorial');
+      comprobar(h1.deshacer === VERBO_TIPO[hecha.tipo] && h1.rehacer === '' && await sucia(),
+        `0.52: una marca nueva es un paso, con su nombre para el menú: ${JSON.stringify(h1)}`);
+      let n0 = (await ops(p, 'mesaQuitarMarca')).length;
+      await zeta();
+      const q1 = await ultimo(p, 'mesaQuitarMarca');
+      const de1 = await ultimo(p, 'mesaDestacar');
+      const h2 = await ultimo(p, 'mesaHistorial');
+      comprobar((await ops(p, 'mesaQuitarMarca')).length === n0 + 1 && q1.marca === hecha.id && q1.doc === idD && !(await sucia())
+        && (await estado()) === `Deshecho: ${VERBO_TIPO[hecha.tipo]}.` && h2.deshacer === '' && h2.rehacer === VERBO_TIPO[hecha.tipo]
+        && de1 && de1.doc === idD && de1.marca === '' && de1.pagina === 5 && de1.y === 300,
+        `0.52: ⌘Z deshace la marca recién hecha (el documento, otra vez sin cambios), lo dice y enseña dónde estaba: ${JSON.stringify({ q1, de1, h2, estado: await estado() })}`);
+      n0 = (await ops(p, 'mesaMarcar')).length;
+      await zeta('Shift+');
+      const r1 = await ultimo(p, 'mesaMarcar');
+      const de2 = await ultimo(p, 'mesaDestacar');
+      comprobar((await ops(p, 'mesaMarcar')).length === n0 + 1 && r1.marca.id === hecha.id && JSON.stringify(r1.marca.lineas) === JSON.stringify(hecha.lineas)
+        && r1.marca.color === hecha.color && r1.marca.tipo === hecha.tipo && await sucia() && (await estado()) === `Rehecho: ${VERBO_TIPO[hecha.tipo]}.`
+        && de2.marca === hecha.id && (await pasos()).deshacer === 1 && (await pasos()).rehacer === 0,
+        `0.52: ⇧⌘Z la rehace igual (el mismo id, sitio y color) y la marca lleva su contorno un momento: ${JSON.stringify({ r1: r1.marca, de2 })}`);
+
+      // una marca del PDF que vuelve justo a como está en el fichero deja de contar como cambiada: la envoltura la pinta otra vez
+      // como allí (mesaRestaurarMarca), sin dibujarla de nuevo
+      await pulsadaD('acrobat-1', { pagina: 2, x: 150, y: 506 });
+      await ev({ tipo: 'menu', accion: 'resaltador', color: 'azul' });
+      await espera(p);
+      const cambio = await ultimo(p, 'mesaMarcar');
+      const h3 = await ultimo(p, 'mesaHistorial');
+      n0 = (await ops(p, 'mesaRestaurarMarca')).length;
+      const n1 = (await ops(p, 'mesaMarcar')).length;
+      await zeta();
+      const rest1 = await ultimo(p, 'mesaRestaurarMarca');
+      await panel(p, 'marcas');
+      comprobar(cambio.marca.id === 'acrobat-1' && cambio.marca.color === '#56CCF2' && h3.deshacer === 'Cambiar el color'
+        && (await ops(p, 'mesaRestaurarMarca')).length === n0 + 1 && rest1.marca === 'acrobat-1' && rest1.doc === idD
+        && (await ops(p, 'mesaMarcar')).length === n1 && !!(await p.$('.mesa-marca[data-marca="acrobat-1"]'))
+        && !(await p.$('.mesa-marca[data-marca="acrobat-1"] .mesa-marca-nueva')),
+        `0.52: deshacer el color de una marca del PDF la deja como en el fichero: ya no cuenta como cambiada y la envoltura la pinta como allí: ${JSON.stringify({ h3, rest1 })}`);
+      // borrar una del PDF y deshacerlo: vuelve tal cual (también una de otro programa, un trazo a mano)
+      const marcasAntes = (await pasos()).marcas;
+      await pulsadaD('acrobat-3', { pagina: 6, x: 100, y: 385 });
+      await ev({ tipo: 'menu', accion: 'borrar' });
+      await espera(p);
+      await pulsadaD('tinta-1', { pagina: 8, x: 120, y: 120 });
+      await ev({ tipo: 'menu', accion: 'borrar' });
+      await espera(p);
+      const h4 = await ultimo(p, 'mesaHistorial');
+      const borradas = (await pasos()).marcas;
+      await zeta();
+      const rest2 = await ultimo(p, 'mesaRestaurarMarca');
+      await zeta();
+      const rest3 = await ultimo(p, 'mesaRestaurarMarca');
+      comprobar(h4.deshacer === 'Borrar' && borradas === marcasAntes - 2 && rest2.marca === 'tinta-1' && rest3.marca === 'acrobat-3'
+        && (await pasos()).marcas === marcasAntes && !!(await p.$('.mesa-marca[data-marca="acrobat-3"]')) && !!(await p.$('.mesa-marca[data-marca="tinta-1"]'))
+        && !(await p.$('.mesa-marca[data-marca="acrobat-3"] .mesa-marca-nueva')) && (await estado()) === 'Deshecho: Borrar.',
+        `0.52: deshacer dos borrados de marcas del PDF (una de otro programa) las devuelve, del último al primero, como en el fichero: ${JSON.stringify({ h4, rest2: rest2.marca, rest3: rest3.marca })}`);
+
+      // una nota nueva (un paso, con su ventanita) y su arrastre: deshacer el arrastre la devuelve adonde estaba
+      await ev({ tipo: 'herramienta', boton: 'comentario' });
+      await ev({ tipo: 'clicNota', doc: idD, pagina: 4, x: 300, y: 600, pantalla: { x: 400, y: 300, ancho: 0, alto: 0 } });
+      await p.waitForSelector('.mesa-dlg[data-modo="comentario"] textarea');
+      await p.fill('.mesa-dlg textarea', 'Nota para deshacer');
+      await p.click('.mesa-dlg [data-dlg="guardar"]');
+      await p.waitForSelector('.mesa-dlg', { state: 'detached' });
+      await espera(p);
+      const notaM = await ultimo(p, 'mesaMarcar');
+      const hNota = await ultimo(p, 'mesaHistorial');
+      await ev({ tipo: 'marcaMovida', doc: idD, marca: notaM.marca.id, caja: { pagina: 4, x: 340, y: 540, ancho: 20, alto: 20 }, ancho: false });
+      await espera(p);
+      const hMovida = await ultimo(p, 'mesaHistorial');
+      n0 = (await ops(p, 'mesaMarcar')).length;
+      await zeta();
+      const vuelta = await ultimo(p, 'mesaMarcar');
+      comprobar(hNota.deshacer === 'Nueva nota' && hMovida.deshacer === 'Mover la nota' && (await ops(p, 'mesaMarcar')).length === n0 + 1
+        && vuelta.marca.id === notaM.marca.id && JSON.stringify(vuelta.marca.lineas) === JSON.stringify(notaM.marca.lineas)
+        && vuelta.marca.comentario === 'Nota para deshacer',
+        `0.52: deshacer el arrastre de una nota la manda a la envoltura con el sitio de antes: ${JSON.stringify({ hNota, hMovida, antes: notaM.marca.lineas, vuelta: vuelta.marca.lineas })}`);
+      n0 = (await ops(p, 'mesaQuitarMarca')).length;
+      await zeta();
+      comprobar((await ultimo(p, 'mesaQuitarMarca')).marca === notaM.marca.id && (await ops(p, 'mesaQuitarMarca')).length === n0 + 1
+        && (await pasos()).rehacer === 2,
+        '0.52: y deshacer la nota nueva la quita entera (con su texto: hacerla y escribirla fue un paso)');
+
+      // escribiendo en una ventanita, ⌘Z es de lo escrito (lo deshace el Mac), no de las marcas; la envoltura lo sabe
+      await pulsadaD('acrobat-1', { pagina: 2, x: 150, y: 506 });
+      await ev({ tipo: 'menu', accion: 'comentario' });
+      await p.waitForSelector('.mesa-dlg[data-modo="comentario"] textarea');
+      await espera(p);
+      const hDialogo = await ultimo(p, 'mesaHistorial');
+      const antesDialogo = await pasos();
+      n0 = (await ops(p)).length;
+      await p.keyboard.press('Meta+z');
+      await espera(p, 90);
+      const opsDialogo = (await ops(p)).slice(n0).map((x) => x.op);
+      const menuDialogo = await p.evaluate(() => window.PantallaMesa.deshacer());
+      comprobar(hDialogo.activo === false && JSON.stringify(await pasos()) === JSON.stringify(antesDialogo) && menuDialogo === false
+        && !opsDialogo.some((o) => ['mesaQuitarMarca', 'mesaMarcar', 'mesaRestaurarMarca'].includes(o)),
+        `0.52: con una ventanita abierta, ⌘Z no toca las marcas (deshace lo escrito en ella) y el menú tampoco: ${JSON.stringify({ hDialogo, opsDialogo })}`);
+      await p.click('.mesa-dlg [data-dlg="cancelar"]');
+      await p.waitForSelector('.mesa-dlg', { state: 'detached' });
+      await espera(p);
+      // lo mismo con el foco en el buscador; fuera de él, Edición › Rehacer de la app lo hace la Mesa
+      await p.focus('.mesa-buscar input');
+      await espera(p);
+      const hBuscador = await ultimo(p, 'mesaHistorial');
+      const menuBuscador = await p.evaluate(() => window.PantallaMesa.rehacer());
+      await p.evaluate(() => document.activeElement.blur());
+      await espera(p);
+      const hFuera = await ultimo(p, 'mesaHistorial');
+      n0 = (await ops(p, 'mesaMarcar')).length;
+      const menuFuera = await p.evaluate(() => window.PantallaMesa.rehacer());
+      await espera(p, 90);
+      comprobar(hBuscador.activo === false && menuBuscador === false && hFuera.activo === true && hFuera.rehacer === 'Nueva nota'
+        && menuFuera === true && (await ops(p, 'mesaMarcar')).length === n0 + 1 && (await estado()) === 'Rehecho: Nueva nota.',
+        `0.52: escribiendo en el buscador, tampoco; sin el foco en un campo, el menú de la app rehace en la Mesa: ${JSON.stringify({ hBuscador, hFuera })}`);
+      // lo que se hace después de deshacer borra lo que se podía rehacer
+      const otra = await resaltarD('Otra frase después de deshacer', 5, 200);
+      const h5 = await ultimo(p, 'mesaHistorial');
+      comprobar(h5.deshacer === VERBO_TIPO[otra.tipo] && h5.rehacer === '' && (await pasos()).rehacer === 0,
+        `0.52: un cambio nuevo después de deshacer borra lo que se podía rehacer: ${JSON.stringify(h5)}`);
+
+      // el historial es de cada pestaña: en otra, ⌘Z deshace lo suyo
+      const pasosD = await pasos();
+      await p.click('.mesa-pestana[data-doc="1"]');
+      await espera(p);
+      const hOtra = await ultimo(p, 'mesaHistorial');
+      n0 = (await ops(p, 'mesaQuitarMarca')).length;
+      await zeta();
+      const qOtra = await ultimo(p, 'mesaQuitarMarca');
+      await p.click(`.mesa-pestana[data-doc="${idD}"]`);
+      await espera(p);
+      const hVuelta = await ultimo(p, 'mesaHistorial');
+      comprobar(hOtra.deshacer === 'Resaltar' && (await ops(p, 'mesaQuitarMarca')).length === n0 + 1 && qOtra.doc === 1
+        && hVuelta.deshacer === h5.deshacer && JSON.stringify(await pasos()) === JSON.stringify(pasosD),
+        `0.52: el historial es de cada pestaña: en otra, ⌘Z deshace lo suyo y el de esta sigue igual: ${JSON.stringify({ hOtra, qOtra: qOtra.doc, hVuelta })}`);
+
+      // guardar no borra el historial (a diferencia de Acrobat): deshacer lo guardado deja cambios sin guardar, y el siguiente
+      // ⌘S los guarda
+      await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+      await p.keyboard.press('Meta+s');
+      await espera(p, 200);
+      const limpia = !(await sucia());
+      n0 = (await ops(p, 'mesaQuitarMarca')).length;
+      await zeta();
+      const q6 = await ultimo(p, 'mesaQuitarMarca');
+      const sucia6 = await sucia();
+      await p.keyboard.press('Meta+s');
+      await espera(p, 200);
+      const g6 = await ultimo(p, 'mesaGuardar');
+      comprobar(limpia && q6.marca === otra.id && (await ops(p, 'mesaQuitarMarca')).length === n0 + 1 && sucia6
+        && g6.doc === idD && g6.quitar.includes(otra.id) && !g6.poner.some((x) => x.id === otra.id) && !(await sucia()),
+        `0.52: después de guardar, ⌘Z deshace lo guardado (la pestaña, otra vez con cambios) y el siguiente ⌘S lo quita del PDF: ${JSON.stringify(g6 && { poner: g6.poner.map((x) => x.id), quitar: g6.quitar })}`);
+      n0 = (await ops(p, 'mesaMarcar')).length;
+      await zeta('Shift+');
+      const r6 = await ultimo(p, 'mesaMarcar');
+      comprobar(r6.marca.id === otra.id && (await ops(p, 'mesaMarcar')).length === n0 + 1 && await sucia(),
+        '0.52: y rehacerlo la vuelve a poner, como nueva (ya no está en el PDF)');
+      // una de otro programa quitada del PDF al guardar no se puede volver a hacer: lo dice y el paso se va
+      await pulsadaD('tinta-1', { pagina: 8, x: 120, y: 120 });
+      await ev({ tipo: 'menu', accion: 'borrar' });
+      await espera(p);
+      await p.keyboard.press('Meta+s');
+      await espera(p, 200);
+      const antesTinta = await pasos();
+      n0 = (await ops(p)).length;
+      await zeta();
+      const opsTinta = (await ops(p)).slice(n0).map((x) => x.op);
+      comprobar(/^No se puede deshacer «Borrar»: esa marca, de otro programa, ya se quitó del PDF al guardar\.$/.test(await estado())
+        && !opsTinta.some((o) => ['mesaMarcar', 'mesaRestaurarMarca'].includes(o)) && (await pasos()).deshacer === antesTinta.deshacer - 1
+        && (await pasos()).rehacer === antesTinta.rehacer && !(await sucia()),
+        `0.52: deshacer el borrado guardado de una marca de otro programa no se puede: lo dice y el paso se va: ${await estado()} ${JSON.stringify(opsTinta)}`);
+
+      // hasta 500 pasos por pestaña: con 503 cambios de color, los 3 primeros se olvidan
+      await p.evaluate(async (doc) => {
+        const n = () => window.__mesa.filter((m) => m.op === 'mesaMarcar').length;
+        for (let i = 0; i < 503; i += 1) {
+          const antes = n();
+          window.PantallaMesa.evento({ tipo: 'marcaPulsada', doc, marca: 'acrobat-1', escala: 1.5, pantalla: { x: 220, y: 300, ancho: 0, alto: 0 }, punto: { pagina: 2, x: 150, y: 506 } });
+          window.PantallaMesa.evento({ tipo: 'menu', accion: 'resaltador', color: i % 2 ? 'verde' : 'azul' });
+          while (n() === antes) await new Promise((listo) => setTimeout(listo, 2));
+          await new Promise((listo) => setTimeout(listo, 10));
+        }
+      }, idD);
+      const limite = await pasos();
+      comprobar(limite.deshacer === 500 && limite.rehacer === 0 && (await ultimo(p, 'mesaHistorial')).deshacer === 'Cambiar el color',
+        `0.52: hasta 500 pasos por pestaña: ${JSON.stringify(limite)}`);
+    }
     await p.evaluate(() => { window.__guardarComo = null; });
     await ctx.close();
   }

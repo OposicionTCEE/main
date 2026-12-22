@@ -525,9 +525,63 @@ private func probarNotasYCuadros(_ r: inout ResultadoPruebas) {
                 + "texto, nada: \(casos)")
 }
 
+/// 0.52: deshacer y rehacer. El historial es de la página (mesa.js; lo prueba app/pruebas/ver_mesa.js); aquí, lo que cuenta la
+/// página para el menú Edición (HistorialMesa), el sitio de una nota al deshacer su arrastre (MesaLectura.sitioPedido) y si
+/// el documento tiene que ir a lo deshecho para enseñarlo (MesaLectura.irHasta)
+private func probarDeshacer(_ r: inout ResultadoPruebas) {
+    let h = HistorialMesa(["activo": true, "deshacer": "  Resaltar ", "rehacer": ""])
+    let largo = HistorialMesa(["activo": NSNumber(value: true), "deshacer": "Cambiar\nel color" + String(repeating: "x", count: 80)])
+    r.comprobar(h.activo && h.deshacer == "Resaltar" && h.rehacer.isEmpty && largo.activo && !largo.deshacer.contains("\n")
+                && largo.deshacer.count == 60 && largo.deshacer.hasPrefix("Cambiar el color")
+                && !HistorialMesa(["activo": "sí", "deshacer": 3]).activo && HistorialMesa(["deshacer": 3]).deshacer.isEmpty
+                && HistorialMesa() == HistorialMesa([:]),
+                "0.52: lo que cuenta la página para el menú (mesaHistorial): si le toca a la Mesa y el nombre de cada paso, en un "
+                + "renglón y como mucho de 60 letras; lo que no es eso, nada: \(h), \(largo.deshacer)")
+    r.comprobar(HistorialMesa.titulo(rehacer: false, nombre: "Resaltar") == "Deshacer Resaltar"
+                && HistorialMesa.titulo(rehacer: true, nombre: "Mover la nota") == "Rehacer Mover la nota"
+                && HistorialMesa.titulo(rehacer: false, nombre: "") == "Deshacer" && HistorialMesa.titulo(rehacer: true, nombre: "") == "Rehacer",
+                "0.52: Edición › Deshacer y Rehacer, con el nombre del paso («Deshacer Resaltar»); sin paso, solo el verbo")
+
+    let caja = CGRect(x: 100, y: 500, width: 20, height: 20)
+    let nota = MarcaPDF(id: "n", clase: "Text", tipo: "nota", lineas: [LineaMarca(pagina: 2, caja: caja)], color: "#F2C94C",
+                        comentario: "", texto: "", autor: "", tamano: nil)
+    func pedida(_ p: Int, _ c: CGRect) -> [[String: Any]] { [Marcas.caja(c, pagina: p)] }
+    let otra = MesaLectura.sitioPedido(nota, pedida(2, CGRect(x: 140, y: 460, width: 20, height: 20)), paginas: 12)
+    let otraPagina = MesaLectura.sitioPedido(nota, pedida(3, caja), paginas: 12)
+    r.comprobar(MesaLectura.sitioPedido(nota, pedida(2, caja), paginas: 12) == nil
+                && MesaLectura.sitioPedido(nota, pedida(2, caja.offsetBy(dx: 0.004, dy: -0.004)), paginas: 12) == nil
+                && otra.map({ $0.pagina == 2 && mismaCaja($0.caja, CGRect(x: 140, y: 460, width: 20, height: 20)) }) == true
+                && otraPagina.map({ $0.pagina == 3 && mismaCaja($0.caja, caja) }) == true
+                && MesaLectura.sitioPedido(nota, pedida(2, CGRect(x: 140, y: 460, width: 0, height: 0)), paginas: 12) == nil
+                && MesaLectura.sitioPedido(nota, pedida(13, caja), paginas: 12) == nil
+                && MesaLectura.sitioPedido(nota, nil, paginas: 12) == nil && MesaLectura.sitioPedido(nota, "nada", paginas: 12) == nil,
+                "0.52: al deshacer o rehacer el arrastre de una nota, va al sitio que manda la página si es otro (también en otra "
+                + "página); el mismo (a menos de una centésima), uno sin tamaño o fuera del documento, nada: "
+                + "\(String(describing: otra)), \(String(describing: otraPagina))")
+
+    // lo que se ve: 0…800 × 1000…1600 del lienzo
+    let zona = CGRect(x: 0, y: 1000, width: 800, height: 600)
+    let dentro = CGRect(x: 100, y: 1200, width: 200, height: 20)
+    let abajo = CGRect(x: 100, y: 2400, width: 200, height: 20)
+    let alta = CGRect(x: 100, y: 2400, width: 200, height: 700)
+    let ancha = CGRect(x: 900, y: 1200, width: 100, height: 20)
+    let margen = { (c: CGRect) in c.insetBy(dx: -20, dy: -60) }
+    let a = MesaLectura.irHasta(caja: abajo, conMargen: margen(abajo), zona: zona)
+    let b = MesaLectura.irHasta(caja: alta, conMargen: margen(alta), zona: zona)
+    let c = MesaLectura.irHasta(caja: ancha, conMargen: margen(ancha), zona: zona)
+    let medio = MesaLectura.irHasta(caja: CGRect(x: 100, y: 1580, width: 200, height: 40), conMargen: margen(CGRect(x: 100, y: 1580, width: 200, height: 40)), zona: zona)
+    r.comprobar(MesaLectura.irHasta(caja: dentro, conMargen: margen(dentro), zona: zona) == nil
+                && a.map({ $0.y == 2340 && $0.centroX == nil }) == true && b.map({ $0.y == 2340 && $0.centroX == nil }) == true
+                && c.map({ $0.y == 1140 && $0.centroX == 950 }) == true && medio.map({ $0.y == 1520 }) == true,
+                "0.52: lo deshecho, a la vista: si ya se ve entero, el documento no se mueve; si no, como al ir a una marca de la "
+                + "lista (con 60 puntos encima; si no cabe, a 60 de arriba; a lo ancho, centrado): \(String(describing: a)), "
+                + "\(String(describing: b)), \(String(describing: c)), \(String(describing: medio))")
+}
+
 func probarMarcas(_ r: inout ResultadoPruebas) {
     probarFranjas(&r)
     probarDiario(&r)
+    probarDeshacer(&r)
     probarCursorHerramienta(&r)
     probarGuardado(&r)
     probarNotasYCuadros(&r)
