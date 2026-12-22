@@ -1107,6 +1107,33 @@ const errores = [], fallos = [];
       const limite = await pasos();
       comprobar(limite.deshacer === 500 && limite.rehacer === 0 && (await ultimo(p, 'mesaHistorial')).deshacer === 'Cambiar el color',
         `0.52: hasta 500 pasos por pestaña: ${JSON.stringify(limite)}`);
+
+      // 0.53: recortar con el visor propio: desde el menú de lo seleccionado, con 3 puntos de margen (contesta al acabar de
+      // dibujarla), y con la herramienta, que lo cuenta el visor («recortado») y vuelve a Seleccionar; Ajustes › Mesa ya no
+      // dice que para recortar haga falta el de Apple
+      await ev({ tipo: 'seleccion', doc: idD, texto: 'Una frase para recortar', zona: false, lineas: [{ pagina: 3, x: 72, y: 400, ancho: 200, alto: 14 }],
+        ancla: { pagina: 3, x: 72, y: 400, ancho: 200, alto: 14 }, pantalla: { x: 300, y: 160, ancho: 200, alto: 16 } });
+      await espera(p);
+      const menuRecorte = await ultimo(p, 'mesaMenu');
+      await ev({ tipo: 'menu', accion: 'recortar' });
+      await espera(p);
+      const rc = await ultimo(p, 'mesaRecortar');
+      comprobar(menuRecorte.mostrar && menuRecorte.botones.some((b) => b.id === 'recortar') && rc && rc.doc === idD && rc.pagina === 3
+        && rc.x === 69 && rc.y === 397 && rc.ancho === 206 && rc.alto === 20 && /Recorte copiado como imagen/.test(await estado()),
+        `0.53: con el visor propio, Recortar desde el menú de lo seleccionado manda su zona con 3 puntos de margen: ${JSON.stringify(rc)}`);
+      await ev({ tipo: 'herramienta', boton: 'recortar' });
+      await espera(p);
+      const conRecortar = (await ultimo(p, 'mesaHerramienta')).herramienta;
+      await ev({ tipo: 'recortado', doc: idD, ok: true });
+      await espera(p);
+      comprobar(conRecortar === 'recortar' && (await ultimo(p, 'mesaHerramienta')).herramienta === 'seleccionar' && /Recorte copiado/.test(await estado()),
+        '0.53: con la herramienta Recortar del visor propio, lo recortado lo cuenta el visor y la herramienta vuelve a Seleccionar');
+      await p.evaluate(() => window.Ajustes.abrir('mesa'));
+      await p.waitForSelector('[data-aj-motor]');
+      const ajustes = await p.evaluate(() => document.body.innerText);
+      await p.evaluate(() => window.Ajustes.cerrar());
+      comprobar(/Desde la 0\.53, también recorta/.test(ajustes) && !/Para recortar, de momento, el de Apple/.test(ajustes),
+        '0.53: Ajustes › Mesa dice que el visor propio también recorta');
     }
     await p.evaluate(() => { window.__guardarComo = null; });
     await ctx.close();

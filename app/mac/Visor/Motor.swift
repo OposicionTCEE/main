@@ -1143,7 +1143,10 @@ final class DocumentoPDFium {
     /// 0.47: un recorte de una página para la vista previa de un enlace: `zona`, en puntos de la página vista (y hacia
     /// abajo), a `escala` píxeles por punto. Como un trozo: la página entera desplazada en un mapa del tamaño del recorte;
     /// como mucho 4096 píxeles por lado.
-    func recorte(pagina: Int, escala: Double, zona: CGRect) -> Result<CGImage, FalloMotor> {
+    /// 0.53: también el de la herramienta Recortar (Recorte.swift): con `marcas` false, sin las anotaciones del PDF (sin
+    /// FPDF_ANNOT) ni las marcas que pinta la Mesa, y, con `maximo`, como mucho esos píxeles en total (Recorte.cabe) en vez de
+    /// 4096 por lado
+    func recorte(pagina: Int, escala: Double, zona: CGRect, marcas: Bool = true, maximo: Int? = nil) -> Result<CGImage, FalloMotor> {
         enCola()
         #if canImport(CPDFium)
         return conPagina(pagina) { (pag: FPDF_PAGE) -> Result<CGImage, FalloMotor> in
@@ -1153,7 +1156,8 @@ final class DocumentoPDFium {
             let y = max(0, Int((Double(zona.minY) * escala).rounded(.down)))
             let ancho = min(rejilla.anchoPagina - x, Int((Double(zona.width) * escala).rounded(.up)))
             let alto = min(rejilla.altoPagina - y, Int((Double(zona.height) * escala).rounded(.up)))
-            guard ancho > 0, alto > 0, ancho <= 4096, alto <= 4096 else {
+            let cabe = maximo.map { Recorte.cabe(ancho: ancho, alto: alto, maximo: $0) } ?? (ancho <= 4096 && alto <= 4096)
+            guard ancho > 0, alto > 0, cabe else {
                 return .failure(.mapaDeBits(ancho: max(0, ancho), alto: max(0, alto)))
             }
             guard let mapaMotor = MapaMotor.nuevo(ancho: ancho, alto: alto, enSuperficie: false) else {
@@ -1165,11 +1169,13 @@ final class DocumentoPDFium {
                 return .failure(.mapaDeBits(ancho: ancho, alto: alto))
             }
             FPDF_RenderPageBitmap(mapa, pag, Int32(-x), Int32(-y), Int32(rejilla.anchoPagina), Int32(rejilla.altoPagina),
-                                  0, Int32(FPDF_ANNOT))
+                                  0, marcas ? Int32(FPDF_ANNOT) : 0)
             FPDFBitmap_Destroy(mapa)
-            self.pintarMarcas(pagina, pag, memoria: mapaMotor.memoria, ancho: ancho, alto: alto, fila: mapaMotor.fila,
+            if marcas {
+                self.pintarMarcas(pagina, pag, memoria: mapaMotor.memoria, ancho: ancho, alto: alto, fila: mapaMotor.fila,
                                   origen: CGPoint(x: -x, y: -y),
                                   tamano: CGSize(width: rejilla.anchoPagina, height: rejilla.altoPagina))
+            }
             guard let img = mapaMotor.imagen() else {
                 return .failure(.mapaDeBits(ancho: ancho, alto: alto))
             }

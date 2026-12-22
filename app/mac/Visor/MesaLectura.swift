@@ -369,6 +369,22 @@ final class MesaLectura: NSObject {
     /// 0.52: la marca deshecha o rehecha, con su contorno un momento (mesaDestacar), y cuántas van (la de antes ya no se quita)
     private var destacada: (doc: Int, id: String)?
     private var destacadaVez = 0
+    /// 0.53 (Recorte.swift): el recuadro que se arrastra con la herramienta Recortar (en puntos del lienzo); lo último recortado
+    /// mientras la imagen siga en el portapapeles (de qué pestaña, su página y su zona en el espacio del PDF; nil al cerrar su
+    /// pestaña: la tarjeta sigue), si hay recorte (la tarjeta), el changeCount del portapapeles al copiarlo y su vigilancia
+    fileprivate struct ArrastreRecorte {
+        let doc: Int
+        let generacion: Int
+        let inicio: CGPoint
+        var actual: CGPoint
+    }
+    private var arrastreRecorte: ArrastreRecorte?
+    private var recorte: (doc: Int, pagina: Int, zona: CGRect)?
+    private var conRecorte = false
+    private var cambioRecorte = -1
+    private var relojRecorte: Timer?
+    private let vistaArrastreRecorte = VistaZonaRecorte(frame: .zero)
+    private let vistaRecortado = VistaZonaRecorte(frame: .zero)
 
     /// 0.36 (de prueba): lo de cada racha al cerrarse y el fin de la preparación de una pestaña, para la prueba fija
     var alCerrarRacha: ((ResumenRacha) -> Void)?
@@ -676,6 +692,9 @@ final class MesaLectura: NSObject {
         botonVolver.isHidden = true
         elegida = nil           // 0.48
         destacada = nil         // 0.52
+        arrastreRecorte = nil   // 0.53
+        quitarArrastreRecorte()
+        olvidarRecorte()
         ocultarMenu()
         herramientaActiva = "seleccionar"
         controles?.ponerHerramienta("seleccionar", modo: "resaltar", color: "amarillo")
@@ -932,6 +951,8 @@ final class MesaLectura: NSObject {
         t.marcasPorPagina = [:]
         if elegida?.doc == n { elegida = nil }
         if anclaMenu?.doc == n { ocultarMenu() }
+        if arrastreRecorte?.doc == n { arrastreRecorte = nil; quitarArrastreRecorte() }        // 0.53
+        if recorte?.doc == n { recorte = nil; colocarZonaRecortada() }    // la tarjeta sigue (MesaMac.cerrar)
         t.plegados = [:]
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
@@ -1230,6 +1251,14 @@ final class MesaLectura: NSObject {
             empezarArrastreMarca(t, x.marca, en: c, ancho: x.asa, doble: clics >= 2)
             return
         }
+        // 0.53: con la herramienta Recortar, se arrastra un recuadro (MesaMac, gesto .recuadro): al soltar, su zona, como imagen
+        // al portapapeles; un clic sin arrastrar es un clic en lo que haya debajo (una marca), sin seguir enlaces ni seleccionar
+        if herramientaActiva == "recortar" && !mayus && !control, let t = pestanaActual(), t.documento != nil {
+            borrarSeleccion()
+            arrastre = nil
+            arrastreRecorte = ArrastreRecorte(doc: t.n, generacion: t.generacion, inicio: c, actual: c)
+            return
+        }
         // 0.51: con la herramienta Texto, un clic escribe en la página (un cuadro nuevo donde se pulsó, al soltar); no se
         // selecciona ni se siguen enlaces (MesaMac, gesto .escribir)
         if herramientaActiva == "texto" && !mayus && !control, let t = pestanaActual(), t.documento != nil {
@@ -1322,6 +1351,12 @@ final class MesaLectura: NSObject {
             moverMarca(c0)
             return
         }
+        if var a = arrastreRecorte {        // 0.53: el recuadro de Recortar, dentro de lo que se ve
+            a.actual = Seleccion.dentro(c0, de: vista.zonaVisible)
+            arrastreRecorte = a
+            ponerArrastreRecorte(a)
+            return
+        }
         guard let a = arrastre, !a.suelto, let t = pestanaActual(), t.n == a.doc, t.generacion == a.generacion else { return }
         let zona = vista.zonaVisible
         let z = vista.zoom
@@ -1357,6 +1392,12 @@ final class MesaLectura: NSObject {
         pararBorde()
         if arrastreMarca != nil {           // 0.51: una nota o un cuadro de texto
             soltarMarca()
+            return
+        }
+        if let a = arrastreRecorte {        // 0.53: el recuadro de Recortar
+            arrastreRecorte = nil
+            quitarArrastreRecorte()
+            soltarRecorte(a)
             return
         }
         if let w = clicEscribir {           // 0.51: la herramienta Texto
@@ -2347,6 +2388,7 @@ final class MesaLectura: NSObject {
         if previaDe != nil { quitarPrevia() }           // 0.47: lo que se ve se ha movido bajo el ratón
         if enlaceEncima != nil { ponerEnlaceEncima(nil) }
         if anclaMenu != nil { colocarMenu() }           // 0.48: el menú sigue a lo suyo al desplazar y al hacer zoom
+        if recorte != nil { colocarZonaRecortada() }    // 0.53: y lo recortado
         // 0.27: hacia dónde se va, para pedir las pequeñas por delante
         let arriba = vista.zonaVisible.minY
         if let antes = ultimaArriba, abs(arriba - antes) > 0.5 { direccion = arriba > antes ? 1 : -1 }
@@ -2615,6 +2657,7 @@ final class MesaLectura: NSObject {
             if let pv = ratonEnVentana, !vista.isHidden, !debajo {
                 let enCapa = capaControles.convert(pv, from: nil)
                 sobre = (!k.paleta.isHidden && k.paleta.frame.contains(enCapa)) || (!k.menu.isHidden && k.menu.frame.contains(enCapa))
+                    || (!k.tarjeta.isHidden && k.tarjeta.frame.contains(enCapa))     // 0.53: y la tarjeta del recorte
                 k.ratonEncima(sobre ? enCapa : nil, en: capaControles)
                 if sobre { return dejarRaton(e, k.sobreAsa(enCapa, en: capaControles) ? .openHand : .arrow) }
             } else {
@@ -2654,6 +2697,8 @@ final class MesaLectura: NSObject {
             cursor = herramientaActiva == "texto" && mv.marca.tipo == "texto" ? .iBeam : (mv.asa ? .resizeLeftRight : .openHand)
         } else if herramientaActiva == "texto" {
             cursor = .iBeam
+        } else if herramientaActiva == "recortar" {
+            cursor = .crosshair         // 0.53: con Recortar, la cruz en toda la página (MesaMac.cursorEn)
         } else if let x = x, comandoPulsado, Enlaces.seSigue(x.enlace, comando: true) {
             cursor = .pointingHand
         } else if let tp = letrasRecientes.letras(doc: t.n, pagina: p) {
@@ -3764,6 +3809,179 @@ final class MesaLectura: NSObject {
         }
     }
 
+    // MARK: - Recortar (0.53; Recorte.swift; VISOR.md §7b, «Recortar (0.53)»)
+
+    /// mesaRecortar {doc, pagina, x, y, ancho, alto} (MesaMac.recortar): esa zona de la página (espacio del PDF), como imagen
+    /// al portapapeles (copiarRecorte). Contesta al acabar
+    func recortar(_ c: [String: Any], listo: @escaping ([String: Any]) -> Void) {
+        guard let n = (c["doc"] as? NSNumber)?.intValue, let t = pestanas[n], let z = Marcas.zona(c), z.pagina <= t.paginas else {
+            listo(["ok": false, "codigo": "zona", "error": "No sé qué zona recortar."])
+            return
+        }
+        copiarRecorte(t, pagina: z.pagina, zona: z.caja, enVista: false) { ok in
+            listo(ok ? ["ok": true] : ["ok": false, "codigo": "imagen", "error": "No he podido recortar esa zona."])
+        }
+    }
+
+    /// Al soltar el recuadro de Recortar: si es un recuadro, su zona en la página en la que cae su centro (MesaMac.zonaDe), y
+    /// a la página el aviso «recortado» {doc, ok}; si no, es un clic en lo que haya debajo (MesaMac: `clic(en:)`)
+    private func soltarRecorte(_ a: ArrastreRecorte) {
+        guard let t = pestanas[a.doc], t.generacion == a.generacion, actual == t.n, t.documento != nil else { return }
+        let r = Recorte.recuadro(a.inicio, a.actual)
+        guard Recorte.esRecuadro(r, zoom: vista.zoom) else {
+            if let p = Seleccion.paginaCercana(a.inicio, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(a.inicio) {
+                let m = t.disposicion.marco(p)
+                clicSinEnlace(t, pagina: p, enPagina: CGPoint(x: a.inicio.x - m.minX, y: a.inicio.y - m.minY))
+            } else {
+                soltarElegida()
+                avisar(["tipo": "seleccion", "doc": t.n, "vacia": true])
+            }
+            return
+        }
+        guard let p = Seleccion.paginaCercana(CGPoint(x: r.midX, y: r.midY), marcos: t.disposicion.marcos) else {
+            avisar(["tipo": "recortado", "doc": t.n, "ok": false])
+            return
+        }
+        let m = t.disposicion.marco(p)
+        let n = t.n
+        copiarRecorte(t, pagina: p, zona: r.offsetBy(dx: -m.minX, dy: -m.minY), enVista: true) { [weak self] ok in
+            self?.avisar(["tipo": "recortado", "doc": n, "ok": ok])
+        }
+    }
+
+    /// Una zona de la página `p` como imagen al portapapeles (MesaMac.copiarRecorte): `zona`, en el espacio del PDF o, con
+    /// `enVista`, en puntos de la página vista (lo arrastrado). En la cola del motor, la geometría de la página (si no se sabe
+    /// ya), la zona dentro de la página (Recorte.zona) y su dibujo, sin marcas, a Recorte.escala y de Recorte.maximoPixeles
+    /// como mucho; aparte, el PNG, el TIFF y la miniatura (Recorte.preparar); y, en el hilo principal, el portapapeles, lo
+    /// recortado y la tarjeta (ponerRecorte). listo(true) si la imagen está en el portapapeles
+    private func copiarRecorte(_ t: Pestana, pagina p: Int, zona: CGRect, enVista: Bool, listo: @escaping (Bool) -> Void) {
+        guard let d = t.documento else {
+            listo(false)
+            return
+        }
+        let n = t.n
+        let sabida = geometria(t, p)
+        let t0 = Medidas.ahora()
+        MotorPDFium.compartido.en { [weak self] in
+            var geo = sabida
+            if geo == nil, case .success(let g) = d.geometria(pagina: p) { geo = g }
+            var dibujo: (zona: CGRect, imagen: CGImage)?
+            if let g = geo, let z = Recorte.zona(enVista ? g.aPDF(zona) : zona, caja: g.caja),
+               case .success(let img) = d.recorte(pagina: p, escala: Recorte.escala, zona: g.aVista(z), marcas: false,
+                                                  maximo: Recorte.maximoPixeles) {
+                dibujo = (z, img)
+            }
+            let hechoDibujo = dibujo, geoSabida = geo
+            DispatchQueue.global(qos: .userInitiated).async {
+                let hecho = hechoDibujo.flatMap { Recorte.preparar($0.imagen) }
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    guard let h = hecho, let z = hechoDibujo?.zona else {
+                        self.anotar("lectura recorte doc=\(n) pág=\(p): no se ha podido")
+                        listo(false)
+                        return
+                    }
+                    if let t = self.pestanas[n], t.geometriasMarcas[p] == nil, let g = geoSabida { t.geometriasMarcas[p] = g }
+                    self.ponerRecorte(n, pagina: p, zona: z, h, ms: Medidas.ahora() - t0)
+                    listo(true)
+                }
+            }
+        }
+    }
+
+    /// La imagen, al portapapeles (PNG y TIFF, como MesaMac); lo recortado queda marcado y sale la tarjeta, mientras nadie
+    /// copie otra cosa (vigilarPortapapeles). En `mesa.log`, su tamaño (nunca la imagen)
+    private func ponerRecorte(_ n: Int, pagina p: Int, zona: CGRect, _ h: Recorte.Hecho, ms: Double) {
+        let tablero = NSPasteboard.general
+        tablero.clearContents()
+        tablero.setData(h.png, forType: .png)
+        if let tiff = h.tiff { tablero.setData(tiff, forType: .tiff) }
+        cambioRecorte = tablero.changeCount
+        recorte = (doc: n, pagina: p, zona: zona)
+        let estaba = conRecorte
+        conRecorte = true
+        if let k = controles {
+            if let m = h.miniatura { k.ponerTarjeta(NSImage(cgImage: m, size: NSSize(width: h.ancho, height: h.alto))) }
+            colocarTarjeta()
+            if !estaba && conDocumentoVisible { k.aparecerTarjeta() }    // sale deslizándose (VistaMesa.conRecorte)
+        }
+        colocarZonaRecortada()
+        vigilarPortapapeles()
+        anotar("lectura recorte doc=\(n) pág=\(p) \(h.ancho)×\(h.alto) px; png \(h.png.count / 1024) KB; "
+               + String(format: "%.0f ms", ms))
+    }
+
+    /// Mientras nadie copie otra cosa (el changeCount del portapapeles no cambia), lo recortado sigue marcado y la tarjeta,
+    /// a la vista (MesaMac.vigilarPortapapeles)
+    private func vigilarPortapapeles() {
+        relojRecorte?.invalidate()
+        relojRecorte = Timer.scheduledTimer(withTimeInterval: Recorte.vigilancia, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            if NSPasteboard.general.changeCount != self.cambioRecorte { self.olvidarRecorte() }
+        }
+    }
+
+    /// Fuera lo recortado y la tarjeta (otra cosa en el portapapeles, la × de la tarjeta o la página recargada)
+    private func olvidarRecorte() {
+        relojRecorte?.invalidate()
+        relojRecorte = nil
+        recorte = nil
+        colocarZonaRecortada()
+        guard conRecorte else { return }
+        conRecorte = false
+        controles?.ocultarTarjeta()
+    }
+
+    /// La tarjeta, abajo a la derecha (Recorte.sitioTarjeta, sin pisar la paleta); solo con un documento a la vista. Si se
+    /// vuelve a un documento con el recorte aún en el portapapeles, vuelve (VistaMesa.colocarTarjeta)
+    private func colocarTarjeta() {
+        guard let k = controles else { return }
+        let o = Recorte.sitioTarjeta(k.tarjeta.frame.size, en: capaControles.bounds, paleta: k.paleta.isHidden ? nil : k.paleta.frame)
+        k.tarjeta.setFrameOrigin(o)
+        if !conDocumentoVisible {
+            k.tarjeta.isHidden = true
+        } else if conRecorte && k.tarjetaVisible && k.tarjeta.isHidden {
+            k.tarjeta.isHidden = false
+        }
+    }
+
+    /// Con un documento a la vista (la paleta y la tarjeta solo se ven así)
+    private var conDocumentoVisible: Bool { !vista.isHidden && vista.hayDocumento && actual != nil }
+
+    /// Lo recortado, marcado en su sitio de la página a la vista (si es la suya), en la capa de los controles
+    private func colocarZonaRecortada() {
+        guard let r = recorte, let t = pestanaActual(), t.n == r.doc, !vista.isHidden, vista.hayDocumento,
+              let c = enCapa(t, LineaMarca(pagina: r.pagina, caja: r.zona)) else {
+            vistaRecortado.isHidden = true
+            return
+        }
+        ponerEnCapa(vistaRecortado)
+        if vistaRecortado.frame != c { vistaRecortado.frame = c }
+        vistaRecortado.isHidden = false
+    }
+
+    /// El recuadro que se arrastra, en la capa de los controles, cuando ya es un recuadro (Recorte.esRecuadro)
+    private func ponerArrastreRecorte(_ a: ArrastreRecorte) {
+        let r = Recorte.recuadro(a.inicio, a.actual)
+        guard Recorte.esRecuadro(r, zoom: vista.zoom) else {
+            vistaArrastreRecorte.isHidden = true
+            return
+        }
+        ponerEnCapa(vistaArrastreRecorte)
+        vistaArrastreRecorte.frame = capaControles.convert(r, from: vista.lienzo)
+        vistaArrastreRecorte.isHidden = false
+    }
+
+    private func quitarArrastreRecorte() {
+        vistaArrastreRecorte.isHidden = true
+    }
+
+    /// Una vista del recorte, en la capa de los controles, debajo de la paleta, el menú y la tarjeta
+    private func ponerEnCapa(_ v: NSView) {
+        guard v.superview !== capaControles else { return }
+        capaControles.addSubview(v, positioned: .below, relativeTo: nil)
+    }
+
     // La paleta y el menú (ControlesMesa)
 
     /// Pone la paleta y el menú en la capa (al dárselos la app)
@@ -3773,8 +3991,11 @@ final class MesaLectura: NSObject {
         k.menu.isHidden = true
         capaControles.addSubview(k.paleta)
         capaControles.addSubview(k.menu)
+        k.tarjeta.isHidden = true
+        capaControles.addSubview(k.tarjeta)                                  // 0.53
         k.limitesPaleta = { [weak self] in self?.capaControles.bounds ?? .zero }
         k.alMoverPaleta = { [weak self] in self?.paletaMovida() }
+        k.alCerrarTarjeta = { [weak self] in self?.olvidarRecorte() }
         colocarControles()
     }
 
@@ -3785,6 +4006,8 @@ final class MesaLectura: NSObject {
         k.paleta.isHidden = !conDocumento
         if conDocumento { colocarPaleta() }
         if !conDocumento { k.menu.isHidden = true } else { colocarMenu() }
+        colocarTarjeta()                    // 0.53
+        colocarZonaRecortada()
     }
 
     /// Donde la dejó el usuario (a tantos puntos del borde derecho y de arriba), la misma que con el visor de Apple
@@ -3804,6 +4027,7 @@ final class MesaLectura: NSObject {
 
     private func paletaMovida() {
         guard let k = controles else { return }
+        colocarTarjeta()                    // 0.53: si la paleta va donde estaba la tarjeta, la tarjeta se aparta
         UserDefaults.standard.set(Double(capaControles.bounds.maxX - k.paleta.frame.maxX), forKey: "TCEE.mesa.paleta.derecha")
         UserDefaults.standard.set(Double(k.paleta.frame.minY), forKey: "TCEE.mesa.paleta.arriba")
     }

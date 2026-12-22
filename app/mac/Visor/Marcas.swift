@@ -1095,6 +1095,14 @@ protocol ControlesMesa: AnyObject {
     func ratonEncima(_ punto: NSPoint?, en capa: NSView)
     /// Si el punto (en la capa) está en el asa de la paleta (para la mano abierta)
     func sobreAsa(_ punto: NSPoint, en capa: NSView) -> Bool
+    /// 0.53: la tarjeta del recorte (TarjetaRecorte, la de la app): su vista; la imagen que enseña, que le da su tamaño; si
+    /// está puesta (aunque se esté desvaneciendo, no); aparecer y desvanecerse; y qué hacer al cerrarla con su ×
+    var tarjeta: NSView { get }
+    var tarjetaVisible: Bool { get }
+    func ponerTarjeta(_ imagen: NSImage)
+    func aparecerTarjeta()
+    func ocultarTarjeta()
+    var alCerrarTarjeta: (() -> Void)? { get set }
 }
 
 /// 0.48: la capa de los controles del visor (la paleta y el menú), encima de la vista de desplazamiento: volteada, como

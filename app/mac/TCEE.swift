@@ -1870,13 +1870,17 @@ final class MenuMesa: TarjetaMesa {
 final class ControlesDeLaMesa: ControlesMesa {
     private let paletaMesa = PaletaMesa(frame: .zero)
     private let menuMesa = MenuMesa(frame: .zero)
+    private let tarjetaRecorte = TarjetaRecorte(frame: .zero)     // 0.53: la del recorte, como con el visor de Apple
     private weak var botonEncima: BotonMesa?
     var paleta: NSView { paletaMesa }
     var menu: NSView { menuMesa }
     var menuVisible: Bool { menuMesa.visible }
+    var tarjeta: NSView { tarjetaRecorte }
+    var tarjetaVisible: Bool { tarjetaRecorte.visible }
 
     init(avisar: @escaping ([String: Any]) -> Void) {
         menuMesa.isHidden = true
+        tarjetaRecorte.isHidden = true
         paletaMesa.alPulsar = { id in avisar(["tipo": "herramienta", "boton": id]) }
         paletaMesa.alResaltador = { modo, color in avisar(["tipo": "herramienta", "boton": "resaltador", "modo": modo, "color": color]) }
         menuMesa.alPulsar = { id in avisar(["tipo": "menu", "accion": id]) }
@@ -1928,6 +1932,15 @@ final class ControlesDeLaMesa: ControlesMesa {
 
     func sobreAsa(_ punto: NSPoint, en capa: NSView) -> Bool {
         !paletaMesa.isHidden && paletaMesa.sobreAsa(punto)
+    }
+
+    // 0.53: la tarjeta del recorte (VistaMesa: conRecorte)
+    func ponerTarjeta(_ imagen: NSImage) { tarjetaRecorte.poner(imagen) }
+    func aparecerTarjeta() { tarjetaRecorte.aparecer(desde: 10) }
+    func ocultarTarjeta() { tarjetaRecorte.desaparecer() }
+    var alCerrarTarjeta: (() -> Void)? {
+        get { tarjetaRecorte.alCerrar }
+        set { tarjetaRecorte.alCerrar = newValue }
     }
 }
 
@@ -4273,7 +4286,12 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaSeleccion":
             contestar(id, pdfium ? lectura.quitarSeleccion() : mesa.quitarSeleccion())     // 0.40: también en el de prueba
         case "mesaRecortar":
-            contestar(id, pdfium ? lectura.noDisponible("Recortar") : mesa.recortar(cuerpo))
+            if pdfium {
+                // 0.53: también con el visor propio; contesta al acabar de dibujar la zona (en la cola del motor)
+                lectura.recortar(cuerpo) { r in self.contestar(id, r) }
+            } else {
+                contestar(id, mesa.recortar(cuerpo))
+            }
         case "mesaPortapapeles":
             contestar(id, mesa.alPortapapeles(cuerpo))
         case "mesaGuardar":

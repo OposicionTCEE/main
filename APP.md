@@ -1051,7 +1051,7 @@ acordada con el usuario (`GUIA_TEMAS.md` §8.1). `app/ui/js/agente.js` y `css/ag
   del cuerpo medidas y remisiones a otros temas); sus respuestas a lo que se le escribe, también, con reglas sencillas sobre las
   palabras (por ejemplo, «tandas más pequeñas»). No escribe nada. `window.TCEE_PRUEBA_RAPIDEZ` lo acelera en las pruebas.
 
-## 21. Mesa (0.8–0.52, 8-22/12/2026, fases 1 y 2 de prueba)
+## 21. Mesa (0.8–0.53, 8-22/12/2026, fases 1 y 2 de prueba)
 
 La pestaña donde se leen y se marcan los documentos (plan: documento «Plan: Biblioteca, visor y esquemas — app TCEE», enlace en
 `CONTEXTO.md`). Fase 1 (0.8): abrir PDF, pestañas de documentos, página, índice, miniaturas y buscar. Fase 2 (0.9, rehecha en la
@@ -1865,3 +1865,29 @@ después.
   a ello); ⌘S y luego ⌘Z (vuelve el punto) y ⌘S otra vez; escribir un comentario y, sin cerrarlo, ⌘Z (deshace lo
   escrito, no las marcas); cambiar de pestaña y ⌘Z (deshace lo de esa). Decir a Claude «hecho» y qué no sale como se
   esperaba.
+  Instalada el 22/12 a las 12:49 (1692 de 1692): «Todo funciona perfectamente». Sin probar a mano: deshacer notas, cuadros y
+  mensajes, Edición › Deshacer con el ratón y ⌘Z escribiendo un comentario (van a la prueba de la puerta 4).
+
+  **0.53 (22/12/2026, de prueba; la última de F4)**: con el visor propio también se recorta, como con el de Apple. Con la
+  herramienta Recortar (las tijeras de la paleta), el cursor es una cruz: se arrastra un recuadro y, al soltar, lo que hay
+  dentro pasa al portapapeles como imagen, lista para pegarla en GoodNotes, Notas o un correo. Desde el menú de lo
+  seleccionado o de una marca, Recortar hace lo mismo con su zona y un pequeño margen. La imagen sale nítida aunque se mire
+  sin zoom (216 píxeles por pulgada), sobre blanco y sin las marcas, derecha aunque la página esté girada; un recorte
+  enorme (más de 40 millones de píxeles) no se hace. Lo recortado queda recuadrado y abajo a la derecha sale la tarjeta
+  «Copiado al portapapeles», con una miniatura, sin tapar la paleta; se va al copiar otra cosa o con su ×, y vuelve al
+  volver al documento mientras la imagen siga en el portapapeles. Un clic sin arrastrar, con Recortar, elige la marca que
+  haya debajo y no sigue los enlaces. Cómo probarla: instalar (sin prueba fija) y hacer la prueba de la puerta 4, aquí
+  debajo. Decir a Claude «hecho» y qué no sale como se esperaba.
+
+  **Prueba de la puerta 4** (22/12/2026: con ella y el visto bueno del usuario, F4 se da por acabada; la lista de lo que
+  hay, punto por punto, en `VISOR.md` §7b, «Puerta 4»). Con el visor propio, lo que nadie ha probado aún a mano:
+  1. Recortar con la herramienta (un recuadro) y desde el menú de una selección y de una marca; pegar las imágenes en
+     GoodNotes: nítidas, sin las marcas; la tarjeta y su ×; copiar otro texto y ver que la tarjeta se va.
+  2. Ensanchar un cuadro de texto por su asa (el texto se recoloca) y escribir encima de un cuadro que ya estaba.
+  3. En un PDF con notas o cuadros de otro programa (Acrobat, Vista Previa), moverlos; ⌘S y mirarlos en Vista Previa.
+  4. Deshacer con ⌘Z una nota movida, un cuadro escrito y un mensaje (y rehacerlos con ⇧⌘Z).
+  5. Edición › Deshacer y Rehacer con el ratón, en el menú de la app; y, escribiendo un comentario sin cerrarlo, ⌘Z
+     (deshace lo escrito, no las marcas).
+  6. En Ajustes › General › Atajos, poner un atajo propio a una herramienta (por ejemplo, Recortar) y usarlo en la Mesa.
+  7. En la pestaña Mensajes del panel lateral, ir a un mensaje con un clic y borrarlo con su ×.
+  8. Copiar texto de una factura (de la puerta 3): seleccionar una parte, ⌘C, pegar en Notas y ver que sale en orden.

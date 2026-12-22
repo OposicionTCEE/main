@@ -578,10 +578,67 @@ private func probarDeshacer(_ r: inout ResultadoPruebas) {
                 + "\(String(describing: b)), \(String(describing: c)), \(String(describing: medio))")
 }
 
+/// 0.53: Recortar (Recorte.swift), lo que no necesita PDFium: el recuadro y si es un recuadro o un clic, la zona dentro de su
+/// página, el tamaño que cabe, lo que va al portapapeles y la miniatura de la tarjeta, y dónde va la tarjeta
+private func probarRecorte(_ r: inout ResultadoPruebas) {
+    let rr = Recorte.recuadro(CGPoint(x: 50, y: 80), CGPoint(x: 10, y: 20))
+    r.comprobar(rr == CGRect(x: 10, y: 20, width: 40, height: 60)
+                && Recorte.esRecuadro(CGRect(x: 0, y: 0, width: 6, height: 6), zoom: 1)
+                && !Recorte.esRecuadro(CGRect(x: 0, y: 0, width: 5.9, height: 80), zoom: 1)
+                && Recorte.esRecuadro(CGRect(x: 0, y: 0, width: 3, height: 3), zoom: 2)
+                && !Recorte.esRecuadro(CGRect(x: 0, y: 0, width: 10, height: 2), zoom: 2),
+                "0.53: el recuadro entre dos puntos, y un recuadro de 6 puntos de la pantalla o más a lo ancho y a lo alto (si no, un "
+                + "clic), con el zoom: \(rr)")
+    let caja = CGRect(x: 0, y: 0, width: 300, height: 200)
+    let dentro = Recorte.zona(CGRect(x: 250, y: 150, width: 100, height: -100), caja: caja)
+    r.comprobar(dentro == CGRect(x: 250, y: 50, width: 50, height: 100)
+                && Recorte.zona(CGRect(x: 299, y: 10, width: 50, height: 50), caja: caja) == nil
+                && Recorte.zona(CGRect(x: 400, y: 10, width: 50, height: 50), caja: caja) == nil
+                && Recorte.zona(CGRect(x: 10, y: 10, width: 2, height: 2), caja: caja) == CGRect(x: 10, y: 10, width: 2, height: 2),
+                "0.53: la zona, dentro de su página; de menos de 2 puntos de lado (o fuera), ninguna: \(String(describing: dentro))")
+    r.comprobar(Recorte.cabe(ancho: 6324, alto: 6324) && !Recorte.cabe(ancho: 6325, alto: 6325)
+                && Recorte.cabe(ancho: 40_000_000, alto: 1) && !Recorte.cabe(ancho: 40_000_001, alto: 1)
+                && !Recorte.cabe(ancho: 0, alto: 10) && !Recorte.cabe(ancho: 10, alto: 0)
+                && Recorte.cabe(ancho: 100, alto: 100, maximo: 10_000) && !Recorte.cabe(ancho: 101, alto: 100, maximo: 10_000)
+                && Recorte.escala == 3 && Recorte.maximoPixeles == 40_000_000,
+                "0.53: la imagen, a 3 píxeles por punto y de 40 Mpx como mucho (como el visor de Apple)")
+    let t1 = Recorte.tamanoMiniatura(ancho: 1000, alto: 500)
+    let t2 = Recorte.tamanoMiniatura(ancho: 100, alto: 50)
+    let t3 = Recorte.tamanoMiniatura(ancho: 400, alto: 2000)
+    let t0 = Recorte.tamanoMiniatura(ancho: 0, alto: 0)
+    r.comprobar(t1.ancho == 368 && t1.alto == 184 && t2.ancho == 100 && t2.alto == 50 && t3.ancho == 52 && t3.alto == 260
+                && t0.ancho == 1 && t0.alto == 1,
+                "0.53: la miniatura de la tarjeta, dentro de 368 × 260 píxeles y sin agrandar: \(t1), \(t2), \(t3)")
+    // una imagen de 30 × 20, roja: su PNG (la firma de PNG), su TIFF y la miniatura, del mismo tamaño (no se agranda)
+    var hecho: Recorte.Hecho? = nil
+    if let espacio = CGColorSpace(name: CGColorSpace.sRGB),
+       let ctx = CGContext(data: nil, width: 30, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: espacio,
+                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 30, height: 20))
+        if let img = ctx.makeImage() { hecho = Recorte.preparar(img) }
+    }
+    let firma = hecho.map { Array($0.png.prefix(4)) } ?? []
+    r.comprobar(firma == [0x89, 0x50, 0x4E, 0x47] && (hecho?.tiff?.count ?? 0) > 0 && hecho?.ancho == 30 && hecho?.alto == 20
+                && hecho?.miniatura?.width == 30 && hecho?.miniatura?.height == 20,
+                "0.53: lo que va al portapapeles: la imagen en PNG y en TIFF, y la miniatura de la tarjeta: \(firma)")
+    let zona = CGRect(x: 0, y: 0, width: 800, height: 600)
+    let tam = CGSize(width: 200, height: 174)
+    let libre = Recorte.sitioTarjeta(tam, en: zona, paleta: CGRect(x: 740, y: 14, width: 40, height: 200))
+    let alLado = Recorte.sitioTarjeta(tam, en: zona, paleta: CGRect(x: 740, y: 380, width: 40, height: 200))
+    let encima = Recorte.sitioTarjeta(tam, en: zona, paleta: CGRect(x: 150, y: 380, width: 640, height: 200))
+    let sinPaleta = Recorte.sitioTarjeta(tam, en: zona, paleta: nil)
+    r.comprobar(libre == CGPoint(x: 578, y: 408) && sinPaleta == libre && alLado == CGPoint(x: 528, y: 408)
+                && encima == CGPoint(x: 578, y: 194),
+                "0.53: la tarjeta, abajo a la derecha; si pisa la paleta, a su izquierda o, si no cabe, encima: \(libre), "
+                + "\(alLado), \(encima)")
+}
+
 func probarMarcas(_ r: inout ResultadoPruebas) {
     probarFranjas(&r)
     probarDiario(&r)
     probarDeshacer(&r)
+    probarRecorte(&r)
     probarCursorHerramienta(&r)
     probarGuardado(&r)
     probarNotasYCuadros(&r)
@@ -754,6 +811,37 @@ func probarMarcas(_ r: inout ResultadoPruebas) {
                 + "de la Mesa, el mensaje en magenta, el escondido sin dibujar y, desde la 0.48.1, pintados por la Mesa: el de "
                 + "renglones que se pisan, una sola vez; desde la 0.49, también la raya del subrayado y la del tachado, y el "
                 + "trazo a mano, de PDFium): \(distintos)")
+
+    // 0.53: el recorte de Recortar, sin las marcas: la página 1 entera, como la vista previa de un enlace (con ellas: donde
+    // hay una, su color) y sin ellas (ahí, solo el papel o la letra, grises: la página de prueba no tiene más que letra negra)
+    let gp = geometriasMarcasPrueba[1] ?? GeometriaPagina(caja: CGRect(x: 0, y: 0, width: 300, height: 200), giro: 0)
+    let entera = gp.aVista(gp.caja)
+    let conMarcas = motor.esperando { doc.recorte(pagina: 1, escala: escalaPixelesMarcas, zona: entera) }
+    let sinMarcas = motor.esperando {
+        doc.recorte(pagina: 1, escala: escalaPixelesMarcas, zona: entera, marcas: false, maximo: Recorte.maximoPixeles)
+    }
+    let grande = motor.esperando {
+        doc.recorte(pagina: 1, escala: 40, zona: entera, marcas: false, maximo: Recorte.maximoPixeles)
+    }
+    if case .success(let con) = conMarcas, case .success(let sin) = sinMarcas {
+        var malos: [String] = []
+        let gris = { (c: (Int, Int, Int)) in abs(c.0 - c.1) <= 8 && abs(c.1 - c.2) <= 8 }
+        for (que, x, y, rr, gg, bb) in pixelesMarcasPrueba where !gris((rr, gg, bb)) {
+            guard let a = pixel(con, x, y), let b = pixel(sin, x, y) else {
+                malos.append("\(que): fuera de la imagen")
+                continue
+            }
+            if gris(a) { malos.append("\(que), con las marcas, sin color: \(a)") }
+            if !gris(b) { malos.append("\(que), sin las marcas, con color: \(b)") }
+        }
+        var hizoGrande = false
+        if case .success = grande { hizoGrande = true }
+        r.comprobar(malos.isEmpty && sin.width == con.width && sin.height == con.height && sin.width == 600 && !hizoGrande,
+                    "0.53: el recorte sin las marcas (sin las de PDFium ni las que pinta la Mesa), del tamaño del de siempre, "
+                    + "y uno de más de 40 Mpx no se hace: \(malos)")
+    } else {
+        r.comprobar(false, "0.53: el recorte de la página 1 del PDF de las marcas: \(conMarcas), \(sinMarcas)")
+    }
 
     // 0.49: la página otra vez, con un diario: el resaltado de Acrobat cambiado a verde; el mensaje y el trazo a mano
     // borrados (el trazo, ya dibujado: PDFium le ha agrandado el /Rect, y su id es el de antes); un tachado nuevo; y el
