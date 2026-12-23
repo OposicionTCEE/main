@@ -126,6 +126,26 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 - **0.57.6: notas al pie como en VS Code** (23/12/2026; tampoco es del visor: APP.md §8). En el Editor, `\fo` e Intro o Tab
   escriben la nota y el cursor salta a su texto en el margen; su número ya no lo tapa el recuadro; y lo escrito en el margen no
   deja espacios sueltos al final (`partirNota`). Solo la página: T no cambia.
+- **0.58, la segunda de F6: la app del iPad, en el simulador** (23/12/2026; el usuario, con Xcode 27.3 y el simulador de
+  iOS 27.3 ya instalados: «¿Podrías empezar a trabajar en el 0.58 de forma autónoma? Ya está todo instalado y habilitado»;
+  lo de la 0.58 en el Plan, pestaña «F6: iPad»: abrir un PDF, desplazar y ampliar con el ratón y el trackpad como dedos,
+  páginas nítidas y pestañas). La empezó un agente el 23/12 a las 00:03, con la 0.57 de base; el usuario lo paró hacia las
+  10:10, sin informe y antes de su traslado, y a las 10:44 pidió retomarla («Sí, retoma la labor»): la terminó Claude, encima
+  de la 0.57.6. Por probar en el simulador (APP.md §21, «0.58»). Todo, en §13:
+  - `app/ipad/` (UIKit, iPadOS 17 o posterior, con escenas: iOS 27 no abre una app de su SDK sin ellas): la lista de los PDF
+    de sus Documentos, las pestañas, una UIScrollView con zoom y, dentro, el lienzo con una vista por página (como el lienzo
+    por capas del Mac), nítidas con `Encaje` (I12), y los trozos del zoom alto; R1–R5 como en el Mac (R6 y R7 llegan con
+    seleccionar y buscar, en la 0.59). El núcleo de `app/mac/Visor`, tal cual: su lista pasa a `app/ipad/nucleo.txt`, que
+    leen el guion y `sintaxis_swift.py`. El Mac no cambia (solo `VERSION`): no hace falta reinstalarlo.
+  - `scripts/instalar_ipad.sh` (tarea nueva, «Probar la app en el simulador de iPad»): la fabrica con `swiftc` para el
+    simulador, sin proyecto de Xcode; enlaza PDFium para el simulador (`pdfium-ios-simulator-arm64.tgz`, la chromium/8193 del
+    Mac, `app/ipad/pdfium.conf`; se descarga la primera vez, con el visto bueno del usuario); arma y firma TCEE.app; elige un
+    iPad del simulador (o crea uno), lo arranca, instala la app, copia cuatro PDF de temas a sus Documentos y la abre; si se
+    cae al abrirse, enseña lo que dijo. Registro en `app/.ipad.log`; el de la app, en `~/.tcee/ipad.log`.
+  - Nunca compilada [Seguro]: en la nube no hay swiftc. En la nube: la sintaxis y lo demás de `sintaxis_swift.py --ipad`
+    (nada del Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales, Info.plist) y el guion con un
+    Mac simulado (`app/pruebas/ipad.sh`, 26 de 26; 11 fallos metidos a propósito, los 11 vistos).
+  - Pasan a la 0.60, con las marcas: MuPDF desde sus fuentes para el iPad (§10b) y el hallazgo de las notas de 18 × 18.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1692,6 +1712,17 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 22/12/2026 | «Igual» quiere decir: todos los objetos del PDF, con sus flujos comprimidos y sin comprimir, salvo las fechas de ahora (/M y /CreationDate) y el /ID; y, con PDFium, el dibujo de cada página tal cual y las marcas como las lee la Mesa (0.57) | Las fechas y el /ID cambian solos en cada guardado (el /ID, al azar, también en los flujos XRef); todo lo demás tiene que salir igual. La prueba lo nota: probado con un 0,46 en vez de 0,45 de opacidad y con «14» en vez de «14.0» en el /DA |
 | 22/12/2026 | Los NS* de Foundation que también tiene iOS (NSLock, NSNumber, NSRange, NSAttributedString…) se quedan en el núcleo (0.57) | No son del Mac, y quitarlos tocaría código delicado (los candados del motor) sin compilador. `--nucleo` prohíbe AppKit, los NS* que no son de Foundation, lo que solo tiene macOS (`homeDirectoryForCurrentUser`, `Process()`) y los tipos que solo se declaran fuera del núcleo |
 | 22/12/2026 | `GuardarTemas.swift` fuera del núcleo (0.57) | Es del Editor (E1), no del visor, y usa lo que solo tiene macOS (`homeDirectoryForCurrentUser`, `renamex_np`); se mira cuando el Editor vaya al iPad |
+| 23/12/2026 | La app del iPad, con `swiftc` para el simulador y sin proyecto de Xcode, como la del Mac (0.58) | Es lo que ya funciona en el Mac (`instalar_app.sh`) y lo que hacen otros sin Xcode: `swiftc -sdk $(xcrun --sdk iphonesimulator --show-sdk-path) -target …-simulator`, un paquete .app plano con su Info.plist, `simctl install` y `simctl launch`. Un proyecto de Xcode habría que mantenerlo a mano y no se puede abrir en la nube. Para el iPad de verdad (0.61) hay que firmar con la cuenta del usuario: se decide entonces si basta `codesign` o hace falta `xcodebuild` |
+| 23/12/2026 | Con escenas (UIScene), declaradas en Info.plist y también en la app (0.58) | TN3187 de Apple: «In the next major release following iOS 26, UIScene lifecycle will be required when building with the latest SDK; otherwise, your app won't launch». El usuario tiene Xcode 27.3. La escena lleva `@objc(EscenaTCEE)`: su nombre no depende del módulo |
+| 23/12/2026 | El zoom, el de UIScrollView: la vista que se amplía es el lienzo, a zoom 1, con una vista por página dentro, y se centra moviendo su centro, como el ejemplo PhotoScroller de Apple (0.58) | Así el pellizco, el rebote, el trackpad y el doble toque son los de iPadOS (en el simulador, ⌥ y arrastrar). Nitidez (I12): con la vista quieta, lo desplazado va al píxel (`encajar`), el lienzo centrado también y cada página empieza en un píxel entero (`Encaje.sitio`, con zoom × pantalla): la imagen buena cae píxel a píxel. Mientras se pellizca, se estiran y se piden al zoom del momento cada 0,15 s, como en el Mac |
+| 23/12/2026 | En el iPad, la capa enseña la imagen (CGImage), no su IOSurface (0.58) | Que una capa de iOS acepte una IOSurface como contenido no está documentado [Probable: funciona; lo usa WebKit]; con la imagen es seguro. Los atascos que quitó la IOSurface en el Mac (0.43.2) se miran en el iPad de verdad (0.61–0.62) |
+| 23/12/2026 | Las reglas puras de MesaLectura que hacen falta (`ordenDibujos`, `siguienteParaPedir`, `mejorQueCabe`, `sobranAlLlegar`, `escalaPequena`, `posicionReabierta` y sus números), copiadas en `app/ipad/PedidosTactil.swift`; `sintaxis_swift.py --ipad` comprueba que siguen iguales (0.58) | Moverlas al núcleo tocaría `MesaLectura.swift` y obligaría a reinstalar la app del Mac sin compilador para probarlo; la 0.58 deja el Mac como está. Al núcleo, cuando se toque el Mac (§13, «Pendiente») |
+| 23/12/2026 | PDFium del simulador: `pdfium-ios-simulator-arm64.tgz` de la versión del Mac (chromium/8193), con su tamaño y su sha256 de la API de GitHub; la suma de la biblioteca de dentro se apunta la primera vez (0.58) | La regla de `pdfium.conf`: nada se descarga en la nube ni sin el visto bueno. La API da el «digest» de cada paquete sin bajarlo, y con el del Mac da justo lo que se sacó al descargarlo el 9/12/2026 [Seguro]. Por dentro, un marco (`lib/pdfium.framework`, según el README de bblanchon) [Probable: sin abrirlo]; el guion admite también `lib/libpdfium.dylib` y enlaza la biblioteca por su ruta, con su nombre en `@rpath` |
+| 23/12/2026 | El modo de Swift 5 (`-swift-version 5`) en el iPad (0.58) | El de la app del Mac (el de swiftc si no se dice otro). En el 6, el núcleo no compilaría tal cual (estáticas que cambian, como `Superficies`) |
+| 23/12/2026 | El registro de la app, en el simulador, en `~/.tcee/ipad.log` del Mac (por `SIMULATOR_HOST_HOME`); si allí no se puede, en la app (0.58) | Así Claude lo lee por el puente, como `mesa.log` [Probable: las apps del simulador son programas del Mac y escriben fuera de su carpeta; sin probar]. Solo cuentas y tiempos, nunca el nombre ni el texto de un PDF |
+| 23/12/2026 | Los PDF de prueba: cuatro de los compilados de los temas (el más pequeño, el más grande y dos de en medio, por tamaño), solo al simulador (0.58) | Son del usuario y nunca van a git; el corpus privado (`~/.tcee/corpus`) no se usa. Siempre los mismos, para comparar una prueba con otra; los que ya están iguales no se copian otra vez |
+| 23/12/2026 | MuPDF desde sus fuentes para el iPad, a la 0.60 (0.58) | En el Plan, guardar las marcas en el iPad es la 0.60; la 0.58 no lo necesita y bajar sus fuentes pediría otro visto bueno. §10b lo ponía en la 0.58 |
+| 23/12/2026 | La lista del núcleo, en `app/ipad/nucleo.txt` (0.58) | La necesitan el guion (qué compila) y `sintaxis_swift.py` (`--nucleo`, `--ipad`): una sola lista para los dos |
 
 ## 3. Mapa de ficheros
 
@@ -1761,7 +1792,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7). Desde la 0.40, con `seleccion_regla.py` (la letra de cada punto y lo que se pinta, como la app; `--ver` dibuja eso) y `trozos` en los casos; desde la 0.41, con la regla de columnas (el texto, de las letras que quedan); desde la 0.44, «copia» en los casos y `--escribir-copias`; desde la 0.45, `Pagina.caja_giro` y `Pagina.artefactos`, y sin cabeceras ni pies entre páginas; desde la 0.45.2, las notas al final de la copia; desde la 0.46, `seleccionar(…, clics)` y casos sin «hasta» | F0 |
-| `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube); con `--modulos`, también los nombres repetidos entre ficheros que se compilan juntos (20/12/2026) | 0.14 |
+| `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube); con `--modulos`, también los nombres repetidos entre ficheros que se compilan juntos (20/12/2026); desde la 0.57, `--nucleo`; desde la 0.58, la lista del núcleo sale de `app/ipad/nucleo.txt` y `--ipad` (la app del iPad: §13) | 0.14 |
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan; desde la 0.30, paso 2c, la memoria apartada (tres medidas; solo informa; fuera desde la 0.32); desde la 0.36, paso 5, la marca de la prueba fija (con PDFium y el libro del corpus); desde la 0.55 (F5), sin el paso 5 (la prueba fija) y, sin PDFium, el aviso dice que la Mesa no podrá abrir PDF | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 11 casos, 6 de PDFium con un paquete falso; de la 0.36 a la 0.54, la marca de la prueba fija en cada caso y uno sin el libro del corpus; desde la 0.55, en ningún caso deja la marca ni habla de la prueba fija, aunque quede una petición de antes, y sin PDFium el aviso dice que la Mesa no podrá abrir PDF | 0.14 |
 | `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0). Desde la 0.23, el menú Pruebas (fingir los avisos de memoria; de prueba, en F5 fuera); desde la 0.25, los atascos en `medida desplazar` (`vigia`); desde la 0.36, Pruebas › Prueba fija del visor y la prueba sola tras instalar (`lanzarPruebaFija`, `PruebaFija.tomarPendiente`); desde la 0.44, `mesaCopiar` con el visor de prueba contesta al acabar `MesaLectura.copiar(listo:)`; desde la 0.47, la orden `mesaVolver` y `MesaMac.volver` (el historial de PDFKit); desde la 0.52, las órdenes `mesaRestaurarMarca`, `mesaDestacar` y `mesaHistorial` (`Puente.historialMesa`) y Edición › Deshacer y Rehacer (`Delegado.deshacerMenu`, `rehacerMenu` y `validateMenuItem`); desde la 0.53, `mesaRecortar` también con el visor propio y la tarjeta del recorte en `ControlesDeLaMesa`; desde la 0.54, el área de seguimiento de la tarjeta (`TarjetaRecorte.alRaton`) y `ControlesDeLaMesa.alRatonTarjeta`. **Desde la 0.55 (F5)**, solo el visor propio: fuera `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`, `PaginaMedida`, `DelegadoMedidas`, `probarPDFium`, el modo de medida, el menú Pruebas, la prueba fija y casi todo `MesaMac`, que se queda con `avisar`, `elegir`, `alPortapapeles` y `ejecutarGuardado`; el puente manda todas las órdenes de la Mesa a `MesaLectura` (§6) y, sin PDFium, `mesaAbrir` contesta `sin-pdfium` (`Puente.sinPDFium`); sin `import PDFKit` | 0.8 |
@@ -1786,10 +1817,25 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas | 0.57 |
 | `scripts/visor/mupdf_nube.sh` | En la nube: PyMuPDF 1.26.5 en un entorno (`/tmp/venv-pymupdf1265`), la suma de su biblioteca y `tcee-guardar` fabricada con ella | 0.57 |
 | `~/.tcee/mupdf/` (Mac, fuera de git) | `1.26.10/lib/libmupdf.dylib` y `1.26.10/include/` (la copia de PyMuPDF), `tcee-guardar` y `aprobado` (`herramienta=` su suma, `mupdf=`, `pymupdf=`, `fecha=`) | 0.57 |
+| `app/ipad/AppTCEE.swift` | La app del iPad (§13): `AppTCEE` (`@main`; su línea al abrirse y la escena, también en código) y `EscenaTCEE` (`@objc`, la de Info.plist: la ventana con `PantallaPrincipal`) | 0.58 |
+| `app/ipad/PantallaPrincipal.swift` | La pantalla: la barra y, debajo, la lista o la lectura, colocadas a mano y apartadas de los botones de la ventana de iPadOS 26 (`layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`); ⌘+, ⌘−, ⌘0, ⌘W y ⌘O | 0.58 |
+| `app/ipad/BarraPestanas.swift` | `BarraPestanas` (Documentos y las pestañas, que se desplazan a lo ancho) y `FichaPestana` (el nombre del PDF y su ×) | 0.58 |
+| `app/ipad/ListaPDF.swift` | `ListaPDF` (la tabla de los PDF de Documentos, con los abiertos marcados), `DocumentosTactil` (la lista, sin UIKit, por nombre como el Finder) y `DocumentoListado` | 0.58 |
+| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil` | 0.58 |
+| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil` | 0.58 |
+| `app/ipad/PedidosTactil.swift` | `PedidosTactil`: las reglas puras de MesaLectura, copiadas tal cual (`sintaxis_swift.py --ipad` lo comprueba), y `ConjuntoConCerrojo` (como `ConjuntoSeguro`) | 0.58 |
+| `app/ipad/RegistroTactil.swift` | `RegistroTactil` (en el simulador, `~/.tcee/ipad.log`) y `FallosTactil` (lo que dice al caerse y la pila, `~/.tcee/ipad-fallos.log`) | 0.58 |
+| `app/ipad/Info.plist` | La plantilla de Info.plist (con la escena; el guion pone versión, mínimo, plataforma, SDK y PDFium, y la pasa a binario) | 0.58 |
+| `app/ipad/nucleo.txt` | La lista del núcleo del visor: la única (la leen `instalar_ipad.sh` y `sintaxis_swift.py`) | 0.58 |
+| `app/ipad/pdfium.conf` | PDFium del simulador (y, sin usar aún, del iPad): versión, dirección, paquete, tamaño y sha256 | 0.58 |
+| `scripts/instalar_ipad.sh` | Fabrica la app del iPad, la instala en un iPad del simulador con unos PDF de temas y la abre (§13); registro en `app/.ipad.log` | 0.58 |
+| `app/pruebas/ipad.sh` | El guion con un Mac simulado: 26 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse) | 0.58 |
+| `~/.tcee/ipad/simulador`, `~/.tcee/ipad.log`, `~/.tcee/ipad-salida.log`, `~/.tcee/ipad-fallos.log` y `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/` (Mac, fuera de git) | El iPad del simulador que se eligió, el registro de la app, lo que dijo al abrirse, lo que dijo al caerse y PDFium del simulador (con `biblioteca.sha256`) | 0.58 |
 
 **Núcleo del visor** (0.57, F6). Los ficheros de Visor/ que el proyecto del iPad (0.58) usará tal cual, sin AppKit: AlBorde,
 Busqueda, Clics, Coordenadas, Copiar, Cupo, Disposicion, Enlaces, GuardarMarcas, LibrosEnDisco, Marcas, Medidas, Motor, Notas,
-Recarga, Recorte, Repetidos, Seleccion, Trozos y Vaciado (`NUCLEO` en `scripts/visor/sintaxis_swift.py`), con `app/mac/MuPDF`.
+Recarga, Recorte, Repetidos, Seleccion, Trozos y Vaciado (desde la 0.58, la lista es `app/ipad/nucleo.txt`, que leen
+`scripts/visor/sintaxis_swift.py` y `scripts/instalar_ipad.sh`; en la 0.57, `NUCLEO` en `sintaxis_swift.py`), con `app/mac/MuPDF`.
 Lo del Mac que les quedaba va en bloques `#if canImport(AppKit)` (las vistas `NSView` del final de `Marcas.swift` —contorno,
 asa, marca movida, señal, `ControlesMesa` y `CapaControles`—, `VistaZonaRecorte` y `Recorte.preparar`, con
 `NSBitmapImageRep`) o `#if os(macOS)` (la carpeta de `LibrosEnDisco.raizPorDefecto`); en el Mac compilan igual que antes. La
@@ -1798,7 +1844,7 @@ Miniaturas y PruebaFija (vacío). `python3 scripts/visor/sintaxis_swift.py --nuc
 comentarios ni textos: ni AppKit (ni Cocoa, UIKit, SwiftUI, WebKit, PDFKit o QuartzCore), ni NS* que no sean de Foundation, ni
 lo que solo tiene macOS, ni tipos declarados solo fuera del núcleo; y que cada fichero de Visor/ esté en una de las dos
 listas (un fichero nuevo hay que ponerlo en una). Con los ficheros de la 0.56 da 47 piezas fuera de su sitio; con los de la
-0.57, 0. No compila para iOS: eso, en la 0.58, con el simulador.
+0.57, 0. Desde la 0.58 lo compila para el simulador `scripts/instalar_ipad.sh`, con `app/ipad` (§13); aún sin compilar de verdad.
 
 **Ficheros vacíos que hay que borrar** (0.55, F5). En el Mac no se pueden borrar ficheros sin el permiso del usuario (§11,
 «En las carpetas conectadas no se puede borrar»; ni `rm` ni lo que borra git), y el traslado no sabe borrar: quedan con un comentario que dice desde cuándo y por qué. El
@@ -2867,6 +2913,8 @@ CECO, página 23): bandas más oscuras entre renglón y renglón. Medido en la n
 | Casos de los documentos | Nube | `PY -I scripts/visor/casos_motor.py [--pdf RUTA]`: escribe `CasosMotor.swift`; se para si el PDF ya no tiene todos los casos (generadas, guion, error de Unicode, giradas, página vacía; desde la 0.18, 6 entradas de índice, 6 enlaces de tres clases y las búsquedas previstas) | 0.18: 3 páginas, 94 letras, 80 puntos, índice 6, enlaces 6, 12 búsquedas (9/12/2026) |
 | Corpus para el Mac | Nube | Copiar el corpus del Mac (`device_stage_files`) y `PY -I scripts/visor/casos_corpus.py CARPETA --salida /mnt/user-data/outputs/…/motor.json`; después, `device_commit_files` a `~/.tcee/corpus/motor.json` | 0.18: 15 documentos, 351 KB, 3,7 s (9/12/2026) |
 | Sintaxis de Swift | Nube | `python3 scripts/visor/sintaxis_swift.py --modulos` (todos los de `app/mac` y, desde el 20/12/2026, los nombres repetidos entre ficheros de la app y de las pruebas) | 0 errores y 0 nombres repetidos |
+| App del iPad | Nube | `python3 scripts/visor/sintaxis_swift.py --ipad` (0.58, §13: sintaxis de `app/ipad`, nada del Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales e Info.plist; ocho fallos metidos a propósito, los ocho vistos) | 0 problemas (23/12/2026) |
+| Guion del iPad | Nube | `bash app/pruebas/ipad.sh` (0.58, §13: Xcode, simulador y PDFium falsos; 26 casos; once fallos metidos a propósito en el guion, los once vistos) | 26/26 (23/12/2026) |
 | Instalador | Nube | `bash app/pruebas/instalador.sh` (comandos falsos de Mac y un paquete de PDFium falso; detecta cinco fallos metidos a propósito: no meter la biblioteca, sin rpath, sin arreglo 3, sin comprobar la suma, sin repetir las pruebas sin PDFium; desde la 0.36, también la marca de la prueba fija sin crear o creada sin hacer falta; desde la 0.55, que nunca la crea ni habla de ella y que, sin PDFium, el aviso dice que la Mesa no podrá abrir PDF; contra el instalador de la 0.54, 5 casos fallan) | 11/11 (22/12/2026, 0.55) |
 | Prueba fija | Mac, de la 0.36 a la 0.54 (cuando se pedía, desde el 20/12/2026: Pruebas › Prueba fija del visor, o tras instalar con la petición). **Desde la 0.55 (F5), no hay** | `~/.tcee/visor/pruebas/*.json` (los de antes) y las líneas `prueba fija` de `mesa.log`; se comparan con `python3 -I scripts/visor/prueba_fija.py` (§9, «Prueba fija») | La última, con la 0.47 |
 | Contrato del puente | Nube | `NODE_PATH=/opt/npm-tools/node_modules node app/pruebas/ver_mesa.js <TCEE> <salida>` | Todo bien (0.55: la Mesa pide siempre el visor propio y Ajustes › Mesa no elige nada; 283 comprobaciones con Chromium), 22/12/2026 |
@@ -4469,6 +4517,16 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   | `pdfium-linux-x64.tgz` | 3 959 400 | `36c4e066…186845d3` | `libpdfium.so` `1142a56b…f0c30120` |
   El MD5 del paquete del Mac coincide con el que da el servidor de GitHub (`7xwCHCw7wB2yfqMzcjaVsQ==`). Copia local de los dos
   paquetes en la nube: `/tmp/pdfium-8193/descargas/` (se pierde al acabar la sesión; volver a bajarlos pide el visto bueno).
+- **iPad (desde la 0.58, §13):** los paquetes de la misma versión, en `app/ipad/pdfium.conf`, con su tamaño y su sha256 de la
+  API de GitHub de la versión (campo «digest»; con el del Mac da justo el tamaño y la suma de arriba [Seguro]), leídos el
+  23/12/2026 sin descargarlos:
+  | Paquete | Bytes | sha256 del paquete | Para |
+  | --- | --- | --- | --- |
+  | `pdfium-ios-simulator-arm64.tgz` | 6 987 000 | `1ca4caef…184f6d7e` | el simulador en un Mac con chip de Apple (0.58–0.60) |
+  | `pdfium-ios-device-arm64.tgz` | 6 780 270 | `463c9e5b…6359f91d8` | el iPad (0.61), aún sin usar |
+  Por dentro, PDFium como `lib/pdfium.framework` (README de bblanchon) [Probable: sin abrirlo]. La suma de su biblioteca la
+  apunta `instalar_ipad.sh` la primera vez (`biblioteca.sha256`, junto al paquete en `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/`)
+  y Claude la fija en `PDFIUM_SHA256_BIBLIOTECA_SIMULADOR` en cuanto se sepa. Fuera de la nube: nunca se descargó aquí.
 - **Qué trae:** `lib/`, `include/` (fpdfview.h, fpdf_text.h, fpdf_edit.h… y `cpp/`; bblanchon parchea `FPDF_EXPORT` en
   fpdfview.h y deja el original como `fpdfview.h.orig`), `LICENSE` (MIT, de bblanchon), `VERSION`, `args.gn` (sin V8 ni
   XFA, sin compilación por componentes) y `licenses/` (18 ficheros: PDFium y sus dependencias, en `TERCEROS.md`).
@@ -4568,7 +4626,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 - **Actualizar** (si cambia PyMuPDF en el Mac): el instalador dice «no» (otra versión) y la Mesa sigue con Python. Para la nueva:
   `mupdf.conf` (versión, bytes y sumas), volver a leer en PyMuPDF cada método que usa `mesa_guardar.py`, cambiar lo que haga
   falta en `guardar.c` y repetir en la nube `guardar_dos_caminos.py` (y con `--corpus`) hasta que salga igual.
-- **iPad (0.58):** MuPDF 1.26.10 desde sus fuentes, en bibliotecas estáticas (solo la biblioteca, sin X11 ni GLUT), el mismo
+- **iPad (0.60; hasta la 0.58 se decía 0.58, que es solo leer: §2):** MuPDF 1.26.10 desde sus fuentes, en bibliotecas estáticas (solo la biblioteca, sin X11 ni GLUT), el mismo
   `guardar.c` dentro de la app con el mapa de módulo `CMuPDFGuardar`, y la misma prueba de los dos caminos (contra Python en
   el Mac) antes de usarlo.
 
@@ -4595,6 +4653,19 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   (3585, 3609, 3641 y 4538), en cada fabricación (la app y las pruebas). Son avisos, no errores: la app se fabrica y las
   pruebas pasan. Desde la 0.57.4, quitados: `[weak self]` también en el cierre de fuera (y en el de en medio de `recargar`),
   como propone Swift.
+- **Simulador de iOS (0.58; nada de esto se ha probado en el Mac [Suposición salvo lo citado]):**
+  - El SDK del simulador solo viene con Xcode: si `xcode-select` apunta a las herramientas de la línea de órdenes,
+    `instalar_ipad.sh` usa el Xcode de Aplicaciones con `DEVELOPER_DIR`, solo para la tarea (sin `sudo xcode-select -s`).
+  - Con el SDK de iOS 27, una app sin escenas no se abre (TN3187). En iPadOS 26 los botones de la ventana tapan la esquina de
+    arriba a la izquierda: la barra se aparta con `layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`.
+  - Lo que falla antes de que arranque la app (una biblioteca que no se carga) solo se ve en lo que dice al abrirse
+    (`simctl launch --stdout --stderr`, a `~/.tcee/ipad-salida.log`) y en el informe de `~/Library/Logs/DiagnosticReports`
+    (`TCEE-….ips`, con la ruta del simulador dentro); el guion enseña los dos. La app del Mac también se llama TCEE: sus
+    informes se distinguen porque no llevan la carpeta del simulador.
+  - En el simulador, el ratón hace de un dedo; ⌥ y arrastrar, de dos (el pellizco); el doble clic, del doble toque. El
+    trackpad desplaza con dos dedos [Probable].
+  - `SIMCTL_CHILD_<variable>` pasa una variable a la app al abrirla con `simctl launch`: así lleva `MallocSpaceEfficient=1`,
+    como la del Mac por `LSEnvironment` (que iOS no lee).
 - **VM del puente (`device_bash`):**
   - Es Linux: no compila Swift ni tiene PDFKit. Tiene python3 con pypdf 7.1.1 y no tiene pypdfium2.
   - Cada llamada dura como mucho 180 s; leer los 2339 PDF locales con pypdf costó 141 s.
@@ -4699,6 +4770,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.58 | La segunda de F6 (§1, §13): la app del iPad en el simulador, `app/ipad/` (UIKit, escenas, lista de Documentos, pestañas, UIScrollView con zoom y lienzo de una vista por página, nítidas con `Encaje`, trozos del zoom alto; R1–R5) con el núcleo tal cual (`app/ipad/nucleo.txt`); `scripts/instalar_ipad.sh` (tarea «Probar la app en el simulador de iPad»: swiftc para el simulador, PDFium del simulador de `app/ipad/pdfium.conf`, TCEE.app firmada, un iPad del simulador, cuatro PDF de temas y abrirla); `sintaxis_swift.py --ipad`; el Mac no cambia (solo `VERSION`) | Nube: `sintaxis_swift.py --ipad` sin problemas (8 de 8 fallos metidos, vistos), `--modulos` y `--nucleo` como antes; `app/pruebas/ipad.sh` 26 de 26 (11 de 11 fallos metidos, vistos); instalador del Mac simulado 16 de 16; traslado ensayado dos veces. Sin compilar ni abrir en un simulador |
 | 23/12/2026 | 0.57.6 | Notas al pie en *LaTeX* (§1; APP.md §8): `\fo` e Intro o Tab (`escritura.js`), el salto al margen (`enfocarNota`, `enfocarEn` en `latexcm.js`), el número a la vista (`editor.css`) y sin espacios sueltos (`partirNota`). Solo la página: T = 1724 | Nube: `ver_notapie.js` «Todo bien»; `ver_arrastre.js`, `ver_guardado.js`, `ver_atras.js` y `ver_seleccion.js` «Todo bien»; `ver_mesa.js` igual |
 | 23/12/2026 | 0.57.5 | La nota o el cuadro movidos quedan elegidos (§1): `marcaMovida` pone `elegida` en `mesa.js`, como ya hacía la envoltura con su contorno; ⌫ los borra. Solo la página: T = 1724 | Nube: `ver_mesa.js`, 115 comprobaciones (con el código de antes, 114 y la nueva falla) |
 | 23/12/2026 | 0.57.4 | Sin los cuatro avisos de Swift 6.4 en `MesaLectura.swift` (§1, §11): `[weak self]` también en los cierres de fuera de `mirarFichero`, `recargar` y `reabrir`. T = 1724 | Nube: sintaxis, nombres y núcleo; traslado ensayado dos veces |
@@ -4793,3 +4865,37 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | 8/12/2026 | 0.15 | Medidas del visor de Apple en `mesa.log` (`Visor/Medidas.swift`, ganchos en `MesaMac`, `PaginaMedida` en modo de medida); `scripts/visor/medidas_registro.py` | Nube: sintaxis, instalador simulado 4/4, resumen con líneas de ejemplo. Mac: 860/860; la sesión de medida salió entera |
 | 8/12/2026 | 0.14 | `Visor/Coordenadas.swift`. `Pruebas/` (842 comprobaciones). El instalador compila `TCEE.swift` + `Visor/*.swift` y pasa las pruebas antes de instalar; si fallan, no instala | Nube: fórmulas iguales a PDFium, sintaxis, instalador simulado 4/4. Mac: 842/842; la Mesa, como en la 0.13 |
 | 8/12/2026 | — (F0) | `VISOR.md`, `TERCEROS.md`, corpus de 14 PDF y `seleccion.py` | 23/23, regla v0, PDFium 159.0.8149.0 |
+
+## 13. La app del iPad (desde la 0.58, F6)
+
+**Qué hace (0.58).** En el simulador del iPad, la app abre los PDF de sus Documentos en pestañas: desplazamiento continuo,
+zoom (pellizco, doble toque y, con teclado, ⌘+, ⌘− y ⌘0), páginas nítidas a la escala de la pantalla (I12, `Encaje`) y los
+trozos del zoom alto, dibujado todo por el motor del núcleo (PDFium), el mismo de la Mesa del Mac. Las reglas de memoria R1–R5,
+como en el Mac (R6 y R7, con seleccionar y buscar, en la 0.59). Aún no: seleccionar, copiar, enlaces, buscar (0.59), marcas
+(0.60, con MuPDF desde sus fuentes e iCloud), el Pencil y el iPad de verdad (0.61) ni la memoria y los conflictos de iCloud en
+él (0.62). Las decisiones, en §2 (filas del 23/12/2026, «(0.58)»); los ficheros, en §3; las trampas del simulador, en §11.
+
+**Cómo se fabrica y se prueba** (`scripts/instalar_ipad.sh`, tarea *Probar la app en el simulador de iPad*; nunca toca la
+app del Mac):
+1. Xcode con el SDK del simulador (si `xcode-select` apunta a las herramientas de la línea de órdenes, el Xcode de
+   Aplicaciones, solo para la tarea, con `DEVELOPER_DIR`).
+2. PDFium para el simulador (`app/ipad/pdfium.conf`: `pdfium-ios-simulator-arm64.tgz`, la chromium/8193 del Mac, 6 987 000
+   bytes, con su sha256), en `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/`. Se descarga solo la primera vez y solo con
+   el visto bueno del usuario (§10); la suma de la biblioteca de dentro se apunta entonces (`biblioteca.sha256`).
+3. `swiftc -O -parse-as-library -swift-version 5 -module-name TCEE -target arm64-apple-ios17.0-simulator`, con el núcleo
+   (`app/ipad/nucleo.txt`) y `app/ipad/*.swift`, en un solo módulo. Si con PDFium no compila, lo intenta sin él (I8) y el
+   error de antes queda en el registro.
+4. `TCEE.app`: Info.plist (de `app/ipad/Info.plist`, con la escena), PkgInfo, PDFium y sus licencias, firmado ad hoc.
+5. El simulador: el iPad de la otra vez (`~/.tcee/ipad/simulador`) o uno nuevo, «iPad para TCEE»; lo arranca, instala la app,
+   copia a sus Documentos cuatro PDF compilados de temas (solo al simulador, nunca a git) y la abre con
+   `SIMCTL_CHILD_MallocSpaceEfficient=1`. Si se cae al abrirse, enseña lo que dijo y su informe.
+6. Registros: el de la tarea, `app/.ipad.log` (fuera de git); el de la app, `~/.tcee/ipad.log` (solo cuentas y tiempos); lo que
+   dijo al abrirse, `~/.tcee/ipad-salida.log`, y al caerse, `~/.tcee/ipad-fallos.log`. Claude los lee por el puente.
+
+**Pruebas.** En la nube no hay swiftc: `python3 scripts/visor/sintaxis_swift.py --ipad` (sintaxis de `app/ipad`, nada del
+Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales e Info.plist) y `bash app/pruebas/ipad.sh`
+(el guion con un Mac simulado, 26 casos). La primera fabricación de verdad es la del usuario con la tarea: se espera que
+Swift 6.4 para iOS encuentre algo que la nube no ve [Probable]; el registro lo dice y se arregla como los del Mac.
+
+**Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift`, al núcleo cuando se toque el Mac; en el iPad
+de verdad (0.61), la firma con la cuenta del usuario (`codesign` o `xcodebuild`) y las IOSurface en la capa (§2).

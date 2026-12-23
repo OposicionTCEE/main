@@ -132,6 +132,15 @@
         "problemMatcher": []
       },
       {
+        // La app del iPad en el simulador de Xcode (main/VISOR.md §13): la fabrica, la instala con unos PDF de temas y la abre
+        "label": "Probar la app en el simulador de iPad",
+        "type": "shell",
+        "command": "bash main/scripts/instalar_ipad.sh",
+        "options": { "cwd": "${workspaceFolder}" },
+        "presentation": { "reveal": "always", "panel": "dedicated", "clear": true, "focus": true },
+        "problemMatcher": []
+      },
+      {
         "label": "Instalar herramientas de cante",
         "type": "shell",
         "command": "bash main/scripts/instalar_cante.sh",

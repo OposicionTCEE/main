@@ -2202,3 +2202,13 @@ después.
   Cómo probarla: abrir la app (o ⌘R). En *LaTeX*, (1) al final de una frase, escribir `\fo` y pulsar Intro: la nota aparece con
   su número y el cursor ya está en su recuadro del margen; pegar o escribir; Esc vuelve al texto. (2) Lo mismo con Tab. (3) Al
   escribir en cualquier nota del margen, su número se ve entero (también las de tres cifras).
+
+  **0.58 (23/12/2026; la segunda de F6: la app del iPad, en el simulador)**: una app nueva, la del iPad, que de momento abre los
+  PDF en el simulador de Xcode del Mac: pestañas, desplazamiento, zoom con el pellizco o el doble toque y páginas nítidas, con
+  el mismo motor que la Mesa (VISOR.md §13). La empezó un agente y, cuando el usuario lo paró, la terminó Claude. La app del
+  Mac no cambia (no hace falta reinstalarla). Tarea nueva: *Probar la app en el simulador de iPad*.
+  Cómo probarla: lanzar la tarea *Probar la app en el simulador de iPad*. La primera vez descarga PDFium para el simulador (unos
+  7 MB, de la misma fuente que el del Mac), fabrica la app, arranca un iPad en el simulador, le copia cuatro PDF de temas y la
+  abre. En el simulador, el ratón hace de dedo; ⌥ y arrastrar, de dos dedos (el pellizco); el doble clic, del doble toque.
+  (1) Abrir un PDF de la lista: se ve entero y nítido. (2) Desplazarse y ampliar: sigue nítido. (3) Abrir otro: sale en otra
+  pestaña; volver al primero. Si algo falla, decir a Claude «hecho» y qué: el registro (`app/.ipad.log`) lo lee él.

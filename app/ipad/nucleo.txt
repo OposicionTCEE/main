@@ -1,0 +1,24 @@
+# El núcleo del visor (main/VISOR.md §3, «Núcleo del visor»): los ficheros de app/mac/Visor sin AppKit que la app del iPad
+# compila tal cual, sin copiarlos ni moverlos (desde la 0.58). Uno por renglón, sin «.swift». Es la única lista: la leen
+# scripts/instalar_ipad.sh (qué compila con app/ipad) y scripts/visor/sintaxis_swift.py (--nucleo y --ipad). Un fichero nuevo
+# de app/mac/Visor va aquí o en VISTA_MAC (sintaxis_swift.py); --nucleo lo exige.
+AlBorde
+Busqueda
+Clics
+Coordenadas
+Copiar
+Cupo
+Disposicion
+Enlaces
+GuardarMarcas
+LibrosEnDisco
+Marcas
+Medidas
+Motor
+Notas
+Recarga
+Recorte
+Repetidos
+Seleccion
+Trozos
+Vaciado

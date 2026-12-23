@@ -9,15 +9,24 @@ TCEE.swift y Visor; las pruebas: Visor y Pruebas): dos funciones con el mismo no
 en lo más alto o dentro del mismo tipo. swiftc dice «invalid redeclaration» (VISOR.md §4, I2): así se paró la instalación
 de la 0.48 el 20/12/2026, por un cerca() de PruebasMarcas.swift que ya estaba en PruebasCoordenadas.swift.
 
-Desde la 0.57 (F6), con --nucleo, el núcleo del visor (NUCLEO; VISOR.md §3), que el proyecto del iPad (0.58) usa tal cual:
+Desde la 0.57 (F6), con --nucleo, el núcleo del visor (NUCLEO; VISOR.md §3), que la app del iPad usa tal cual:
 fuera de los bloques «#if canImport(AppKit)» y «#if os(macOS)» (hasta su #else o #endif) y sin contar comentarios ni textos,
 ni import AppKit, Cocoa, UIKit, SwiftUI, WebKit, PDFKit o QuartzCore, ni tipos NS* que no sean de Foundation (los que también
 tiene iOS: FOUNDATION_NS), ni homeDirectoryForCurrentUser, Process() o NSWorkspace, ni tipos que solo se declaren fuera del
 núcleo (en TCEE.swift, en la vista del Mac o dentro de esos bloques). Y cada fichero de Visor/, en el núcleo o en VISTA_MAC.
+Desde la 0.58, la lista del núcleo es app/ipad/nucleo.txt (la misma que compila scripts/instalar_ipad.sh).
+
+Desde la 0.58, con --ipad, la app del iPad (app/ipad, VISOR.md §13), que se compila con el núcleo en un módulo: la sintaxis de
+app/ipad/*.swift; que no use nada del Mac (ni AppKit, Cocoa, PDFKit, WebKit, ni NS* que no sean de Foundation o de UIKit, ni
+lo que solo tiene macOS, ni los tipos que solo se declaran fuera del núcleo: la vista del Mac, TCEE.swift o los bloques del
+Mac del núcleo); los nombres repetidos en el módulo (núcleo y app/ipad); que las reglas copiadas de MesaLectura en
+PedidosTactil.swift sigan iguales que las del Mac (COPIAS_MAC); y que Info.plist sea un plist con lo que la app necesita
+(la escena, EscenaTCEE, declarada con @objc).
 
 Uso: python3 scripts/visor/sintaxis_swift.py FICHERO.swift [...]   (sale con 1 si algún fichero tiene errores)
      python3 scripts/visor/sintaxis_swift.py --modulos [app/mac]    (sale con 1 si hay errores o nombres repetidos)
      python3 scripts/visor/sintaxis_swift.py --nucleo [app/mac]     (sale con 1 si al núcleo le queda algo del Mac)
+     python3 scripts/visor/sintaxis_swift.py --ipad [app]           (sale con 1 si la app del iPad tiene algo mal)
 """
 import glob
 import os
@@ -122,10 +131,20 @@ def repetidos(nombre_modulo, rutas, decl):
     return malos
 
 
-# 0.57 (F6): el núcleo del visor (sin AppKit; VISOR.md §3) y la vista del Mac (con AppKit), entre los dos todo Visor/
-NUCLEO = ['AlBorde', 'Busqueda', 'Clics', 'Coordenadas', 'Copiar', 'Cupo', 'Disposicion', 'Enlaces', 'GuardarMarcas',
-          'LibrosEnDisco', 'Marcas', 'Medidas', 'Motor', 'Notas', 'Recarga', 'Recorte', 'Repetidos', 'Seleccion', 'Trozos',
-          'Vaciado']
+# 0.57 (F6): el núcleo del visor (sin AppKit; VISOR.md §3) y la vista del Mac (con AppKit), entre los dos todo Visor/. Desde la
+# 0.58, la lista del núcleo está en app/ipad/nucleo.txt (la lee también scripts/instalar_ipad.sh): un nombre por renglón,
+# sin «.swift»; los renglones con # son comentarios.
+def leer_nucleo(ruta):
+    nombres = []
+    for linea in open(ruta, encoding='utf-8'):
+        linea = linea.strip()
+        if linea and not linea.startswith('#'):
+            nombres.append(linea)
+    return nombres
+
+
+NUCLEO_TXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'ipad', 'nucleo.txt')
+NUCLEO = leer_nucleo(NUCLEO_TXT)
 VISTA_MAC = ['CursorHerramienta', 'EnlacesVista', 'GuardarTemas', 'Lectura', 'LienzoCapas', 'MesaLectura', 'Miniaturas',
              'PruebaFija']
 FOUNDATION_NS = {'NSAttributedString', 'NSMutableAttributedString', 'NSLock', 'NSRecursiveLock', 'NSCondition', 'NSNumber',
@@ -207,7 +226,156 @@ def nucleo(base):
     return malos
 
 
+# 0.58 (F6): la app del iPad (app/ipad; VISOR.md §13). Lo que puede usar de NS* además de Foundation (lo de UIKit y lo de
+# Foundation que no está en FOUNDATION_NS), lo que es solo del Mac, las reglas que copia de MesaLectura (funciones y números)
+# y lo que tiene que haber en su Info.plist
+IPAD_NS = FOUNDATION_NS | {'NSCoder', 'NSObjectProtocol', 'NSLayoutConstraint', 'NSDirectionalEdgeInsets', 'NSTextAlignment',
+                           'NSLineBreakMode', 'NSParagraphStyle', 'NSMutableParagraphStyle', 'NSUnderlineStyle', 'NSShadow',
+                           'NSSetUncaughtExceptionHandler', 'NSException', 'NSNotification', 'NSDirectionalRectEdge',
+                           'NSKeyValueObservation', 'NSLayoutAnchor', 'NSLayoutDimension'}
+MAC_SOLO_IPAD = re.compile(r'\bimport\s+(AppKit|Cocoa|WebKit|PDFKit)\b|homeDirectoryForCurrentUser|\bProcess\s*\(\s*\)')
+COPIAS_MAC = ['escalaPequena', 'sobranAlLlegar', 'ordenDibujos', 'mejorQueCabe', 'siguienteParaPedir', 'posicionReabierta']
+CONSTANTES_MAC = ['ladoPequeno', 'enVueloMaximo', 'buenasEnVueloMaximo', 'pantallasLejos', 'pausaPellizco', 'encogerMaximo']
+MARCAS_PLIST = ['__VERSION__', '__MINIMO__', '__PLATAFORMA__', '__PLATAFORMA_DT__', '__SDK_NOMBRE__', '__SDK_VERSION__',
+                '__PDFIUM__']
+
+
+def funciones(fuente):
+    """De un fichero Swift, el texto de cada función (sin comentarios y con los blancos juntos), por su nombre"""
+    arbol = analizador.parse(fuente)
+    res = {}
+
+    def recorrer(n):
+        if n.type == 'function_declaration':
+            nombre = next((fuente[c.start_byte:c.end_byte].decode('utf-8') for c in n.children
+                           if c.type == 'simple_identifier'), None)
+            if nombre:
+                texto = limpio(fuente[n.start_byte:n.end_byte].decode('utf-8'))
+                res.setdefault(nombre, []).append(re.sub(r'\s+', ' ', texto).strip())
+        for c in n.children:
+            recorrer(c)
+
+    recorrer(arbol.root_node)
+    return res
+
+
+def constantes(texto):
+    """Las «static let nombre[: Tipo] = valor» de un texto ya limpio, por su nombre (el resto del renglón, sin blancos)"""
+    res = {}
+    for m in re.finditer(r'\bstatic\s+let\s+([A-Za-z_]\w*)\s*((?::[^=\n]+)?=[^\n]*)', texto):
+        res.setdefault(m.group(1), re.sub(r'\s+', '', m.group(2)))
+    return res
+
+
+def ipad(base):
+    import plistlib
+    mac = os.path.join(base, 'mac')
+    carpeta = os.path.join(base, 'ipad')
+    rutas_ipad = sorted(glob.glob(os.path.join(carpeta, '*.swift')))
+    malos = 0
+    if not rutas_ipad:
+        print(f'ipad: no hay ficheros en {carpeta}')
+        return 1
+    # el núcleo de nucleo.txt, que exista
+    rutas_nucleo = []
+    for f in NUCLEO:
+        r = os.path.join(mac, 'Visor', f + '.swift')
+        if os.path.isfile(r):
+            rutas_nucleo.append(r)
+        else:
+            print(f'ipad: nucleo.txt nombra Visor/{f}.swift, que no existe')
+            malos += 1
+    # sintaxis y nombres repetidos en el módulo del iPad (el núcleo entero, también sus bloques del Mac: así no se repite
+    # ningún nombre aunque solo compile en uno de los dos)
+    decl = {}
+    for ruta in rutas_nucleo + rutas_ipad:
+        fuente = open(ruta, 'rb').read()
+        arbol = analizador.parse(fuente)
+        if ruta in rutas_ipad:
+            malos += sintaxis(ruta, arbol, fuente)
+        decl[ruta] = declaraciones(ruta, arbol, fuente)
+    malos += repetidos('ipad', rutas_nucleo + rutas_ipad, decl)
+    # los tipos que solo existen en el Mac: la vista del Mac, TCEE.swift y los bloques del Mac del núcleo
+    solo_mac = set()
+    del_modulo = set()
+    for f in VISTA_MAC:
+        r = os.path.join(mac, 'Visor', f + '.swift')
+        if os.path.isfile(r):
+            solo_mac |= set(DECLARA.findall(limpio(open(r, encoding='utf-8').read())))
+    tcee = os.path.join(mac, 'TCEE.swift')
+    if os.path.isfile(tcee):
+        solo_mac |= set(DECLARA.findall(limpio(open(tcee, encoding='utf-8').read())))
+    for r in rutas_nucleo:
+        comun, del_mac = partes(limpio(open(r, encoding='utf-8').read()))
+        del_modulo |= set(DECLARA.findall(comun))
+        solo_mac |= set(DECLARA.findall(del_mac))
+    textos = {r: limpio(open(r, encoding='utf-8').read()) for r in rutas_ipad}
+    for t in textos.values():
+        del_modulo |= set(DECLARA.findall(t))
+    solo_mac -= del_modulo
+    principales = 0
+    for r, t in textos.items():
+        nombre = os.path.relpath(r, base)
+        principales += len(re.findall(r'(?m)^\s*@main\b', t))
+        for i, linea in enumerate(t.split('\n')):
+            problemas = [m.group(0) for m in MAC_SOLO_IPAD.finditer(linea)]
+            problemas += [n for n in re.findall(r'\bNS[A-Z]\w*', linea) if n not in IPAD_NS]
+            problemas += [n for n in re.findall(r'\b[A-Z][A-Za-z0-9_]*', linea) if n in solo_mac]
+            for q in dict.fromkeys(problemas):
+                print(f'ipad: {nombre}:{i + 1}: «{q}» es del Mac: {linea.strip()[:110]}')
+                malos += 1
+    if principales != 1:
+        print(f'ipad: tiene que haber un @main en app/ipad, y hay {principales}')
+        malos += 1
+    # las reglas copiadas de MesaLectura (PedidosTactil.swift), iguales que en el Mac
+    ml = os.path.join(mac, 'Visor', 'MesaLectura.swift')
+    pt = os.path.join(carpeta, 'PedidosTactil.swift')
+    if os.path.isfile(ml) and os.path.isfile(pt):
+        fm, fi = funciones(open(ml, 'rb').read()), funciones(open(pt, 'rb').read())
+        for n in COPIAS_MAC:
+            if fm.get(n) != fi.get(n) or len(fm.get(n, [])) != 1:
+                print(f'ipad: PedidosTactil.{n} no es igual que MesaLectura.{n} (o falta en uno de los dos)')
+                malos += 1
+        cm = constantes(limpio(open(ml, encoding='utf-8').read()))
+        ci = constantes(limpio(open(pt, encoding='utf-8').read()))
+        for n in CONSTANTES_MAC:
+            if n not in cm or cm.get(n) != ci.get(n):
+                print(f'ipad: PedidosTactil.{n} ({ci.get(n)}) no es igual que MesaLectura.{n} ({cm.get(n)})')
+                malos += 1
+    else:
+        print('ipad: faltan MesaLectura.swift o PedidosTactil.swift para comparar las reglas copiadas')
+        malos += 1
+    # Info.plist: un plist, con sus marcas y la escena declarada con @objc
+    plantilla = os.path.join(carpeta, 'Info.plist')
+    try:
+        crudo = open(plantilla, encoding='utf-8').read()
+        for m in MARCAS_PLIST:
+            if m not in crudo:
+                print(f'ipad: a Info.plist le falta {m}')
+                malos += 1
+        datos = plistlib.loads(re.sub(r'__[A-Z_]+__', 'x', crudo).encode('utf-8'))
+        escena = datos['UIApplicationSceneManifest']['UISceneConfigurations']['UIWindowSceneSessionRoleApplication'][0]
+        clase = escena['UISceneDelegateClassName']
+        if not any(re.search(r'@objc\(' + re.escape(clase) + r'\)', t) for t in textos.values()):
+            print(f'ipad: Info.plist nombra la escena {clase} y ningún fichero la declara con @objc({clase})')
+            malos += 1
+        for clave, valor in [('CFBundleExecutable', 'TCEE'), ('CFBundlePackageType', 'APPL')]:
+            if datos.get(clave) != valor:
+                print(f'ipad: Info.plist: {clave} tiene que ser {valor}')
+                malos += 1
+        if 2 not in datos.get('UIDeviceFamily', []) or 'UILaunchScreen' not in datos:
+            print('ipad: Info.plist: falta UIDeviceFamily con el 2 (iPad) o UILaunchScreen')
+            malos += 1
+    except Exception as e:      # noqa: BLE001 (cualquier fallo al leerlo es un fallo de la plantilla)
+        print(f'ipad: Info.plist no se puede leer como plist con lo que necesita la app: {e!r}')
+        malos += 1
+    print(f'ipad: {len(rutas_ipad)} ficheros de app/ipad y {len(rutas_nucleo)} del núcleo, {malos} problemas')
+    return malos
+
+
 argumentos = sys.argv[1:]
+if argumentos and argumentos[0] == '--ipad':
+    sys.exit(1 if ipad(argumentos[1] if len(argumentos) > 1 else 'app') else 0)
 if argumentos and argumentos[0] == '--nucleo':
     sys.exit(1 if nucleo(argumentos[1] if len(argumentos) > 1 else 'app/mac') else 0)
 modulos = bool(argumentos) and argumentos[0] == '--modulos'
