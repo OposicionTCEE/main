@@ -542,12 +542,15 @@ async function rehacerInformes() {
   await abrirClaude(encargo, 'pulsa Intro para que empiece');
 }
 
-/** Cuenta notas y etiquetas del tema (main/GUIA_TEMAS.md, §7 y §8.2) */
+/**
+ * Cuenta notas y etiquetas del tema (main/GUIA_TEMAS.md, §7 y §8.2): las notas para Claude nuevas (%> y %>> … %<<), las antiguas
+ * (\textcolor{magenta}{…}) y las mal cerradas, con notasClaude.js (main/ESCRITURA.md, «Notas para Claude»), y las etiquetas naranjas
+ */
 function contarNotas(texto) {
   const cuerpo = texto.slice(Math.max(0, texto.indexOf('\\begin{document}')));
   const n = (rx) => (cuerpo.match(rx) || []).length;
   return {
-    magenta: n(/\\textcolor\{magenta\}/g),
+    ...require('./notasClaude').contar(texto),   // {nuevas, antiguas, malas}
     etiquetas: n(/\\textcolor\{orange\}\{\\textsuperscript\{\[(?:Probable|Suposici[óo]n)\]\}\}/g),
   };
 }
@@ -569,11 +572,13 @@ async function notasConClaude(mostrado) {
   const codigo = codigoTema(uri.fsPath);
   const raiz = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0].uri.fsPath;
   const rel = raiz ? path.relative(raiz, uri.fsPath).split(path.sep).join('/') : uri.fsPath;
-  let c = { magenta: 0, etiquetas: 0 };
+  let c = { nuevas: 0, antiguas: 0, malas: 0, etiquetas: 0 };
   try {
     const abierto = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
     c = contarNotas(abierto ? abierto.getText() : fs.readFileSync(uri.fsPath, 'utf8'));
   } catch (e) { /* sin recuento */ }
+  // «5 (%> y %>>…%<<) y 2 antiguas en magenta» (notasClaudeVista.js)
+  const notas = require('./notasClaudeVista').resumen(c);
   const primera = { label: 'Primera pasada', pasada: 'primera',
     detail: 'Primera vez que Claude trabaja estas notas: deja en naranja [Probable] / [Suposición] lo que no sea seguro' };
   const segunda = { label: 'Segunda pasada', pasada: 'segunda',
@@ -581,14 +586,14 @@ async function notasConClaude(mostrado) {
   const opciones = c.etiquetas ? [segunda, primera] : [primera, segunda];
   opciones[0].description = c.etiquetas ? `recomendada: hay ${c.etiquetas} etiquetas de la pasada anterior` : 'recomendada: no hay etiquetas anteriores';
   const p = await vscode.window.showQuickPick(opciones, {
-    title: `Notas del tema con Claude (2/2): ${codigo} · ${c.magenta} ${c.magenta === 1 ? 'nota magenta' : 'notas magenta'}`,
+    title: `Notas del tema con Claude (2/2): ${codigo} · Notas para Claude en el tema: ${notas}`,
     placeHolder: '¿Qué pasada es?',
   });
   if (!p) return;
   const encargo = `Lee main/CLAUDE.md y main/GUIA_TEMAS.md (sobre todo el §8, protocolo de trabajo) antes de empezar. `
     + `Tema: ${codigo} (${rel}). Pasada: ${p.pasada}`
     + (p.pasada === 'segunda' ? ' (quita las etiquetas naranjas de la pasada anterior y no pongas nuevas)' : ' (etiqueta en naranja lo que no sea seguro)')
-    + `. Notas magenta en el tema: ${c.magenta}. Empieza con el plan y espera mi visto bueno. Quiero tratar: `;
+    + `. Notas para Claude en el tema: ${notas}. Empieza con el plan y espera mi visto bueno. Quiero tratar: `;
   // dónde se abre: ajuste «Dónde se abre Claude Code» (claudeCode.js; main/AJUSTES.md). El encargo se copia siempre
   await abrirClaude(encargo, 'añade al final qué quieres tratar y pulsa Intro');
 }
@@ -768,6 +773,11 @@ function activarEscritura(context) {
   const hexDe = (c) => { const p = paleta().find((x) => x.color === c); return p ? p.hex : E.XCOLOR[c]; };
   const valido = (c) => !!hexDe(c);
   const latex = { language: 'latex' };
+  // notas para Claude en comentario (%>, %>> … %<<): cómo se ven, el ratón, Intro y el paso desde \textcolor{magenta}
+  // (notasClaudeVista.js, con la lógica de notasClaude.js; main/ESCRITURA.md, «Notas para Claude»)
+  const notasClaude = require('./notasClaudeVista').activar(context, { paleta });
+  /** El color de la paleta que va en comentario (campo «comentario» de config/colores.json; hoy, magenta), o null */
+  const enComentario = (c) => paleta().find((x) => x.color === c && x.comentario) || null;
 
   // ⌃U: mayúsculas sin tocar órdenes, fórmulas ni comentarios
   context.subscriptions.push(vscode.commands.registerCommand('tcee.mayusculas', async () => {
@@ -795,6 +805,8 @@ function activarEscritura(context) {
     vscode.window.onDidChangeActiveTextEditor(marcarLista),
     vscode.commands.registerCommand('tcee.intro', async () => {
       const ed = vscode.window.activeTextEditor; if (!ed) return;
+      // en una línea %> o %>> (clave tcee.enNotaClaude): la nota sigue en otra línea %> o se acaba; nunca un \item
+      if (await notasClaude.intro(ed)) return;
       const doc = ed.document, p = ed.selection.active, texto = doc.getText();
       const l = E.enLista(texto, doc.offsetAt(p));
       if (!l || !ed.selection.isEmpty) return vscode.commands.executeCommand('type', { text: '\n' });
@@ -853,9 +865,11 @@ function activarEscritura(context) {
       if (mc) {
         const rango = new vscode.Range(pos.translate(0, -mc[1].length), pos);
         const vistos = new Set();
-        // solo la paleta (config/colores.json), cada color con su significado al lado, sin pasar el ratón
+        // solo la paleta (config/colores.json), cada color con su significado al lado, sin pasar el ratón (y, si va en comentario,
+        // su marca: con magenta, la nota para Claude se escribe como comentario %>)
         const items = paleta().map((c, i) => {
-          const it = new vscode.CompletionItem({ label: c.color, detail: `  → ${c.significado}` }, vscode.CompletionItemKind.Color);
+          const detalle = `  → ${c.significado}${c.comentario ? ` · va en comentario, ${c.comentario}` : ''}`;
+          const it = new vscode.CompletionItem({ label: c.color, detail: detalle }, vscode.CompletionItemKind.Color);
           it.documentation = c.hex; it.sortText = `0${i}`; it.range = rango; it.preselect = i === 0;
           it.filterText = c.color;
           return it;
@@ -892,12 +906,16 @@ function activarEscritura(context) {
     },
   }, '\\', '{'));
 
-  // al completar un color válido en \textcolor{…}, el cursor salta al segundo argumento
+  // al completar un color válido en \textcolor{…}, el cursor salta al segundo argumento. Si el color va en comentario (magenta:
+  // ⌃C, la lista de \color o escrito a mano delante de «}{»), el \textcolor pasa a ser una nota %> (vacío) o una zona
+  // %>> … %<< (con texto), en una sola edición y con el cursor detrás de la marca (notasClaudeVista.js)
   context.subscriptions.push(vscode.workspace.onDidChangeTextDocument((e) => {
     const ed = vscode.window.activeTextEditor;
     if (!ed || e.document !== ed.document || e.document.languageId !== 'latex' || e.contentChanges.length !== 1) return;
+    if (notasClaude.ocupado()) return;   // la edición que escribe la nota
     const ch = e.contentChanges[0];
     if (!ch.text || ch.text.includes('\n')) return;
+    const deshaciendo = e.reason !== undefined;   // deshacer o rehacer (TextDocumentChangeReason)
     setTimeout(() => {
       if (vscode.window.activeTextEditor !== ed || ed.selections.length !== 1 || !ed.selection.isEmpty) return;
       const p = ed.selection.active, linea = ed.document.lineAt(p.line).text;
@@ -905,10 +923,17 @@ function activarEscritura(context) {
       if (!m || !valido(m[1]) || !linea.slice(p.character).startsWith('}{')) return;
       // si el texto ya está escrito (por ejemplo, al rodear una selección con ⌃C), el cursor sale detrás de la } final;
       // si está vacío, entra en el segundo {} para escribirlo
-      const doc = ed.document, abre = doc.offsetAt(p) + 1, cierra = E.cierre(doc.getText(), abre);
-      const q = cierra > abre + 1 ? doc.positionAt(cierra + 1) : p.translate(0, 2);
-      ed.selection = new vscode.Selection(q, q);
-      vscode.commands.executeCommand('hideSuggestWidget');
+      const saltar = () => {
+        const doc = ed.document, abre = doc.offsetAt(p) + 1, cierra = E.cierre(doc.getText(), abre);
+        const q = cierra > abre + 1 ? doc.positionAt(cierra + 1) : p.translate(0, 2);
+        ed.selection = new vscode.Selection(q, q);
+        vscode.commands.executeCommand('hideSuggestWidget');
+      };
+      if (!enComentario(m[1])) { saltar(); return; }
+      // al deshacer, el \textcolor{magenta}{…} que vuelve se queda como está (si no, ⌘Z volvería a escribir la nota)
+      if (deshaciendo) return;
+      // sin un \textcolor completo (falta su }), como los demás colores
+      notasClaude.desdeTextcolor(ed, ed.document.offsetAt(p) - m[0].length).then((hecha) => { if (hecha === null) saltar(); }, () => {});
     }, 0);
   }));
 
@@ -920,8 +945,14 @@ function activarEscritura(context) {
       const c = doc.getText(r).match(/\{([A-Za-z]+)\}/)[1];
       const p = paleta().find((x) => x.color === c);
       const md = new vscode.MarkdownString();
-      if (p) md.appendMarkdown(`**${c}** → ${p.significado}`);
-      else if (E.XCOLOR[c]) md.appendMarkdown(`**${c}**: color sin significado asignado (config/colores.json).`);
+      if (p) {
+        md.appendMarkdown(`**${c}** → ${p.significado}`);
+        // magenta: desde la 0.58.2, nota para Claude en comentario (main/ESCRITURA.md, «Notas para Claude»)
+        if (p.comentario) md.appendMarkdown(` · va en comentario, \`${p.comentario}\`\n\nAl elegir ${c} con ⌃C o en la lista de colores, `
+          + `la nota se escribe como comentario: \`${p.comentario}\` en el sitio del cursor o, con texto seleccionado, \`%>>\` encima y \`%<<\` debajo. `
+          + 'No sale en el PDF y el tema compila igual. Esta, en `\\textcolor`, es del formato antiguo: se sigue reconociendo, '
+          + 'pero si ocupa varios párrafos el tema no compila.');
+      } else if (E.XCOLOR[c]) md.appendMarkdown(`**${c}**: color sin significado asignado (config/colores.json).`);
       else md.appendMarkdown(`**⚠ «${c}» no es un color que LaTeX conozca**: el texto no saldrá en el PDF o dará error. ¿Errata?`);
       return new vscode.Hover(md, r);
     },
@@ -970,6 +1001,9 @@ function activarEscritura(context) {
     tipos.forEach((ty, h) => { if (!porColor.has(h)) ed.setDecorations(ty, []); });
     porColor.forEach((rs, h) => ed.setDecorations(tipo(h), rs));
     ed.setDecorations(amarillo, hl);
+    // notas para Claude en comentario (%>, %>> … %<<): magenta, etiqueta «Para Claude», raya en las zonas y avisos. Las antiguas,
+    // \textcolor{magenta}{…}, se pintan arriba, como los demás colores
+    notasClaude.pintar(ed);
   };
   let espera = null;
   const programar = (ed) => { clearTimeout(espera); espera = setTimeout(() => decorar(ed), 300); };
@@ -1285,4 +1319,4 @@ function activarFusion(context) {
 }
 
 function deactivate() {}
-module.exports = { activate, deactivate, _pruebas: { activarEscritura, activarNotas, activarPreambulo, activarFusion, envolver } };   // _pruebas: solo para probar fuera de VS Code
+module.exports = { activate, deactivate, _pruebas: { activarEscritura, activarNotas, activarPreambulo, activarFusion, envolver, contarNotas, notasConClaude } };   // _pruebas: solo para probar fuera de VS Code

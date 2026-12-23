@@ -29,7 +29,7 @@ Cada pendiente vale unas **unidades de trabajo**:
 | Indicador | Cómo se detecta | Unidades |
 |---|---|---|
 | Epígrafe vacío | Epígrafe final (sin subepígrafes) sin contenido: lo que se ve con ○ en el índice | 1 cada uno |
-| Nota pendiente | Cada párrafo o `\item` dentro de `\modificaciones{…}`. No cuenta la línea «Última modificación…» | 0,5 cada una |
+| Nota pendiente | Cada párrafo o `\item` dentro de `\modificaciones{…}`. No cuenta la línea «Última modificación…». Desde la 0.58.2, también cada nota para Claude en comentario (`%>`, o una zona con instrucción; `ESCRITURA.md`, «Notas para Claude») que haga párrafo aparte: una por cada párrafo de su texto, como cuando iba en `\textcolor{magenta}` | 0,5 cada una |
 | OJO | Cada «OJO» en el texto del tema, fuera de `\modificaciones` | 0,3 cada uno |
 | Sin PDF | La última compilación en ese Mac no generó PDF. Si el tema no se ha compilado nunca allí, no penaliza | 1 |
 | Errores OCR o Markdown pegado | `#` sin escapar (salvo en direcciones web y parámetros `#1`), `**`, `�`, caracteres de control o invisibles, etiquetas `[Seguro]`, `[Probable]` y `[Suposición]` | 0,02 cada uno, con un máximo de 2 por tema |
@@ -37,6 +37,12 @@ Cada pendiente vale unas **unidades de trabajo**:
 | Pregunta de test **en blanco** | Ídem, cuya última respuesta quedó en blanco | 0,5 cada una |
 
 La longitud del tema **no** es un indicador de avance. Solo se usa para detectar temas poco desarrollados (regla 2).
+
+**Las notas para Claude en comentario** (desde la 0.58.2) se leen como LaTeX: no son texto del tema. Una línea de nota no deja nada
+(ni parte un párrafo, ni una palabra de un título: `lineasTeX` de `parser.js`), así que no cuentan como palabras, ni llenan un epígrafe,
+ni sus «OJO» cuentan; en `\modificaciones`, en cambio, cada una que haga párrafo aparte es una nota pendiente (`notasClaudeAparte` de
+`progreso.js`). Al pasar las 205 notas magenta al formato nuevo, el número de notas pendientes de cada tema no cambia; sí pueden salir
+algunos epígrafes vacíos que antes contaban como llenos porque solo tenían una nota (en 3.B.15, dos).
 
 ## 2. Temas poco desarrollados
 

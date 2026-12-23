@@ -634,6 +634,8 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .r-mat { color: var(--r-mat); }
 .r-sep { color: var(--gris); font-weight: 700; }
 .r-nota { color: var(--nc); background: var(--nf); border-radius: 2px; }
+/* 0.58.2: una línea de nota para Claude (%>, %>> o %<<), en el bloque abierto de «Limpio» y en las notas del margen */
+.r-claude { color: var(--n-magenta-texto); background: var(--n-magenta-fondo); border-radius: 2px; }
 
 /* ---------------------------------------------------------------- «LaTeX»: el main.tex entero, editable de corrido (latexcm.js) */
 .ed-cm { position: relative; --cm-medida: 700px; --cm-hueco: 350px; }
@@ -772,6 +774,69 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .ed-cm .cm-content .cm-destello { border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; animation: cm-destello 1.6s ease-out; }
 @keyframes cm-destello { from { box-shadow: 0 0 0 2px var(--nc); } to { box-shadow: 0 0 0 2px transparent; } }
 @media (prefers-reduced-motion: reduce) { .ed-cm .cm-content .cm-destello { animation: none; box-shadow: 0 0 0 2px var(--nc); } }
+
+/* ---------------------------------------------------------------- notas para Claude en comentario (%> nota, %>> zona … %<<; 0.58.2)
+   (main/ESCRITURA.md, «Notas para Claude»): en magenta y con la etiqueta «Para Claude»; lo de dentro de una zona, con una raya
+   magenta a la izquierda (dos o tres si van una dentro de otra); una zona sin cerrar o un %<< de más, con aviso */
+/* «LaTeX» (latexcm.js): las líneas de la nota, la etiqueta delante de su %, y la raya de la zona */
+.ed-cm .cm-content .cm-line.cm-claude { background: var(--n-magenta-fondo); }
+.ed-cm .cm-content .cm-line.cm-claude, .ed-cm .cm-content .cm-line.cm-claude * { color: var(--n-magenta-texto); font-style: normal; }
+.ed-cm .cm-content .cm-line.cm-claude-abre, .ed-cm .cm-content .cm-line.cm-claude-abre * { font-weight: 600; }
+.ed-cm .cm-content .cm-line.cm-claude-z1 { box-shadow: inset 3px 0 0 var(--n-magenta); }
+.ed-cm .cm-content .cm-line.cm-claude-z2 { padding-left: 14px; box-shadow: inset 3px 0 0 var(--n-magenta), inset 6px 0 0 var(--papel), inset 9px 0 0 var(--n-magenta); }
+.ed-cm .cm-content .cm-line.cm-claude-z3 {
+  padding-left: 20px;
+  box-shadow: inset 3px 0 0 var(--n-magenta), inset 6px 0 0 var(--papel), inset 9px 0 0 var(--n-magenta), inset 12px 0 0 var(--papel), inset 15px 0 0 var(--n-magenta);
+}
+.ed-cm .cm-content .cm-line .cm-claude-etq, .ed-cm .cm-content .cm-line.cm-claude .cm-claude-etq {
+  display: inline-block;
+  margin: 0 6px 0 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--n-magenta);
+  color: #fff;
+  font: 600 10.5px/17px var(--sans);
+  font-style: normal;
+  letter-spacing: 0.01em;
+  vertical-align: 1px;
+  white-space: nowrap;
+  cursor: text;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ed-cm .cm-content .cm-line .cm-claude-etq.cm-claude-etq-mal, .ed-cm .cm-content .cm-line.cm-claude .cm-claude-etq.cm-claude-etq-mal { background: var(--error); }
+.ed-cm .cm-content .cm-line.cm-claude-mal { background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--n-magenta-fondo) 6px 12px); }
+/* «Limpio» (latexhtml.js): el recuadro de la nota, en su sitio o delante del bloque; el fin de la zona; la raya de la zona */
+.ed-hoja .ed-claude {
+  padding: 1px 6px 1px 5px;
+  border-radius: 4px;
+  color: var(--n-magenta-texto);
+  background: var(--n-magenta-fondo);
+  box-shadow: inset 2px 0 0 var(--n-magenta);
+  font: 13.5px/1.55 var(--sans);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.ed-claude-etq { margin-right: 3px; font: 650 11px var(--sans); letter-spacing: 0.01em; }
+.ed-claude-antes { margin: 0 0 0.55em; }
+.ed-claude-antes > .ed-claude { display: table; max-width: 100%; margin: 0 0 0.35em; padding: 5px 10px 5px 10px; }
+.ed-claude-fin { padding: 0 6px; border-radius: 4px; color: var(--n-magenta-texto); background: var(--n-magenta-fondo); font: 600 11px/1.6 var(--sans); white-space: nowrap; }
+.ed-hoja .ed-claude-mal, .ed-claude-fin.ed-claude-mal { box-shadow: inset 0 0 0 1px var(--error); }
+.ed-claude-mal .ed-claude-etq, .ed-claude-fin.ed-claude-mal { color: var(--error); }
+.ed-margen .ed-claude { font-size: 12px; }
+.ed-bloque.ed-en-zona::after {
+  content: '';
+  position: absolute;
+  top: -0.3em;
+  bottom: -0.3em;
+  left: -30px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--n-magenta);
+  pointer-events: none;
+}
+.ed-bloque.ed-en-zona[data-zona="2"]::after { box-shadow: -6px 0 0 var(--n-magenta); }
+.ed-bloque.ed-en-zona[data-zona="3"]::after { box-shadow: -6px 0 0 var(--n-magenta), -12px 0 0 var(--n-magenta); }
 
 /* ---------------------------------------------------------------- un bloque abierto para editar */
 .ed-bloque.ed-editando { cursor: default; }

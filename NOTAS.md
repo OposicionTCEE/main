@@ -44,6 +44,10 @@ Se probó (comparación de imágenes página a página) que el PDF es idéntico 
 Ocultar el texto con decoraciones, como hacen otras extensiones, no sirve aquí: con el ajuste de línea activado (`editor.wordWrap`),
 el texto oculto sigue ocupando sus filas en blanco.
 
+**En el margen de la app** (desde la 0.58.2): si se escribe un comentario en una nota al pie de una sola línea, la `}` pasa a su
+propia línea, para que el `%` no se la coma, y una nota para Claude (`%>`, `ESCRITURA.md`) al principio pasa la nota al formato en
+varias líneas. El PDF no cambia.
+
 ## Reescritura de las notas antiguas (`scripts/notas_pie.js`)
 
 En octubre de 2026 había 3.859 notas en 106 temas y solo 861 se podían contraer: casi todas empezaban en la misma línea del `\footnote{`.

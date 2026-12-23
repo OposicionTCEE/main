@@ -2,6 +2,7 @@
 // main/extension/escritura.js de verdad y la paleta de config/colores.json) y luego con el teclado, en el modo LaTeX (CodeMirror)
 // y en el LaTeX de un bloque de «Limpio»: ⌘B dentro y fuera de la orden, $, \lnum e Intro, \cita con Tab, \color y la lista de
 // colores, ⌃C, ⌃H, ⌘⌥U, lo que se ve en el modo LaTeX (resaltado, color que no existe, datos de la cita) y la hoja de atajos (⌘⌥K).
+// Desde la 0.58.2, magenta en la lista da una nota para Claude en comentario (%>): lo demás de esas notas, en ver_notasclaude.js.
 // Uso: node main/app/pruebas/ver_escritura.js <carpeta TCEE> <carpeta de salida> [tema]   (Chromium si no hay WebKit)
 'use strict';
 const path = require('path');
@@ -21,6 +22,8 @@ const { crear } = require('./servidor');
   const fallos = [];
   const comprobar = (cond, texto) => { if (!cond) fallos.push(texto); };
   const A = '.ed.activa';
+  // la paleta de verdad (main/config/colores.json), en su orden: la lista de colores la enseña así
+  const PALETA = JSON.parse(fs.readFileSync(path.join(raiz, 'main', 'config', 'colores.json'), 'utf8')).colores.map((c) => c.color);
 
   for (const esquema of ['light', 'dark']) {
     const ctx = await navegador.newContext({ viewport: { width: 1360, height: 860 }, colorScheme: esquema, deviceScaleFactor: 2, reducedMotion: 'reduce' });
@@ -103,7 +106,7 @@ const { crear } = require('./servidor');
       comprobar(r.salirLista.t === '\\begin{la}\n    \\item uno\n\\end{la}\n\nsigue' && igual(r.salirLista.sel, [34, 34]), `Intro en un \\item vacío sale de la lista: ${JSON.stringify(r.salirLista)}`);
       comprobar(r.enNota === null, 'Intro dentro de una \\footnote{ de un \\item hace lo de siempre');
       comprobar(r.sugColor && r.sugColor.items[0].etiqueta === '\\color' && r.sugColor.desde === 4, `\\col sugiere \\color: ${JSON.stringify(r.sugColor)}`);
-      comprobar(r.sugPaleta && r.sugPaleta.items.map((x) => x.id).join(',') === 'magenta,red,blue,orange', `\\textcolor{ enseña la paleta: ${JSON.stringify(r.sugPaleta && r.sugPaleta.items)}`);
+      comprobar(r.sugPaleta && r.sugPaleta.items.map((x) => x.id).join(',') === PALETA.join(','), `\\textcolor{ enseña la paleta: ${JSON.stringify(r.sugPaleta && r.sugPaleta.items)}`);
       comprobar(r.sugLa && r.sugLa.items.length === 1 && r.sugLa.items[0].id === 'la' && r.sugSalto === null, `\\la sugiere la lista; tras \\\\ no: ${JSON.stringify([r.sugLa, r.sugSalto])}`);
       comprobar(r.salto1 === 16 && r.salto2 === 20 && r.salto3 === null, `con un color válido, el cursor salta: ${JSON.stringify([r.salto1, r.salto2, r.salto3])}`);
       comprobar(r.color.t === 'a \\textcolor{}{b}' && igual(r.color.sel, [13, 13]), `⌃C rodea de color con el cursor en el color: ${JSON.stringify(r.color)}`);
@@ -166,14 +169,23 @@ const { crear } = require('./servidor');
     comprobar((await lista() || [])[0] === '\\color', `\\color sale el primero: ${JSON.stringify(await lista())}`);
     await p.keyboard.press('Enter');
     await pausa();
-    comprobar((await lista() || []).join() === 'magenta,red,blue,orange', `tras \\color, la lista de colores: ${JSON.stringify(await lista())}`);
+    comprobar((await lista() || []).join() === PALETA.join(), `tras \\color, la lista de colores: ${JSON.stringify(await lista())}`);
     await foto('escritura-latex-colores');
     await p.keyboard.type('mag');
     await pausa();
+    // desde la 0.58.2, magenta no se queda en \textcolor: una nota para Claude en comentario (%>), aquí debajo de la línea
+    // (ESCRITURA.md, «Notas para Claude»; lo demás de esas notas, en ver_notasclaude.js)
     await p.keyboard.press('Enter');
     await p.keyboard.type('una nota');
-    await p.keyboard.press('Tab');   // sale detrás de la } (el $0 del fragmento de VS Code)
-    await p.keyboard.type(' palabra');
+    t = await cola();
+    comprobar(t.endsWith('Ver \n%> una nota'), `\\color, la lista y magenta: una nota %> debajo, con el cursor en ella: ${JSON.stringify(t.slice(-40))}`);
+    await p.evaluate((a) => {
+      const v = window.CM.EditorView.findFromDOM(document.querySelector(`${a} .cm-editor`));
+      const n = v.state.doc.length;
+      v.dispatch({ changes: { from: n, insert: '\n' }, selection: { anchor: n + 1 } });
+      v.focus();
+    }, A);
+    await p.keyboard.type('Y palabra');
     for (let k = 0; k < 7; k++) await p.keyboard.press('Shift+ArrowLeft');
     await p.keyboard.press('Control+c');
     await pausa();
@@ -182,13 +194,13 @@ const { crear } = require('./servidor');
     await p.keyboard.type('!');
     await p.keyboard.press('Enter');
     t = await cola();
-    comprobar(t.includes('Ver \\textcolor{magenta}{una nota} \\textcolor{red}{palabra}!\n'), `\\color, la lista, ⌃C y el salto del cursor: ${JSON.stringify(t)}`);
+    comprobar(t.includes('Ver \n%> una nota\nY \\textcolor{red}{palabra}!\n'), `⌃C con rojo y el salto del cursor: ${JSON.stringify(t)}`);
 
     // ⌃H, ⌘⌥U, ⌘B sobre una parte y lo que se ve
     await p.evaluate((a) => {
       const v = window.CM.EditorView.findFromDOM(document.querySelector(`${a} .cm-editor`));
       const n = v.state.doc.length;
-      const ins = 'resaltar acción \\textbf{abc} \\textcolor{yellos}{x}\n\\begin{cita}[][Año][]\n    t\n\\end{cita}\n';
+      const ins = 'resaltar acción \\textbf{abc} \\textcolor{yellos}{x} \\textcolor{magenta}{y}\n\\begin{cita}[][Año][]\n    t\n\\end{cita}\n';
       v.dispatch({ changes: { from: n, insert: ins }, selection: { anchor: n, head: n + 8 }, effects: window.CM.EditorView.scrollIntoView(n) });
       v.focus();
     }, A);
@@ -251,7 +263,8 @@ const { crear } = require('./servidor');
     await foto('escritura-limpio-sugerencia');
     await p.keyboard.press('Enter');
     await pausa();
-    comprobar((await lista() || []).length === 4, 'en Limpio, tras \\color sale la lista de colores');
+    comprobar((await lista() || []).length === PALETA.length, 'en Limpio, tras \\color sale la lista de colores');
+    await p.keyboard.press('ArrowDown');   // rojo (magenta pasa a ser una nota para Claude: ver_notasclaude.js)
     await p.keyboard.press('Enter');
     await p.keyboard.type('ojo');
     await p.keyboard.press('Tab');
@@ -261,7 +274,7 @@ const { crear } = require('./servidor');
     await p.keyboard.press('Meta+b');
     await p.keyboard.type('fin');
     const valor = await p.evaluate((a) => document.querySelector(`${a} .ed-editando textarea`).value, A);
-    comprobar(valor.endsWith(' Con \\textcolor{magenta}{ojo} y $z$ \\textbf{fin}'), `en Limpio: \\color, la lista, $ y ⌘B: ${JSON.stringify(valor.slice(-70))}`);
+    comprobar(valor.endsWith(' Con \\textcolor{red}{ojo} y $z$ \\textbf{fin}'), `en Limpio: \\color, la lista, $ y ⌘B: ${JSON.stringify(valor.slice(-70))}`);
     const pintado = await p.evaluate((a) => document.querySelector(`${a} .ed-editando .ed-fuente-color`).textContent, A);
     comprobar(pintado.startsWith(valor), 'el texto coloreado de debajo sigue al día tras las ayudas');
     await foto('escritura-limpio');

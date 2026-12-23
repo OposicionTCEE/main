@@ -2,7 +2,7 @@
   "name": "tcee-panel",
   "displayName": "Panel TCEE",
   "description": "Panel de trabajo para los temas de la oposición TCEE: acciones, tiempo restante, índice, calendario, relaciones y cante.",
-  "version": "0.58.1",
+  "version": "0.58.2",
   "publisher": "oposiciontcee",
   "license": "UNLICENSED",
   "repository": {
@@ -332,12 +332,12 @@
       },
       {
         "command": "tcee.colorear",
-        "title": "Rodear de color (\\textcolor) la selección",
+        "title": "Rodear de color (\\textcolor) la selección; con magenta, nota para Claude en comentario (%>)",
         "category": "TCEE"
       },
       {
         "command": "tcee.intro",
-        "title": "Intro en una lista (añade \\item)",
+        "title": "Intro en una lista (añade \\item) o en una nota para Claude (%>: sigue la nota)",
         "category": "TCEE"
       },
       {
@@ -449,6 +449,11 @@
         "command": "tcee.intro",
         "key": "enter",
         "when": "editorTextFocus && !editorReadonly && editorLangId == latex && tcee.enLista && !suggestWidgetVisible && !inSnippetMode && !editorHasMultipleSelections"
+      },
+      {
+        "command": "tcee.intro",
+        "key": "enter",
+        "when": "editorTextFocus && !editorReadonly && editorLangId == latex && tcee.enNotaClaude && !suggestWidgetVisible && !inSnippetMode && !editorHasMultipleSelections"
       },
       {
         "command": "tcee.atajos",

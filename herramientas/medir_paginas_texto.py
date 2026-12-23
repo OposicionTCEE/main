@@ -7,8 +7,11 @@ compilación normal cuenta también figuras y notas. Crea una copia de main.tex 
   - la página en que empieza cada bloque y apartado (del índice .stc);
   - las páginas de texto de cada bloque, contando la última página por la fracción de líneas que ocupa
     (si está disponible `swift`, con pdf_lineas_por_pagina.swift de esta misma carpeta).
-Si el tema tiene material pendiente en una nota magenta que empieza por «MATERIAL PENDIENTE», le pone un \\clearpage
-delante para que no se mezcle con el texto ya redactado.
+Si el tema tiene material pendiente que sale en el PDF, le pone un \\clearpage delante para que no se mezcle con el texto
+ya redactado: una zona para Claude cuya instrucción empieza por «MATERIAL PENDIENTE» (`%>> MATERIAL PENDIENTE …` … `%<<`,
+desde la 0.58.2; el \\clearpage va delante de su línea %>>) o, mientras queden, una nota antigua
+`\\textcolor{magenta}{MATERIAL PENDIENTE…}`. Una nota `%> MATERIAL PENDIENTE …` es un comentario y no sale en el PDF:
+no hace falta nada (main/ESCRITURA.md, «Notas para Claude»).
 
 Uso, desde la carpeta TCEE:  python3 main/herramientas/medir_paginas_texto.py temario/Ejercicio-3/Parte-B/3.B.3
 """
@@ -21,6 +24,18 @@ import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 LINEAS_PAGINA_LLENA = 50  # líneas de una página de texto llena en la plantilla de los temas (cabecera incluida)
+# zona para Claude con material pendiente: su línea %>> (con sangría, si la tiene), al principio de la línea
+ZONA_PENDIENTE = re.compile(r"^([ \t]*)%>>[ \t]?MATERIAL PENDIENTE", re.M)
+
+
+def separar_material_pendiente(s):
+    """Pone un \\clearpage delante del primer material pendiente que sale en el PDF (una zona %>> o una nota antigua)."""
+    inicio = s.find("\\begin{document}")
+    m = ZONA_PENDIENTE.search(s, max(inicio, 0))
+    if m:
+        # en su propia línea, encima de la %>>: la zona sigue empezando al principio de una línea
+        return s[:m.start()] + m.group(1) + "\\clearpage\n" + s[m.start():]
+    return s.replace("\\textcolor{magenta}{MATERIAL PENDIENTE", "\\clearpage\\textcolor{magenta}{MATERIAL PENDIENTE", 1)
 
 
 def main():
@@ -30,7 +45,7 @@ def main():
     s = open(os.path.join(tema, "main.tex"), encoding="utf-8").read()
     s = s.replace("\\begin{document}", "\\begin{document}\n\\renewcommand{\\footnote}[1]{}"
                   "\\renewcommand{\\imagenfit}[4][]{}\\renewcommand{\\imagenfithorizontal}[3]{}", 1)
-    s = s.replace("\\textcolor{magenta}{MATERIAL PENDIENTE", "\\clearpage\\textcolor{magenta}{MATERIAL PENDIENTE", 1)
+    s = separar_material_pendiente(s)
     s = s.replace("\\graphicspath{{Img/}}", "\\graphicspath{{" + os.path.join(tema, "Img") + "/}}")
     tmp = tempfile.mkdtemp(prefix="medida_")
     open(os.path.join(tmp, "medida.tex"), "w", encoding="utf-8").write(s)

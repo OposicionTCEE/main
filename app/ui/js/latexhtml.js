@@ -13,6 +13,27 @@ window.LatexHTML = (() => {
     orange: { nombre: 'Por verificar', significado: 'Duda: dato por verificar' },
   };
 
+  // ------------------------------------------------------------------ notas para Claude: %> nota y %>> zona … %<< (0.58.2)
+  // La lógica es la del panel, main/extension/notasClaude.js, cargada tal cual (modulos.js; reglas en ESCRITURA.md, «Notas para
+  // Claude»). editor.js la espera antes de pintar el primer tema; mientras no ha llegado, las notas nuevas se ven como comentarios.
+  // La usan también latexcm.js (el modo LaTeX), escritura.js (⌃C, la lista de colores e Intro) y agente.js
+  let NC = null;
+  let pidiendoNC = null;
+  function cargarNotasClaude() {
+    if (NC) return Promise.resolve(NC);
+    if (!pidiendoNC && window.Modulos) {
+      pidiendoNC = window.Modulos.cargar('main/extension/notasClaude.js').then((m) => { NC = m; return m; },
+        (err) => { console.error(err); pidiendoNC = null; return null; });
+    }
+    return pidiendoNC || Promise.resolve(null);
+  }
+  const notasClaude = () => NC;
+  // en «Limpio», cada nota que va dentro de un bloque deja una marca (\uE000n\uE001, caracteres de uso privado) donde acaba lo que
+  // se lee de la línea de encima, y, ya pintado el bloque, la marca se cambia por su recuadro (CLAUDE_HTML[n]); dentro de una
+  // fórmula, la marca sale de ella y va detrás (claudeDe)
+  const RX_MARCA_CLAUDE = /\uE000(\d+)\uE001/g;
+  let CLAUDE_HTML = [];
+
   // ------------------------------------------------------------------ lectura básica
   /** Índice del } que cierra el { que está en i (respeta \{ \} y comentarios), o -1 */
   function cierre(s, i) {
@@ -119,7 +140,17 @@ window.LatexHTML = (() => {
         j += 2;
         continue;
       }
-      if (c === '%') { const k = s.indexOf('\n', j); if (k < 0) return s.length; j = k + 1; continue; }
+      if (c === '%') {
+        const k = s.indexOf('\n', j);
+        if (k < 0) return s.length;
+        // 0.58.2: un comentario al final del párrafo (una nota para Claude, %> o %<<) con una línea en blanco detrás: el párrafo
+        // acaba ahí, como para TeX. Antes se saltaba la línea en blanco y el párrafo seguía con el siguiente
+        let q = k + 1;
+        while (q < s.length && (s[q] === ' ' || s[q] === '\t')) q++;
+        if (prof === 0 && j > p && q < s.length && s[q] === '\n') return k;
+        j = k + 1;
+        continue;
+      }
       if (c === '{') prof++;
       else if (c === '}') prof = Math.max(0, prof - 1);
       else if (c === '\n' && prof === 0) {
@@ -186,6 +217,12 @@ window.LatexHTML = (() => {
   // ------------------------------------------------------------------ fórmulas
   const cacheMates = new Map();
   function mates(src, bloque) {
+    if (src.indexOf('\uE000') >= 0) {
+      // 0.58.2: una nota para Claude dentro de la fórmula (para TeX, un comentario): fuera del dibujo, detrás de él
+      let marcas = '';
+      const limpio = src.replace(RX_MARCA_CLAUDE, (x) => { marcas += x; return ''; });
+      return mates(limpio, bloque) + marcas;
+    }
     const clave = (bloque ? 'B' : 'I') + src;
     if (cacheMates.has(clave)) return cacheMates.get(clave);
     let html;
@@ -491,7 +528,7 @@ window.LatexHTML = (() => {
     return [opt, ...args];
   }
 
-  const textoPlano = (html) => html.replace(/<span class="mk">[\s\S]*?<\/span>/g, '').replace(/<span class="ed-margen"[\s\S]*?<\/span><\/span>/g, '').replace(/<[^>]+>/g, '')
+  const textoPlano = (html) => html.replace(RX_MARCA_CLAUDE, '').replace(/<span class="mk">[\s\S]*?<\/span>/g, '').replace(/<span class="ed-margen"[\s\S]*?<\/span><\/span>/g, '').replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
   function ordenBloque(n, src, ctx) {
@@ -691,7 +728,9 @@ window.LatexHTML = (() => {
         vaciar();
         const k = s.indexOf('\n', i);
         const fin = k < 0 ? s.length : k;
-        out += `<span class="r-com">${esc(s.slice(i, fin))}</span>`;
+        // 0.58.2: una nota para Claude (%> o %>> al principio de la línea, o su cierre %<<), en magenta (ESCRITURA.md)
+        const claude = (s[i + 1] === '>' || (s[i + 1] === '<' && s[i + 2] === '<')) && inicioDeLinea(s, i);
+        out += `<span class="${claude ? 'r-claude' : 'r-com'}">${esc(s.slice(i, fin))}</span>`;
         i = fin;
         continue;
       }
@@ -747,6 +786,129 @@ window.LatexHTML = (() => {
     vaciar();
     return out;
   }
+
+  // ------------------------------------------------------------------ notas para Claude en «Limpio» (0.58.2)
+  const TITULO_CLAUDE = {
+    nota: 'Nota para Claude (%>): es un comentario, no sale en el PDF',
+    abre: 'Zona para Claude (%>> … %<<): la instrucción vale para lo que hay hasta su %<<, que sí sale en el PDF',
+    cierra: 'Fin de la zona para Claude (%<<)',
+    'sin-cerrar': 'Esta zona para Claude no se cierra: falta su %<<, una línea que empiece por %<< donde acaba lo que abarca',
+    suelto: 'Este %<< no cierra ninguna zona: sobra, o falta el %>> de su principio',
+  };
+  /** El recuadro de una nota (de su instrucción, en texto: no es LaTeX) o la marca del final de su zona */
+  function htmlClaude(tipo, texto) {
+    const mal = tipo === 'sin-cerrar' || tipo === 'suelto';
+    if (tipo === 'cierra' || tipo === 'suelto') {
+      return `<span class="ed-claude-fin${mal ? ' ed-claude-mal' : ''}" data-nota="magenta" title="${esc(TITULO_CLAUDE[tipo])}">${mal ? '%&lt;&lt; de más' : 'fin de la zona'}</span>`;
+    }
+    const zona = tipo !== 'nota';
+    const etq = `Para Claude${zona ? ' · zona' : ''}${tipo === 'sin-cerrar' ? ' sin cerrar' : ''}`;
+    const lineas = String(texto || '').split('\n').map((l) => esc(l)).join('<br>');
+    return `<span class="ed-nota ed-claude${zona ? ' ed-claude-zona' : ''}${mal ? ' ed-claude-mal' : ''}" data-nota="magenta" data-claude="${tipo}" title="${esc(TITULO_CLAUDE[tipo])}">`
+      + `<span class="ed-claude-etq">${etq}</span>${lineas.trim() ? ` <span class="ed-claude-texto">${lineas}</span>` : ''}</span>`;
+  }
+
+  /** Dónde empieza lo que se ve de un bloque, tras los comentarios de delante (como en partir) */
+  function inicioContenido(src) {
+    let p = 0;
+    while (p < src.length && /\s/.test(src[p])) p++;
+    while (p < src.length && src[p] === '%') {
+      const k = src.indexOf('\n', p);
+      p = k < 0 ? src.length : k + 1;
+      while (p < src.length && /\s/.test(src[p])) p++;
+    }
+    return p;
+  }
+
+  /**
+   * Las notas para Claude de cada bloque (main/extension/notasClaude.js), o null si no hay: por bloque, el LaTeX con las marcas
+   * de las que van dentro (src), los recuadros de las que van delante de lo que se ve (antes), la zona que lo rodea (zona: cuántas)
+   * y, para la leyenda, cuántas notas y zonas hay (total). Deja los recuadros en CLAUDE_HTML.
+   */
+  function claudeDe(doc) {
+    CLAUDE_HTML = [];
+    if (!NC) return null;
+    const { bloques } = doc;
+    let cuerpo = '';
+    const ini = [];
+    for (const b of bloques) { cuerpo += b.sep; ini.push(cuerpo.length); cuerpo += b.src; }
+    cuerpo += doc.cola;
+    if (cuerpo.indexOf('%>') < 0 && cuerpo.indexOf('%<<') < 0) return null;
+    const notas = NC.buscar(cuerpo);
+    if (!notas.length) return null;
+    const L = NC.lineas(cuerpo);
+    const iniL = [0];
+    for (let i = cuerpo.indexOf('\n'); i >= 0; i = cuerpo.indexOf('\n', i + 1)) iniL.push(i + 1);
+    const finL = (k) => (k + 1 < iniL.length ? iniL[k + 1] - 1 : cuerpo.length);
+    // cada trozo que se ve: [primera línea, última línea, tipo, texto]
+    const trozos = [];
+    for (const n of notas) {
+      if (n.tipo === 'nota') trozos.push([n.lineas[0], n.lineas[1], 'nota', n.instruccion]);
+      else if (n.tipo === 'suelto') trozos.push([n.lineas[0], n.lineas[0], 'suelto', '']);
+      else {
+        trozos.push([n.cabecera[0], n.cabecera[1], n.cerrada ? 'abre' : 'sin-cerrar', n.instruccion]);
+        if (n.cerrada) trozos.push([n.lineas[1], n.lineas[1], 'cierra', '']);
+      }
+    }
+    trozos.sort((x, y) => x[0] - y[0]);
+    // el bloque de cada línea (búsqueda binaria por su principio)
+    const bloqueDe = (pos) => {
+      let lo = 0;
+      let hi = ini.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ini[m] <= pos) lo = m; else hi = m - 1; }
+      return lo;
+    };
+    const res = { src: bloques.map((b) => b.src), antes: bloques.map(() => ''), zona: bloques.map(() => 0),
+      total: notas.filter((n) => n.tipo !== 'suelto').length };
+    const dentro = bloques.map(() => []);   // por bloque: [desde, hasta, n] (en su LaTeX), en orden
+    for (const [a, z, tipo, texto] of trozos) {
+      const i = bloqueDe(iniL[a]);
+      const desde = iniL[a] - ini[i];
+      if (desde < 0 || desde > bloques[i].src.length) continue;
+      const k = CLAUDE_HTML.push(htmlClaude(tipo, texto)) - 1;
+      if (desde < inicioContenido(bloques[i].src)) res.antes[i] += CLAUDE_HTML[k];
+      else dentro[i].push([desde, Math.min(finL(z) - ini[i], bloques[i].src.length), k]);
+    }
+    dentro.forEach((lista, i) => {
+      if (!lista.length) return;
+      // como para TeX, las líneas de la nota no dejan nada, ni un espacio (cada una se come su salto de línea): se quitan con su
+      // salto y la marca va al final de lo que se lee de la línea de encima, delante de su comentario si lo lleva. Así, una nota
+      // que parte una palabra (Intro% ⏎ %> nota ⏎ ducción) deja «Introducción», y una línea en blanco detrás sigue partiendo el
+      // párrafo. Varias seguidas (una zona y su nota) comparten sitio
+      const src = bloques[i].src;
+      const grupos = [];
+      for (const [d, h, k] of lista) {
+        const fin = Math.min(src.length, h + 1);
+        const g = grupos[grupos.length - 1];
+        if (g && g.hasta >= d) { g.marcas += `\uE000${k}\uE001`; g.hasta = fin; continue; }
+        const iniL0 = src.lastIndexOf('\n', d - 2) + 1;
+        const c = NC.comentario(src.slice(iniL0, Math.max(iniL0, d - 1)));
+        grupos.push({ sitio: c >= 0 ? iniL0 + c : Math.max(iniL0, d - 1), marcas: `\uE000${k}\uE001`, desde: d, hasta: fin });
+      }
+      let s = '';
+      let p = 0;
+      for (const g of grupos) { s += src.slice(p, g.sitio) + g.marcas + src.slice(g.sitio, g.desde); p = g.hasta; }
+      res.src[i] = s + src.slice(p);
+    });
+    // la raya de la zona: la más honda de las líneas del bloque
+    bloques.forEach((b, i) => {
+      let k = bloqueLinea(iniL, ini[i]);
+      const fin = ini[i] + b.src.length;
+      let max = 0;
+      for (; k < L.length && iniL[k] < fin; k++) if (L[k] && L[k].nivel > max) max = L[k].nivel;
+      res.zona[i] = max;
+    });
+    return res;
+  }
+  /** La línea que contiene la posición p (iniL: el principio de cada línea) */
+  function bloqueLinea(iniL, p) {
+    let lo = 0;
+    let hi = iniL.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (iniL[m] <= p) lo = m; else hi = m - 1; }
+    return lo;
+  }
+  /** Pone los recuadros de las notas de dentro del bloque en el sitio de sus marcas */
+  const conClaude = (html) => (html.indexOf('\uE000') < 0 ? html : html.replace(RX_MARCA_CLAUDE, (x, k) => CLAUDE_HTML[Number(k)] || ''));
 
   // ------------------------------------------------------------------ el documento
   const NIVEL = { section: 1, subsection: 2, subsubsection: 3, paragraph: 4, anexo: 1 };
@@ -843,19 +1005,26 @@ window.LatexHTML = (() => {
       const indice = [];
       const pila = [{ nivel: 0, hijos: indice }];
       let actual = null;   // nodo del índice bajo el que va el texto
+      // 0.58.2: las notas para Claude (%> y %>> … %<<): sus recuadros, delante del bloque o en su sitio, y la raya de las zonas
+      const claude = claudeDe(this);
       this.bloques.forEach((b, i) => {
         b.latex = null;
         b.html = '';
         b.contenido = false;
+        // el LaTeX que se pinta: el del bloque, con las notas de dentro cambiadas por sus marcas; lo de delante (comentarios y
+        // notas) no se pinta: el bloque se lee desde donde empieza lo suyo (antes, desde la primera orden, que podía estar en un
+        // comentario de delante)
+        const src = claude ? claude.src[i] : b.src;
+        const k0 = inicioContenido(src);
         try {
           if (b.tipo === 'titulo') {
-            const r = /^\\(section|subsection|subsubsection|paragraph|anexo)(\*?)\s*(\[[^\]]*\])?\s*\{/.exec(b.src.slice(b.src.search(/\\(section|subsection|subsubsection|paragraph|anexo)/)));
+            const r = /^\\(section|subsection|subsubsection|paragraph|anexo)(\*?)\s*(\[[^\]]*\])?\s*\{/.exec(src.slice(k0));
             const tipo = r ? r[1] : 'section';
             const estrella = r && r[2] === '*';
             const nivel = NIVEL[tipo];
-            const inicioArg = b.src.indexOf('{', b.src.search(/\\(section|subsection|subsubsection|paragraph|anexo)/));
-            const finArg = cierre(b.src, inicioArg);
-            const titulo = enLinea(b.src.slice(inicioArg + 1, finArg < 0 ? b.src.length : finArg), ctx);
+            const inicioArg = src.indexOf('{', k0);
+            const finArg = cierre(src, inicioArg);
+            const titulo = enLinea(src.slice(inicioArg + 1, finArg < 0 ? src.length : finArg), ctx);
             let numero = '';
             if (tipo === 'anexo') { enAnexos = true; anexos++; numero = romano(anexos); cont[2] = cont[3] = cont[4] = 0; } else if (!estrella) {
               if (tipo === 'section') { enAnexos = false; cont[1]++; cont[2] = cont[3] = cont[4] = 0; } else if (tipo === 'subsection') { cont[2]++; cont[3] = cont[4] = 0; } else if (tipo === 'subsubsection') { cont[3]++; cont[4] = 0; } else cont[4]++;
@@ -874,21 +1043,20 @@ window.LatexHTML = (() => {
             return;
           }
           if (b.tipo === 'parrafo') {
-            const html = enLinea(b.src, ctx);
+            const html = enLinea(src, ctx);
             b.contenido = textoPlano(html).length > 0 || /<img|ed-formula/.test(html);
             const biblio = /\\hangindent/.test(b.src);
             b.html = b.contenido ? `<p class="ed-p${biblio ? ' ed-biblio' : ''}">${html}</p>` : (html ? `<div class="ed-mk-solo">${html}</div>` : '');
           } else if (b.tipo === 'entorno') {
-            b.html = entorno(b.nombre, sinComentarios(b.src.slice(b.src.indexOf('\\begin'))), ctx);
+            b.html = entorno(b.nombre, sinComentarios(src.slice(k0)), ctx);
             b.contenido = true;
           } else if (b.tipo === 'orden') {
-            const desde = b.src.search(/\\[A-Za-z]/);
-            b.html = ordenBloque(b.nombre, b.src.slice(desde), ctx);
+            b.html = ordenBloque(b.nombre, src.slice(k0), ctx);
             b.contenido = !/ed-caja-vacia/.test(b.html);
           } else if (b.tipo === 'formula') {
-            const s = sinComentarios(b.src).trim();
-            const src = s.startsWith('$$') ? s.slice(2, s.endsWith('$$') ? -2 : undefined) : s.slice(2, s.endsWith('\\]') ? -2 : undefined);
-            b.html = `<div class="ed-formula-bloque">${mates(src, true)}</div>`;
+            const s = sinComentarios(src).trim();
+            const f = s.startsWith('$$') ? s.slice(2, s.endsWith('$$') ? -2 : undefined) : s.slice(2, s.endsWith('\\]') ? -2 : undefined);
+            b.html = `<div class="ed-formula-bloque">${mates(f, true)}</div>`;
             b.contenido = true;
           } else if (b.tipo === 'suelta') {
             if (b.nombre === 'MyBibliography') {
@@ -910,6 +1078,14 @@ window.LatexHTML = (() => {
         }
         if (b.contenido && actual) actual.propio = true;
       });
+      // las notas para Claude: sus recuadros, en su sitio; la raya de su zona; y, en la leyenda, con las magenta
+      this.bloques.forEach((b, i) => {
+        b.zona = claude ? claude.zona[i] : 0;
+        if (!claude) return;
+        b.html = (claude.antes[i] ? `<div class="ed-claude-antes">${claude.antes[i]}</div>` : '') + conClaude(b.html);
+      });
+      if (claude && claude.total && notasInfo.magenta) ctx.notas.magenta = (ctx.notas.magenta || 0) + claude.total;
+      CLAUDE_HTML = [];
       const marcar = (n) => { n.hijos.forEach(marcar); n.vacio = !n.propio && n.hijos.every((h) => h.vacio); };
       indice.forEach(marcar);
       this.indice = indice;
@@ -948,7 +1124,7 @@ window.LatexHTML = (() => {
         limpio.replace(/\\textcolor\s*\{\s*([A-Za-z]+)\s*\}/g, (x, c) => { if (infoNotas[c]) notas[c] = (notas[c] || 0) + 1; return x; });
         notasPie += (limpio.match(/\\footnote(?![A-Za-z])/g) || []).length;
         if (b.tipo === 'titulo') {
-          const k = b.src.search(/\\(section|subsection|subsubsection|paragraph|anexo)/);
+          const k = inicioContenido(b.src);   // 0.58.2: no una orden de un comentario de delante (una nota para Claude)
           const r = /^\\(section|subsection|subsubsection|paragraph|anexo)(\*?)/.exec(b.src.slice(k));
           const tipo = r ? r[1] : 'section';
           const nivel = NIVEL[tipo];
@@ -979,6 +1155,12 @@ window.LatexHTML = (() => {
           : b.tipo === 'entorno' || b.tipo === 'formula' || (b.tipo === 'orden' && !/^\\(puntosclave|modificaciones)\s*\{\s*\}$/.test(limpio.trim()));
         if (conTexto && actual) actual.propio = true;
       });
+      // 0.58.2: las notas para Claude (%> y %>> … %<<) cuentan con las magenta
+      if (NC && infoNotas.magenta) {
+        const cuerpo = this.bloques.map((b) => b.sep + b.src).join('');
+        const n = cuerpo.indexOf('%>') < 0 ? 0 : NC.buscar(cuerpo).filter((x) => x.tipo !== 'suelto').length;
+        if (n) notas.magenta = (notas.magenta || 0) + n;
+      }
       const marcar = (n) => { n.hijos.forEach(marcar); n.vacio = !n.propio && n.hijos.every((h) => h.vacio); };
       indice.forEach(marcar);
       this.indice = indice;
@@ -995,5 +1177,5 @@ window.LatexHTML = (() => {
     }
   }
 
-  return { Documento, resaltar, partir, sinComentarios, cierre, cierreCorchete, mates, imagen, NOTAS, esc };
+  return { Documento, resaltar, partir, sinComentarios, cierre, cierreCorchete, mates, imagen, NOTAS, esc, cargarNotasClaude, notasClaude, TITULO_CLAUDE };
 })();

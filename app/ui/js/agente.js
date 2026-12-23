@@ -92,7 +92,16 @@ window.AgenteTema = (() => {
   // ---------------------------------------------------------------- lo que sabe del tema (de prueba: del texto real)
   const limpiar = (s) => s.replace(/\\(textbf|textit|emph|hl|underline)\{([^{}]*)\}/g, '$2').replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?/g, ' ')
     .replace(/[{}$~]/g, '').replace(/\s+/g, ' ').trim();
-  /** El texto de las notas magenta (\textcolor{magenta}{…}) de un trozo del tema */
+  // 0.58.2: las notas para Claude en comentario (%> nota, %>> zona … %<<; main/extension/notasClaude.js, que carga latexhtml.js)
+  const notasClaude = () => (window.LatexHTML && window.LatexHTML.notasClaude ? window.LatexHTML.notasClaude() : null);
+  if (window.LatexHTML && window.LatexHTML.cargarNotasClaude) window.LatexHTML.cargarNotasClaude();
+  /** Las notas para Claude del formato nuevo de un trozo del tema (notas y zonas; los %<< de más no son notas): su texto */
+  function notasNuevasDe(src) {
+    const N = notasClaude();
+    if (!N || (src.indexOf('%>') < 0)) return [];
+    return N.buscar(src).filter((n) => n.tipo !== 'suelto').map((n) => limpiar(n.instruccion.replace(/\n/g, ' ')) || '(sin texto)');
+  }
+  /** El texto de las notas magenta antiguas (\textcolor{magenta}{…}) de un trozo del tema */
   function notasDe(src) {
     const out = [];
     const re = /\\textcolor\{magenta\}\{/g;
@@ -119,9 +128,14 @@ window.AgenteTema = (() => {
     return arriba.map((it, k) => {
       const desde = it.i, hasta = k + 1 < arriba.length ? arriba[k + 1].i : bloques.length;
       let src = '';
-      for (let j = desde; j < hasta; j++) src += (bloques[j] && bloques[j].src) || '';
-      return { titulo: it.titulo || 'Sin título', numero: it.numero || '', anexo: !!it.anexo, notas: (src.match(MAGENTA) || []).length,
-        textos: notasDe(src), paginas: Math.max(0.3, src.length / CAR_PAGINA), hijos: (it.hijos || []).length };
+      // con lo que separa los bloques (sus saltos de línea): una nota %> empieza su línea (0.58.2)
+      for (let j = desde; j < hasta; j++) src += bloques[j] ? (j > desde ? bloques[j].sep || '' : '') + bloques[j].src : '';
+      // las antiguas (\textcolor{magenta}) y las nuevas (%>, %>>): las dos son notas para Claude; solo las antiguas
+      // pueden romper la compilación
+      const antiguas = (src.match(MAGENTA) || []).length;
+      const nuevas = notasNuevasDe(src);
+      return { titulo: it.titulo || 'Sin título', numero: it.numero || '', anexo: !!it.anexo, notas: antiguas + nuevas.length, antiguas,
+        textos: notasDe(src).concat(nuevas), paginas: Math.max(0.3, src.length / CAR_PAGINA), hijos: (it.hijos || []).length };
     });
   }
 
@@ -185,6 +199,7 @@ window.AgenteTema = (() => {
     r.plan = tandas.map((t, k) => Object.assign({ n: `T${k}`, estado: 'pendiente', linea: '', fase: 0 }, t));
     r.cuerpo = medido > 0 ? medido : null;
     r.notasTema = ps.reduce((s, p) => s + p.notas, 0);
+    r.antiguasTema = ps.reduce((s, p) => s + p.antiguas, 0);
     r.remisiones = [...new Set((String(doc && doc.texto ? doc.texto() : '').match(/Ver Tema (\d\.[AB]\.\d+)/g) || [])
       .map((x) => x.replace('Ver Tema ', '')))].filter((c) => c !== r.codigo).slice(0, 2);
     paradaDe(r);
@@ -209,7 +224,7 @@ window.AgenteTema = (() => {
   function nuevo(codigo, titulo) {
     const d = porDefecto();
     const r = { codigo, titulo, estado: 'libre', encargo: null, paso: 0, plan: [], actual: 0, decision: null, decisiones: [], relevo: null,
-      reloj: null, relojRespuesta: null, inicio: 0, fin: 0, paradaEn: -1, cuerpo: 0, notasTema: 0, remisiones: [], abierto: false,
+      reloj: null, relojRespuesta: null, inicio: 0, fin: 0, paradaEn: -1, cuerpo: 0, notasTema: 0, antiguasTema: 0, remisiones: [], abierto: false,
       modelo: d.modelo, potencia: d.potencia, mensajes: [], desde: 0, segmento: 0, aprobadoEn: -1, propuesta: 0, prop: null,
       pensando: false, pendientes: [], notasRelevo: [], deMesa: [], retomar: null, historial: [], alFinal: false };
     runs.set(codigo, r);
@@ -783,8 +798,11 @@ window.AgenteTema = (() => {
     if (que === 'opcion') { if (r.estado === 'parado') { decir(r, { quien: 'tu', texto: b.dataset.opcion }); decidir(r, b.dataset.opcion); } return; }
     if (que === 'compilar') {
       const nota = v.el.querySelector('.ag-compilar');
-      if (nota) nota.textContent = r.notasTema && r.estado !== 'terminado'
-        ? `No se compila: quedan ${r.notasTema} notas magenta.` : 'De prueba: la app todavía no compila. Lo hará con este botón, cuando lo pidas.';
+      // 0.58.2: solo las antiguas (\textcolor{magenta}{…}) impiden compilar; las nuevas son comentarios: el PDF sale igual
+      const n = r.antiguasTema || 0;
+      if (nota) nota.textContent = n && r.estado !== 'terminado'
+        ? `No se compila: ${n === 1 ? 'queda 1 nota magenta antigua' : `quedan ${n} notas magenta antiguas`} (\\textcolor{magenta}{…}), que pueden romper la compilación. Las notas %> no la impiden.`
+        : 'De prueba: la app todavía no compila. Lo hará con este botón, cuando lo pidas.';
     }
   }
 

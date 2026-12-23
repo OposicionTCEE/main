@@ -63,7 +63,10 @@ window.PantallaEditor = (() => {
 
   async function cargarNotas() {
     if (notasInfo) return notasInfo;
-    const json = await window.Datos.json('main/config/colores.json');
+    // 0.58.2: con las notas para Claude en comentario (%>, %>> … %<<; main/extension/notasClaude.js), que se pintan y cuentan
+    // como magenta: llegan antes de pintar el primer tema
+    const [json] = await Promise.all([window.Datos.json('main/config/colores.json'), window.LatexHTML.cargarNotasClaude()]);
+    if (notasInfo) return notasInfo;
     notasInfo = {};
     for (const c of ORDEN_NOTAS) notasInfo[c] = { ...NOTAS[c] };
     for (const c of (json && json.colores) || []) {
@@ -659,7 +662,9 @@ window.PantallaEditor = (() => {
     const cambiado = e.doc.cambiado(i) ? ' ed-cambiado' : '';
     const soloMarca = /^<div class="ed-(mk-solo|salto)"/.test(b.html) ? ' ed-b-marca' : '';
     const hueco = b.vacio ? '<p class="ed-sin-contenido">Sin contenido todavía</p>' : '';
-    return `<div class="ed-bloque${soloMarca}${cambiado}" data-i="${i}" data-tipo="${b.tipo}">${b.html}${hueco}</div>`;
+    // 0.58.2: dentro de una zona para Claude (%>> … %<<), una raya magenta a la izquierda (dos, si van una dentro de otra)
+    const zona = b.zona ? ` ed-en-zona" data-zona="${Math.min(3, b.zona)}` : '';
+    return `<div class="ed-bloque${soloMarca}${cambiado}${zona}" data-i="${i}" data-tipo="${b.tipo}">${b.html}${hueco}</div>`;
   }
 
   function pintarHoja(e, conservar) {

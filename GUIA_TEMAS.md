@@ -245,11 +245,13 @@ Paleta en `main/config/colores.json` (la enseña el panel al escribir `\textcolo
 
 | Color | Quién y qué | Qué hace Claude |
 |---|---|---|
-| **magenta** | Indicación del usuario **para Claude** | Es el encargo: se resuelve (§8.3) y, una vez resuelta, se quita la nota. |
+| **magenta** | Indicación del usuario **para Claude**. Desde el 23/12/2026 va en comentario, al principio de la línea: `%> nota` o, para un tramo del tema, `%>> instrucción` … `%<<` (`main/ESCRITURA.md`, «Notas para Claude»). Las antiguas, `\textcolor{magenta}{…}`, se siguen reconociendo hasta pasarlas | Es el encargo: se resuelve (§8.3) y, una vez resuelta, se quita la nota (en una zona, sus dos líneas de marca; el texto de dentro queda como lo deje el encargo). |
 | **red** | **Nota del usuario para sí mismo** (pendiente, OJO, recordatorio) | **No es una orden.** No se ejecuta, no se borra ni se cambia. Si afecta a lo que se está haciendo, se comenta en la conversación. |
 | **orange** | Duda: dato por verificar (del usuario) o etiqueta de confianza (de Claude, §8.2) | Si es del usuario y se puede comprobar, se comprueba, se corrige si hace falta y se informa; quitar el color, solo con su visto bueno. Las etiquetas de Claude siguen §8.2. |
 
 El color azul ya no se usa (7/12/2026): las notas azules que había pasaron a rojo.
+
+**Notas para Claude en comentario** (23/12/2026). LaTeX no las ve: no cambian el PDF y el tema compila aunque queden. Se buscan con `^\s*%>` (notas y zonas) y `^\s*%<<`; una zona vale para todo lo que hay entre su línea `%>>` y su `%<<` (pueden ir una dentro de otra). Si Claude deja una nota en el tema (por ejemplo, lo que queda de una resuelta en parte), va en este formato, al principio de la línea, nunca como `\textcolor{magenta}`. Al quitar una zona se quitan sus dos marcas a la vez: una suelta deja la zona sin cerrar. Las notas rojas y naranjas siguen en `\textcolor` y salen en el PDF.
 
 **Ningún comentario humano es autoridad** (ni las notas de la preparadora, ni los apuntes, ni las notas del propio usuario): cualquiera
 puede equivocarse. Si algo puede estar mal, se dice en una línea, con la información sobre la mesa, y se sigue.
@@ -285,7 +287,7 @@ que no haga falta.
 - **Al acabar la última tanda, se para y espera su revisión.** No se hacen fichas de desarrollos ni de relaciones, ni Introducción ni
   Conclusión. Se deja un resumen de una página: qué se ha hecho, qué se ha decidido por inferencia y qué queda abierto.
 - **Mensajes escuetos**: durante las tandas, una o dos líneas por tanda; nada de repetir lo que el usuario ya sabe (por ejemplo, que no
-  compila con notas magenta de varios párrafos).
+  compila con notas magenta antiguas de varios párrafos).
 - Si el usuario pide otro modo (por ejemplo, hacerlo «en una pasada»), manda eso, también después de alinear.
 - **Alcance de sus indicaciones**: las decisiones de contenido y de estructura valen solo para su tema; las de forma y de proceso valen
   para todo el temario y se escriben en esta guía. Esta guía y CLAUDE.md mandan sobre la memoria de los agentes si chocan.
@@ -310,6 +312,7 @@ que no haga falta.
 
 ### 8.3. Cómo se resuelve una nota magenta
 
+- **Dónde están**: en las líneas que empiezan por `%>` (una nota, que se refiere al sitio donde está) y en las zonas `%>>` … `%<<` (la instrucción de la línea `%>>`, con las `%>` que la siguen, vale para lo que encierran); también en las antiguas, `\textcolor{magenta}{…}` (§7).
 - **Una nota magenta es siempre un encargo de desarrollo, nunca una pregunta para contestar en la conversación.** Sus preguntas,
   frases o ideas sueltas («¿por qué es importante?», «¿es así? ¿puedes confirmarlo?», «¿dónde va esto?», «continuar…») invitan a
   desarrollar **en el texto** la línea propuesta, o a partir de esa idea, con las reglas de esta guía. Nada de su contenido se contesta en
@@ -319,8 +322,8 @@ que no haga falta.
   plan (§8.4) adelanta esas respuestas: dice qué se va a desarrollar y con qué alcance.
 - La nota se lee con el texto que la rodea: a menudo incluye la redacción anterior («Este era el anterior: …», «Esto es lo que estaba,
   expandir: …»). Ese texto es el punto de partida y su contenido no se pierde.
-- Se resuelve en la misma posición, en prosa definitiva, y se quita la nota. Si se resuelve solo en parte, se deja la nota con lo que falta
-  y se dice.
+- Se resuelve en la misma posición, en prosa definitiva, y se quita la nota (en una zona, sus dos marcas). Si se resuelve solo en parte,
+  se deja la nota con lo que falta, en el formato nuevo (`%>`), y se dice.
 - Las preguntas del usuario en la nota («¿por qué?», «¿de quién fue…?», «no entiendo…») se contestan **dentro del texto**, como desarrollo,
   no en la conversación; en la conversación solo se resume.
 - Si la nota pide algo que contradice esta guía (por ejemplo, un esquema), se pregunta.
@@ -346,7 +349,8 @@ Los encargos se trocean para que el esfuerzo que exige una parte no se coma la c
    - **cualquier otra cosa** (texto ajeno a la nota, notas rojas, otras notas magenta): es una pérdida; se restaura.
    En el resumen final solo se dice si se perdió algo de la redacción anterior, qué y por qué.
 4. **Bibliografía al cerrar cada tanda**: se añaden las referencias nuevas según §5.
-5. **Compilar solo cuando el usuario lo pide, y nunca mientras queden notas magenta en el tema.** Antes de compilar se mira si el PDF del
+5. **Compilar solo cuando el usuario lo pide.** Las notas para Claude en comentario no lo impiden; las antiguas en `\textcolor{magenta}`
+   de varios párrafos sí rompen la compilación: mientras quede alguna, no se compila. Antes de compilar se mira si el PDF del
    tema es más reciente que la última compilación: si lo es, puede tener anotaciones suyas y se compila aparte (`latexmk -outdir=…`) para
    no borrarlas.
 6. **Un agente por tema, y el relevo como su memoria.** Cada tanda empieza con el contexto limpio, así que lo que no está en el relevo

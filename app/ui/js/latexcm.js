@@ -222,7 +222,10 @@ window.EditorLatex = (() => {
 
   /** El texto de una nota sin el «%» y los saltos de su formato en varias líneas (main/NOTAS.md), que se conservan al escribir */
   function partirNota(crudo) {
-    const p = /^%?[ \t]*(\r?\n[ \t]*)?/.exec(crudo)[0];
+    // 0.58.2: el % de delante solo es el del formato si acaba su línea (\footnote{% ⏎); si lleva algo detrás, es un comentario de
+    // la nota (%> nota para Claude, por ejemplo) y se ve en el margen. Antes se escondía siempre, y al seguir escribiendo detrás
+    // de un % recién puesto salía otro
+    const p = /^(?:%[ \t]*(?=\r?\n|$))?[ \t]*(\r?\n[ \t]*)?/.exec(crudo)[0];
     const resto = crudo.slice(p.length);
     // 0.57.6: detrás, solo los saltos de renglón (con la sangría de la «}»): los espacios del final son del texto. Antes también
     // entraban, y cada espacio escrito al final de una nota en el margen se quedaba para siempre delante de su salto
@@ -259,6 +262,79 @@ window.EditorLatex = (() => {
 
   function colorear(ta) {
     ta.previousElementSibling.innerHTML = `${window.LatexHTML.resaltar(ta.value, false)}\n`;
+  }
+
+  /** ¿Lleva la línea un comentario (un % sin \ delante)? Con notasClaude.js, sin contar los % de una URL de \href ni de \verb */
+  function conComentario(linea) {
+    const NC = window.LatexHTML.notasClaude();
+    if (NC) return NC.comentario(linea) >= 0;
+    for (let j = 0; j < linea.length; j++) {
+      if (linea[j] === '\\') j++;
+      else if (linea[j] === '%') return true;
+    }
+    return false;
+  }
+
+  /**
+   * 0.58.2: ⌘→ y ⌘← (con ⇧, seleccionando), y Fin e Inicio, en el área de texto de una nota del margen (y en la del bloque abierto
+   * de «Limpio»), como en el editor (CodeMirror, moveByLineBoundary): la primera vez, al final (o al principio) del renglón que se
+   * ve; si ya estaba ahí, al de su línea de verdad, el párrafo; hacia atrás, si la línea va sangrada, primero donde empieza su
+   * texto. El área de texto del Mac se quedaba en el renglón: ⇧⌘→ dos veces no seleccionaba el párrafo entero (el usuario,
+   * 23/12/2026, 11:49). El renglón lo da el propio navegador (Selection.modify con «lineboundary», lo mismo que hace el Mac con
+   * ⌘→); que ya estaba en su borde se sabe porque no se mueve o porque es donde dejó el cursor la pulsación de antes (WebKit y
+   * Chromium no hacen lo mismo al volver a pedir el principio de un renglón). Devuelve true si ha usado la tecla.
+   */
+  const ultimoBorde = new WeakMap();   // área de texto → {pos, adelante, valor}: dónde dejó la punta la última de estas teclas
+  function bordeDeLinea(ev, ta) {
+    const flecha = ev.metaKey && !ev.altKey && !ev.ctrlKey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft');
+    const tecla = !ev.metaKey && !ev.altKey && !ev.ctrlKey && (ev.key === 'End' || ev.key === 'Home');
+    if (!flecha && !tecla) return false;
+    const adelante = ev.key === 'ArrowRight' || ev.key === 'End';
+    const extender = ev.shiftKey;
+    const v = ta.value;
+    let a = ta.selectionStart;
+    let b = ta.selectionEnd;
+    // el ancla (lo que se queda) y la punta (lo que se mueve), como en CodeMirror; sin sentido (una selección hecha con el
+    // ratón, en el Mac), se mueve el lado de la flecha
+    const dir = a === b ? 'none' : ta.selectionDirection;
+    let ancla = adelante ? a : b;
+    let punta = adelante ? b : a;
+    if (dir === 'backward') { ancla = b; punta = a; } else if (dir === 'forward') { ancla = a; punta = b; }
+    const iniLinea = v.lastIndexOf('\n', punta - 1) + 1;
+    let finLinea = v.indexOf('\n', punta);
+    if (finLinea < 0) finLinea = v.length;
+    const antes = ultimoBorde.get(ta);
+    const yaEnElBorde = !!antes && antes.pos === punta && antes.adelante === adelante && antes.valor === v;
+    let nueva = null;
+    let poner = true;
+    if (!yaEnElBorde) {
+      // el renglón que se ve, como el Mac
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (sel && typeof sel.modify === 'function') {
+        if (a !== b && dir !== 'backward' && dir !== 'forward') ta.setSelectionRange(Math.min(ancla, punta), Math.max(ancla, punta), punta < ancla ? 'backward' : 'forward');
+        try {
+          sel.modify(extender ? 'extend' : 'move', adelante ? 'forward' : 'backward', 'lineboundary');
+          a = ta.selectionStart;
+          b = ta.selectionEnd;
+          nueva = a === b ? a : (extender ? (a === ancla ? b : a) : (adelante ? b : a));
+          poner = false;
+        } catch (err) { nueva = null; }
+      }
+    }
+    if (nueva == null || (nueva === punta && punta !== (adelante ? finLinea : iniLinea))) {
+      nueva = adelante ? finLinea : iniLinea;   // ya estaba en el borde del renglón: al de la línea
+      poner = true;
+    }
+    if (!adelante && nueva === iniLinea && finLinea > iniLinea) {
+      const sangria = /^[ \t]*/.exec(v.slice(iniLinea, finLinea))[0].length;
+      if (sangria && punta !== iniLinea + sangria) { nueva = iniLinea + sangria; poner = true; }
+    }
+    if (poner) {
+      if (extender) ta.setSelectionRange(Math.min(ancla, nueva), Math.max(ancla, nueva), nueva < ancla ? 'backward' : 'forward');
+      else ta.setSelectionRange(nueva, nueva);
+    }
+    ultimoBorde.set(ta, { pos: nueva, adelante, valor: v });
+    return true;
   }
 
   const FRASES = {
@@ -435,6 +511,9 @@ window.EditorLatex = (() => {
           colorear(ta);
           this.escribir(k, ta.value);
           this.pedir();
+        } else if (bordeDeLinea(ev, ta)) {
+          ev.preventDefault();
+          ev.stopPropagation();
         } else if (ev.key === 'Escape') {
           ev.preventDefault();
           ev.stopPropagation();
@@ -456,8 +535,16 @@ window.EditorLatex = (() => {
       escribir(k, valor) {
         const n = this.nota(k);
         if (!n) return;
-        const viejo = this.vista.state.doc.sliceString(n.abre + 1, n.cierra);
-        const { prefijo, sufijo } = partirNota(viejo);
+        const doc = this.vista.state.doc;
+        const viejo = doc.sliceString(n.abre + 1, n.cierra);
+        let { prefijo, sufijo } = partirNota(viejo);
+        // 0.58.2: con un comentario en el texto (una nota para Claude, %>), la nota al pie pasa a su formato en varias líneas
+        // si no lo tenía (\footnote{% ⏎ texto ⏎ }, NOTAS.md), que no cambia el PDF: un % en su última línea se comería la } que
+        // la cierra (y con ella todo lo de detrás), y un %> pegado a la { no empezaría su línea (no sería una nota)
+        const partes = valor.split('\n');
+        const sangria = /^[ \t]*/.exec(doc.lineAt(n.desde).text)[0];
+        if (!/\n/.test(sufijo) && conComentario(partes[partes.length - 1])) sufijo = `\n${sangria}${sufijo}`;
+        if (!/\n/.test(prefijo) && /^[ \t]*%(>|<<)/.test(partes[0])) prefijo = `%\n${sangria}    `;
         const d = diferencia(viejo, prefijo + valor + sufijo);
         if (d.from === d.to && !d.insert) return;
         this.vista.dispatch({ changes: { from: n.abre + 1 + d.from, to: n.abre + 1 + d.to, insert: d.insert }, userEvent: 'input.type' });
@@ -500,9 +587,15 @@ window.EditorLatex = (() => {
     const notasEnMargen = [campoNotas, margen];
 
     // ------------------------------------------------ fórmulas dibujadas e imágenes
+    // 0.58.2: cada fórmula lleva la firma de su renglón (cuándo cambió por última vez y qué fórmulas suyas se ven dibujadas), y
+    // CodeMirror solo reutiliza su dibujo si la firma es la misma: cuando cambia el renglón, todas las suyas se dibujan de nuevo.
+    // Al borrar texto delante de una fórmula de un párrafo con varias, las de detrás se movían a la izquierda pero alguna se
+    // seguía pintando en su sitio viejo, con su hueco nuevo en blanco, hasta pulsar en ella (el usuario, 23/12/2026, 12:42, con
+    // un vídeo en 3.A.20). [Probable] WebKit no pone al día la capa de un elemento con position:relative que se mueve dentro
+    // de un renglón, y el .base de KaTeX lo es; con un dibujo nuevo, la capa también lo es. Las de los demás renglones, igual
     class Formula extends WidgetType {
-      constructor(src, bloque, vista) { super(); this.src = src; this.bloque = bloque; this.vista = vista; }
-      eq(o) { return o.src === this.src && o.bloque === this.bloque && o.vista === this.vista; }
+      constructor(src, bloque, vista, firma) { super(); this.src = src; this.bloque = bloque; this.vista = vista; this.firma = firma; }
+      eq(o) { return o.src === this.src && o.bloque === this.bloque && o.vista === this.vista && o.firma === this.firma; }
       toDOM() {
         const s = document.createElement('span');
         s.className = `cm-mates ${this.vista ? 'cm-mates-vista' : this.bloque ? 'cm-mates-bloque' : 'cm-mates-linea'}`;
@@ -546,24 +639,72 @@ window.EditorLatex = (() => {
     const tocaLa = (r, it) => (r.empty
       ? r.from >= it.desde && r.from <= it.hasta
       : (r.anchor >= it.desde && r.anchor <= it.hasta) || (r.head > it.desde && r.head < it.hasta));
+    // 0.58.2: los renglones con fórmulas (las líneas del fichero que cada una ocupa, juntas si una fórmula de bloque las une) y
+    // su generación: la de antes si el cambio no los toca (movidos con él), una nueva si los toca. Se hace a cada cambio del
+    // texto, sin leer el texto de los renglones: solo dónde están y dónde ha cambiado
+    let generacion = 0;
+    const agrupar = (st, items, previo, cambios) => {
+      const t = textoDe(st.doc);
+      const grupos = [];
+      let g = null;
+      for (const it of items) {
+        if (g && it.desde <= g.to) {   // en el mismo renglón
+          if (it.hasta > g.to) { const f = t.indexOf('\n', it.hasta); g.to = f < 0 ? t.length : f; }
+        } else {
+          const f = t.indexOf('\n', Math.max(it.desde, it.hasta));
+          g = { from: t.lastIndexOf('\n', it.desde - 1) + 1, to: f < 0 ? t.length : f, gen: 0, vistas: '' };
+          grupos.push(g);
+        }
+        it.grupo = g;
+      }
+      // la generación de cada uno: la de antes si el cambio no lo toca (el mismo renglón, movido con el cambio), si no, nueva
+      const tocados = [];
+      if (cambios) cambios.iterChangedRanges((fA, tA, fB, tB) => tocados.push([fB, tB]));
+      const mover = (x, lado) => (cambios ? cambios.mapPos(x, lado) : x);
+      let k = 0;
+      let j = 0;
+      let desdeViejo = previo && previo.length ? mover(previo[0].from, -1) : 0;
+      for (const gr of grupos) {
+        while (k < tocados.length && tocados[k][1] < gr.from) k++;
+        let gen = 0;
+        if (!(k < tocados.length && tocados[k][0] <= gr.to) && previo) {
+          while (j < previo.length && desdeViejo < gr.from) { j++; if (j < previo.length) desdeViejo = mover(previo[j].from, -1); }
+          if (j < previo.length && desdeViejo === gr.from && mover(previo[j].to, 1) === gr.to) gen = previo[j].gen;
+        }
+        gr.gen = gen || ++generacion;
+      }
+      return grupos;
+    };
     const decorarMates = (st, items) => {
       const sel = st.selection.ranges;
       const lista = [];
+      // qué se ve de cada una (dibujada, su LaTeX, o su LaTeX con el dibujo debajo), y, con eso, la firma de su renglón
+      for (const it of items) {
+        it.ve = it.tipo === 'figura' || !it.src.trim() ? '' : sel.some((r) => tocaLa(r, it)) ? (it.bloque ? 'v' : 'l') : 'd';
+        if (it.grupo) it.grupo.vistas = '';
+      }
+      for (const it of items) if (it.grupo) it.grupo.vistas += it.ve || '-';
       for (const it of items) {
         if (it.tipo === 'figura') {
+          // las figuras, como siempre: no llevan nada con position:relative, y dibujarlas de nuevo volvería a cargar la imagen
           it.deco = it.deco || Decoration.widget({ widget: new Figura(it.nombre), side: 1 });
           lista.push([it.hasta, it.hasta, it.deco]);
           continue;
         }
-        if (!it.src.trim()) continue;
-        if (sel.some((r) => tocaLa(r, it))) {
-          if (it.bloque) {
-            it.decoVista = it.decoVista || Decoration.widget({ widget: new Formula(it.src, true, true), side: 1 });
-            lista.push([it.hasta, it.hasta, it.decoVista]);
+        if (!it.ve || it.ve === 'l') continue;
+        const firma = it.grupo ? `${it.grupo.gen}:${it.grupo.vistas}` : '';
+        if (it.ve === 'v') {
+          if (!it.decoVista || it.firmaVista !== firma) {
+            it.decoVista = Decoration.widget({ widget: new Formula(it.src, true, true, firma), side: 1 });
+            it.firmaVista = firma;
           }
+          lista.push([it.hasta, it.hasta, it.decoVista]);
           continue;
         }
-        it.deco = it.deco || Decoration.replace({ widget: new Formula(it.src, it.bloque, false) });
+        if (!it.deco || it.firma !== firma) {
+          it.deco = Decoration.replace({ widget: new Formula(it.src, it.bloque, false, firma) });
+          it.firma = firma;
+        }
         lista.push([it.desde, it.hasta, it.deco]);
       }
       lista.sort((x, y) => x[0] - y[0] || x[2].startSide - y[2].startSide || x[1] - y[1]);
@@ -573,10 +714,14 @@ window.EditorLatex = (() => {
     };
 
     const campoMates = StateField.define({
-      create(st) { const items = escanear(st); return { items, decos: decorarMates(st, items) }; },
+      create(st) { const items = escanear(st); const grupos = agrupar(st, items, null, null); return { items, grupos, decos: decorarMates(st, items) }; },
       update(v, tr) {
-        if (tr.docChanged || tr.reconfigured) { const items = escanear(tr.state); return { items, decos: decorarMates(tr.state, items) }; }
-        if (tr.selection) return { items: v.items, decos: decorarMates(tr.state, v.items) };
+        if (tr.docChanged || tr.reconfigured) {
+          const items = escanear(tr.state);
+          const grupos = agrupar(tr.state, items, v.grupos, tr.docChanged ? tr.changes : null);
+          return { items, grupos, decos: decorarMates(tr.state, items) };
+        }
+        if (tr.selection) return { items: v.items, grupos: v.grupos, decos: decorarMates(tr.state, v.items) };
         return v;
       },
       provide: (f) => EditorView.decorations.from(f, (v) => v.decos),
@@ -695,34 +840,125 @@ window.EditorLatex = (() => {
       provide: (f) => EditorView.decorations.from(f),
     });
 
-    const colores = ViewPlugin.fromClass(class {
-      constructor(v) { this.decorations = this.calcular(v); }
-      update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.calcular(u.view); }
-      calcular(vista) {
-        const st = vista.state;
-        const marcas = new Map();
-        for (const { from, to } of vista.visibleRanges) {
-          const ini = Math.max(0, from - 3000);
-          const texto = st.sliceDoc(ini, Math.min(st.doc.length, to + 300));
-          const rx = /\\textcolor\s*\{\s*([A-Za-z]+)\s*\}\s*\{/g;
-          let m;
-          while ((m = rx.exec(texto))) {
-            const color = m[1];
-            if (!notasInfo[color]) continue;
-            const a = ini + m.index;
-            const abre = a + m[0].length - 1;
-            const c = window.LatexHTML.cierre(texto, m.index + m[0].length - 1);
-            const fin = c < 0 ? ini + texto.length : ini + c;
-            marcas.set(`${a}:o`, [a, abre + 1, 'cm-nc-orden', color]);
-            if (fin > abre + 1) marcas.set(`${abre + 1}:t`, [abre + 1, fin, 'cm-nc', color]);
-          }
-        }
-        const lista = [...marcas.values()].sort((x, y) => x[0] - y[0] || y[1] - x[1]);
-        const b = new RangeSetBuilder();
-        for (const [d, h, cls, color] of lista) b.add(d, h, Decoration.mark({ class: cls, attributes: { 'data-nota': color } }));
-        return b.finish();
+    // ------------------------------------------------ notas de color (\textcolor{color}{…}) y notas para Claude (%>, %>> … %<<)
+    // 0.58.2: se buscan en el documento entero cada vez que cambia algo que puede cambiarlas (si no, solo se mueven con el texto)
+    // y CodeMirror pinta lo que se ve. Hasta la 0.58.1 se buscaban en cada trozo a la vista, desde 3000 caracteres antes: las
+    // notas al pie (que se escriben en el margen) parten lo que se ve en trozos, y una nota larga con notas al pie dentro perdía
+    // su color a partir de la primera (el usuario, 23/12/2026, con un vídeo: una nota de 35 líneas en 3.B.9). Las notas para
+    // Claude, con main/extension/notasClaude.js: sus líneas en magenta, con la etiqueta «Para Claude», y lo de dentro de una zona
+    // con una raya magenta a la izquierda (main/ESCRITURA.md, «Notas para Claude»)
+    const marcasColor = new Map();
+    const marcaColor = (cls, color) => {
+      const clave = `${cls}:${color}`;
+      if (!marcasColor.has(clave)) {
+        // lo escrito justo dentro de las llaves es de la nota (para cuando solo se mueven)
+        marcasColor.set(clave, Decoration.mark({ class: cls, attributes: { 'data-nota': color }, inclusive: cls === 'cm-nc' }));
       }
-    }, { decorations: (v) => v.decorations });
+      return marcasColor.get(clave);
+    };
+    const TEXTO_ETQ = { nota: 'Para Claude', abre: 'Para Claude · zona', 'sin-cerrar': 'Para Claude · zona sin cerrar', suelto: '%<< de más' };
+    class EtiquetaClaude extends WidgetType {
+      constructor(tipo) { super(); this.tipo = tipo; }
+      eq(o) { return o.tipo === this.tipo; }
+      toDOM() {
+        const s = document.createElement('span');
+        s.className = `cm-claude-etq${this.tipo === 'sin-cerrar' || this.tipo === 'suelto' ? ' cm-claude-etq-mal' : ''}`;
+        s.textContent = TEXTO_ETQ[this.tipo];
+        s.title = (window.LatexHTML.TITULO_CLAUDE || {})[this.tipo] || '';
+        return s;
+      }
+      ignoreEvent() { return false; }
+    }
+    const ETIQUETAS = {};
+    for (const tipo of Object.keys(TEXTO_ETQ)) ETIQUETAS[tipo] = Decoration.widget({ widget: new EtiquetaClaude(tipo), side: -1 });
+    const CLASE_LINEA = { nota: 'cm-claude cm-claude-nota', abre: 'cm-claude cm-claude-abre', instruccion: 'cm-claude cm-claude-instruccion',
+      cierra: 'cm-claude cm-claude-cierra', 'sin-cerrar': 'cm-claude cm-claude-abre cm-claude-mal', suelto: 'cm-claude cm-claude-cierra cm-claude-mal', zona: 'cm-claude-dentro' };
+    const lineasClaude = new Map();
+    /** La decoración de una línea: su clase y, dentro de una zona, su raya (las líneas de la zona, también la suya) */
+    const lineaClaude = (x) => {
+      const propia = x.clase === 'abre' || x.clase === 'instruccion' || x.clase === 'cierra';
+      const z = Math.min(3, x.nivel + (propia ? 1 : 0));
+      const clave = `${x.clase}:${z}`;
+      if (!lineasClaude.has(clave)) {
+        const titulo = x.clase === 'sin-cerrar' || x.clase === 'suelto' ? (window.LatexHTML.TITULO_CLAUDE || {})[x.clase] : '';
+        lineasClaude.set(clave, Decoration.line({ class: `${CLASE_LINEA[x.clase]}${z ? ` cm-claude-z${z}` : ''}`, attributes: titulo ? { title: titulo } : undefined }));
+      }
+      return lineasClaude.get(clave);
+    };
+    const escapada = (t, i) => { let n = 0; while (i - 1 - n >= 0 && t.charCodeAt(i - 1 - n) === 92) n++; return n % 2 === 1; };
+    const RX_TEXTCOLOR = /\\textcolor\s*\{\s*([A-Za-z]+)\s*\}\s*\{/g;
+    const RX_BLANCA = /\n[ \t]*\n/g;
+    /** La } que cierra la { de i: con notasClaude.js, saltando también la dirección de un \\href (sus % no son comentarios: con
+     *  el cierre de siempre, una nota con un enlace con % no se cerraba) */
+    const cierreDe = (t, i) => { const NC = window.LatexHTML.notasClaude(); return NC ? NC.cierreTeX(t, i) : window.LatexHTML.cierre(t, i); };
+    function calcularColor(st) {
+      const t = textoDe(st.doc);
+      const antiguas = [];
+      RX_TEXTCOLOR.lastIndex = 0;
+      let m;
+      while ((m = RX_TEXTCOLOR.exec(t))) {
+        const color = m[1];
+        if (!notasInfo[color] || escapada(t, m.index) || enComentario(t, m.index)) continue;
+        const abre = m.index + m[0].length - 1;
+        let fin = cierreDe(t, abre);
+        if (fin < 0) {   // sin cerrar (se está escribiendo): hasta el final del párrafo
+          RX_BLANCA.lastIndex = abre;
+          const b = RX_BLANCA.exec(t);
+          fin = b ? b.index : t.length;
+        }
+        antiguas.push(marcaColor('cm-nc-orden', color).range(m.index, abre + 1));
+        if (fin > abre + 1) antiguas.push(marcaColor('cm-nc', color).range(abre + 1, fin));
+      }
+      const NC = window.LatexHTML.notasClaude();
+      const claude = [];
+      if (NC && (t.indexOf('%>') >= 0 || t.indexOf('%<<') >= 0)) {
+        const doc = st.doc;
+        // con lineas() de notasClaude.js, línea a línea; la etiqueta, en la primera de cada nota (varias %> seguidas son una), en
+        // cada %>> y en cada %<< de más
+        let antes = null;
+        NC.lineas(t).forEach((x, k) => {
+          const previa = antes;
+          antes = x;
+          if (!x) return;
+          const l = doc.line(k + 1);
+          claude.push(lineaClaude(x).range(l.from));
+          const etq = x.clase === 'nota' ? (!previa || previa.clase !== 'nota') && 'nota'
+            : x.clase === 'abre' || x.clase === 'suelto' ? x.clase
+              : x.clase === 'sin-cerrar' && NC.tipoLinea(l.text) === 'abre' ? 'sin-cerrar' : null;
+          if (etq) claude.push(ETIQUETAS[etq].range(l.from + /^[ \t]*/.exec(l.text)[0].length));
+        });
+      }
+      return { antiguas: Decoration.set(antiguas, true), claude: Decoration.set(claude, true) };
+    }
+    /** ¿Puede este cambio cambiar las notas? Si escribe o borra \\ { } %, parte o junta líneas, toca una línea con \\textcolor o
+     *  hace que una línea pase a ser de nota (%> al principio) o deje de serlo. Si no (escribir de corrido, también en una nota),
+     *  basta con mover las que hay: en un tema de 1,25 MB, recalcularlas a cada tecla costaba unos 3 ms más por tecla */
+    const RX_DELICADO = /[\\{}%\n]/;
+    const tipoDe = (linea) => { const NC = window.LatexHTML.notasClaude(); return NC ? NC.tipoLinea(linea) : /^[ \t]*%/.test(linea); };
+    const cambiaNotas = (tr) => {
+      let si = false;
+      const a = tr.startState.doc;
+      const b = tr.state.doc;
+      tr.changes.iterChanges((fA, tA, fB, tB, ins) => {
+        if (si) return;
+        // (también lo escrito justo detrás de una \\: «\\{» deja de ser una llave escrita)
+        if (a.sliceString(Math.max(0, fA - 1), fA) === '\\' || RX_DELICADO.test(a.sliceString(fA, tA)) || RX_DELICADO.test(ins.toString())) { si = true; return; }
+        const la = a.lineAt(fA).text;
+        const lb = b.lineAt(fB).text;
+        if (la.indexOf('textcolor') >= 0 || lb.indexOf('textcolor') >= 0 || tipoDe(la) !== tipoDe(lb)) si = true;
+      });
+      return si;
+    };
+    const recalcularColor = CM.StateEffect.define();
+    const campoColor = StateField.define({
+      create: (st) => calcularColor(st),
+      update(v, tr) {
+        if (tr.effects.some((e) => e.is(recalcularColor)) || (tr.docChanged && cambiaNotas(tr))) return calcularColor(tr.state);
+        if (!tr.docChanged) return v;
+        return { antiguas: v.antiguas.map(tr.changes), claude: v.claude.map(tr.changes) };
+      },
+      provide: (f) => [EditorView.decorations.from(f, (v) => v.antiguas), EditorView.decorations.from(f, (v) => v.claude)],
+    });
 
     // ------------------------------------------------ preámbulo plegado
     let cacheDoc = null;
@@ -880,7 +1116,7 @@ window.EditorLatex = (() => {
       campoAire,
       campoDestello,
       estilos,
-      colores,
+      campoColor,
       tema,
       opciones.escritura || [],   // ayudas de escritura (js/escritura.js), con prioridad sobre las teclas de abajo
       keymap.of([
@@ -1020,6 +1256,10 @@ window.EditorLatex = (() => {
     }
     let relojDestello = null;
     let destruida = false;
+    // 0.58.2: si las notas para Claude (notasClaude.js) llegan después de abrir el editor, se pintan entonces
+    if (!window.LatexHTML.notasClaude()) {
+      window.LatexHTML.cargarNotasClaude().then((m) => { if (m && !destruida) vista.dispatch({ effects: recalcularColor.of(null) }); });
+    }
 
     const ajustar = () => {
       const ahora = sitio.clientWidth >= ANCHO_MARGEN;
@@ -1088,23 +1328,37 @@ window.EditorLatex = (() => {
        *  principio de lo que dice, y la nota entera iluminada un momento. Hasta la 0.56 se seleccionaba entera; con el guardado
        *  solo, lo primero que se escribiera la cambiaba toda (0.56.1) */
       siguienteColor(color) {
-        const t = vista.state.doc.toString();
+        const t = textoDe(vista.state.doc);
         const rx = new RegExp(`\\\\textcolor\\s*\\{\\s*${color}\\s*\\}\\s*\\{`, 'g');
         const desde = Math.max(vista.state.selection.main.head, posArriba());
+        // cada nota: dónde empieza, dónde va el cursor y lo que se ilumina
+        const lista = [];
         let m;
-        let primera = null;
-        let elegida = null;
         while ((m = rx.exec(t))) {
-          if (primera === null) primera = m;
-          if (m.index > desde) { elegida = m; break; }
+          if (escapada(t, m.index) || enComentario(t, m.index)) continue;
+          const abre = m.index + m[0].length - 1;
+          const c = cierreDe(t, abre);
+          lista.push({ ini: m.index, cursor: abre + 1, desde: abre + 1, hasta: c > 0 ? c : abre + 1 });
         }
-        elegida = elegida || primera;
+        // 0.58.2: las notas para Claude (%> nota, %>> zona) son magenta: el cursor, al principio de lo que dicen
+        const NC = window.LatexHTML.notasClaude();
+        if (color === 'magenta' && NC && t.indexOf('%>') >= 0) {
+          const doc = vista.state.doc;
+          for (const n of NC.buscar(t)) {
+            if (n.tipo === 'suelto') continue;
+            const l = doc.line((n.tipo === 'zona' ? n.cabecera[0] : n.lineas[0]) + 1);
+            let cur = l.from + /^[ \t]*/.exec(l.text)[0].length + (n.tipo === 'zona' ? 3 : 2);
+            if (t[cur] === ' ' || t[cur] === '\t') cur++;
+            const fin = n.tipo === 'zona' ? doc.line(n.cabecera[1] + 1).to : n.hasta;
+            lista.push({ ini: n.desde, cursor: Math.min(cur, l.to), desde: n.desde, hasta: fin });
+          }
+          lista.sort((x, y) => x.ini - y.ini);
+        }
+        const elegida = lista.find((x) => x.ini > desde) || lista[0];
         if (!elegida) return false;
-        const abre = elegida.index + elegida[0].length - 1;
-        const c = window.LatexHTML.cierre(t, abre);
         vista.dispatch({
-          selection: EditorSelection.cursor(abre + 1),
-          effects: [EditorView.scrollIntoView(abre, { y: 'center' }), destello.of({ desde: abre + 1, hasta: c > 0 ? c : abre + 1, color })],
+          selection: EditorSelection.cursor(elegida.cursor),
+          effects: [EditorView.scrollIntoView(elegida.cursor, { y: 'center' }), destello.of({ desde: elegida.desde, hasta: elegida.hasta, color })],
         });
         vista.focus();
         clearTimeout(relojDestello);
@@ -1130,5 +1384,5 @@ window.EditorLatex = (() => {
     return m ? m.enfocarEn(pos) : false;
   }
 
-  return { crear, buscarNotas, buscarMates, vistaNota, partirNota, rangoPreambulo, diferencia, enfocarNota };
+  return { crear, buscarNotas, buscarMates, vistaNota, partirNota, rangoPreambulo, diferencia, enfocarNota, bordeDeLinea };
 })();

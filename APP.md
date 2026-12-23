@@ -60,6 +60,8 @@ Arquitectura del prototipo 0.1:
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `app/pruebas/ver_notapie.js` | Notas al pie en *LaTeX* (0.57.6, §8 y §9): `\fo` e Intro o Tab, el salto al margen, el número a la vista y lo escrito en su nota. |
 | `app/pruebas/ver_seleccion.js` | Seleccionar no cambia el largo de los renglones (0.57.3, §8 y §9): arrastrar, ⇧, ⌘A y doble clic sobre fórmulas, y lo de siempre (un clic o las flechas enseñan su LaTeX). |
+| `app/pruebas/ver_notasclaude.js` | Notas para Claude en comentario (0.58.2, §8 y §9): el pintado de las antiguas y de las nuevas, ⌃C con magenta, Intro, la leyenda, Limpio, el margen y ⌘→ en él. |
+| `app/pruebas/ver_formulas_renglon.js` | Fórmulas que se dibujan de nuevo cuando cambia su renglón (0.58.2, §8 y §9). |
 | `app/pruebas/ver_atras.js` | ⌫ no cambia de sección (0.57.2, §6 y §9): con lo que hace WebKit imitado, ⌫ y ⇧⌫ fuera de un campo de texto, parados; en los campos y en el editor de LaTeX, borran como siempre. |
 | `app/pruebas/prueba_guardado.js`, `app/pruebas/ver_guardado.js` | Guardado del Editor (0.56, §9): la fusión, la máquina y 10.000 historias al azar con un disco de mentira; y la página con la envoltura imitada. |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
@@ -266,7 +268,14 @@ pruebas en Chromium, un navegador) sigue como entonces: los cambios son de prueb
   que tiene dentro su otro extremo: las que cubre enteras siguen dibujadas, así que seleccionar (arrastrando, con ⇧, ⌘A o un doble
   clic) ya no cambia el largo de los renglones ni mueve el texto, y lo copiado lleva igual su LaTeX. Antes las enseñaba todas: el
   párrafo se rehacía bajo el ratón (el usuario, 23/12/2026, con un vídeo: «Al seleccionar el texto, su disposición se reconfigura»;
-  en el foro de CodeMirror lo cuentan otros que hacen como Obsidian, que espera a soltar el botón para enseñarlo; aquí ni al soltar). Las imágenes de `\imagenfit` y `\imagenfithorizontal` salen debajo de su orden, que sigue a la vista
+  en el foro de CodeMirror lo cuentan otros que hacen como Obsidian, que espera a soltar el botón para enseñarlo; aquí ni al soltar).
+  Desde la 0.58.2, cuando cambia un renglón (su texto, o una de sus fórmulas pasa a su LaTeX o vuelve a dibujarse), todas sus
+  fórmulas se dibujan de nuevo (`Formula.eq` compara también la firma de su renglón; `agrupar` en `latexcm.js`); las de los demás
+  renglones se reutilizan como antes. El usuario lo grabó el 23/12/2026 a las 12:42 en 3.A.20: al borrar texto delante de una
+  fórmula de un párrafo con varias, el resto del renglón se corría, pero alguna fórmula seguía pintada en su sitio viejo, encima del
+  texto, con su hueco nuevo en blanco, hasta pulsar en ella [Probable: WebKit no pone al día la capa de un elemento con
+  `position:relative`, como el `.base` de KaTeX, que se mueve dentro de un renglón; un dibujo nuevo sí se pinta en su sitio]. Las
+  figuras no cambian: dibujarlas de nuevo volvería a cargar la imagen. Las imágenes de `\imagenfit` y `\imagenfithorizontal` salen debajo de su orden, que sigue a la vista
   (título y fuente se cambian ahí). Las notas del margen con fórmulas se ven dibujadas y, al pulsarlas, muestran su LaTeX. El escáner
   (`buscarMates` en `latexcm.js`) salta comentarios, `\\`, `\$`, `\%` y la dirección de `\href` y `\url`, y no junta dos `$` separados por
   una línea en blanco; tarda ~1 ms en 3.B.20 (730 fórmulas en línea, 66 de bloque, 20 figuras) y se repite a cada cambio, así que
@@ -406,6 +415,42 @@ caracteres seleccionados y lo que se ve, de 4212 a 588 px) y lo evita con el de 
 - **Otra vía, no tomada**: poner «Version/26.0 Safari/605.1.15» en el agente de usuario de la app (`applicationNameForUserAgent`)
   haría que CodeMirror aplicara su arreglo solo, pero toca la envoltura (instalar) y cambia lo que creen de la app las demás
   páginas; queda para si el arreglo de la página no bastara.
+
+### Notas para Claude en comentario (0.58.2)
+
+Las notas para Claude pasan a ser comentarios con marca (`%> nota`, `%>> instrucción` … `%<<`; reglas en `ESCRITURA.md`, «Notas
+para Claude»). La lógica es `main/extension/notasClaude.js`, cargado tal cual (`LatexHTML.cargarNotasClaude`).
+
+- **Notas de color antiguas en LaTeX.** Se buscan en el tema entero cuando cambia algo que puede cambiarlas (`campoColor`) y se
+  pintan en lo que se ve: una nota larga se pinta entera aunque lleve notas al pie, fórmulas o títulos, también al desplazarse.
+  Antes se buscaban solo 3000 caracteres antes de cada trozo a la vista, y las notas al pie del margen partían lo visible: el color
+  se cortaba en la primera nota al pie (el usuario, 23/12/2026, 11:07, con 3.B.9). Las de dentro de un comentario ya no se pintan.
+- **Notas nuevas en LaTeX.** Sus líneas, en magenta, con la etiqueta «Para Claude» (o «· zona»); lo de dentro de una zona, con una
+  raya a la izquierda (dos o tres si van una dentro de otra); una zona sin cerrar o un `%<<` de más, rayados, con la etiqueta en
+  rojo y el porqué al pasar el ratón. Solo se recalculan cuando el cambio puede afectarlas (unos 11 ms por tecla en un tema de
+  1,25 MB, frente a 10 antes).
+- **⌃C y la lista de colores.** Con magenta (el color con «comentario» en `config/colores.json`), ⌃C, `\color` e Intro, o magenta
+  escrito a mano, dan en un solo cambio (un solo ⌘Z) una nota `%>` en el cursor o, con texto seleccionado, una zona alrededor, con
+  el cursor detrás de la marca. En LaTeX y en el bloque abierto de Limpio. Los demás colores, como siempre.
+- **Intro** en una línea `%>` o `%>>` sigue la nota en otra `%>`; en una `%>` vacía, la quita. Fuera de una nota, lo de siempre.
+- **Leyenda.** Las nuevas cuentan como magenta y su botón salta también a ellas; las antiguas siguen contando.
+- **Limpio.** Cada nota sale en un recuadro magenta «Para Claude» con su texto, delante del bloque o en su sitio (también dentro de
+  una nota al pie o detrás de una fórmula), y el final de cada zona con «fin de la zona»; los bloques de dentro, con raya. Como en
+  TeX, la línea de una nota no deja nada, y un comentario al final de un párrafo ya no lo junta con el siguiente (19 temas tienen
+  ahora 344 bloques más, párrafos que antes iban juntos por error; el fichero no cambia). Una nota antigua con un `\eqblock`, una
+  figura o una lista dentro sigue perdiendo el color en Limpio desde ese elemento (el navegador cierra el párrafo): se arregla al
+  pasarla al formato nuevo.
+- **Margen de las notas al pie.** Las líneas `%>` se ven en magenta. Si se escribe un comentario en una nota de una sola línea, la
+  `}` pasa a su propia línea (NOTAS.md), para que un `%` no se coma la `}`; el PDF no cambia.
+- **⌘→ en el margen** (el usuario, 23/12/2026, 11:49: ⇧⌘→ dos veces no llegaba al final del párrafo). El recuadro de cada nota al
+  pie es un área de texto (`textarea`); con `bordeDeLinea`, ⌘→ y ⌘← (con ⇧, seleccionando), Fin e Inicio hacen lo que en el editor:
+  la primera vez, hasta el final o el principio del renglón que se ve; la segunda, el de la línea entera (el párrafo); ⌘← se para
+  antes en la sangría. Lo mismo en el bloque abierto de Limpio. [Probable] El primer salto, con `Selection.modify` de WebKit (en la
+  nube solo hay Chromium); si no lo diera, la primera pulsación iría ya al final del párrafo.
+- **Títulos.** `latex.js` (el título de Temas, de las pestañas y de la cabecera) lee las notas como `lineasTeX` de `parser.js`: una
+  nota que parte una palabra del título no la parte.
+- **Agente.** Cuenta las notas de los dos formatos; el aviso «No se compila» habla solo de las antiguas.
+- **Prueba.** `node main/app/pruebas/ver_notasclaude.js [carpeta de capturas]`.
 
 ### CodeMirror en la app
 
@@ -574,6 +619,15 @@ inventado con dos notas). `\fo` sugiere `\footnote`; Intro la escribe como las d
 lo escrito entra en ella (sin espacios sueltos) y las de detrás siguen igual, con su número una más; Esc vuelve detrás de la
 nota; `\foot` y Tab, igual, con la sangría del renglón; sin margen, el cursor queda dentro de la nota; y el número de la nota
 que se escribe no lo tapa su recuadro, tampoco con tres cifras.
+
+Notas para Claude en comentario (0.58.2, §8): `node main/app/pruebas/ver_notasclaude.js [carpeta de capturas]` (envoltura imitada;
+tema inventado). Una nota antigua larga, con notas al pie, un título y una ecuación dentro, se pinta entera, también tras desplazarse;
+las nuevas, con su etiqueta, su raya y los avisos; ⌃C con magenta, con y sin selección, en LaTeX y en Limpio (texto exacto y cursor);
+Intro en una nota; la leyenda; Limpio; ⌘→ y ⇧⌘→ en el margen; el agente; y lo que tarda una tecla en un tema de 1,25 MB (62
+comprobaciones). Fórmulas de un renglón que cambia (0.58.2, §8): `node main/app/pruebas/ver_formulas_renglon.js [carpeta de
+capturas]`: tras borrar delante de una fórmula, al pasar una del renglón a su LaTeX y al volver, las de ese renglón son dibujos nuevos
+y las de los demás, los mismos; escribir en otro renglón no las rehace (11 comprobaciones; con el código anterior fallan 3). En la
+nube no hay WebKit: que no quede nada pintado en su sitio viejo solo se ve en la app.
 
 ## 10. Siguientes pasos
 
@@ -2221,3 +2275,17 @@ después.
   Cómo probarla: lanzar otra vez la tarea *Probar la app en el simulador de iPad* (no descarga nada). (1) Device Hub se abre
   solo, con el iPad y la app TCEE a la vista. (2) En lo que escribe la tarea, ningún aviso amarillo. En Device Hub, el ratón
   hace de dedo, el doble clic de doble toque y el pellizco del trackpad amplía y aleja (⌥ y arrastrar ya no).
+
+  **0.58.2 (23/12/2026; notas para Claude en comentario, y dos arreglos del Editor)**: las notas para Claude dejan de ser
+  `\textcolor{magenta}{…}` y pasan a ser comentarios, `%> nota` y, para un tramo del tema, `%>> instrucción` … `%<<` (`ESCRITURA.md`,
+  «Notas para Claude»; §8). LaTeX no las ve, así que no cambian el PDF y el tema compila aunque queden. Se escriben con el ⌃C de
+  siempre y magenta, en la app y en VS Code (panel 0.58.2), y se ven en magenta con la etiqueta «Para Claude». Además, las notas
+  antiguas largas se pintan enteras (el color ya no se corta en una nota al pie); ⇧⌘→ en el recuadro de una nota al pie llega, a la
+  segunda, al final del párrafo; y las fórmulas de un renglón que cambia se dibujan de nuevo, así que ya no se quedan pintadas en su
+  sitio viejo (el vídeo de las 12:42). Solo la página y el panel: la app del Mac no hace falta reinstalarla.
+  Cómo probarla: en la app, ⌘R; en VS Code, la tarea *Instalar o actualizar el panel TCEE* y recargar la ventana. En un tema (y ⌘Z
+  después): (1) selecciona unas palabras, ⌃C y magenta: salen `%>>` encima y `%<<` debajo, con el cursor para escribir; sin
+  selección, una línea `%>`. (2) Intro al final de esa línea sigue la nota; en una `%>` vacía, la quita. (3) En 3.B.9, línea 1051, la
+  nota magenta larga se ve magenta entera. (4) En una nota al pie, ⇧⌘→ dos veces: la primera, hasta el final del renglón; la
+  segunda, hasta el final del párrafo. (5) Lo del vídeo de las 12:42 en 3.A.20 (borrar «(E₁)» y pulsar junto a «1+λ»): nada queda
+  pintado en su sitio viejo. (1) y (2), también en VS Code.
