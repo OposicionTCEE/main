@@ -454,6 +454,13 @@ const errores = [], fallos = [];
     mk = await ultimo(p, 'mesaMarcar');
     comprobar(mk.marca.id === idTexto && mk.marca.lineas[0].ancho === 180 && /ensanchado/.test(await p.textContent('.mesa-estado')),
       'un cuadro de texto ensanchado se rehace con su ancho nuevo');
+    // 0.57.5: lo movido queda elegido (⌫ lo borraría); Esc lo suelta, con la envoltura (mesaSeleccion), y la herramienta no cambia
+    const soltadosAntes = (await ops(p, 'mesaSeleccion')).length;
+    const herramientasAntes = (await ops(p, 'mesaHerramienta')).length;
+    await p.keyboard.press('Escape');
+    await espera(p);
+    comprobar((await ops(p, 'mesaSeleccion')).length === soltadosAntes + 1 && (await ops(p, 'mesaHerramienta')).length === herramientasAntes,
+      'lo movido queda elegido: Esc lo suelta (0.57.5)');
     await paleta('seleccionar');
     await pulsar(idNota);
     await espera(p);

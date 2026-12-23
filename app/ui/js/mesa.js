@@ -1832,6 +1832,10 @@ window.PantallaMesa = (() => {
       const d = doc();
       const m = d && e.doc === d.id && d.marcas.find((x) => x.id === e.marca);
       if (!m || !e.caja) return;
+      // 0.57.5: la movida queda elegida, como en Acrobat (la envoltura ya la deja con su contorno): ⌫ la borra, ↩ la abre y Esc la
+      // suelta. Antes solo la elegía un clic, y ⌫ justo después de moverla no hacía nada (hasta la 0.57.2, volvía de sección)
+      seleccion = null;
+      elegida = m.id;
       const antes = foto(m);   // 0.52: para deshacerlo
       m.version = (m.version || 0) + 1;
       m.lineas = [e.caja];

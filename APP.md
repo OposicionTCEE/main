@@ -2179,3 +2179,8 @@ después.
   Cómo probarla: instalar con la tarea de siempre. En el registro no debe salir ningún «warning:» y sí «Pruebas del visor: 1724
   de 1724». En la Mesa, todo como antes: abrir un PDF, cambiarlo en otro programa (se recarga solo) y volver a una pestaña que
   lleve un rato sin verse (se reabre).
+
+  **0.57.5 (23/12/2026; lo movido queda elegido)**: en la Mesa, una nota o un cuadro de texto que se acaba de arrastrar se queda
+  elegido, como en Acrobat: ⌫ lo borra, ↩ lo abre y Esc lo suelta (antes había que pulsarlo otra vez). Solo la página.
+  Cómo probarla: abrir la app (o ⌘R). En la Mesa, arrastrar una nota a otro sitio y pulsar ⌫: se borra (⌘Z la devuelve). Lo
+  mismo con un cuadro de texto.
