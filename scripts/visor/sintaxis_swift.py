@@ -20,8 +20,9 @@ Desde la 0.58, con --ipad, la app del iPad (app/ipad, VISOR.md §13), que se com
 app/ipad/*.swift; que no use nada del Mac (ni AppKit, Cocoa, PDFKit, WebKit, ni NS* que no sean de Foundation o de UIKit, ni
 lo que solo tiene macOS, ni los tipos que solo se declaran fuera del núcleo: la vista del Mac, TCEE.swift o los bloques del
 Mac del núcleo); los nombres repetidos en el módulo (núcleo y app/ipad); que las reglas copiadas de MesaLectura en
-PedidosTactil.swift sigan iguales que las del Mac (COPIAS_MAC); y que Info.plist sea un plist con lo que la app necesita
-(la escena, EscenaTCEE, declarada con @objc).
+PedidosTactil.swift y, desde la 0.59, en TextoTactil.swift (seleccionar, copiar y buscar) sigan iguales que las del Mac
+(COPIAS_MAC: sus funciones y sus números); y que Info.plist sea un plist con lo que la app necesita (la escena, EscenaTCEE,
+declarada con @objc).
 
 Uso: python3 scripts/visor/sintaxis_swift.py FICHERO.swift [...]   (sale con 1 si algún fichero tiene errores)
      python3 scripts/visor/sintaxis_swift.py --modulos [app/mac]    (sale con 1 si hay errores o nombres repetidos)
@@ -234,8 +235,17 @@ IPAD_NS = FOUNDATION_NS | {'NSCoder', 'NSObjectProtocol', 'NSLayoutConstraint', 
                            'NSSetUncaughtExceptionHandler', 'NSException', 'NSNotification', 'NSDirectionalRectEdge',
                            'NSKeyValueObservation', 'NSLayoutAnchor', 'NSLayoutDimension'}
 MAC_SOLO_IPAD = re.compile(r'\bimport\s+(AppKit|Cocoa|WebKit|PDFKit)\b|homeDirectoryForCurrentUser|\bProcess\s*\(\s*\)')
-COPIAS_MAC = ['escalaPequena', 'sobranAlLlegar', 'ordenDibujos', 'mejorQueCabe', 'siguienteParaPedir', 'posicionReabierta']
-CONSTANTES_MAC = ['ladoPequeno', 'enVueloMaximo', 'buenasEnVueloMaximo', 'pantallasLejos', 'pausaPellizco', 'encogerMaximo']
+# Por fichero de app/ipad: las funciones copiadas de MesaLectura y sus números (static let), que tienen que seguir iguales
+COPIAS_MAC = {
+    'PedidosTactil.swift': (['escalaPequena', 'sobranAlLlegar', 'ordenDibujos', 'mejorQueCabe', 'siguienteParaPedir',
+                             'posicionReabierta'],
+                            ['ladoPequeno', 'enVueloMaximo', 'buenasEnVueloMaximo', 'pantallasLejos', 'pausaPellizco',
+                             'encogerMaximo']),
+    # 0.59: seleccionar, copiar, buscar y los enlaces
+    'TextoTactil.swift': (['textoDeSeleccion', 'sinLetras', 'primerHallado', 'pasoHallado'],
+                          ['paginasPorTanda', 'maximoHallados', 'paginasConLetras', 'paginasConBordes', 'paginasConEnlaces',
+                           'anchoPrevia', 'margenSalto']),
+}
 MARCAS_PLIST = ['__VERSION__', '__MINIMO__', '__PLATAFORMA__', '__PLATAFORMA_DT__', '__SDK_NOMBRE__', '__SDK_VERSION__',
                 '__PDFIUM__']
 
@@ -327,24 +337,26 @@ def ipad(base):
     if principales != 1:
         print(f'ipad: tiene que haber un @main en app/ipad, y hay {principales}')
         malos += 1
-    # las reglas copiadas de MesaLectura (PedidosTactil.swift), iguales que en el Mac
+    # las reglas copiadas de MesaLectura (PedidosTactil.swift y, desde la 0.59, TextoTactil.swift), iguales que en el Mac
     ml = os.path.join(mac, 'Visor', 'MesaLectura.swift')
-    pt = os.path.join(carpeta, 'PedidosTactil.swift')
-    if os.path.isfile(ml) and os.path.isfile(pt):
+    for fichero, (copias, numeros) in COPIAS_MAC.items():
+        pt = os.path.join(carpeta, fichero)
+        tipo = fichero[:-6]
+        if not (os.path.isfile(ml) and os.path.isfile(pt)):
+            print(f'ipad: faltan MesaLectura.swift o {fichero} para comparar las reglas copiadas')
+            malos += 1
+            continue
         fm, fi = funciones(open(ml, 'rb').read()), funciones(open(pt, 'rb').read())
-        for n in COPIAS_MAC:
+        for n in copias:
             if fm.get(n) != fi.get(n) or len(fm.get(n, [])) != 1:
-                print(f'ipad: PedidosTactil.{n} no es igual que MesaLectura.{n} (o falta en uno de los dos)')
+                print(f'ipad: {tipo}.{n} no es igual que MesaLectura.{n} (o falta en uno de los dos)')
                 malos += 1
         cm = constantes(limpio(open(ml, encoding='utf-8').read()))
         ci = constantes(limpio(open(pt, encoding='utf-8').read()))
-        for n in CONSTANTES_MAC:
+        for n in numeros:
             if n not in cm or cm.get(n) != ci.get(n):
-                print(f'ipad: PedidosTactil.{n} ({ci.get(n)}) no es igual que MesaLectura.{n} ({cm.get(n)})')
+                print(f'ipad: {tipo}.{n} ({ci.get(n)}) no es igual que MesaLectura.{n} ({cm.get(n)})')
                 malos += 1
-    else:
-        print('ipad: faltan MesaLectura.swift o PedidosTactil.swift para comparar las reglas copiadas')
-        malos += 1
     # Info.plist: un plist, con sus marcas y la escena declarada con @objc
     plantilla = os.path.join(carpeta, 'Info.plist')
     try:

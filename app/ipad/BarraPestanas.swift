@@ -1,7 +1,8 @@
 // La app del iPad (0.58, F6; main/VISOR.md §13) · La barra de arriba: el botón Documentos y las pestañas de los PDF abiertos.
 //
 // Como las pestañas de la Mesa en el Mac (mesa.js), pero nativas: un toque en una pestaña la pone a la vista; su ×, la cierra;
-// Documentos enseña la lista de los PDF del iPad. Si hay muchas, las pestañas se desplazan a lo ancho.
+// Documentos enseña la lista de los PDF del iPad. Si hay muchas, las pestañas se desplazan a lo ancho. Desde la 0.59, a la
+// derecha, la lupa: abre (o cierra) la barra de búsqueda del PDF a la vista (BuscadorTactil.swift); con la lista, apagada.
 
 import UIKit
 
@@ -72,6 +73,12 @@ final class BarraPestanas: UIView {
     var alDocumentos: () -> Void = {}
     var alElegir: (Int) -> Void = { _ in }
     var alCerrar: (Int) -> Void = { _ in }
+    /// 0.59: la lupa
+    var alBuscar: () -> Void = {}
+    /// 0.59: si se ve la barra de búsqueda (la lupa, resaltada)
+    var buscando = false {
+        didSet { if buscando != oldValue { ponerLupa() } }
+    }
     /// Lo que no se puede tapar: la barra de estado, arriba, y los botones de la ventana de iPadOS 26, a la izquierda
     var margenes = UIEdgeInsets.zero {
         didSet { if margenes != oldValue { setNeedsLayout() } }
@@ -80,6 +87,7 @@ final class BarraPestanas: UIView {
     static let alto: CGFloat = 50
 
     private let botonDocumentos = UIButton(type: .system)
+    private let botonBuscar = UIButton(type: .system)        // 0.59
     private let carril = UIScrollView()
     private var fichas: [FichaPestana] = []
     private let raya = UIView()
@@ -90,12 +98,16 @@ final class BarraPestanas: UIView {
         backgroundColor = UIColor.secondarySystemBackground
         botonDocumentos.addTarget(self, action: #selector(documentos), for: .touchUpInside)
         addSubview(botonDocumentos)
+        botonBuscar.addTarget(self, action: #selector(buscar), for: .touchUpInside)
+        botonBuscar.accessibilityLabel = "Buscar en este PDF"
+        addSubview(botonBuscar)
         carril.showsHorizontalScrollIndicator = false
         carril.showsVerticalScrollIndicator = false
         addSubview(carril)
         raya.backgroundColor = UIColor.separator
         addSubview(raya)
         ponerBoton()
+        ponerLupa()
     }
 
     required init?(coder: NSCoder) {
@@ -106,6 +118,7 @@ final class BarraPestanas: UIView {
     func poner(_ lista: [(n: Int, titulo: String)], activa: Int?, enLista: Bool) {
         self.enLista = enLista
         ponerBoton()
+        botonBuscar.isEnabled = !enLista && activa != nil      // 0.59: solo con un PDF a la vista
         let antes = fichas.map { $0.n }
         let ahora = lista.map { $0.n }
         if antes != ahora {
@@ -138,7 +151,9 @@ final class BarraPestanas: UIView {
         botonDocumentos.frame = CGRect(x: izquierda, y: arriba + (alto - 36) / 2, width: ceil(tam.width), height: 36)
         let x0 = botonDocumentos.frame.maxX + 8
         let derecha = max(8, margenes.right + 8)
-        carril.frame = CGRect(x: x0, y: arriba, width: max(0, b.width - x0 - derecha), height: alto)
+        // 0.59: la lupa, a la derecha del todo; las pestañas, entre Documentos y ella
+        botonBuscar.frame = CGRect(x: b.width - derecha - 44, y: arriba + (alto - 36) / 2, width: 44, height: 36)
+        carril.frame = CGRect(x: x0, y: arriba, width: max(0, botonBuscar.frame.minX - 8 - x0), height: alto)
         var x: CGFloat = 0
         for f in fichas {
             let w = f.anchoPreferido()
@@ -160,7 +175,19 @@ final class BarraPestanas: UIView {
         botonDocumentos.configuration = c
     }
 
+    /// 0.59: la lupa, resaltada mientras se ve la barra de búsqueda
+    private func ponerLupa() {
+        var c = buscando ? UIButton.Configuration.tinted() : UIButton.Configuration.plain()
+        c.image = UIImage(systemName: "magnifyingglass")
+        c.cornerStyle = .medium
+        botonBuscar.configuration = c
+    }
+
     @objc private func documentos() {
         alDocumentos()
+    }
+
+    @objc private func buscar() {
+        alBuscar()
     }
 }

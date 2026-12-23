@@ -6,7 +6,8 @@
 # y app/ipad, sin la vista del Mac ni TCEE.swift ni Pruebas; para el simulador, en el modo de Swift 5; con PDFium, el módulo
 # CPDFium y la biblioteca por su ruta con su rpath), el paquete TCEE.app que instala (Info.plist en binario, con la escena y lo
 # que dice de PDFium; PDFium y sus licencias dentro; firmado), el iPad elegido, los PDF copiados a sus Documentos y cómo se
-# abre (y qué dice si se cae). No compila Swift de verdad: eso solo se ve en el Mac (VISOR.md §11 y §13).
+# abre (y qué dice si se cae; desde la 0.59, también qué dice que hay que probar). No compila Swift de verdad: eso solo se ve
+# en el Mac (VISOR.md §11 y §13).
 # Uso: bash app/pruebas/ipad.sh   (sale con 0 si todo está bien)
 
 set -u
@@ -422,7 +423,8 @@ PY
 
 caso "todo bien (PDFium ya sacado, con su marco)" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_TEXTO=Simulador: iPad Pro 13-inch (M5), iPadOS 27.3" "SIM_ESPERA_LLAMADA=simctl boot UDID-PRO13" \
-  "SIM_ESPERA_TEXTO=✅ La app TCEE" "SIM_ESPERA_TEXTO=copiados ahora"
+  "SIM_ESPERA_TEXTO=✅ La app TCEE" "SIM_ESPERA_TEXTO=copiados ahora" \
+  "SIM_ESPERA_TEXTO=Qué probar (main/APP.md §21, «0.59»" "SIM_ESPERA_TEXTO=4. Buscar: la lupa"
 caso "Xcode 27, sin la app Simulator: el iPad, a la vista en Device Hub" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_LLAMADA=open devices://device/open?id=UDID-PRO13" "SIM_ESPERA_TEXTO=a la vista en Device Hub" \
   "SIM_SIN_LLAMADA=Simulator.app"

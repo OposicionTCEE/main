@@ -172,6 +172,33 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   `progreso.js`), el pintado entero, ⌃C con `envolver`, el `%` que pasa a `\%` y los avisos; fuera lo de `%>`.
   `scripts/notas_claude_migrar.js`, rehecho: la definición en los 146 preámbulos y las 216 notas antiguas a `\agente{`;
   `compilar.sh` dice cuándo falla por una nota sin cerrar. Solo la página y el panel: T no cambia.
+- **0.59, la tercera de F6: seleccionar, copiar, los enlaces y buscar en el iPad, en el simulador** (23/12/2026; el usuario:
+  «ejecuta estos con un agente»; la hizo un agente, sin compilador: la primera fabricación de verdad será la de la tarea). Lo de
+  la Mesa del Mac de F3 (0.40–0.47) y la búsqueda (0.29), con las reglas del núcleo tal cual y los gestos de iPadOS (§13,
+  «Seleccionar, copiar, enlaces y buscar (0.59)»; decisiones en §2, filas «(0.59)»):
+  - Seleccionar: mantener pulsado, la palabra y, sin soltar, por palabras (desplazando al llegar al borde, `AlBorde`); el doble
+    toque, la palabra (fuera del texto, el zoom de la 0.58); el triple, el párrafo; dos asas que se arrastran, por letras, con
+    la regla de columnas; un toque fuera, nada seleccionado. Pintado como en el Mac (el azul de las selecciones a 0,3; lo
+    hallado, amarillo y naranja a 0,4), en dos capas del lienzo encima de las páginas; R6 (10 páginas de letras, en total).
+  - Copiar: el menú de edición del sistema (`UIEditMenuInteraction`) con «Copiar», y ⌘C por Edición › Copiar del sistema
+    (`copy(_:)`); el texto, el de `MesaLectura.textoDeSeleccion` copiado en `TextoTactil` (Copiar, Repetidos y Notas), al
+    `UIPasteboard`.
+  - Enlaces: un toque en un interno salta a su sitio, con «Volver a la página N» abajo a la izquierda, ⌘[ y ⌘] y ⌃⌘← y ⌃⌘→
+    (`HistorialSaltos`); una web, preguntando antes de abrirla en Safari; mantener pulsado un interno, la vista previa de su
+    destino (`DocumentoPDFium.recorte`), que un toque lleva allí.
+  - Buscar: la lupa de la barra (o ⌘F) abre una barra de búsqueda con el número de hallazgos, anterior y siguiente (y ⌘G,
+    ⇧⌘G); la búsqueda del núcleo, por tandas en la cola del motor, con R7 (el texto plegado de cada página, en su pestaña).
+  - Registro (`~/.tcee/ipad.log`): líneas `lectura seleccionar`, `copiar` (las cuentas de `Copiar.linea`), `buscar` (cuántas
+    letras tiene lo buscado y los hallazgos), `enlace`, `volver`, `adelante`, `vista previa` y `al borde`; nunca lo copiado ni
+    lo buscado.
+  - Ficheros: `app/ipad/TextoTactil.swift`, `SeleccionTactil.swift` y `BuscadorTactil.swift`, nuevos; `LecturaTactil.swift`,
+    `MesaTactil.swift`, `PantallaPrincipal.swift` y `BarraPestanas.swift`, cambiados (§3). El núcleo no cambia (ni
+    `nucleo.txt`) y el Mac tampoco (solo `VERSION`): no hace falta reinstalarlo; T no cambia.
+  - Pruebas en la nube: `sintaxis_swift.py --ipad` (con la copia de `TextoTactil` comprobada: cuatro funciones y siete números;
+    tres cambios metidos a propósito, los tres vistos), `--nucleo` y `--modulos`, 0 problemas; `app/pruebas/ipad.sh`, 33 de 33
+    (el primer caso mira también lo que hay que probar en la 0.59: con el guion de la 0.58, falla); `instalador.sh`, 16 de 16.
+  - Sin probar (no hay swiftc ni simulador en la nube): que compile, los gestos con el ratón de Device Hub, si Device Hub pasa
+    ⌘C y ⌘F a la app, y el `override` de `find`, `findNext` y `findPrevious` [Probable: como el de `copy`, del mismo protocolo].
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1749,6 +1776,12 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 23/12/2026 | Los PDF de prueba: cuatro de los compilados de los temas (el más pequeño, el más grande y dos de en medio, por tamaño), solo al simulador (0.58) | Son del usuario y nunca van a git; el corpus privado (`~/.tcee/corpus`) no se usa. Siempre los mismos, para comparar una prueba con otra; los que ya están iguales no se copian otra vez |
 | 23/12/2026 | MuPDF desde sus fuentes para el iPad, a la 0.60 (0.58) | En el Plan, guardar las marcas en el iPad es la 0.60; la 0.58 no lo necesita y bajar sus fuentes pediría otro visto bueno. §10b lo ponía en la 0.58 |
 | 23/12/2026 | La lista del núcleo, en `app/ipad/nucleo.txt` (0.58) | La necesitan el guion (qué compila) y `sintaxis_swift.py` (`--nucleo`, `--ipad`): una sola lista para los dos |
+| 23/12/2026 | Seleccionar, copiar, enlaces y buscar en el iPad sin tocar el núcleo ni el Mac (0.59) | Las reglas ya están en el núcleo (Seleccion, Clics, Copiar, Repetidos, Notas, Busqueda, Enlaces, AlBorde) y se usan tal cual; lo que falta es lo que hace MesaLectura con ellas (estado y gestos), que es de AppKit. Sus funciones puras que hacen falta (`textoDeSeleccion`, `sinLetras`, `primerHallado`, `pasoHallado` y siete números) se copian en `app/ipad/TextoTactil.swift`, y `sintaxis_swift.py --ipad` comprueba que siguen iguales, como las de la 0.58: moverlas al núcleo obligaría a reinstalar el Mac sin compilador en la nube. El Mac no cambia (solo `VERSION`) |
+| 23/12/2026 | Los gestos, los de iPadOS (0.59): mantener pulsado, la palabra (y, sin soltar, por palabras); el doble toque, la palabra; el triple, el párrafo; las asas, por letras; un toque fuera, quita lo seleccionado | El encargo del 23/12 («como en iPadOS»). El doble toque era el zoom de la 0.58: sobre el texto pasa a elegir la palabra y fuera del texto (margen, gris, página sin texto: la letra «más cercana» o ninguna) sigue siendo el zoom, decidido cuando llegan las letras de la página. Con algo seleccionado, un toque solo lo quita (no sigue un enlace), como en iPadOS; en lo seleccionado, saca o quita el menú. Mantener pulsado en un signo o un blanco parte de esa letra (en el Mac, el doble clic ahí no hace nada) [Suposición: más natural con el dedo] |
+| 23/12/2026 | Copiar y buscar con las órdenes de edición del sistema: `copy`, `find`, `findNext` y `findPrevious` de `UIResponderStandardEditActions` en PantallaPrincipal, con `canPerformAction` (0.59) | Son las del menú de iPadOS (Edición › Copiar y Buscar, con ⌘C, ⌘F, ⌘G y ⇧⌘G): un `UIKeyCommand` con el mismo atajo choca con ellas («Ensure all keyboard shortcuts are unique», foro de Apple 793039). Se escriben con `override`, como `copy(_:)` en el código de otros [Probable para `find`: el mismo protocolo; sin compilar]. ⌘[ y ⌘] (Safari) y ⌃⌘← y ⌃⌘→ (la Mesa del Mac), con `UIKeyCommand` |
+| 23/12/2026 | El menú de edición, propio: solo «Copiar» (`UIEditMenuInteraction`, `editMenuInteraction(_:menuFor:suggestedActions:)`, sin las acciones que propone el sistema) (0.59) | Así sale siempre en español y solo con lo que la app hace; sus métodos, como en el ejemplo de Apple de la WWDC22 (sesión 10071) |
+| 23/12/2026 | Enlaces en el iPad: un toque en los internos salta (con «Volver a la página N»); las webs, solo `http` y `https`, tras preguntar (Cancelar o Abrir en Safari); los de fichero, un aviso; mantener pulsado un interno, su vista previa, que un toque lleva al destino (0.59) | El encargo: «preguntar antes de abrirla en Safari (no abrir nada solo)». En el Mac, ⌘+clic; en el iPad no hay ⌘ en el dedo. Un `file:` del PDF lleva al ordenador donde se hizo: en el iPad no existe. La vista previa, como la de los enlaces de iPadOS: se queda al soltar, hasta otro toque |
+| 23/12/2026 | La barra de búsqueda debajo de la de pestañas, empujando la lectura (no encima de ella); busca sola a los 0,35 s de dejar de escribir; Intro, el siguiente (0.59) | Encima taparía el principio de la página. En el registro, solo cuántas letras tiene lo buscado (en el Mac, sus 40 primeras): el encargo, «nunca el texto copiado ni lo buscado» |
 
 ## 3. Mapa de ficheros
 
@@ -1818,7 +1851,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/memoria_pdfium.py` | Memoria que retiene PDFium al leer un PDF entero y lo que cuesta soltarla (§9, «Memoria»); repetirlo al cambiar de versión de PDFium | antes de F2 |
 | `scripts/visor/casos_coordenadas.py` | Genera esos casos con pypdfium2; antes comprueba las fórmulas (copiadas en Python) contra PDFium | 0.14 |
 | `scripts/visor/seleccion.py` | Pruebas de selección sobre el corpus; es la especificación ejecutable de la regla vigente (§7). Desde la 0.40, con `seleccion_regla.py` (la letra de cada punto y lo que se pinta, como la app; `--ver` dibuja eso) y `trozos` en los casos; desde la 0.41, con la regla de columnas (el texto, de las letras que quedan); desde la 0.44, «copia» en los casos y `--escribir-copias`; desde la 0.45, `Pagina.caja_giro` y `Pagina.artefactos`, y sin cabeceras ni pies entre páginas; desde la 0.45.2, las notas al final de la copia; desde la 0.46, `seleccionar(…, clics)` y casos sin «hasta» | F0 |
-| `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube); con `--modulos`, también los nombres repetidos entre ficheros que se compilan juntos (20/12/2026); desde la 0.57, `--nucleo`; desde la 0.58, la lista del núcleo sale de `app/ipad/nucleo.txt` y `--ipad` (la app del iPad: §13) | 0.14 |
+| `scripts/visor/sintaxis_swift.py` | Sintaxis de Swift con tree-sitter (no hay swiftc en la nube); con `--modulos`, también los nombres repetidos entre ficheros que se compilan juntos (20/12/2026); desde la 0.57, `--nucleo`; desde la 0.58, la lista del núcleo sale de `app/ipad/nucleo.txt` y `--ipad` (la app del iPad: §13); desde la 0.59, `COPIAS_MAC` por fichero de `app/ipad` (también `TextoTactil.swift`) | 0.14 |
 | `scripts/instalar_app.sh` | `FUENTES` = `TCEE.swift` + `Visor/*.swift`; paso 2a, PDFium (§10); paso 2b, pruebas antes de tocar `/Applications`, y sin PDFium si con él fallan; desde la 0.30, paso 2c, la memoria apartada (tres medidas; solo informa; fuera desde la 0.32); desde la 0.36, paso 5, la marca de la prueba fija (con PDFium y el libro del corpus); desde la 0.55 (F5), sin el paso 5 (la prueba fija) y, sin PDFium, el aviso dice que la Mesa no podrá abrir PDF | 0.14 |
 | `app/pruebas/instalador.sh` | Prueba del instalador con un Mac simulado: 11 casos, 6 de PDFium con un paquete falso; de la 0.36 a la 0.54, la marca de la prueba fija en cada caso y uno sin el libro del corpus; desde la 0.55, en ningún caso deja la marca ni habla de la prueba fija, aunque quede una petición de antes, y sin PDFium el aviso dice que la Mesa no podrá abrir PDF | 0.14 |
 | `app/mac/TCEE.swift` | `MesaMac` (puente, §6) y `VistaMesa` (PDFKit): el visor actual. Desde la 0.15, sus medidas (§9) y `PaginaMedida` / `DelegadoMedidas`; desde la 0.16, `probarPDFium` (puerta 0). Desde la 0.23, el menú Pruebas (fingir los avisos de memoria; de prueba, en F5 fuera); desde la 0.25, los atascos en `medida desplazar` (`vigia`); desde la 0.36, Pruebas › Prueba fija del visor y la prueba sola tras instalar (`lanzarPruebaFija`, `PruebaFija.tomarPendiente`); desde la 0.44, `mesaCopiar` con el visor de prueba contesta al acabar `MesaLectura.copiar(listo:)`; desde la 0.47, la orden `mesaVolver` y `MesaMac.volver` (el historial de PDFKit); desde la 0.52, las órdenes `mesaRestaurarMarca`, `mesaDestacar` y `mesaHistorial` (`Puente.historialMesa`) y Edición › Deshacer y Rehacer (`Delegado.deshacerMenu`, `rehacerMenu` y `validateMenuItem`); desde la 0.53, `mesaRecortar` también con el visor propio y la tarjeta del recorte en `ControlesDeLaMesa`; desde la 0.54, el área de seguimiento de la tarjeta (`TarjetaRecorte.alRaton`) y `ControlesDeLaMesa.alRatonTarjeta`. **Desde la 0.55 (F5)**, solo el visor propio: fuera `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`, `PaginaMedida`, `DelegadoMedidas`, `probarPDFium`, el modo de medida, el menú Pruebas, la prueba fija y casi todo `MesaMac`, que se queda con `avisar`, `elegir`, `alPortapapeles` y `ejecutarGuardado`; el puente manda todas las órdenes de la Mesa a `MesaLectura` (§6) y, sin PDFium, `mesaAbrir` contesta `sin-pdfium` (`Puente.sinPDFium`); sin `import PDFKit` | 0.8 |
@@ -1844,18 +1877,21 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `scripts/visor/mupdf_nube.sh` | En la nube: PyMuPDF 1.26.5 en un entorno (`/tmp/venv-pymupdf1265`), la suma de su biblioteca y `tcee-guardar` fabricada con ella | 0.57 |
 | `~/.tcee/mupdf/` (Mac, fuera de git) | `1.26.10/lib/libmupdf.dylib` y `1.26.10/include/` (la copia de PyMuPDF), `tcee-guardar` y `aprobado` (`herramienta=` su suma, `mupdf=`, `pymupdf=`, `fecha=`) | 0.57 |
 | `app/ipad/AppTCEE.swift` | La app del iPad (§13): `AppTCEE` (`@main`; su línea al abrirse y la escena, también en código) y `EscenaTCEE` (`@objc`, la de Info.plist: la ventana con `PantallaPrincipal`) | 0.58 |
-| `app/ipad/PantallaPrincipal.swift` | La pantalla: la barra y, debajo, la lista o la lectura, colocadas a mano y apartadas de los botones de la ventana de iPadOS 26 (`layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`); ⌘+, ⌘−, ⌘0, ⌘W y ⌘O | 0.58 |
-| `app/ipad/BarraPestanas.swift` | `BarraPestanas` (Documentos y las pestañas, que se desplazan a lo ancho) y `FichaPestana` (el nombre del PDF y su ×) | 0.58 |
+| `app/ipad/PantallaPrincipal.swift` | La pantalla: la barra y, debajo, la lista o la lectura, colocadas a mano y apartadas de los botones de la ventana de iPadOS 26 (`layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`); ⌘+, ⌘−, ⌘0, ⌘W y ⌘O; desde la 0.59, la barra de búsqueda debajo de la de pestañas (`abrirBusqueda`, `cerrarBusqueda`, `programarBusqueda`, `buscarAhora`, `intro`, `pasoHallado`), copiar y buscar con las órdenes de edición del sistema (`copy`, `find`, `findNext`, `findPrevious` y `canPerformAction`), ⌘[, ⌘], ⌃⌘←, ⌃⌘→ y Esc, y la pregunta antes de abrir una web (`preguntarWeb`) | 0.58 |
+| `app/ipad/BarraPestanas.swift` | `BarraPestanas` (Documentos y las pestañas, que se desplazan a lo ancho) y `FichaPestana` (el nombre del PDF y su ×); desde la 0.59, la lupa a la derecha (`alBuscar`, `buscando`) | 0.58 |
 | `app/ipad/ListaPDF.swift` | `ListaPDF` (la tabla de los PDF de Documentos, con los abiertos marcados), `DocumentosTactil` (la lista, sin UIKit, por nombre como el Finder) y `DocumentoListado` | 0.58 |
-| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil` | 0.58 |
-| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil` | 0.58 |
+| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil`; desde la 0.59, en el lienzo, los recuadros de lo hallado y de lo seleccionado en dos capas encima de las páginas (`seleccionDe`, `hallazgosDe`, `recuadrosCambiados`, `ponerRecuadros`, los colores del Mac) y, en la vista, los gestos (un toque, el doble, el triple y mantener pulsado, en la de desplazamiento; `alEmpezarToque`, con su delegado), las asas (`colocarAsas`, `arrastrarAsa`), el menú de edición (`UIEditMenuInteraction`: `mostrarMenu`, `ocultarMenu`), el botón «Volver a la página N» (`ponerVolver`), la vista previa (`ponerPrevia`), `zoomPorDobleToque` y `desplazarPor` | 0.58 |
+| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil`; desde la 0.59, seleccionar (`GestoSeleccion`, `tocar`, `dobleToque`, `tripleToque`, `mantener`, `arrastrarAsa`, `actualizarSeleccion`, `refrescarSeleccion`, `lineasAsas`, `mostrarMenu`, `pedirLetras`, `pedirBordes`, R6), desplazar al llegar al borde (`mirarBorde`, `vueltaBorde`, `pararBorde`), copiar (`copiar`), buscar (`buscar`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `PestanaTactil.plegados`) y los enlaces (`pedirEnlaces`, `seguir`, `irADestino`, `irEnHistorial`, `volver`, `adelante`, `pedirPrevia`; `PestanaTactil.historial`), como MesaLectura | 0.58 |
 | `app/ipad/PedidosTactil.swift` | `PedidosTactil`: las reglas puras de MesaLectura, copiadas tal cual (`sintaxis_swift.py --ipad` lo comprueba), y `ConjuntoConCerrojo` (como `ConjuntoSeguro`) | 0.58 |
+| `app/ipad/TextoTactil.swift` | `TextoTactil`: las funciones puras de MesaLectura para seleccionar, copiar y buscar, copiadas tal cual (`textoDeSeleccion`, `sinLetras`, `primerHallado`, `pasoHallado` y siete números; `sintaxis_swift.py --ipad` lo comprueba), y las pocas del iPad: `lineaAsa`, `puntoDeAsa`, `enSeleccion` y `cuentaHallazgos` | 0.59 |
+| `app/ipad/SeleccionTactil.swift` | `RecuadroTactil` y `ClaveRecuadroTactil` (lo seleccionado y lo hallado), `AsaTactil` (las asas, con su arrastre) y `PreviaTactil` (la vista previa de un enlace) | 0.59 |
+| `app/ipad/BuscadorTactil.swift` | `BarraBusquedaTactil`: el campo de búsqueda (`UISearchTextField`), cuántos hay y cuál se ve, anterior, siguiente y «Hecho» | 0.59 |
 | `app/ipad/RegistroTactil.swift` | `RegistroTactil` (en el simulador, `~/.tcee/ipad.log`) y `FallosTactil` (lo que dice al caerse y la pila, `~/.tcee/ipad-fallos.log`) | 0.58 |
 | `app/ipad/Info.plist` | La plantilla de Info.plist (con la escena; el guion pone versión, mínimo, plataforma, SDK y PDFium, y la pasa a binario) | 0.58 |
 | `app/ipad/nucleo.txt` | La lista del núcleo del visor: la única (la leen `instalar_ipad.sh` y `sintaxis_swift.py`) | 0.58 |
 | `app/ipad/pdfium.conf` | PDFium del simulador (y, sin usar aún, del iPad): versión, dirección, paquete, tamaño y sha256; desde la 0.58.1, también el de la biblioteca del simulador | 0.58 |
 | `scripts/instalar_ipad.sh` | Fabrica la app del iPad, la instala en un iPad del simulador con unos PDF de temas y la abre (§13), a la vista en Device Hub o en la app Simulator (0.58.1); registro en `app/.ipad.log` | 0.58 |
-| `app/pruebas/ipad.sh` | El guion con un Mac simulado: 33 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse; desde la 0.58.1, Device Hub y la suma de la biblioteca fijada) | 0.58 |
+| `app/pruebas/ipad.sh` | El guion con un Mac simulado: 33 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse; desde la 0.58.1, Device Hub y la suma de la biblioteca fijada; desde la 0.59, el primer caso mira también lo que dice que hay que probar) | 0.58 |
 | `~/.tcee/ipad/simulador`, `~/.tcee/ipad.log`, `~/.tcee/ipad-salida.log`, `~/.tcee/ipad-fallos.log` y `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/` (Mac, fuera de git) | El iPad del simulador que se eligió, el registro de la app, lo que dijo al abrirse, lo que dijo al caerse y PDFium del simulador (con `biblioteca.sha256`) | 0.58 |
 
 **Núcleo del visor** (0.57, F6). Los ficheros de Visor/ que el proyecto del iPad (0.58) usará tal cual, sin AppKit: AlBorde,
@@ -4700,6 +4736,11 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
     23/12/2026 (en `ipad.log`, zoom de 1,65 a 1,83, 1,87 y 5,33). El trackpad desplaza con dos dedos [Probable].
   - `SIMCTL_CHILD_<variable>` pasa una variable a la app al abrirla con `simctl launch`: así lleva `MallocSpaceEfficient=1`,
     como la del Mac por `LSEnvironment` (que iOS no lee).
+  - Los atajos que ya tiene el menú del sistema de iPadOS (Copiar ⌘C, Buscar ⌘F, ⌘G, ⇧⌘G…) no se piden con un `UIKeyCommand`:
+    se hacen las órdenes de edición en el que contesta (`copy`, `find`, `findNext`, `findPrevious` de
+    `UIResponderStandardEditActions`, con `override` y `canPerformAction`), y el menú del sistema las llama (0.59). Un
+    `UIKeyCommand` con el mismo atajo que una orden del menú choca («Ensure all keyboard shortcuts are unique», foro de Apple
+    793039, con ⌘O y `LSSupportsOpeningDocumentsInPlace`) [Probable: sin probar aquí].
 - **VM del puente (`device_bash`):**
   - Es Linux: no compila Swift ni tiene PDFKit. Tiene python3 con pypdf 7.1.1 y no tiene pypdfium2.
   - Cada llamada dura como mucho 180 s; leer los 2339 PDF locales con pypdf costó 141 s.
@@ -4804,6 +4845,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.59 | La tercera de F6 (§1, §2, §13): en el iPad del simulador, seleccionar (mantener pulsado, doble y triple toque, asas, la regla de columnas y desplazar al llegar al borde), copiar (el menú de edición con «Copiar», ⌘C, la regla de Copiar, Repetidos y Notas), los enlaces (un toque, «Volver a la página N», ⌘[ ⌘] ⌃⌘← ⌃⌘→, la vista previa al mantener pulsado, las webs preguntando) y buscar (la lupa y ⌘F, sin tildes, R7); R6 y R7 en `MesaTactil`; `app/ipad/TextoTactil.swift` (copia de lo puro de MesaLectura, comprobada), `SeleccionTactil.swift` y `BuscadorTactil.swift`, nuevos; el registro, sin lo copiado ni lo buscado. El núcleo y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas (la copia de `TextoTactil`, con tres cambios metidos a propósito, los tres vistos); `app/pruebas/ipad.sh` 33/33 (con el guion de la 0.58, 1 falla); `instalador.sh` 16/16. Sin compilar: la primera fabricación, la de la tarea |
 | 23/12/2026 | 0.58.3 | Notas para el agente, `\agente{…}` (§1; ESCRITURA.md; APP.md §8; GUIA_TEMAS.md §7 y §8): `extension/notasClaude.js` reescrito, con su prueba con TeX; en la app, `latexcm.js` (el pintado entero, los avisos, el `%`), `latexhtml.js` (Limpio, en su sitio; los párrafos con listas o fórmulas, en `div`), `escritura.js` (⌃C), `latex.js`, `editor.js` y `agente.js`; en el panel 0.58.3, `notasClaudeVista.js`, `extension.js`, `parser.js` y `progreso.js` (sin `lineasTeX` ni `notasClaudeAparte`); `scripts/notas_claude_migrar.js` (la definición en los 146 preámbulos y las 216 notas antiguas, aprobado por el usuario: se aplica en el Mac tras el traslado); `compilar.sh`; `herramientas/medir_paginas_texto.py`. T no cambia | Nube: notas_claude 114/114 (33 con el mismo DVI y 4 errores avisados), notas_claude_vscode 75/75, ver_notasclaude 82, ver_formulas_renglon 11, prueba_notas_claude_migrar 17/17; las demás del editor y del panel, como antes; con los 146 temas, los títulos y los pendientes, iguales (salvo 11 títulos que llevaban la palabra «magenta» de una nota). Sin WebKit en la nube: el pintado, en el Mac |
 | 23/12/2026 | 0.58.2 | Notas para Claude en comentario (§1; ESCRITURA.md; APP.md §8; GUIA_TEMAS.md §7 y §8): `extension/notasClaude.js` y su prueba con TeX; en la app, `latexcm.js` (las notas de color antiguas, calculadas en todo el tema; las nuevas; el margen; ⌘→; las fórmulas por renglón), `latexhtml.js` (Limpio), `escritura.js` (⌃C, Intro), `agente.js` y `latex.js`; en el panel 0.58.2, `notasClaudeVista.js`, `extension.js`, `parser.js` (`lineasTeX`) y `progreso.js` (`notasClaudeAparte`); `scripts/notas_claude_migrar.js` (la conversión de las 205 notas magenta, por aprobar). T no cambia | Nube: notas_claude 82/82, notas_claude_vscode 69/69, ver_notasclaude 62, ver_formulas_renglon 11 (con el código anterior fallan 3), prueba_notas_claude_migrar 49/49; las demás del editor y del panel, como antes; traslado ensayado dos veces. Sin WebKit en la nube: el pintado en el Mac, por probar |
 | 23/12/2026 | 0.58.1 | El iPad, a la vista en Device Hub (§1, §11, §13): en `instalar_ipad.sh`, la app Simulator del Xcode que se usa o, con Xcode 27, Device Hub con `devices://device/open?id=<UDID>` (o por su identificador), y si no, cómo abrirlo; la biblioteca que no cumple su suma se saca otra vez del paquete; en `app/ipad/pdfium.conf`, la suma de la biblioteca del simulador, fijada; `[weak self]` en los dos `abrir` de `MesaTactil`. El Mac no cambia | Nube: `app/pruebas/ipad.sh` 33 de 33 (siete casos nuevos; con el guion de la 0.58, cinco fallos); `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos` sin problemas; traslado ensayado dos veces. Mac: la 0.58, probada a las 11:25 («Todo bien») |
@@ -4908,9 +4950,48 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 **Qué hace (0.58).** En el simulador del iPad, la app abre los PDF de sus Documentos en pestañas: desplazamiento continuo,
 zoom (pellizco, doble toque y, con teclado, ⌘+, ⌘− y ⌘0), páginas nítidas a la escala de la pantalla (I12, `Encaje`) y los
 trozos del zoom alto, dibujado todo por el motor del núcleo (PDFium), el mismo de la Mesa del Mac. Las reglas de memoria R1–R5,
-como en el Mac (R6 y R7, con seleccionar y buscar, en la 0.59). Aún no: seleccionar, copiar, enlaces, buscar (0.59), marcas
-(0.60, con MuPDF desde sus fuentes e iCloud), el Pencil y el iPad de verdad (0.61) ni la memoria y los conflictos de iCloud en
-él (0.62). Las decisiones, en §2 (filas del 23/12/2026, «(0.58)»); los ficheros, en §3; las trampas del simulador, en §11.
+como en el Mac; desde la 0.59, también R6 y R7, con seleccionar, copiar, los enlaces y buscar (abajo). Aún no: marcas (0.60, con
+MuPDF desde sus fuentes e iCloud), el Pencil y el iPad de verdad (0.61) ni la memoria y los conflictos de iCloud en él (0.62).
+Las decisiones, en §2 (filas del 23/12/2026, «(0.58)» y «(0.59)»); los ficheros, en §3; las trampas del simulador, en §11.
+
+**Seleccionar, copiar, enlaces y buscar (0.59).** Lo de la Mesa del Mac de F3 (§7) y la búsqueda (0.29), con sus reglas, las
+del núcleo, tal cual; lo que en el Mac hace MesaLectura con ellas (estado, gestos, lo que se pide al motor) lo hace
+`MesaTactil`, con sus funciones puras copiadas en `TextoTactil.swift` (comprobadas por `sintaxis_swift.py --ipad`). En
+`VistaLecturaTactil` solo se reconocen los gestos y se dice dónde (puntos del lienzo y de la vista); qué hacen, `MesaTactil`:
+- Los gestos, en la vista de desplazamiento: un toque (espera a que no sea un doble toque), el doble (espera al triple), el
+  triple y mantener pulsado (0,5 s); un delegado del toque se entera de cada dedo al empezar a tocar y se piden ya las letras y
+  los enlaces de esa página (`empiezaToque`), así que al reconocerse el gesto suelen estar.
+- Mantener pulsado: la palabra (`Clics.palabra`; en un signo o un blanco, esa letra, y lejos del texto, nada) y, moviendo el
+  dedo, por palabras (`Clics.extremos`), desplazando al llegar al borde con `AlBorde` (un reloj de 60 Hz, como en el Mac). En un
+  enlace a otra página del documento, en vez de seleccionar, su vista previa (`DocumentoPDFium.recorte` de
+  `Enlaces.franjaPrevia`), que se queda al soltar hasta otro toque; un toque en ella lleva al destino.
+- El doble toque, la palabra; fuera del texto (la letra «más cercana» o ninguna, o fuera de las páginas), el zoom de la 0.58
+  (`zoomPorDobleToque`); si las letras de la página aún no han llegado, se decide al llegar. El triple, el párrafo
+  (`Clics.parrafo`).
+- Las asas (`AsaTactil`, encima de la vista de desplazamiento, con su arrastre): la del principio en el borde izquierdo del
+  primer recuadro de lo seleccionado; la del final, en el derecho del último (`TextoTactil.lineaAsa`). Al arrastrar una, el otro
+  extremo es el ancla y el dedo lleva el suyo, por letras, con la regla de columnas (`Seleccion.franja`); el punto del texto que
+  lleva va un poco hacia dentro de lo seleccionado (`puntoDeAsa`), para que no crezca una letra al empezar.
+- Al acabar cada gesto, el registro (`lectura seleccionar`), las asas y el menú de edición (`UIEditMenuInteraction`, con solo
+  «Copiar», apuntando a lo seleccionado que se ve); desplazar lo quita; un toque en lo seleccionado lo saca o lo quita; fuera de
+  ello, quita lo seleccionado (y no hace más). Esc, también.
+- Lo pintado, como en el Mac (`Seleccion.pagina` con la franja y sin las cabeceras ni los pies entre páginas, `Repetidos`):
+  `RecuadroTactil` en dos capas del lienzo, siempre encima de las páginas (las vistas de página nuevas van debajo de ellas), con
+  los colores del Mac. R6: `LetrasRecientes` de 10 páginas, en total, con los bordes (`pedirBordes`, 200 páginas) y los enlaces
+  (200) de las páginas tocadas; fuera al cerrar o vaciar la pestaña y, con un aviso grave de memoria (R4), los de las demás.
+- Copiar (el menú, o ⌘C por Edición › Copiar del sistema: `copy(_:)` en PantallaPrincipal): `TextoTactil.textoDeSeleccion` en
+  la cola del motor (Copiar, Repetidos y Notas, como en el Mac) y `UIPasteboard.general`; al registro, `Copiar.linea`.
+- Los enlaces: un toque en uno interno salta a su sitio (`Enlaces.altura`, con el margen del Mac) y guarda de dónde se salía
+  (`HistorialSaltos` en la pestaña); «Volver a la página N», abajo a la izquierda, mientras haya adónde volver; ⌘[ y ⌘], ⌃⌘← y
+  ⌃⌘→. Si los enlaces de la página no han llegado, el toque espera hasta 1,5 s. Una web (`http`, `https`): un aviso con la
+  dirección, Cancelar o Abrir en Safari (`UIApplication.open`); un fichero, un aviso de que en el iPad no se puede; correo,
+  teléfono y lo demás, nada (`EnlacePDF.seSigue`).
+- Buscar: la lupa de la barra o ⌘F (`find(_:)`) abre `BarraBusquedaTactil` debajo de la barra de pestañas (la lectura, debajo);
+  busca a los 0,35 s de dejar de escribir y con Intro (si es lo mismo, el siguiente); ⌘G y ⇧⌘G, el siguiente y el anterior. En
+  `MesaTactil`, como en el Mac: por tandas de 4 páginas en la cola del motor, hasta 10 000, con R7 (`PestanaTactil.plegados`:
+  de las páginas ya recorridas, solo se cargan las que tienen lo buscado); lo hallado, resaltado; se va al primero desde la
+  página que se lee. Cambiar de pestaña lo deja y, con la barra abierta, se busca en la nueva; la lista de documentos la cierra.
+- En el registro, solo cuentas y tiempos: ni lo copiado ni lo buscado (de esto, cuántas letras tiene).
 
 **Cómo se fabrica y se prueba** (`scripts/instalar_ipad.sh`, tarea *Probar la app en el simulador de iPad*; nunca toca la
 app del Mac):
@@ -4934,9 +5015,16 @@ app del Mac):
    dijo al abrirse, `~/.tcee/ipad-salida.log`, y al caerse, `~/.tcee/ipad-fallos.log`. Claude los lee por el puente.
 
 **Pruebas.** En la nube no hay swiftc: `python3 scripts/visor/sintaxis_swift.py --ipad` (sintaxis de `app/ipad`, nada del
-Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales e Info.plist) y `bash app/pruebas/ipad.sh`
-(el guion con un Mac simulado, 33 casos). La primera fabricación de verdad, la del usuario con la tarea el 23/12/2026,
-compiló a la primera: 0 errores y 2 avisos de Swift 6.4 (#ImplicitStrongCapture), quitados en la 0.58.1.
+Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales —en `PedidosTactil.swift` y, desde la 0.59, en
+`TextoTactil.swift`— e Info.plist) y `bash app/pruebas/ipad.sh` (el guion con un Mac simulado, 33 casos; desde la 0.59, el
+primero mira también lo que dice que hay que probar). La primera fabricación de verdad, la del usuario con la tarea el
+23/12/2026, compiló a la primera: 0 errores y 2 avisos de Swift 6.4 (#ImplicitStrongCapture), quitados en la 0.58.1. La 0.59,
+escrita sin compilador como la 0.58 y con las mismas formas (`[weak self]` también en los cierres de fuera), está sin fabricar.
 
-**Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift`, al núcleo cuando se toque el Mac; en el iPad
-de verdad (0.61), la firma con la cuenta del usuario (`codesign` o `xcodebuild`) y las IOSurface en la capa (§2).
+**Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift` y `TextoTactil.swift`, al núcleo cuando se
+toque el Mac; en el iPad de verdad (0.61), la firma con la cuenta del usuario (`codesign` o `xcodebuild`), las IOSurface en la
+capa (§2) y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
+seleccionar, como en el Mac). Por ver en el simulador (0.59): que compile (el `override` de `find`, `findNext` y
+`findPrevious`, [Probable]: como el de `copy`, del mismo protocolo), los gestos con el ratón de Device Hub y si Device Hub pasa
+⌘C y ⌘F a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de
+iPadOS 26 (el foro de Apple 793039, con `LSSupportsOpeningDocumentsInPlace`) [Suposición: sin probar].

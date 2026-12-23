@@ -10,11 +10,18 @@
 //   documento y se sueltan sus imágenes; al volver se ve su foto al instante y se reabre.
 // - R4: los avisos de memoria de iPadOS (los mismos que en el Mac, y además el de UIKit, que cuenta como grave).
 // - R5: abiertas en PDFium solo las páginas que se ven (mantenerAbiertas).
-// - R6 y R7 (letras y texto para buscar) llegan con seleccionar y buscar (0.59); R8, las líneas «lectura» de RegistroTactil.
+// - R6 (desde la 0.59): las letras de las 10 últimas páginas usadas, en total (LetrasRecientes, del núcleo), con sus trozos;
+//   R7: el texto plegado de cada página ya recorrida al buscar, en su pestaña (`plegados`), que se va al vaciarla o cerrarla.
+//   R8, las líneas «lectura» de RegistroTactil.
 // La pestaña a la vista es la actual con la lectura en pantalla (no la lista de documentos). MesaTactil, su cupo y sus
 // pestañas, solo en el hilo principal; cada documento, solo en la cola del motor (I9, I11): lo que llega del motor vuelve con
-// DispatchQueue.main.async y lleva la `generacion` de su pestaña (lo de un documento ya cerrado no se usa). Lo de MesaLectura
-// que no está aquí (miniaturas, búsqueda, selección, enlaces, marcas, libros en disco, recarga): en las versiones siguientes.
+// DispatchQueue.main.async y lleva la `generacion` de su pestaña (lo de un documento ya cerrado no se usa).
+// Desde la 0.59, seleccionar, copiar, los enlaces y buscar, como MesaLectura en el Mac (0.29, 0.40–0.47) y con sus reglas,
+// las del núcleo (Seleccion, Clics, Copiar, Repetidos, Notas, Busqueda, Enlaces y AlBorde) o copiadas de MesaLectura
+// (TextoTactil.swift), con los gestos de iPadOS: mantener pulsado (la palabra y, arrastrando, por palabras), el doble toque
+// (la palabra; fuera del texto, el zoom), el triple (el párrafo), las asas y un toque (un enlace o quitar lo seleccionado).
+// El registro dice solo cuentas y tiempos: nunca lo copiado ni lo buscado. Lo de MesaLectura que no está aquí (miniaturas,
+// marcas, libros en disco, recarga): en las versiones siguientes.
 
 import UIKit
 
@@ -40,6 +47,10 @@ final class PestanaTactil {
     var volviendoDesde: Double?
     /// ms (Medidas.ahora) desde que se abrió, hasta que se ven nítidas las páginas de la primera vez (para el registro)
     var abiertaDesde: Double?
+    /// 0.59, R7: el texto plegado (Busqueda.plegado) de cada página ya recorrida al buscar
+    var plegados: [Int: [Unicode.Scalar]] = [:]
+    /// 0.59: los saltos de sus enlaces, para volver y adelante (HistorialSaltos, del núcleo)
+    var historial = HistorialSaltos()
 
     init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
         self.n = n
@@ -64,6 +75,8 @@ final class MesaTactil {
     var alCambiar: () -> Void = {}
     /// Algo que contar al usuario (un PDF que no se pudo abrir): título y texto
     var alAvisar: (String, String) -> Void = { _, _ in }
+    /// 0.59: un enlace a una web: preguntar antes de abrirla en Safari (la dirección y cómo enseñarla); `hecho`, si se abrió
+    var alPreguntarWeb: (URL, String, @escaping (Bool) -> Void) -> Void = { _, _, _ in }
 
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
@@ -100,6 +113,158 @@ final class MesaTactil {
     /// Las rutas que se están abriendo (para no abrir dos veces la misma)
     private var abriendo = Set<String>()
 
+    // 0.59: seleccionar (como en el Mac, 0.40–0.46): lo seleccionado (de la pestaña `seleccionDoc`) y sus recuadros en la
+    // página vista de las páginas de la zona, el gesto en curso, las letras de las últimas páginas usadas (R6) y las pedidas o
+    // que fallaron; y, para quitar las cabeceras y los pies de lo seleccionado entre páginas (Repetidos.swift), los bordes de
+    // cada página leída y los pedidos
+    private var seleccion: SeleccionTexto?
+    private var seleccionDoc = 0
+    private var cajasSeleccion: [Int: CajasSeleccionTactil] = [:]
+    private var gesto: GestoSeleccion?
+    private let letrasRecientes = LetrasRecientes(capacidad: TextoTactil.paginasConLetras)
+    private var letrasPedidas = Set<LetrasRecientes.Clave>()
+    private var letrasFallidas: [LetrasRecientes.Clave: Int] = [:]
+    private var bordesPaginas: [LetrasRecientes.Clave: BordesPagina] = [:]
+    private var bordesPedidos = Set<LetrasRecientes.Clave>()
+    // 0.59: desplazar al llegar al borde arrastrando el dedo (como en el Mac, 0.42): el dedo en lo que se ve (puntos de la
+    // pantalla desde su esquina de arriba a la izquierda), lo que va haciendo y su reloj (60 vueltas por segundo)
+    private var dedoEnVista: CGPoint?
+    private var enBorde: EnBordeTactil?
+    private var relojBorde: Timer?
+    // 0.59: buscar (como en el Mac, 0.29): cada hallazgo con su página y sus recuadros en la página vista, los de cada
+    // página, el actual y la búsqueda que está recorriendo el documento
+    private var encontrados: [EncontradoTactil] = []
+    private var porPagina: [Int: [Int]] = [:]
+    private var encontradoActual = -1
+    private var busqueda: BusquedaTactil?
+    // 0.59: los enlaces (como en el Mac, 0.47): los de las páginas tocadas, con su geometría, los pedidos y los que fallaron;
+    // un toque que llegó antes que los enlaces de su página (se sigue al llegar, si es en menos de `esperaToque`); y la vista
+    // previa: de qué enlace es y si salió al mantener pulsado (hasta soltar, el dedo no selecciona)
+    private var enlacesPaginas: [LetrasRecientes.Clave: (generacion: Int, geometria: GeometriaPagina, enlaces: [EnlacePDF])] = [:]
+    private var enlacesPedidos = Set<LetrasRecientes.Clave>()
+    private var enlacesFallidos: [LetrasRecientes.Clave: Int] = [:]
+    private var toquePendiente: (doc: Int, generacion: Int, pagina: Int, punto: CGPoint, t0: Double)?
+    private var previaDe: EnlaceTactil?
+    private var previaMantenida = false
+    /// 0.59: lo más que se espera a los enlaces de una página para seguir un toque (ms; en el Mac, 1000 con el ratón encima
+    /// desde antes: aquí se piden al empezar a tocar)
+    static let esperaToque: Double = 1500
+
+    /// 0.59: lo seleccionado de una página, en la página vista, con lo que hace falta para saber si sigue valiendo (como
+    /// MesaLectura.CajasSeleccion)
+    struct CajasSeleccionTactil: Equatable {
+        let tramo: ClosedRange<Int>
+        let franja: FranjaColumnas?
+        let quitar: IndexSet        // las cabeceras y los pies que no se pintan
+        let cuantas: Int
+        let cajas: [CGRect]
+        let fuera: Int
+    }
+
+    /// 0.59: un gesto que selecciona (como Arrastre en el Mac): mantener pulsado, el doble o el triple toque, o un asa. De qué
+    /// pestaña, desde cuándo y cómo se hizo (para el registro); la unidad (palabras, párrafos o letras); dónde empezó (la
+    /// página y el punto en la página vista, y el dedo en la vista) y, cuando están las letras de esa página, la letra del
+    /// ancla y su unidad (con un asa, el otro extremo de lo seleccionado, que no se mueve); el foco, donde está el dedo; y si
+    /// ya se soltó. En el doble toque, dónde hacer zoom si no cae sobre el texto (el doble toque de la 0.58); al mantener
+    /// pulsado en un signo o un blanco, desde esa letra (en el Mac, el doble clic ahí no hace nada)
+    fileprivate struct GestoSeleccion {
+        let doc: Int
+        let generacion: Int
+        let t0: Double
+        let como: String
+        let unidad: UnidadSeleccion
+        let paginaAncla: Int
+        let puntoAncla: CGPoint
+        let inicioEnVista: CGPoint
+        var ancla: LetraDePagina? = nil
+        var rangoAncla: ClosedRange<Int>? = nil
+        var comoAncla = ""
+        var sinTexto = false
+        var sinUnidad = false
+        var lejos = false
+        var foco: (pagina: Int, punto: CGPoint)? = nil
+        var focoListo = false
+        var comoFoco = ""
+        var suelto = false
+        var zoomSiNada: CGPoint? = nil
+        var letraSiNoHayPalabra = false
+
+        init(doc: Int, generacion: Int, como: String, unidad: UnidadSeleccion, paginaAncla: Int, puntoAncla: CGPoint,
+             inicioEnVista: CGPoint) {
+            self.doc = doc
+            self.generacion = generacion
+            self.t0 = Medidas.ahora()
+            self.como = como
+            self.unidad = unidad
+            self.paginaAncla = paginaAncla
+            self.puntoAncla = puntoAncla
+            self.inicioEnVista = inicioEnVista
+        }
+    }
+
+    /// 0.59: el desplazamiento al llegar al borde en marcha (como EnBorde en el Mac): hacia dónde va en cada eje (+1 abajo o
+    /// a la derecha, −1 arriba o a la izquierda, 0 nada) y desde cuándo, la última vuelta del reloj, lo que quedó por mover
+    /// por el encaje al píxel (en puntos del lienzo) y, para el registro, cuándo empezó, lo desplazado (puntos de la
+    /// pantalla), la velocidad más alta, hacia dónde fue y la página de arriba al empezar. Los instantes, en milisegundos de
+    /// `Medidas.ahora()`
+    fileprivate struct EnBordeTactil {
+        var sentidoX = 0
+        var sentidoY = 0
+        var desdeX = 0.0
+        var desdeY = 0.0
+        var ultimo: Double
+        var resto = CGPoint.zero
+        let t0: Double
+        var puntos: CGFloat = 0
+        var vMax: CGFloat = 0
+        var hacia = Set<String>()
+        let paginaDesde: Int
+
+        init(ahora: Double, paginaDesde: Int) {
+            ultimo = ahora
+            t0 = ahora
+            self.paginaDesde = paginaDesde
+        }
+    }
+
+    /// 0.59: un sitio donde está lo buscado: su página y sus recuadros en la página vista (como Encontrado en el Mac)
+    fileprivate struct EncontradoTactil {
+        let pagina: Int
+        let cajas: [CGRect]
+    }
+
+    /// 0.59: la búsqueda que está recorriendo el documento (como BusquedaEnCurso en el Mac); `listo`, al acabar: cuántos hay
+    /// y cuál se ve. Sin el texto buscado: solo su consulta plegada (Busqueda.consulta), que no va al registro
+    fileprivate final class BusquedaTactil {
+        let doc: Int
+        let generacionPestana: Int
+        let consulta: [Unicode.Scalar]
+        let listo: (Int, Int) -> Void
+        let inicio: Double
+        var siguiente = 1
+        var encontrados: [EncontradoTactil] = []
+        var desdeTexto = 0          // páginas resueltas con el texto guardado (R7), sin cargarlas en PDFium
+        var desdePDFium = 0         // páginas cargadas en PDFium
+        var sinLetras = 0           // páginas sin ninguna letra (escaneadas sin texto reconocido)
+        var fallos = 0
+
+        init(doc: Int, generacionPestana: Int, consulta: [Unicode.Scalar], listo: @escaping (Int, Int) -> Void, inicio: Double) {
+            self.doc = doc
+            self.generacionPestana = generacionPestana
+            self.consulta = consulta
+            self.listo = listo
+            self.inicio = inicio
+        }
+    }
+
+    /// 0.59: un enlace de una página de una pestaña (como EnlaceEn en el Mac)
+    fileprivate struct EnlaceTactil: Equatable {
+        let doc: Int
+        let generacion: Int
+        let pagina: Int
+        let enlace: EnlacePDF
+    }
+
     init(vista: VistaLecturaTactil) {
         self.vista = vista
         vista.alMoverse = { [weak self] in self?.movido() }
@@ -108,6 +273,23 @@ final class MesaTactil {
         vista.alCambiarTamano = { [weak self] in self?.tamanoCambiado() }
         vista.lienzo.imagenDe = { [weak self] p in self?.imagenPara(p) }
         vista.lienzo.trozosDe = { [weak self] p in self?.trozosPara(p) }
+        // 0.59: lo seleccionado, lo hallado y los gestos (VistaLecturaTactil solo dice dónde: aquí se decide qué se hace)
+        vista.lienzo.seleccionDe = { [weak self] p in self?.recuadrosSeleccion(p) ?? [] }
+        vista.lienzo.hallazgosDe = { [weak self] p in self?.marcasBusqueda(p) ?? [] }
+        vista.alEmpezarToque = { [weak self] c in self?.empiezaToque(c) }
+        vista.alTocar = { [weak self] c in self?.tocar(c) }
+        vista.alDobleToque = { [weak self] c in self?.dobleToque(c) }
+        vista.alTripleToque = { [weak self] c in self?.tripleToque(c) }
+        vista.alMantener = { [weak self] estado, c, enVista in self?.mantener(estado, c, enVista) }
+        vista.alArrastrarAsa = { [weak self] inicio, estado, c, enVista in self?.arrastrarAsa(inicio, estado, c, enVista) }
+        vista.asasDe = { [weak self] in
+            guard let self = self else { return (inicio: nil, fin: nil) }
+            return self.lineasAsas()
+        }
+        vista.haySeleccion = { [weak self] in self?.haySeleccion ?? false }
+        vista.alCopiar = { [weak self] in self?.copiar() }
+        vista.alVolver = { [weak self] in self?.volver(como: "el botón") }
+        vista.alPulsarPrevia = { [weak self] in self?.pulsarPrevia() }
         escucharAvisos()
     }
 
@@ -215,6 +397,11 @@ final class MesaTactil {
             alCambiar()
             return
         }
+        // 0.59: como en el Mac, lo seleccionado y lo hallado no pasan a otra pestaña, ni la vista previa ni un toque pendiente
+        if seleccionDoc != n { borrarSeleccion() }
+        dejarBusqueda()
+        quitarPrevia()
+        toquePendiente = nil
         if let a = actual, a != n {
             guardarPosicion()
             // R3: la que deja de verse hace su foto antes de que la vista cambie de documento
@@ -232,6 +419,7 @@ final class MesaTactil {
         lecturaVisible = true
         vista.isHidden = false
         colocar(t)
+        ponerBotonVolver(t)     // 0.59: el de esta pestaña, si tiene adónde volver
         var linea = "lectura mostrar doc=\(n) página \(t.pagina) zoom \(RegistroTactil.dos(vista.zoom))"
         if t.documento == nil { linea += " (vaciada: se ve la foto y se reabre)" }
         RegistroTactil.anotar(linea)
@@ -264,6 +452,11 @@ final class MesaTactil {
     /// La lista de documentos tapa la lectura: la pestaña a la vista deja de estarlo (R3: su foto y su cuenta)
     func ocultarLectura() {
         guard lecturaVisible else { return }
+        // 0.59: lo seleccionado, lo hallado, la vista previa y un toque pendiente, fuera (como en el Mac sin pestaña)
+        borrarSeleccion()
+        dejarBusqueda()
+        quitarPrevia()
+        toquePendiente = nil
         guardarPosicion()
         if let a = aLaVista {
             dejarDeVer(a)
@@ -282,6 +475,18 @@ final class MesaTactil {
     func cerrar(_ n: Int) {
         guard let t = pestanas.removeValue(forKey: n) else { return }
         orden.removeAll { $0 == n }
+        // 0.59: lo suyo de seleccionar, buscar y los enlaces (como MesaLectura.cerrar)
+        if actual == n || busqueda?.doc == n { dejarBusqueda() }
+        if seleccionDoc == n || gesto?.doc == n { borrarSeleccion() }
+        letrasRecientes.soltar(doc: n)                                       // R6
+        soltarBordes(doc: n)
+        enlacesPaginas = enlacesPaginas.filter { $0.key.doc != n }
+        enlacesFallidos = enlacesFallidos.filter { $0.key.doc != n }
+        letrasFallidas = letrasFallidas.filter { $0.key.doc != n }
+        if toquePendiente?.doc == n { toquePendiente = nil }
+        if previaDe?.doc == n { quitarPrevia() }
+        if actual == n { vista.ponerVolver(pagina: nil) }
+        t.plegados = [:]                                                     // R7
         // R3: ya no cuenta ni está a la vista; si se estaba reabriendo, lo que llegue se cierra (reabierto)
         vaciado.vuelve(n)
         if aLaVista == n { aLaVista = nil }
@@ -556,6 +761,11 @@ final class MesaTactil {
 
     private func movido() {
         guard !colocando, lecturaVisible, let t = pestanaActual() else { return }
+        // 0.59: lo seleccionado de las páginas que entran en la zona (como en el Mac) y, con lo que se ve movido, fuera la
+        // vista previa de un enlace y el menú de edición (un toque en lo seleccionado lo saca otra vez)
+        if seleccion != nil { refrescarSeleccion() }
+        if previaDe != nil || vista.hayPrevia { quitarPrevia() }
+        vista.ocultarMenu()
         // hacia dónde se va, para pedir las pequeñas por delante
         let zona = vista.zonaVisible
         let arriba = zona.minY
@@ -735,6 +945,15 @@ final class MesaTactil {
         guard let t = pestanas[n], aLaVista != n, let d = t.documento else { return }
         t.documento = nil
         t.generacion += 1
+        // 0.59: como en el Mac, R7 y R6 fuera (lo seleccionado se queda: sus recuadros siguen valiendo), y sus bordes y enlaces
+        t.plegados = [:]
+        letrasRecientes.soltar(doc: n)
+        soltarBordes(doc: n)
+        enlacesPaginas = enlacesPaginas.filter { $0.key.doc != n }
+        if gesto?.doc == n {
+            gesto = nil
+            pararBorde()
+        }
         if abiertasPedidas?.doc == n { abiertasPedidas = nil }
         if actual == n {
             deseadas.poner([])
@@ -809,7 +1028,10 @@ final class MesaTactil {
         t.documento = d
         t.generacion += 1
         t.huella = huella
-        if cambio { t.fotos = [:] }
+        if cambio {
+            t.fotos = [:]
+            if seleccionDoc == n { borrarSeleccion() }     // 0.59: sus letras eran las del fichero de antes
+        }
         if otraDisposicion {
             t.disposicion = nueva
             t.paginas = d.paginas
@@ -824,6 +1046,7 @@ final class MesaTactil {
         if aLaVista == n {
             vista.actualizarLienzo()
             pedirDibujos()
+            if seleccion != nil, seleccionDoc == n { refrescarSeleccion() }     // 0.59
         } else {
             // dejó de estar a la vista mientras se reabría: vuelve a contar (si ya contaba, sigue)
             vaciado.dejaDeVerse(n, ahora: segundos())
@@ -872,6 +1095,8 @@ final class MesaTactil {
         let fuera = cupo.soltarNoProtegidas()
         var vaciadas = 0
         if grave {
+            letrasRecientes.soltarTodo(salvo: aLaVista)     // 0.59, R6
+            soltarBordes(salvo: aLaVista)
             for n in pestanas.keys.sorted() where n != aLaVista {
                 guard let t = pestanas[n], t.documento != nil else { continue }
                 vaciado.vuelve(n)
@@ -894,5 +1119,1037 @@ final class MesaTactil {
             _ = Alivio.devolver()
             RegistroTactil.anotar(cabeza + ": \(fuera) imágenes fuera del cupo" + vaciadasTexto + "; \(reciclados) documentos reciclados")
         }
+    }
+
+    // MARK: - Seleccionar (0.59; como MesaLectura en el Mac, 0.40–0.46, con los gestos de iPadOS)
+
+    /// Si hay algo seleccionado en la pestaña a la vista (el menú de edición y ⌘C)
+    var haySeleccion: Bool {
+        guard let n = actual else { return false }
+        return seleccion != nil && lecturaVisible && seleccionDoc == n
+    }
+
+    /// La página (desde 1) que contiene un punto del lienzo; nil fuera de las páginas
+    private func paginaEn(_ t: PestanaTactil, _ c: CGPoint) -> Int? {
+        guard let p = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos), t.disposicion.marco(p).contains(c) else {
+            return nil
+        }
+        return p
+    }
+
+    /// Un dedo empieza a tocar una página: se piden ya sus enlaces y sus letras, para que el gesto que sea (un toque en un
+    /// enlace, el doble toque, mantener pulsado) los tenga al reconocerse (el toque espera a saber que no es un doble toque)
+    private func empiezaToque(_ c: CGPoint) {
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else { return }
+        pedirEnlaces(t, p)
+        if letrasFallidas[LetrasRecientes.Clave(doc: t.n, pagina: p)] != t.generacion { pedirLetras(t, p) }
+    }
+
+    /// Un toque. Con la vista previa de un enlace, solo la quita. Con algo seleccionado, en ello saca o quita el menú de
+    /// edición y fuera de ello lo quita (como en iPadOS, ese toque no hace más). Si no, sigue el enlace que haya: los de otra
+    /// página, a su sitio; las webs, preguntando antes (`seguir`). Si los enlaces de la página aún no han llegado, al llegar
+    private func tocar(_ c: CGPoint) {
+        toquePendiente = nil
+        if previaDe != nil || vista.hayPrevia {
+            quitarPrevia()
+            return
+        }
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil else { return }
+        if seleccion != nil {
+            if seleccionDoc == t.n, let p = paginaEn(t, c), let cs = cajasSeleccion[p] {
+                let m = t.disposicion.marco(p)
+                if TextoTactil.enSeleccion(CGPoint(x: c.x - m.minX, y: c.y - m.minY), cajas: cs.cajas) {
+                    if vista.hayMenu {
+                        vista.ocultarMenu()
+                    } else {
+                        mostrarMenu()
+                    }
+                    return
+                }
+            }
+            borrarSeleccion()
+            return
+        }
+        guard let p = paginaEn(t, c) else { return }
+        let m = t.disposicion.marco(p)
+        let enPagina = CGPoint(x: c.x - m.minX, y: c.y - m.minY)
+        if enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)]?.generacion == t.generacion {
+            if let x = enlaceEn(t, p, enPagina), x.enlace.seSigue { seguir(x, t) }
+            return
+        }
+        toquePendiente = (doc: t.n, generacion: t.generacion, pagina: p, punto: enPagina, t0: Medidas.ahora())
+        pedirEnlaces(t, p)
+    }
+
+    /// El doble toque: sobre el texto, la palabra (Clics.palabra, como el doble clic del Mac); fuera del texto (el margen, el
+    /// gris de entre las páginas, una página sin texto), el zoom de la 0.58. Si las letras de la página aún no han llegado, se
+    /// decide al llegar (`actualizarSeleccion`)
+    private func dobleToque(_ c: CGPoint) {
+        toquePendiente = nil
+        quitarPrevia()
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else {
+            borrarSeleccion()
+            vista.zoomPorDobleToque(en: c)
+            return
+        }
+        empezarGesto(t, p, c, como: "doble toque", unidad: .palabra, zoomSiNada: true)
+    }
+
+    /// El triple toque: el párrafo (Clics.parrafo, con las reglas de copiar; en una tabla, la celda), como el triple clic
+    private func tripleToque(_ c: CGPoint) {
+        toquePendiente = nil
+        quitarPrevia()
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else {
+            borrarSeleccion()
+            return
+        }
+        empezarGesto(t, p, c, como: "triple toque", unidad: .parrafo, zoomSiNada: false)
+    }
+
+    /// Un doble o un triple toque: lo seleccionado de antes, fuera, y un gesto ya soltado en el punto, que se resuelve en
+    /// cuanto están las letras de la página
+    private func empezarGesto(_ t: PestanaTactil, _ p: Int, _ c: CGPoint, como: String, unidad: UnidadSeleccion, zoomSiNada: Bool) {
+        borrarSeleccion()
+        let m = t.disposicion.marco(p)
+        let enPagina = CGPoint(x: c.x - m.minX, y: c.y - m.minY)
+        var g = GestoSeleccion(doc: t.n, generacion: t.generacion, como: como, unidad: unidad, paginaAncla: p,
+                               puntoAncla: enPagina, inicioEnVista: .zero)
+        g.foco = (pagina: p, punto: enPagina)
+        g.suelto = true
+        if zoomSiNada { g.zoomSiNada = c }
+        gesto = g
+        pedirLetras(t, p)
+        actualizarSeleccion()
+    }
+
+    /// Mantener pulsado (en el simulador, el clic sostenido): al empezar, la palabra (o, en un enlace de otra página, la
+    /// vista previa de su destino); moviendo el dedo, por palabras, desplazando al llegar al borde; al soltarlo, el menú de
+    /// edición
+    private func mantener(_ estado: UIGestureRecognizer.State, _ c: CGPoint, _ enVista: CGPoint) {
+        switch estado {
+        case .began:
+            empezarMantener(c, enVista)
+        case .changed:
+            if previaMantenida { return }
+            arrastrar(c, enVista)
+        case .ended, .cancelled, .failed:
+            if previaMantenida {
+                previaMantenida = false
+                return
+            }
+            soltarDedo()
+        default:
+            break
+        }
+    }
+
+    private func empezarMantener(_ c: CGPoint, _ enVista: CGPoint) {
+        toquePendiente = nil
+        previaMantenida = false
+        quitarPrevia()
+        borrarSeleccion()
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else { return }
+        let m = t.disposicion.marco(p)
+        let enPagina = CGPoint(x: c.x - m.minX, y: c.y - m.minY)
+        // en un enlace de otra página del documento, su vista previa (si sus enlaces ya llegaron: se piden al empezar a tocar)
+        if let x = enlaceEn(t, p, enPagina), Enlaces.interno(x.enlace) {
+            previaMantenida = true
+            pedirPrevia(x)
+            return
+        }
+        var g = GestoSeleccion(doc: t.n, generacion: t.generacion, como: "mantener pulsado", unidad: .palabra, paginaAncla: p,
+                               puntoAncla: enPagina, inicioEnVista: enVista)
+        g.foco = (pagina: p, punto: enPagina)
+        g.letraSiNoHayPalabra = true
+        gesto = g
+        dedoEnVista = enVista
+        pedirLetras(t, p)
+        actualizarSeleccion()
+    }
+
+    /// Un asa: al empezar, un gesto por letras con el otro extremo de lo seleccionado de ancla (no se mueve); el dedo lleva
+    /// el extremo del asa, desplazando al llegar al borde; al soltarla, el menú de edición
+    private func arrastrarAsa(_ inicio: Bool, _ estado: UIGestureRecognizer.State, _ c: CGPoint, _ enVista: CGPoint) {
+        switch estado {
+        case .began:
+            vista.ocultarMenu()
+            pararBorde()
+            guard let s = seleccion, lecturaVisible, let t = pestanaActual(), seleccionDoc == t.n, t.documento != nil else { return }
+            let fija = inicio ? s.hasta : s.desde
+            var g = GestoSeleccion(doc: t.n, generacion: t.generacion, como: inicio ? "asa del principio" : "asa del final",
+                                   unidad: .letra, paginaAncla: fija.pagina, puntoAncla: .zero, inicioEnVista: enVista)
+            g.ancla = fija
+            g.rangoAncla = fija.indice...fija.indice
+            g.comoAncla = "el otro extremo"
+            gesto = g
+            arrastrar(c, enVista)
+        case .changed:
+            arrastrar(c, enVista)
+        case .ended, .cancelled, .failed:
+            soltarDedo()
+        default:
+            break
+        }
+    }
+
+    /// El dedo se mueve con un gesto en marcha: el foco y, si está junto a un borde, desplazar (mirarBorde)
+    private func arrastrar(_ c: CGPoint, _ enVista: CGPoint) {
+        guard let g = gesto, !g.suelto else { return }
+        dedoEnVista = enVista
+        moverFoco(c)
+        mirarBorde()
+    }
+
+    /// El foco: el punto de la página más cercana, dentro de lo que se ve, y lo seleccionado va del ancla a él. Lo llaman el
+    /// dedo y el reloj del borde, con el mismo sitio de la pantalla en lo que se ve después de desplazar
+    private func moverFoco(_ c0: CGPoint) {
+        guard var g = gesto, !g.suelto, let t = pestanaActual(), t.n == g.doc, t.generacion == g.generacion else { return }
+        let c = Seleccion.dentro(c0, de: vista.zonaVisible)
+        if let q = Seleccion.paginaCercana(c, marcos: t.disposicion.marcos) {
+            let m = t.disposicion.marco(q)
+            g.foco = (pagina: q, punto: CGPoint(x: c.x - m.minX, y: c.y - m.minY))
+            pedirLetras(t, q)
+        }
+        gesto = g
+        actualizarSeleccion()
+    }
+
+    /// El dedo se levanta: el gesto se acaba en cuanto estén las letras que falten (normalmente, ya)
+    private func soltarDedo() {
+        pararBorde()
+        dedoEnVista = nil
+        guard var g = gesto, !g.suelto else { return }
+        g.suelto = true
+        gesto = g
+        actualizarSeleccion()
+    }
+
+    /// Con las letras que haya, como MesaLectura.actualizarSeleccion: la del ancla (una vez; con su palabra o su párrafo) y la
+    /// del foco; lo seleccionado, al lienzo, por unidades (Clics.extremos) y con la franja de la regla de columnas si las dos
+    /// van en la misma página. Si la página del foco aún no tiene sus letras, se queda lo de antes hasta que lleguen. Con el
+    /// dedo ya levantado y todo resuelto: el registro, el menú de edición y las asas; o, en un doble toque fuera del texto,
+    /// el zoom
+    private func actualizarSeleccion() {
+        guard var g = gesto else { return }
+        guard let t = pestanas[g.doc], t.generacion == g.generacion, t.documento != nil, actual == g.doc, lecturaVisible else {
+            gesto = nil
+            pararBorde()
+            return
+        }
+        if g.ancla == nil, !g.sinTexto, !g.sinUnidad, let tp = letrasRecientes.letras(doc: g.doc, pagina: g.paginaAncla) {
+            if let r = Seleccion.letra(en: tp.geometria.aPDF(g.puntoAncla), letras: tp.letras) {
+                if g.unidad != .letra {
+                    let lejos = r.como.hasPrefix("la más cercana")
+                    if !lejos, let tr = letrasRecientes.trozos(doc: g.doc, pagina: g.paginaAncla),
+                       let u = Clics.unidad(g.unidad, letras: tp.letras, trozos: tr, r.indice) {
+                        g.rangoAncla = u
+                        g.ancla = LetraDePagina(pagina: g.paginaAncla, indice: r.indice)
+                        g.comoAncla = r.como
+                    } else if !lejos && g.letraSiNoHayPalabra {
+                        g.rangoAncla = r.indice...r.indice
+                        g.ancla = LetraDePagina(pagina: g.paginaAncla, indice: r.indice)
+                        g.comoAncla = r.como + ", sin palabra"
+                    } else {
+                        g.sinUnidad = true
+                        g.lejos = lejos
+                    }
+                } else {
+                    g.ancla = LetraDePagina(pagina: g.paginaAncla, indice: r.indice)
+                    if g.comoAncla.isEmpty { g.comoAncla = r.como }
+                    if g.rangoAncla == nil { g.rangoAncla = r.indice...r.indice }
+                }
+            } else {
+                g.sinTexto = true       // un escaneado sin texto reconocido: no hay nada que seleccionar (hasta el OCR)
+            }
+        }
+        g.focoListo = false
+        var nueva: SeleccionTexto? = seleccionDoc == g.doc ? seleccion : nil
+        if let ancla = g.ancla, let f = g.foco, let tp = letrasRecientes.letras(doc: g.doc, pagina: f.pagina) {
+            g.focoListo = true
+            if let r = Seleccion.letra(en: tp.geometria.aPDF(f.punto), letras: tp.letras) {
+                var anclaSel = ancla
+                var focoSel = LetraDePagina(pagina: f.pagina, indice: r.indice)
+                // por palabras o por párrafos, de la unidad del ancla a la del foco (fuera de una, su letra)
+                if g.unidad != .letra, let ra = g.rangoAncla {
+                    var rf = r.indice...r.indice
+                    if !r.como.hasPrefix("la más cercana"), let tr = letrasRecientes.trozos(doc: g.doc, pagina: f.pagina),
+                       let u = Clics.unidad(g.unidad, letras: tp.letras, trozos: tr, r.indice) {
+                        rf = u
+                    }
+                    let e = Clics.extremos(ancla: (pagina: ancla.pagina, rango: ra), foco: (pagina: f.pagina, rango: rf))
+                    anclaSel = e.ancla
+                    focoSel = e.foco
+                }
+                var s = SeleccionTexto(ancla: anclaSel, foco: focoSel)
+                if s.desde.pagina == s.hasta.pagina, let tr = letrasRecientes.trozos(doc: g.doc, pagina: s.desde.pagina) {
+                    s.franja = Seleccion.franja(de: s, trozos: tr)
+                }
+                nueva = s
+                g.comoFoco = r.como
+            }
+        }
+        if let s = nueva { ponerSeleccion(s, doc: g.doc) }
+        let resuelto = g.sinTexto || g.sinUnidad || (g.ancla != nil && (g.foco == nil || g.focoListo))
+        guard g.suelto && resuelto else {
+            gesto = g
+            return
+        }
+        gesto = nil
+        pararBorde()
+        if let z = g.zoomSiNada, g.sinTexto || g.lejos {
+            vista.zoomPorDobleToque(en: z)      // el doble toque fuera del texto: el zoom de la 0.58
+            return
+        }
+        anotarSeleccion(g)
+        if seleccion != nil, seleccionDoc == g.doc { mostrarMenu() }
+        vista.colocarAsas()
+    }
+
+    /// Lo seleccionado cambia: sus recuadros y el lienzo
+    private func ponerSeleccion(_ s: SeleccionTexto, doc: Int) {
+        guard s != seleccion || doc != seleccionDoc else { return }
+        if doc != seleccionDoc { cajasSeleccion = [:] }
+        seleccion = s
+        seleccionDoc = doc
+        refrescarSeleccion()
+    }
+
+    /// Fuera lo seleccionado (y el gesto en curso, con su desplazamiento al borde, y el menú de edición)
+    private func borrarSeleccion() {
+        pararBorde()
+        gesto = nil
+        vista.ocultarMenu()
+        guard seleccion != nil || !cajasSeleccion.isEmpty else {
+            vista.colocarAsas()
+            return
+        }
+        seleccion = nil
+        refrescarSeleccion()
+    }
+
+    /// Esc (y lo que lo necesite desde fuera): fuera lo seleccionado y la vista previa
+    func quitarSeleccion() {
+        quitarPrevia()
+        borrarSeleccion()
+    }
+
+    /// Los recuadros de lo seleccionado en las páginas de la zona que lo tocan, como MesaLectura.refrescarSeleccion: los que ya
+    /// estaban, si su tramo, su franja y lo que se quita no cambiaron; si no, con las letras y los trozos de la página (si no
+    /// están, se piden y se calculan al llegar). Si lo seleccionado pasa de una página a otra, sin las cabeceras ni los pies
+    /// (Repetidos.swift): mientras no estén los bordes de la página y de sus vecinas, sin quitar nada (llegan enseguida: con
+    /// lo seleccionado en una sola página ya se piden, por si sigue a la de al lado). Después, el lienzo y las asas.
+    private func refrescarSeleccion() {
+        let antes = cajasSeleccion
+        var nuevas: [Int: CajasSeleccionTactil] = [:]
+        if let s = seleccion, let t = pestanas[seleccionDoc], actual == seleccionDoc, lecturaVisible {
+            guard t.documento != nil else { return }
+            let zona = LienzoTactil.zona(visible: vista.zonaVisible)
+            let entre = s.desde.pagina != s.hasta.pagina
+            for p in t.disposicion.paginas(en: zona) where s.paginas.contains(p) {
+                var quitar = IndexSet()
+                if entre {
+                    if let rangos = rangosRepetidos(t, p) {
+                        quitar = Repetidos.quitar(rangos, pagina: p, desde: s.desde, hasta: s.hasta)
+                    } else {
+                        pedirBordes(t, Array((p - Repetidos.vecinas)...(p + Repetidos.vecinas)))
+                    }
+                } else {
+                    pedirBordes(t, Array((p - Repetidos.vecinas - 1)...(p + Repetidos.vecinas + 1)))
+                }
+                if let ya = antes[p], s.tramo(pagina: p, cuantas: ya.cuantas) == ya.tramo, ya.franja == s.franja,
+                   ya.quitar == quitar {
+                    nuevas[p] = ya
+                    continue
+                }
+                guard let tp = letrasRecientes.letras(doc: t.n, pagina: p), let tr = letrasRecientes.trozos(doc: t.n, pagina: p) else {
+                    pedirLetras(t, p)
+                    continue
+                }
+                guard let tramo = s.tramo(pagina: p, cuantas: tp.letras.count) else { continue }
+                let sel = Seleccion.pagina(letras: tp.letras, trozos: tr, tramo: tramo, franja: s.franja, quitar: quitar)
+                nuevas[p] = CajasSeleccionTactil(tramo: tramo, franja: s.franja, quitar: quitar, cuantas: tp.letras.count,
+                                                 cajas: sel.cajas.map { tp.geometria.aVista($0) }, fuera: sel.fuera.count)
+            }
+        }
+        cajasSeleccion = nuevas
+        var cambio = false
+        for (p, v) in nuevas where antes[p]?.cajas != v.cajas { cambio = true }
+        for p in antes.keys where nuevas[p] == nil { cambio = true }
+        if cambio { vista.lienzo.recuadrosCambiados() }
+        vista.colocarAsas()
+    }
+
+    /// Lo seleccionado en una página, para el lienzo
+    private func recuadrosSeleccion(_ p: Int) -> [CGRect] {
+        guard seleccion != nil, actual == seleccionDoc, lecturaVisible else { return [] }
+        return cajasSeleccion[p]?.cajas ?? []
+    }
+
+    /// Las rayas de las asas, en puntos del lienzo: la del principio en el primer recuadro de la página donde empieza lo
+    /// seleccionado y la del final en el último de la página donde acaba (TextoTactil.lineaAsa), si esas páginas están en
+    /// la zona; nil la que no
+    private func lineasAsas() -> (inicio: CGRect?, fin: CGRect?) {
+        guard let s = seleccion, lecturaVisible, let t = pestanaActual(), seleccionDoc == t.n else { return (inicio: nil, fin: nil) }
+        var inicio: CGRect? = nil
+        var fin: CGRect? = nil
+        if let c = cajasSeleccion[s.desde.pagina]?.cajas.first {
+            inicio = TextoTactil.lineaAsa(caja: c, marco: t.disposicion.marco(s.desde.pagina), inicio: true)
+        }
+        if let c = cajasSeleccion[s.hasta.pagina]?.cajas.last {
+            fin = TextoTactil.lineaAsa(caja: c, marco: t.disposicion.marco(s.hasta.pagina), inicio: false)
+        }
+        return (inicio: inicio, fin: fin)
+    }
+
+    /// El menú de edición («Copiar»), señalando lo seleccionado que se ve
+    private func mostrarMenu() {
+        guard let s = seleccion, lecturaVisible, let t = pestanaActual(), seleccionDoc == t.n else { return }
+        var union = CGRect.null
+        for p in s.paginas {
+            guard let cs = cajasSeleccion[p] else { continue }
+            let m = t.disposicion.marco(p)
+            for r in cs.cajas { union = union.union(r.offsetBy(dx: m.minX, dy: m.minY)) }
+        }
+        let visible = union.intersection(vista.zonaVisible)
+        guard !visible.isNull, visible.width > 0 || visible.height > 0 else { return }
+        vista.mostrarMenu(objetivo: vista.lienzo.convert(visible, to: vista))
+    }
+
+    /// Lo que se quita de una página al pasar de una a otra (Repetidos.deLaPagina), si están sus bordes y los de sus vecinas;
+    /// nil si falta alguno
+    private func rangosRepetidos(_ t: PestanaTactil, _ p: Int) -> [ClosedRange<Int>]? {
+        guard let propia = bordesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)] else { return nil }
+        for q in (p - Repetidos.vecinas)...(p + Repetidos.vecinas) where q != p && q >= 1 && q <= t.paginas {
+            if bordesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: q)] == nil { return nil }
+        }
+        return Repetidos.deLaPagina(p, paginas: t.paginas, franjas: { q in
+            self.bordesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: q)]?.franjas ?? []
+        }, artefactos: propia.artefactos)
+    }
+
+    /// Pide al motor los bordes (Repetidos.franjas y los artefactos) de las páginas que no estén ni se hayan pedido ya, de una
+    /// vez; al llegar, a `bordesPaginas` (una página que no se puede leer, sin nada) y a lo seleccionado. Después, R2, como
+    /// tras cada trabajo del motor
+    private func pedirBordes(_ t: PestanaTactil, _ paginas: [Int]) {
+        guard let d = t.documento else { return }
+        let faltan = paginas.filter { $0 >= 1 && $0 <= t.paginas }.map { LetrasRecientes.Clave(doc: t.n, pagina: $0) }
+            .filter { self.bordesPaginas[$0] == nil && !self.bordesPedidos.contains($0) }
+        guard !faltan.isEmpty else { return }
+        for k in faltan { bordesPedidos.insert(k) }
+        let doc = t.n
+        let generacion = t.generacion
+        let umbral = MesaTactil.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            var hechos: [(clave: LetrasRecientes.Clave, bordes: BordesPagina)] = []
+            for k in faltan {
+                switch d.textoYArtefactos(pagina: k.pagina) {
+                case .success(let r):
+                    hechos.append((clave: k, bordes: BordesPagina(franjas: Repetidos.franjas(r.texto), artefactos: r.artefactos)))
+                case .failure:
+                    hechos.append((clave: k, bordes: BordesPagina(franjas: [], artefactos: IndexSet())))
+                }
+            }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                for k in faltan { self.bordesPedidos.remove(k) }
+                guard let t = self.pestanas[doc], t.generacion == generacion, t.documento != nil else { return }
+                if self.bordesPaginas.count + hechos.count > TextoTactil.paginasConBordes {
+                    self.soltarBordes(salvo: doc)
+                    if self.bordesPaginas.count + hechos.count > TextoTactil.paginasConBordes { self.bordesPaginas = [:] }
+                }
+                for h in hechos { self.bordesPaginas[h.clave] = h.bordes }
+                if self.seleccion != nil, self.seleccionDoc == doc { self.refrescarSeleccion() }
+            }
+        }
+    }
+
+    /// Fuera los bordes de un documento
+    private func soltarBordes(doc: Int) {
+        bordesPaginas = bordesPaginas.filter { $0.key.doc != doc }
+    }
+
+    /// Fuera los bordes de todos los documentos menos uno (o de todos)
+    private func soltarBordes(salvo: Int?) {
+        bordesPaginas = bordesPaginas.filter { $0.key.doc == salvo }
+    }
+
+    /// Pide al motor las letras de una página si no están ni se han pedido ya; al llegar, a R6, al gesto en curso y a lo
+    /// seleccionado. Si no se pueden leer, el gesto se deja (un doble toque, entonces, hace el zoom). Después, R2
+    private func pedirLetras(_ t: PestanaTactil, _ p: Int) {
+        let k = LetrasRecientes.Clave(doc: t.n, pagina: p)
+        guard let d = t.documento, !letrasPedidas.contains(k), letrasRecientes.letras(doc: t.n, pagina: p) == nil else { return }
+        letrasPedidas.insert(k)
+        let generacion = t.generacion
+        let umbral = MesaTactil.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            let leido = d.texto(pagina: p)
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.letrasPedidas.remove(k)
+                guard let t = self.pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
+                switch leido {
+                case .success(let tp):
+                    self.letrasRecientes.poner(tp, doc: k.doc)
+                case .failure(let fallo):
+                    RegistroTactil.anotar("lectura letras doc=\(k.doc) página \(p): \(fallo)")
+                    self.letrasFallidas[k] = generacion
+                    if let g = self.gesto, g.doc == k.doc {
+                        self.gesto = nil
+                        self.pararBorde()
+                        if let z = g.zoomSiNada { self.vista.zoomPorDobleToque(en: z) }
+                    }
+                    return
+                }
+                if self.gesto?.doc == k.doc { self.actualizarSeleccion() }
+                if self.seleccion != nil, self.seleccionDoc == k.doc { self.refrescarSeleccion() }
+            }
+        }
+    }
+
+    /// Al registro, al acabar un gesto: cómo, de dónde a dónde, cuántos recuadros y cómo se encontró cada punto (nunca el texto)
+    private func anotarSeleccion(_ g: GestoSeleccion) {
+        let ms = Medidas.ms(Medidas.ahora() - g.t0)
+        guard let s = seleccion, seleccionDoc == g.doc else {
+            let que = g.unidad == .parrafo ? "párrafo" : "palabra"
+            let motivo = g.sinTexto ? "la página \(g.paginaAncla) no tiene texto" : (g.sinUnidad ? "ahí no hay \(que)" : "sin letras")
+            RegistroTactil.anotar("lectura seleccionar doc=\(g.doc): nada (\(motivo)); \(g.como); \(ms) desde que se tocó")
+            return
+        }
+        let recuadros = cajasSeleccion.values.reduce(0) { $0 + $1.cajas.count }
+        var linea = "lectura seleccionar doc=\(g.doc): de la letra \(s.desde.indice) de la página \(s.desde.pagina)"
+        linea += " a la \(s.hasta.indice) de la página \(s.hasta.pagina); \(recuadros) recuadros en \(cajasSeleccion.count) páginas"
+        if let f = s.franja {      // la regla de columnas, con lo que deja fuera
+            let fuera = cajasSeleccion.values.reduce(0) { $0 + $1.fuera }
+            linea += "; columnas de \(Int(f.inicio.rounded())) a \(Int(f.fin.rounded())): \(fuera) trozos fuera"
+        }
+        var quitados = 0       // las cabeceras y los pies que no se pintan
+        for c in cajasSeleccion.values { quitados += c.quitar.intersection(IndexSet(integersIn: c.tramo)).rangeView.count }
+        if quitados > 0 { linea += "; cabeceras y pies fuera \(quitados)" }
+        let unidad = g.unidad == .palabra ? "palabras" : (g.unidad == .parrafo ? "párrafos" : "letras")
+        linea += "; \(g.como), por \(unidad); salida: \(g.comoAncla); llegada: \(g.comoFoco); \(ms) desde que se tocó"
+        RegistroTactil.anotar(linea)
+    }
+
+    // MARK: - Desplazar al llegar al borde arrastrando el dedo (0.59; como en el Mac, 0.42, con AlBorde del núcleo)
+
+    /// Con un gesto en marcha y el dedo en la franja de un borde (o fuera), yendo hacia él (AlBorde.sentido), el reloj que
+    /// desplaza; si no, se para
+    private func mirarBorde() {
+        guard let g = gesto, !g.suelto, let pos = dedoEnVista, let t = pestanaActual(), t.n == g.doc else {
+            pararBorde()
+            return
+        }
+        let zona = vista.zonaVisible
+        let z = vista.zoom
+        let lienzo = vista.lienzo.bounds.size       // sin el zoom, como `zona`
+        let ancla = g.inicioEnVista
+        let sx = AlBorde.sentido(pos: pos.x, largo: zona.width * z, ancla: ancla.x, enMarcha: enBorde?.sentidoX ?? 0,
+                                 puede: zona.width < lienzo.width - 0.5)
+        let sy = AlBorde.sentido(pos: pos.y, largo: zona.height * z, ancla: ancla.y, enMarcha: enBorde?.sentidoY ?? 0,
+                                 puede: zona.height < lienzo.height - 0.5)
+        guard sx.sentido != 0 || sy.sentido != 0 else {
+            pararBorde()
+            return
+        }
+        let ahora = Medidas.ahora()
+        var e = enBorde ?? EnBordeTactil(ahora: ahora, paginaDesde: t.disposicion.actual(en: zona))
+        if e.sentidoX != sx.sentido {
+            e.sentidoX = sx.sentido
+            e.desdeX = ahora
+            e.resto.x = 0
+        }
+        if e.sentidoY != sy.sentido {
+            e.sentidoY = sy.sentido
+            e.desdeY = ahora
+            e.resto.y = 0
+        }
+        enBorde = e
+        if relojBorde == nil {
+            let reloj = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.vueltaBorde() }
+            RunLoop.main.add(reloj, forMode: .common)
+            relojBorde = reloj
+        }
+    }
+
+    /// Una vuelta del reloj del borde: desplaza lo que toca por el tiempo pasado (AlBorde.paso, con lo que quedó de la vuelta
+    /// anterior por el encaje al píxel) y lleva el foco al mismo sitio de la pantalla en lo que se ve ahora
+    private func vueltaBorde() {
+        guard var e = enBorde, let g = gesto, !g.suelto, let t = pestanaActual(), t.n == g.doc, t.generacion == g.generacion,
+              t.documento != nil, let pos = dedoEnVista else {
+            pararBorde()
+            return
+        }
+        let ahora = Medidas.ahora()
+        let ultimo = e.ultimo
+        e.ultimo = ahora
+        let zona = vista.zonaVisible
+        let z = vista.zoom
+        guard z > 0 else { return }
+        var mover = e.resto
+        var v: CGFloat = 0
+        if e.sentidoX != 0, let h = AlBorde.hondura(pos: pos.x, largo: zona.width * z, alFinal: e.sentidoX > 0) {
+            let p = AlBorde.paso(desdeMs: e.desdeX, ultimoMs: ultimo, ahoraMs: ahora, hondura: h)
+            mover.x += CGFloat(e.sentidoX) * p.puntos / z
+            v = max(v, p.velocidad)
+            e.hacia.insert(e.sentidoX > 0 ? "a la derecha" : "a la izquierda")
+        }
+        if e.sentidoY != 0, let h = AlBorde.hondura(pos: pos.y, largo: zona.height * z, alFinal: e.sentidoY > 0) {
+            let p = AlBorde.paso(desdeMs: e.desdeY, ultimoMs: ultimo, ahoraMs: ahora, hondura: h)
+            mover.y += CGFloat(e.sentidoY) * p.puntos / z
+            v = max(v, p.velocidad)
+            e.hacia.insert(e.sentidoY > 0 ? "hacia abajo" : "hacia arriba")
+        }
+        vista.desplazarPor(dx: mover.x, dy: mover.y)
+        let nueva = vista.zonaVisible
+        let movido = CGPoint(x: nueva.minX - zona.minX, y: nueva.minY - zona.minY)
+        // lo que no se movió por el encaje al píxel, a la vuelta siguiente; si falta más de un píxel, se topó con el principio
+        // o el final y no se guarda
+        let pixel = 1 / max(0.0001, vista.pixelesPorPunto)
+        let restoX: CGFloat = abs(mover.x - movido.x) < pixel ? mover.x - movido.x : 0
+        let restoY: CGFloat = abs(mover.y - movido.y) < pixel ? mover.y - movido.y : 0
+        e.resto = CGPoint(x: restoX, y: restoY)
+        e.puntos += (abs(movido.x) + abs(movido.y)) * z
+        e.vMax = max(e.vMax, v)
+        enBorde = e
+        if movido != .zero { moverFoco(vista.convert(pos, to: vista.lienzo)) }
+    }
+
+    /// Para el reloj del borde y, si desplazó algo, al registro
+    private func pararBorde() {
+        relojBorde?.invalidate()
+        relojBorde = nil
+        guard let e = enBorde else { return }
+        enBorde = nil
+        guard e.puntos > 0, let t = pestanaActual() else { return }
+        let hasta = t.disposicion.actual(en: vista.zonaVisible)
+        var linea = "lectura al borde doc=\(t.n): " + e.hacia.sorted().joined(separator: " y ")
+        linea += "; " + String(format: "%.1f s", (Medidas.ahora() - e.t0) / 1000)
+        linea += ", \(Int(e.puntos.rounded())) puntos de la pantalla, lo más deprisa \(Int(e.vMax.rounded())) por segundo"
+        linea += "; páginas \(e.paginaDesde)→\(hasta)"
+        RegistroTactil.anotar(linea)
+    }
+
+    // MARK: - Copiar (0.59; como MesaLectura.copiar en el Mac, 0.44–0.45.2)
+
+    /// Lo seleccionado en la pestaña a la vista, al portapapeles (UIPasteboard), con la regla de Copiar.swift: los renglones
+    /// de un párrafo juntos, las palabras partidas sin guion, sin cabeceras, pies ni números de página entre páginas y con las
+    /// notas al pie al final (TextoTactil.textoDeSeleccion, la de MesaLectura, en la cola del motor: las letras de en medio de
+    /// una selección larga pueden no estar en R6). Al registro, solo cuentas, nunca el texto. Después, R2
+    func copiar() {
+        guard let s = seleccion, let n = actual, seleccionDoc == n, lecturaVisible, let t = pestanas[n], let d = t.documento else {
+            return
+        }
+        vista.ocultarMenu()
+        let t0 = Medidas.ahora()
+        let umbral = MesaTactil.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            let hecho = TextoTactil.textoDeSeleccion(s, d)
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
+            DispatchQueue.main.async {
+                let ms = Medidas.ms(Medidas.ahora() - t0)
+                guard let texto = hecho.texto, let cuentas = hecho.cuentas else {
+                    let fallo = hecho.fallo ?? "¿?"
+                    RegistroTactil.anotar("lectura copiar doc=\(n): no se ha podido (\(fallo)); \(ms)")
+                    self?.alAvisar("No se ha podido copiar", "PDFium no ha podido leer lo seleccionado (\(fallo)).")
+                    return
+                }
+                let caracteres = texto.count
+                if caracteres > 0 { UIPasteboard.general.string = texto }
+                RegistroTactil.anotar("lectura copiar doc=\(n): " + Copiar.linea(cuentas, caracteres: caracteres) + "; \(ms)")
+            }
+        }
+    }
+
+    // MARK: - Buscar (0.59; como MesaLectura en el Mac, 0.29, con R7)
+
+    /// Si hay algo hallado en la pestaña a la vista
+    var hayHallazgos: Bool { !encontrados.isEmpty }
+
+    /// Busca `texto` en todo el documento a la vista con la búsqueda del núcleo (Busqueda.swift: sin mayúsculas ni tildes, con
+    /// las palabras partidas unidas), por tandas en la cola del motor; al acabar, lo hallado se resalta, se va al primero desde
+    /// la página que se lee y `listo` dice cuántos hay y cuál se ve (−1: ninguno). Una búsqueda nueva, cambiar de pestaña o
+    /// cerrar la barra dejan la de antes (su `listo` ya no se llama). Con el texto vacío, borra lo hallado.
+    func buscar(_ texto: String, listo: @escaping (Int, Int) -> Void) {
+        dejarBusqueda()
+        let q = Busqueda.consulta(texto)
+        guard !q.isEmpty, lecturaVisible, let t = pestanaActual(), t.documento != nil else {
+            listo(0, -1)
+            return
+        }
+        let b = BusquedaTactil(doc: t.n, generacionPestana: t.generacion, consulta: q, listo: listo, inicio: Medidas.ahora())
+        busqueda = b
+        seguirBuscando(b)
+    }
+
+    /// Deja la búsqueda que está recorriendo el documento y borra lo hallado
+    func dejarBusqueda() {
+        busqueda = nil
+        if !encontrados.isEmpty || encontradoActual >= 0 {
+            encontrados = []
+            porPagina = [:]
+            encontradoActual = -1
+            vista.lienzo.recuadrosCambiados()
+        }
+    }
+
+    /// El hallazgo siguiente o el anterior (`paso`: 1 o −1; tras el último, el primero), a la vista: cuántos hay y cuál se ve;
+    /// nil si no hay ninguno
+    func siguienteHallado(_ paso: Int) -> (n: Int, i: Int)? {
+        guard !encontrados.isEmpty else { return nil }
+        encontradoActual = TextoTactil.pasoHallado(encontradoActual, paso, de: encontrados.count)
+        irAEncontrado()
+        vista.lienzo.recuadrosCambiados()
+        return (n: encontrados.count, i: encontradoActual)
+    }
+
+    /// La tanda siguiente de páginas, en la cola del motor: de las que tienen su texto guardado (R7) solo se cargan las que
+    /// tienen lo buscado (para sus recuadros); de las demás se guarda el texto. Tras la tanda, R2 como tras cada imagen
+    private func seguirBuscando(_ b: BusquedaTactil) {
+        guard busqueda === b else { return }
+        guard let t = pestanas[b.doc], t.generacion == b.generacionPestana, let d = t.documento else {
+            // la pestaña se cerró, se vació o se reabrió mientras se buscaba: se deja
+            busqueda = nil
+            b.listo(0, -1)
+            return
+        }
+        let desde = b.siguiente
+        let hasta = min(t.paginas, desde + TextoTactil.paginasPorTanda - 1)
+        guard desde <= hasta, b.encontrados.count < TextoTactil.maximoHallados else {
+            acabarBusqueda(b, t)
+            return
+        }
+        var conocidos: [Int: [Unicode.Scalar]] = [:]
+        for k in desde...hasta {
+            if let pl = t.plegados[k] { conocidos[k] = pl }
+        }
+        let q = b.consulta
+        let umbral = MesaTactil.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            var nuevos: [Int: [Unicode.Scalar]] = [:]
+            var hallados: [EncontradoTactil] = []
+            var desdeTexto = 0
+            var desdePDFium = 0
+            var sinLetras = 0
+            var fallos = 0
+            for k in desde...hasta {
+                if let pl = conocidos[k] {
+                    desdeTexto += 1
+                    if TextoTactil.sinLetras(pl) { sinLetras += 1 }
+                    if Busqueda.cuenta(q, en: pl) == 0 { continue }
+                }
+                switch d.texto(pagina: k) {
+                case .failure:
+                    fallos += 1
+                case .success(let tp):
+                    desdePDFium += 1
+                    let pl = Busqueda.plegado(tp.letras)
+                    if conocidos[k] == nil {
+                        nuevos[k] = pl.escalares
+                        if TextoTactil.sinLetras(pl.escalares) { sinLetras += 1 }
+                    }
+                    for h in Busqueda.buscar(q, en: tp, plegado: pl) {
+                        hallados.append(EncontradoTactil(pagina: k, cajas: h.cajas.map { tp.geometria.aVista($0) }))
+                    }
+                }
+            }
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                // R7: el texto se guarda aunque la búsqueda ya no siga, si el documento es el mismo y sigue abierto
+                if let t = self.pestanas[b.doc], t.generacion == b.generacionPestana, t.documento != nil {
+                    for (k, pl) in nuevos { t.plegados[k] = pl }
+                }
+                guard self.busqueda === b else { return }
+                let caben = max(0, TextoTactil.maximoHallados - b.encontrados.count)
+                b.encontrados.append(contentsOf: hallados.prefix(caben))
+                b.desdeTexto += desdeTexto
+                b.desdePDFium += desdePDFium
+                b.sinLetras += sinLetras
+                b.fallos += fallos
+                b.siguiente = hasta + 1
+                self.seguirBuscando(b)
+            }
+        }
+    }
+
+    /// Recorrido el documento: lo hallado a la vista, el primero desde la página que se lee, el registro (sin lo buscado:
+    /// solo cuántas letras tiene) y `listo`
+    private func acabarBusqueda(_ b: BusquedaTactil, _ t: PestanaTactil) {
+        busqueda = nil
+        encontrados = b.encontrados
+        porPagina = [:]
+        for (i, e) in encontrados.enumerated() { porPagina[e.pagina, default: []].append(i) }
+        encontradoActual = TextoTactil.primerHallado(encontrados.map { $0.pagina }, desde: t.pagina)
+        irAEncontrado()
+        vista.lienzo.recuadrosCambiados()
+        var linea = "lectura buscar doc=\(b.doc): \(b.consulta.count) letras → \(encontrados.count) hallazgos en"
+        linea += " \(porPagina.count) páginas, en \(Medidas.ms(Medidas.ahora() - b.inicio)) (cargadas en PDFium \(b.desdePDFium),"
+        linea += " con el texto guardado \(b.desdeTexto); páginas sin letras \(b.sinLetras)"
+        if b.fallos > 0 { linea += "; \(b.fallos) no se pudieron leer" }
+        if encontrados.count >= TextoTactil.maximoHallados { linea += "; parada en \(TextoTactil.maximoHallados)" }
+        RegistroTactil.anotar(linea + ")")
+        b.listo(encontrados.count, encontradoActual)
+    }
+
+    /// Lleva a la vista el hallazgo actual: si su primer recuadro ya se ve entero, no se mueve; si no, lo deja a un tercio de
+    /// lo alto de lo que se ve (y, si se sale a lo ancho, en medio a lo ancho)
+    private func irAEncontrado() {
+        guard let t = pestanaActual(), encontradoActual >= 0, encontradoActual < encontrados.count else { return }
+        let e = encontrados[encontradoActual]
+        let m = t.disposicion.marco(e.pagina)
+        guard m.width > 0 else { return }
+        var r = CGRect(x: m.minX, y: m.minY, width: 1, height: 1)
+        if let c = e.cajas.first { r = CGRect(x: m.minX + c.minX, y: m.minY + c.minY, width: c.width, height: c.height) }
+        let z = vista.zonaVisible
+        if z.contains(r) { return }
+        let centroX: CGFloat? = (r.minX < z.minX || r.maxX > z.maxX) ? r.midX : nil
+        vista.irA(y: r.midY - z.height / 3, centroX: centroX)
+    }
+
+    /// Lo hallado en una página, para el lienzo: cada recuadro y si es del hallazgo actual
+    private func marcasBusqueda(_ p: Int) -> [(CGRect, Bool)] {
+        guard lecturaVisible, let lista = porPagina[p] else { return [] }
+        var res: [(CGRect, Bool)] = []
+        for i in lista where i < encontrados.count {
+            for c in encontrados[i].cajas { res.append((c, i == encontradoActual)) }
+        }
+        return res
+    }
+
+    // MARK: - Enlaces (0.59; como MesaLectura en el Mac, 0.47)
+
+    /// Los enlaces de una página y su geometría, del motor, si aún no están (para un toque y para mantener pulsado); al
+    /// llegar, el toque que los esperaba
+    private func pedirEnlaces(_ t: PestanaTactil, _ p: Int) {
+        let k = LetrasRecientes.Clave(doc: t.n, pagina: p)
+        guard let d = t.documento, !enlacesPedidos.contains(k), enlacesPaginas[k]?.generacion != t.generacion,
+              enlacesFallidos[k] != t.generacion else { return }
+        enlacesPedidos.insert(k)
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let leidos = d.enlaces(pagina: p)
+            let geometria = d.geometria(pagina: p)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.enlacesPedidos.remove(k)
+                guard let t = self.pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
+                switch (leidos, geometria) {
+                case (.success(let enlaces), .success(let g)):
+                    if self.enlacesPaginas.count >= TextoTactil.paginasConEnlaces { self.enlacesPaginas = [:] }
+                    self.enlacesPaginas[k] = (generacion: generacion, geometria: g, enlaces: enlaces)
+                    if let c = self.toquePendiente, c.doc == k.doc, c.pagina == p, c.generacion == generacion {
+                        self.toquePendiente = nil
+                        let aTiempo = Medidas.ahora() - c.t0 < MesaTactil.esperaToque
+                        if aTiempo, self.gesto == nil, self.actual == c.doc, self.lecturaVisible,
+                           let x = self.enlaceEn(t, p, c.punto), x.enlace.seSigue {
+                            self.seguir(x, t)
+                        }
+                    }
+                case (.failure(let fallo), _), (_, .failure(let fallo)):
+                    self.enlacesFallidos[k] = generacion
+                    if let c = self.toquePendiente, c.doc == k.doc, c.pagina == p { self.toquePendiente = nil }
+                    RegistroTactil.anotar("lectura enlaces doc=\(k.doc) página \(p): \(fallo)")
+                }
+            }
+        }
+    }
+
+    /// El enlace de la página `p` bajo un punto de la página vista (en puntos, desde su esquina de arriba a la izquierda); nil
+    /// si no hay o si sus enlaces aún no han llegado
+    private func enlaceEn(_ t: PestanaTactil, _ p: Int, _ enPagina: CGPoint) -> EnlaceTactil? {
+        guard let ep = enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)], ep.generacion == t.generacion,
+              let e = Enlaces.enPunto(ep.geometria.aPDF(enPagina), enlaces: ep.enlaces) else { return nil }
+        return EnlaceTactil(doc: t.n, generacion: t.generacion, pagina: p, enlace: e)
+    }
+
+    /// Sigue un enlace: a otra página del documento, guardando de dónde se sale (para volver); a una web, preguntando antes
+    /// de abrirla en Safari (nada se abre solo); a un fichero, lo dice (en el iPad no se puede); lo demás, nada
+    private func seguir(_ x: EnlaceTactil, _ t: PestanaTactil) {
+        switch x.enlace.accion {
+        case .pagina(let destino):
+            t.historial.saltar(desde: sitioActual(t))
+            quitarPrevia()
+            irADestino(destino, t)
+            ponerBotonVolver(t)
+            let altura = destino.y.map { String(format: " (y %.0f)", Double($0)) } ?? ""
+            RegistroTactil.anotar("lectura enlace doc=\(t.n): de la página \(x.pagina) a la \(destino.pagina)\(altura); un toque; "
+                                  + "\(t.historial.atras.count) para volver")
+        case .uri(let u):
+            quitarPrevia()
+            let n = t.n
+            let esquema = u.split(separator: ":", maxSplits: 1).first.map { $0.lowercased() } ?? ""
+            guard esquema == "http" || esquema == "https", let url = Enlaces.url(u) else {
+                let que = esquema == "file" ? "a un fichero" : "a una dirección que no se entiende"
+                RegistroTactil.anotar("lectura enlace doc=\(n): \(que); no se abre en el iPad")
+                if esquema == "file" {
+                    alAvisar("Este enlace lleva a un fichero",
+                             "Lleva a un fichero del ordenador donde se hizo el PDF: en el iPad no se puede abrir.")
+                }
+                return
+            }
+            RegistroTactil.anotar("lectura enlace doc=\(n): a una web (\(esquema)); se pregunta antes de abrirla")
+            let hecho: (Bool) -> Void = { abierta in
+                RegistroTactil.anotar("lectura enlace doc=\(n): la web, " + (abierta ? "abierta en Safari" : "sin abrir"))
+            }
+            alPreguntarWeb(url, Enlaces.recortar(u, maximo: 160), hecho)
+        case .otra:
+            break
+        }
+    }
+
+    /// Al destino de un enlace interno: con la geometría de su página (si no está, se pide al motor antes de ir), su sitio,
+    /// arriba y con `margenSalto` puntos de la pantalla por encima, y con el zoom que haya; sin sitio, al principio de la página
+    private func irADestino(_ destino: DestinoPDF, _ t: PestanaTactil) {
+        let p = min(max(1, destino.pagina), max(1, t.paginas))
+        let k = LetrasRecientes.Clave(doc: t.n, pagina: p)
+        var conocida: GeometriaPagina? = nil
+        if let ep = enlacesPaginas[k], ep.generacion == t.generacion { conocida = ep.geometria }
+        if conocida == nil { conocida = letrasRecientes.letras(doc: t.n, pagina: p)?.geometria }
+        if let g = conocida {
+            colocarEnDestino(destino, g, t)
+            return
+        }
+        guard destino.x != nil || destino.y != nil, let d = t.documento else {
+            colocarEnDestino(destino, nil, t)
+            return
+        }
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let g = d.geometria(pagina: p)
+            DispatchQueue.main.async {
+                guard let self = self, let t = self.pestanas[k.doc], t.generacion == generacion else { return }
+                switch g {
+                case .success(let geo): self.colocarEnDestino(destino, geo, t)
+                case .failure: self.colocarEnDestino(destino, nil, t)
+                }
+            }
+        }
+    }
+
+    private func colocarEnDestino(_ destino: DestinoPDF, _ g: GeometriaPagina?, _ t: PestanaTactil) {
+        guard actual == t.n, lecturaVisible else { return }
+        let m = t.disposicion.marco(min(max(1, destino.pagina), max(1, t.paginas)))
+        let z = max(VistaLecturaTactil.zoomMinimo, vista.zoom)
+        let sinSitio = g == nil || (destino.x == nil && destino.y == nil)
+        let arriba = sinSitio ? m.minY - DisposicionPaginas.hueco / 2
+                              : Enlaces.altura(de: destino, geometria: g, marco: m) - TextoTactil.margenSalto / z
+        // a lo ancho, solo si el sitio queda fuera de lo que se ve (con zoom)
+        var centro: CGFloat? = nil
+        let zona = vista.zonaVisible
+        if let xl = Enlaces.izquierda(de: destino, geometria: g, marco: m), xl < zona.minX || xl > zona.maxX - 40 / z {
+            centro = xl - TextoTactil.margenSalto / z + zona.width / 2
+        }
+        vista.irA(y: arriba, centroX: centro)
+    }
+
+    /// Dónde se está ahora en la pestaña (para volver a ello)
+    private func sitioActual(_ t: PestanaTactil) -> SitioLectura {
+        let zona = vista.zonaVisible
+        let pos = t.disposicion.posicion(arriba: zona.minY + DisposicionPaginas.hueco / 2)
+        let vistaP = t.disposicion.actual(en: zona)
+        return SitioLectura(pagina: pos.pagina, fraccion: pos.fraccion, centroX: zona.width > 0 ? zona.midX : nil,
+                            paginaVista: vistaP > 0 ? vistaP : pos.pagina)
+    }
+
+    /// Volver adonde se estaba antes de seguir un enlace (el botón «Volver a la página N» y ⌘[); `como`, para el registro
+    func volver(como: String) {
+        guard lecturaVisible, let t = pestanaActual() else { return }
+        irEnHistorial(t, adelante: false, como: como)
+    }
+
+    /// Ir adelante, a donde se estaba antes de volver (⌘])
+    func adelante(como: String) {
+        guard lecturaVisible, let t = pestanaActual() else { return }
+        irEnHistorial(t, adelante: true, como: como)
+    }
+
+    /// Volver o ir adelante en los saltos de la pestaña; false si no hay adónde
+    @discardableResult
+    private func irEnHistorial(_ t: PestanaTactil, adelante: Bool, como: String) -> Bool {
+        let ahora = sitioActual(t)
+        guard let s = adelante ? t.historial.avanzar(desde: ahora) : t.historial.volver(desde: ahora) else { return false }
+        quitarPrevia()
+        vista.irA(y: t.disposicion.altura(de: (pagina: s.pagina, fraccion: s.fraccion)) - DisposicionPaginas.hueco / 2,
+                  centroX: s.centroX)
+        ponerBotonVolver(t)
+        RegistroTactil.anotar("lectura \(adelante ? "adelante" : "volver") doc=\(t.n): a la página \(s.paginaVista) (\(como)); "
+                              + "quedan \(t.historial.atras.count) para volver y \(t.historial.adelante.count) para ir adelante")
+        return true
+    }
+
+    /// El botón «Volver a la página N» de la pestaña a la vista: mientras tenga adónde volver
+    private func ponerBotonVolver(_ t: PestanaTactil?) {
+        if let t = t, actual == t.n, let s = t.historial.atras.last {
+            vista.ponerVolver(pagina: s.paginaVista)
+        } else {
+            vista.ponerVolver(pagina: nil)
+        }
+    }
+
+    /// La vista previa de un enlace interno: la franja de su destino (Enlaces.franjaPrevia), dibujada por el motor al zoom de
+    /// lo que se ve (como mucho `anchoPrevia` puntos de ancho y lo que quepa en la vista), junto al enlace
+    private func pedirPrevia(_ x: EnlaceTactil) {
+        guard let t = pestanas[x.doc], t.generacion == x.generacion, actual == t.n, let d = t.documento,
+              case .pagina(let destino) = x.enlace.accion else { return }
+        previaDe = x
+        let p = min(max(1, destino.pagina), max(1, t.paginas))
+        let ancho = max(1, t.disposicion.marco(p).width)
+        let maximo = min(TextoTactil.anchoPrevia, max(120, vista.bounds.width - 32))
+        let zoomPrevia = min(vista.zoom, maximo / ancho)
+        let pantalla = max(1, vista.escalaPantalla)
+        let escala = Double(zoomPrevia * pantalla)
+        MotorPDFium.compartido.en { [weak self] in
+            let leida = d.geometria(pagina: p)
+            let img: Result<CGImage, FalloMotor>
+            switch leida {
+            case .success(let g):
+                img = d.recorte(pagina: p, escala: escala, zona: Enlaces.franjaPrevia(de: destino, geometria: g))
+            case .failure(let fallo):
+                img = .failure(fallo)
+            }
+            DispatchQueue.main.async {
+                guard let self = self, self.previaDe == x else { return }
+                switch img {
+                case .success(let imagen):
+                    // del tamaño de la imagen, píxel a píxel (I12: el recorte redondea sus píxeles)
+                    let tamano = CGSize(width: CGFloat(imagen.width) / pantalla, height: CGFloat(imagen.height) / pantalla)
+                    self.ponerPrevia(imagen, tamano, x)
+                case .failure(let fallo):
+                    self.previaDe = nil
+                    RegistroTactil.anotar("lectura vista previa doc=\(x.doc) página \(p): \(fallo)")
+                }
+            }
+        }
+    }
+
+    private func ponerPrevia(_ img: CGImage, _ tamano: CGSize, _ x: EnlaceTactil) {
+        guard let t = pestanas[x.doc], actual == t.n, lecturaVisible,
+              let ep = enlacesPaginas[LetrasRecientes.Clave(doc: x.doc, pagina: x.pagina)] else {
+            previaDe = nil
+            return
+        }
+        let m = t.disposicion.marco(x.pagina)
+        let r = ep.geometria.aVista(x.enlace.caja).offsetBy(dx: m.minX, dy: m.minY)
+        vista.ponerPrevia(img, tamano: tamano, junto: r)
+        if case .pagina(let destino) = x.enlace.accion {
+            RegistroTactil.anotar("lectura vista previa doc=\(x.doc): de la página \(x.pagina) a la \(destino.pagina), "
+                                  + "\(Int(tamano.width))×\(Int(tamano.height)) puntos")
+        }
+    }
+
+    private func quitarPrevia() {
+        previaDe = nil
+        vista.quitarPrevia()
+    }
+
+    /// Un toque en la vista previa: al destino de su enlace (con su vuelta)
+    private func pulsarPrevia() {
+        guard let x = previaDe, let t = pestanas[x.doc], t.generacion == x.generacion, actual == t.n, lecturaVisible else {
+            quitarPrevia()
+            return
+        }
+        seguir(x, t)
     }
 }

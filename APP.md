@@ -2308,3 +2308,19 @@ después.
   nota sale `\%`. (4) Borra la `}` del final: `\agente{` se subraya en rojo, con el aviso al pasar el ratón; vuelve a ponerla. (5) En
   3.A.39, las notas que eran magenta se ven enteras en magenta. Todo, también en VS Code. (6) Si quieres, compila 3.A.34: vuelve a
   dar PDF, y las notas no salen en él.
+
+  **0.59 (23/12/2026; la tercera de F6: seleccionar, copiar, enlaces y buscar en el iPad)**: en la app del iPad del simulador se
+  selecciona texto como en iPadOS: se mantiene pulsada una palabra y se arrastra, el doble toque elige la palabra, el triple el
+  párrafo, y las dos bolitas azules alargan o acortan. Lo seleccionado se copia con «Copiar» (o ⌘C), con las reglas de la Mesa del
+  Mac: párrafos juntos, palabras partidas sin guion, sin cabeceras ni números de página y las notas al pie al final. Los enlaces del
+  PDF se siguen: un toque salta, «Volver a la página N» vuelve, al mantener pulsado sale la vista previa y las webs preguntan antes
+  de abrir Safari. Y se busca con la lupa (o ⌘F), con o sin tildes, con cuántos resultados hay y flechas para pasar de uno a otro.
+  El doble toque sobre el texto ya no acerca: elige la palabra (en el margen sigue acercando). La app del Mac no cambia (no hace
+  falta reinstalarla). Está escrita sin poder compilarla: la tarea la fabrica por primera vez.
+  Cómo probarla: lanzar la tarea *Probar la app en el simulador de iPad* (no descarga nada) y abrir el PDF de un tema; el ratón hace
+  de dedo y el clic sostenido es mantener pulsado. (1) Clic sostenido en una palabra: se selecciona; sin soltar, arrastrar coge más;
+  al soltar sale «Copiar». (2) Arrastrar las bolitas azules. (3) Doble clic en una palabra, triple en un párrafo; un clic fuera lo
+  quita. (4) «Copiar» y pegar (⌘V) en el campo de la lupa. (5) En el índice del principio, un clic lleva al apartado y «Volver a la
+  página N» vuelve; clic sostenido en una entrada, la vista previa. (6) La lupa: una palabra, con o sin tildes; las flechas pasan de
+  uno a otro. Si ⌘C o ⌘F no hacen nada en el simulador, «Copiar» y la lupa. Si algo falla o la tarea no llega a fabricar la app,
+  decir a Claude «hecho» y qué ha pasado: los registros los lee él.
