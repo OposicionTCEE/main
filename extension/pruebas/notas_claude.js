@@ -1,8 +1,11 @@
-// Prueba de las notas para Claude en comentarios (extension/notasClaude.js; main/ESCRITURA.md, «Notas para Claude»).
-// 1) Lo que encuentra (notas, zonas, anidadas, sin cerrar) y cómo pinta cada línea. 2) Lo que escriben ⌃C (nota y zona), la lista
-// de colores (\textcolor{magenta}) e Intro, con el texto exacto. 3) Con TeX de verdad, si lo hay (latex de TeX Live): para cada
-// caso, el documento con la nota da el mismo DVI que sin ella, página a página (la promesa: «el PDF sale igual»).
-// Uso: node pruebas/notas_claude.js   (sale con código 1 si alguna comprobación falla)
+// Pruebas de las notas para el agente, \agente{…} (extension/notasClaude.js; reglas en main/ESCRITURA.md, «Notas para el agente»).
+//   node extension/pruebas/notas_claude.js
+// 1) Qué es nota y qué no, con sus avisos (párrafos dentro de una orden corta, sin cerrar). 2) ⌃C (envolver), la lista de colores
+// (deTextcolor), el % dentro de una nota (escaparPorcentajes), el preámbulo y el paso de las antiguas en magenta (deAntiguas), con
+// el texto exacto. 3) Con TeX de verdad, si lo hay (latex de TeX Live): para cada caso, el documento con \agente{…} (definida como
+// en los temas, \newcommand{\agente}[1]{}) y el mismo con cada nota, tal como la ve notasClaude.js, cambiada por {} dan el mismo
+// DVI, página a página: lo que notasClaude.js cree que es una nota es lo que LaTeX tira. Y los avisos: lo que marca como error,
+// LaTeX no lo compila.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -10,167 +13,202 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const N = require('../notasClaude');
 
-let fallos = 0, total = 0;
-const comprobar = (nombre, ok, detalle) => {
+let total = 0, fallos = 0;
+const J = (x) => JSON.stringify(x);
+function comprobar(nombre, ok, detalle) {
   total++;
-  console.log(`${ok ? 'OK   ' : 'FALLO'} ${nombre}${!ok && detalle ? ` (${detalle})` : ''}`);
-  if (!ok) fallos++;
-};
-const J = JSON.stringify;
-
-// ---- 1) buscar y lineas
-{
-  const t = 'Texto\n%> una nota\n%> que sigue\nmás\n  %>> zona de fuera\n  %> con instrucción larga\ndentro\n%>> zona de dentro\nhondo\n%<<\n'
-    + 'dentro otra vez\n%<<\n%<< de más\n%>> sin cerrar\nfin \\%> no es nota\n';
-  const ns = N.buscar(t);
-  comprobar('cuatro cosas: nota, dos zonas, el %<< de más y la zona sin cerrar', J(ns.map((n) => n.tipo)) === J(['nota', 'zona', 'zona', 'suelto', 'zona']), J(ns.map((n) => n.tipo)));
-  comprobar('la nota junta sus dos líneas', ns[0].instruccion === 'una nota\nque sigue' && J(ns[0].lineas) === J([1, 2]), J(ns[0]));
-  comprobar('la zona de fuera: su instrucción sigue en la %> de detrás, y cierra en el segundo %<<',
-    ns[1].instruccion === 'zona de fuera\ncon instrucción larga' && ns[1].cerrada && J(ns[1].lineas) === J([4, 11]) && ns[1].nivel === 0, J(ns[1]));
-  comprobar('la de dentro, anidada (nivel 1), cierra en el primer %<<', ns[2].cerrada && J(ns[2].lineas) === J([7, 9]) && ns[2].nivel === 1, J(ns[2]));
-  comprobar('el contenido de la zona de dentro es justo su línea', t.slice(ns[2].contenido.desde, ns[2].contenido.hasta) === 'hondo\n', J(ns[2].contenido));
-  comprobar('la sin cerrar, sin contenido', !ns[4].cerrada && ns[4].contenido === null, J(ns[4]));
-  const L = N.lineas(t).map((x) => (x ? `${x.clase}${x.nivel}` : '-'));
-  comprobar('las clases de cada línea', J(L) === J(['-', 'nota0', 'nota0', '-', 'abre0', 'instruccion0', 'zona1', 'abre1', 'zona2', 'cierra1', 'zona1', 'cierra0',
-    'suelto0', 'sin-cerrar0', '-', '-']), J(L));
-  comprobar('\\%> no es una nota (está escapado)', N.tipoLinea('fin \\%> no') === null && N.tipoLinea('\\%> no') === null);
-  comprobar('con sangría y con \\r final, sí', N.tipoLinea('\t  %> sí\r') === 'nota' && N.tipoLinea('%>>') === 'abre' && N.tipoLinea('%<<\r') === 'cierra');
-  const c = N.contar('\\documentclass{article}\n%> en el preámbulo no cuenta\n\\begin{document}\n%> una\n\\textcolor{magenta}{vieja}\n%>> zona\nx\n%<<\n%<<\n\\end{document}');
-  comprobar('contar: desde \\begin{document}, nuevas y antiguas aparte, y las mal cerradas', c.nuevas === 2 && c.antiguas === 1 && c.malas === 1, J(c));
-  const a = N.antiguas('A \\textcolor{magenta}{con {llaves} y \\href{http://x.com/a%20b}{enlace}} y % \\textcolor{magenta}{comentada}\nB');
-  comprobar('antiguas: las llaves y el % de una URL no la cortan; la comentada no cuenta', a.length === 1 && a[0].hasta === 'A \\textcolor{magenta}{con {llaves} y \\href{http://x.com/a%20b}{enlace}}'.length, J(a));
+  if (!ok) { fallos++; console.log(`✗ ${nombre}${detalle ? ` — ${detalle}` : ''}`); }
 }
+const igual = (nombre, a, b) => comprobar(nombre, J(a) === J(b), `sale ${J(a)}, se esperaba ${J(b)}`);
+const trozos = (t) => N.buscar(t).map((x) => t.slice(x.desde, x.hasta));
 
-// ---- 2) lo que se escribe
-const casos = [];   // [nombre, original, con la nota] para la prueba con TeX
-const deCursor = (s) => { const i = s.indexOf('|'); return [s.slice(0, i) + s.slice(i + 1), i]; };
-const deSeleccion = (s) => { const i = s.indexOf('⟦'), j = s.indexOf('⟧'); return [s.slice(0, i) + s.slice(i + 1, j) + s.slice(j + 1), i, j - 1]; };
-const INSTR = 'Revisa {esto} $x & # ^ _ ~ \\textbf{ % } y \\end{document}';
-function esperar(nombre, r, esperado, cursorTras) {
-  const ok = r && r.texto !== undefined && N.aplicar(r.original, r) === esperado;
-  comprobar(nombre, ok, r ? J(N.aplicar(r.original, r)) : 'null');
-  if (ok && cursorTras !== undefined) {
-    const res = N.aplicar(r.original, r);
-    comprobar(`${nombre}: el cursor, detrás de «${cursorTras}»`, res.slice(0, r.cursor).endsWith(cursorTras), J(res.slice(Math.max(0, r.cursor - 12), r.cursor)));
+// [nombre, texto con notas, lo que debe ser nota (trozos), en TeX: sí/no]
+const casosTeX = [];   // [nombre, texto «sin» (cada nota → {}), texto «con»]
+function nota(nombre, t, esperado, opciones = {}) {
+  igual(`nota: ${nombre}`, trozos(t), esperado);
+  if (opciones.tex !== false) {
+    // «sin»: las notas de primer nivel, por {}
+    let sin = t;
+    for (const x of N.buscar(t).filter((y) => y.nivel === 0).sort((a, b) => b.desde - a.desde)) sin = sin.slice(0, x.desde) + '{}' + sin.slice(x.hasta);
+    casosTeX.push([nombre, sin, t]);
   }
 }
-const nota = (s, instr) => { const [t, i] = deCursor(s); const r = N.nota(t, i, instr); if (r) r.original = t; return r; };
-const zona = (s, instr) => { const [t, i, j] = deSeleccion(s); const r = N.zona(t, i, j, instr); if (r) r.original = t; return r; };
 
-esperar('nota tras una palabra: la línea se parte por el espacio', nota('Uno dos| tres.\n'), 'Uno dos\n%> \ntres.\n', '%> ');
-esperar('nota tras el espacio: igual', nota('Uno dos |tres.\n'), 'Uno dos\n%> \ntres.\n', '%> ');
-esperar('nota en medio de una palabra: con % al final del trozo', nota('Pala|bra.\n'), 'Pala%\n%> \nbra.\n', '%> ');
-esperar('nota al final de la línea: debajo', nota('Uno dos.|\nSigue.\n'), 'Uno dos.\n%> \nSigue.\n', '%> ');
-esperar('nota al principio: encima, con la sangría', nota('  |Uno dos.\n'), '  %> \n  Uno dos.\n', '  %> ');
-esperar('nota dentro del nombre de una orden: delante de la barra', nota('El \\La|TeX es.\n'), 'El\n%> \n\\LaTeX es.\n');
-esperar('nota en un comentario: debajo de la línea', nota('Texto % comen|tario\n'), 'Texto % comentario\n%> \n');
-esperar('nota en la URL de \\href: detrás de la URL', nota('Ver \\href{https://a.es/x%20|y}{aquí} ya.\n'), 'Ver \\href{https://a.es/x%20y}%\n%> \n{aquí} ya.\n');
-esperar('nota con su texto, en varias líneas', nota('A| B\n', 'una\n\ndos'), 'A\n%> una\n%>\n%> dos\nB\n', '%> dos');
-esperar('nota tras \\ (espacio escapado): se queda', nota('Espacio\\ |escapado.\n'), 'Espacio\\ \n%> \nescapado.\n');
-esperar('nota en CRLF: con CRLF', nota('Uno| dos\r\nTres\r\n'), 'Uno\r\n%> \r\ndos\r\nTres\r\n');
-esperar('zona en medio de una línea', zona('Uno ⟦dos tres⟧ cuatro.\n'), 'Uno\n%>> \ndos tres\n%<<\ncuatro.\n', '%>> ');
-esperar('zona de líneas enteras: encima y debajo', zona('Antes\n⟦Primera\nSegunda\n⟧Después\n'), 'Antes\n%>> \nPrimera\nSegunda\n%<<\nDespués\n', '%>> ');
-esperar('zona dentro de una palabra', zona('Pal⟦abr⟧a.\n'), 'Pal%\n%>> \nabr%\n%<<\na.\n');
-esperar('zona que acaba en medio de una orden: detrás de la orden', zona('Uno ⟦dos \\La⟧TeX y.\n'), 'Uno\n%>> \ndos \\LaTeX\n%<<\ny.\n');
-esperar('zona con su instrucción', zona('⟦Uno.⟧\n', 'Pásalo a anexos'), '%>> Pásalo a anexos\nUno.\n%<<\n', 'anexos');
+// ---- 1) qué es nota
+nota('corta', 'A \\agente{nota} B.\n', ['\\agente{nota}']);
+nota('con párrafos', 'A \\agente{p1\n\np2\n\n} B.\n', ['\\agente{p1\n\np2\n\n}']);
+nota('con párrafos en una nota al pie', 'A\\footnote{x \\agente{q1\n\nq2} y.} B.\n', ['\\agente{q1\n\nq2}']);
+nota('dentro de \\textbf', '\\textbf{a \\agente{n} b} c.\n', ['\\agente{n}']);
+nota('una dentro de otra', 'A \\agente{a \\agente{b} c} d.\n', ['\\agente{a \\agente{b} c}', '\\agente{b}']);
+nota('con \\%', 'A \\agente{50\\% más} fin.\n', ['\\agente{50\\% más}']);
+nota('un % suelto se come su }', 'A \\agente{50% más} fin\nsigue} y.\n', ['\\agente{50% más} fin\nsigue}']);
+nota('llaves escapadas', 'A \\agente{a \\{ b \\} c} d.\n', ['\\agente{a \\{ b \\} c}']);
+nota('\\\\ delante no es orden', 'A\\\\agente{x} y.\n', []);
+nota('en un comentario, no', '% \\agente{x}\nA.\n', []);
+nota('\\verb fuera de nota: literal', 'A \\verb|\\agente{| y \\agente{n} z.\n', ['\\agente{n}']);
+nota('dirección con % fuera de nota', 'A \\href{http://a.b/%7Bx}{t} \\agente{n} z.\n', ['\\agente{n}']);
+nota('espacio y salto antes de la llave', 'A \\agente \n   {n} z.\n', ['\\agente \n   {n}']);
+nota('en una fórmula', 'A $x \\agente{m} = 1$ z.\n', ['\\agente{m}']);
+nota('en un título', '\\section{T \\agente{r}}\nA.\n', ['\\agente{r}']);
+nota('en una tabla, con &', '\\begin{tabular}{ll} a \\agente{x & y} & b \\\\ c & d \\end{tabular}\n', ['\\agente{x & y}']);
+nota('con nota al pie dentro', 'A \\agente{x\\footnote{pie} y} z.\n', ['\\agente{x\\footnote{pie} y}']);
+nota('dentro de una antigua', 'A \\textcolor{magenta}{v \\agente{n} w} z.\n', ['\\agente{n}']);
+nota('otra orden (\\agentex), no', 'A \\agentex{x} z.\n', [], { tex: false });
+nota('línea en blanco entre orden y llave, no', 'A \\agente\n\n{x} z.\n', [], { tex: false });
+
+// avisos
 {
-  const t = 'Antes \\textcolor{magenta}{} después.\n', r = N.deTextcolor(t, 6);
-  comprobar('lista de colores: \\textcolor{magenta}{} vacío → nota en su sitio', r && N.aplicar(t, r) === 'Antes\n%> \ndespués.\n', r && J(N.aplicar(t, r)));
-  comprobar('…y el cursor detrás de «%> »', r && N.aplicar(t, r).slice(0, r.cursor).endsWith('\n%> '));
-  const u = 'Antes \\textcolor{magenta}{X y \\textbf{Z}} después.\n', s = N.deTextcolor(u, 6);
-  comprobar('lista de colores: \\textcolor{magenta}{texto} → zona', s && N.aplicar(u, s) === 'Antes\n%>> \nX y \\textbf{Z}\n%<<\ndespués.\n', s && J(N.aplicar(u, s)));
-  comprobar('con otro color, nada', N.deTextcolor('\\textcolor{red}{x}', 0) === null);
+  const t = '\\textbf{a \\agente{p1\n\np2} b} y \\footnote{\\agente{q1\n\nq2}} y \\agente{sin cerrar\n';
+  const ns = N.buscar(t);
+  igual('párrafo dentro de \\textbf: corta', ns.map((x) => [x.parrafo, x.corta, x.cerrada]), [[true, 'textbf', true], [true, null, true], [false, null, false]]);
+  igual('avisos', N.avisos(t).map((a) => [a.tipo, a.orden || null, t.slice(a.desde, a.hasta)]),
+    [['parrafo', 'textbf', '\\agente{'], ['sin-cerrar', null, '\\agente{']]);
+  // la antigua de detrás queda dentro de la nota sin cerrar (LaTeX también la leería dentro)
+  igual('contar', N.contar('\\begin{document}\n' + t + ' \\textcolor{magenta}{v}'), { notas: 3, sinCerrar: 1, conParrafoEnCorta: 1, antiguas: 1 });
+  igual('contar: antiguas', N.contar('\\begin{document}\nA \\textcolor{magenta}{v} y {\\color{magenta} w}.\n'), { notas: 0, sinCerrar: 0, conParrafoEnCorta: 0, antiguas: 2 });
+  igual('contar: desde \\begin{document}', N.contar('\\newcommand{\\agente}[1]{}\n% \\agente{…}\n\\begin{document}\n\\agente{x}\n').notas, 1);
+  igual('párrafo dentro de \\emph y de \\section', N.buscar('\\emph{\\agente{a\n\nb}} \\section{\\agente{c\n\nd}}').map((x) => x.corta), ['emph', 'section']);
+  igual('párrafo en \\modificaciones: no avisa', N.avisos('\\modificaciones{\n\\agente{a\n\nb}\n}'), []);
+  igual('grupo suelto tras \\noindent: no es argumento', N.buscar('\\noindent{\\agente{a\n\nb}}').map((x) => x.corta), [null]);
+  igual('orden propia con \\newcommand: larga', N.buscar('\\newcommand{\\puntos}[1]{#1}\n\\puntos{\\agente{a\n\nb}}').map((x) => x.corta), [null]);
+  igual('orden propia con \\newcommand*: corta', N.buscar('\\newcommand*{\\puntos}[1]{#1}\n\\puntos{\\agente{a\n\nb}}').map((x) => x.corta), ['puntos']);
+  igual('\\renewcommand de un título: sigue corto', N.buscar('\\renewcommand{\\section}[1]{#1}\n\\section{\\agente{a\n\nb}}').map((x) => x.corta), ['section']);
+}
+
+// antiguas
+{
+  const t = 'A \\textcolor{magenta}{v} \\textcolor{ magenta }{w} \\textcolor{red}{r} {\\color{magenta}x} { \\color{magenta} y} '
+    + '\\noindent{\\color{magenta}z} \\textbf{\\color{magenta}no} % \\textcolor{magenta}{com}\n\\textcolor{magenta}{a \\textcolor{magenta}{b}}';
+  igual('antiguas', N.antiguas(t).map((x) => [x.tipo, t.slice(x.desde, x.hasta), x.nivel]), [
+    ['textcolor', '\\textcolor{magenta}{v}', 0], ['textcolor', '\\textcolor{ magenta }{w}', 0], ['color', '{\\color{magenta}x}', 0],
+    ['color', '{ \\color{magenta} y}', 0], ['color', '{\\color{magenta}z}', 0],
+    ['textcolor', '\\textcolor{magenta}{a \\textcolor{magenta}{b}}', 0], ['textcolor', '\\textcolor{magenta}{b}', 1]]);
+}
+
+// ---- 2) ⌃C, lista de colores, %, preámbulo y paso de las antiguas
+const casosEnvolver = [];
+function envolver(nombre, t, a, b, esperado, cursorTras) {
+  const e = N.envolver(t, a, b);
+  const r = N.aplicar(t, e);
+  igual(`⌃C: ${nombre}`, r, esperado);
+  if (cursorTras !== undefined) igual(`⌃C: ${nombre} (cursor)`, r.slice(0, e.cursor).slice(-cursorTras.length), cursorTras);
+  const cola = e.texto.endsWith('\r\n}') ? 3 : e.texto.endsWith('\n}') ? 2 : 1;
+  igual(`⌃C: ${nombre} (lo de dentro)`, r.slice(e.contenido[0], e.contenido[1]), r.slice(e.desde + N.ORDEN.length + 1, e.desde + e.texto.length - cola));
+  // con TeX: lo envuelto, tirado, es lo que había entre desde y hasta (cambiado por {})
+  casosTeX.push([`⌃C: ${nombre}`, t.slice(0, e.desde) + '{}' + t.slice(e.hasta), r]);
 }
 {
-  const t = '%> una nota\nsigue\n', r = N.intro(t, 11);
-  comprobar('Intro al final de una nota: otra línea %>', r && N.aplicar(t, r) === '%> una nota\n%> \nsigue\n' && r.cursor === 15, r && J([N.aplicar(t, r), r.cursor]));
-  const u = '%> una nota\n%> \nsigue\n', s = N.intro(u, 15);
-  comprobar('Intro en una %> vacía: se quita y el cursor va a la línea siguiente', s && N.aplicar(u, s) === '%> una nota\nsigue\n' && s.cursor === 12, s && J([N.aplicar(u, s), s.cursor]));
-  const v = '  %>> zona\nx\n', w = N.intro(v, 10);
-  comprobar('Intro tras %>>: la instrucción sigue en una %>', w && N.aplicar(v, w) === '  %>> zona\n  %> \nx\n', w && J(N.aplicar(v, w)));
-  comprobar('Intro fuera de una nota, o delante de su marca: el de siempre', N.intro('texto\n', 3) === null && N.intro('%> x', 1) === null);
+  const t = 'Texto \\textbf{negrita} y más % comentario\nsigue.\n';
+  const p = (s) => t.indexOf(s);
+  envolver('palabras', t, p('Texto'), p('Texto') + 5, '\\agente{Texto} \\textbf{negrita} y más % comentario\nsigue.\n', '}');
+  envolver('corta el nombre de la orden', t, p('xtbf'), p('negrita') + 3, 'Texto \\agente{\\textbf{negrita}} y más % comentario\nsigue.\n');
+  envolver('acaba dentro de un grupo', t, p('Texto'), p('negrita') + 3, '\\agente{Texto \\textbf{negrita}} y más % comentario\nsigue.\n');
+  envolver('empieza dentro de un grupo', t, p('grita'), p('más') + 3, 'Texto \\agente{\\textbf{negrita} y más} % comentario\nsigue.\n');
+  envolver('acaba en un comentario', t, p('y más'), p('comentario') + 4, 'Texto \\textbf{negrita} \\agente{y más % comentario\n}\nsigue.\n');
+  envolver('blancos de los bordes fuera', t, p('Texto') + 5, p('negrita') + 9, 'Texto \\agente{\\textbf{negrita}} y más % comentario\nsigue.\n');
+  envolver('sin nada: \\agente{} y el cursor dentro', t, p('sigue'), p('sigue'), 'Texto \\textbf{negrita} y más % comentario\n\\agente{}sigue.\n', '\\agente{');
+  envolver('sin nada, en un comentario: delante del %', t, p('comentario') + 3, p('comentario') + 3, 'Texto \\textbf{negrita} y más \\agente{}% comentario\nsigue.\n', '\\agente{');
+  const u = 'Ver \\href{http://a.com/x%20y}{aquí} y fin.\n';
+  envolver('dirección con %: pasa a \\%', u, 0, u.indexOf(' y fin'), '\\agente{Ver \\href{http://a.com/x\\%20y}{aquí}} y fin.\n');
+  const v = 'Uno dos.\n\nTres cuatro\\footnote{Pie con \\textit{algo}.} cinco.\n';
+  envolver('varios párrafos', v, 0, v.indexOf(' cinco'), '\\agente{Uno dos.\n\nTres cuatro\\footnote{Pie con \\textit{algo}.}} cinco.\n');
+  envolver('dentro de una nota al pie', v, v.indexOf('con'), v.indexOf('algo') + 2, 'Uno dos.\n\nTres cuatro\\footnote{Pie \\agente{con \\textit{algo}}.} cinco.\n');
+  const w = 'A \\textcolor{red}{rojo} b.\n';
+  envolver('entre los argumentos de \\textcolor', w, w.indexOf('{red}') + 2, w.indexOf('rojo') + 2, 'A \\agente{\\textcolor{red}{rojo}} b.\n');
+  const x = 'Línea uno\r\ny dos % com\r\nfin.\r\n';
+  envolver('con CRLF, acaba en comentario', x, 0, x.indexOf('com') + 2, '\\agente{Línea uno\r\ny dos % com\r\n}\r\nfin.\r\n');
 }
-
-// casos para TeX: [nombre, texto original, texto con la nota]
-const conNota = (nombre, s) => { const [t, i] = deCursor(s); const r = N.nota(t, i, INSTR); casos.push([nombre, t, N.aplicar(t, r)]); };
-const conZona = (nombre, s) => { const [t, i, j] = deSeleccion(s); const r = N.zona(t, i, j, INSTR); casos.push([nombre, t, N.aplicar(t, r)]); };
-const P = (s) => `${s}\n`;
-[
-  ['tras una palabra', 'Uno dos| tres cuatro cinco seis siete ocho.'],
-  ['tras el espacio', 'Uno dos |tres cuatro.'],
-  ['en medio de una palabra', 'Uno do|s tres.'],
-  ['al final', 'Uno dos tres.|'],
-  ['al principio', '|Uno dos tres.'],
-  ['en un argumento', 'Texto \\textbf{negr|ita} y más.'],
-  ['tras una orden', 'El \\LaTeX| es bueno.'],
-  ['tras el espacio de una orden', 'El \\LaTeX |es bueno.'],
-  ['en el nombre de una orden', 'El \\La|TeX es bueno.'],
-  ['tras la barra', 'Un \\|LaTeX de más.'],
-  ['en una fórmula', 'Fórmula $a+|b=c$ en línea.'],
-  ['en una nota al pie', 'Nota\\footnote{Texto de la| nota al pie.} y sigue.'],
-  ['en una nota al pie de varias líneas', 'Nota\\footnote{%\n    Texto de la| nota\n    al pie.\n} y sigue.'],
-  ['en la URL de \\href', 'Enlace \\href{https://ejemplo.com/a%20b|c}{texto} fin.'],
-  ['en el texto de \\href', 'Enlace \\href{https://ejemplo.com/}{tex|to} fin.'],
-  ['tras \\\\', 'Salto\\\\| de línea.'],
-  ['tras \\ ', 'Espacio\\ |escapado.'],
-  ['tras \\%', 'Un 50\\%| de algo.'],
-  ['en un comentario', 'Comentario % aquí| dentro\nsigue.'],
-  ['tras una tilde', 'Señor~|Pérez y más.'],
-  ['entre llave y llave', '\\textbf{a}|\\textit{b} c.'],
-  ['tras un acento', 'Caf\\\'|e y \\\'|a.'],
-  ['en una fórmula de bloque', '\\[\n  a = b +| c\n\\]\nY sigue.'],
-  ['en un título', '\\section{Un tí|tulo}\nTexto.'],
-  ['en una lista', '\\begin{itemize}\n  \\item Uno| dos\n  \\item Tres\n\\end{itemize}'],
-  ['en una tabla', '\\begin{tabular}{ll}\n a & b|\\\\\n c & d\n\\end{tabular}'],
-  ['entre párrafos', 'Párrafo uno.\n|\nPárrafo dos.'],
-].forEach(([n, s]) => conNota(n, P(s.replace(/\|(?=.*\|)/s, ''))));
-[
-  ['zona en una línea', 'Uno ⟦dos tres⟧ cuatro.'],
-  ['zona en una palabra', 'Pal⟦abr⟧a.'],
-  ['zona de varios párrafos', 'Párrafo uno ⟦empieza aquí.\n\nPárrafo dos⟧ acaba aquí.'],
-  ['zona con título, fórmula y nota al pie', '⟦\\subsection{Título}\nTexto con $x$\\footnote{Una nota.}.\n\\[ a=b \\]\nY más.⟧'],
-  ['zona dentro de una nota al pie', 'Texto\\footnote{⟦Toda la nota.⟧} sigue.'],
-  ['zona que acaba en una orden', 'Uno ⟦dos \\La⟧TeX y.'],
-  ['zona que empieza en un comentario', 'Texto % coment⟦ario\nsigue⟧ aquí.'],
-  ['zona en una lista', '\\begin{itemize}\n  \\item ⟦Uno\n  \\item Dos⟧\n\\end{itemize}'],
-].forEach(([n, s]) => conZona(n, P(s)));
 {
-  // la lista de colores, con TeX: lo esperado es el texto sin el \textcolor (la zona deja el texto tal cual)
   const t = 'Antes \\textcolor{magenta}{X y \\textbf{Z}} después.\n';
-  casos.push(['lista de colores → zona', 'Antes X y \\textbf{Z} después.\n', N.aplicar(t, N.deTextcolor(t, 6))]);
+  const e = N.deTextcolor(t, t.indexOf('\\textcolor'));
+  igual('lista de colores → \\agente{…}', N.aplicar(t, e), 'Antes \\agente{X y \\textbf{Z}} después.\n');
   const u = 'Antes \\textcolor{magenta}{}después.\n';
-  casos.push(['lista de colores → nota, pegada', 'Antes después.\n', N.aplicar(u, N.deTextcolor(u, 6))]);
+  const e2 = N.deTextcolor(u, u.indexOf('\\textcolor'));
+  const r2 = N.aplicar(u, e2);
+  igual('lista de colores → \\agente{}, con el cursor dentro', [r2, r2.slice(0, e2.cursor).slice(-8)], ['Antes \\agente{}después.\n', '\\agente{']);
+  igual('lista de colores: otro color, nada', N.deTextcolor('\\textcolor{red}{x}', 0), null);
+}
+{
+  const t = '\\agente{hola 50% más} y 20% fuera.\n';
+  const a = t.indexOf('50%'), e = N.escaparPorcentajes(t, a, a + 3);
+  igual('% escrito dentro de una nota → \\%', [N.aplicar(t, e), e.cursor], ['\\agente{hola 50\\% más} y 20% fuera.\n', a + 4]);
+  const t1 = N.aplicar(t, e), b = t1.indexOf('20%');
+  igual('% escrito fuera de una nota: nada', N.escaparPorcentajes(t1, b, b + 3), null);
+  const u = '\\agente{ya 50\\% sí}';
+  igual('\\% ya escapado: nada', N.escaparPorcentajes(u, u.indexOf('\\%'), u.indexOf('\\%') + 2), null);
+  const v = '\\agente{pego 1% y 2% aquí}';
+  igual('dos % pegados dentro', N.aplicar(v, N.escaparPorcentajes(v, 8, v.length - 1)), '\\agente{pego 1\\% y 2\\% aquí}');
+}
+{
+  const t = '\\documentclass{article}\n\\usepackage{xcolor}\n\n% --- Datos del tema ---\n\\title{X}\n';
+  const e = N.conPreambulo(t);
+  igual('preámbulo: encima de «Datos del tema»', N.aplicar(t, e),
+    '\\documentclass{article}\n\\usepackage{xcolor}\n\n' + N.PREAMBULO.join('\n') + '\n\n% --- Datos del tema ---\n\\title{X}\n');
+  igual('preámbulo: ya está', N.conPreambulo(N.aplicar(t, e)), null);
+  igual('preámbulo: sin marcador, nada', N.conPreambulo('\\documentclass{article}\n'), null);
+  const im = '\\documentclass{article}\n    \\makeatletter\n    \\newcommand{\\imagenfithorizontal}[3]{%\n      \\begin{x}#1\\end{x}}\n    \\makeatother\n\n'
+    + '%------------ Bloque de RECUADRO ESPECIAL -------------%\n\\newcommand{\\r}{}\n\n% --- Datos del tema ---\n';
+  igual('preámbulo: tras las órdenes de las imágenes', N.aplicar(im, N.conPreambulo(im)), im.replace('%------------ Bloque de RECUADRO',
+    N.PREAMBULO.join('\n') + '\n\n%------------ Bloque de RECUADRO'));
+  igual('tieneDefinicion no confunde \\agentex', N.tieneDefinicion('\\newcommand{\\agentex}[1]{}'), false);
+}
+{
+  const t = 'A \\textcolor{magenta}{v} y {\\color{magenta} w \\href{a%20b}{c}} y {\\color{magenta}x} y \\textcolor{magenta}{p1\n\np2}'
+    + ' y \\textbf{\\textcolor{magenta}{q1\n\nq2}} y \\textcolor{magenta}{sin cerrar';
+  const r = N.deAntiguas(t);
+  igual('antiguas → \\agente: texto', r.texto, 'A \\agente{v} y {\\color{magenta} w \\href{a%20b}{c}} y \\agente{x} y \\agente{p1\n\np2}'
+    + ' y \\textbf{\\agente{q1\n\nq2}} y \\textcolor{magenta}{sin cerrar');
+  igual('antiguas → \\agente: dudas', r.cambios.map((c) => [c.tipo, c.hecho, c.dudas]), [
+    ['textcolor', true, []], ['color', false, ['cambia']], ['color', true, []], ['textcolor', true, ['antes-no-compilaba']],
+    ['textcolor', true, ['parrafo']], ['textcolor', false, ['sin-cerrar']]]);
+  const u = 'A \\textcolor{magenta}{a \\textcolor{magenta}{b} c} y {\\color{magenta}d \\textcolor{magenta}{e}} f.\n';
+  const r2 = N.deAntiguas(u);
+  igual('antiguas anidadas', [r2.texto, r2.dudas], ['A \\agente{a \\agente{b} c} y \\agente{d \\agente{e}} f.\n', 0]);
+  casosTeX.push(['antiguas anidadas, tiradas', 'A {} y {} f.\n', r2.texto]);
+  const v = 'Uno \\textcolor{magenta}{dos \\footnote{tres}} cuatro {\\color{magenta}cinco\n\nseis} siete.\n';
+  const r3 = N.deAntiguas(v);
+  casosTeX.push(['antiguas, tiradas', 'Uno {} cuatro {} siete.\n', r3.texto]);
 }
 
-// ---- 3) con TeX: el mismo DVI, página a página
+// ---- 3) con TeX: el mismo DVI, página a página; y lo que se avisa como error, no compila
 function conTeX() {
   try { execFileSync('latex', ['--version'], { stdio: 'ignore' }); } catch (e) { return null; }
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notas-claude-'));
-  const doc = (k) => '\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n\\usepackage{hyperref}\n\\begin{document}\n'
-    + casos.map((c) => c[k]).join('\\clearpage\n') + '\\end{document}\n';
-  const paginas = (nombre, texto) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notas-agente-'));
+  const env = { ...process.env, SOURCE_DATE_EPOCH: '0', FORCE_SOURCE_DATE: '1' };
+  const cabeza = '\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n\\usepackage{xcolor}\n\\usepackage{hyperref}\n'
+    + N.PREAMBULO.join('\n') + '\n\\begin{document}\n';
+  const compilar = (nombre, texto) => {
     fs.writeFileSync(path.join(dir, `${nombre}.tex`), texto);
-    const env = { ...process.env, SOURCE_DATE_EPOCH: '0', FORCE_SOURCE_DATE: '1' };
     for (let v = 0; v < 2; v++) {
       try { execFileSync('latex', ['-interaction=batchmode', '-halt-on-error', `${nombre}.tex`], { cwd: dir, env, stdio: 'ignore' }); } catch (e) {
-        return { error: fs.existsSync(path.join(dir, `${nombre}.log`)) ? fs.readFileSync(path.join(dir, `${nombre}.log`), 'utf8').split('\n').filter((l) => l.startsWith('!')).slice(0, 3).join(' | ') : String(e) };
+        const log = path.join(dir, `${nombre}.log`);
+        return { error: fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.startsWith('!')).slice(0, 3).join(' | ') || 'error' : String(e) };
       }
     }
     const t = execFileSync('dvitype', [`${nombre}.dvi`], { cwd: dir, encoding: 'utf8', maxBuffer: 64 << 20 });
-    // por páginas, sin las posiciones en bytes (cambian si cambia una página anterior)
     return { paginas: t.split(/^\d+: beginning of page /m).slice(1).map((p) => p.replace(/^\d+: /gm, '').replace(/^.*\n/, '')) };
   };
-  const a = paginas('sin', doc(1)), b = paginas('con', doc(2));
-  return { a, b, dir };
+  const doc = (k) => cabeza + casosTeX.map((c) => c[k]).join('\\clearpage\n') + '\\end{document}\n';
+  const a = compilar('sin', doc(1)), b = compilar('con', doc(2));
+  // lo que se avisa como error: con TeX, error
+  const errores = [
+    ['párrafo en \\textbf', '\\textbf{a \\agente{p1\n\np2} b}\n'],
+    ['párrafo en \\emph', '\\emph{\\agente{p1\n\np2}}\n'],
+    ['sin cerrar', 'A \\agente{sin cerrar\n\nB.\n'],
+    ['un % suelto que deja la nota sin cerrar', 'A \\agente{50% más}\nB.\n'],
+  ].map(([n, t], k) => [n, compilar(`error${k}`, cabeza + t + '\\end{document}\n'), N.avisos(t).length > 0]);
+  return { a, b, dir, errores };
 }
 const tex = conTeX();
 if (!tex) console.log('(sin TeX: no se compara el DVI)');
 else if (tex.a.error || tex.b.error) comprobar('los dos documentos compilan', false, `${tex.a.error || ''} ${tex.b.error || ''} en ${tex.dir}`);
 else {
-  comprobar('los dos documentos tienen una página por caso', tex.a.paginas.length === casos.length && tex.b.paginas.length === casos.length,
-    `${tex.a.paginas.length} y ${tex.b.paginas.length} de ${casos.length}`);
-  casos.forEach(([n], k) => comprobar(`con TeX, igual: ${n}`, tex.a.paginas[k] === tex.b.paginas[k], J(casos[k][2])));
+  comprobar('los dos documentos tienen una página por caso', tex.a.paginas.length === casosTeX.length && tex.b.paginas.length === casosTeX.length,
+    `${tex.a.paginas.length} y ${tex.b.paginas.length} de ${casosTeX.length}`);
+  casosTeX.forEach(([n], k) => comprobar(`con TeX, igual: ${n}`, tex.a.paginas[k] === tex.b.paginas[k], J(casosTeX[k][2])));
+  for (const [n, r, avisa] of tex.errores) comprobar(`con TeX, no compila y se avisa: ${n}`, !!r.error && avisa, `${r.error || 'compila'}; avisa: ${avisa}`);
+  console.log(`(con TeX: ${casosTeX.length} casos con el mismo DVI y ${tex.errores.length} errores avisados)`);
 }
 
-console.log(fallos ? `\n${fallos} de ${total} comprobaciones fallan` : `\nNotas para Claude: ${total} de ${total}`);
+console.log(fallos ? `\n${fallos} de ${total} comprobaciones fallan` : `\nNotas para el agente: ${total} de ${total}`);
 process.exit(fallos ? 1 : 0);

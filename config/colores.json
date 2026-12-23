@@ -1,11 +1,11 @@
 {
- "nota": "Significado de cada color de \\textcolor{color}{texto} en los temas. El Panel TCEE lo enseña en la lista de colores al escribir \\color. Claude lo usa para saber qué hacer con cada marca (ver CLAUDE.md). Un color con «comentario» no se escribe con \\textcolor: al elegirlo, la nota pasa a ser un comentario con esa marca (desde la 0.58.2, solo magenta: %> nota, %>> zona … %<<). Reglas: main/ESCRITURA.md",
+ "nota": "Significado de cada color de \\textcolor{color}{texto} en los temas. El Panel TCEE lo enseña en la lista de colores al escribir \\color. Claude lo usa para saber qué hacer con cada marca (ver CLAUDE.md). Un color con «orden» no se escribe con \\textcolor: al elegirlo, lo seleccionado va dentro de esa orden (desde la 0.58.3, solo magenta: \\agente{…}, la nota para el agente, que no sale en el PDF). Reglas: main/ESCRITURA.md",
  "colores": [
   {
    "color": "magenta",
    "hex": "#d6336c",
-   "significado": "Indicación para Claude",
-   "comentario": "%>"
+   "significado": "Indicación para el agente (Claude)",
+   "orden": "\\agente"
   },
   {
    "color": "red",

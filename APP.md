@@ -60,7 +60,7 @@ Arquitectura del prototipo 0.1:
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
 | `app/pruebas/ver_notapie.js` | Notas al pie en *LaTeX* (0.57.6, §8 y §9): `\fo` e Intro o Tab, el salto al margen, el número a la vista y lo escrito en su nota. |
 | `app/pruebas/ver_seleccion.js` | Seleccionar no cambia el largo de los renglones (0.57.3, §8 y §9): arrastrar, ⇧, ⌘A y doble clic sobre fórmulas, y lo de siempre (un clic o las flechas enseñan su LaTeX). |
-| `app/pruebas/ver_notasclaude.js` | Notas para Claude en comentario (0.58.2, §8 y §9): el pintado de las antiguas y de las nuevas, ⌃C con magenta, Intro, la leyenda, Limpio, el margen y ⌘→ en él. |
+| `app/pruebas/ver_notasclaude.js` | Notas para el agente, `\agente{…}` (0.58.3, §8 y §9): cómo se ven en *LaTeX* (también la antigua larga) y en *Limpio*, sus avisos, ⌃C con magenta, el `%` de dentro, Intro, la leyenda, el margen y ⌘→ en él, y el agente. |
 | `app/pruebas/ver_formulas_renglon.js` | Fórmulas que se dibujan de nuevo cuando cambia su renglón (0.58.2, §8 y §9). |
 | `app/pruebas/ver_atras.js` | ⌫ no cambia de sección (0.57.2, §6 y §9): con lo que hace WebKit imitado, ⌫ y ⇧⌫ fuera de un campo de texto, parados; en los campos y en el editor de LaTeX, borran como siempre. |
 | `app/pruebas/prueba_guardado.js`, `app/pruebas/ver_guardado.js` | Guardado del Editor (0.56, §9): la fusión, la máquina y 10.000 historias al azar con un disco de mentira; y la página con la envoltura imitada. |
@@ -416,40 +416,41 @@ caracteres seleccionados y lo que se ve, de 4212 a 588 px) y lo evita con el de 
   haría que CodeMirror aplicara su arreglo solo, pero toca la envoltura (instalar) y cambia lo que creen de la app las demás
   páginas; queda para si el arreglo de la página no bastara.
 
-### Notas para Claude en comentario (0.58.2)
+### Notas para el agente, `\agente{…}` (0.58.3)
 
-Las notas para Claude pasan a ser comentarios con marca (`%> nota`, `%>> instrucción` … `%<<`; reglas en `ESCRITURA.md`, «Notas
-para Claude»). La lógica es `main/extension/notasClaude.js`, cargado tal cual (`LatexHTML.cargarNotasClaude`).
+Las notas para Claude son `\agente{…}`: una marca al principio y su `}` al final, y dentro se escribe como en el resto del tema (reglas
+en `ESCRITURA.md`, «Notas para el agente»; el preámbulo de cada tema la define para que no salga en el PDF). La 0.58.2 las hizo
+comentarios con una marca en cada renglón (`%>`, `%>>` … `%<<`), que el usuario descartó el 23/12/2026. Qué es nota lo dice
+`main/extension/notasClaude.js`, cargado tal cual (`LatexHTML.cargarNotasClaude`), que lee como TeX.
 
-- **Notas de color antiguas en LaTeX.** Se buscan en el tema entero cuando cambia algo que puede cambiarlas (`campoColor`) y se
-  pintan en lo que se ve: una nota larga se pinta entera aunque lleve notas al pie, fórmulas o títulos, también al desplazarse.
-  Antes se buscaban solo 3000 caracteres antes de cada trozo a la vista, y las notas al pie del margen partían lo visible: el color
-  se cortaba en la primera nota al pie (el usuario, 23/12/2026, 11:07, con 3.B.9). Las de dentro de un comentario ya no se pintan.
-- **Notas nuevas en LaTeX.** Sus líneas, en magenta, con la etiqueta «Para Claude» (o «· zona»); lo de dentro de una zona, con una
-  raya a la izquierda (dos o tres si van una dentro de otra); una zona sin cerrar o un `%<<` de más, rayados, con la etiqueta en
-  rojo y el porqué al pasar el ratón. Solo se recalculan cuando el cambio puede afectarlas (unos 11 ms por tecla en un tema de
-  1,25 MB, frente a 10 antes).
-- **⌃C y la lista de colores.** Con magenta (el color con «comentario» en `config/colores.json`), ⌃C, `\color` e Intro, o magenta
-  escrito a mano, dan en un solo cambio (un solo ⌘Z) una nota `%>` en el cursor o, con texto seleccionado, una zona alrededor, con
-  el cursor detrás de la marca. En LaTeX y en el bloque abierto de Limpio. Los demás colores, como siempre.
-- **Intro** en una línea `%>` o `%>>` sigue la nota en otra `%>`; en una `%>` vacía, la quita. Fuera de una nota, lo de siempre.
-- **Leyenda.** Las nuevas cuentan como magenta y su botón salta también a ellas; las antiguas siguen contando.
-- **Limpio.** Cada nota sale en un recuadro magenta «Para Claude» con su texto, delante del bloque o en su sitio (también dentro de
-  una nota al pie o detrás de una fórmula), y el final de cada zona con «fin de la zona»; los bloques de dentro, con raya. Como en
-  TeX, la línea de una nota no deja nada, y un comentario al final de un párrafo ya no lo junta con el siguiente (19 temas tienen
-  ahora 344 bloques más, párrafos que antes iban juntos por error; el fichero no cambia). Una nota antigua con un `\eqblock`, una
-  figura o una lista dentro sigue perdiendo el color en Limpio desde ese elemento (el navegador cierra el párrafo): se arregla al
-  pasarla al formato nuevo.
-- **Margen de las notas al pie.** Las líneas `%>` se ven en magenta. Si se escribe un comentario en una nota de una sola línea, la
-  `}` pasa a su propia línea (NOTAS.md), para que un `%` no se coma la `}`; el PDF no cambia.
-- **⌘→ en el margen** (el usuario, 23/12/2026, 11:49: ⇧⌘→ dos veces no llegaba al final del párrafo). El recuadro de cada nota al
-  pie es un área de texto (`textarea`); con `bordeDeLinea`, ⌘→ y ⌘← (con ⇧, seleccionando), Fin e Inicio hacen lo que en el editor:
-  la primera vez, hasta el final o el principio del renglón que se ve; la segunda, el de la línea entera (el párrafo); ⌘← se para
-  antes en la sangría. Lo mismo en el bloque abierto de Limpio. [Probable] El primer salto, con `Selection.modify` de WebKit (en la
-  nube solo hay Chromium); si no lo diera, la primera pulsación iría ya al final del párrafo.
-- **Títulos.** `latex.js` (el título de Temas, de las pestañas y de la cabecera) lee las notas como `lineasTeX` de `parser.js`: una
-  nota que parte una palabra del título no la parte.
-- **Agente.** Cuenta las notas de los dos formatos; el aviso «No se compila» habla solo de las antiguas.
+- **LaTeX** (`campoColor` en `latexcm.js`). La nota entera en magenta, de `\agente{` a su `}`, aunque tenga renglones, párrafos o notas
+  al pie (en el margen, también en magenta), vaya en un título o dentro de otra nota; `\agente{` y su `}`, atenuados. Una nota sin
+  cerrar no pinta el resto: solo su `\agente{`, subrayado en rojo, con el porqué al pasar el ratón; una con párrafos dentro de
+  `\textbf`, `\emph` o un título, igual. Las notas y las de color se buscan en el tema entero (hasta la 0.58.1, 3000 caracteres antes
+  de lo que se veía, y el color se cortaba en la primera nota al pie: el usuario, 23/12/2026, con 3.B.9), pero solo cuando el cambio
+  puede cambiarlas (`cambiaNotas`: llaves, `\`, `%`, corchetes, saltos de línea, el nombre de una orden, unas llaves vacías o una
+  línea que se queda en blanco); si no, se mueven con el texto, y a los 0,4 s sin escribir se leen otra vez por si acaso. Leerlas
+  cuesta de 6 a 15 ms en un tema de 1 a 1,25 MB; escribir de corrido, dentro o fuera de una nota, no las lee.
+- **⌃C y la lista de colores.** Con magenta (el color con «orden» en `config/colores.json`), ⌃C, `\color` e Intro, o magenta escrito a
+  mano: con texto seleccionado, `\agente{…}` alrededor (`deTextcolor`, con las reglas de `envolver`); sin él, `\agente{}` con el
+  cursor dentro, y Tab sale detrás de su `}`, como con los demás colores. Un ⌘Z deshace la nota (otro, el `\textcolor{}{}` de ⌃C).
+  En LaTeX y en el bloque abierto de *Limpio*; los demás colores, como siempre.
+- **`%`.** Escrito, pegado o soltado dentro de una nota, pasa a `\%` (`escaparPorcentajes`; un `%` suelto se comería la `}`): en
+  LaTeX, en el mismo cambio, así que un ⌘Z lo quita todo; en el margen, también en su recuadro; en *Limpio*, en el bloque abierto.
+  Nunca al deshacer o rehacer, ni en lo que escriben las ayudas. **Intro** es un salto de línea, como siempre.
+- ***Limpio*** (`latexhtml.js`). Lo de dentro, en magenta en su sitio, como las `\textcolor{magenta}{…}`, sin recuadros: también en un
+  título, en una nota al pie y en una fórmula (KaTeX la dibuja con el magenta de `colores.json`). El índice, la pestaña y la cabecera,
+  sin la nota (`\section{Título \agente{revisar}}` → «Título»; `sinAgente` y `latex.js`), y un apartado con solo una nota dice «Sin
+  contenido todavía». Un párrafo con una lista, una figura o una ecuación dentro va en un `div` (un `<p>` lo cerraba el navegador y
+  el color se cortaba: 99 bloques de 37 temas). Una nota sin cerrar enseña su `\agente{` con el aviso, y una llave sin cerrar ya no
+  junta en un párrafo todo lo que queda del tema (`llavesSinCerrar`; 6 temas tienen una, y en 5 el índice recupera los títulos de detrás).
+- **Leyenda y agente.** Las notas del cuerpo cuentan como magenta, con las antiguas, y su botón salta a ellas, al principio de lo que
+  dicen. El agente las cuenta con `contar`; su «No se compila» sale solo por una nota sin cerrar o con párrafos en una orden corta.
+- **Se quedan de la 0.58.2**, que no eran de los comentarios: ⌘→ y ⌘← (con ⇧), Fin e Inicio en el margen de las notas al pie y en el
+  bloque abierto de *Limpio*, como en el editor (`bordeDeLinea`: la primera vez, al renglón que se ve; la segunda, a la línea; el
+  usuario, 23/12/2026, 11:49) [Probable: el renglón lo da `Selection.modify` de WebKit, que en la nube no se puede probar]; la `}` de
+  una nota al pie de una línea pasa a la suya si se escribe un comentario al final; un comentario al final de un párrafo ya no lo
+  junta con el siguiente, como en TeX; y las fórmulas de un renglón que cambia, dibujadas de nuevo (arriba, «Fórmulas e imágenes»).
 - **Prueba.** `node main/app/pruebas/ver_notasclaude.js [carpeta de capturas]`.
 
 ### CodeMirror en la app
@@ -620,14 +621,17 @@ lo escrito entra en ella (sin espacios sueltos) y las de detrás siguen igual, c
 nota; `\foot` y Tab, igual, con la sangría del renglón; sin margen, el cursor queda dentro de la nota; y el número de la nota
 que se escribe no lo tapa su recuadro, tampoco con tres cifras.
 
-Notas para Claude en comentario (0.58.2, §8): `node main/app/pruebas/ver_notasclaude.js [carpeta de capturas]` (envoltura imitada;
-tema inventado). Una nota antigua larga, con notas al pie, un título y una ecuación dentro, se pinta entera, también tras desplazarse;
-las nuevas, con su etiqueta, su raya y los avisos; ⌃C con magenta, con y sin selección, en LaTeX y en Limpio (texto exacto y cursor);
-Intro en una nota; la leyenda; Limpio; ⌘→ y ⇧⌘→ en el margen; el agente; y lo que tarda una tecla en un tema de 1,25 MB (62
-comprobaciones). Fórmulas de un renglón que cambia (0.58.2, §8): `node main/app/pruebas/ver_formulas_renglon.js [carpeta de
-capturas]`: tras borrar delante de una fórmula, al pasar una del renglón a su LaTeX y al volver, las de ese renglón son dibujos nuevos
-y las de los demás, los mismos; escribir en otro renglón no las rehace (11 comprobaciones; con el código anterior fallan 3). En la
-nube no hay WebKit: que no quede nada pintado en su sitio viejo solo se ve en la app.
+Notas para el agente (0.58.3, §8): `node main/app/pruebas/ver_notasclaude.js [carpeta de capturas]` (envoltura imitada; tema
+inventado). En *LaTeX*: la nota entera en magenta (con renglones, párrafos y una nota al pie, en un título, en una nota al pie y una
+dentro de otra), `\agente{` y su `}` atenuados, los dos avisos con su texto, que la sin cerrar no pinta el resto y que al cerrarla se
+pinta, y la antigua larga entera tras desplazarse; ⌃C con magenta con y sin selección, en LaTeX y en *Limpio* (texto exacto, cursor y
+⌘Z), y Tab para salir; el `%` de dentro, escrito, pegado y en el margen; Intro; la leyenda; *Limpio* (el color en su sitio, el
+índice, la pestaña y la nota sin cerrar); el margen (⌘→ y ⇧⌘→, y una nota con una fórmula dentro, dibujada entera); el agente; y lo
+que tarda una tecla en un tema de 1,25 MB (82 comprobaciones).
+Fórmulas de un renglón que cambia (0.58.2, §8): `node main/app/pruebas/ver_formulas_renglon.js [carpeta de capturas]`: tras borrar
+delante de una fórmula, al pasar una del renglón a su LaTeX y al volver, las de ese renglón son dibujos nuevos y las de los demás,
+los mismos; escribir en otro renglón no las rehace (11 comprobaciones; con el código anterior fallan 3). En la nube no hay WebKit:
+que no quede nada pintado en su sitio viejo solo se ve en la app.
 
 ## 10. Siguientes pasos
 
@@ -2289,3 +2293,18 @@ después.
   nota magenta larga se ve magenta entera. (4) En una nota al pie, ⇧⌘→ dos veces: la primera, hasta el final del renglón; la
   segunda, hasta el final del párrafo. (5) Lo del vídeo de las 12:42 en 3.A.20 (borrar «(E₁)» y pulsar junto a «1+λ»): nada queda
   pintado en su sitio viejo. (1) y (2), también en VS Code.
+
+  **0.58.3 (23/12/2026; notas para el agente, `\agente{…}`)**: el usuario descartó las marcas por renglón de la 0.58.2 («me gustaría
+  que la marca estuviese al principio y al final… no por cada línea»). Ahora todas las notas, cortas y largas, son `\agente{…}`: una
+  marca al principio y su `}` al final, y dentro se escribe como en el resto del tema, con Intro, párrafos o notas al pie
+  (`ESCRITURA.md`, «Notas para el agente»; §8). Cada tema la define en su preámbulo, tras las órdenes de las imágenes, para que no
+  salga en el PDF; las 216 notas magenta de 24 temas pasaron a `\agente{` con su visto bueno, y 3.A.34 recuperó la `}` que le
+  faltaba desde octubre. Se escriben con el ⌃C de siempre y magenta, en la app y en VS Code (panel 0.58.3), y se ven en magenta
+  enteras. Un `%` escrito dentro pasa a `\%`; una nota sin su `}`, o con párrafos dentro de `\textbf` o de un título, sale
+  subrayada en rojo. Solo la página y el panel: la app del Mac no hace falta reinstalarla.
+  Cómo probarla: en la app, ⌘R; en VS Code, la tarea *Instalar o actualizar el panel TCEE* y recargar la ventana. En un tema (y ⌘Z
+  después): (1) selecciona unas palabras, ⌃C y magenta: quedan dentro de `\agente{…}`, en magenta; sin selección, `\agente{}` con el
+  cursor dentro. (2) Escribe dentro con Intro, una línea en blanco y una nota al pie: todo sigue en magenta. (3) Un `%` dentro de la
+  nota sale `\%`. (4) Borra la `}` del final: `\agente{` se subraya en rojo, con el aviso al pasar el ratón; vuelve a ponerla. (5) En
+  3.A.39, las notas que eran magenta se ven enteras en magenta. Todo, también en VS Code. (6) Si quieres, compila 3.A.34: vuelve a
+  dar PDF, y las notas no salen en él.

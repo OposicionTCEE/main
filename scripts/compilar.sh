@@ -87,6 +87,11 @@ else
   echo ""
   echo "=================================================================="
   echo " La compilación ha fallado por un error grave en el texto."
+  # una nota para el agente sin su } se come el resto del tema (main/ESCRITURA.md, «Notas para el agente»)
+  if [ -f "$OUT/$BASE.log" ] && grep -q 'File ended while scanning use of \\agente' "$OUT/$BASE.log"; then
+    echo " Causa: una nota para el agente, \\agente{…}, no se cierra (le falta su })."
+    echo " En el editor sale subrayada en rojo."
+  fi
   echo " Tu .tex está guardado. Se mantiene el último PDF que compiló bien."
   echo " Para ver el error: menú Ver › Problemas (o pregúntale a Claude)."
   echo "=================================================================="

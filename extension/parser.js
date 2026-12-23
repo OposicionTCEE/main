@@ -1,7 +1,7 @@
 // Lectura del índice y del título de un tema (sin dependencias de VS Code, para poder probarlo aparte)
 'use strict';
 
-const NC = require('./notasClaude');   // qué línea es una nota para Claude (lógica pura; la app también lo carga)
+const NC = require('./notasClaude');   // las notas para el agente, \agente{…} (lógica pura; la app también lo carga)
 const NIVELES = { section: 1, subsection: 2, subsubsection: 3, paragraph: 4, anexo: 1 };
 const RX_TEMA = /[\\/]temario[\\/]Ejercicio-\d[\\/]Parte-[AB][\\/]([34]\.[AB]\.\d+)[\\/]main\.tex$/;
 
@@ -19,29 +19,6 @@ function sinComentario(linea) {
   return linea;
 }
 
-/**
- * Las líneas sin comentarios, como las lee TeX en lo que toca a las notas para Claude (%>, %>> y %<< al principio de la línea;
- * main/ESCRITURA.md, «Notas para Claude»): una línea de nota no deja nada, ni su salto, y si la línea de antes acaba en comentario
- * (el % con el que la nota parte una palabra o una orden) tampoco deja el suyo, ni la sangría de la siguiente: «Introduc%⏎%> nota⏎ción»
- * es «Introducción». Devuelve, por línea, [texto, salto] ('\n' o '', y '' en la última). Sin líneas de nota, lo mismo que
- * sinComentario línea a línea unido con '\n'.
- */
-function lineasTeX(lineas) {
-  const out = new Array(lineas.length), n = lineas.length;
-  let comido = false;   // el salto de la línea anterior no cuenta (lo comió su % o era una línea de nota)
-  for (let i = 0; i < n; i++) {
-    const nota = !!NC.tipoLinea(lineas[i]);
-    const s = nota ? '' : sinComentario(lineas[i]);
-    const t = comido ? s.replace(/^[ \t]+/, '') : s;
-    const come = nota || (s.length < lineas[i].length && i + 1 < n && !!NC.tipoLinea(lineas[i + 1]));
-    // una línea en blanco tras un salto comido sigue siendo un cambio de párrafo para TeX
-    out[i] = [t, come || i === n - 1 ? '' : comido && !t.trim() ? '\n\n' : '\n'];
-    comido = come;
-  }
-  return out;
-}
-const unir = (ls) => lineasTeX(ls).map(([t, s]) => t + s).join('');
-
 /** Lee el contenido entre llaves equilibradas a partir de la posición de '{'. Devuelve [contenido, fin] */
 function entreLlaves(texto, i) {
   let prof = 0;
@@ -52,6 +29,17 @@ function entreLlaves(texto, i) {
     else if (c === '}') { prof--; if (prof === 0) return [texto.slice(i + 1, j), j + 1]; }
   }
   return [texto.slice(i + 1), texto.length];
+}
+
+/**
+ * Un título sin sus notas para el agente (\agente{…}; main/ESCRITURA.md, «Notas para el agente»): no salen en el PDF, así que
+ * tampoco en el índice. «Título \agente{revisar}» es «Título » y «Intro\agente{x}ducción», «Introducción», como en el PDF.
+ */
+function sinNotas(t) {
+  if (!t.includes(NC.ORDEN)) return t;
+  let s = t;
+  for (const x of NC.buscar(t).filter((n) => n.nivel === 0).reverse()) s = s.slice(0, x.desde) + s.slice(x.hasta);
+  return s;
 }
 
 /** Convierte un fragmento LaTeX en texto legible */
@@ -73,10 +61,11 @@ function limpiar(t) {
 function tituloTema(texto) {
   const doc = texto.indexOf('\\begin{document}');
   const zona = doc >= 0 ? texto.slice(0, doc + 4000) : texto;
-  const lineas = unir(zona.split('\n'));
+  const lineas = zona.split('\n').map(sinComentario).join('\n');
   const m = /\\title\s*\{/.exec(lineas);
   if (!m) return null;
-  const [crudo] = entreLlaves(lineas, m.index + m[0].length - 1);
+  const [conNotas] = entreLlaves(lineas, m.index + m[0].length - 1);
+  const crudo = sinNotas(conNotas);
   const partes = crudo.split(/\\\\(\[[^\]]*\])?/).filter((p) => p !== undefined && !/^\[/.test(p));
   const quitarPrefijo = (s) => s.replace(/^\s*Tema\s+[0-9A-Za-z.]+\s*[-–—:]+\s*/, '');
   const corto = quitarPrefijo(limpiar(partes[0] || ''));
@@ -109,12 +98,12 @@ function indiceTema(texto) {
   const lineasOrig = texto.split('\n');
   const inicio = lineasOrig.findIndex((l) => /\\begin\{document\}/.test(sinComentario(l)));
   const desde = inicio >= 0 ? inicio + 1 : 0;
-  const lineas = lineasTeX(lineasOrig.map((l, i) => (i < desde ? '' : l)));
-  const cuerpo = lineas.map(([t, s]) => t + s).join('');
+  const lineas = lineasOrig.map((l, i) => (i < desde ? '' : sinComentario(l)));
+  const cuerpo = lineas.join('\n');
   // posición (carácter) de comienzo de cada línea, para traducir a número de línea
   const inicioLinea = [];
   let acc = 0;
-  for (const [t, s] of lineas) { inicioLinea.push(acc); acc += t.length + s.length; }
+  for (const l of lineas) { inicioLinea.push(acc); acc += l.length + 1; }
   const lineaDe = (pos) => {
     let lo = 0, hi = inicioLinea.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (inicioLinea[mid] <= pos) lo = mid; else hi = mid - 1; }
@@ -126,7 +115,7 @@ function indiceTema(texto) {
   let m;
   while ((m = rx.exec(cuerpo))) {
     const [titulo, fin] = entreLlaves(cuerpo, rx.lastIndex);
-    encabezados.push({ tipo: m[1], estrella: m[2] === '*', titulo: limpiar(titulo), pos: m.index, finTitulo: fin });
+    encabezados.push({ tipo: m[1], estrella: m[2] === '*', titulo: limpiar(sinNotas(titulo)), pos: m.index, finTitulo: fin });
     rx.lastIndex = fin;
   }
   const finDoc = (() => { const k = cuerpo.search(/\\end\{document\}/); return k >= 0 ? k : cuerpo.length; })();
@@ -164,4 +153,4 @@ function indiceTema(texto) {
   return raiz.hijos;
 }
 
-module.exports = { codigoTema, tituloTema, indiceTema, limpiar, sinComentario, lineasTeX };
+module.exports = { codigoTema, tituloTema, indiceTema, limpiar, sinComentario, sinNotas };

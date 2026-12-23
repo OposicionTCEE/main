@@ -45,8 +45,8 @@ Ocultar el texto con decoraciones, como hacen otras extensiones, no sirve aquí:
 el texto oculto sigue ocupando sus filas en blanco.
 
 **En el margen de la app** (desde la 0.58.2): si se escribe un comentario en una nota al pie de una sola línea, la `}` pasa a su
-propia línea, para que el `%` no se la coma, y una nota para Claude (`%>`, `ESCRITURA.md`) al principio pasa la nota al formato en
-varias líneas. El PDF no cambia.
+propia línea, para que el `%` no se la coma. El PDF no cambia. (En la 0.58.2 también lo hacía una nota para Claude en comentario,
+`%>`; desde la 0.58.3 las notas para el agente son `\agente{…}`, `ESCRITURA.md`, y no parten la nota al pie.)
 
 ## Reescritura de las notas antiguas (`scripts/notas_pie.js`)
 

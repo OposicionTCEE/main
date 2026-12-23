@@ -206,25 +206,25 @@ window.EditorLatex = (() => {
     return res;
   }
 
-  /** Una nota del margen con sus fórmulas dibujadas (el resto, LaTeX con colores), o null si no tiene fórmulas */
+  /** Una nota del margen con sus fórmulas dibujadas (el resto, LaTeX con colores), o null si no tiene fórmulas. 0.58.3: el LaTeX se
+   *  pinta entero de una vez, con cada fórmula cambiada por una marca (\uE000n\uE001, caracteres de uso privado) que luego pasa a su
+   *  dibujo: una nota para el agente (o de color) con una fórmula dentro se pinta entera. Antes, a trozos entre fórmula y fórmula,
+   *  y la nota se quedaba sin cerrar en el primero */
   function vistaNota(texto) {
     const { resaltar, mates } = window.LatexHTML;
     const items = buscarMates(texto, 0).filter((it) => it.tipo === 'mates' && it.src.trim());
     if (!items.length) return null;
-    let html = '';
+    let s = '';
     let p = 0;
-    for (const it of items) {
-      html += resaltar(texto.slice(p, it.desde), false) + mates(it.src, it.bloque);
-      p = it.hasta;
-    }
-    return html + resaltar(texto.slice(p), false);
+    items.forEach((it, k) => { s += `${texto.slice(p, it.desde)}\uE000${k}\uE001`; p = it.hasta; });
+    s += texto.slice(p);
+    return resaltar(s, false).replace(/\uE000(\d+)\uE001/g, (x, k) => mates(items[Number(k)].src, items[Number(k)].bloque));
   }
 
   /** El texto de una nota sin el «%» y los saltos de su formato en varias líneas (main/NOTAS.md), que se conservan al escribir */
   function partirNota(crudo) {
     // 0.58.2: el % de delante solo es el del formato si acaba su línea (\footnote{% ⏎); si lleva algo detrás, es un comentario de
-    // la nota (%> nota para Claude, por ejemplo) y se ve en el margen. Antes se escondía siempre, y al seguir escribiendo detrás
-    // de un % recién puesto salía otro
+    // la nota y se ve en el margen. Antes se escondía siempre, y al seguir escribiendo detrás de un % recién puesto salía otro
     const p = /^(?:%[ \t]*(?=\r?\n|$))?[ \t]*(\r?\n[ \t]*)?/.exec(crudo)[0];
     const resto = crudo.slice(p.length);
     // 0.57.6: detrás, solo los saltos de renglón (con la sangría de la «}»): los espacios del final son del texto. Antes también
@@ -433,11 +433,19 @@ window.EditorLatex = (() => {
         const vivos = new Set();
         let suelo = -Infinity;
         this.capa.style.setProperty('--ancho-nota', `${m.ancho}px`);
+        // 0.58.3: una nota al pie que va dentro de una nota para el agente es parte de ella: en el margen, también en magenta
+        const color = this.vista.state.field(campoColor, false);
+        const enAgente = (n) => {
+          let si = false;
+          if (color) color.agente.between(n.desde, n.hasta, (a, b, deco) => { if (a <= n.desde && b >= n.hasta && deco.spec.class === 'cm-nc cm-agente') { si = true; return false; } return undefined; });
+          return si;
+        };
         for (const { k, n, y } of m.lista) {
           vivos.add(k);
           let el = this.elems.get(k);
           if (!el) { el = this.nueva(); this.capa.appendChild(el); this.elems.set(k, el); }
           el.dataset.k = String(k);
+          el.classList.toggle('cm-nota-agente', enAgente(n));
           el.querySelector('.cm-nota-num').textContent = String(k + 1);
           const ta = el.querySelector('textarea');
           const { texto } = partirNota(doc.sliceString(n.abre + 1, n.cierra));
@@ -477,7 +485,7 @@ window.EditorLatex = (() => {
           ta.focus({ preventScroll: true });
           ta.setSelectionRange(ta.value.length, ta.value.length);
         });
-        ta.addEventListener('input', () => { colorear(ta); this.escribir(Number(el.dataset.k), ta.value); this.pedir(); });
+        ta.addEventListener('input', () => { colorear(ta); this.escribir(Number(el.dataset.k), ta.value); this.recoger(el, ta); this.pedir(); });
         ta.addEventListener('focus', () => { ta.setAttribute('aria-label', `Texto de la nota al pie ${Number(el.dataset.k) + 1}`); this.pedir(); });
         ta.addEventListener('blur', () => this.pedir());
         ta.addEventListener('keydown', (ev) => this.tecla(ev, el, ta));
@@ -521,6 +529,22 @@ window.EditorLatex = (() => {
         }
       }
 
+      /** 0.58.3: si al pasar lo escrito al tema este ha cambiado algo más (un % escrito dentro de una nota para el agente pasa a \%,
+       *  abajo), el área de texto lo recoge, con el cursor donde iba (detrás de lo escrito) */
+      recoger(el, ta) {
+        const n = this.nota(Number(el.dataset.k));
+        if (!n) return;
+        const { texto } = partirNota(this.vista.state.doc.sliceString(n.abre + 1, n.cierra));
+        if (texto === ta.value) return;
+        const d = diferencia(ta.value, texto);
+        const mover = (x) => (x >= d.to ? x + d.insert.length - (d.to - d.from) : Math.min(x, d.from));
+        const a = mover(ta.selectionStart);
+        const b = mover(ta.selectionEnd);
+        ta.value = texto;
+        ta.setSelectionRange(a, b);
+        colorear(ta);
+      }
+
       refrescar(el, ta) {
         const n = this.nota(Number(el.dataset.k));
         if (!n) return;
@@ -537,14 +561,15 @@ window.EditorLatex = (() => {
         if (!n) return;
         const doc = this.vista.state.doc;
         const viejo = doc.sliceString(n.abre + 1, n.cierra);
-        let { prefijo, sufijo } = partirNota(viejo);
-        // 0.58.2: con un comentario en el texto (una nota para Claude, %>), la nota al pie pasa a su formato en varias líneas
-        // si no lo tenía (\footnote{% ⏎ texto ⏎ }, NOTAS.md), que no cambia el PDF: un % en su última línea se comería la } que
-        // la cierra (y con ella todo lo de detrás), y un %> pegado a la { no empezaría su línea (no sería una nota)
+        const partida = partirNota(viejo);
+        const { prefijo } = partida;
+        let { sufijo } = partida;
+        // 0.58.2: con un comentario en su último renglón, la } de una nota al pie de una sola línea pasa a la suya (el formato en
+        // varias líneas, \footnote{% ⏎ texto ⏎ }, NOTAS.md, que no cambia el PDF): si no, el % se comería la } que la cierra, y con
+        // ella todo lo de detrás
         const partes = valor.split('\n');
         const sangria = /^[ \t]*/.exec(doc.lineAt(n.desde).text)[0];
         if (!/\n/.test(sufijo) && conComentario(partes[partes.length - 1])) sufijo = `\n${sangria}${sufijo}`;
-        if (!/\n/.test(prefijo) && /^[ \t]*%(>|<<)/.test(partes[0])) prefijo = `%\n${sangria}    `;
         const d = diferencia(viejo, prefijo + valor + sufijo);
         if (d.from === d.to && !d.insert) return;
         this.vista.dispatch({ changes: { from: n.abre + 1 + d.from, to: n.abre + 1 + d.to, insert: d.insert }, userEvent: 'input.type' });
@@ -840,50 +865,24 @@ window.EditorLatex = (() => {
       provide: (f) => EditorView.decorations.from(f),
     });
 
-    // ------------------------------------------------ notas de color (\textcolor{color}{…}) y notas para Claude (%>, %>> … %<<)
+    // ------------------------------------------------ notas de color (\textcolor{color}{…}) y notas para el agente (\agente{…})
     // 0.58.2: se buscan en el documento entero cada vez que cambia algo que puede cambiarlas (si no, solo se mueven con el texto)
     // y CodeMirror pinta lo que se ve. Hasta la 0.58.1 se buscaban en cada trozo a la vista, desde 3000 caracteres antes: las
     // notas al pie (que se escriben en el margen) parten lo que se ve en trozos, y una nota larga con notas al pie dentro perdía
-    // su color a partir de la primera (el usuario, 23/12/2026, con un vídeo: una nota de 35 líneas en 3.B.9). Las notas para
-    // Claude, con main/extension/notasClaude.js: sus líneas en magenta, con la etiqueta «Para Claude», y lo de dentro de una zona
-    // con una raya magenta a la izquierda (main/ESCRITURA.md, «Notas para Claude»)
+    // su color a partir de la primera (el usuario, 23/12/2026, con un vídeo: una nota de 35 líneas en 3.B.9). 0.58.3: las notas
+    // para el agente, como las lee main/extension/notasClaude.js (como TeX): la nota entera en magenta, de «\agente{» a su }, aunque
+    // tenga párrafos, notas al pie o títulos, y una dentro de otra igual; «\agente{» y su }, atenuados. Una nota sin cerrar no pinta
+    // el resto del tema: solo su «\agente{», subrayado en rojo; y una con párrafos dentro de \textbf, \emph o un título, también
+    // subrayada. El porqué, al pasar el ratón (ESCRITURA.md, «Notas para el agente»)
     const marcasColor = new Map();
-    const marcaColor = (cls, color) => {
-      const clave = `${cls}:${color}`;
+    const marcaColor = (cls, color, titulo) => {
+      const clave = `${cls}:${color}:${titulo || ''}`;
       if (!marcasColor.has(clave)) {
         // lo escrito justo dentro de las llaves es de la nota (para cuando solo se mueven)
-        marcasColor.set(clave, Decoration.mark({ class: cls, attributes: { 'data-nota': color }, inclusive: cls === 'cm-nc' }));
+        const attributes = titulo ? { 'data-nota': color, title: titulo } : { 'data-nota': color };
+        marcasColor.set(clave, Decoration.mark({ class: cls, attributes, inclusive: /(^| )cm-nc( |$)/.test(cls) }));
       }
       return marcasColor.get(clave);
-    };
-    const TEXTO_ETQ = { nota: 'Para Claude', abre: 'Para Claude · zona', 'sin-cerrar': 'Para Claude · zona sin cerrar', suelto: '%<< de más' };
-    class EtiquetaClaude extends WidgetType {
-      constructor(tipo) { super(); this.tipo = tipo; }
-      eq(o) { return o.tipo === this.tipo; }
-      toDOM() {
-        const s = document.createElement('span');
-        s.className = `cm-claude-etq${this.tipo === 'sin-cerrar' || this.tipo === 'suelto' ? ' cm-claude-etq-mal' : ''}`;
-        s.textContent = TEXTO_ETQ[this.tipo];
-        s.title = (window.LatexHTML.TITULO_CLAUDE || {})[this.tipo] || '';
-        return s;
-      }
-      ignoreEvent() { return false; }
-    }
-    const ETIQUETAS = {};
-    for (const tipo of Object.keys(TEXTO_ETQ)) ETIQUETAS[tipo] = Decoration.widget({ widget: new EtiquetaClaude(tipo), side: -1 });
-    const CLASE_LINEA = { nota: 'cm-claude cm-claude-nota', abre: 'cm-claude cm-claude-abre', instruccion: 'cm-claude cm-claude-instruccion',
-      cierra: 'cm-claude cm-claude-cierra', 'sin-cerrar': 'cm-claude cm-claude-abre cm-claude-mal', suelto: 'cm-claude cm-claude-cierra cm-claude-mal', zona: 'cm-claude-dentro' };
-    const lineasClaude = new Map();
-    /** La decoración de una línea: su clase y, dentro de una zona, su raya (las líneas de la zona, también la suya) */
-    const lineaClaude = (x) => {
-      const propia = x.clase === 'abre' || x.clase === 'instruccion' || x.clase === 'cierra';
-      const z = Math.min(3, x.nivel + (propia ? 1 : 0));
-      const clave = `${x.clase}:${z}`;
-      if (!lineasClaude.has(clave)) {
-        const titulo = x.clase === 'sin-cerrar' || x.clase === 'suelto' ? (window.LatexHTML.TITULO_CLAUDE || {})[x.clase] : '';
-        lineasClaude.set(clave, Decoration.line({ class: `${CLASE_LINEA[x.clase]}${z ? ` cm-claude-z${z}` : ''}`, attributes: titulo ? { title: titulo } : undefined }));
-      }
-      return lineasClaude.get(clave);
     };
     const escapada = (t, i) => { let n = 0; while (i - 1 - n >= 0 && t.charCodeAt(i - 1 - n) === 92) n++; return n % 2 === 1; };
     const RX_TEXTCOLOR = /\\textcolor\s*\{\s*([A-Za-z]+)\s*\}\s*\{/g;
@@ -891,6 +890,7 @@ window.EditorLatex = (() => {
     /** La } que cierra la { de i: con notasClaude.js, saltando también la dirección de un \\href (sus % no son comentarios: con
      *  el cierre de siempre, una nota con un enlace con % no se cerraba) */
     const cierreDe = (t, i) => { const NC = window.LatexHTML.notasClaude(); return NC ? NC.cierreTeX(t, i) : window.LatexHTML.cierre(t, i); };
+    const AVISO = () => window.LatexHTML.AVISO_AGENTE || {};
     function calcularColor(st) {
       const t = textoDe(st.doc);
       const antiguas = [];
@@ -910,42 +910,42 @@ window.EditorLatex = (() => {
         if (fin > abre + 1) antiguas.push(marcaColor('cm-nc', color).range(abre + 1, fin));
       }
       const NC = window.LatexHTML.notasClaude();
-      const claude = [];
-      if (NC && (t.indexOf('%>') >= 0 || t.indexOf('%<<') >= 0)) {
-        const doc = st.doc;
-        // con lineas() de notasClaude.js, línea a línea; la etiqueta, en la primera de cada nota (varias %> seguidas son una), en
-        // cada %>> y en cada %<< de más
-        let antes = null;
-        NC.lineas(t).forEach((x, k) => {
-          const previa = antes;
-          antes = x;
-          if (!x) return;
-          const l = doc.line(k + 1);
-          claude.push(lineaClaude(x).range(l.from));
-          const etq = x.clase === 'nota' ? (!previa || previa.clase !== 'nota') && 'nota'
-            : x.clase === 'abre' || x.clase === 'suelto' ? x.clase
-              : x.clase === 'sin-cerrar' && NC.tipoLinea(l.text) === 'abre' ? 'sin-cerrar' : null;
-          if (etq) claude.push(ETIQUETAS[etq].range(l.from + /^[ \t]*/.exec(l.text)[0].length));
-        });
+      const agente = [];
+      if (NC && t.indexOf('\\agente') >= 0) {
+        const notas = NC.buscar(t);
+        // los avisos, con los de notasClaude.js (solo si hace falta: leer el tema otra vez cuesta lo mismo que lo de arriba)
+        const avisos = new Map();
+        if (notas.some((n) => !n.cerrada || (n.parrafo && n.corta))) for (const a of NC.avisos(t)) avisos.set(a.desde, a.tipo);
+        for (const n of notas) {
+          const aviso = avisos.get(n.abre[0]) || (n.cerrada ? null : 'sin-cerrar');
+          agente.push(marcaColor(`cm-agente-orden${aviso ? ' cm-agente-mal' : ''}`, 'magenta', aviso ? AVISO()[aviso] : '').range(n.abre[0], n.abre[1]));
+          if (!n.cerrada) continue;
+          if (n.contenido.hasta > n.contenido.desde) agente.push(marcaColor('cm-nc cm-agente', 'magenta').range(n.contenido.desde, n.contenido.hasta));
+          agente.push(marcaColor('cm-agente-orden', 'magenta').range(n.cierra[0], n.cierra[1]));
+        }
       }
-      return { antiguas: Decoration.set(antiguas, true), claude: Decoration.set(claude, true) };
+      return { antiguas: Decoration.set(antiguas, true), agente: Decoration.set(agente, true), mapeado: false };
     }
-    /** ¿Puede este cambio cambiar las notas? Si escribe o borra \\ { } %, parte o junta líneas, toca una línea con \\textcolor o
-     *  hace que una línea pase a ser de nota (%> al principio) o deje de serlo. Si no (escribir de corrido, también en una nota),
-     *  basta con mover las que hay: en un tema de 1,25 MB, recalcularlas a cada tecla costaba unos 3 ms más por tecla */
-    const RX_DELICADO = /[\\{}%\n]/;
-    const tipoDe = (linea) => { const NC = window.LatexHTML.notasClaude(); return NC ? NC.tipoLinea(linea) : /^[ \t]*%/.test(linea); };
+    /** ¿Puede este cambio cambiar las notas? Si escribe o borra \\ { } % [ ] o un salto de línea; si escribe o borra justo detrás
+     *  del nombre de una orden (\agent|e, \textbf → \footnote), entre \agente y su llave o en el color de un \textcolor{…}; si
+     *  escribe dentro de unas llaves vacías (una nota recién hecha, \agente{}: sin nada dentro no hay color que crezca); o si deja
+     *  una línea en blanco o la llena (los párrafos de una nota). Si no (escribir de corrido, también dentro de una nota), basta con
+     *  mover las que hay: en un tema de 1,25 MB, leerlas otra vez cuesta unos 15 ms. Por si se escapa algo, a los 0,4 s de dejar de
+     *  escribir se leen igual (relojColor, abajo) */
+    const RX_DELICADO = /[\\{}%\n[\]]/;
+    const RX_JUNTO_A_ORDEN = /\\[A-Za-z]*$|\\agente[ \t]*$|\\textcolor\s*\{[A-Za-z ]*$/;
     const cambiaNotas = (tr) => {
       let si = false;
       const a = tr.startState.doc;
       const b = tr.state.doc;
       tr.changes.iterChanges((fA, tA, fB, tB, ins) => {
         if (si) return;
-        // (también lo escrito justo detrás de una \\: «\\{» deja de ser una llave escrita)
-        if (a.sliceString(Math.max(0, fA - 1), fA) === '\\' || RX_DELICADO.test(a.sliceString(fA, tA)) || RX_DELICADO.test(ins.toString())) { si = true; return; }
+        if (RX_DELICADO.test(a.sliceString(fA, tA)) || RX_DELICADO.test(ins.toString())) { si = true; return; }
+        if (RX_JUNTO_A_ORDEN.test(b.sliceString(Math.max(0, fB - 60), fB))) { si = true; return; }
+        if (fA === tA && a.sliceString(Math.max(0, fA - 1), fA + 1) === '{}') { si = true; return; }
         const la = a.lineAt(fA).text;
         const lb = b.lineAt(fB).text;
-        if (la.indexOf('textcolor') >= 0 || lb.indexOf('textcolor') >= 0 || tipoDe(la) !== tipoDe(lb)) si = true;
+        if (!la.trim() !== !lb.trim()) si = true;
       });
       return si;
     };
@@ -955,9 +955,53 @@ window.EditorLatex = (() => {
       update(v, tr) {
         if (tr.effects.some((e) => e.is(recalcularColor)) || (tr.docChanged && cambiaNotas(tr))) return calcularColor(tr.state);
         if (!tr.docChanged) return v;
-        return { antiguas: v.antiguas.map(tr.changes), claude: v.claude.map(tr.changes) };
+        return { antiguas: v.antiguas.map(tr.changes), agente: v.agente.map(tr.changes), mapeado: true };
       },
-      provide: (f) => [EditorView.decorations.from(f, (v) => v.antiguas), EditorView.decorations.from(f, (v) => v.claude)],
+      provide: (f) => [EditorView.decorations.from(f, (v) => v.antiguas), EditorView.decorations.from(f, (v) => v.agente)],
+    });
+    // si lo último solo se movió, a los 0,4 s sin escribir se leen otra vez (una vez por pausa, no por tecla)
+    const relojColor = ViewPlugin.fromClass(class {
+      constructor(v) { this.v = v; this.reloj = null; }
+      update(u) {
+        if (!u.docChanged) return;
+        clearTimeout(this.reloj);
+        this.reloj = null;
+        if (!u.state.field(campoColor).mapeado) return;
+        const leer = () => {
+          this.reloj = null;
+          if (!this.v.dom.isConnected || !this.v.state.field(campoColor).mapeado) return;
+          if (this.v.composing) { this.reloj = setTimeout(leer, 400); return; }
+          this.v.dispatch({ effects: recalcularColor.of(null) });
+        };
+        this.reloj = setTimeout(leer, 400);
+      }
+      destroy() { clearTimeout(this.reloj); }
+    });
+
+    // 0.58.3: al escribir, pegar o soltar texto dentro de una nota para el agente, un % suelto pasa a \% (dentro de una nota, un %
+    // es un comentario: se comería el resto del renglón y, con él, la } que la cierra; ESCRITURA.md). En el mismo cambio, así un ⌘Z
+    // lo deshace todo; nunca al deshacer o rehacer, ni en lo que escriben las ayudas (⌃C deja los comentarios como estaban). También
+    // lo escrito en el margen de las notas al pie, que pasa por aquí (recoger lo devuelve a su área de texto)
+    const porcentajes = EditorState.transactionFilter.of((tr) => {
+      if (!tr.docChanged || !(tr.isUserEvent('input.type') || tr.isUserEvent('input.paste') || tr.isUserEvent('input.drop') || tr.isUserEvent('move.drop'))) return tr;
+      const NC = window.LatexHTML.notasClaude();
+      if (!NC) return tr;
+      const rangos = [];
+      tr.changes.iterChanges((fA, tA, fB, tB, ins) => { if (tB > fB && ins.toString().indexOf('%') >= 0) rangos.push([fB, tB]); });
+      if (!rangos.length) return tr;
+      const t = tr.newDoc.toString();
+      if (t.indexOf('\\agente') < 0) return tr;
+      const barras = [];
+      for (const [a, b] of rangos) {
+        const r = NC.escaparPorcentajes(t, a, b);
+        if (!r) continue;
+        // r.texto es lo de [desde, hasta) con una \ delante de cada % que la necesita: solo esas barras
+        for (let i = r.desde, k = 0; k < r.texto.length; k++) {
+          if (i < r.hasta && r.texto[k] === t[i]) { i++; continue; }
+          barras.push({ from: i, insert: '\\' });
+        }
+      }
+      return barras.length ? [tr, { changes: barras, sequential: true }] : tr;
     });
 
     // ------------------------------------------------ preámbulo plegado
@@ -1117,6 +1161,8 @@ window.EditorLatex = (() => {
       campoDestello,
       estilos,
       campoColor,
+      relojColor,
+      porcentajes,
       tema,
       opciones.escritura || [],   // ayudas de escritura (js/escritura.js), con prioridad sobre las teclas de abajo
       keymap.of([
@@ -1256,7 +1302,7 @@ window.EditorLatex = (() => {
     }
     let relojDestello = null;
     let destruida = false;
-    // 0.58.2: si las notas para Claude (notasClaude.js) llegan después de abrir el editor, se pintan entonces
+    // 0.58.2: si notasClaude.js llega después de abrir el editor, las notas para el agente se pintan entonces
     if (!window.LatexHTML.notasClaude()) {
       window.LatexHTML.cargarNotasClaude().then((m) => { if (m && !destruida) vista.dispatch({ effects: recalcularColor.of(null) }); });
     }
@@ -1340,17 +1386,14 @@ window.EditorLatex = (() => {
           const c = cierreDe(t, abre);
           lista.push({ ini: m.index, cursor: abre + 1, desde: abre + 1, hasta: c > 0 ? c : abre + 1 });
         }
-        // 0.58.2: las notas para Claude (%> nota, %>> zona) son magenta: el cursor, al principio de lo que dicen
+        // 0.58.3: las notas para el agente son magenta: el cursor, al principio de lo que dicen, y lo de dentro iluminado. Las del
+        // cuerpo, como las cuenta la leyenda (una en el \title del preámbulo, plegado, no)
         const NC = window.LatexHTML.notasClaude();
-        if (color === 'magenta' && NC && t.indexOf('%>') >= 0) {
-          const doc = vista.state.doc;
+        if (color === 'magenta' && NC && t.indexOf('\\agente') >= 0) {
+          const cuerpo = t.indexOf('\\begin{document}');
           for (const n of NC.buscar(t)) {
-            if (n.tipo === 'suelto') continue;
-            const l = doc.line((n.tipo === 'zona' ? n.cabecera[0] : n.lineas[0]) + 1);
-            let cur = l.from + /^[ \t]*/.exec(l.text)[0].length + (n.tipo === 'zona' ? 3 : 2);
-            if (t[cur] === ' ' || t[cur] === '\t') cur++;
-            const fin = n.tipo === 'zona' ? doc.line(n.cabecera[1] + 1).to : n.hasta;
-            lista.push({ ini: n.desde, cursor: Math.min(cur, l.to), desde: n.desde, hasta: fin });
+            if (n.desde < cuerpo) continue;
+            lista.push({ ini: n.desde, cursor: n.contenido.desde, desde: n.contenido.desde, hasta: n.cerrada ? n.contenido.hasta : n.contenido.desde });
           }
           lista.sort((x, y) => x.ini - y.ini);
         }

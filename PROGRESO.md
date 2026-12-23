@@ -29,7 +29,7 @@ Cada pendiente vale unas **unidades de trabajo**:
 | Indicador | Cómo se detecta | Unidades |
 |---|---|---|
 | Epígrafe vacío | Epígrafe final (sin subepígrafes) sin contenido: lo que se ve con ○ en el índice | 1 cada uno |
-| Nota pendiente | Cada párrafo o `\item` dentro de `\modificaciones{…}`. No cuenta la línea «Última modificación…». Desde la 0.58.2, también cada nota para Claude en comentario (`%>`, o una zona con instrucción; `ESCRITURA.md`, «Notas para Claude») que haga párrafo aparte: una por cada párrafo de su texto, como cuando iba en `\textcolor{magenta}` | 0,5 cada una |
+| Nota pendiente | Cada párrafo o `\item` dentro de `\modificaciones{…}`. No cuenta la línea «Última modificación…». Una nota para el agente (`\agente{…}`; `ESCRITURA.md`, «Notas para el agente») que haga párrafo aparte es un párrafo más, como cuando iba en `\textcolor{magenta}` | 0,5 cada una |
 | OJO | Cada «OJO» en el texto del tema, fuera de `\modificaciones` | 0,3 cada uno |
 | Sin PDF | La última compilación en ese Mac no generó PDF. Si el tema no se ha compilado nunca allí, no penaliza | 1 |
 | Errores OCR o Markdown pegado | `#` sin escapar (salvo en direcciones web y parámetros `#1`), `**`, `�`, caracteres de control o invisibles, etiquetas `[Seguro]`, `[Probable]` y `[Suposición]` | 0,02 cada uno, con un máximo de 2 por tema |
@@ -38,11 +38,13 @@ Cada pendiente vale unas **unidades de trabajo**:
 
 La longitud del tema **no** es un indicador de avance. Solo se usa para detectar temas poco desarrollados (regla 2).
 
-**Las notas para Claude en comentario** (desde la 0.58.2) se leen como LaTeX: no son texto del tema. Una línea de nota no deja nada
-(ni parte un párrafo, ni una palabra de un título: `lineasTeX` de `parser.js`), así que no cuentan como palabras, ni llenan un epígrafe,
-ni sus «OJO» cuentan; en `\modificaciones`, en cambio, cada una que haga párrafo aparte es una nota pendiente (`notasClaudeAparte` de
-`progreso.js`). Al pasar las 205 notas magenta al formato nuevo, el número de notas pendientes de cada tema no cambia; sí pueden salir
-algunos epígrafes vacíos que antes contaban como llenos porque solo tenían una nota (en 3.B.15, dos).
+**Las notas para el agente, `\agente{…}`** (desde la 0.58.3), se leen como el resto del texto, igual que las antiguas en magenta:
+cuentan como palabras, llenan un epígrafe y sus «OJO» cuentan; en `\modificaciones`, cada una que haga párrafo aparte es una nota
+pendiente. Solo el índice las salta: un título no enseña su nota (`\section{Título \agente{revisar}}` sale «Título», como en el PDF;
+`sinNotas` de `parser.js`). Comprobado en los 146 temas el 23/12/2026: al pasar las antiguas a `\agente{…}`
+(`scripts/notas_claude_migrar.js`), el tiempo restante no cambia (las mismas notas pendientes y los mismos epígrafes vacíos y llenos);
+solo baja la cuenta de palabras, que pierde la palabra «magenta» de cada nota, en 10 temas de más de 5.000 palabras, donde no cuenta
+(regla 2). La 0.58.2 las ponía en comentarios (`%>`) y no las contaba; no llegó a quedar ninguna en los temas.
 
 ## 2. Temas poco desarrollados
 

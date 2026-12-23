@@ -1,9 +1,6 @@
 // Tiempo restante y progreso de un tema (sin dependencias de VS Code, para poder probarlo aparte)
 'use strict';
-const { indiceTema, sinComentario, lineasTeX } = require('./parser');
-const NC = require('./notasClaude');   // qué línea es una nota para Claude (main/ESCRITURA.md, «Notas para Claude»)
-// sin comentarios, como lee TeX las notas para Claude (%>, %>> y %<<): una línea de nota no parte un párrafo ni una palabra (parser.js)
-const sinComentarios = (ls) => lineasTeX(ls).map(([t, s]) => t + s).join('');
+const { indiceTema, sinComentario } = require('./parser');
 
 // Unidades de trabajo que vale cada pendiente
 const PESOS = { vacio: 1, nota: 0.5, ojo: 0.3, sinPdf: 1, ocr: 0.02, ocrMax: 2, testError: 1, testBlanco: 0.5 };
@@ -51,45 +48,16 @@ function contarOcr(texto) {
 }
 
 /**
- * Las notas para Claude en comentario (%> y zonas %>> … %<<) de \modificaciones que hacen párrafo aparte: LaTeX no las ve, pero
- * cada una es una nota pendiente, como cuando iba en magenta (main/PROGRESO.md, «Nota pendiente»). Una línea %> vacía separa sus
- * párrafos (una nota de varios cuenta tantos como tenía); la que va pegada a un párrafo con texto ya cuenta con él; las líneas %<<,
- * las %>> sin instrucción y las de solo comentario no cuentan. crudas: las líneas del cuerpo; b: el bloque en el cuerpo leído como TeX.
- */
-function notasClaudeAparte(crudas, b) {
-  const lt = lineasTeX(crudas), inicio = [];
-  let acc = 0;
-  for (const [t, s] of lt) { inicio.push(acc); acc += t.length + s.length; }
-  const linea = (pos) => { let lo = 0, hi = inicio.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (inicio[m] <= pos) lo = m; else hi = m - 1; } return lo; };
-  const a = linea(b[1]), z = linea(b[2]);
-  let n = 0, conTexto = false, conNota = false;
-  const cerrar = () => { if (conNota && !conTexto) n++; conNota = false; conTexto = false; };
-  for (let i = a; i <= z; i++) {
-    const l = crudas[i], tipo = NC.tipoLinea(l), dicho = NC.textoDe(l).trim();
-    if (tipo === 'nota' && !dicho) { cerrar(); continue; }
-    if (tipo) { if (dicho && tipo !== 'cierra') conNota = true; continue; }
-    // lo que LaTeX ve de la línea, solo lo de dentro de las llaves del bloque
-    let t = lt[i][0];
-    if (i === z) t = t.slice(0, Math.max(0, b[2] - inicio[i]));
-    if (i === a) t = t.slice(Math.max(0, b[1] - inicio[i]));
-    if (t.trim()) conTexto = true;
-    else if (!l.includes('%')) cerrar();   // línea en blanco: acaba el párrafo (una de solo comentario, no: LaTeX no la ve)
-  }
-  cerrar();
-  return n;
-}
-
-/**
  * Pendientes del tema. estadoPdf: 'ok' | 'error' | null (null = nunca compilado aquí: no penaliza)
  * Devuelve { vacios, llenos, notas, ojo, sinPdf, ocr, unidades, otros }
  */
 function pendientes(texto, estadoPdf) {
   const lineas = texto.split('\n');
   const ini = lineas.findIndex((l) => /\\begin\{document\}/.test(sinComentario(l)));
-  const cuerpo = sinComentarios(lineas.slice(ini >= 0 ? ini + 1 : 0));
+  const cuerpo = lineas.slice(ini >= 0 ? ini + 1 : 0).map(sinComentario).join('\n');
 
   const b = bloque(cuerpo, 'modificaciones');
-  const notas = b ? contarNotas(cuerpo.slice(b[1], b[2])) + notasClaudeAparte(lineas.slice(ini >= 0 ? ini + 1 : 0), b) : 0;
+  const notas = b ? contarNotas(cuerpo.slice(b[1], b[2])) : 0;
   const resto = b ? cuerpo.slice(0, b[0]) + cuerpo.slice(b[2] + 1) : cuerpo;
 
   let vacios = 0, llenos = 0;
@@ -104,7 +72,7 @@ function pendientes(texto, estadoPdf) {
   cuerpoIdx.forEach((n) => {
     const k = indice.indexOf(n);
     const fin = k + 1 < indice.length ? indice[k + 1].linea : todas.length;
-    let t = sinComentarios(todas.slice(n.linea, fin));
+    let t = todas.slice(n.linea, fin).map(sinComentario).join('\n');
     const bm = bloque(t, 'modificaciones'); if (bm) t = t.slice(0, bm[0]) + t.slice(bm[2] + 1);
     palabras += (t.replace(/\\[a-zA-Z]+\*?/g, ' ').match(/[A-Za-zÁÉÍÓÚáéíóúñÑüÜ]{3,}/g) || []).length;
   });

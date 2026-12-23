@@ -1,5 +1,5 @@
 // Lectura del título de un tema a partir de su main.tex. Copia de extension/parser.js (sinComentario, entreLlaves, limpiar,
-// tituloTema): si cambia allí, se cambia aquí igual.
+// tituloTema y, desde la 0.58.3, sinNotas): si cambia allí, se cambia aquí igual.
 'use strict';
 window.Latex = (() => {
   /** Quita comentarios LaTeX de una línea (respetando \%) */
@@ -8,25 +8,6 @@ window.Latex = (() => {
       if (linea[i] === '%' && (i === 0 || linea[i - 1] !== '\\')) return linea.slice(0, i);
     }
     return linea;
-  }
-
-  // Las líneas sin comentarios como las lee TeX en lo que toca a las notas para Claude (%>, %>> y %<< al principio de la línea;
-  // main/ESCRITURA.md, «Notas para Claude»): copia de lineasTeX de extension/parser.js (desde la 0.58.2), con la regla de
-  // extension/notasClaude.js (tipoLinea) escrita aquí. Una línea de nota no deja nada, ni su salto, y si la de antes acaba en
-  // comentario tampoco deja el suyo, ni la sangría de la siguiente: «Introduc%⏎%> nota⏎ción» es «Introducción»
-  const esNota = (l) => /^[ \t]*%(?:>>|>|<<)/.test(l.endsWith('\r') ? l.slice(0, -1) : l);
-  function sinNotas(lineas) {
-    const n = lineas.length;
-    let out = '', comido = false;
-    for (let i = 0; i < n; i++) {
-      const nota = esNota(lineas[i]);
-      const s = nota ? '' : sinComentario(lineas[i]);
-      const t = comido ? s.replace(/^[ \t]+/, '') : s;
-      const come = nota || (s.length < lineas[i].length && i + 1 < n && esNota(lineas[i + 1]));
-      out += t + (come || i === n - 1 ? '' : comido && !t.trim() ? '\n\n' : '\n');
-      comido = come;
-    }
-    return out;
   }
 
   /** Contenido entre llaves equilibradas desde la posición de '{'. Devuelve [contenido, fin] */
@@ -39,6 +20,41 @@ window.Latex = (() => {
       else if (c === '}') { prof--; if (prof === 0) return [texto.slice(i + 1, j), j + 1]; }
     }
     return [texto.slice(i + 1), texto.length];
+  }
+
+  /**
+   * 0.58.3: un título sin sus notas para el agente, \agente{…} (main/ESCRITURA.md, «Notas para el agente»): no salen en el PDF, así
+   * que tampoco en el título (\title{Título \agente{revisar}} → «Título»), como sinNotas de extension/parser.js. Con
+   * extension/notasClaude.js, si ya lo ha cargado el Editor (latexhtml.js); si no, la misma lectura de las de primer nivel: la llave,
+   * detrás de espacios y, como mucho, un salto de renglón, y lo de dentro hasta su } (sin cerrar, hasta el final)
+   */
+  const RX_AGENTE = /\\agente(?![A-Za-z])[ \t]*(?:\r?\n[ \t]*)?\{/g;
+  function sinNotas(t) {
+    if (t.indexOf('\\agente') < 0) return t;
+    const NC = window.LatexHTML && window.LatexHTML.notasClaude ? window.LatexHTML.notasClaude() : null;
+    const notas = [];
+    if (NC) for (const n of NC.buscar(t)) { if (n.nivel === 0) notas.push([n.desde, n.hasta]); }
+    else {
+      RX_AGENTE.lastIndex = 0;
+      let m;
+      while ((m = RX_AGENTE.exec(t))) {
+        let barras = 0;
+        while (m.index - 1 - barras >= 0 && t[m.index - 1 - barras] === '\\') barras++;
+        if (barras % 2 === 1) continue;   // «\\agente»: un salto de línea y la palabra, no la orden
+        let prof = 0;
+        let fin = t.length;
+        for (let j = m.index + m[0].length - 1; j < t.length; j++) {
+          if (t[j] === '\\') { j++; continue; }
+          if (t[j] === '{') prof++;
+          else if (t[j] === '}' && --prof === 0) { fin = j + 1; break; }
+        }
+        notas.push([m.index, fin]);
+        RX_AGENTE.lastIndex = fin;
+      }
+    }
+    let s = t;
+    for (const [a, b] of notas.reverse()) s = s.slice(0, a) + s.slice(b);
+    return s;
   }
 
   /** Fragmento LaTeX → texto legible */
@@ -60,10 +76,11 @@ window.Latex = (() => {
   function tituloTema(texto) {
     const doc = texto.indexOf('\\begin{document}');
     const zona = doc >= 0 ? texto.slice(0, doc + 4000) : texto;
-    const lineas = sinNotas(zona.split('\n'));
+    const lineas = zona.split('\n').map(sinComentario).join('\n');
     const m = /\\title\s*\{/.exec(lineas);
     if (!m) return null;
-    const [crudo] = entreLlaves(lineas, m.index + m[0].length - 1);
+    const [conNotas] = entreLlaves(lineas, m.index + m[0].length - 1);
+    const crudo = sinNotas(conNotas);   // 0.58.3
     const partes = crudo.split(/\\\\(\[[^\]]*\])?/).filter((p) => p !== undefined && !/^\[/.test(p));
     const quitarPrefijo = (s) => s.replace(/^\s*Tema\s+[0-9A-Za-z.]+\s*[-–—:]+\s*/, '');
     const corto = quitarPrefijo(limpiar(partes[0] || ''));
@@ -71,5 +88,5 @@ window.Latex = (() => {
     return { corto: corto || null, completo: resto || null };
   }
 
-  return { tituloTema };
+  return { tituloTema, sinNotas };
 })();

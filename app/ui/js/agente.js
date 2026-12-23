@@ -92,17 +92,19 @@ window.AgenteTema = (() => {
   // ---------------------------------------------------------------- lo que sabe del tema (de prueba: del texto real)
   const limpiar = (s) => s.replace(/\\(textbf|textit|emph|hl|underline)\{([^{}]*)\}/g, '$2').replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?/g, ' ')
     .replace(/[{}$~]/g, '').replace(/\s+/g, ' ').trim();
-  // 0.58.2: las notas para Claude en comentario (%> nota, %>> zona … %<<; main/extension/notasClaude.js, que carga latexhtml.js)
+  // 0.58.3: las notas para el agente, \agente{…}, y las antiguas en magenta que queden (\textcolor{magenta}{…} y {\color{magenta}…}),
+  // con main/extension/notasClaude.js (lo carga latexhtml.js), que las lee como TeX
   const notasClaude = () => (window.LatexHTML && window.LatexHTML.notasClaude ? window.LatexHTML.notasClaude() : null);
   if (window.LatexHTML && window.LatexHTML.cargarNotasClaude) window.LatexHTML.cargarNotasClaude();
-  /** Las notas para Claude del formato nuevo de un trozo del tema (notas y zonas; los %<< de más no son notas): su texto */
-  function notasNuevasDe(src) {
-    const N = notasClaude();
-    if (!N || (src.indexOf('%>') < 0)) return [];
-    return N.buscar(src).filter((n) => n.tipo !== 'suelto').map((n) => limpiar(n.instruccion.replace(/\n/g, ' ')) || '(sin texto)');
-  }
-  /** El texto de las notas magenta antiguas (\textcolor{magenta}{…}) de un trozo del tema */
+  /** El texto (sin LaTeX) de cada nota de un trozo del tema, nuevas y antiguas, en su orden; una vacía, «(sin texto)» */
   function notasDe(src) {
+    const N = notasClaude();
+    if (!N) return viejasDe(src);
+    return N.buscar(src).concat(N.antiguas(src)).sort((a, b) => a.desde - b.desde)
+      .map((n) => limpiar(src.slice(n.contenido.desde, n.contenido.hasta).replace(/\n/g, ' ')) || '(sin texto)');
+  }
+  /** Sin notasClaude.js (no ha llegado aún): el texto de las \textcolor{magenta}{…}, como antes */
+  function viejasDe(src) {
     const out = [];
     const re = /\\textcolor\{magenta\}\{/g;
     while (re.exec(src)) {
@@ -128,14 +130,13 @@ window.AgenteTema = (() => {
     return arriba.map((it, k) => {
       const desde = it.i, hasta = k + 1 < arriba.length ? arriba[k + 1].i : bloques.length;
       let src = '';
-      // con lo que separa los bloques (sus saltos de línea): una nota %> empieza su línea (0.58.2)
+      // con lo que separa los bloques (sus saltos de línea: las líneas en blanco de una nota con párrafos)
       for (let j = desde; j < hasta; j++) src += bloques[j] ? (j > desde ? bloques[j].sep || '' : '') + bloques[j].src : '';
-      // las antiguas (\textcolor{magenta}) y las nuevas (%>, %>>): las dos son notas para Claude; solo las antiguas
-      // pueden romper la compilación
-      const antiguas = (src.match(MAGENTA) || []).length;
-      const nuevas = notasNuevasDe(src);
-      return { titulo: it.titulo || 'Sin título', numero: it.numero || '', anexo: !!it.anexo, notas: antiguas + nuevas.length, antiguas,
-        textos: notasDe(src).concat(nuevas), paginas: Math.max(0.3, src.length / CAR_PAGINA), hijos: (it.hijos || []).length };
+      // 0.58.3: las notas para el agente y las antiguas en magenta, contadas con notasClaude.js
+      const N = notasClaude();
+      const cuenta = N ? N.contar(src) : { notas: 0, antiguas: (src.match(MAGENTA) || []).length };
+      return { titulo: it.titulo || 'Sin título', numero: it.numero || '', anexo: !!it.anexo, notas: cuenta.notas + cuenta.antiguas,
+        textos: notasDe(src), paginas: Math.max(0.3, src.length / CAR_PAGINA), hijos: (it.hijos || []).length };
     });
   }
 
@@ -199,7 +200,6 @@ window.AgenteTema = (() => {
     r.plan = tandas.map((t, k) => Object.assign({ n: `T${k}`, estado: 'pendiente', linea: '', fase: 0 }, t));
     r.cuerpo = medido > 0 ? medido : null;
     r.notasTema = ps.reduce((s, p) => s + p.notas, 0);
-    r.antiguasTema = ps.reduce((s, p) => s + p.antiguas, 0);
     r.remisiones = [...new Set((String(doc && doc.texto ? doc.texto() : '').match(/Ver Tema (\d\.[AB]\.\d+)/g) || [])
       .map((x) => x.replace('Ver Tema ', '')))].filter((c) => c !== r.codigo).slice(0, 2);
     paradaDe(r);
@@ -224,7 +224,7 @@ window.AgenteTema = (() => {
   function nuevo(codigo, titulo) {
     const d = porDefecto();
     const r = { codigo, titulo, estado: 'libre', encargo: null, paso: 0, plan: [], actual: 0, decision: null, decisiones: [], relevo: null,
-      reloj: null, relojRespuesta: null, inicio: 0, fin: 0, paradaEn: -1, cuerpo: 0, notasTema: 0, antiguasTema: 0, remisiones: [], abierto: false,
+      reloj: null, relojRespuesta: null, inicio: 0, fin: 0, paradaEn: -1, cuerpo: 0, notasTema: 0, remisiones: [], abierto: false,
       modelo: d.modelo, potencia: d.potencia, mensajes: [], desde: 0, segmento: 0, aprobadoEn: -1, propuesta: 0, prop: null,
       pensando: false, pendientes: [], notasRelevo: [], deMesa: [], retomar: null, historial: [], alFinal: false };
     runs.set(codigo, r);
@@ -798,10 +798,16 @@ window.AgenteTema = (() => {
     if (que === 'opcion') { if (r.estado === 'parado') { decir(r, { quien: 'tu', texto: b.dataset.opcion }); decidir(r, b.dataset.opcion); } return; }
     if (que === 'compilar') {
       const nota = v.el.querySelector('.ag-compilar');
-      // 0.58.2: solo las antiguas (\textcolor{magenta}{…}) impiden compilar; las nuevas son comentarios: el PDF sale igual
-      const n = r.antiguasTema || 0;
-      if (nota) nota.textContent = n && r.estado !== 'terminado'
-        ? `No se compila: ${n === 1 ? 'queda 1 nota magenta antigua' : `quedan ${n} notas magenta antiguas`} (\\textcolor{magenta}{…}), que pueden romper la compilación. Las notas %> no la impiden.`
+      // 0.58.3: las notas para el agente no impiden compilar (no salen en el PDF), salvo una sin cerrar o una con párrafos dentro
+      // de \textbf, \emph o un título: lo mira notasClaude.js en el tema entero, tal como está ahora
+      const N = notasClaude();
+      const doc = v.ctx && v.ctx.doc;
+      const k = N && doc && doc.texto ? N.contar(doc.texto()) : null;
+      const malas = [];
+      if (k && k.sinCerrar) malas.push(k.sinCerrar === 1 ? 'una nota para el agente no se cierra (le falta su })' : `${k.sinCerrar} notas para el agente no se cierran (les falta su })`);
+      if (k && k.conParrafoEnCorta) malas.push(k.conParrafoEnCorta === 1 ? 'una nota con párrafos va dentro de \\textbf, \\emph o un título' : `${k.conParrafoEnCorta} notas con párrafos van dentro de \\textbf, \\emph o un título`);
+      if (nota) nota.textContent = malas.length
+        ? `No se compila: ${malas.join(', y ')}. En el editor, su \\agente{ está subrayado en rojo.`
         : 'De prueba: la app todavía no compila. Lo hará con este botón, cuando lo pidas.';
     }
   }

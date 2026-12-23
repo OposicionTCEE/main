@@ -16,7 +16,7 @@ En la app, ⌃H, ⌃C y ⌘⌥U son atajos que se cambian en Ajustes › General
 | ⌘B / ⌘I | Negrita / cursiva (ver abajo) |
 | ⌃H | Resaltado amarillo `\hl{…}`, con la misma lógica que ⌘B |
 | ⌘⌥U | Mayúsculas de la selección (o de la palabra del cursor) |
-| ⌃C | Rodear la selección de color: `\textcolor{|}{selección}`, con la lista de colores abierta; al elegir el color, el cursor sale detrás. Con magenta, desde la 0.58.2, una nota para Claude en comentario (abajo) |
+| ⌃C | Rodear la selección de color: `\textcolor{|}{selección}`, con la lista de colores abierta; al elegir el color, el cursor sale detrás. Con magenta, desde la 0.58.3, una nota para el agente, `\agente{selección}` (abajo) |
 | ⌘⌥K | Ventana con todos los atajos del Panel TCEE; se cierra con Esc. También en la acción «Atajos» del panel |
 | ⌘⌥N / ⌘⌥⇧N | Notas al pie (ver `NOTAS.md`) |
 | ⌘⌥M | Panel de la fórmula (ver `FORMULAS.md`) |
@@ -74,7 +74,7 @@ Paleta (`config/colores.json`, se puede editar):
 
 | Color | Significado |
 |---|---|
-| magenta | Indicación para Claude |
+| magenta | Indicación para el agente (Claude): desde la 0.58.3, `\agente{…}`, que no sale en el PDF (abajo) |
 | red | Pendiente / OJO (nota tuya) |
 | orange | Duda: dato por verificar |
 
@@ -120,53 +120,49 @@ Por eso las indicaciones para Claude van en `magenta`. Si fueran en rojo, las no
 - Código: `enLista` y `finDeEntorno` en `escritura.js`. Intro es el comando `tcee.intro`, activo solo cuando `tcee.enLista` es cierto
   (se calcula al mover el cursor). No sale en la ventana de atajos.
 
-## Notas para Claude: `%>` y `%>>` … `%<<` (desde la 0.58.2)
+## Notas para el agente: `\agente{…}` (desde la 0.58.3)
 
-Una nota para Claude ya no es `\textcolor{magenta}{…}`, sino un **comentario con una marca al principio de la línea**. LaTeX salta
-los comentarios en cualquier sitio (también dentro de `\footnote`, de un título o de una fórmula), así que el PDF sale igual y el tema
-compila aunque queden notas. El `\textcolor{magenta}{…}` de varios párrafos rompía la compilación («Paragraph ended before
-\@textcolor was complete»); en el editor de la app, además, su color se cortaba en la primera nota al pie. Código:
-`extension/notasClaude.js` (lógica pura: la misma en VS Code, en la app y en la conversión de las notas antiguas). Prueba:
-`extension/pruebas/notas_claude.js`, que además compila con TeX cada caso con la nota y sin ella y compara el DVI página a página.
+Una nota para el agente (Claude) se escribe `\agente{…}`: **una marca al principio y su `}` al final**, para todas, cortas y largas.
+Dentro se escribe como en el resto del tema: Intro, párrafos, media frase, una nota al pie, una fórmula. Cada tema define la orden en su
+preámbulo, tras las órdenes de las imágenes (`\imagenfit`…), para que **no salga en el PDF**:
 
-| En el `.tex` | Qué es |
-|---|---|
-| `%> texto` | Una nota para Claude. Varias líneas `%>` seguidas son una sola nota. |
-| `%>> instrucción` … `%<<` | Una zona: la instrucción vale para todo lo que hay entre las dos marcas (párrafos, títulos, fórmulas, notas al pie), que sí sale en el PDF. Las `%>` que siguen a la línea `%>>` continúan la instrucción. Una zona puede ir dentro de otra: cada `%<<` cierra la abierta más cercana. |
+```
+%------------ Notas para el agente -------------%
+    % \agente{…}: indicación para el agente (Claude); no sale en el PDF (main/GUIA_TEMAS.md §7).
+    \newcommand{\agente}[1]{}
+```
 
-- Las marcas van **al principio de la línea**, con sangría si se quiere. Un `%>` a mitad de línea es un comentario corriente: ni se pinta
-  ni lo busca Claude. `\%>` no es una nota.
-- **⌃C y magenta, como siempre**: con texto seleccionado, una zona (`%>>` encima y `%<<` debajo, cada una en su línea); sin selección,
-  una nota `%>` en el sitio del cursor. El cursor queda detrás de la marca, para escribir. Lo mismo al elegir magenta en la lista de
-  colores de `\color` o al escribirlo a mano en `\textcolor{…}`. Los demás colores (rojo, naranja) no cambian: siguen siendo
-  `\textcolor{…}{…}` y salen en el PDF. Qué colores van en comentario lo dice `config/colores.json` (campo `comentario`).
-- **Cómo se parte una línea**, sin que cambie el PDF: si la nota cae al principio de la línea, va encima; al final, debajo; en medio, la
-  línea se parte por un espacio (el salto de línea hace de espacio, o de nada detrás de una orden, como el espacio) o, en medio de una
-  palabra o junto a un signo, con un `%` al final del trozo de delante, que junta los dos trozos. Nunca se parte el nombre de una orden
-  (la nota va delante de la `\`; el final de una zona, detrás de la orden), la URL de un `\href` o un `\url` (detrás), un `\verb`, ni
-  un comentario (la nota, debajo de la línea; el principio de una zona, delante de su `%`). Las líneas nuevas llevan la sangría de la
-  suya; en un fichero con CRLF, CRLF.
-- **Intro** al final de una línea `%>` o `%>>` sigue la nota en otra línea `%>`; en una `%>` vacía, la quita y el cursor pasa a la línea
-  siguiente (se acaba la nota).
-- **Cómo se ven**, en la app y en VS Code: las líneas de la nota, en magenta y con la etiqueta «Para Claude»; lo que hay dentro de una
-  zona, con una raya magenta a la izquierda; una zona sin cerrar o un `%<<` de más, con aviso. Cuentan como notas magenta en la
-  leyenda y al saltar de nota en nota.
-- **Claude** las busca con `^\s*%>` (notas y zonas) y `^\s*%<<`. Las antiguas (`\textcolor{magenta}{…}`) se siguen reconociendo
-  (pintadas, contadas y en el encargo de «Notas del tema con Claude») hasta que estén todas pasadas al formato nuevo.
+LaTeX lee lo de dentro y lo tira, así que una nota no rompe la compilación por lo que lleve dentro (un `$`, un `#` o un `&` sueltos,
+una orden mal escrita). Tres condiciones:
 
-**En VS Code** (Panel TCEE 0.58.2; `extension/notasClaudeVista.js`, con `notasClaude.js`; prueba `extension/pruebas/notas_claude_vscode.js`):
-- En la lista de colores, magenta dice «Indicación para Claude · va en comentario, %>». Un ⌘Z deshace la nota y deja el
-  `\textcolor{magenta}{…}` del paso intermedio, que ya no se convierte solo (otros dos ⌘Z vuelven al texto de antes). Con varios
-  cursores a la vez no se convierte.
-- Las líneas de nota y las marcas, en magenta (más claro con el tema oscuro), con «Para Claude», «Para Claude · zona» o «fin de la
-  zona» al final de la línea; dentro de una zona, raya a la izquierda (doble, y con algo de fondo, si va dentro de otra); una zona
-  sin su `%<<` o un `%<<` de más, en el color de aviso y subrayados. Cada nota deja una marca en la barra de desplazamiento. Con el
-  ratón sobre una línea de marca: qué es y hasta qué línea llega su zona.
-- Intro: en una línea de nota nunca añade `\item`, aunque esté en una lista (clave `tcee.enNotaClaude`).
-- «Notas del tema con Claude» dice cuántas hay de cada formato («Notas para Claude en el tema: 5 (%> y %>>…%<<) y 2 antiguas en
-  magenta») y cuántas están mal cerradas.
-- El índice y el tiempo restante leen las notas como LaTeX (`lineasTeX` de `parser.js`): una nota que parte una palabra de un título
-  no la parte en el índice; en `\modificaciones`, una nota aparte cuenta como nota pendiente (`PROGRESO.md`).
+- **Sus llaves cierran.** Una nota sin su `}` se come el resto del tema y no hay PDF; el editor la subraya en rojo y `compilar.sh` lo
+  dice al fallar.
+- **Un `%` de dentro va como `\%`.** Dentro de una nota, un `%` suelto es un comentario: se come el resto del renglón y, con él, la `}`
+  que cierra. Al escribirlo o pegarlo dentro de una nota, el editor lo pone solo como `\%`, en el mismo paso de deshacer. Solo lo que
+  se acaba de escribir o pegar: nunca al deshacer o rehacer, ni lo que llega del disco o junta la fusión al guardar. El `%` de
+  `\footnote{%` al final de un renglón se deja: no hace daño y el plegado de las notas al pie lo necesita.
+- **Con párrafos, no dentro de `\textbf`, `\emph`, un título…** LaTeX no admite párrafos en esas órdenes, con nota o sin ella; en una
+  nota al pie, en `\modificaciones` y en las órdenes propias de los temas, sí. El editor lo avisa.
+
+Antes de la 0.58.3 fueron `\textcolor{magenta}{…}` (las de varios párrafos rompían la compilación, «Paragraph ended before
+\@textcolor was complete», y en la app su color se cortaba en la primera nota al pie) y, en la 0.58.2, comentarios con una marca en
+cada renglón (`%>` y `%>>` … `%<<`), que el usuario descartó porque obligaban a cambiar su forma de escribir. El 23/12/2026,
+`scripts/notas_claude_migrar.js` puso la definición en los 146 temas y pasó las 216 notas antiguas, `\textcolor{magenta}{` y
+`{\color{magenta}`, a `\agente{` (lo de dentro, igual). Código: `extension/notasClaude.js` (lógica pura: la misma en VS Code, en la app
+y en el paso de las antiguas; lee como TeX: comentarios, `\%`, `\{`, `\verb`, la dirección de `\href`). Prueba:
+`extension/pruebas/notas_claude.js`, que además compila con TeX cada caso y comprueba que lo que el código cree nota es lo que LaTeX
+tira (el mismo DVI con la nota que con `{}` en su sitio) y que lo que avisa como error, LaTeX no lo compila.
+
+- **⌃C y magenta, como siempre**: con texto seleccionado, `\agente{selección}`; sin selección, `\agente{}` con el cursor dentro. Lo mismo
+  al elegir magenta en la lista de colores de `\color` o al escribirlo en `\textcolor{…}`. La nota nunca deja nada a medias: no parte
+  el nombre de una orden ni un comentario; si la selección corta un grupo (`\textbf{…}`), lo coge entero; los `%` de una dirección de
+  dentro pasan a `\%`; y si el último renglón acaba en un comentario, la `}` va en el renglón siguiente. Los demás colores (rojo,
+  naranja) no cambian: siguen siendo `\textcolor{…}{…}` y salen en el PDF. Qué color va con una orden lo dice `config/colores.json`
+  (campo `orden`).
+- **Cómo se ven**, en la app y en VS Code: la nota entera en magenta, aunque tenga varios párrafos o notas al pie, con `\agente{` y su
+  `}` atenuados. Una nota sin cerrar no pinta el resto del tema: solo su `\agente{`, subrayado, con el aviso. Las antiguas en magenta
+  que queden se siguen pintando y contando como notas.
+- **Claude** las busca con `\agente{` y lee hasta su `}`; al resolver una, quita la nota entera (`GUIA_TEMAS.md` §8.3).
 
 ## Notas al pie: \footnote (en la app)
 

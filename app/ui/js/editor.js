@@ -63,14 +63,16 @@ window.PantallaEditor = (() => {
 
   async function cargarNotas() {
     if (notasInfo) return notasInfo;
-    // 0.58.2: con las notas para Claude en comentario (%>, %>> … %<<; main/extension/notasClaude.js), que se pintan y cuentan
-    // como magenta: llegan antes de pintar el primer tema
+    // 0.58.2: con main/extension/notasClaude.js, que lee las notas para el agente (\agente{…}, desde la 0.58.3; se pintan y
+    // cuentan como magenta): llega antes de pintar el primer tema
     const [json] = await Promise.all([window.Datos.json('main/config/colores.json'), window.LatexHTML.cargarNotasClaude()]);
     if (notasInfo) return notasInfo;
     notasInfo = {};
     for (const c of ORDEN_NOTAS) notasInfo[c] = { ...NOTAS[c] };
     for (const c of (json && json.colores) || []) {
       if (notasInfo[c.color]) notasInfo[c.color].significado = c.significado || notasInfo[c.color].significado;
+      // 0.58.3: el color de la nota para el agente (el que lleva «orden»), para las fórmulas que dibuja KaTeX
+      if (c.orden && c.hex && window.LatexHTML.colorAgente) window.LatexHTML.colorAgente(c.hex);
     }
     return notasInfo;
   }
@@ -662,9 +664,7 @@ window.PantallaEditor = (() => {
     const cambiado = e.doc.cambiado(i) ? ' ed-cambiado' : '';
     const soloMarca = /^<div class="ed-(mk-solo|salto)"/.test(b.html) ? ' ed-b-marca' : '';
     const hueco = b.vacio ? '<p class="ed-sin-contenido">Sin contenido todavía</p>' : '';
-    // 0.58.2: dentro de una zona para Claude (%>> … %<<), una raya magenta a la izquierda (dos, si van una dentro de otra)
-    const zona = b.zona ? ` ed-en-zona" data-zona="${Math.min(3, b.zona)}` : '';
-    return `<div class="ed-bloque${soloMarca}${cambiado}${zona}" data-i="${i}" data-tipo="${b.tipo}">${b.html}${hueco}</div>`;
+    return `<div class="ed-bloque${soloMarca}${cambiado}" data-i="${i}" data-tipo="${b.tipo}">${b.html}${hueco}</div>`;
   }
 
   function pintarHoja(e, conservar) {
@@ -923,7 +923,9 @@ window.PantallaEditor = (() => {
   function siguienteNota(e, color) {
     if (e.modo === 'latex') { if (e.cm) e.cm.siguienteColor(color); return; }
     const scroll = $(e, '.ed-scroll');
-    const notas = [...e.pagina.querySelectorAll(`.ed-hoja .ed-nota[data-nota="${color}"], .ed-hoja .r-nota[data-nota="${color}"]`)];
+    // (0.58.3: con magenta, también las notas para el agente sin cerrar, que solo enseñan su «\agente{»)
+    const sel = `.ed-hoja .ed-nota[data-nota="${color}"], .ed-hoja .r-nota[data-nota="${color}"]${color === 'magenta' ? ', .ed-hoja .ed-agente-mal' : ''}`;
+    const notas = [...e.pagina.querySelectorAll(sel)];
     if (!notas.length) return;
     const base = scroll.getBoundingClientRect().top;
     const y = scroll.scrollTop;

@@ -9,8 +9,8 @@
 'use strict';
 window.Escritura = (() => {
   let E = null;          // main/extension/escritura.js
-  let PALETA = [];       // main/config/colores.json: [{color, hex, significado, comentario?}]
-  // 0.58.2: las notas para Claude en comentario (%> nota, %>> zona … %<<): main/extension/notasClaude.js, que carga latexhtml.js
+  let PALETA = [];       // main/config/colores.json: [{color, hex, significado, orden?}]
+  // 0.58.3: las notas para el agente, \agente{…} (main/extension/notasClaude.js, que carga latexhtml.js)
   const notasClaude = () => (window.LatexHTML && window.LatexHTML.notasClaude ? window.LatexHTML.notasClaude() : null);
   const listo = (async () => {
     try { E = await window.Modulos.cargar('main/extension/escritura.js', { fs: {}, path: {} }); } catch (err) { console.error(err); }
@@ -27,7 +27,7 @@ window.Escritura = (() => {
   // Devuelven {cambios: [{desde, hasta, texto}] (sobre el texto de antes, en orden y sin solaparse), sel: [a, b]} (sobre el de
   // después), {sel} si solo se mueve el cursor, {aviso} si no se hace nada pero hay que decir por qué, o null: la tecla hace lo de
   // siempre. {paleta: true}: después, la lista de colores; {cita: true}: se ha escrito una cita (Tab pasa por sus datos);
-  // {salida: true}: Tab saldrá detrás de la } del \textcolor o \hl recién escrito.
+  // {salida: true}: Tab saldrá detrás de la } del \textcolor o \hl recién escrito (o de la nota para el agente en que se convierte).
   const cambio = (desde, hasta, texto, a, b = a) => ({ cambios: [{ desde, hasta, texto }], sel: [a, b] });
   const CORTA = 'La selección corta un grupo { } por la mitad: no se cambia.';
 
@@ -97,15 +97,6 @@ window.Escritura = (() => {
     if (que === 'saltar') return { sel: [ini + 1, ini + 1] };
     if (que === 'uno') return cambio(ini, ini, '$', ini + 1);
     return cambio(ini, ini, '$$', ini + 1);
-  }
-
-  /** 0.58.2: Intro en una línea %> o %>> (detrás de su marca): sigue la nota en otra línea %>; en una %> vacía, la quita y se
-   *  acaba la nota (intro de notasClaude.js). null: no es una línea de nota (Intro hace lo de siempre) */
-  function introNota(t, ini, fin) {
-    const N = notasClaude();
-    if (!N || ini !== fin) return null;
-    const r = N.intro(t, ini);
-    return r ? cambio(r.desde, r.hasta, r.texto, r.cursor) : null;
   }
 
   /** Intro dentro de una lista: otro \item con la misma sangría; en un \item vacío, se quita y se sale debajo del \end{…} */
@@ -201,34 +192,48 @@ window.Escritura = (() => {
   }
 
   /**
-   * 0.58.2: un \textcolor{color}{…} recién completado (en p acaba el nombre del color, con «}{» detrás) cuyo color lleva
-   * «comentario» en config/colores.json (hoy, magenta) no se queda así: pasa a ser una nota para Claude en comentario, %> (sin
-   * nada dentro) o una zona %>> … %<< (alrededor de lo de dentro), con deTextcolor de notasClaude.js (ESCRITURA.md, «Notas para
-   * Claude»). Devuelve la edición sobre t, {desde, hasta, texto, cursor}, o null (los demás colores, como siempre)
+   * 0.58.3: un \textcolor{color}{…} recién completado (en p acaba el nombre del color, con «}{» detrás) cuyo color lleva «orden»
+   * en config/colores.json (hoy, magenta: \agente) no se queda así: pasa a ser una nota para el agente, \agente{…} alrededor de
+   * lo de dentro (sin nada, \agente{} con el cursor dentro), con deTextcolor de notasClaude.js (ESCRITURA.md, «Notas para el
+   * agente»). Devuelve la edición sobre t, {desde, hasta, texto, cursor}, o null (los demás colores, como siempre)
    */
-  function aComentario(t, p) {
+  function aNota(t, p) {
     const N = notasClaude();
     if (!N) return null;
     const m = t.slice(Math.max(0, p - 40), p).match(/\\textcolor\{([A-Za-z]+)$/);
     if (!m || t.slice(p, p + 2) !== '}{') return null;
     const c = PALETA.find((x) => x.color === m[1]);
-    if (!c || !c.comentario) return null;
+    if (!c || !c.orden) return null;
     return N.deTextcolor(t, p - m[0].length);
   }
 
-  /** Elegir un color de la lista: se escribe y, si es válido, el cursor salta al texto. Con magenta (0.58.2), la nota para Claude
-   *  en comentario, en un solo cambio desde el texto de antes (un solo ⌘Z lo deshace todo) */
+  /** Elegir un color de la lista: se escribe y, si es válido, el cursor salta al texto. Con magenta (0.58.3), la nota para el
+   *  agente, en un solo cambio desde el texto de antes (un solo ⌘Z la deshace) */
   function elegirColor(t, desde, hasta, color) {
     const t2 = t.slice(0, desde) + color + t.slice(hasta);
     const p = desde + color.length;
-    const r = aComentario(t2, p);
+    const r = aNota(t2, p);
     if (r) {
       const N = notasClaude();
       const d = N.diferencia(t, N.aplicar(t2, r));
-      return { ...cambio(d.desde, d.hasta, d.texto, r.cursor), comentario: true };
+      return cambio(d.desde, d.hasta, d.texto, r.cursor);
     }
     const s = saltoColor(t2, p);
     return cambio(desde, hasta, color, s == null ? p : s);
+  }
+
+  /**
+   * 0.58.3: tras escribir, pegar o soltar algo en el LaTeX de un bloque de «Limpio» (de antes a ahora), los % sueltos que han
+   * quedado dentro de una nota para el agente pasan a \% (dentro de una nota, un % se comería el resto del renglón y la } que la
+   * cierra: escaparPorcentajes de notasClaude.js; en el modo LaTeX, latexcm.js). La edición sobre ahora, {desde, hasta, texto,
+   * cursor}, o null
+   */
+  function porcentajes(antes, ahora) {
+    const N = notasClaude();
+    if (!N || ahora.indexOf('%') < 0 || ahora.indexOf('\\agente') < 0) return null;
+    const d = N.diferencia(antes, ahora);
+    if (d.texto.indexOf('%') < 0) return null;
+    return N.escaparPorcentajes(ahora, d.desde, d.desde + d.texto.length);
   }
 
   /** La cita que rodea la posición: {inicio, campos: [[a, b] × 3], cuerpo: [a, b], fin} o null */
@@ -253,12 +258,12 @@ window.Escritura = (() => {
     return { inicio: k, campos, cuerpo: [c0, c1], fin: fin + 10 };
   }
 
-  /** Tab tras \color, \highlight o ⌃C (como el $0 de esos fragmentos en VS Code): detrás de la } del \textcolor{…}{…} o \hl{…}
-   *  más interior que rodea la posición, o null */
+  /** Tab tras \color, \highlight o ⌃C (como el $0 de esos fragmentos en VS Code): detrás de la } del \textcolor{…}{…}, \hl{…} o,
+   *  desde la 0.58.3, \agente{…} (magenta) más interior que rodea la posición, o null */
   function salidaGrupo(t, pos) {
     if (!E) return null;
     const desde = Math.max(0, pos - 3000);
-    const rx = /\\(?:textcolor\{[A-Za-z]*\}|hl)\s*\{/g;
+    const rx = /\\(?:textcolor\{[A-Za-z]*\}|hl|agente)\s*\{/g;
     const trozo = t.slice(desde, pos);
     let m;
     let mejor = null;
@@ -367,8 +372,7 @@ window.Escritura = (() => {
       s.aplicar(r);
       if (r.nota && s.nota) s.nota();   // una nota al pie recién escrita: a su texto (en el margen, si lo hay)
       if (r.cita) c.cita = true;
-      if (r.salida) c.salida = true;
-      if (r.comentario) c.salida = false;   // ya no hay \textcolor del que salir con Tab
+      if (r.salida) c.salida = true;   // (0.58.3: con magenta, Tab sale de la nota, \agente{…}, en que se convierte el \textcolor)
       if (r.paleta) abrirLista(); else cerrar();
       return true;
     }
@@ -408,8 +412,7 @@ window.Escritura = (() => {
         case 'intro': {
           if (abierta) return elegir();
           const [a, b] = s.sel();
-          const t = s.texto();
-          return hacer(introNota(t, a, b) || intro(t, a, b));
+          return hacer(intro(s.texto(), a, b));
         }
         case 'tab': case 'tabAtras': {
           if (abierta && nombre === 'tab') return elegir();
@@ -444,9 +447,9 @@ window.Escritura = (() => {
     function alEscribir() {
       const [a, b] = s.sel();
       if (a !== b) { cerrar(); return; }
-      // 0.58.2: magenta escrito a mano en \textcolor{…}{: la nota para Claude en comentario
-      const r = aComentario(s.texto(), a);
-      if (r) { hacer({ ...cambio(r.desde, r.hasta, r.texto, r.cursor), comentario: true }); return; }
+      // 0.58.3: magenta escrito a mano en \textcolor{…}{: la nota para el agente
+      const r = aNota(s.texto(), a);
+      if (r) { hacer(cambio(r.desde, r.hasta, r.texto, r.cursor)); return; }
       const salto = saltoColor(s.texto(), a);
       if (salto != null) { s.aplicar({ sel: [salto, salto] }); cerrar(); return; }
       abrirLista();
@@ -645,6 +648,22 @@ window.Escritura = (() => {
       const n = nombreTecla(ev);
       if (n && c.tecla(n)) { ev.preventDefault(); ev.stopImmediatePropagation(); }
     });
+    // 0.58.3: un % escrito, pegado o soltado dentro de una nota para el agente pasa a \% (porcentajes); no al deshacer o rehacer,
+    // ni en lo que escriben las ayudas
+    let antes = ta.value;
+    ta.addEventListener('beforeinput', () => { antes = ta.value; });
+    ta.addEventListener('input', (ev) => {
+      if (aplicando || !/^insert(Text|FromPaste|FromDrop|ReplacementText)$/.test(ev.inputType || '')) return;
+      const r = porcentajes(antes, ta.value);
+      if (!r) return;
+      aplicando = true;
+      ta.setSelectionRange(r.desde, r.hasta);
+      const hecho = document.execCommand && document.execCommand('insertText', false, r.texto);
+      if (!hecho) ta.setRangeText(r.texto, r.desde, r.hasta, 'end');
+      aplicando = false;
+      ta.setSelectionRange(r.cursor, r.cursor);
+      if (opciones.alCambiar) opciones.alCambiar();
+    });
     ta.addEventListener('input', () => { if (!aplicando) c.alEscribir(); });
     ta.addEventListener('click', () => c.alMoverse());
     ta.addEventListener('keyup', (ev) => { if (/^(ArrowLeft|ArrowRight|Home|End|PageUp|PageDown)$/.test(ev.key)) c.alMoverse(); });
@@ -681,14 +700,13 @@ window.Escritura = (() => {
       ['⌘I', 'Cursiva, igual que la negrita', 'cursiva'],
       [k('escritura.resaltado'), 'Resaltado amarillo, \\hl{…}', 'resaltado'],
       [k('escritura.mayusculas'), 'Mayúsculas, sin tocar órdenes ni fórmulas', 'mayusculas'],
-      [k('escritura.color'), 'Rodear de color, \\textcolor{…}{…}; con magenta, nota para Claude (%> o %>> … %<<)', 'color'],
+      [k('escritura.color'), 'Rodear de color, \\textcolor{…}{…}; con magenta, nota para el agente, \\agente{…}', 'color'],
       ['$', 'Fórmula, $…$ con el cursor dentro'],
       ['\\color e Intro', '\\textcolor{color}{texto}, con la lista de colores'],
       ['\\highlight e Intro', '\\hl{texto}'],
       ['\\lnum o \\la e Intro', 'Lista numerada o alfabética'],
       ['Intro en una lista', 'Otro \\item; en un \\item vacío, sale de la lista'],
       ['\\cita e Intro', 'Cita textual; Tab pasa por Autor, Año y Obra'],
-      ['Intro en una nota %>', 'Sigue la nota para Claude en otra línea %>; en una vacía, la acaba'],
       ['\\fo e Intro o Tab', 'Nota al pie; en LaTeX, el cursor salta a su texto en el margen'],
     ]],
     ['En el editor', [
@@ -771,7 +789,7 @@ window.Escritura = (() => {
   }
   for (const [id, nombre, titulo, descripcion, teclas] of [
     ['escritura.resaltado', 'resaltado', 'Resaltado amarillo', '\\hl{…}: envuelve lo seleccionado, sale del grupo o lo quita.', '⌃H'],
-    ['escritura.color', 'color', 'Rodear de color (nota de color)', '\\textcolor{…}{…} con la lista de colores y su significado; con magenta, una nota para Claude en comentario (%> nota, %>> zona … %<<).', '⌃C'],
+    ['escritura.color', 'color', 'Rodear de color (nota de color)', '\\textcolor{…}{…} con la lista de colores y su significado; con magenta, una nota para el agente, \\agente{…}, que no sale en el PDF.', '⌃C'],
     ['escritura.mayusculas', 'mayusculas', 'Mayúsculas', 'La selección o la palabra del cursor, sin tocar órdenes ni fórmulas.', '⌥⌘U'],
   ]) window.Comandos.definir({ id, titulo, descripcion, seccion: 'Al escribir', donde: 'escritura', teclas, hacer: () => ejecutar(nombre) });
 
@@ -783,7 +801,7 @@ window.Escritura = (() => {
     enFoco,
     ejecutar,
     abierta: () => !!hoja,
-    _ops: { envolver, mayusculas, dolar, intro, introNota, colorear, saltoColor, aComentario, sugerencias, plantilla, elegirColor, campoCita, bloqueCita, salidaGrupo },
+    _ops: { envolver, mayusculas, dolar, intro, colorear, saltoColor, aNota, sugerencias, plantilla, elegirColor, campoCita, bloqueCita, salidaGrupo, porcentajes },
     _usar(modulo, paleta) { E = modulo; PALETA = paleta || PALETA; },
   };
 })();
