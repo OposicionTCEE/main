@@ -58,6 +58,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/ver_atras.js` | ⌫ no cambia de sección (0.57.2, §6 y §9): con lo que hace WebKit imitado, ⌫ y ⇧⌫ fuera de un campo de texto, parados; en los campos y en el editor de LaTeX, borran como siempre. |
 | `app/pruebas/prueba_guardado.js`, `app/pruebas/ver_guardado.js` | Guardado del Editor (0.56, §9): la fusión, la máquina y 10.000 historias al azar con un disco de mentira; y la página con la envoltura imitada. |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
 
@@ -167,6 +168,14 @@ la instalación en el Mac (`app/.instalacion.log`). Por eso el puente usa `WKScr
   *Visualización › Mostrar u ocultar el menú lateral* de la envoltura. La recoge la página en fase de captura, así que funciona con
   el foco en un campo o en el editor; a cambio, ⌥S ya no escribe su letra (∫ en el teclado español). Sustituye a ⌃⌘S. Una versión
   de solo iconos que se hizo antes de la aclaración se quitó.
+- **⌫ no cambia de sección** (0.57.2). WKWebView, en el Mac, trae lo que Safari quitó: si la página no usa ⌫, vuelve a la
+  dirección anterior, y ⇧⌫ va a la siguiente [Seguro: lo cuentan otros que usan WKWebView en los foros de desarrolladores de
+  Apple; en WebKit se quitó de serie en el iPad, no en el Mac]. Como cada sección es una dirección (#mesa, #editor?tema=…), ⌫
+  fuera de un campo de texto saltaba a la sección de antes: el usuario, el 23/12 a las 10:04, en la Mesa, tras mover una nota (en
+  `mesa.log`, la Mesa oculta 0,2–0,35 s después de «marca movida», dos veces, y él en el Editor). `app.js` la para en el último
+  escuchador de la página (la ventana, en la burbuja), salvo en un campo de texto o en lo que se escribe (`contenteditable`):
+  lo que ⌫ hace en cada pantalla (borrar la marca elegida en la Mesa, cerrar la pestaña del Editor que tiene el foco) sigue
+  igual. En `editor.log`, «página: ⌫ fuera de un campo de texto, en <sección>: no cambia de sección», como mucho una cada 5 s.
 
 ## 7. Pantalla Temas (v0.1)
 
@@ -368,7 +377,8 @@ hubo ninguna línea de arrastre acabado solo, así que no era un arrastre que se
 fotograma a fotograma [Seguro]: el usuario pulsa un botón de la app (el de los agentes, que abre su menú, o una entrada del
 índice) y el editor se queda sin el foco; luego hace un solo clic en el texto y, en el mismo fotograma, lo que se ve salta unas
 40 líneas hacia la selección de antes y queda seleccionado todo lo que va de allí a donde pulsó (a las 23:45:39, de la 1051 a
-la 1096 de 3.B.9). Por qué [Probable]: al ponerle el foco con ese clic, CodeMirror llama a `focus({preventScroll: true})`, que
+la 1096 de 3.B.9). Por qué [Seguro desde el 23/12: con la 0.56.2, `editor.log` dijo «WebKit 605, sin «Version/» en el agente
+de usuario» y cinco saltos evitados al poner el foco, de 3174 a 41060 px, y el usuario no lo volvió a ver]: al ponerle el foco con ese clic, CodeMirror llama a `focus({preventScroll: true})`, que
 WebKit 26 no respeta y desplaza el editor; CodeMirror mide el clic antes del salto y lo vuelve a medir después (con el más
 mínimo movimiento del dedo al pulsar), y lo toma por un arrastre entre los dos sitios. CodeMirror trae un arreglo para eso en
 Safari 26 (guarda lo desplazado, pone el foco sin `preventScroll` y lo devuelve en el acto: `va` en su paquete), pero lo decide
@@ -533,6 +543,14 @@ quieto y se acaba con el primer movimiento sin botón (y el texto deja de despla
 foco; al Mac no se le pregunta nada; los arrastres largos y el texto movido arrastrándolo, al registro, y el registro sin texto del
 tema. Desde la 0.56.2, también el clic que vuelve al editor (§8): con WebKit 26 imitado (el salto al poner el foco, en el acto o
 30 ms después), el clic deja el cursor donde se pulsó y lo que se ve no se mueve, y con el foco ya puesto un clic sigue igual.
+
+⌫ no cambia de sección (0.57.2, §6): `node main/app/pruebas/ver_atras.js [carpeta de capturas]` (envoltura imitada; tema
+inventado). Chromium ya no vuelve atrás con ⌫, así que un último escuchador hace lo de WebKit con lo que nadie paró: con el
+código de la 0.57.1 repite el síntoma (⌫ en la portada vuelve al Editor). Comprueba que ⌫ y ⇧⌫ llegan parados y la sección no
+cambia en la portada, con el foco en un botón, en una casilla o en un campo de solo lectura, y en la Mesa sin marca elegida;
+que en un campo de texto, un buscador, un área de texto y el editor de LaTeX borran como siempre; que ⌘⌫ no se toca, y el
+registro: una línea como mucho cada 5 s, sin texto del tema. `ver_mesa.js` y `ver_atajos.js` dan lo mismo con y sin el cambio
+(en la nube se paran donde siempre, sin el PDF de un tema compilado ni los datos de Idiomas).
 
 ## 10. Siguientes pasos
 
@@ -2122,3 +2140,15 @@ después.
   ownership of capture 'self'…», en MesaLectura.swift) no impiden nada: la app se fabrica igual (VISOR.md §11).
   Cómo probarla: instalar con la tarea de siempre. El registro de la instalación debe decir «Pruebas del visor: 1724 de
   1724», «MuPDF en C: sí» y «✅ TCEE 0.57.1 está en /Applications». Después, las pruebas de la 0.56.2 y de la 0.57, arriba.
+  Instalada a las 10:02 (1724 de 1724; «MuPDF en C: sí», 19 de 19 iguales por los dos caminos) y probada a las 10:04 con las
+  pruebas de la 0.56.2 y de la 0.57: el usuario, «Todo bien». En `mesa.log`, cuatro guardados con MuPDF en C; en `editor.log`,
+  cinco saltos evitados al volver al editor. Al probarla, ⌫ saltaba de sección: la 0.57.2.
+
+  **0.57.2 (23/12/2026; ⌫ no cambia de sección)**: en la Mesa, ⌫ sin una marca elegida (por ejemplo, justo después de mover una
+  nota, que no la deja elegida) llevaba a la sección de antes, porque WKWebView usa ⌫ para volver atrás cuando la página no la
+  usa (§6). Ahora ⌫ fuera de un campo de texto no hace nada; en los campos, en el Editor y con una marca elegida en la Mesa,
+  lo de siempre. Solo la página: no hace falta instalar (la app lee las pantallas al abrirse).
+  Cómo probarla: cerrar y abrir la app (o ⌘R). (1) En la Mesa, mover una nota y pulsar ⌫: no pasa nada (la nota no se borra,
+  porque mover no la elige; para borrarla, un clic en ella y ⌫). (2) En la portada o en el Calendario, ⌫ y ⇧⌫: la sección no
+  cambia. (3) Escribir y borrar en el Editor y en un buscador: como siempre. Si vuelve a saltar, decir a Claude la hora
+  aproximada (en `editor.log` queda una línea «⌫ fuera de un campo de texto…» cada vez que se para).

@@ -221,6 +221,24 @@
     if (window.Ajustes && window.Ajustes.abierta()) return;   // la ventana de Ajustes, encima: sus teclas son suyas
     if (pantalla && pantalla.tecla(e)) e.preventDefault();
   });
+  // 0.57.2: ⌫ fuera de un campo de texto ya no vuelve a la sección de antes. WKWebView, en el Mac, trae lo que Safari quitó: si la
+  // página no usa ⌫, va a la dirección anterior (⇧⌫, a la siguiente), y cada sección es una dirección (#mesa, #editor…): en la
+  // Mesa, ⌫ sin una marca elegida (justo después de mover una nota) saltaba al Editor (el usuario, 23/12/2026, 10:04). Se para
+  // aquí, en el último escuchador (la ventana, en la burbuja): lo que ⌫ hace en la página (borrar la marca elegida, borrar al
+  // escribir, cerrar la pestaña del Editor que tiene el foco) sigue igual. Una línea en editor.log, como mucho cada 5 s. APP.md §6.
+  const SIN_TEXTO = /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i;
+  const escribible = (t) => !!t && (t.isContentEditable === true
+    || ((t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !SIN_TEXTO.test(t.type || 'text'))) && !t.readOnly && !t.disabled));
+  let atrasAnotado = 0;
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Backspace' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || escribible(e.target)) return;
+    e.preventDefault();
+    const ahora = Date.now();
+    if (ahora - atrasAnotado < 5000 || !(window.Nativo && window.Nativo.disponible())) return;
+    atrasAnotado = ahora;
+    const s = location.hash.slice(1).split('?')[0] || 'temas';
+    window.Nativo.pedir('editorAnotar', { texto: `${e.shiftKey ? '⇧⌫' : '⌫'} fuera de un campo de texto, en ${NOMBRE[s] || s}: no cambia de sección` }).catch(() => {});
+  });
   window.addEventListener('hashchange', (ev) => {
     try { recordar(new URL(ev.oldURL).hash); } catch { /* sin dirección anterior */ }
     mostrar();

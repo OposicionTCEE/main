@@ -66,7 +66,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   (una orden más del puente con `NSEvent.pressedMouseButtons`) se hizo y se quitó antes de trasladarla: el usuario lo dejó para si
   vuelve a pasar (23:34).
 - **0.56.2: el clic que vuelve al editor** (23/12/2026; tampoco es del visor: APP.md §8). La 0.56.1 no lo arregló (el usuario,
-  23:44: «Ha vuelto a pasar»). La causa [Probable]: el primer clic con el editor sin el foco salta con WebKit 26, porque el
+  23:44: «Ha vuelto a pasar»). La causa [Seguro desde el 23/12, 10:04: `editor.log` dijo «WebKit 605, sin «Version/»» y evitó
+  cinco saltos, de 3174 a 41060 px]: el primer clic con el editor sin el foco salta con WebKit 26, porque el
   arreglo de CodeMirror para Safari 26 se decide por el «Version/» del agente de usuario, que WKWebView no lleva. Solo la página
   (`latexcm.js`): el foco se pone antes que CodeMirror, devolviendo lo desplazado, y los saltos de esa pulsación se deshacen.
 - **0.57, la primera de F6 (iPad): MuPDF en C guarda las marcas y el núcleo del visor, sin piezas del Mac** (23/12/2026, hecha el 22/12 y rehecha encima de la 0.56.2; el
@@ -103,7 +104,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   trampas). La aprobación que escribe `instalar_mupdf.sh` no lleva «\r\n» [Seguro: la escribe `printf` con «\n»], así que en
   el Mac no habría fallado: lo pedía la prueba. Arreglado con `isNewline` allí y en el otro sitio con el mismo descuido,
   `Marcas.letra(deDA:)` (el tamaño y el color de la letra de los cuadros de texto de otros programas, si su /DA corta
-  renglones con «\r\n» o «\r»), con su prueba: T = 1724; sin PDFium, 1365. Nada más cambia. Por instalar.
+  renglones con «\r\n» o «\r»), con su prueba: T = 1724; sin PDFium, 1365. Nada más cambia. Instalada el 23/12 a las 10:02
+  (1724 de 1724; MuPDF en C aprobado al primer intento: 19 de 19 iguales por los dos caminos, la C hizo 4 encargos y pasó 1 a
+  Python, y la prueba de guardar, «Todo bien») y probada a las 10:04 (el usuario: «Todo bien»; en `mesa.log`, cuatro guardados
+  «con MuPDF en C», con 0 a 4 marcas puestas y 1 a 3 quitadas cada uno).
+- **0.57.2: ⌫ no cambia de sección** (23/12/2026; tampoco es del visor: APP.md §6). Al probar la 0.57.1, ⌫ en la Mesa saltaba a
+  la sección de antes: WKWebView vuelve atrás con ⌫ si la página no la usa, y la Mesa solo la usa con una marca elegida (mover
+  una nota no la elige). `app.js` la para fuera de los campos de texto. Solo la página: T no cambia y no hace falta instalar.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -4676,6 +4683,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.57.2 | ⌫ no cambia de sección (§1; APP.md §6): `app.js` para ⌫ y ⇧⌫ fuera de los campos de texto, que WKWebView usaba para volver atrás. Solo la página: sin instalar, T = 1724 | Nube: `ver_atras.js` «Todo bien» (con WebKit imitado; con el código de la 0.57.1, ⌫ vuelve al Editor); `ver_arrastre.js` y `ver_guardado.js` «Todo bien»; `ver_mesa.js` y `ver_atajos.js`, lo mismo con y sin el cambio |
+| 23/12/2026 | — | 0.57.1 instalada a las 10:02 (1724 de 1724; MuPDF en C: sí, 19 de 19 iguales) y probada a las 10:04: «Todo bien», con cuatro guardados con MuPDF en C en `mesa.log`; también la 0.56.2 (cinco saltos evitados en `editor.log`). ⌫ saltaba de sección: la 0.57.2 | El usuario, `app/.instalacion.log`, `mesa.log` y `editor.log` |
 | 23/12/2026 | 0.57.1 | Los renglones de Windows (§1): `GuardarMarcas.leerAprobacion` y `Marcas.letra(deDA:)` cortan con `isNewline` («\r\n» es una sola letra en Swift; §11); 1 prueba más (T = 1724, sin PDFium 1365) | Nube: sintaxis, nombres y núcleo; instalador simulado; traslado ensayado dos veces |
 | 23/12/2026 | — | 0.57 instalada a las 09:44, la primera vez con Xcode 27.3 (Swift 6.4.4): 1722 de 1723 y, sin PDFium, 1363 de 1364 (falla «la aprobación, clave=valor por línea»): no se instaló nada (la 0.57.1). Cuatro avisos nuevos de Swift 6.4 en `MesaLectura.swift` (§11) | `app/.instalacion.log` |
 | 23/12/2026 | 0.57 | La primera de F6 (§1): las marcas las guarda MuPDF en C (`app/mac/MuPDF`, herramienta `tcee-guardar` con la biblioteca de PyMuPDF 1.26.5; §10b) si el instalador la aprobó (paso 5, `scripts/instalar_mupdf.sh`), y si no o si ella lo pide, Python; `Visor/GuardarMarcas.swift`, `MesaMac.ejecutarGuardado`, `MotorPDFium.dibujoTalCual` y `pruebas-visor --comparar-pdf`. El núcleo (§3): 20 ficheros sin AppKit (`#if canImport(AppKit)` en `Marcas.swift` y `Recorte.swift`, `#if os(macOS)` en `LibrosEnDisco.swift`) y `sintaxis_swift.py --nucleo`. Pruebas: `PruebasGuardarMarcas.swift` (8; T = 1723, sin PDFium 1364) | Nube: `guardar_dos_caminos.py` 24 de 24 y con el corpus 89 de 89; `prueba_mesa_guardar.py` por los dos caminos; instalador simulado 16 de 16; sintaxis, nombres y núcleo; traslado ensayado dos veces |
