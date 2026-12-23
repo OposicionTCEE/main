@@ -246,7 +246,7 @@ Paleta en `main/config/colores.json` (la enseña el panel al escribir `\textcolo
 | Color | Quién y qué | Qué hace Claude |
 |---|---|---|
 | **magenta** | Indicación del usuario **para el agente** (Claude). Desde la 0.58.3 (23/12/2026) es una nota `\agente{…}`: una marca al principio y su `}` al final, con lo que haga falta dentro (párrafos, notas al pie, fórmulas); no sale en el PDF (`main/ESCRITURA.md`, «Notas para el agente»). En el editor se ve en magenta, como las antiguas `\textcolor{magenta}{…}`, que se pasaron todas a `\agente{…}` | Es el encargo: se resuelve (§8.3) y, una vez resuelta, se quita la nota entera, de `\agente{` a su `}` (lo que envolvía queda como lo deje el encargo). |
-| **red** | **Nota del usuario para sí mismo** (pendiente, OJO, recordatorio) | **No es una orden.** No se ejecuta, no se borra ni se cambia. Si afecta a lo que se está haciendo, se comenta en la conversación. |
+| **red** | **Nota del usuario para sí mismo** (pendiente, OJO, recordatorio) | **No es una orden.** No se ejecuta ni se cambia. Si afecta a lo que se está haciendo, se comenta en la conversación. **Nota roja resuelta, nota roja eliminada** (22/12/2026): cuando el trabajo acordado resuelve lo que la nota pedía o señalaba (se incluye el desarrollo que faltaba, se rehace la figura con su fuente, se reescribe el pasaje al que se refería), se borra en esa misma tanda y se dice en el resumen. Mientras no esté resuelta, no se toca. |
 | **orange** | Duda: dato por verificar (del usuario) o etiqueta de confianza (de Claude, §8.2) | Si es del usuario y se puede comprobar, se comprueba, se corrige si hace falta y se informa; quitar el color, solo con su visto bueno. Las etiquetas de Claude siguen §8.2. |
 
 El color azul ya no se usa (7/12/2026): las notas azules que había pasaron a rojo.
@@ -339,14 +339,15 @@ Los encargos se trocean para que el esfuerzo que exige una parte no se coma la c
    pierda ni se comprima.
 3. **Nunca se pierde información.** El texto existente que la nota no manda cambiar se conserva, pero no se duplica: si lo nuevo explica lo
    mismo que una frase o un párrafo anterior, **se fusionan en una sola explicación** en lugar de dejar las dos, siempre que cada idea, dato,
-   autor, cita y ejemplo siga en el texto. Las notas rojas del usuario no se fusionan ni se tocan (§7). Durante las tandas bastan
+   autor, cita y ejemplo siga en el texto. Las notas rojas del usuario no se fusionan ni se tocan, salvo para borrarlas cuando quedan
+   resueltas (§7). Durante las tandas bastan
    comprobaciones baratas (cruce de autores, años y cifras). La comprobación completa se hace **una vez, al acabar la última tanda**:
    se compara con `git diff` el tema con su versión anterior al encargo y cada línea borrada se clasifica:
-   - **la propia nota magenta resuelta**: es lo esperado, no es una pérdida;
+   - **la propia nota magenta resuelta**, o **una nota roja resuelta** (§7): es lo esperado, no es una pérdida;
    - **texto que la nota mandaba reformular o sustituir**: es lo esperado, pero se comprueba que cada idea, dato, autor o cita que contenía
      sigue en la redacción nueva, salvo que la nota mandara quitarlo;
    - **texto fusionado**: una explicación repetida que se ha unido con la nueva; se comprueba dónde sigue cada idea;
-   - **cualquier otra cosa** (texto ajeno a la nota, notas rojas, otras notas magenta): es una pérdida; se restaura.
+   - **cualquier otra cosa** (texto ajeno a la nota, notas rojas sin resolver, otras notas magenta): es una pérdida; se restaura.
    En el resumen final solo se dice si se perdió algo de la redacción anterior, qué y por qué.
 4. **Bibliografía al cerrar cada tanda**: se añaden las referencias nuevas según §5.
 5. **Compilar solo cuando el usuario lo pide.** Las notas para el agente no lo impiden: no salen en el PDF. Una sin su `}` sí lo

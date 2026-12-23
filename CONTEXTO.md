@@ -705,6 +705,95 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   firma de autoría como el panel (origen app). guardado.js, Visor/GuardarTemas.swift y TemasEditor (TCEE.swift);
   ~/.tcee/editor.log, solo con cuentas. Pruebas: 10.000 historias al azar, 0 con pérdidas; ver_guardado.js; y
   PruebasGuardar.swift: T = 1715 (sin PDFium, 1356), contado a mano. Hecha en la nube (commit bd1e194), por instalar.
+- 22/12/2026, la 0.56 instalada a las 20:06 (1715 de 1715). A las 20:18, al probarla, el usuario: «Hay un problema grave
+  con la APP, la pestaña de Editor, no sé porque se están ejecutando comandos de selección entera de forma automática»,
+  con un vídeo de 74 s. Nada se perdió (los guardados de las 20:19 devolvieron 3.B.9 a como estaba a las 20:09).
+- 22/12/2026, 0.56.1: arrastrar para seleccionar y notas de color (APP.md §8). Los botones de «Notas de color» ya no
+  seleccionan la nota (cursor al principio y la nota iluminada un momento): seleccionada, lo primero que se escribiera la
+  sustituía y se guardaba. El arrastre para seleccionar del editor de LaTeX (CodeMirror), que en el vídeo seguía al
+  puntero y desplazaba el texto con el botón suelto, se acaba con cualquier señal de botón suelto; lo que se acaba así va a
+  editor.log, solo con cuentas, como pista si vuelve a pasar. Preguntar al Mac por el botón cada medio segundo, que se llegó
+  a hacer, lo dejó el usuario para si vuelve a pasar (23:34: «Esto creo que es excesivo por ahora»). Solo la página: sin
+  instalar. Commit f4d894c, encima de la sincronización de las 20:08.
+- 22/12/2026, 23:44, el usuario prueba la 0.56.1: «Ha vuelto a pasar», con otro vídeo; en editor.log, ningún arrastre
+  acabado solo. «Creo que es un fallo de coordinación entre los clicks del cursor dentro del entorno de la misma APP.»
+- 23/12/2026, 0.56.2: el clic que vuelve al editor (APP.md §8). Con el editor sin el foco (tras pulsar el botón de los
+  agentes o el índice), un solo clic en el texto hacía saltar lo que se ve a la selección de antes y dejaba seleccionado
+  todo lo que iba de allí a donde se pulsó: al poner el foco, WebKit 26 desplaza el editor aunque se le pida que no, y
+  CodeMirror mide el clic antes y después del salto; su arreglo para Safari 26 depende del «Version/» del agente de
+  usuario, que WKWebView no lleva. Ahora el foco se pone antes, devolviendo lo desplazado. Solo la página (commit 57c3e39).
+- 22–23/12/2026, 0.57 = la primera de F6, el iPad (la hizo un agente; VISOR.md §1, §2 y §10b): MuPDF en C guarda las
+  marcas de la Mesa en vez de Python, con la biblioteca que trae PyMuPDF (MuPDF 1.26.10, de PyMuPDF 1.26.5) y no fabricado
+  desde sus fuentes (el mismo motor que mesa_guardar.py, nada que descargar; lo estático, en la 0.58, para el iPad). La
+  herramienta tcee-guardar (app/mac/MuPDF) la fabrica el instalador y solo la aprueba si guarda igual que Python (paso 5,
+  scripts/instalar_mupdf.sh); si no, o si ella lo pide («usar-python»: las marcas de otros programas), Python. El núcleo
+  del visor, 20 ficheros sin AppKit (sintaxis_swift.py --nucleo). En la nube, los dos caminos iguales (24 de 24; con el
+  corpus, 89 de 89). Hallazgo: con PyMuPDF 1.26.5 las notas quedan de 18 × 18 y no de 20 × 20, por los dos caminos; se
+  decide en la 0.58. T = 1723 (sin PDFium, 1364), contado a mano. Rehecha encima de la 0.56.2 (commit 2d352a6), por
+  instalar; el usuario, 23:49: «Implementa ya los cambios para poder verificar que funciona».
+- 23/12/2026, 09:44, el usuario instala la 0.57, la primera vez con el compilador de Xcode 27.3 (Swift 6.4.4): no se
+  instala nada, por una prueba (1722 de 1723; sin PDFium, 1363 de 1364): la lectura de la aprobación de la herramienta en
+  C no cortaba los renglones «\r\n», que en Swift son una sola letra. El usuario: «Error». Cuatro avisos nuevos de
+  Swift 6.4 en MesaLectura.swift (#ImplicitStrongCapture), que no impiden nada (VISOR.md §11).
+- 23/12/2026, 0.57.1: los renglones, con isNewline, en GuardarMarcas.leerAprobacion y en Marcas.letra(deDA:), el otro sitio
+  con el mismo descuido, con una prueba más (T = 1724; sin PDFium, 1365). Commit f4f2434, por instalar.
+- 23/12/2026, 10:02, la 0.57.1 instalada (1724 de 1724; MuPDF en C: sí, 19 de 19 iguales por los dos caminos) y probada
+  a las 10:04 con las pruebas de la 0.56.2 y de la 0.57: «Todo bien» (en mesa.log, cuatro guardados con MuPDF en C; en
+  editor.log, cinco saltos evitados al volver al editor y «WebKit 605, sin «Version/»»: la causa de la 0.56.2, confirmada).
+  El usuario: «Hay algunos problemas con la interacción entre pestañas al pulsar delete (teclado). Saltaba de una pestaña a
+  otra inesperadamente.» El agente de la 0.58 lo paró el usuario hacia las 10:10, sin informe; lo que dejó, sin integrar,
+  en su copia de la nube.
+- 23/12/2026, 0.57.2: ⌫ fuera de un campo de texto ya no cambia de sección. WKWebView, en el Mac, vuelve atrás con ⌫ si la
+  página no la usa, y la Mesa solo la usa con una marca elegida (mover una nota no la elige): ⌫ llevaba al Editor. app.js
+  la para fuera de los campos de texto (APP.md §6). Solo la página. Commit 3533dcb.
+- 23/12/2026, 10:30, el usuario, con un vídeo: «Otro problema que veo con el Editor actual y habría que arreglar: Al
+  seleccionar el texto, su disposición se reconfigura, no sé por qué, y modifica su posición.» En LaTeX, una selección
+  enseñaba el LaTeX de todas las fórmulas que tocaba ($p^{a}$ y $p^{w}$ en 3.B.9) y el párrafo se rehacía bajo el ratón.
+  Sobre la 0.57.2: «Exacto, tiene que ser esto.»
+- 23/12/2026, 0.57.3: seleccionar ya no mueve el texto. Solo enseña el LaTeX de la fórmula que toca el ancla de la selección
+  o tiene dentro su otro extremo; las que cubre enteras siguen dibujadas (APP.md §8). Solo la página. Commit 9f4c91c.
+- 23/12/2026, 10:44, el usuario: «Bien. Aplícalas» (quitar los avisos del compilador nuevo y que una nota movida quede
+  elegida) y, sobre la 0.58: «Sí, retoma la labor». 10:47, con un vídeo: «Que footnote se autocomplete, al presionar enter o
+  tab, como en VS Code. Que al autocompletarse, salte directamente a la parte de edición del footnote correspondiente.
+  ¿Puedes hacerlo rápido?» 10:51, con una captura: «que al abrirse el editor de footnote el número se siga viendo».
+- 23/12/2026, 0.57.4: sin los cuatro avisos de Swift 6.4 en MesaLectura.swift ([weak self] también en los cierres de
+  fuera). Por instalar. Commit 1988d19.
+- 23/12/2026, 0.57.5: en la Mesa, la nota o el cuadro movidos quedan elegidos (⌫ los borra). Solo la página. Commit 6eeeb3f.
+- 23/12/2026, 0.57.6: en el Editor, \fo e Intro o Tab escriben la nota al pie y el cursor salta a su texto en el margen; su
+  número se sigue viendo; y lo escrito en el margen ya no deja espacios sueltos al final. Solo la página. Commit fcc5aaf.
+- 23/12/2026, 0.58 = la segunda de F6: la app del iPad, en el simulador (VISOR.md §13). La empezó un agente a las 00:03, el
+  usuario lo paró hacia las 10:10 sin informe, y la terminó Claude encima de la 0.57.6: app/ipad (UIKit, con el núcleo del
+  visor tal cual), scripts/instalar_ipad.sh (tarea nueva «Probar la app en el simulador de iPad»: swiftc para el simulador,
+  PDFium del simulador de la versión del Mac, que se descarga la primera vez con el visto bueno del usuario, y un iPad del
+  simulador con cuatro PDF de temas) y app/pruebas/ipad.sh (26 de 26). Nunca compilada. Commit 036ab55.
+- 23/12/2026, la 0.58, probada: compiló a la primera en el Mac (11:15; dos avisos de Swift) y a las 11:25, con el iPad en
+  Device Hub abierto a mano: «Todo bien» (dos PDF, zoom de 1,65 a 5,33, cerrar y otra pestaña, sin fallos).
+- 23/12/2026, 0.58.1: Xcode 27 ya no trae la app Simulator (la sustituye Device Hub): la tarea del iPad abre Device Hub con el
+  iPad a la vista; la suma de la biblioteca de PDFium del simulador, fijada; sin los dos avisos. Commit 3c91b27.
+- 23/12/2026, 0.58.2: las notas para Claude pasan a comentario, `%> nota` y `%>> instrucción` … `%<<` (ESCRITURA.md, «Notas
+  para Claude»; GUIA_TEMAS.md §7, §8.3 y §8.4): LaTeX no las ve, así que no cambian el PDF ni impiden compilar. El usuario
+  (11:07, con un vídeo: la nota magenta larga de 3.B.9 se cortaba en una nota al pie) pidió una solución de fondo; aprobó la
+  propuesta a las 11:33 («Ejecuta este orden de trabajo mediante agentes…», con el mismo ⌃C de siempre). Núcleo común en
+  extension/notasClaude.js (82 comprobaciones, 37 con TeX de verdad: mismo DVI con la nota y sin ella); en la app y en el panel
+  (0.58.2), el pintado, ⌃C, Intro y el recuento; el pintado de las notas antiguas, entero; ⇧⌘→ en el margen de las notas al pie,
+  como en el editor. Las rojas siguen en \textcolor (salen en el PDF). La conversión de las 205 notas magenta de 21 temas,
+  preparada (scripts/notas_claude_migrar.js) y pendiente del visto bueno del usuario a su vista previa. Commit c5d1f35.
+- 23/12/2026, la 0.58.2, probada a medias: ⇧⌘→ en las notas al pie y las fórmulas, «Esto funciona perfecto» (14:41); el
+  formato de las notas, no (14:40): «me gustaría que la marca estuviese al principio y al final de la marca, no por cada
+  línea… no quiero cambiar mi tipo de escritura ni la forma de visualización». La conversión de la 0.58.2 no se aplicó.
+- 23/12/2026, 0.58.3: las notas para el agente pasan a `\agente{…}` (ESCRITURA.md, «Notas para el agente»; GUIA_TEMAS.md
+  §7, §8.3 y §8.4), una marca al principio y su } al final, con lo que haga falta dentro. El usuario eligió el nombre y que no
+  salga en el PDF; cada tema la define en su preámbulo, `\newcommand{\agente}[1]{}`, tras las órdenes de las imágenes (también
+  a petición suya). Núcleo común reescrito en extension/notasClaude.js (lee como TeX; 114 comprobaciones, 33 con TeX de
+  verdad); en la app y en el panel (0.58.3), el pintado entero, ⌃C, el % que pasa a \% y los avisos (sin cerrar; con párrafos
+  dentro de \textbf o un título). Con su visto bueno a la vista previa: la definición en los 146 temas, las 216 notas
+  antiguas de 24 temas a `\agente{` (14 daban error al compilar por tener párrafos) y la } que faltaba en la línea 959 de
+  3.A.34 (no compilaba desde el 6/10). Lo de dentro de las notas ya no sale en el PDF (unos 470 renglones; dos
+  subsecciones de 3.A.39 y un apartado de 3.B.19). Commit 6695592.
+- 23/12/2026, 0.59 (F6): en la app del iPad del simulador, seleccionar (mantener pulsado, doble y triple toque, asas, la
+  regla de columnas), copiar (el menú del sistema y ⌘C, con la regla de la Mesa), los enlaces (internos con «Volver a la
+  página N» y vista previa; las webs preguntan) y buscar (la lupa y ⌘F, sin tildes). La hizo un agente sin compilador: la
+  primera fabricación es la de la tarea. El doble toque sobre el texto ya no acerca: elige la palabra. Commit a40a9e2.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).

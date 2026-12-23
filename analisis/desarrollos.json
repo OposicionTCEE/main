@@ -114,18 +114,10 @@
   ],
   "3.A.18": [
    {
-    "familia": "Ciudad lineal (diferenciación espacial)",
+    "familia": "Competencia monopolística",
     "area": "Microeconomía",
-    "forma": "Versión original",
-    "epigrafes": "Costes de transporte: lineales | Costes de transporte: Cuadraticos | Modelos espaciales: Resolucion analitica",
-    "bloques": 3,
-    "grado": "Parcial"
-   },
-   {
-    "familia": "Ciudad lineal (diferenciación espacial)",
-    "area": "Microeconomía",
-    "forma": "Ciudad circular (Salop 1979)",
-    "epigrafes": "Implicaciones de Politica Economica",
+    "forma": "Solución de tangencia de CHAMBERLIN (1933): par de demandas dd y DD, beneficio nulo y escala no agotada",
+    "epigrafes": "Demanda: ¿cuál percibe la empresa y cuál comparte con las demás? | Equilibrio: ¿qué fija a la vez el precio y el número de variedades?",
     "bloques": 1,
     "grado": "Parcial"
    },
@@ -133,9 +125,97 @@
     "familia": "Competencia monopolística",
     "area": "Microeconomía",
     "forma": "Dixit-Stiglitz (1977)",
-    "epigrafes": "Consumidor: Preferencia por la variedad | Condicion CES: Simplificacion | Elasticidades-renta unitarias | Elasticidad-precio de la demanda de una variedad | Elasticidad de sustitucion: Intersectorial e Intrasectorial | Indice de precios: Deflactor del bienestar | Productor: Competencia monopolistica | Condicion de libre entrada",
+    "epigrafes": "El sistema no direccional: ¿qué miden las dos elasticidades con demanda CES? | Supuestos: ¿qué añade el modelo a la tangencia de CHAMBERLIN? | Equilibrio: ¿qué fijan a la vez el margen, la escala y el número de variedades? | Las preferencias: ¿qué premia exactamente la función de utilidad? | Las dos etapas: ¿por qué el presupuesto se reparte en dos pasos? | El índice de precios: ¿por qué deflacta el gasto del grupo? | La demanda de una variedad: ¿qué tres cosas la mueven? | La elasticidad de sustitución: ¿cuántas cosas decide $\\sigma$? | El problema: ¿por qué la empresa toma como dados el índice y el gasto? | El margen: ¿por qué depende solo de $\\sigma$? | La forma funcional: ¿qué implica que el margen dependa solo de $\\sigma$? | La variable de decisión: ¿da igual fijar el precio o la cantidad? | La condición de entrada: ¿qué escala impone el beneficio nulo? | El número de variedades: ¿cuántas caben en el gasto del grupo? | El tamaño del mercado: ¿en qué se traduce un mercado mayor? | La tangencia: ¿es este equilibrio la solución de CHAMBERLIN? | El equilibrio general: ¿qué cambia si el trabajo es el único factor?",
+    "bloques": 59,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Dixit-Stiglitz (1977): estática comparativa y extensiones (número finito de empresas, efecto Ford de D'ASPREMONT, DOS SANTOS FERREIRA y GÉRARD-VARET, 1996, y elasticidad de sustitución variable de ZHELOBODKO, KOKOVIN, PARENTI y THISSE, 2012)",
+    "epigrafes": "La estática comparativa: ¿qué mueve cada parámetro del equilibrio? | El número finito de empresas: ¿qué cambia cuando cada una pesa en el grupo? | El efecto Ford: ¿qué añade la renta que reparten las empresas? | La elasticidad de sustitución variable: ¿qué cambia cuando el margen depende de cuánto se consume?",
+    "bloques": 24,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Equivalencia entre el logit anidado y el sistema CES (ANDERSON, DE PALMA y THISSE, 1987, 1988a, 1992)",
+    "epigrafes": "La elección discreta: ¿qué demuestra la equivalencia con el sistema CES y qué no?",
     "bloques": 9,
     "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Costes de venta: condición de DORFMAN y STEINER (1954) en el grupo grande con entrada libre y alcance del gasto en publicidad en los dos espacios",
+    "epigrafes": "La condición de DORFMAN y STEINER: ¿qué fracción de las ventas conviene gastar en publicidad? | La entrada libre: ¿qué cambia cuando el margen tiene que pagar también la publicidad? | El precio: ¿sube o baja con la publicidad? | La tercera variable: ¿a quién alcanza el gasto en publicidad en cada modelo?",
+    "bloques": 20,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Bienestar: excedente con variedades, patrones del planificador y fuerzas de la entrada (SPENCE, 1976; MANKIW y WHINSTON, 1986, versión con productos diferenciados)",
+    "epigrafes": "Excedente: ¿qué hay que contar cuando el número de bienes no está dado? | Fuerzas: ¿por qué la entrada libre puede quedarse corta o pasarse? | El excedente: ¿qué hay que contar cuando el conjunto de bienes no está dado? | Una variedad más: ¿cuánto vale un bien que antes no existía? | Los instrumentos: ¿qué puede alcanzar cada planificador? | Las dos fuerzas: ¿por qué la entrada libre puede quedarse corta o pasarse? | El coste de la distorsión: ¿qué ocupa aquí el lugar del triángulo?",
+    "bloques": 21,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Bienestar en el espacio de variedades: mercado frente al óptimo restringido y al de primer rango (DIXIT y STIGLITZ, 1977), atadura, elasticidad variable y selección",
+    "epigrafes": "Variedades: ¿por qué acierta el mercado en la composición y yerra en el tamaño? | La forma constante: ¿qué elige el mercado frente a cada patrón? | La atadura: ¿qué ocurre cuando el margen y el gusto por la variedad se separan? | La elasticidad variable: ¿hacia dónde se inclina el sesgo cuando el margen depende del consumo? | La selección: ¿qué variedades deja fuera el mercado cuando no son iguales?",
+    "bloques": 20,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Bienestar de la publicidad persuasiva, informativa y complementaria (DIXIT y NORMAN, 1978)",
+    "epigrafes": "La medida: ¿con qué preferencias se juzga un gasto que las cambia? | El monopolio: ¿qué separa la ganancia del monopolista de la de la sociedad? | El grupo grande: ¿qué añade que el anuncio de cada empresa alcance a las demás? | La entrada libre: ¿por qué el anuncio resulta contraproducente para el grupo? | El monopolio: ¿por qué el monopolista que informa se anuncia demasiado poco? | El monopolio: ¿por qué el anuncio que se valora tiende a quedarse corto?",
+    "bloques": 28,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Competencia monopolística",
+    "area": "Microeconomía",
+    "forma": "Competencia monopsonística en el mercado de trabajo: ciudad circular de los empleadores (BHASKAR y TO, 1999), participación, salario mínimo y versión con preferencias idiosincrásicas (CARD, CARDOSO, HEINING y KLINE, 2018)",
+    "epigrafes": "La ciudad circular de los empleadores: ¿qué salario fija cada uno y cuántos caben? | El número de empleadores: ¿sobran o faltan? | La participación: ¿cuándo reduce el empleo la cuña? | El salario mínimo: ¿qué añade la salida de empleadores? | Las preferencias idiosincrásicas: ¿qué añade la versión sin vecindades?",
+    "bloques": 25,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Ciudad lineal (diferenciación espacial)",
+    "area": "Microeconomía",
+    "forma": "Ciudad circular (Salop 1979)",
+    "epigrafes": "El sistema direccional: ¿qué cambia cuando las variedades ocupan posiciones? | Supuestos: ¿qué cambia cuando cada comprador tiene una posición? | Equilibrio: ¿qué margen deja la competencia entre vecinas y cuántas empresas caben? | La etapa de precios: ¿qué precio fija cada empresa frente a sus dos vecinas? | La entrada libre: ¿cuántas empresas sostiene la circunferencia? | La frontera en las ecuaciones: ¿qué estructura tiene cada etapa? | La estática comparativa: ¿qué mueven el coste de desplazamiento, el coste fijo y el tamaño del mercado?",
+    "bloques": 23,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Ciudad lineal (diferenciación espacial)",
+    "area": "Microeconomía",
+    "forma": "Ciudad circular (Salop 1979): extensiones (bien exterior y tres regímenes de precios, recolocación, rango de equilibrios sin recolocación)",
+    "epigrafes": "La demanda con bien exterior: ¿por qué se quiebra? | Los tres regímenes: ¿qué precio fija cada empresa con el número de empresas dado? | La entrada libre en cada régimen: ¿cuántas variedades y a qué precio? | La recolocación: ¿de dónde sale el anonimato de la entrada? | El rango de equilibrios: ¿por qué la entrada libre no agota el beneficio?",
+    "bloques": 14,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Ciudad lineal (diferenciación espacial)",
+    "area": "Microeconomía",
+    "forma": "Ciudad circular (Salop 1979): bienestar, exceso de entrada, bien exterior, esquina y política de entrada",
+    "epigrafes": "Direcciones: ¿por qué sobran empresas cuando cada una compite con sus vecinas? | La medida: ¿qué cuenta el excedente cuando cada comprador adquiere una unidad? | El exceso de entrada: ¿cuántas variedades convienen y por qué el mercado ofrece el doble? | Las dos fuerzas: ¿cuánto pesa cada una cuando la competencia es local? | El bien exterior: ¿qué mercados conviene atender y cuáles se atienden? | La esquina: ¿por qué el bienestar responde al revés que el precio? | La política de entrada: ¿qué número conviene cuando los precios los fija el mercado?",
+    "bloques": 15,
+    "grado": "Completo"
+   },
+   {
+    "familia": "Duopolio de Cournot",
+    "area": "Microeconomía",
+    "forma": "Variaciones conjeturales: inconsistencia de la conjetura nula de COURNOT y conjeturas consistentes (BRESNAHAN, 1981), como prueba de la frontera con la competencia monopolística",
+    "epigrafes": "La conjetura nula: ¿describe un mercado o lo supone? | La variación conjetural: ¿por qué el aparato no cierra en el oligopolio?",
+    "bloques": 8,
+    "grado": "Parcial"
    }
   ],
   "3.B.6": [
@@ -2423,6 +2503,7 @@
    "3.A.19"
   ],
   "Duopolio de Cournot": [
+   "3.A.18",
    "3.A.19"
   ],
   "Filtrado en mercado de seguros": [

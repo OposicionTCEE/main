@@ -27,6 +27,12 @@ La carpeta raíz (`TCEE/`) contiene:
   más de 1,6 GB para un tema de más de 1 MB y, al releerlo tras cada cambio de un agente, tiraba el «host de extensiones» de VS Code,
   y con él las tandas de Claude Code y Revisar. No quitarlo. Tampoco «git blame» de VS Code (`git.blame.*`): repasaba la historia
   entera del tema abierto tras cada cambio (de 9 a 13 s cada vez).
+- **Órdenes de terminal sin preguntar al usuario** (22/12/2026: quiere que las tandas no se paren por permisos). `.claude/settings.json`
+  deja pasar todas salvo las que pueden borrar trabajo, que preguntan siempre, también en el scratchpad: `rm -r`/`rm -rf`/`rm -fr`,
+  `git checkout`, `restore`, `reset`, `stash`, `clean`, `rebase`, `push` y `sudo`. Fueron la causa de todas las preguntas de los agentes
+  de la semana del 15/12 (borrar y rehacer una carpeta temporal). No se usan: una carpeta temporal nueva se crea con otro nombre
+  (`mkdir -p` con sufijo o `mktemp -d` dentro del scratchpad), nunca se borra para rehacerla; una versión antigua se mira con `git show`.
+  Cada encargo de tanda lo recuerda.
 - **Contenido, estilo, convenciones LaTeX, colores de las notas y protocolo para trabajar un tema: `main/GUIA_TEMAS.md`.**
   Es la única guía (la copia del proyecto de claude.ai, `claude/Guia_redaccion_temas_TCEE.md`, la reproduce); leerla antes de tocar un tema.
   Lo esencial: **nunca comillas en el texto de un tema** (ni ``…'', ni «…», ni “…”), en todo caso cursiva; ecuaciones con `$…$`; en su propia línea, `\eqblock` en el cuerpo (forma, pie y nombre del modelo en `GUIA_TEMAS.md` §4) y `$$…$$` en anexos y notas; junto a cada ecuación, su fuente: modelo, autores, año y variante; remisiones `([\authorfont{Ver Tema 3.A.44}])`, autores en MAYÚSCULAS con año,

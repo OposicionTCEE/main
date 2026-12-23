@@ -66,7 +66,7 @@ La mayoría son caracteres que pdfLaTeX no reconoce (▲, viñetas pegadas desde
 | 3.B.6 | 6 |
 | 3.B.7 | 10 |
 | 3.B.8 | 4 |
-| 3.B.9 | 7 |
+| 3.B.9 | 0 — rediseñado; compila sin errores el 23/12/2026 (204 págs.) |
 | 3.B.10 | 6 |
 | 3.B.12 | 4 |
 | 3.B.14 | 15 |
