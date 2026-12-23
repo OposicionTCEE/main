@@ -3580,7 +3580,8 @@ final class MesaLectura: NSObject {
         t.mirandoFichero = true
         let url = t.url
         let generacion = t.generacion
-        DispatchQueue.global(qos: .utility).async {
+        // 0.57.4: [weak self] también fuera, o Swift 6.4 avisa (#ImplicitStrongCapture): el de fuera se quedaba con self
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             let firma = FirmaFichero.de(url)
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, let t = self.pestanas[n] else { return }
@@ -3603,7 +3604,7 @@ final class MesaLectura: NSObject {
         let url = t.url
         let generacion = t.generacion
         let t0 = Medidas.ahora()
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in   // 0.57.4: como en mirarFichero
             let completo = Recarga.ultimos(url, bytes: firma.bytes).map { Recarga.pareceCompleto($0) } ?? false
             guard completo else {
                 DispatchQueue.main.async { [weak self] in
@@ -3611,7 +3612,7 @@ final class MesaLectura: NSObject {
                 }
                 return
             }
-            MotorPDFium.compartido.abrir(url) { resultado in
+            MotorPDFium.compartido.abrir(url) { [weak self] resultado in
                 // en la cola del motor
                 var nuevo: DocumentoPDFium? = nil
                 var tamanos: [CGSize] = []
@@ -4514,7 +4515,7 @@ final class MesaLectura: NSObject {
         let n = t.n
         let url = t.url
         let t0 = Medidas.ahora()
-        MotorPDFium.compartido.abrir(url) { resultado in
+        MotorPDFium.compartido.abrir(url) { [weak self] resultado in   // 0.57.4: como en mirarFichero
             // en la cola del motor
             var nuevo: DocumentoPDFium? = nil
             var tamanos: [CGSize] = []

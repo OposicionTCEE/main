@@ -2173,3 +2173,9 @@ después.
   con fórmulas (el de «De ahí se siguen las dos propiedades…» de 3.B.9): las fórmulas siguen dibujadas y el texto no se mueve.
   (2) ⌘C y pegarlo en otro sitio: lleva el LaTeX de las fórmulas. (3) Un clic en una fórmula, o llegar a ella con las flechas:
   sale su LaTeX, como siempre. Decir a Claude «hecho» y qué no sale como se esperaba.
+
+  **0.57.4 (23/12/2026; sin los avisos del compilador nuevo)**: los cuatro avisos amarillos que el compilador de Xcode 27.3
+  daba en la Mesa («'weak' ownership of capture 'self'…», en MesaLectura.swift) ya no salen (VISOR.md §11). La app hace lo mismo.
+  Cómo probarla: instalar con la tarea de siempre. En el registro no debe salir ningún «warning:» y sí «Pruebas del visor: 1724
+  de 1724». En la Mesa, todo como antes: abrir un PDF, cambiarlo en otro programa (se recarga solo) y volver a una pestaña que
+  lleve un rato sin verse (se reabre).

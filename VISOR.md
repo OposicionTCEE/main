@@ -114,6 +114,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 - **0.57.3: seleccionar no mueve el texto del Editor** (23/12/2026; tampoco es del visor: APP.md §8). En *LaTeX*, una selección
   enseñaba el LaTeX de todas las fórmulas que tocaba y el párrafo se rehacía bajo el ratón (vídeo del usuario, 10:29). Ahora solo
   la que toca su ancla o tiene dentro su otro extremo (`decorarMates` en `latexcm.js`). Solo la página: T no cambia.
+- **0.57.4: sin los avisos de Swift 6.4** (23/12/2026; el usuario, 10:44: «Bien. Aplícalas»). Los cuatro #ImplicitStrongCapture
+  de `MesaLectura.swift` (§11), fuera: `[weak self]` también en el cierre de fuera (`mirarFichero`, `recargar`, con el de en
+  medio, y `reabrir`). El de fuera ya no retiene la Mesa mientras espera al disco o al motor; si la Mesa se fuera antes, el de
+  dentro lo ve y cierra el documento recién abierto, como ya hacía. Nada más cambia: T = 1724. Por instalar.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -4581,7 +4585,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   macOS 27.3); hasta la 0.56, con el de las CommandLineTools (Swift 6.3.3). Swift 6.4 avisa (#ImplicitStrongCapture) cuando
   un cierre de dentro captura `[weak self]` y el de fuera, sin decirlo, a `self` fuerte: cuatro en `MesaLectura.swift`
   (3585, 3609, 3641 y 4538), en cada fabricación (la app y las pruebas). Son avisos, no errores: la app se fabrica y las
-  pruebas pasan. Se quitan poniendo el `[weak self]` también en el cierre de fuera [Probable: lo que propone Swift].
+  pruebas pasan. Desde la 0.57.4, quitados: `[weak self]` también en el cierre de fuera (y en el de en medio de `recargar`),
+  como propone Swift.
 - **VM del puente (`device_bash`):**
   - Es Linux: no compila Swift ni tiene PDFKit. Tiene python3 con pypdf 7.1.1 y no tiene pypdfium2.
   - Cada llamada dura como mucho 180 s; leer los 2339 PDF locales con pypdf costó 141 s.
@@ -4686,6 +4691,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.57.4 | Sin los cuatro avisos de Swift 6.4 en `MesaLectura.swift` (§1, §11): `[weak self]` también en los cierres de fuera de `mirarFichero`, `recargar` y `reabrir`. T = 1724 | Nube: sintaxis, nombres y núcleo; traslado ensayado dos veces |
 | 23/12/2026 | 0.57.3 | Seleccionar no mueve el texto del Editor (§1; APP.md §8): en *LaTeX*, las fórmulas que la selección cubre enteras siguen dibujadas (`latexcm.js`). Solo la página: sin instalar, T = 1724 | Nube: `ver_seleccion.js` «Todo bien» (con el código de la 0.57.2, las fórmulas pasan a LaTeX a mitad del arrastre); `ver_arrastre.js`, `ver_guardado.js` y `ver_atras.js` «Todo bien» |
 | 23/12/2026 | 0.57.2 | ⌫ no cambia de sección (§1; APP.md §6): `app.js` para ⌫ y ⇧⌫ fuera de los campos de texto, que WKWebView usaba para volver atrás. Solo la página: sin instalar, T = 1724 | Nube: `ver_atras.js` «Todo bien» (con WebKit imitado; con el código de la 0.57.1, ⌫ vuelve al Editor); `ver_arrastre.js` y `ver_guardado.js` «Todo bien»; `ver_mesa.js` y `ver_atajos.js`, lo mismo con y sin el cambio |
 | 23/12/2026 | — | 0.57.1 instalada a las 10:02 (1724 de 1724; MuPDF en C: sí, 19 de 19 iguales) y probada a las 10:04: «Todo bien», con cuatro guardados con MuPDF en C en `mesa.log`; también la 0.56.2 (cinco saltos evitados en `editor.log`). ⌫ saltaba de sección: la 0.57.2 | El usuario, `app/.instalacion.log`, `mesa.log` y `editor.log` |
