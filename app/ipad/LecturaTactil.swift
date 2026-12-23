@@ -19,6 +19,11 @@
 // zoom de la 0.58), el triple (el párrafo) y mantener pulsado (la palabra y, arrastrando, por palabras; en un enlace interno,
 // su vista previa). Qué hace cada uno lo decide MesaTactil, con las reglas del núcleo; aquí solo se dice dónde, en puntos
 // del lienzo (y de la vista, para desplazar al llegar al borde).
+//
+// Desde la 0.60, las marcas (VISOR.md §13): en el lienzo, encima de todo, una tercera capa con los adornos de las marcas (el
+// contorno de la elegida y la señal de las que tienen comentario, AdornoMarca del núcleo, como en el Mac); el menú de edición
+// lo arma MesaTactil (OpcionMenuTactil: Copiar, Resaltar, Subrayar y Tachar con algo seleccionado; con una marca elegida, su
+// color, su comentario y Borrar), y abajo, en el medio, un aviso que se va solo («Marcas guardadas en el PDF»).
 
 import UIKit
 
@@ -85,6 +90,11 @@ final class LienzoTactil: UIView {
     /// izquierda) y lo hallado al buscar (cada recuadro y si es del hallazgo actual); los da MesaTactil
     var seleccionDe: (Int) -> [CGRect] = { _ in [] }
     var hallazgosDe: (Int) -> [(CGRect, Bool)] = { _ in [] }
+    /// 0.60: los adornos de las marcas de una página (el contorno de la elegida y la señal de un comentario), en la página
+    /// vista; los da MesaTactil
+    var adornosDe: (Int) -> [AdornoMarca] = { _ in [] }
+    /// 0.60: el zoom de ahora (el contorno de la elegida mide lo mismo en la pantalla con cualquier zoom)
+    var zoom: CGFloat = 1
 
     private var vistas: [Int: PaginaTactil] = [:]
     private var vistasTrozos: [ClaveTrozoTactil: PaginaTactil] = [:]
@@ -97,6 +107,9 @@ final class LienzoTactil: UIView {
     private let capaSeleccion = UIView()
     private var recuadrosHallazgo: [ClaveRecuadroTactil: RecuadroTactil] = [:]
     private var recuadrosSeleccion: [ClaveRecuadroTactil: RecuadroTactil] = [:]
+    /// 0.60: la de los adornos de las marcas, encima de todo (como en el Mac), con sus vistas
+    private let capaAdornos = UIView()
+    private var recuadrosAdorno: [ClaveRecuadroTactil: RecuadroTactil] = [:]
     private var reservaRecuadros: [RecuadroTactil] = []
     static let reservaRecuadrosMaxima = 160
     /// 0.59: lo que se veía la última vez (para poner al día solo los recuadros)
@@ -106,6 +119,10 @@ final class LienzoTactil: UIView {
     static let colorSeleccion = UIColor.systemBlue.withAlphaComponent(0.3)
     static let colorHallazgo = UIColor(red: 1, green: 0.87, blue: 0.3, alpha: 0.4)
     static let colorHallazgoActual = UIColor(red: 1, green: 0.62, blue: 0.2, alpha: 0.4)
+    /// 0.60: el contorno de la marca elegida, un filo del color de las selecciones de 1,5 puntos de la pantalla, sin relleno
+    /// (VistaContorno en el Mac); la señal de un comentario, un punto del color de su marca con un filo blanco
+    static let colorContorno = UIColor.systemBlue
+    static let gruesoContorno: CGFloat = 1.5
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -113,7 +130,7 @@ final class LienzoTactil: UIView {
         isOpaque = false
         backgroundColor = nil
         // sin tamaño y sin recortar: sus recuadros se ven igual, en los puntos del lienzo
-        for c in [capaHallazgos, capaSeleccion] {
+        for c in [capaHallazgos, capaSeleccion, capaAdornos] {
             c.frame = .zero
             c.clipsToBounds = false
             c.isUserInteractionEnabled = false
@@ -199,11 +216,12 @@ final class LienzoTactil: UIView {
         for (k, t) in vistasTrozos { soltarTrozo(k, t) }
         for (k, r) in recuadrosHallazgo { soltarRecuadro(k, r, seleccion: false) }
         for (k, r) in recuadrosSeleccion { soltarRecuadro(k, r, seleccion: true) }
+        for (k, r) in recuadrosAdorno { soltarAdorno(k, r) }
         ultimaVisible = .zero
     }
 
-    /// 0.59: lo seleccionado o lo hallado cambió: solo sus recuadros, en las páginas de la zona de la última vez, sin tocar las
-    /// vistas de página (al arrastrar el dedo, cada poco)
+    /// 0.59: lo seleccionado o lo hallado cambió (desde la 0.60, también los adornos de las marcas): solo sus recuadros, en las
+    /// páginas de la zona de la última vez, sin tocar las vistas de página (al arrastrar el dedo, cada poco)
     func recuadrosCambiados() {
         guard ultimaVisible.width > 0, ultimaVisible.height > 0, !disposicion.marcos.isEmpty else { return }
         ponerRecuadros(en: disposicion.paginas(en: LienzoTactil.zona(visible: ultimaVisible)))
@@ -249,6 +267,52 @@ final class LienzoTactil: UIView {
         }
         for (k, r) in recuadrosHallazgo where !hallados.contains(k) { soltarRecuadro(k, r, seleccion: false) }
         for (k, r) in recuadrosSeleccion where !seleccionados.contains(k) { soltarRecuadro(k, r, seleccion: true) }
+        ponerAdornos(en: paginas)
+    }
+
+    /// 0.60: los adornos de las marcas de esas páginas (`adornosDe`), en su capa: el contorno de la elegida, con su filo a
+    /// 1,5 puntos de la pantalla con el zoom de ahora, y la señal de un comentario, redonda; fuera los demás
+    private func ponerAdornos(en paginas: [Int]) {
+        var quedan = Set<ClaveRecuadroTactil>()
+        let z = max(zoom, 0.01)
+        for p in paginas {
+            let m = disposicion.marco(p)
+            for (i, a) in adornosDe(p).enumerated() {
+                let k = ClaveRecuadroTactil(pagina: p, indice: i)
+                quedan.insert(k)
+                let r: RecuadroTactil
+                if let ya = recuadrosAdorno[k] {
+                    r = ya
+                } else {
+                    r = tomarRecuadro(en: capaAdornos)
+                    recuadrosAdorno[k] = r
+                }
+                let u = a.caja.offsetBy(dx: m.minX, dy: m.minY)
+                if r.frame != u { r.frame = u }
+                switch a.clase {
+                case .senal(let hex):
+                    r.backgroundColor = MarcasTactil.color(hex)
+                    r.layer.borderColor = UIColor.white.cgColor
+                    r.layer.borderWidth = 1 / z
+                    r.layer.cornerRadius = min(u.width, u.height) / 2
+                default:
+                    r.backgroundColor = nil
+                    r.layer.borderColor = LienzoTactil.colorContorno.cgColor
+                    r.layer.borderWidth = LienzoTactil.gruesoContorno / z
+                    r.layer.cornerRadius = 2 / z
+                }
+            }
+        }
+        for (k, r) in recuadrosAdorno where !quedan.contains(k) { soltarAdorno(k, r) }
+    }
+
+    private func soltarAdorno(_ k: ClaveRecuadroTactil, _ r: RecuadroTactil) {
+        r.removeFromSuperview()
+        recuadrosAdorno[k] = nil
+        r.backgroundColor = nil
+        r.layer.borderWidth = 0
+        r.layer.cornerRadius = 0
+        if reservaRecuadros.count < LienzoTactil.reservaRecuadrosMaxima { reservaRecuadros.append(r) }
     }
 
     private func tomarRecuadro(en capa: UIView) -> RecuadroTactil {
@@ -259,6 +323,7 @@ final class LienzoTactil: UIView {
 
     private func soltarRecuadro(_ k: ClaveRecuadroTactil, _ r: RecuadroTactil, seleccion: Bool) {
         r.removeFromSuperview()
+        r.backgroundColor = nil
         if seleccion { recuadrosSeleccion[k] = nil } else { recuadrosHallazgo[k] = nil }
         if reservaRecuadros.count < LienzoTactil.reservaRecuadrosMaxima { reservaRecuadros.append(r) }
     }
@@ -341,9 +406,10 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     var alArrastrarAsa: (Bool, UIGestureRecognizer.State, CGPoint, CGPoint) -> Void = { _, _, _, _ in }
     /// Las rayas de las dos asas, en puntos del lienzo (nil: esa no se ve)
     var asasDe: () -> (inicio: CGRect?, fin: CGRect?) = { (inicio: nil, fin: nil) }
-    /// El menú de edición: si hay algo que copiar, y «Copiar»
-    var haySeleccion: () -> Bool = { false }
-    var alCopiar: () -> Void = {}
+    /// El menú de edición: lo que lleva (desde la 0.60 lo decide MesaTactil: con algo seleccionado, Copiar y marcarlo; con
+    /// una marca elegida, su color, su comentario y Borrar) y la opción elegida
+    var opcionesMenu: () -> [OpcionMenuTactil] = { [] }
+    var alElegirOpcion: (AccionMenuTactil) -> Void = { _ in }
     /// El botón «Volver a la página N» y un toque en la vista previa de un enlace
     var alVolver: () -> Void = {}
     var alPulsarPrevia: () -> Void = {}
@@ -366,6 +432,11 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     private var menuEdicion: UIEditMenuInteraction?
     private var objetivoMenu = CGRect.zero
     private var menuPuesto = false
+    /// 0.60: el de ahora (cada vez que se saca, otro), para que lo que cuenta el sistema de uno ya cerrado no cuente
+    private var idMenu = ""
+    /// 0.60: el aviso de abajo en el medio y su reloj
+    private let aviso = UILabel()
+    private var pedidoAviso: DispatchWorkItem?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -416,6 +487,17 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         addSubview(botonVolver)
         previa.alPulsar = { [weak self] in self?.alPulsarPrevia() }
         addSubview(previa)
+        // 0.60: el aviso, como el rótulo de la página
+        aviso.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+        aviso.textColor = UIColor.white
+        aviso.backgroundColor = UIColor(white: 0, alpha: 0.7)
+        aviso.textAlignment = .center
+        aviso.numberOfLines = 2
+        aviso.layer.cornerRadius = 10
+        aviso.clipsToBounds = true
+        aviso.isUserInteractionEnabled = false
+        aviso.alpha = 0
+        addSubview(aviso)
         let menu = UIEditMenuInteraction(delegate: self)
         addInteraction(menu)
         menuEdicion = menu
@@ -553,6 +635,7 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     /// Las vistas de página, al día con lo que se ve y con la escala de ahora (desde la 0.59, también las asas)
     func actualizarLienzo() {
+        lienzo.zoom = zoom
         lienzo.actualizar(visible: zonaVisible, escala: pixelesPorPunto)
         colocarAsas()
     }
@@ -569,9 +652,18 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         colocarAbajo()
     }
 
-    /// Abajo: a la derecha, la página que se lee; a la izquierda, desde la 0.59, el botón «Volver a la página N»
+    /// Abajo: a la derecha, la página que se lee; a la izquierda, desde la 0.59, el botón «Volver a la página N»; en el medio,
+    /// desde la 0.60, el aviso
     private func colocarAbajo() {
         let abajo = safeAreaInsets.bottom
+        if aviso.text != nil {
+            let maximo = max(160, min(520, bounds.width - 220))
+            let t = aviso.sizeThatFits(CGSize(width: maximo - 28, height: 80))
+            let w = min(maximo, ceil(t.width) + 28)
+            let h = ceil(t.height) + 14
+            aviso.frame = CGRect(x: Encaje.alPixel((bounds.width - w) / 2, escalaPantalla), y: bounds.height - abajo - h - 16,
+                                 width: w, height: h)
+        }
         if !rotulo.isHidden {
             let t = rotulo.sizeThatFits(CGSize(width: 300, height: 40))
             let w = ceil(t.width) + 20
@@ -585,6 +677,25 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
             let h = max(36, ceil(t.height))
             botonVolver.frame = CGRect(x: 16 + safeAreaInsets.left, y: bounds.height - abajo - h - 16, width: w, height: h)
         }
+    }
+
+    // MARK: - 0.60: el aviso
+
+    /// Un aviso corto abajo en el medio, que se va solo a los `segundos` (otro aviso lo cambia)
+    func decir(_ texto: String, segundos: TimeInterval = 2.5) {
+        pedidoAviso?.cancel()
+        aviso.text = texto
+        bringSubviewToFront(aviso)
+        colocarAbajo()
+        UIView.animate(withDuration: 0.15) { self.aviso.alpha = 1 }
+        let trabajo = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            UIView.animate(withDuration: 0.3, animations: { self.aviso.alpha = 0 }, completion: { hecho in
+                if hecho && self.aviso.alpha == 0 { self.aviso.text = nil }
+            })
+        }
+        pedidoAviso = trabajo
+        DispatchQueue.main.asyncAfter(deadline: .now() + segundos, execute: trabajo)
     }
 
     // MARK: - 0.59: el botón «Volver a la página N»
@@ -656,14 +767,15 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     // MARK: - 0.59: el menú de edición
 
-    /// El menú de edición del sistema, con «Copiar», señalando `objetivo` (lo seleccionado que se ve, en las medidas de esta
-    /// vista)
+    /// El menú de edición del sistema, con lo que diga `opcionesMenu`, señalando `objetivo` (lo seleccionado o la marca
+    /// elegida que se ve, en las medidas de esta vista)
     func mostrarMenu(objetivo: CGRect) {
         guard let m = menuEdicion, !isHidden else { return }
         let dentro = objetivo.intersection(bounds)
         objetivoMenu = (dentro.isNull || dentro.isEmpty) ? objetivo : dentro
         let punto = CGPoint(x: objetivoMenu.midX, y: objetivoMenu.minY)
-        m.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: punto))
+        idMenu = UUID().uuidString
+        m.presentEditMenu(with: UIEditMenuConfiguration(identifier: idMenu as NSString, sourcePoint: punto))
         menuPuesto = true
     }
 
@@ -679,12 +791,34 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard haySeleccion() else { return nil }
-        let copiar = UIAction(title: "Copiar", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
-            self?.menuPuesto = false
-            self?.alCopiar()
+        let opciones = opcionesMenu()
+        guard !opciones.isEmpty else { return nil }
+        return UIMenu(title: "", children: opciones.map { elemento($0) })
+    }
+
+    /// 0.60: una opción del menú como la pinta UIKit: con hijos, un submenú; si no, una acción (marcada, destructiva)
+    private func elemento(_ o: OpcionMenuTactil) -> UIMenuElement {
+        var imagen: UIImage? = nil
+        if let nombre = o.icono {
+            imagen = UIImage(systemName: nombre)
+            if let hex = o.colorIcono { imagen = imagen?.withTintColor(MarcasTactil.color(hex), renderingMode: .alwaysOriginal) }
         }
-        return UIMenu(title: "", children: [copiar])
+        if !o.hijos.isEmpty {
+            return UIMenu(title: o.titulo, image: imagen, children: o.hijos.map { elemento($0) })
+        }
+        let accion = o.accion
+        return UIAction(title: o.titulo, image: imagen, attributes: o.destructiva ? [.destructive] : [],
+                        state: o.marcada ? .on : .off) { [weak self] _ in
+            self?.menuPuesto = false
+            if let a = accion { self?.alElegirOpcion(a) }
+        }
+    }
+
+    /// 0.60: el sistema lo cierra solo (un toque fuera, una opción elegida): ya no está puesto, así que el próximo toque en lo
+    /// seleccionado o en la marca elegida lo saca otra vez en vez de intentar quitarlo
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration,
+                             animator: UIEditMenuInteractionAnimating) {
+        if (configuration.identifier as? String) == idMenu { menuPuesto = false }
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {

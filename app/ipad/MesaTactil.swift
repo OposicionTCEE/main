@@ -21,7 +21,16 @@
 // (TextoTactil.swift), con los gestos de iPadOS: mantener pulsado (la palabra y, arrastrando, por palabras), el doble toque
 // (la palabra; fuera del texto, el zoom), el triple (el párrafo), las asas y un toque (un enlace o quitar lo seleccionado).
 // El registro dice solo cuentas y tiempos: nunca lo copiado ni lo buscado. Lo de MesaLectura que no está aquí (miniaturas,
-// marcas, libros en disco, recarga): en las versiones siguientes.
+// libros en disco, recarga): en las versiones siguientes.
+// Desde la 0.60, las marcas, como MesaLectura en el Mac (0.48–0.50), con las reglas del núcleo (Marcas.swift) y las de
+// MarcasTactil.swift: las del PDF se leen por tandas al abrirlo (MotorPDFium.leerMarcas); con algo seleccionado, el menú de
+// edición resalta, subraya o tacha (con el color del pincel, el último elegido); un toque en una marca la elige (su
+// contorno) y saca su menú: su color, su comentario y Borrar. Lo cambiado va al diario de la pestaña (DiarioMarcas), que
+// el motor pinta (ponerDiario: las páginas cambiadas se vuelven a pedir y, mientras llegan, se ve lo de antes), y se
+// guarda en el mismo PDF solo, como en Acrobat: al dejar la pestaña (otra pestaña, la lista o cerrarla) y al pasar la app
+// al fondo; también con ⌘S. Guardar es de GuardadoTactil (MuPDF en C, en una copia que sustituye al fichero al acabar);
+// después, el documento se abre otra vez del fichero guardado y sus marcas se vuelven a leer. En el simulador, los PDF de
+// sus Documentos son copias que pone la tarea: se guarda en ellos (los de iCloud, en la 0.61). El registro, solo cuentas.
 
 import UIKit
 
@@ -51,6 +60,26 @@ final class PestanaTactil {
     var plegados: [Int: [Unicode.Scalar]] = [:]
     /// 0.59: los saltos de sus enlaces, para volver y adelante (HistorialSaltos, del núcleo)
     var historial = HistorialSaltos()
+    // 0.60: las marcas (como Pestana en MesaLectura, 0.48–0.50): las del fichero y sus ids, lo cambiado sin guardar (el
+    // diario: sigue aunque se vacíe la pestaña, R3), la lista con el diario puesto y las de cada página, la geometría de las
+    // páginas con alguna, si ya se han leído, la lectura en marcha (para no usar una de antes), la versión del dibujo de cada
+    // página (lo pedido antes de cambiarla no vale) y guardar: si se está guardando, si hay que guardar otra vez al acabar
+    // (cambió algo mientras) y quién espera a que acabe; si ya se dijo que no se puede guardar (sin MuPDF)
+    var marcasDelFichero: [MarcaPDF] = []
+    var deFichero = Set<String>()
+    var diario = DiarioMarcas()
+    var marcas: [MarcaPDF] = []
+    var marcasPorPagina: [Int: [Int]] = [:]
+    var geometriasMarcas: [Int: GeometriaPagina] = [:]
+    var marcasListas = false
+    var lecturaMarcas = 0
+    var versionMarcas: [Int: Int] = [:]
+    var guardando = false
+    var guardarOtraVez = false
+    var alGuardar: [(ResultadoGuardarTactil) -> Void] = []
+    var avisadaSinGuardar = false
+    /// 0.60: se guardó mientras se reabría (R3): lo reabierto puede ser el fichero de antes, así que se reabre otra vez
+    var reabrirTrasGuardar = false
 
     init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
         self.n = n
@@ -77,6 +106,9 @@ final class MesaTactil {
     var alAvisar: (String, String) -> Void = { _, _ in }
     /// 0.59: un enlace a una web: preguntar antes de abrirla en Safari (la dirección y cómo enseñarla); `hecho`, si se abrió
     var alPreguntarWeb: (URL, String, @escaping (Bool) -> Void) -> Void = { _, _, _ in }
+    /// 0.60: pedir el comentario de una marca (el título de la ventanita y el texto de ahora); `hecho`, con el nuevo (nil:
+    /// cancelado)
+    var alPedirComentario: (String, String, @escaping (String?) -> Void) -> Void = { _, _, _ in }
 
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
@@ -149,6 +181,13 @@ final class MesaTactil {
     /// 0.59: lo más que se espera a los enlaces de una página para seguir un toque (ms; en el Mac, 1000 con el ratón encima
     /// desde antes: aquí se piden al empezar a tocar)
     static let esperaToque: Double = 1500
+    // 0.60: las marcas: la elegida (de qué pestaña y su id) y el color del pincel (el último elegido, que se recuerda)
+    private var elegida: (doc: Int, id: String)?
+    private var colorPincel = MarcasTactil.colorRecordado(UserDefaults.standard.string(forKey: MarcasTactil.claveColor)) {
+        didSet { UserDefaults.standard.set(colorPincel, forKey: MarcasTactil.claveColor) }
+    }
+    /// 0.60: las páginas de cada tanda al leer las marcas (como MesaLectura.paginasPorTandaMarcas)
+    static let paginasPorTandaMarcas = 16
 
     /// 0.59: lo seleccionado de una página, en la página vista, con lo que hace falta para saber si sigue valiendo (como
     /// MesaLectura.CajasSeleccion)
@@ -286,8 +325,9 @@ final class MesaTactil {
             guard let self = self else { return (inicio: nil, fin: nil) }
             return self.lineasAsas()
         }
-        vista.haySeleccion = { [weak self] in self?.haySeleccion ?? false }
-        vista.alCopiar = { [weak self] in self?.copiar() }
+        vista.opcionesMenu = { [weak self] in self?.opcionesMenu() ?? [] }      // 0.60
+        vista.alElegirOpcion = { [weak self] a in self?.elegirOpcion(a) }
+        vista.lienzo.adornosDe = { [weak self] p in self?.adornosMarcas(p) ?? [] }
         vista.alVolver = { [weak self] in self?.volver(como: "el botón") }
         vista.alPulsarPrevia = { [weak self] in self?.pulsarPrevia() }
         escucharAvisos()
@@ -295,11 +335,11 @@ final class MesaTactil {
 
     // MARK: - Pestañas
 
-    /// Las pestañas, en su orden, con su título
+    /// Las pestañas, en su orden, con su título (desde la 0.60, con « •» si tiene marcas sin guardar)
     var lista: [(n: Int, titulo: String)] {
         var res: [(n: Int, titulo: String)] = []
         for n in orden {
-            if let t = pestanas[n] { res.append((n: n, titulo: t.titulo)) }
+            if let t = pestanas[n] { res.append((n: n, titulo: t.titulo + (t.diario.vacio ? "" : " •"))) }
         }
         return res
     }
@@ -387,6 +427,7 @@ final class MesaTactil {
         pestanas[n] = t
         orden.append(n)
         RegistroTactil.anotar("lectura abrir doc=\(n) páginas=\(t.paginas) en \(Medidas.ms(ms)); \(pestanas.count) pestañas")
+        empezarMarcas(t)        // 0.60
         return n
     }
 
@@ -403,6 +444,7 @@ final class MesaTactil {
         quitarPrevia()
         toquePendiente = nil
         if let a = actual, a != n {
+            guardarSiHace(a, motivo: "al dejar la pestaña")       // 0.60: como Acrobat, al salir del documento
             guardarPosicion()
             // R3: la que deja de verse hace su foto antes de que la vista cambie de documento
             if aLaVista == a {
@@ -457,6 +499,7 @@ final class MesaTactil {
         dejarBusqueda()
         quitarPrevia()
         toquePendiente = nil
+        if let a = actual { guardarSiHace(a, motivo: "al volver a la lista") }       // 0.60
         guardarPosicion()
         if let a = aLaVista {
             dejarDeVer(a)
@@ -471,10 +514,19 @@ final class MesaTactil {
         alCambiar()
     }
 
-    /// Cierra una pestaña: fuera sus imágenes del cupo y su documento de PDFium
+    /// Cierra una pestaña: fuera sus imágenes del cupo y su documento de PDFium. Desde la 0.60, lo que tenga sin guardar se
+    /// pierde: antes, guardarAntesDeCerrar
     func cerrar(_ n: Int) {
         guard let t = pestanas.removeValue(forKey: n) else { return }
         orden.removeAll { $0 == n }
+        t.lecturaMarcas += 1                                                  // 0.60: la lectura de sus marcas, fuera
+        if elegida?.doc == n { elegida = nil }
+        if !t.diario.vacio {
+            RegistroTactil.anotar("lectura cerrar doc=\(n): sin guardar sus marcas (\(MarcasTactil.resumen(t.diario)))")
+        }
+        let esperan = t.alGuardar
+        t.alGuardar = []
+        for l in esperan { l(.fallo("La pestaña se ha cerrado antes de acabar de guardar.")) }
         // 0.59: lo suyo de seleccionar, buscar y los enlaces (como MesaLectura.cerrar)
         if actual == n || busqueda?.doc == n { dejarBusqueda() }
         if seleccionDoc == n || gesto?.doc == n { borrarSeleccion() }
@@ -718,6 +770,7 @@ final class MesaTactil {
         enCamino[k] = generacion
         let queridas = deseadas
         let umbral = MesaTactil.umbralReciclado
+        let version = pestanas[k.doc]?.versionMarcas[k.pagina] ?? 0       // 0.60
         MotorPDFium.compartido.en { [weak self] in
             var imagen: CGImage? = nil
             var fallo: String? = nil
@@ -732,16 +785,21 @@ final class MesaTactil {
             }
             _ = d.reciclarSiToca(umbral: umbral)       // R2
             DispatchQueue.main.async {
-                self?.llego(k, generacion, imagen, fallo)
+                self?.llego(k, generacion, version, imagen, fallo)
             }
         }
     }
 
-    private func llego(_ k: ClaveImagen, _ generacion: Int, _ imagen: CGImage?, _ fallo: String?) {
+    private func llego(_ k: ClaveImagen, _ generacion: Int, _ version: Int, _ imagen: CGImage?, _ fallo: String?) {
         if enCamino[k] == generacion { enCamino.removeValue(forKey: k) }
         defer { despachar() }       // lo siguiente de la cola
         // R3: de una pestaña cerrada, vaciada o reabierta después de pedirla, no vale
         guard let t = pestanas[k.doc], t.generacion == generacion, t.documento != nil else { return }
+        // 0.60: pedida antes de que cambiaran las marcas de su página, tampoco: se pide otra vez
+        guard version == (t.versionMarcas[k.pagina] ?? 0) else {
+            if actual == k.doc && lecturaVisible { pedirDibujos() }
+            return
+        }
         if let f = fallo {
             RegistroTactil.anotar("lectura dibujo doc=\(k.doc) página \(k.pagina): \(f)")
             return
@@ -1028,6 +1086,17 @@ final class MesaTactil {
         t.documento = d
         t.generacion += 1
         t.huella = huella
+        // 0.60: lo que sigue sin guardar, al documento nuevo, antes de que dibuje nada (la cola del motor va en orden); si se
+        // guardó mientras se reabría, lo abierto puede ser el fichero de antes: otra vez
+        if !t.diario.vacio {
+            let diario = t.diario
+            MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: nil) }
+        }
+        if t.reabrirTrasGuardar {
+            t.reabrirTrasGuardar = false
+            reabrirGuardado(t)
+            return
+        }
         if cambio {
             t.fotos = [:]
             if seleccionDoc == n { borrarSeleccion() }     // 0.59: sus letras eran las del fichero de antes
@@ -1147,7 +1216,8 @@ final class MesaTactil {
 
     /// Un toque. Con la vista previa de un enlace, solo la quita. Con algo seleccionado, en ello saca o quita el menú de
     /// edición y fuera de ello lo quita (como en iPadOS, ese toque no hace más). Si no, sigue el enlace que haya: los de otra
-    /// página, a su sitio; las webs, preguntando antes (`seguir`). Si los enlaces de la página aún no han llegado, al llegar
+    /// página, a su sitio; las webs, preguntando antes (`seguir`); desde la 0.60, sin enlace, elige la marca de debajo o
+    /// suelta la elegida (`tocarMarca`). Si los enlaces de la página aún no han llegado, al llegar
     private func tocar(_ c: CGPoint) {
         toquePendiente = nil
         if previaDe != nil || vista.hayPrevia {
@@ -1170,11 +1240,19 @@ final class MesaTactil {
             borrarSeleccion()
             return
         }
-        guard let p = paginaEn(t, c) else { return }
+        guard let p = paginaEn(t, c) else {
+            soltarElegida()
+            return
+        }
         let m = t.disposicion.marco(p)
         let enPagina = CGPoint(x: c.x - m.minX, y: c.y - m.minY)
         if enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)]?.generacion == t.generacion {
-            if let x = enlaceEn(t, p, enPagina), x.enlace.seSigue { seguir(x, t) }
+            if let x = enlaceEn(t, p, enPagina), x.enlace.seSigue {
+                soltarElegida()
+                seguir(x, t)
+            } else {
+                tocarMarca(t, c)        // 0.60: sin enlace, la marca de debajo (como en el Mac)
+            }
             return
         }
         toquePendiente = (doc: t.n, generacion: t.generacion, pagina: p, punto: enPagina, t0: Medidas.ahora())
@@ -1414,11 +1492,13 @@ final class MesaTactil {
         refrescarSeleccion()
     }
 
-    /// Fuera lo seleccionado (y el gesto en curso, con su desplazamiento al borde, y el menú de edición)
+    /// Fuera lo seleccionado (y el gesto en curso, con su desplazamiento al borde, y el menú de edición; desde la 0.60, también
+    /// la marca elegida)
     private func borrarSeleccion() {
         pararBorde()
         gesto = nil
         vista.ocultarMenu()
+        soltarElegida()
         guard seleccion != nil || !cajasSeleccion.isEmpty else {
             vista.colocarAsas()
             return
@@ -1942,9 +2022,14 @@ final class MesaTactil {
                     if let c = self.toquePendiente, c.doc == k.doc, c.pagina == p, c.generacion == generacion {
                         self.toquePendiente = nil
                         let aTiempo = Medidas.ahora() - c.t0 < MesaTactil.esperaToque
-                        if aTiempo, self.gesto == nil, self.actual == c.doc, self.lecturaVisible,
-                           let x = self.enlaceEn(t, p, c.punto), x.enlace.seSigue {
-                            self.seguir(x, t)
+                        if aTiempo, self.gesto == nil, self.actual == c.doc, self.lecturaVisible {
+                            if let x = self.enlaceEn(t, p, c.punto), x.enlace.seSigue {
+                                self.soltarElegida()
+                                self.seguir(x, t)
+                            } else {
+                                let marco = t.disposicion.marco(p)
+                                self.tocarMarca(t, CGPoint(x: c.punto.x + marco.minX, y: c.punto.y + marco.minY))     // 0.60
+                            }
                         }
                     }
                 case (.failure(let fallo), _), (_, .failure(let fallo)):
@@ -2151,5 +2236,491 @@ final class MesaTactil {
             return
         }
         seguir(x, t)
+    }
+
+    // MARK: - Marcas (0.60; como MesaLectura en el Mac, 0.48–0.49, y con las reglas de MarcasTactil.swift)
+
+    /// Empieza a leer las marcas del fichero de una pestaña, por tandas (lo que llegue de una lectura de antes ya no vale)
+    private func empezarMarcas(_ t: PestanaTactil) {
+        t.lecturaMarcas += 1
+        seguirMarcas(n: t.n, url: t.url, lectura: t.lecturaMarcas, desde: 1, sueltas: [], geometrias: [:], t0: Medidas.ahora(),
+                     msMotor: 0)
+    }
+
+    /// La tanda siguiente (`paginasPorTandaMarcas` páginas), con el motor libre de lo que se ve: si hay imágenes en camino o
+    /// se pellizca, espera un poco, como en el Mac. Cada tanda abre y cierra el PDF en la cola del motor (leerMarcas), sin
+    /// tocar el documento de la pestaña (R2 y R5 no cambian)
+    private func seguirMarcas(n: Int, url: URL, lectura: Int, desde: Int, sueltas: [MarcaPDF], geometrias: [Int: GeometriaPagina],
+                              t0: Double, msMotor: Double) {
+        if desde > 1 && (!enCamino.isEmpty || pellizcando) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self = self, let t = self.pestanas[n], t.lecturaMarcas == lectura else { return }
+                self.seguirMarcas(n: n, url: url, lectura: lectura, desde: desde, sueltas: sueltas, geometrias: geometrias,
+                                  t0: t0, msMotor: msMotor)
+            }
+            return
+        }
+        let hasta = desde + MesaTactil.paginasPorTandaMarcas - 1
+        MotorPDFium.compartido.en { [weak self] in
+            let a = Medidas.ahora()
+            let r = MotorPDFium.compartido.leerMarcas(url: url, desde: desde, hasta: hasta)
+            let ms = Medidas.ahora() - a
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let t = self.pestanas[n], t.lecturaMarcas == lectura else { return }
+                switch r {
+                case .failure(let f):
+                    RegistroTactil.anotar("lectura marcas doc=\(n): no se han podido leer (\(f)); \(Medidas.ms(Medidas.ahora() - t0))")
+                case .success(let tanda):
+                    let todas = sueltas + tanda.marcas
+                    let gs = geometrias.merging(tanda.geometrias) { viejo, _ in viejo }
+                    if hasta < tanda.paginas && todas.count < Marcas.maximo * 4 {
+                        self.seguirMarcas(n: n, url: url, lectura: lectura, desde: hasta + 1, sueltas: todas, geometrias: gs,
+                                          t0: t0, msMotor: msMotor + ms)
+                        return
+                    }
+                    self.marcasLeidas(t, Marcas.juntar(todas), gs, paginas: tanda.paginas, ms: Medidas.ahora() - t0,
+                                      msMotor: msMotor + ms)
+                }
+            }
+        }
+    }
+
+    /// Las marcas del fichero de la pestaña, leídas: con el diario puesto encima (lo que ya se haya cambiado), las de cada
+    /// página y su geometría; si la elegida ya no está, fuera. Al registro, solo cuántas de cada tipo (nunca su texto)
+    private func marcasLeidas(_ t: PestanaTactil, _ lista: [MarcaPDF], _ geometrias: [Int: GeometriaPagina], paginas: Int,
+                              ms: Double, msMotor: Double) {
+        t.marcasDelFichero = lista
+        t.deFichero = Set(lista.map { $0.id })
+        t.marcas = Marcas.aplicar(t.diario, a: lista)
+        t.marcasPorPagina = Marcas.porPagina(t.marcas)
+        t.geometriasMarcas.merge(geometrias) { viejo, _ in viejo }
+        t.marcasListas = true
+        if let e = elegida, e.doc == t.n, !t.marcas.contains(where: { $0.id == e.id }) { soltarElegida() }
+        var cuentas: [String: Int] = [:]
+        for m in lista { cuentas[m.tipo, default: 0] += 1 }
+        let tipos = cuentas.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        var linea = "lectura marcas doc=\(t.n): \(lista.count)" + (tipos.isEmpty ? "" : " (\(tipos))")
+        linea += " en \(t.marcasPorPagina.count) de \(paginas) páginas; \(Medidas.ms(ms)) (motor \(Medidas.ms(msMotor)))"
+        RegistroTactil.anotar(linea)
+        if actual == t.n && lecturaVisible { vista.lienzo.recuadrosCambiados() }
+    }
+
+    /// La geometría de una página si ya se sabe sin preguntar al motor: la de sus marcas, sus letras (R6) o sus enlaces
+    private func geometriaConocida(_ t: PestanaTactil, _ p: Int) -> GeometriaPagina? {
+        if let g = t.geometriasMarcas[p] { return g }
+        if let tp = letrasRecientes.letras(doc: t.n, pagina: p) { return tp.geometria }
+        if let ep = enlacesPaginas[LetrasRecientes.Clave(doc: t.n, pagina: p)], ep.generacion == t.generacion { return ep.geometria }
+        return nil
+    }
+
+    /// La geometría de la página de una marca nueva que aún no se sabe, del motor; con ella, sus adornos
+    private func pedirGeometria(_ t: PestanaTactil, _ p: Int) {
+        guard let d = t.documento else { return }
+        let n = t.n
+        let generacion = t.generacion
+        MotorPDFium.compartido.en { [weak self] in
+            let r = d.geometria(pagina: p)
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let t = self.pestanas[n], t.generacion == generacion, case .success(let g) = r else { return }
+                t.geometriasMarcas[p] = g
+                if self.actual == n && self.lecturaVisible { self.vista.lienzo.recuadrosCambiados() }
+            }
+        }
+    }
+
+    /// Lo que se ve de una marca en un renglón (espacio del PDF): de una nota, su icono (como MesaLectura.cajaVista)
+    private static func cajaVista(_ m: MarcaPDF, _ l: LineaMarca) -> CGRect {
+        return m.tipo == "nota" ? IconoNota.cuadrado(l.caja) : l.caja.standardized
+    }
+
+    /// La marca bajo un punto del lienzo: la de más arriba, con la holgura del dedo (las escondidas no cuentan); nil si no hay
+    private func marcaEn(_ t: PestanaTactil, _ c: CGPoint) -> MarcaPDF? {
+        guard let p = paginaEn(t, c), let indices = t.marcasPorPagina[p], let g = t.geometriasMarcas[p] else { return nil }
+        let m = t.disposicion.marco(p)
+        return Marcas.enPunto(t.marcas, indices: indices, pagina: p, g.aPDF(CGPoint(x: c.x - m.minX, y: c.y - m.minY)),
+                              holgura: MarcasTactil.holgura)
+    }
+
+    /// Un toque que no sigue un enlace: la marca de debajo pasa a ser la elegida, con su contorno y su menú (otro toque en
+    /// ella saca o quita su menú, como con lo seleccionado); sin marca debajo, fuera la elegida
+    private func tocarMarca(_ t: PestanaTactil, _ c: CGPoint) {
+        guard let m = marcaEn(t, c) else {
+            soltarElegida()
+            return
+        }
+        if let e = elegida, e.doc == t.n, e.id == m.id {
+            if vista.hayMenu {
+                vista.ocultarMenu()
+            } else {
+                mostrarMenuMarca()
+            }
+            return
+        }
+        elegida = (doc: t.n, id: m.id)
+        vista.lienzo.recuadrosCambiados()
+        mostrarMenuMarca()
+        RegistroTactil.anotar("lectura marca elegida doc=\(t.n) tipo=\(m.tipo)"
+                              + (t.diario[m.id] == nil ? " (como en el fichero)" : " (sin guardar)"))
+    }
+
+    /// Fuera la marca elegida: su contorno y su menú
+    private func soltarElegida() {
+        guard elegida != nil else { return }
+        elegida = nil
+        vista.ocultarMenu()
+        vista.lienzo.recuadrosCambiados()
+    }
+
+    /// La pestaña a la vista y su marca elegida, si la hay
+    private func marcaElegida() -> (t: PestanaTactil, m: MarcaPDF)? {
+        guard let e = elegida, lecturaVisible, let t = pestanaActual(), t.n == e.doc,
+              let m = t.marcas.first(where: { $0.id == e.id }) else { return nil }
+        return (t: t, m: m)
+    }
+
+    /// El menú de edición de la marca elegida, señalando lo que se ve de ella
+    private func mostrarMenuMarca() {
+        guard let x = marcaElegida() else { return }
+        var union = CGRect.null
+        for l in x.m.lineas where l.pagina >= 1 && l.pagina <= x.t.paginas {
+            guard let g = x.t.geometriasMarcas[l.pagina] else { continue }
+            let marco = x.t.disposicion.marco(l.pagina)
+            union = union.union(g.aVista(MesaTactil.cajaVista(x.m, l)).offsetBy(dx: marco.minX, dy: marco.minY))
+        }
+        let visible = union.intersection(vista.zonaVisible)
+        guard !visible.isNull, visible.width > 0 || visible.height > 0 else { return }
+        vista.mostrarMenu(objetivo: vista.lienzo.convert(visible, to: vista))
+    }
+
+    /// Lo que lleva el menú de edición: con algo seleccionado, copiarlo y marcarlo; con una marca elegida, lo suyo
+    /// (MarcasTactil.menu)
+    private func opcionesMenu() -> [OpcionMenuTactil] {
+        if haySeleccion { return MarcasTactil.menuSeleccion() }
+        if let x = marcaElegida() { return MarcasTactil.menu(de: x.m) }
+        return []
+    }
+
+    private func elegirOpcion(_ a: AccionMenuTactil) {
+        switch a {
+        case .copiar: copiar()
+        case .marcar(let tipo): marcarSeleccion(tipo)
+        case .color(let c): colorDeElegida(c)
+        case .comentar: comentarElegida()
+        case .borrar: borrarElegida()
+        }
+    }
+
+    /// Resalta, subraya o tacha lo seleccionado, con el color del pincel (tachar, siempre rojo): sus renglones, del motor
+    /// (TextoTactil.textoDeSeleccion: los de copiar, en el espacio del PDF), a una marca nueva del diario; lo seleccionado,
+    /// fuera (como crear en mesa.js). Al registro, solo cuántos renglones
+    private func marcarSeleccion(_ tipo: String) {
+        guard let s = seleccion, let n = actual, seleccionDoc == n, lecturaVisible, let t = pestanas[n], let d = t.documento else {
+            return
+        }
+        vista.ocultarMenu()
+        let generacion = t.generacion
+        let color = colorPincel
+        let t0 = Medidas.ahora()
+        let umbral = MesaTactil.umbralReciclado
+        MotorPDFium.compartido.en { [weak self] in
+            let hecho = TextoTactil.textoDeSeleccion(s, d)
+            _ = d.reciclarSiToca(umbral: umbral)       // R2
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let t = self.pestanas[n], t.generacion == generacion else { return }
+                let ms = Medidas.ms(Medidas.ahora() - t0)
+                guard let m = MarcasTactil.nueva(tipo: tipo, color: color, lineas: hecho.lineas, paginas: t.paginas,
+                                                 id: MarcasTactil.nuevoId()) else {
+                    RegistroTactil.anotar("lectura marcar doc=\(n) tipo=\(tipo): sin renglones (\(hecho.fallo ?? "¿?")); \(ms)")
+                    self.alAvisar("No se ha podido marcar", "PDFium no ha dado los renglones de lo seleccionado.")
+                    return
+                }
+                if self.seleccion == s && self.seleccionDoc == n { self.borrarSeleccion() }
+                self.cambiar(t, m.id, .dibujo(m), anterior: nil, nueva: m)
+                RegistroTactil.anotar("lectura marcar doc=\(n) tipo=\(tipo): \(m.lineas.count) renglones en \(m.paginas.count) "
+                                      + "páginas; \(ms)")
+            }
+        }
+    }
+
+    /// Otro color para la elegida (y para el pincel: el próximo resaltado o subrayado lo lleva)
+    private func colorDeElegida(_ c: String) {
+        guard let x = marcaElegida() else { return }
+        colorPincel = c
+        guard let nueva = MarcasTactil.conColor(x.m, c) else { return }
+        cambiar(x.t, x.m.id, .dibujo(nueva), anterior: x.m, nueva: nueva)
+    }
+
+    /// El comentario de la elegida (de una nota, su texto), en la ventanita de PantallaPrincipal
+    private func comentarElegida() {
+        guard let x = marcaElegida() else { return }
+        let n = x.t.n
+        let id = x.m.id
+        alPedirComentario(x.m.tipo == "nota" ? "Nota" : "Comentario", x.m.comentario) { [weak self] nuevo in
+            guard let self = self, let texto = nuevo, let t = self.pestanas[n], let m = t.marcas.first(where: { $0.id == id }) else {
+                return
+            }
+            let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : texto
+            guard let r = MarcasTactil.conComentario(m, limpio, enDiario: t.diario[id]) else { return }
+            self.cambiar(t, id, r.cambio, anterior: m, nueva: r.nueva)
+        }
+    }
+
+    /// Borra la elegida: una nueva sale del diario; una del fichero queda borrada en él (se quitará al guardar)
+    private func borrarElegida() {
+        guard let x = marcaElegida() else { return }
+        let id = x.m.id
+        elegida = nil
+        vista.ocultarMenu()
+        cambiar(x.t, id, x.t.deFichero.contains(id) ? .borrada : nil, anterior: x.m, nueva: nil)
+        vista.decir("Marca borrada")
+    }
+
+    /// Un cambio en el diario de una pestaña (nil: la marca sale de él, una nueva que se borra), como MesaLectura.cambiar: la
+    /// lista y las de cada página otra vez, la geometría de las páginas nuevas, el diario al motor con las páginas que hay que
+    /// volver a preparar (las de antes y las de ahora; con solo otro comentario, ninguna) y, si cambia el dibujo, esas páginas
+    /// otra vez (repintarMarcas); sus adornos y la barra (« •» con algo sin guardar). Al registro, solo cuentas
+    private func cambiar(_ t: PestanaTactil, _ id: String, _ cambio: CambioMarca?, anterior: MarcaPDF?, nueva: MarcaPDF?) {
+        if let x = cambio { t.diario.poner(id, x) } else { t.diario.quitar(id) }
+        t.marcas = Marcas.aplicar(t.diario, a: t.marcasDelFichero)
+        t.marcasPorPagina = Marcas.porPagina(t.marcas)
+        for p in nueva?.paginas ?? [] where t.geometriasMarcas[p] == nil {
+            if let g = geometriaConocida(t, p) { t.geometriasMarcas[p] = g } else { pedirGeometria(t, p) }
+        }
+        var paginas = Set(anterior?.paginas ?? []).union(nueva?.paginas ?? [])
+        if case .comentario? = cambio { paginas = [] }
+        let dibujo = MarcasTactil.mismoDibujo(anterior, nueva) ? Set<Int>() : paginas
+        RegistroTactil.anotar("lectura marca cambiada doc=\(t.n) tipo=\(nueva?.tipo ?? anterior?.tipo ?? "?"): "
+                              + (nueva == nil ? "borrada" : "puesta") + "; sin guardar: \(MarcasTactil.resumen(t.diario))")
+        repintarMarcas(t, paginas, dibujo: dibujo)
+        if actual == t.n && lecturaVisible { vista.lienzo.recuadrosCambiados() }
+        alCambiar()
+    }
+
+    /// El diario, al documento de la pestaña (en la cola del motor, antes de lo que se pida después; `paginas`, las que el
+    /// motor vuelve a preparar al dibujarlas) y, de las páginas cuyo dibujo cambia (`dibujo`), lo del cupo fuera: su versión
+    /// sube (lo pedido antes no vale) y, mientras llega lo nuevo, la imagen que se veía de cada una se queda de foto (como en
+    /// R3); después, otra vez lo que se ve
+    private func repintarMarcas(_ t: PestanaTactil, _ paginas: Set<Int>, dibujo: Set<Int>) {
+        if let d = t.documento {
+            let diario = t.diario
+            MotorPDFium.compartido.en { d.ponerDiario(diario, paginas: paginas) }
+        }
+        guard !dibujo.isEmpty else { return }
+        let seVe = actual == t.n && lecturaVisible
+        let visibles = seVe ? Set(t.disposicion.paginas(en: vista.zonaVisible)) : Set<Int>()
+        for p in dibujo {
+            t.versionMarcas[p, default: 0] += 1
+            if visibles.contains(p), t.fotos[p] == nil, let k = claveMostrada(t, p), let img = cupo.valor(k) { t.fotos[p] = img }
+            for k in cupo.claves(doc: t.n, pagina: p) { _ = cupo.quitar(k) }
+        }
+        if seVe {
+            vista.actualizarLienzo()
+            pedirDibujos()
+        }
+    }
+
+    /// Los adornos de las marcas de una página, en la página vista (como MesaLectura.adornosMarcas): la señal de las que
+    /// tienen comentario (un punto de su color al final de su último renglón; las notas, no: son su icono) y el contorno de
+    /// la elegida (lo suyo de esa página, unido, con 2 puntos de margen)
+    private func adornosMarcas(_ p: Int) -> [AdornoMarca] {
+        guard lecturaVisible, let t = pestanaActual(), let g = t.geometriasMarcas[p] else { return [] }
+        var r: [AdornoMarca] = []
+        for k in t.marcasPorPagina[p] ?? [] where k < t.marcas.count {
+            let m = t.marcas[k]
+            guard !m.oculta, m.tipo != "nota", m.tipo != "texto", let ultima = m.lineas.last, ultima.pagina == p,
+                  MarcasTactil.conComentario(m) else { continue }
+            let b = ultima.caja.standardized
+            let hex = ColorMarca.paraDibujar(clase: m.clase, color: m.color, comentario: m.comentario)?.hex
+                ?? ColorMarca.hexDe(tipo: m.tipo, color: ColorMarca.nombre(m.color, tipo: m.tipo))
+            r.append(AdornoMarca(caja: g.aVista(CGRect(x: b.maxX + 1, y: b.maxY - 5, width: 8, height: 8)), clase: .senal(hex)))
+        }
+        if let e = elegida, e.doc == t.n, let m = t.marcas.first(where: { $0.id == e.id }), !m.oculta {
+            let cajas = m.lineas.filter { $0.pagina == p }.map { MesaTactil.cajaVista(m, $0) }
+            if let primera = cajas.first {
+                let u = cajas.dropFirst().reduce(primera) { $0.union($1) }
+                r.append(AdornoMarca(caja: g.aVista(u).insetBy(dx: -2, dy: -2), clase: .contorno))
+            }
+        }
+        return r
+    }
+
+    // MARK: - Guardar las marcas (0.60): en el mismo PDF, solo, como Acrobat
+
+    /// Si alguna pestaña tiene marcas sin guardar
+    var hayCambios: Bool { pestanas.values.contains { !$0.diario.vacio || $0.guardando } }
+
+    /// Si sigue abierta la pestaña `n`
+    func existe(_ n: Int) -> Bool { pestanas[n] != nil }
+
+    /// El título de la pestaña `n` (sin la señal de lo que tiene sin guardar)
+    func titulo(_ n: Int) -> String? { pestanas[n]?.titulo }
+
+    /// ⌘S: las de la pestaña a la vista, ya, con un aviso de cómo fue
+    func guardarActual() {
+        guard lecturaVisible, let t = pestanaActual() else { return }
+        guard !t.diario.vacio || t.guardando else {
+            vista.decir("No hay marcas sin guardar")
+            return
+        }
+        vista.decir("Guardando las marcas…", segundos: 20)
+        let titulo = t.titulo
+        guardar(t, motivo: "con ⌘S") { [weak self] r in
+            guard let self = self else { return }
+            switch r {
+            case .hecho, .nada:
+                self.vista.decir("Marcas guardadas en el PDF")
+            case .fallo(let texto):
+                self.vista.decir("No se han podido guardar las marcas")
+                self.alAvisar("No se han podido guardar las marcas de «\(titulo)»", texto + " Siguen sin guardar en su pestaña.")
+            }
+        }
+    }
+
+    /// Las de una pestaña que se deja de ver (por otra o por la lista), si tiene algo sin guardar. Si no se puede, se dice
+    /// (sin MuPDF, una sola vez por pestaña: no se podrá nunca)
+    private func guardarSiHace(_ n: Int, motivo: String) {
+        guard let t = pestanas[n], !t.diario.vacio else { return }
+        let titulo = t.titulo
+        guardar(t, motivo: motivo) { [weak self] r in
+            guard let self = self, case .fallo(let texto) = r, let t = self.pestanas[n] else { return }
+            if !GuardadoTactil.disponible {
+                guard !t.avisadaSinGuardar else { return }
+                t.avisadaSinGuardar = true
+            }
+            self.alAvisar("No se han podido guardar las marcas de «\(titulo)»", texto + " Siguen sin guardar en su pestaña.")
+        }
+    }
+
+    /// Al pasar la app al fondo: las de todas las pestañas; `listo`, cuando acaban todas (bien o mal: lo que no se pudo
+    /// guardar sigue en su pestaña, con su « •», y en el registro)
+    func guardarTodas(motivo: String, listo: @escaping () -> Void) {
+        let lista = orden.compactMap { pestanas[$0] }.filter { !$0.diario.vacio || $0.guardando }
+        guard !lista.isEmpty else {
+            listo()
+            return
+        }
+        var faltan = lista.count
+        for t in lista {
+            guardar(t, motivo: motivo) { _ in
+                faltan -= 1
+                if faltan == 0 { listo() }
+            }
+        }
+    }
+
+    /// Antes de cerrar una pestaña: lo que tenga sin guardar, al PDF (como Acrobat al cerrar un documento); `listo`, cómo fue
+    func guardarAntesDeCerrar(_ n: Int, listo: @escaping (ResultadoGuardarTactil) -> Void) {
+        guard let t = pestanas[n], !t.diario.vacio || t.guardando else {
+            listo(.nada)
+            return
+        }
+        guardar(t, motivo: "al cerrar la pestaña", listo: listo)
+    }
+
+    /// Guarda en el PDF de la pestaña lo que tiene sin guardar (el encargo de MarcasTactil, con GuardadoTactil en su cola) y,
+    /// si sale bien, sigue en `trasGuardar`. Si ya se está guardando, se guarda otra vez al acabar, y `listo` espera a esa vez
+    private func guardar(_ t: PestanaTactil, motivo: String, listo: ((ResultadoGuardarTactil) -> Void)? = nil) {
+        if let l = listo { t.alGuardar.append(l) }
+        if t.guardando {
+            t.guardarOtraVez = true
+            return
+        }
+        guard !t.diario.vacio else {
+            acabarGuardar(t, .nada)
+            return
+        }
+        let antes = t.diario
+        let encargo = MarcasTactil.encargo(antes, fichero: t.marcasDelFichero, deFichero: t.deFichero)
+        guard !encargo.poner.isEmpty || !encargo.quitar.isEmpty else {
+            // nada de lo del diario cambia el fichero (lo de una marca que ya no está en él): queda como guardado
+            t.diario = t.diario.trasGuardar(antes)
+            alCambiar()
+            acabarGuardar(t, .nada)
+            return
+        }
+        t.guardando = true
+        let n = t.n
+        let url = t.url
+        let t0 = Medidas.ahora()
+        let poner = encargo.poner
+        let quitar = encargo.quitar
+        GuardadoTactil.cola.async { [weak self] in
+            let r = GuardadoTactil.guardar(url, poner: poner, quitar: quitar)
+            let ms = Medidas.ahora() - t0
+            DispatchQueue.main.async { [weak self] in
+                self?.guardado(n, antes, r, motivo: motivo, ms: ms)
+            }
+        }
+    }
+
+    /// Lo que contestó GuardadoTactil. Bien: trasGuardar y, si cambió algo mientras (y se pidió), otra vez. Mal: todo sigue
+    /// sin guardar. Al registro, solo cuentas y el código del fallo
+    private func guardado(_ n: Int, _ antes: DiarioMarcas, _ r: RespuestaGuardar, motivo: String, ms: Double) {
+        guard let t = pestanas[n] else { return }       // cerrada mientras: ya se dijo a quien esperaba
+        t.guardando = false
+        guard r.ok else {
+            RegistroTactil.anotar("lectura guardar doc=\(n) \(motivo): no se ha podido (\(r.codigo)); \(Medidas.ms(ms))")
+            t.guardarOtraVez = false
+            acabarGuardar(t, .fallo(r.paraElUsuario))
+            return
+        }
+        RegistroTactil.anotar("lectura guardar doc=\(n) \(motivo): puestas \(r.puestas), quitadas \(r.quitadas); "
+                              + (r.incremental ? "al final del fichero" : "entero (estaba dañado)") + " en \(Medidas.ms(ms))")
+        trasGuardar(t, antes)
+        let otraVez = t.guardarOtraVez && !t.diario.vacio
+        t.guardarOtraVez = false
+        if otraVez {
+            guardar(t, motivo: motivo)
+            return
+        }
+        acabarGuardar(t, .hecho(puestas: r.puestas, quitadas: r.quitadas))
+    }
+
+    /// A quien esperaba a que se guardara la pestaña
+    private func acabarGuardar(_ t: PestanaTactil, _ r: ResultadoGuardarTactil) {
+        let esperan = t.alGuardar
+        t.alGuardar = []
+        for l in esperan { l(r) }
+    }
+
+    /// Tras guardar bien lo que había en `antes` (como MesaLectura.pasarA en el Mac): el fichero ya lo tiene (sus ids y sus
+    /// marcas, hasta que se lean otra vez de él), en el diario queda lo cambiado mientras (DiarioMarcas.trasGuardar), su
+    /// huella es la de ahora (al reabrir no cuenta como cambiado fuera: lo que se ve y lo seleccionado se quedan), su
+    /// documento se abre otra vez del fichero guardado (las imágenes del cupo son iguales y se quedan) y sus marcas se
+    /// vuelven a leer
+    private func trasGuardar(_ t: PestanaTactil, _ antes: DiarioMarcas) {
+        var ids = t.deFichero
+        for id in antes.orden {
+            switch antes[id] {
+            case .dibujo?: ids.insert(id)
+            case .borrada?: ids.remove(id)
+            default: break
+            }
+        }
+        t.marcasDelFichero = Marcas.aplicar(antes, a: t.marcasDelFichero)
+        t.deFichero = ids
+        t.diario = t.diario.trasGuardar(antes)
+        t.marcas = Marcas.aplicar(t.diario, a: t.marcasDelFichero)
+        t.marcasPorPagina = Marcas.porPagina(t.marcas)
+        t.huella = HuellaFichero.de(t.url)
+        if t.documento != nil {
+            reabrirGuardado(t)
+        } else if t.reabriendo {
+            t.reabrirTrasGuardar = true
+        }
+        empezarMarcas(t)
+        if actual == t.n && lecturaVisible { vista.lienzo.recuadrosCambiados() }
+        alCambiar()
+    }
+
+    /// El documento de la pestaña, otra vez del fichero (el de antes, cerrado en la cola del motor); lo de antes ya no vale
+    private func reabrirGuardado(_ t: PestanaTactil) {
+        guard let viejo = t.documento else { return }
+        t.documento = nil
+        t.generacion += 1
+        if abiertasPedidas?.doc == t.n { abiertasPedidas = nil }
+        enCamino = enCamino.filter { $0.key.doc != t.n }
+        MotorPDFium.compartido.en { viejo.cerrar() }
+        reabrir(t)
     }
 }

@@ -8,6 +8,10 @@
 # que dice de PDFium; PDFium y sus licencias dentro; firmado), el iPad elegido, los PDF copiados a sus Documentos y cómo se
 # abre (y qué dice si se cae; desde la 0.59, también qué dice que hay que probar). No compila Swift de verdad: eso solo se ve
 # en el Mac (VISOR.md §11 y §13).
+# Desde la 0.60, MuPDF: scripts/instalar_mupdf_ios.sh, de mentira (el de verdad, en app/pruebas/mupdf_ios.sh), dice que sí y
+# deja sus ficheros (o, con SIM_MUPDF=no o sin chip de Apple, que no); cada caso mira si swiftc lleva el módulo CMuPDFGuardar,
+# guardar.o y las dos bibliotecas con -lc++ (y, si con MuPDF no compila, que se fabrica sin él), si la app lleva su licencia,
+# y que los PDF con marcas guardadas en la app no se pisan al volver a lanzar la tarea.
 # Uso: bash app/pruebas/ipad.sh   (sale con 0 si todo está bien)
 
 set -u
@@ -22,7 +26,24 @@ mkdir -p "$SIM/bin" "$SIM/home" "$SIM/sdk/iPhoneSimulator.sdk" "$SIM/TCEE/main/s
 cp -r "$MAIN/app/mac/Visor" "$SIM/TCEE/main/app/mac/Visor"
 cp "$MAIN/app/mac/VERSION" "$MAIN/app/mac/pdfium.conf" "$SIM/TCEE/main/app/mac/"
 cp -r "$MAIN/app/ipad" "$SIM/TCEE/main/app/ipad"
+cp -r "$MAIN/app/mac/MuPDF" "$SIM/TCEE/main/app/mac/MuPDF"
 cp "$MAIN/scripts/instalar_ipad.sh" "$SIM/TCEE/main/scripts/"
+# 0.60: el MuPDF del iPad, de mentira: sus ficheros donde los deja el de verdad, o que no (SIM_MUPDF=no, sin chip de Apple)
+cat > "$SIM/TCEE/main/scripts/instalar_mupdf_ios.sh" <<FALSO
+#!/bin/bash
+echo "instalar_mupdf_ios \$*" >> "$SIM/llamadas.txt"
+. "\$(dirname "\$0")/../app/ipad/mupdf.conf"
+if [ "\${SIM_MUPDF:-si}" = "no" ] || [ "\$(uname -m)" != "arm64" ]; then
+  echo "MuPDF del iPad: no (simulado: no se pudo). La app del iPad se fabrica sin guardar las marcas en el PDF."
+  exit 0
+fi
+D="\${TCEE_MUPDF_IOS_DIR:-\$HOME/.tcee/mupdf-ios}/\$MUPDF_VERSION/simulador"
+mkdir -p "\$D"
+for f in guardar.o libmupdf.a libmupdf-third.a COPYING; do echo "\$f falso" > "\$D/\$f"; done
+echo "MuPDF del iPad: sí (MuPDF \$MUPDF_VERSION desde sus fuentes, para el simulador; \$D)"
+FALSO
+chmod +x "$SIM/TCEE/main/scripts/instalar_mupdf_ios.sh"
+MUPDF_VERSION_IPAD="$(. "$MAIN/app/ipad/mupdf.conf"; echo "$MUPDF_VERSION")"
 VERSION="$(tr -d '[:space:]' < "$MAIN/app/mac/VERSION")"
 NUCLEO="$(grep -v '^#' "$MAIN/app/ipad/nucleo.txt" | tr -d ' ' | grep -v '^$')"
 
@@ -177,13 +198,20 @@ cat > "$SIM/bin/swiftc" <<EOF
 #!/bin/bash
 [ "\$1" = "--version" ] && { echo "Apple Swift version 6.4 (simulado)"; exit 0; }
 echo "swiftc \$*" >> "$SIM/llamadas.txt"
-salida=""; prev=""; mapa=""
+salida=""; prev=""; mapa=""; con_mupdf=""
 for a in "\$@"; do
   [ "\$prev" = "-o" ] && salida="\$a"
-  [ "\$prev" = "-I" ] && mapa="\$a/module.modulemap"
+  if [ "\$prev" = "-I" ]; then
+    case "\$a" in
+      */MuPDF) cp "\$a/module.modulemap" "$SIM/mapa-mupdf.txt" ;;
+      *) mapa="\$a/module.modulemap" ;;
+    esac
+  fi
+  case "\$a" in */guardar.o) con_mupdf=1 ;; esac
   prev="\$a"
 done
 [ -n "\${SIM_FALLO_SWIFT:-}" ] && { echo "AppTCEE.swift:1:1: error: simulado"; exit 1; }
+[ -n "\$con_mupdf" ] && [ -n "\${SIM_FALLO_CON_MUPDF:-}" ] && { echo "ld: error: simulado con MuPDF"; exit 1; }
 if [ -n "\$mapa" ]; then
   cp "\$mapa" "$SIM/mapa.txt"
   [ -n "\${SIM_FALLO_CON_PDFIUM:-}" ] && { echo "ld: error: simulado con PDFium"; exit 1; }
@@ -265,7 +293,7 @@ TOTAL=0
 caso() {
   local nombre="$1" esperada="$2" pdfium="$3" paquete="$4" preparar="$5" aparatos="$6" udid="$7"; shift 7
   TOTAL=$((TOTAL + 1))
-  rm -rf "$SIM/home" "$E" "$SIM/llamadas.txt" "$SIM/descargas.txt" "$SIM/mapa.txt" "$SIM/TCEE/main/app/.ipad.log"
+  rm -rf "$SIM/home" "$E" "$SIM/llamadas.txt" "$SIM/descargas.txt" "$SIM/mapa.txt" "$SIM/mapa-mupdf.txt" "$SIM/TCEE/main/app/.ipad.log"
   mkdir -p "$SIM/home/Applications/TCEE.app" "$DIRPDF" "$E"; echo anterior > "$SIM/home/Applications/TCEE.app/marca"
   poner_conf "$paquete"
   cp "$MAIN/app/mac/pdfium.conf" "$SIM/TCEE/main/app/mac/pdfium.conf"
@@ -275,9 +303,11 @@ caso() {
   esac
   [ "$aparatos" = "arrancado" ] && : > "$E/arrancado-UDID-AIR11"
   cp "$SIM/sistemas.json" "$E/sistemas.json"
-  local v dos="" sin_temas="" previo="" fijada="" tocada=""
+  local v dos="" sin_temas="" previo="" fijada="" tocada="" marcas="" mupdf="con"
   for v in "$@"; do
     case "$v" in
+      SIM_MUPDF=no|SIM_FALLO_CON_MUPDF=1|SIM_UNAME=x86_64|SIM_FALLO_CON_PDFIUM=1) mupdf="sin" ;;
+      SIM_MARCAS_EN_APP=1) marcas=1; dos=1 ;;
       SIM_SIN_IOS=1) cp "$SIM/sistemas-vacio.json" "$E/sistemas.json" ;;
       SIM_XCODE_EN_APLICACIONES=1) mkdir -p "$SIM/home/Applications/Xcode.app/Contents/Developer" ;;
       SIM_XCODE26=1) mkdir -p "$SIM/home/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app" ;;
@@ -310,14 +340,25 @@ caso() {
   fi
   local veces=1; [ -n "$dos" ] && veces=2
   local codigo=0 vez
+  local fuente2="$T/Ejercicio-3/Parte-A/3.A.2/3.A.2.pdf"
   for vez in $(seq 1 $veces); do
     [ "$vez" = 2 ] && rm -f "$SIM/llamadas.txt" "$SIM/descargas.txt"
+    if [ "$vez" = 2 ] && [ -n "$marcas" ]; then
+      echo " marcas" >> "$E/datos-$udid/Documents/3.A.1.pdf"      # la app guardó marcas en él
+      cp "$fuente2" "$SIM/3.A.2.antes"
+      echo " compilado otra vez" >> "$fuente2"                     # el tema, compilado otra vez
+    fi
     env -i PATH="$SIM/bin:/usr/bin:/bin" HOME="$SIM/home" TMPDIR="$SIM" TCEE_IPAD_ESPERA=0 "$@" \
       bash "$SIM/TCEE/main/scripts/instalar_ipad.sh" > "$SIM/salida.txt" 2>&1
     codigo=$?
   done
   [ -n "$sin_temas" ] && mv "$T.aparte" "$T"
   local motivo="" A="$E/instalada-$udid/TCEE.app" llamada
+  if [ -n "$marcas" ]; then
+    grep -q " marcas" "$E/datos-$udid/Documents/3.A.1.pdf" || motivo="$motivo pisó el PDF con marcas guardadas en la app;"
+    cmp -s "$fuente2" "$E/datos-$udid/Documents/3.A.2.pdf" || motivo="$motivo no puso al día el PDF del tema compilado otra vez;"
+    mv -f "$SIM/3.A.2.antes" "$fuente2"
+  fi
   [ "$codigo" = "$esperada" ] || motivo="$motivo salida $codigo (esperada $esperada);"
   [ -f "$SIM/home/Applications/TCEE.app/marca" ] || motivo="$motivo tocó la app del Mac;"
   [ -f "$SIM/TCEE/main/app/.ipad.log" ] && grep -q "^Probar la app TCEE en el simulador de iPad" "$SIM/TCEE/main/app/.ipad.log" \
@@ -385,6 +426,21 @@ PY
       [ -s "$DIRPDF/biblioteca.sha256" ] || [ -n "$fijada" ] || motivo="$motivo no apuntó la suma de la biblioteca;"
       [ -n "$fijada" ] && grep -q "Queda apuntada" "$SIM/salida.txt" && motivo="$motivo apuntó otra suma con la suya fijada;"
     fi
+    # 0.60: MuPDF, dentro (estático, con el módulo de app/mac/MuPDF y su licencia) o, si no, el aviso
+    if [ "$mupdf" = "con" ]; then
+      local dm="$SIM/home/.tcee/mupdf-ios/$MUPDF_VERSION_IPAD/simulador"
+      for f in "-I $SIM/TCEE/main/app/mac/MuPDF" "-Xlinker $dm/guardar.o" "-Xlinker $dm/libmupdf.a" "-Xlinker $dm/libmupdf-third.a" "-lc++"; do
+        printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo swiftc sin «$f»;"
+      done
+      grep -q "module CMuPDFGuardar" "$SIM/mapa-mupdf.txt" 2>/dev/null || motivo="$motivo sin el módulo CMuPDFGuardar;"
+      [ -f "$A/MuPDF/COPYING" ] || motivo="$motivo la app no lleva la licencia de MuPDF;"
+      grep -qF "MuPDF $MUPDF_VERSION_IPAD, dentro de la app" "$SIM/salida.txt" || motivo="$motivo no dice que lleva MuPDF;"
+      grep -q "^instalar_mupdf_ios 17.0$" "$SIM/llamadas.txt" || motivo="$motivo no preparó MuPDF para iPadOS 17.0;"
+    else
+      printf '%s' "$llamada" | grep -q "guardar.o" && motivo="$motivo se enlazó con MuPDF;"
+      [ -e "$A/MuPDF" ] && motivo="$motivo la app lleva MuPDF;"
+      grep -q "Aviso: la app se fabrica sin MuPDF" "$SIM/salida.txt" || motivo="$motivo no avisa de que va sin MuPDF;"
+    fi
     if [ "$pdfium" = "sin" ]; then
       printf '%s' "$llamada" | grep -q "CPDFium" && motivo="$motivo se enlazó con PDFium;"
       [ -e "$A/Frameworks" ] && motivo="$motivo la app lleva PDFium;"
@@ -424,7 +480,7 @@ PY
 caso "todo bien (PDFium ya sacado, con su marco)" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_TEXTO=Simulador: iPad Pro 13-inch (M5), iPadOS 27.3" "SIM_ESPERA_LLAMADA=simctl boot UDID-PRO13" \
   "SIM_ESPERA_TEXTO=✅ La app TCEE" "SIM_ESPERA_TEXTO=copiados ahora" \
-  "SIM_ESPERA_TEXTO=Qué probar (main/APP.md §21, «0.59»" "SIM_ESPERA_TEXTO=4. Buscar: la lupa"
+  "SIM_ESPERA_TEXTO=Qué probar (main/APP.md §21, «0.60»" "SIM_ESPERA_TEXTO=3. Guardar: se guarda solo"
 caso "Xcode 27, sin la app Simulator: el iPad, a la vista en Device Hub" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_LLAMADA=open devices://device/open?id=UDID-PRO13" "SIM_ESPERA_TEXTO=a la vista en Device Hub" \
   "SIM_SIN_LLAMADA=Simulator.app"
@@ -476,7 +532,13 @@ caso "la app se cae al abrirse: enseña lo que dijo y el informe" 1 - marco saca
   "SIM_ESPERA_TEXTO=Library not loaded: @rpath/pdfium.framework/pdfium" "SIM_ESPERA_TEXTO=Informe del fallo" \
   "SIM_ESPERA_TEXTO=\"termination\"" "SIM_ESPERA_TEXTO=se cierra al abrirse"
 caso "segunda vez: los PDF ya estaban y no descarga nada" 0 con marco nada normal UDID-PRO13 SIM_DOS_VECES=1 \
-  "SIM_ESPERA_TEXTO=0 copiados ahora y 4 que ya estaban" "SIM_SIN_LLAMADA=install_name_tool"
+  "SIM_ESPERA_TEXTO=0 copiados ahora, 4 que ya" "SIM_SIN_LLAMADA=install_name_tool"
+caso "PDF con marcas guardadas en la app: no se pisan; el tema compilado otra vez, sí" 0 con marco sacado normal UDID-PRO13 \
+  SIM_MARCAS_EN_APP=1 "SIM_ESPERA_TEXTO=1 copiados ahora, 2 que ya" "SIM_ESPERA_TEXTO=y 1 con marcas guardadas en la app"
+caso "sin MuPDF: avisa y la fabrica sin guardar las marcas" 0 con marco sacado normal UDID-PRO13 SIM_MUPDF=no \
+  "SIM_ESPERA_TEXTO=Aviso: la app se fabrica sin MuPDF (simulado: no se pudo)"
+caso "con MuPDF no compila: sin MuPDF y con PDFium" 0 con marco sacado normal UDID-PRO13 SIM_FALLO_CON_MUPDF=1 \
+  "SIM_ESPERA_TEXTO=Pruebo sin MuPDF" "SIM_SIN_TEXTO=Pruebo sin PDFium"
 caso "sin PDF de temas: avisa y abre igual" 0 con marco sacado normal UDID-PRO13 SIM_SIN_TEMAS=1
 caso "el PDFium del Mac es otra versión: avisa" 0 con marco sacado normal UDID-PRO13 SIM_OTRA_VERSION=1 \
   "SIM_ESPERA_TEXTO=Aviso: el PDFium del iPad"

@@ -18,8 +18,11 @@ visor (--visor, «pruebas-visor --comparar-pdf a b»: MotorPDFium.dibujoTalCual 
 al instalar: si algo no sale igual, la app sigue guardando con Python.
 
 Uso (con el Python que tenga PyMuPDF, el de ~/.tcee/mesa):
-  python scripts/visor/guardar_dos_caminos.py --c tcee-guardar [--pdfium PYTHON | --visor pruebas-visor] [--carpeta DIR]
-                                              [--corpus DIR]   (además, unas marcas en cada PDF de DIR; solo cuenta)
+  python scripts/visor/guardar_dos_caminos.py --c tcee-guardar [--pdfium PYTHON | --visor pruebas-visor | --sin-dibujo]
+                                              [--carpeta DIR] [--corpus DIR]   (además, unas marcas en cada PDF de DIR; solo cuenta)
+Desde la 0.60, --sin-dibujo: solo los objetos, sin PDFium. Lo usa scripts/instalar_mupdf_ios.sh, que prueba en el Mac el MuPDF
+fabricado desde sus fuentes para el iPad y no tiene el programa de las pruebas del visor: si todos los objetos y sus flujos son
+iguales, el dibujo también lo es (el de la herramienta del Mac ya se comparó con PDFium al instalar la app).
 Última línea: «Guardar por los dos caminos: A de T iguales (…)»; código de salida 0 si todo sale igual.
 """
 import argparse
@@ -355,6 +358,7 @@ def main():
     p.add_argument("--c", required=True, help="la herramienta tcee-guardar")
     p.add_argument("--pdfium", help="un Python con pypdfium2 (el de scripts/visor/pdfium_nube.sh)")
     p.add_argument("--visor", help="el programa de las pruebas del visor (pruebas-visor), con PDFium")
+    p.add_argument("--sin-dibujo", action="store_true", help="solo los objetos, sin PDFium (scripts/instalar_mupdf_ios.sh)")
     p.add_argument("--carpeta")
     p.add_argument("--corpus")
     a = p.parse_args()
@@ -371,10 +375,15 @@ def main():
     serie("PDF dañado (se guarda entero)", roto, carpeta, a.c, a.pdfium, a.visor, cuenta, [("dañado", lambda r: enc)])
     if a.corpus and os.path.isdir(a.corpus):
         corpus(a.corpus, carpeta, a.c, a.pdfium, a.visor, cuenta)
-    dibujo = "con PDFium" if (a.pdfium or a.visor) else "sin PDFium: no se compara el dibujo"
+    if a.pdfium or a.visor:
+        dibujo = "con PDFium"
+    elif a.sin_dibujo:
+        dibujo = "solo los objetos, sin PDFium, como se pidió"
+    else:
+        dibujo = "sin PDFium: no se compara el dibujo"
     print("Guardar por los dos caminos: %d de %d iguales (la herramienta en C hizo %d encargos y pasó %d a Python; %s)" %
           (sum(resultados), len(resultados), cuenta["c"], cuenta["python"], dibujo))
-    sys.exit(0 if all(resultados) and (a.pdfium or a.visor) else 1)
+    sys.exit(0 if all(resultados) and (a.pdfium or a.visor or a.sin_dibujo) else 1)
 
 
 if __name__ == "__main__":

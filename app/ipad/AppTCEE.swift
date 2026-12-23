@@ -23,6 +23,8 @@ final class AppTCEE: UIResponder, UIApplicationDelegate {
         #endif
         linea += ", iPadOS \(UIDevice.current.systemVersion); PDFium \(pdfium)"
         if !MotorPDFium.disponible { linea += " (la app se fabricó sin él: no puede abrir PDF)" }
+        // 0.60: MuPDF, para guardar las marcas en el PDF
+        linea += "; MuPDF " + (GuardadoTactil.version ?? "no (la app se fabricó sin él: no guarda las marcas)")
         RegistroTactil.anotar(linea)
         return true
     }

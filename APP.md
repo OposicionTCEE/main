@@ -2324,3 +2324,24 @@ después.
   página N» vuelve; clic sostenido en una entrada, la vista previa. (6) La lupa: una palabra, con o sin tildes; las flechas pasan de
   uno a otro. Si ⌘C o ⌘F no hacen nada en el simulador, «Copiar» y la lupa. Si algo falla o la tarea no llega a fabricar la app,
   decir a Claude «hecho» y qué ha pasado: los registros los lee él.
+  Probada el 23/12/2026 a las 18:48: «He hecho todas las pruebas, todo perfecto».
+
+  **0.60 (23/12/2026; la cuarta de F6: las marcas en el iPad)**: en la app del iPad del simulador se marca como en Acrobat: con
+  un texto seleccionado, el menú dice Resaltar, Subrayar y Tachar (con el color que se eligió la última vez). Un toque en una
+  marca la rodea de azul y saca su menú: Color (en los resaltados y subrayados), Comentar… (una ventanita para escribir; la marca
+  lleva después un puntito al final, como en el Mac) y Borrar. Las marcas que ya traía el PDF también se cambian o se borran (las
+  de otros programas que el iPad aún no sabe guardar, solo se borran). Se guardan solas en el PDF, sin preguntar, al pasar a otra
+  pestaña, al volver a la lista, al cerrar la pestaña y al salir de la app (como Acrobat), y con ⌘S; mientras haya algo sin
+  guardar, el nombre de la pestaña acaba en « •». Para guardar, la app lleva MuPDF dentro, fabricado desde sus fuentes por la
+  tarea la primera vez (descarga 61,5 MB de mupdf.com, con el visto bueno del usuario, y tarda unos minutos), que antes comprueba
+  en el Mac que guarda igual que la Mesa. La tarea ya no pisa los PDF del simulador con marcas guardadas. Aún no: la paleta, las
+  notas y los cuadros de texto nuevos, ni deshacer (la 0.60.1). La app del Mac no cambia (no hace falta reinstalarla). Escrita
+  sin poder compilarla: la tarea la fabrica por primera vez.
+  Cómo probarla: lanzar la tarea *Probar la app en el simulador de iPad* (la primera vez, unos minutos más: MuPDF) y abrir el PDF
+  de un tema. (1) Seleccionar un párrafo (clic sostenido y arrastrar, o triple clic) y, en el menú, «Resaltar»; luego otro,
+  «Subrayar», y otro, «Tachar»: la pestaña acaba en « •». (2) Un clic en el resaltado: borde azul y su menú; «Color» › Verde.
+  (3) Otra vez su menú: «Comentar…», escribir algo y «Hecho»: sale un puntito al final de la marca. (4) Pasar a la lista
+  (Documentos): la « •» se va (se ha guardado). (5) Cerrar la pestaña y abrir el mismo PDF: las marcas siguen, ya en el PDF.
+  (6) Borrar una marca desde su menú y cerrar la pestaña: al abrirlo otra vez, no está. (7) Si se puede, salir a la pantalla de
+  inicio del iPad con una marca sin guardar y volver: la « •» se ha ido. Si algo falla (o la tarea dice «Aviso: la app se
+  fabrica sin MuPDF»), decir a Claude «hecho» y qué ha pasado: los registros los lee él.

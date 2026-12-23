@@ -8,6 +8,9 @@
 // y buscar (⌘F, ⌘G y ⇧⌘G) van por las órdenes de edición del sistema (copy, find, findNext y findPrevious de
 // UIResponderStandardEditActions), las del menú de iPadOS: así no chocan con sus atajos; ⌘[ y ⌘], volver y adelante tras un
 // enlace; Esc quita lo seleccionado o cierra la búsqueda. Y la pregunta antes de abrir una web en Safari.
+// Desde la 0.60: ⌘S guarda las marcas de la pestaña a la vista; al cerrar una pestaña, antes se guardan las suyas (si no se
+// puede, se pregunta si cerrarla sin guardar); al pasar la app al fondo, las de todas, con el tiempo que da iPadOS para
+// acabar (beginBackgroundTask); y la ventanita del comentario de una marca (ComentarioTactil).
 
 import UIKit
 
@@ -40,6 +43,7 @@ final class PantallaPrincipal: UIViewController {
         m.alCambiar = { [weak self] in self?.ponerBarra() }
         m.alAvisar = { [weak self] titulo, texto in self?.avisar(titulo, texto) }
         m.alPreguntarWeb = { [weak self] url, direccion, hecho in self?.preguntarWeb(url, direccion, hecho) }
+        m.alPedirComentario = { [weak self] titulo, texto, hecho in self?.pedirComentario(titulo, texto, hecho) }     // 0.60
         mesa = m
         lista.alElegir = { [weak self] url in self?.abrir(url) }
         barra.alDocumentos = { [weak self] in self?.verLista() }
@@ -55,6 +59,8 @@ final class PantallaPrincipal: UIViewController {
         }
         NotificationCenter.default.addObserver(self, selector: #selector(volverAlFrente(_:)),
                                                name: UIScene.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(alFondo(_:)),
+                                               name: UIScene.didEnterBackgroundNotification, object: nil)     // 0.60
         lista.recargar(abiertos: m.rutasAbiertas)
         ponerBarra()
         RegistroTactil.anotar("lista: \(lista.cuenta) PDF en Documentos")
@@ -102,6 +108,8 @@ final class PantallaPrincipal: UIViewController {
             UIKeyCommand(title: "Alejar", action: #selector(alejar), input: "-", modifierFlags: .command),
             UIKeyCommand(title: "Ajustar al ancho", action: #selector(ajustar), input: "0", modifierFlags: .command),
             UIKeyCommand(title: "Cerrar la pestaña", action: #selector(cerrarActual), input: "w", modifierFlags: .command),
+            // 0.60: las marcas se guardan solas al dejar el documento; ⌘S, ya
+            UIKeyCommand(title: "Guardar las marcas", action: #selector(guardarMarcas), input: "s", modifierFlags: .command),
             UIKeyCommand(title: "Documentos", action: #selector(documentos), input: "o", modifierFlags: .command),
             // 0.59: tras seguir un enlace, volver y adelante (como en Safari y, con ⌃⌘← y ⌃⌘→, como en la Mesa del Mac); Esc,
             // fuera lo seleccionado o la búsqueda
@@ -188,7 +196,36 @@ final class PantallaPrincipal: UIViewController {
         ponerBarra()
     }
 
+    /// Cierra una pestaña; antes, desde la 0.60, se guardan sus marcas (como Acrobat al cerrar un documento). Si no se puede,
+    /// se pregunta: cerrarla sin guardarlas o dejarla abierta
     private func cerrarPestana(_ n: Int) {
+        guard let m = mesa else { return }
+        m.guardarAntesDeCerrar(n) { [weak self] r in
+            guard let self = self, let m = self.mesa, m.existe(n) else { return }
+            switch r {
+            case .hecho, .nada:
+                self.cerrarYa(n)
+            case .fallo(let texto):
+                self.preguntarCerrar(n, texto)
+            }
+        }
+    }
+
+    /// 0.60: no se han podido guardar las marcas de la pestaña que se cierra: ¿cerrarla sin guardarlas?
+    private func preguntarCerrar(_ n: Int, _ texto: String) {
+        let titulo = mesa?.titulo(n) ?? "este documento"
+        let a = UIAlertController(title: "No se han podido guardar las marcas de «\(titulo)»",
+                                  message: texto + "\n\nSi la cierras, se pierden las marcas que no se han guardado.",
+                                  preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "Dejarla abierta", style: .cancel) { [weak self] _ in self?.recuperarTeclado() })
+        a.addAction(UIAlertAction(title: "Cerrar sin guardar", style: .destructive) { [weak self] _ in
+            if self?.mesa?.existe(n) == true { self?.cerrarYa(n) }
+            self?.recuperarTeclado()
+        })
+        present(a, animated: true)
+    }
+
+    private func cerrarYa(_ n: Int) {
         guard let m = mesa else { return }
         let eraActual = m.actual == n
         let vecina = m.vecina(de: n)
@@ -215,6 +252,36 @@ final class PantallaPrincipal: UIViewController {
         let a = UIAlertController(title: titulo, message: texto, preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "Vale", style: .default) { [weak self] _ in self?.recuperarTeclado() })
         present(a, animated: true)
+    }
+
+    /// 0.60: la ventanita del comentario de una marca (ComentarioTactil); `hecho`, con el texto nuevo o nil
+    private func pedirComentario(_ titulo: String, _ texto: String, _ hecho: @escaping (String?) -> Void) {
+        guard presentedViewController == nil else {
+            hecho(nil)
+            return
+        }
+        let hoja = ComentarioTactil.hoja(titulo: titulo, texto: texto) { [weak self] nuevo in
+            hecho(nuevo)
+            self?.recuperarTeclado()
+        }
+        present(hoja, animated: true)
+    }
+
+    /// 0.60: la app pasa al fondo: las marcas sin guardar de todas las pestañas, al PDF, con el rato que da iPadOS para
+    /// acabar (si se acaba antes, lo que falte sigue sin guardar en su pestaña)
+    @objc private func alFondo(_ aviso: Notification) {
+        guard let m = mesa, m.hayCambios else { return }
+        var tarea = UIBackgroundTaskIdentifier.invalid
+        let acabar = {
+            guard tarea != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(tarea)
+            tarea = .invalid
+        }
+        tarea = UIApplication.shared.beginBackgroundTask(withName: "Guardar las marcas") {
+            RegistroTactil.anotar("app: al fondo, sin tiempo para acabar de guardar las marcas")
+            acabar()
+        }
+        m.guardarTodas(motivo: "al pasar al fondo") { acabar() }
     }
 
     /// 0.59: un enlace a una web: antes de abrirla en Safari, preguntar (nada se abre solo); `hecho`, si se abrió
@@ -337,12 +404,19 @@ final class PantallaPrincipal: UIViewController {
     }
 
     @objc private func cerrarActual() {
-        guard !mostrandoLista, let n = mesa?.actual else { return }
+        guard !mostrandoLista, presentedViewController == nil, let n = mesa?.actual else { return }
         cerrarPestana(n)
     }
 
     @objc private func documentos() {
+        guard presentedViewController == nil else { return }
         verLista()
+    }
+
+    /// 0.60: ⌘S
+    @objc private func guardarMarcas() {
+        guard !mostrandoLista, presentedViewController == nil else { return }
+        mesa?.guardarActual()
     }
 
     /// 0.59: ⌘[ y ⌘] (o ⌃⌘← y ⌃⌘→), tras seguir un enlace

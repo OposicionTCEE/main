@@ -3,6 +3,7 @@
 // Como las pestañas de la Mesa en el Mac (mesa.js), pero nativas: un toque en una pestaña la pone a la vista; su ×, la cierra;
 // Documentos enseña la lista de los PDF del iPad. Si hay muchas, las pestañas se desplazan a lo ancho. Desde la 0.59, a la
 // derecha, la lupa: abre (o cierra) la barra de búsqueda del PDF a la vista (BuscadorTactil.swift); con la lista, apagada.
+// Desde la 0.60, el nombre de la pestaña con marcas sin guardar acaba en « •» (MesaTactil.lista): se pone al día sin rehacerla.
 
 import UIKit
 
@@ -38,6 +39,16 @@ final class FichaPestana: UIView {
 
     required init?(coder: NSCoder) {
         return nil
+    }
+
+    /// 0.60: su texto, que cambia (« •» con marcas sin guardar)
+    var texto: String {
+        get { titulo.text ?? "" }
+        set {
+            guard titulo.text != newValue else { return }
+            titulo.text = newValue
+            setNeedsLayout()
+        }
     }
 
     /// El ancho que pide: el del nombre, entre 120 y 240 puntos
@@ -133,6 +144,7 @@ final class BarraPestanas: UIView {
             }
             fichas = nuevas
         }
+        for (f, p) in zip(fichas, lista) { f.texto = p.titulo }        // 0.60
         for f in fichas { f.activa = !enLista && f.n == activa }
         setNeedsLayout()
         layoutIfNeeded()

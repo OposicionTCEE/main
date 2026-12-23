@@ -6,6 +6,9 @@
 # se descarga una vez a ~/.tcee/pdfium, la misma versión que el Mac). Arma TCEE.app con su Info.plist y la firma para este Mac
 # (el simulador no pide más); elige un iPad del simulador (el de la otra vez, si sigue; si no hay ninguno, crea uno), lo
 # arranca, instala la app, copia a sus Documentos unos PDF compilados de temas (solo al simulador: nunca a git) y la abre.
+# Desde la 0.60, con MuPDF para guardar las marcas en el PDF: scripts/instalar_mupdf_ios.sh lo fabrica desde sus fuentes la
+# primera vez (app/ipad/mupdf.conf; unos minutos) y lo prueba en este Mac antes de usarlo; si no puede, la app se fabrica sin
+# guardar. Los PDF de sus Documentos con marcas guardadas por la app ya no se pisan al volver a lanzar la tarea.
 # No toca la app del Mac. Deja todo lo que escribe en main/app/.ipad.log (para que Claude pueda leerlo si algo falla); lo que
 # diga la app al abrirse, en ~/.tcee/ipad-salida.log, y su registro, en ~/.tcee/ipad.log.
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_ipad.sh
@@ -197,9 +200,36 @@ MAPA
   fi
 fi
 
+# 2b) MuPDF para guardar las marcas (desde la 0.60; main/VISOR.md §10b y §13): scripts/instalar_mupdf_ios.sh fabrica la primera
+#     vez, desde sus fuentes, las bibliotecas estáticas para el simulador y guardar.c (app/mac/MuPDF), y antes las prueba en
+#     este Mac (tienen que guardar como Python). Nunca hace fallar la tarea: si dice que no, la app se fabrica sin guardar.
+MUPDF_LISTO=""
+MUPDF_TEXTO=""
+MUPDF_MOTIVO=""
+ENLACE_MUPDF=()
+if [ -f "$FUENTE/mupdf.conf" ]; then
+  # shellcheck source=../app/ipad/mupdf.conf
+  MUPDF_VERSION_IPAD="$(. "$FUENTE/mupdf.conf"; printf '%s' "$MUPDF_VERSION")"
+  bash "$MAIN/scripts/instalar_mupdf_ios.sh" "$MINIMO" 2>&1 | tee "$TMP/mupdf.txt"
+  SIMU_MUPDF="${TCEE_MUPDF_IOS_DIR:-$HOME/.tcee/mupdf-ios}/$MUPDF_VERSION_IPAD/simulador"
+  if tail -1 "$TMP/mupdf.txt" | grep -q '^MuPDF del iPad: sí' && [ -f "$SIMU_MUPDF/guardar.o" ] \
+     && [ -f "$SIMU_MUPDF/libmupdf.a" ] && [ -f "$SIMU_MUPDF/libmupdf-third.a" ]; then
+    MUPDF_LISTO=1
+    MUPDF_TEXTO="$MUPDF_VERSION_IPAD"
+    ENLACE_MUPDF=(-I "$MAIN/app/mac/MuPDF" -Xlinker "$SIMU_MUPDF/guardar.o" -Xlinker "$SIMU_MUPDF/libmupdf.a"
+                  -Xlinker "$SIMU_MUPDF/libmupdf-third.a" -lc++)
+  else
+    MUPDF_MOTIVO="$(tail -1 "$TMP/mupdf.txt" | sed -n 's/^MuPDF del iPad: no (\(.*\))\..*/\1/p')"
+    [ -n "$MUPDF_MOTIVO" ] || MUPDF_MOTIVO="no se pudo preparar (más arriba, en el registro)"
+  fi
+else
+  MUPDF_MOTIVO="falta app/ipad/mupdf.conf"
+fi
+
 # 3) Fabricarla. El núcleo del visor (app/ipad/nucleo.txt) y app/ipad, en un módulo; en el modo de Swift 5, como la app del
 #    Mac (en el 6, el núcleo no compilaría tal cual). Si con PDFium no compila, se prueba sin él (Visor/Motor.swift compila igual
-#    sin el módulo CPDFium: I8) y el error de antes queda en el registro para Claude.
+#    sin el módulo CPDFium: I8) y el error de antes queda en el registro para Claude. Desde la 0.60, igual con MuPDF: si con él
+#    no compila, sin él (MarcasTactil.swift compila igual sin el módulo CMuPDFGuardar).
 FUENTES=()
 while read -r NOMBRE || [ -n "$NOMBRE" ]; do
   NOMBRE="$(printf '%s' "$NOMBRE" | tr -d '[:space:]')"
@@ -216,6 +246,7 @@ mkdir -p "$APP"
 compilar() {
   local enlace=()
   [ -n "$PDFIUM_LISTO" ] && enlace=("${ENLACE[@]}" -Xlinker -rpath -Xlinker @executable_path/Frameworks)
+  [ -n "$MUPDF_LISTO" ] && enlace+=("${ENLACE_MUPDF[@]}")
   SDKROOT="$SDK" "$SWIFTC" -O -parse-as-library -swift-version 5 -module-name TCEE -target "$OBJETIVO" -sdk "$SDK" \
     "${FUENTES[@]}" "${enlace[@]}" -o "$APP/TCEE" > "$TMP/errores.txt" 2>&1
   local r=$?
@@ -227,6 +258,13 @@ echo ""
 echo "Fabricando la app del iPad ($N_NUCLEO ficheros del núcleo del visor y $((${#FUENTES[@]} - N_NUCLEO)) de app/ipad, para $OBJETIVO)…"
 LISTO=""
 compilar && LISTO=1
+if [ -z "$LISTO" ] && [ -n "$MUPDF_LISTO" ]; then
+  MUPDF_LISTO=""
+  MUPDF_MOTIVO="con MuPDF no compilaba (el error está más arriba, en el registro)"
+  echo ""
+  echo "Pruebo sin MuPDF (la app no guardará las marcas)…"
+  compilar && LISTO=1
+fi
 if [ -z "$LISTO" ] && [ -n "$PDFIUM_LISTO" ]; then
   PDFIUM_LISTO=""
   PDFIUM_MOTIVO="con PDFium no compilaba (el error está más arriba, en el registro)"
@@ -259,6 +297,16 @@ if [ -n "$PDFIUM_LISTO" ]; then
 else
   echo ""
   echo "Aviso: la app se fabrica sin PDFium ($PDFIUM_MOTIVO). Se abrirá, pero no podrá abrir PDF:"
+  echo "díselo a Claude (el registro está en main/app/.ipad.log)."
+fi
+if [ -n "$MUPDF_LISTO" ]; then
+  # 0.60: MuPDF va dentro del programa (estático); su licencia, la AGPL, junto a él, como la de PDFium
+  mkdir -p "$APP/MuPDF"
+  cp "$SIMU_MUPDF/COPYING" "$APP/MuPDF/COPYING" 2>/dev/null
+  echo "MuPDF $MUPDF_TEXTO, dentro de la app (para guardar las marcas en el PDF)."
+else
+  echo ""
+  echo "Aviso: la app se fabrica sin MuPDF ($MUPDF_MOTIVO). Las marcas se harán y se verán, pero no se guardarán en el PDF:"
   echo "díselo a Claude (el registro está en main/app/.ipad.log)."
 fi
 codesign --force --sign - --timestamp=none "$APP" >/dev/null 2>&1 || fallo "No se pudo firmar la app."
@@ -396,6 +444,9 @@ echo "Instalada en el simulador."
 # 8) Unos PDF de prueba en sus Documentos: los compilados de los temas (temario/Ejercicio-*/Parte-*/X.Y.N/X.Y.N.pdf), como mucho
 #    cuatro: el más pequeño, el más grande y dos de en medio (por tamaño, siempre los mismos). Solo si no están ya iguales; lo
 #    demás de sus Documentos no se toca. Son del usuario: van al simulador de este Mac, nunca a git.
+#    Desde la 0.60, la app guarda marcas en ellos: se apunta la suma de cada copia que se pone (Library/tcee-copias.tsv, en
+#    los datos de la app) y la que ya no la tiene (cambiada en la app: con marcas guardadas) no se pisa. Las puestas antes de
+#    la 0.60 no tienen suma apuntada: entonces la app aún no guardaba, así que se pueden poner al día.
 DATOS="$(xcrun simctl get_app_container "$UDID" "$ID_APP" data 2>/dev/null)"
 { [ -n "$DATOS" ] && [ -d "$DATOS" ]; } || fallo "No encuentro la carpeta de datos de la app en el simulador."
 DOCS="$DATOS/Documents"
@@ -416,20 +467,34 @@ else
   if [ "$N" -le 4 ]; then INDICES="$(seq 1 "$N")"; else INDICES="1 $(( (N + 2) / 3 )) $(( (2 * N + 2) / 3 )) $N"; fi
   COPIADOS=0
   YA=0
+  CON_MARCAS=0
   TOTAL=0
+  COPIAS="$DATOS/Library/tcee-copias.tsv"
+  mkdir -p "$DATOS/Library"
+  touch "$COPIAS"
+  apuntada() { awk -F'\t' -v n="$1" '$1 == n { s = $2 } END { print s }' "$COPIAS"; }
+  apuntar() {   # apuntar NOMBRE SUMA: la suma de la copia que se acaba de poner (o de la que ya estaba igual)
+    awk -F'\t' -v n="$1" '$1 != n' "$COPIAS" > "$COPIAS.nuevo" && printf '%s\t%s\n' "$1" "$2" >> "$COPIAS.nuevo" \
+      && mv -f "$COPIAS.nuevo" "$COPIAS"
+  }
   for i in $INDICES; do
     f="$(sed -n "${i}p" "$LISTA.orden" | cut -f2-)"
     [ -n "$f" ] || continue
-    DESTINO="$DOCS/$(basename "$f")"
+    NOMBRE_PDF="$(basename "$f")"
+    DESTINO="$DOCS/$NOMBRE_PDF"
     if cmp -s "$f" "$DESTINO"; then
       YA=$((YA + 1))
+      [ "$(apuntada "$NOMBRE_PDF")" = "$(suma "$DESTINO")" ] || apuntar "$NOMBRE_PDF" "$(suma "$DESTINO")"
+    elif [ -f "$DESTINO" ] && [ -n "$(apuntada "$NOMBRE_PDF")" ] && [ "$(apuntada "$NOMBRE_PDF")" != "$(suma "$DESTINO")" ]; then
+      CON_MARCAS=$((CON_MARCAS + 1))      # cambiado en la app (marcas guardadas): no se pisa
     elif cp -f "$f" "$DESTINO"; then
       COPIADOS=$((COPIADOS + 1))
+      apuntar "$NOMBRE_PDF" "$(suma "$DESTINO")"
     fi
     TOTAL=$((TOTAL + $(bytes "$f")))
   done
-  echo "PDF de prueba en los Documentos de la app: $((COPIADOS + YA)) de temas ($COPIADOS copiados ahora y $YA que ya estaban;"
-  echo "$((TOTAL / 1048576)) MB en total)."
+  echo "PDF de prueba en los Documentos de la app: $((COPIADOS + YA + CON_MARCAS)) de temas ($COPIADOS copiados ahora, $YA que ya"
+  echo "estaban iguales y $CON_MARCAS con marcas guardadas en la app, que no se tocan; $((TOTAL / 1048576)) MB en total)."
 fi
 
 # 9) Abrirla. Lo que diga al abrirse (si le falta una biblioteca, antes de arrancar) va a ~/.tcee/ipad-salida.log; si a los
@@ -459,13 +524,14 @@ fi
 
 echo ""
 echo "✅ La app TCEE $VERSION del iPad está abierta en el simulador ($NOMBRE_IPAD, iPadOS $SISTEMA_IPAD)$([ -n "$VISOR_IPAD" ] && echo ", a la vista en $VISOR_IPAD")."
-echo "   Qué probar (main/APP.md §21, «0.59»; el ratón hace de dedo y el trackpad pellizca). Abre un PDF de la lista:"
-echo "   1. Seleccionar: deja pulsado el clic sobre una palabra y, sin soltar, arrastra para coger más; al soltar sale «Copiar»."
-echo "      Las dos bolitas azules de los extremos se arrastran. Doble clic: la palabra; triple clic: el párrafo; un clic fuera"
-echo "      la quita. El doble clic en el margen sigue acercando."
-echo "   2. Copiar: «Copiar» (o ⌘C) y pégalo en el campo de la lupa (⌘V) para ver qué ha copiado."
-echo "   3. Enlaces: en el índice del principio, un clic lleva al apartado; abajo a la izquierda, «Volver a la página N». Clic"
-echo "      sostenido en una entrada del índice: la vista previa (un clic en ella también lleva). Una web pregunta antes de abrirse."
-echo "   4. Buscar: la lupa de arriba a la derecha (o ⌘F); escribe, con o sin tildes; las flechas pasan de uno a otro."
-echo "   Si ⌘C o ⌘F no hacen nada, puede que Device Hub no pase esos atajos a la app: usa «Copiar» y la lupa."
+echo "   Qué probar (main/APP.md §21, «0.60»; el ratón hace de dedo). Abre un PDF de la lista:"
+echo "   1. Marcar: selecciona un párrafo (clic sostenido y arrastra, o triple clic) y, en el menú, «Resaltar», «Subrayar» o"
+echo "      «Tachar». La pestaña lleva « •» mientras tenga marcas sin guardar."
+echo "   2. Cambiarla: un clic en la marca la rodea de azul y saca su menú: «Color» (resaltado y subrayado), «Comentar…» (sale"
+echo "      un puntito al final de la marca) y «Borrar». Un clic fuera la suelta."
+echo "   3. Guardar: se guarda solo al pasar a otra pestaña, al volver a la lista o al cerrar la pestaña (y con ⌘S). Ciérrala y"
+echo "      ábrela otra vez: las marcas siguen ahí, ya en el PDF."
+echo "   4. Al fondo (si puedes): haz una marca, sal a la pantalla de inicio del iPad (arrastra con el ratón desde el borde de"
+echo "      abajo hacia arriba) y vuelve a la app: la « •» ya no está."
+echo "   Si ⌘S no hace nada, puede que Device Hub no pase ese atajo a la app: cambia de pestaña o ciérrala."
 echo "   Registro de la app: ~/.tcee/ipad.log. Cuando acabes, díselo a Claude."

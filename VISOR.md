@@ -199,6 +199,42 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     (el primer caso mira también lo que hay que probar en la 0.59: con el guion de la 0.58, falla); `instalador.sh`, 16 de 16.
   - Sin probar (no hay swiftc ni simulador en la nube): que compile, los gestos con el ratón de Device Hub, si Device Hub pasa
     ⌘C y ⌘F a la app, y el `override` de `find`, `findNext` y `findPrevious` [Probable: como el de `copy`, del mismo protocolo].
+  - Trasladada al Mac el 23/12/2026 a las 16:09 y probada por el usuario a las 18:48: «He hecho todas las pruebas, todo
+    perfecto».
+- **0.60, la cuarta de F6: las marcas en el iPad, en el simulador** (23/12/2026; el usuario: «Vamos tu y yo con 0.60»; y, a
+  sus tres preguntas de esa tarde: descargar las fuentes de MuPDF, «Sí, descárgalo»; partirla en dos, «Sí, en dos» (la
+  paleta, las notas, los cuadros de texto y deshacer, en la 0.60.1); y guardar «Solo, al salir del documento o de la app»,
+  como Acrobat; §2, filas «(0.60)»; §13, «Las marcas (0.60)»):
+  - MuPDF para el iPad, desde sus fuentes (§10b): `scripts/instalar_mupdf_ios.sh`, que lanza la tarea del iPad, descarga una
+    vez `mupdf-1.26.10-source.tar.gz` de mupdf.com (`app/ipad/mupdf.conf`, con su tamaño y su sha256) y lo comprueba, fabrica
+    las bibliotecas estáticas para este Mac y para el simulador, prueba en el Mac la herramienta hecha con las del Mac (las
+    dos pruebas de la 0.57: `guardar_dos_caminos.py`, con el `--sin-dibujo` nuevo, y `prueba_mesa_guardar.py`) y solo
+    entonces deja para la app `guardar.o` y las dos bibliotecas, que `instalar_ipad.sh` enlaza con el módulo `CMuPDFGuardar`.
+    Nunca para la tarea: sin MuPDF, la app se fabrica sin guardar y lo dice.
+  - Hacer: con algo seleccionado, el menú de edición lleva Copiar, Resaltar, Subrayar y Tachar; el color, el del pincel (el
+    último elegido; al principio, amarillo; tachar, siempre rojo).
+  - Cambiar: un toque en una marca (si no hay un enlace debajo) la elige, con su contorno azul, y saca su menú: Color (los
+    cuatro del pincel, en resaltados y subrayados), Comentar… (una hoja de iPadOS; con comentario, la marca lleva la señal del
+    Mac al final) y Borrar. Notas: su texto y Borrar; mensajes para un agente, cuadros de texto y marcas de otros tipos: solo
+    Borrar (lo que `guardar.c` no sabe guardar sin Python, el iPad no lo ofrece).
+  - Pintar: el diario de la pestaña va al motor (`ponerDiario`); las páginas cambiadas suben de versión (lo pedido antes no
+    vale) y, mientras llega lo nuevo, se ve la imagen de antes. Un documento reabierto (R3) recibe el diario antes de dibujar.
+  - Guardar: solo, en el mismo PDF (en el simulador, las copias que pone la tarea), al pasar a otra pestaña, al volver a la
+    lista, al cerrarla (si no se puede, pregunta: cerrarla sin guardar o dejarla abierta) y al pasar la app al fondo
+    (`beginBackgroundTask`); también con ⌘S. En una copia, que sustituye al fichero de una vez si sale bien y parece entera;
+    después, el documento se abre otra vez de él y sus marcas se vuelven a leer. Con algo sin guardar, la pestaña lleva « •».
+  - La tarea ya no pisa los PDF de los Documentos del simulador con marcas guardadas por la app (`Library/tcee-copias.tsv`).
+  - Ficheros: `app/ipad/MarcasTactil.swift` (lo puro de las marcas y `GuardadoTactil`), `ComentarioTactil.swift`,
+    `app/ipad/mupdf.conf`, `scripts/instalar_mupdf_ios.sh` y `app/pruebas/mupdf_ios.sh`, nuevos; `MesaTactil.swift`,
+    `LecturaTactil.swift`, `PantallaPrincipal.swift`, `BarraPestanas.swift`, `AppTCEE.swift`, `instalar_ipad.sh`,
+    `app/pruebas/ipad.sh` y `scripts/visor/guardar_dos_caminos.py`, cambiados (§3). El núcleo no cambia (ni `nucleo.txt`), ni
+    `guardar.c`, ni el Mac (solo `VERSION`): no hace falta reinstalarlo; T no cambia.
+  - Pruebas en la nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `app/pruebas/ipad.sh`, 36 de 36
+    (nuevos: sin MuPDF, MuPDF que no compila y los PDF con marcas, que no se pisan); `app/pruebas/mupdf_ios.sh`, 20 de 20
+    (nueva); `guardar_dos_caminos.py --sin-dibujo` con la herramienta de la nube, 14 de 14 y salida 0 (sin la opción y sin
+    PDFium, salida 1, como antes); `instalador.sh`, 16 de 16.
+  - Sin probar (no hay swiftc, Xcode ni Mac en la nube): que compile, que MuPDF 1.26.10 compile para el simulador (lo fabrica
+    la tarea la primera vez: unos minutos), el submenú del menú de edición, la hoja del comentario y ⌘S en Device Hub.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1782,6 +1818,14 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 23/12/2026 | El menú de edición, propio: solo «Copiar» (`UIEditMenuInteraction`, `editMenuInteraction(_:menuFor:suggestedActions:)`, sin las acciones que propone el sistema) (0.59) | Así sale siempre en español y solo con lo que la app hace; sus métodos, como en el ejemplo de Apple de la WWDC22 (sesión 10071) |
 | 23/12/2026 | Enlaces en el iPad: un toque en los internos salta (con «Volver a la página N»); las webs, solo `http` y `https`, tras preguntar (Cancelar o Abrir en Safari); los de fichero, un aviso; mantener pulsado un interno, su vista previa, que un toque lleva al destino (0.59) | El encargo: «preguntar antes de abrirla en Safari (no abrir nada solo)». En el Mac, ⌘+clic; en el iPad no hay ⌘ en el dedo. Un `file:` del PDF lleva al ordenador donde se hizo: en el iPad no existe. La vista previa, como la de los enlaces de iPadOS: se queda al soltar, hasta otro toque |
 | 23/12/2026 | La barra de búsqueda debajo de la de pestañas, empujando la lectura (no encima de ella); busca sola a los 0,35 s de dejar de escribir; Intro, el siguiente (0.59) | Encima taparía el principio de la página. En el registro, solo cuántas letras tiene lo buscado (en el Mac, sus 40 primeras): el encargo, «nunca el texto copiado ni lo buscado» |
+| 23/12/2026 | MuPDF del iPad, desde sus fuentes (la 1.26.10, la del Mac), en bibliotecas estáticas que fabrica la tarea del iPad y que antes se prueban en el Mac contra Python (0.60) | iOS no carga bibliotecas de fuera de la app y la de PyMuPDF es solo de macOS; la misma versión, para que `guardar.c` haga lo mismo que en el Mac. La descarga, con el visto bueno del usuario («Sí, descárgalo»); el tamaño y la suma, de la ficha de FreeBSD (graphics/mupdf, commit 30be6f7c de freebsd-ports, 28/9/2025), comprobados al bajarlo. Solo la biblioteca (sin X11, GLUT, libcrypto, OCR ni códigos de barras) y con todas sus letras, como PyMuPDF [Probable: más grande; para el iPad de verdad (0.61), quizá sin las CJK] |
+| 23/12/2026 | La 0.60, en dos: en ella, ver las marcas del PDF, resaltar, subrayar y tachar desde el menú de lo seleccionado, elegir una marca para su color, su comentario o borrarla, y guardar; en la 0.60.1, la paleta (la herramienta primero), las notas, los cuadros de texto y deshacer (0.60) | El usuario: «Sí, en dos». Una cosa por versión |
+| 23/12/2026 | Marcar desde el menú de edición de lo seleccionado, y un toque en una marca para su menú; los enlaces, antes que las marcas, como en el Mac (0.60) | Como Acrobat en el iPad (mantener pulsado el texto y elegir Resaltar en el menú) y PDF Expert (el menú al mantener pulsado; quitar una marca, desde el suyo). La herramienta primero (la paleta), en la 0.60.1. El dedo yerra más que el ratón: 4 puntos de holgura (en el Mac, 2) |
+| 23/12/2026 | Guardar solo, al dejar el documento (otra pestaña, la lista, cerrarlo) y al pasar la app al fondo, y con ⌘S (0.60) | El usuario: «Solo, al salir del documento o de la app»; Acrobat Reader guarda solo al cerrar un documento. Al fondo, con `beginBackgroundTask` (iPadOS da unos segundos para acabar). Al cerrar, si no se puede, se pregunta: perder las marcas sin el sí del usuario, nunca |
+| 23/12/2026 | En el simulador se guarda en el mismo PDF (I15 es del Mac) (0.60) | Los de los Documentos del simulador son copias que pone la tarea; los originales de iCloud, en la 0.61. Para no perder lo guardado, la tarea ya no pisa una copia que la app ha cambiado: apunta la suma de cada copia que pone (`Library/tcee-copias.tsv`); las puestas antes de la 0.60, sin suma, se pueden poner al día porque entonces la app no guardaba |
+| 23/12/2026 | Guardar en una copia en la carpeta de sustituir del mismo disco, que sustituye al fichero con `replaceItemAt` si sale bien y parece entera (0.60) | En el Mac, `guardar.c` escribe al final de la copia «(copia Mesa)»; en el iPad es el fichero que se lee: un fallo a medias (iPadOS que cierra la app al fondo) nunca puede dejarlo roto |
+| 23/12/2026 | Sin Python en el iPad: lo que la C pasaría a Python («usar-python») no se guarda, y el iPad no ofrece esos cambios (el comentario de una marca de otro tipo, los cuadros de texto) (0.60) | `guardar.c` solo hace lo que copia de PyMuPDF (§10b); lo demás, en el Mac. Si pasa, se dice y las marcas siguen sin guardar en su pestaña |
+| 23/12/2026 | `guardar_dos_caminos.py --sin-dibujo` para aprobar el MuPDF del iPad (0.60) | En la tarea del iPad no está el programa de las pruebas del visor (lo fabrica y lo tira `instalar_app.sh`) y en el Mac no hay pypdfium2: si todos los objetos y sus flujos salen iguales que con Python, el dibujo también. El dibujo de la herramienta del Mac ya se compara con PDFium al instalar la app |
 
 ## 3. Mapa de ficheros
 
@@ -1873,26 +1917,32 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/PruebasGuardarMarcas.swift` | Pruebas de `GuardarMarcas` (8, sin PDFium) | 0.57 |
 | `app/mac/Pruebas/CompararPDF.swift` | `pruebas-visor --comparar-pdf a b`: las marcas (`leerMarcas` + `juntar`) y el dibujo tal cual (`MotorPDFium.dibujoTalCual`) de dos PDF, iguales o no; lo usa el paso 5 del instalador | 0.57 |
 | `scripts/instalar_mupdf.sh` | Paso 5 del instalador: la copia de MuPDF de PyMuPDF, la herramienta, la prueba de los dos caminos y la aprobación; nunca para la instalación | 0.57 |
-| `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas | 0.57 |
+| `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas; desde la 0.60, `--sin-dibujo`: solo los objetos (lo usa `instalar_mupdf_ios.sh`) | 0.57 |
 | `scripts/visor/mupdf_nube.sh` | En la nube: PyMuPDF 1.26.5 en un entorno (`/tmp/venv-pymupdf1265`), la suma de su biblioteca y `tcee-guardar` fabricada con ella | 0.57 |
 | `~/.tcee/mupdf/` (Mac, fuera de git) | `1.26.10/lib/libmupdf.dylib` y `1.26.10/include/` (la copia de PyMuPDF), `tcee-guardar` y `aprobado` (`herramienta=` su suma, `mupdf=`, `pymupdf=`, `fecha=`) | 0.57 |
-| `app/ipad/AppTCEE.swift` | La app del iPad (§13): `AppTCEE` (`@main`; su línea al abrirse y la escena, también en código) y `EscenaTCEE` (`@objc`, la de Info.plist: la ventana con `PantallaPrincipal`) | 0.58 |
-| `app/ipad/PantallaPrincipal.swift` | La pantalla: la barra y, debajo, la lista o la lectura, colocadas a mano y apartadas de los botones de la ventana de iPadOS 26 (`layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`); ⌘+, ⌘−, ⌘0, ⌘W y ⌘O; desde la 0.59, la barra de búsqueda debajo de la de pestañas (`abrirBusqueda`, `cerrarBusqueda`, `programarBusqueda`, `buscarAhora`, `intro`, `pasoHallado`), copiar y buscar con las órdenes de edición del sistema (`copy`, `find`, `findNext`, `findPrevious` y `canPerformAction`), ⌘[, ⌘], ⌃⌘←, ⌃⌘→ y Esc, y la pregunta antes de abrir una web (`preguntarWeb`) | 0.58 |
-| `app/ipad/BarraPestanas.swift` | `BarraPestanas` (Documentos y las pestañas, que se desplazan a lo ancho) y `FichaPestana` (el nombre del PDF y su ×); desde la 0.59, la lupa a la derecha (`alBuscar`, `buscando`) | 0.58 |
+| `app/ipad/AppTCEE.swift` | La app del iPad (§13): `AppTCEE` (`@main`; su línea al abrirse y la escena, también en código) y `EscenaTCEE` (`@objc`, la de Info.plist: la ventana con `PantallaPrincipal`); desde la 0.60, la línea al abrirse dice también MuPDF | 0.58 |
+| `app/ipad/PantallaPrincipal.swift` | La pantalla: la barra y, debajo, la lista o la lectura, colocadas a mano y apartadas de los botones de la ventana de iPadOS 26 (`layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`); ⌘+, ⌘−, ⌘0, ⌘W y ⌘O; desde la 0.59, la barra de búsqueda debajo de la de pestañas (`abrirBusqueda`, `cerrarBusqueda`, `programarBusqueda`, `buscarAhora`, `intro`, `pasoHallado`), copiar y buscar con las órdenes de edición del sistema (`copy`, `find`, `findNext`, `findPrevious` y `canPerformAction`), ⌘[, ⌘], ⌃⌘←, ⌃⌘→ y Esc, y la pregunta antes de abrir una web (`preguntarWeb`); desde la 0.60, ⌘S (`guardarMarcas`), guardar antes de cerrar una pestaña (`cerrarPestana`, `preguntarCerrar`, `cerrarYa`), al pasar la app al fondo (`alFondo`, con `beginBackgroundTask`) y la hoja del comentario (`pedirComentario`) | 0.58 |
+| `app/ipad/BarraPestanas.swift` | `BarraPestanas` (Documentos y las pestañas, que se desplazan a lo ancho) y `FichaPestana` (el nombre del PDF y su ×); desde la 0.59, la lupa a la derecha (`alBuscar`, `buscando`); desde la 0.60, el nombre se pone al día sin rehacer la ficha (`FichaPestana.texto`: « •» con marcas sin guardar) | 0.58 |
 | `app/ipad/ListaPDF.swift` | `ListaPDF` (la tabla de los PDF de Documentos, con los abiertos marcados), `DocumentosTactil` (la lista, sin UIKit, por nombre como el Finder) y `DocumentoListado` | 0.58 |
-| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil`; desde la 0.59, en el lienzo, los recuadros de lo hallado y de lo seleccionado en dos capas encima de las páginas (`seleccionDe`, `hallazgosDe`, `recuadrosCambiados`, `ponerRecuadros`, los colores del Mac) y, en la vista, los gestos (un toque, el doble, el triple y mantener pulsado, en la de desplazamiento; `alEmpezarToque`, con su delegado), las asas (`colocarAsas`, `arrastrarAsa`), el menú de edición (`UIEditMenuInteraction`: `mostrarMenu`, `ocultarMenu`), el botón «Volver a la página N» (`ponerVolver`), la vista previa (`ponerPrevia`), `zoomPorDobleToque` y `desplazarPor` | 0.58 |
-| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil`; desde la 0.59, seleccionar (`GestoSeleccion`, `tocar`, `dobleToque`, `tripleToque`, `mantener`, `arrastrarAsa`, `actualizarSeleccion`, `refrescarSeleccion`, `lineasAsas`, `mostrarMenu`, `pedirLetras`, `pedirBordes`, R6), desplazar al llegar al borde (`mirarBorde`, `vueltaBorde`, `pararBorde`), copiar (`copiar`), buscar (`buscar`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `PestanaTactil.plegados`) y los enlaces (`pedirEnlaces`, `seguir`, `irADestino`, `irEnHistorial`, `volver`, `adelante`, `pedirPrevia`; `PestanaTactil.historial`), como MesaLectura | 0.58 |
+| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil`; desde la 0.59, en el lienzo, los recuadros de lo hallado y de lo seleccionado en dos capas encima de las páginas (`seleccionDe`, `hallazgosDe`, `recuadrosCambiados`, `ponerRecuadros`, los colores del Mac) y, en la vista, los gestos (un toque, el doble, el triple y mantener pulsado, en la de desplazamiento; `alEmpezarToque`, con su delegado), las asas (`colocarAsas`, `arrastrarAsa`), el menú de edición (`UIEditMenuInteraction`: `mostrarMenu`, `ocultarMenu`), el botón «Volver a la página N» (`ponerVolver`), la vista previa (`ponerPrevia`), `zoomPorDobleToque` y `desplazarPor`; desde la 0.60, la tercera capa del lienzo, con los adornos de las marcas (`adornosDe`, `ponerAdornos`: el contorno de la elegida y la señal de un comentario), el menú de edición que arma MesaTactil (`opcionesMenu`, `alElegirOpcion`, `elemento`, con submenús, y `willDismissMenuFor`, con el id de cada menú) y el aviso de abajo (`decir`) | 0.58 |
+| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil`; desde la 0.59, seleccionar (`GestoSeleccion`, `tocar`, `dobleToque`, `tripleToque`, `mantener`, `arrastrarAsa`, `actualizarSeleccion`, `refrescarSeleccion`, `lineasAsas`, `mostrarMenu`, `pedirLetras`, `pedirBordes`, R6), desplazar al llegar al borde (`mirarBorde`, `vueltaBorde`, `pararBorde`), copiar (`copiar`), buscar (`buscar`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `PestanaTactil.plegados`) y los enlaces (`pedirEnlaces`, `seguir`, `irADestino`, `irEnHistorial`, `volver`, `adelante`, `pedirPrevia`; `PestanaTactil.historial`), como MesaLectura; desde la 0.60, las marcas (`empezarMarcas`, `seguirMarcas`, `marcasLeidas`, `tocarMarca`, `soltarElegida`, `mostrarMenuMarca`, `opcionesMenu`, `elegirOpcion`, `marcarSeleccion`, `colorDeElegida`, `comentarElegida`, `borrarElegida`, `cambiar`, `repintarMarcas` con `PestanaTactil.versionMarcas`, `adornosMarcas`) y guardarlas (`guardarActual`, `guardarSiHace`, `guardarTodas`, `guardarAntesDeCerrar`, `guardar`, `guardado`, `trasGuardar`, `reabrirGuardado`; en `reabierto`, el diario al documento nuevo) | 0.58 |
 | `app/ipad/PedidosTactil.swift` | `PedidosTactil`: las reglas puras de MesaLectura, copiadas tal cual (`sintaxis_swift.py --ipad` lo comprueba), y `ConjuntoConCerrojo` (como `ConjuntoSeguro`) | 0.58 |
 | `app/ipad/TextoTactil.swift` | `TextoTactil`: las funciones puras de MesaLectura para seleccionar, copiar y buscar, copiadas tal cual (`textoDeSeleccion`, `sinLetras`, `primerHallado`, `pasoHallado` y siete números; `sintaxis_swift.py --ipad` lo comprueba), y las pocas del iPad: `lineaAsa`, `puntoDeAsa`, `enSeleccion` y `cuentaHallazgos` | 0.59 |
 | `app/ipad/SeleccionTactil.swift` | `RecuadroTactil` y `ClaveRecuadroTactil` (lo seleccionado y lo hallado), `AsaTactil` (las asas, con su arrastre) y `PreviaTactil` (la vista previa de un enlace) | 0.59 |
+| `app/ipad/MarcasTactil.swift` | `MarcasTactil` (una marca nueva de lo seleccionado, el menú de lo seleccionado y el de una marca, otro color y otro comentario, `mismoDibujo` y el encargo de guardar del diario: `encargo` y `paraGuardar`, como mesa.js), `OpcionMenuTactil`, `AccionMenuTactil`, `ResultadoGuardarTactil`, `RespuestaGuardar` y `GuardadoTactil` (`tcee_guardar` dentro de la app, en una copia que sustituye al fichero con `replaceItemAt`; sin MuPDF, `disponible` es falso) | 0.60 |
+| `app/ipad/ComentarioTactil.swift` | La hoja del comentario de una marca (o del texto de una nota): Cancelar, Hecho, ⌘↩ y Esc; bajarla con el dedo, como Cancelar | 0.60 |
 | `app/ipad/BuscadorTactil.swift` | `BarraBusquedaTactil`: el campo de búsqueda (`UISearchTextField`), cuántos hay y cuál se ve, anterior, siguiente y «Hecho» | 0.59 |
 | `app/ipad/RegistroTactil.swift` | `RegistroTactil` (en el simulador, `~/.tcee/ipad.log`) y `FallosTactil` (lo que dice al caerse y la pila, `~/.tcee/ipad-fallos.log`) | 0.58 |
 | `app/ipad/Info.plist` | La plantilla de Info.plist (con la escena; el guion pone versión, mínimo, plataforma, SDK y PDFium, y la pasa a binario) | 0.58 |
 | `app/ipad/nucleo.txt` | La lista del núcleo del visor: la única (la leen `instalar_ipad.sh` y `sintaxis_swift.py`) | 0.58 |
 | `app/ipad/pdfium.conf` | PDFium del simulador (y, sin usar aún, del iPad): versión, dirección, paquete, tamaño y sha256; desde la 0.58.1, también el de la biblioteca del simulador | 0.58 |
-| `scripts/instalar_ipad.sh` | Fabrica la app del iPad, la instala en un iPad del simulador con unos PDF de temas y la abre (§13), a la vista en Device Hub o en la app Simulator (0.58.1); registro en `app/.ipad.log` | 0.58 |
-| `app/pruebas/ipad.sh` | El guion con un Mac simulado: 33 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse; desde la 0.58.1, Device Hub y la suma de la biblioteca fijada; desde la 0.59, el primer caso mira también lo que dice que hay que probar) | 0.58 |
+| `scripts/instalar_ipad.sh` | Fabrica la app del iPad, la instala en un iPad del simulador con unos PDF de temas y la abre (§13), a la vista en Device Hub o en la app Simulator (0.58.1); registro en `app/.ipad.log`; desde la 0.60, con MuPDF (`instalar_mupdf_ios.sh`; si con él no compila, sin él) y sin pisar los PDF con marcas guardadas en la app (`Library/tcee-copias.tsv`) | 0.58 |
+| `app/ipad/mupdf.conf` | MuPDF del iPad (§10b): versión, dirección, nombre, tamaño y sha256 de las fuentes (de la ficha de FreeBSD) y las opciones de fabricar | 0.60 |
+| `scripts/instalar_mupdf_ios.sh` | MuPDF del iPad desde sus fuentes (§10b): descargar y comprobar, `make generate`, las dos bibliotecas para el Mac y para el simulador, la herramienta de prueba con las del Mac y sus dos pruebas, la aprobación y, para la app, `guardar.o` y las bibliotecas en `~/.tcee/mupdf-ios/<versión>/simulador`; nunca para la tarea | 0.60 |
+| `app/pruebas/mupdf_ios.sh` | `instalar_mupdf_ios.sh` con un Mac simulado: 20 casos (descargar y su suma, fabricar y cuándo otra vez, las dos pruebas y la aprobación, lo que deja, y cada «no») | 0.60 |
+| `app/pruebas/ipad.sh` | El guion con un Mac simulado: 36 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse; desde la 0.58.1, Device Hub y la suma de la biblioteca fijada; desde la 0.59, el primer caso mira también lo que dice que hay que probar; desde la 0.60, MuPDF —`instalar_mupdf_ios.sh` de mentira— en cada caso, y los PDF con marcas, que no se pisan) | 0.58 |
 | `~/.tcee/ipad/simulador`, `~/.tcee/ipad.log`, `~/.tcee/ipad-salida.log`, `~/.tcee/ipad-fallos.log` y `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/` (Mac, fuera de git) | El iPad del simulador que se eligió, el registro de la app, lo que dijo al abrirse, lo que dijo al caerse y PDFium del simulador (con `biblioteca.sha256`) | 0.58 |
+| `~/.tcee/mupdf-ios/1.26.10/` (Mac, fuera de git) | MuPDF del iPad (§10b, desde la 0.60): las fuentes descargadas y su paquete, `fuente/build/mac-arm64` y `sim-arm64` (solo las dos bibliotecas), `fabricado.txt`, `aprobado` y `simulador/` (`guardar.o`, las dos bibliotecas y `COPYING`, lo que enlaza la app); unos cientos de MB | 0.60 |
 
 **Núcleo del visor** (0.57, F6). Los ficheros de Visor/ que el proyecto del iPad (0.58) usará tal cual, sin AppKit: AlBorde,
 Busqueda, Clics, Coordenadas, Copiar, Cupo, Disposicion, Enlaces, GuardarMarcas, LibrosEnDisco, Marcas, Medidas, Motor, Notas,
@@ -4688,9 +4738,22 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 - **Actualizar** (si cambia PyMuPDF en el Mac): el instalador dice «no» (otra versión) y la Mesa sigue con Python. Para la nueva:
   `mupdf.conf` (versión, bytes y sumas), volver a leer en PyMuPDF cada método que usa `mesa_guardar.py`, cambiar lo que haga
   falta en `guardar.c` y repetir en la nube `guardar_dos_caminos.py` (y con `--corpus`) hasta que salga igual.
-- **iPad (0.60; hasta la 0.58 se decía 0.58, que es solo leer: §2):** MuPDF 1.26.10 desde sus fuentes, en bibliotecas estáticas (solo la biblioteca, sin X11 ni GLUT), el mismo
-  `guardar.c` dentro de la app con el mapa de módulo `CMuPDFGuardar`, y la misma prueba de los dos caminos (contra Python en
-  el Mac) antes de usarlo.
+- **iPad (desde la 0.60; §13):** MuPDF 1.26.10 desde sus fuentes (`app/ipad/mupdf.conf`: `mupdf-1.26.10-source.tar.gz` de
+  mupdf.com, 64 530 548 bytes, sha256 `1653f35b…a51437`, de la ficha de FreeBSD, graphics/mupdf, commit 30be6f7c de
+  freebsd-ports, 28/9/2025; el visto bueno del usuario a la descarga, el 23/12/2026), fabricado por
+  `scripts/instalar_mupdf_ios.sh` en `~/.tcee/mupdf-ios/1.26.10/`: `fuente/` (con `build/mac-arm64` y `build/sim-arm64`, solo
+  con sus dos bibliotecas: los objetos sueltos se borran), `fabricado.txt` (con qué se fabricó: versión, opciones, objetivos,
+  SDK y compilador; si cambia, otra vez), `aprobado` (las sumas de lo fabricado, de las bibliotecas del simulador y de
+  `guardar.c`; si cambia algo, se prueba otra vez) y, para la app, `simulador/` (`guardar.o`, `libmupdf.a`, `libmupdf-third.a`
+  y `COPYING`). Con `make generate` y `make libs`, las opciones de `mupdf.conf` (`build=release` y sin X11, GLUT, libcrypto,
+  objcopy, tesseract ni códigos de barras) y, en la orden, `CC`, `CXX`, `AR`, `RANLIB`, `XCFLAGS` y `XLDFLAGS` (§11): para el
+  simulador, `-target arm64-apple-ios17.0-simulator -isysroot <SDK>`; para el Mac, `-arch arm64 -mmacosx-version-min=13.0`.
+  Antes de aprobar, `tcee-guardar` hecha con las del Mac (y `-lc++`: harfbuzz es C++) tiene que pasar
+  `guardar_dos_caminos.py --sin-dibujo` y `prueba_mesa_guardar.py` con el Python de la Mesa; si no, «no». La app enlaza
+  `guardar.o` (el mismo `guardar.c`, compilado para el simulador), las dos bibliotecas y `-lc++`, con el módulo
+  `CMuPDFGuardar` (`-I app/mac/MuPDF`), y lleva su licencia (`MuPDF/COPYING`). Sin Python: «usar-python» es un fallo
+  (`RespuestaGuardar.paraElUsuario`). Actualizar: versión, nombre, tamaño y suma en `mupdf.conf` (la misma que la del Mac: si no
+  coinciden, el guion avisa), con el visto bueno del usuario a la descarga.
 
 ## 11. Entorno y trampas
 
@@ -4741,6 +4804,18 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
     `UIResponderStandardEditActions`, con `override` y `canPerformAction`), y el menú del sistema las llama (0.59). Un
     `UIKeyCommand` con el mismo atajo que una orden del menú choca («Ensure all keyboard shortcuts are unique», foro de Apple
     793039, con ⌘O y `LSSupportsOpeningDocumentsInPlace`) [Probable: sin probar aquí].
+- **MuPDF desde sus fuentes, en el Mac (0.60) [Suposición salvo lo citado: sin Mac en la nube; leído en su Makefile y
+  Makerules de la 1.26.10]:**
+  - El `make` de macOS es GNU Make 3.81: el Makefile de MuPDF solo usa `$(file …)` con la 4.0 o más (`USE_ARGUMENT_FILE`).
+  - Makerules, en Darwin, pone `CC = xcrun cc`, `AR = xcrun ar`, `RANLIB = xcrun ranlib` y `HAVE_GLUT := yes`, y busca
+    libcrypto con pkg-config: las variables de la orden mandan sobre las del Makefile, así que se pasan todas (con
+    `HAVE_LIBCRYPTO=no`, tampoco la de Homebrew).
+  - `make generate` antes de fabricar para otro sistema: lo que se genera (letras en C, perfiles ICC, cmaps, util.js, el gperf de
+    CSS) se hace con herramientas de este Mac (bash, xxd, python3, sed, gperf).
+  - Harfbuzz es C++: la herramienta de prueba y la app, con `-lc++`.
+- **Nube, guiones con heredoc:** un `<<'EOF'` cuyo texto lleva una línea «EOF» (otro heredoc dentro) acaba ahí y lo que sigue lo
+  ejecuta bash, línea a línea. Para un guion de Python con heredocs dentro, otra palabra de cierre, o mejor un fichero aparte
+  (23/12/2026: pasó con `app/pruebas/ipad.sh`; sin daños, comprobado).
 - **VM del puente (`device_bash`):**
   - Es Linux: no compila Swift ni tiene PDFKit. Tiene python3 con pypdf 7.1.1 y no tiene pypdfium2.
   - Cada llamada dura como mucho 180 s; leer los 2339 PDF locales con pypdf costó 141 s.
@@ -4845,6 +4920,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.60 | La cuarta de F6 (§1, §2, §10b, §13): las marcas en el iPad del simulador. MuPDF desde sus fuentes (`scripts/instalar_mupdf_ios.sh`, `app/ipad/mupdf.conf`) dentro de la app; resaltar, subrayar y tachar desde el menú de lo seleccionado; elegir una marca (contorno, color, comentario, Borrar); el diario al motor, con la versión de cada página; guardar solo en el mismo PDF (al dejar la pestaña, al cerrarla, al fondo y con ⌘S), en una copia que sustituye al fichero; `MarcasTactil.swift` y `ComentarioTactil.swift`, nuevos; la tarea no pisa los PDF con marcas; `guardar_dos_caminos.py --sin-dibujo`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `mupdf_ios.sh` 20/20; `guardar_dos_caminos.py --sin-dibujo` 14/14 (salida 0); `instalador.sh` 16/16. Sin compilar ni fabricar MuPDF: la primera vez, la de la tarea |
 | 23/12/2026 | 0.59 | La tercera de F6 (§1, §2, §13): en el iPad del simulador, seleccionar (mantener pulsado, doble y triple toque, asas, la regla de columnas y desplazar al llegar al borde), copiar (el menú de edición con «Copiar», ⌘C, la regla de Copiar, Repetidos y Notas), los enlaces (un toque, «Volver a la página N», ⌘[ ⌘] ⌃⌘← ⌃⌘→, la vista previa al mantener pulsado, las webs preguntando) y buscar (la lupa y ⌘F, sin tildes, R7); R6 y R7 en `MesaTactil`; `app/ipad/TextoTactil.swift` (copia de lo puro de MesaLectura, comprobada), `SeleccionTactil.swift` y `BuscadorTactil.swift`, nuevos; el registro, sin lo copiado ni lo buscado. El núcleo y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas (la copia de `TextoTactil`, con tres cambios metidos a propósito, los tres vistos); `app/pruebas/ipad.sh` 33/33 (con el guion de la 0.58, 1 falla); `instalador.sh` 16/16. Sin compilar: la primera fabricación, la de la tarea |
 | 23/12/2026 | 0.58.3 | Notas para el agente, `\agente{…}` (§1; ESCRITURA.md; APP.md §8; GUIA_TEMAS.md §7 y §8): `extension/notasClaude.js` reescrito, con su prueba con TeX; en la app, `latexcm.js` (el pintado entero, los avisos, el `%`), `latexhtml.js` (Limpio, en su sitio; los párrafos con listas o fórmulas, en `div`), `escritura.js` (⌃C), `latex.js`, `editor.js` y `agente.js`; en el panel 0.58.3, `notasClaudeVista.js`, `extension.js`, `parser.js` y `progreso.js` (sin `lineasTeX` ni `notasClaudeAparte`); `scripts/notas_claude_migrar.js` (la definición en los 146 preámbulos y las 216 notas antiguas, aprobado por el usuario: se aplica en el Mac tras el traslado); `compilar.sh`; `herramientas/medir_paginas_texto.py`. T no cambia | Nube: notas_claude 114/114 (33 con el mismo DVI y 4 errores avisados), notas_claude_vscode 75/75, ver_notasclaude 82, ver_formulas_renglon 11, prueba_notas_claude_migrar 17/17; las demás del editor y del panel, como antes; con los 146 temas, los títulos y los pendientes, iguales (salvo 11 títulos que llevaban la palabra «magenta» de una nota). Sin WebKit en la nube: el pintado, en el Mac |
 | 23/12/2026 | 0.58.2 | Notas para Claude en comentario (§1; ESCRITURA.md; APP.md §8; GUIA_TEMAS.md §7 y §8): `extension/notasClaude.js` y su prueba con TeX; en la app, `latexcm.js` (las notas de color antiguas, calculadas en todo el tema; las nuevas; el margen; ⌘→; las fórmulas por renglón), `latexhtml.js` (Limpio), `escritura.js` (⌃C, Intro), `agente.js` y `latex.js`; en el panel 0.58.2, `notasClaudeVista.js`, `extension.js`, `parser.js` (`lineasTeX`) y `progreso.js` (`notasClaudeAparte`); `scripts/notas_claude_migrar.js` (la conversión de las 205 notas magenta, por aprobar). T no cambia | Nube: notas_claude 82/82, notas_claude_vscode 69/69, ver_notasclaude 62, ver_formulas_renglon 11 (con el código anterior fallan 3), prueba_notas_claude_migrar 49/49; las demás del editor y del panel, como antes; traslado ensayado dos veces. Sin WebKit en la nube: el pintado en el Mac, por probar |
@@ -4950,9 +5026,10 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 **Qué hace (0.58).** En el simulador del iPad, la app abre los PDF de sus Documentos en pestañas: desplazamiento continuo,
 zoom (pellizco, doble toque y, con teclado, ⌘+, ⌘− y ⌘0), páginas nítidas a la escala de la pantalla (I12, `Encaje`) y los
 trozos del zoom alto, dibujado todo por el motor del núcleo (PDFium), el mismo de la Mesa del Mac. Las reglas de memoria R1–R5,
-como en el Mac; desde la 0.59, también R6 y R7, con seleccionar, copiar, los enlaces y buscar (abajo). Aún no: marcas (0.60, con
-MuPDF desde sus fuentes e iCloud), el Pencil y el iPad de verdad (0.61) ni la memoria y los conflictos de iCloud en él (0.62).
-Las decisiones, en §2 (filas del 23/12/2026, «(0.58)» y «(0.59)»); los ficheros, en §3; las trampas del simulador, en §11.
+como en el Mac; desde la 0.59, también R6 y R7, con seleccionar, copiar, los enlaces y buscar, y desde la 0.60, las marcas, con
+MuPDF desde sus fuentes (abajo). Aún no: la paleta, las notas, los cuadros de texto y deshacer (0.60.1), iCloud, el Pencil y el
+iPad de verdad (0.61) ni la memoria y los conflictos de iCloud en él (0.62). Las decisiones, en §2 (filas del 23/12/2026,
+«(0.58)», «(0.59)» y «(0.60)»); los ficheros, en §3; las trampas del simulador, en §11.
 
 **Seleccionar, copiar, enlaces y buscar (0.59).** Lo de la Mesa del Mac de F3 (§7) y la búsqueda (0.29), con sus reglas, las
 del núcleo, tal cual; lo que en el Mac hace MesaLectura con ellas (estado, gestos, lo que se pide al motor) lo hace
@@ -4993,6 +5070,40 @@ del núcleo, tal cual; lo que en el Mac hace MesaLectura con ellas (estado, gest
   página que se lee. Cambiar de pestaña lo deja y, con la barra abierta, se busca en la nueva; la lista de documentos la cierra.
 - En el registro, solo cuentas y tiempos: ni lo copiado ni lo buscado (de esto, cuántas letras tiene).
 
+**Las marcas (0.60).** Lo de la Mesa del Mac de F4 que trae la 0.60 (§7b: 0.48–0.50), con las reglas del núcleo tal cual
+(`Marcas`, `DiarioMarcas`, `ColorMarca` y, en el motor, `AnotacionesPDFium` y `PintorMarcas`); lo de MesaLectura, en
+`MesaTactil`, y lo puro, en `MarcasTactil.swift`:
+- Leer: al abrir una pestaña (y tras guardar), sus marcas, por tandas de 16 páginas en la cola del motor
+  (`MotorPDFium.leerMarcas`, que abre y cierra el PDF aparte), esperando si hay imágenes en camino o se pellizca; juntas por su
+  id (`Marcas.juntar`), con el diario encima (`Marcas.aplicar`) y la geometría de las páginas que tienen alguna. Las pinta el
+  motor desde la 0.58 (I13), como en el Mac.
+- Hacer: con algo seleccionado, el menú de edición (`MarcasTactil.menuSeleccion`): Copiar, Resaltar, Subrayar y Tachar. Los
+  renglones, los de copiar (`TextoTactil.textoDeSeleccion`, en el espacio del PDF; un resaltado, en franjas), en una marca nueva
+  con el id de mesa.js (`tcee-<ms en base 36>-<n>`) y el color del pincel (el último elegido, en `UserDefaults`; tachar,
+  siempre rojo). Lo seleccionado, fuera.
+- Elegir: un toque sin enlace debajo (los enlaces, antes, como en el Mac) elige la marca de debajo (`Marcas.enPunto`, con 4
+  puntos de holgura), con su contorno (1,5 puntos de la pantalla con cualquier zoom, el azul de las selecciones) y su menú
+  (`MarcasTactil.menu`); otro toque en ella saca o quita el menú; uno fuera, o empezar a seleccionar, la suelta.
+- Su menú: Color (un submenú con los cuatro del pincel, el suyo marcado; resaltados y subrayados), Comentar… o Comentario… (la
+  hoja `ComentarioTactil`; de una nota, su texto) y Borrar (una nueva sale del diario; una del fichero queda borrada en él,
+  hasta guardar). Mensajes para un agente, cuadros de texto y marcas de otros tipos: solo Borrar. Las que tienen comentario
+  llevan la señal del Mac (un punto de su color al final). Tras borrar, el aviso «Marca borrada» (deshacer, en la 0.60.1).
+- Pintar: cada cambio va al diario de la pestaña, y el diario, al motor (`ponerDiario`, con las páginas que hay que volver a
+  preparar); si cambia el dibujo, esas páginas suben de versión (`PestanaTactil.versionMarcas`: una imagen pedida antes no
+  vale y se pide otra vez), salen del cupo y, mientras llega lo nuevo, se ve la imagen de antes (como la foto de R3). Un
+  documento reabierto (R3, o tras guardar) recibe el diario antes de dibujar nada.
+- Guardar (`MesaTactil.guardar`): solo, al pasar a otra pestaña, al volver a la lista, al cerrarla (si no se puede, se pregunta:
+  «Cerrar sin guardar» o «Dejarla abierta») y al pasar la app al fondo (todas, con `beginBackgroundTask`); con ⌘S, ya, con un
+  aviso. El encargo sale del diario (`MarcasTactil.encargo`, como `guardar` de mesa.js) y lo hace `GuardadoTactil` en su cola:
+  copia el PDF a la carpeta de sustituir del mismo disco, `tcee_guardar` en la copia y, si sale bien y la copia parece entera,
+  `replaceItemAt`. Después, como `pasarA` en el Mac: lo guardado pasa al fichero (`DiarioMarcas.trasGuardar`: lo cambiado
+  mientras, sigue sin guardar), la huella es la nueva, el documento se abre otra vez del fichero (lo que se ve no cambia) y las
+  marcas se vuelven a leer; si se guardó mientras se reabría (R3), se reabre otra vez. Si cambió algo mientras y se pidió
+  guardar, otra vez. La pestaña lleva « •» mientras tenga algo sin guardar. Sin MuPDF, un aviso, una vez por pestaña.
+- Registro: `lectura marcas` (cuántas de cada tipo), `marcar`, `marca elegida`, `marca cambiada` (cuántos cambios sin guardar
+  de cada clase), `guardar` (puestas, quitadas, al final o entero, el tiempo o el código del fallo) y `cerrar` sin guardar;
+  nunca su texto ni sus comentarios.
+
 **Cómo se fabrica y se prueba** (`scripts/instalar_ipad.sh`, tarea *Probar la app en el simulador de iPad*; nunca toca la
 app del Mac):
 1. Xcode con el SDK del simulador (si `xcode-select` apunta a las herramientas de la línea de órdenes, el Xcode de
@@ -5002,12 +5113,17 @@ app del Mac):
    el visto bueno del usuario (§10; se bajó el 23/12/2026); la suma de la biblioteca de dentro se apuntó entonces
    (`biblioteca.sha256`) y, desde la 0.58.1, está fijada en `pdfium.conf`: manda ella, y una biblioteca que no la cumpla se
    saca otra vez del paquete.
+   Desde la 0.60, MuPDF para guardar las marcas (§10b): `scripts/instalar_mupdf_ios.sh`; la primera vez, la descarga (61,5 MB)
+   y unos minutos de fabricar y probar; las demás, solo `guardar.c` para el simulador. Si dice que no, la app, sin guardar.
 3. `swiftc -O -parse-as-library -swift-version 5 -module-name TCEE -target arm64-apple-ios17.0-simulator`, con el núcleo
    (`app/ipad/nucleo.txt`) y `app/ipad/*.swift`, en un solo módulo. Si con PDFium no compila, lo intenta sin él (I8) y el
-   error de antes queda en el registro.
-4. `TCEE.app`: Info.plist (de `app/ipad/Info.plist`, con la escena), PkgInfo, PDFium y sus licencias, firmado ad hoc.
+   error de antes queda en el registro. Desde la 0.60, con `-I app/mac/MuPDF`, `guardar.o`, las dos bibliotecas y `-lc++`; si
+   con MuPDF no compila, primero sin él.
+4. `TCEE.app`: Info.plist (de `app/ipad/Info.plist`, con la escena), PkgInfo, PDFium y sus licencias (y, desde la 0.60, la de
+   MuPDF, `MuPDF/COPYING`), firmado ad hoc.
 5. El simulador: el iPad de la otra vez (`~/.tcee/ipad/simulador`) o uno nuevo, «iPad para TCEE»; lo arranca, instala la app,
-   copia a sus Documentos cuatro PDF compilados de temas (solo al simulador, nunca a git) y la abre con
+   copia a sus Documentos cuatro PDF compilados de temas (solo al simulador, nunca a git; desde la 0.60, sin pisar los que la
+   app ha cambiado, con marcas guardadas: `Library/tcee-copias.tsv`, en sus datos) y la abre con
    `SIMCTL_CHILD_MallocSpaceEfficient=1`. Si se cae al abrirse, enseña lo que dijo y su informe. El iPad se ve en la app
    Simulator del Xcode que se usa, si la trae (Xcode 26 o anterior), y si no, en Device Hub, con él a la vista (§11; desde la
    0.58.1).
@@ -5016,15 +5132,16 @@ app del Mac):
 
 **Pruebas.** En la nube no hay swiftc: `python3 scripts/visor/sintaxis_swift.py --ipad` (sintaxis de `app/ipad`, nada del
 Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales —en `PedidosTactil.swift` y, desde la 0.59, en
-`TextoTactil.swift`— e Info.plist) y `bash app/pruebas/ipad.sh` (el guion con un Mac simulado, 33 casos; desde la 0.59, el
-primero mira también lo que dice que hay que probar). La primera fabricación de verdad, la del usuario con la tarea el
+`TextoTactil.swift`— e Info.plist), `bash app/pruebas/ipad.sh` (el guion con un Mac simulado, 36 casos; desde la 0.59, el
+primero mira también lo que dice que hay que probar; desde la 0.60, MuPDF) y, desde la 0.60, `bash app/pruebas/mupdf_ios.sh`
+(`instalar_mupdf_ios.sh` con un Mac simulado, 20 casos). La primera fabricación de verdad, la del usuario con la tarea el
 23/12/2026, compiló a la primera: 0 errores y 2 avisos de Swift 6.4 (#ImplicitStrongCapture), quitados en la 0.58.1. La 0.59,
-escrita sin compilador como la 0.58 y con las mismas formas (`[weak self]` también en los cierres de fuera), está sin fabricar.
+escrita sin compilador como la 0.58 y con las mismas formas (`[weak self]` también en los cierres de fuera), compiló y la probó
+el usuario el mismo día (18:48: «todo perfecto»). La 0.60, también sin compilador, está sin fabricar.
 
 **Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift` y `TextoTactil.swift`, al núcleo cuando se
 toque el Mac; en el iPad de verdad (0.61), la firma con la cuenta del usuario (`codesign` o `xcodebuild`), las IOSurface en la
 capa (§2) y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
-seleccionar, como en el Mac). Por ver en el simulador (0.59): que compile (el `override` de `find`, `findNext` y
-`findPrevious`, [Probable]: como el de `copy`, del mismo protocolo), los gestos con el ratón de Device Hub y si Device Hub pasa
-⌘C y ⌘F a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de
+seleccionar, como en el Mac). Por ver en el simulador (0.60): que compile, que MuPDF 1.26.10 compile para el simulador y pase
+sus dos pruebas en el Mac, el submenú de colores en el menú de edición, la hoja del comentario y si Device Hub pasa ⌘S a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de
 iPadOS 26 (el foro de Apple 793039, con `LSSupportsOpeningDocumentsInPlace`) [Suposición: sin probar].
