@@ -118,6 +118,7 @@ if [ -f "$FUENTE/pdfium.conf" ]; then
     [ -n "$ESPERADA" ] || ESPERADA="$(cat "$DIR/biblioteca.sha256" 2>/dev/null)"
     BIB="$(biblioteca)"
     if [ -z "$BIB" ] || [ -z "$ESPERADA" ] || [ "$(suma "$BIB")" != "$ESPERADA" ]; then
+      [ -n "$BIB" ] && [ -n "$ESPERADA" ] && echo "PDFium: la biblioteca de ${DIR/#$HOME/~} no cumple su suma; la saco otra vez del paquete."
       if [ "$(suma "$PAQ")" != "$PDFIUM_SHA256_SIMULADOR" ]; then
         echo ""
         echo "Descargando PDFium para el simulador ($PDFIUM_PAQUETE_SIMULADOR, versión $PDFIUM_VERSION, $PDFIUM_BYTES_SIMULADOR bytes)"
@@ -349,8 +350,28 @@ if [ "$ESTADO" != "Booted" ]; then
     grep -qi "current state: Booted" "$TMP/arranque.txt" || { cat "$TMP/arranque.txt"; fallo "El simulador no ha podido arrancar."; }
   fi
 fi
-SIMULADOR="${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null)}/Applications/Simulator.app"
-if [ -d "$SIMULADOR" ]; then open "$SIMULADOR" --args -CurrentDeviceUDID "$UDID"; else open -a Simulator --args -CurrentDeviceUDID "$UDID"; fi
+# 0.58.1: enseñar el iPad. Xcode 27 ya no trae la app Simulator: la sustituye Device Hub (com.apple.dt.Devices), que pone a la
+# vista un simulador concreto con el enlace devices://device/open?id=<UDID> (como Expo, octubre de 2026). Primero, la app
+# Simulator del Xcode que se usa, si la trae (Xcode 26 o anterior); si no, Device Hub con el enlace o, si no lo entiende, por su
+# identificador. En la primera prueba, el 23/12/2026 con Xcode 27.3, se buscaba solo Simulator y no salió ninguna ventana. Si
+# nada vale, se dice cómo abrirlo a mano. Se llama otra vez al final, para traerlo delante con la app ya abierta
+DEV="${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null)}"
+VISOR_IPAD=""
+ensenar_ipad() {
+  if [ -d "$DEV/Applications/Simulator.app" ] && open "$DEV/Applications/Simulator.app" --args -CurrentDeviceUDID "$UDID" 2>/dev/null; then
+    VISOR_IPAD="la app Simulator"
+  elif open "devices://device/open?id=$UDID" 2>/dev/null || open -b com.apple.dt.Devices 2>/dev/null; then
+    VISOR_IPAD="Device Hub"
+  else
+    return 1
+  fi
+}
+if ensenar_ipad; then
+  echo "Para verlo: $VISOR_IPAD."
+else
+  echo "Aviso: no encuentro Device Hub ni la app Simulator para enseñarte el iPad. Ábrelo tú: en Xcode, Xcode › Open Developer"
+  echo "   Tool › Device Hub (o Simulator, con un Xcode anterior al 27), y elige allí el $NOMBRE_IPAD."
+fi
 xcrun simctl bootstatus "$UDID" -b > "$TMP/estado.txt" 2>&1 &
 ESPERANDO=$!
 SEGUNDOS=0
@@ -359,7 +380,7 @@ while kill -0 "$ESPERANDO" 2>/dev/null; do
   SEGUNDOS=$((SEGUNDOS + 1))
   if [ "$SEGUNDOS" -ge 240 ]; then
     kill "$ESPERANDO" 2>/dev/null
-    fallo "El simulador no acabó de arrancar en 4 minutos. Ciérralo (Simulator › Quit Simulator) y vuelve a lanzar la tarea."
+    fallo "El simulador no acabó de arrancar en 4 minutos. Cierra Device Hub (o la app Simulator) y vuelve a lanzar la tarea."
   fi
 done
 wait "$ESPERANDO" || { tail -5 "$TMP/estado.txt"; fallo "El simulador no ha podido arrancar (justo encima)."; }
@@ -434,11 +455,12 @@ if ! kill -0 "$PID" 2>/dev/null; then
   done
   fallo "La app del iPad se cierra al abrirse (lo que dijo está justo encima). Díselo a Claude."
 fi
-[ -d "$SIMULADOR" ] && open "$SIMULADOR"
+[ -n "$VISOR_IPAD" ] && ensenar_ipad
 
 echo ""
-echo "✅ La app TCEE $VERSION del iPad está abierta en el simulador ($NOMBRE_IPAD, iPadOS $SISTEMA_IPAD)."
+echo "✅ La app TCEE $VERSION del iPad está abierta en el simulador ($NOMBRE_IPAD, iPadOS $SISTEMA_IPAD)$([ -n "$VISOR_IPAD" ] && echo ", a la vista en $VISOR_IPAD")."
 echo "   Qué probar (main/APP.md §21, «0.58»): toca un PDF de la lista. Arrastra con el ratón para desplazarte (hace de dedo);"
-echo "   con ⌥ (Option) pulsado y arrastrando, pellizcas para ampliar o alejar; doble clic acerca o vuelve al ancho. Las letras"
-echo "   tienen que verse nítidas al parar. «Documentos» abre otro PDF en otra pestaña; la × la cierra."
+echo "   para ampliar o alejar, pellizca en el trackpad (en la app Simulator de antes de Xcode 27, también ⌥ y arrastrar); el"
+echo "   doble clic acerca o vuelve al ancho. Las letras tienen que verse nítidas al parar. «Documentos» abre otro PDF en otra"
+echo "   pestaña; la × la cierra."
 echo "   Registro de la app: ~/.tcee/ipad.log. Cuando acabes, díselo a Claude."

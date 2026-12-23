@@ -55,6 +55,7 @@ poner_conf() {      # el pdfium.conf del Mac simulado, con la suma del paquete f
   local paquete="$SIM/paquete-$1.tgz"
   sed -e "s|^PDFIUM_SHA256_SIMULADOR=.*|PDFIUM_SHA256_SIMULADOR=\"$(sha256sum "$paquete" | cut -d' ' -f1)\"|" \
       -e "s|^PDFIUM_BYTES_SIMULADOR=.*|PDFIUM_BYTES_SIMULADOR=$(wc -c < "$paquete" | tr -d ' ')|" \
+      -e "s|^PDFIUM_SHA256_BIBLIOTECA_SIMULADOR=.*|PDFIUM_SHA256_BIBLIOTECA_SIMULADOR=\"\"|" \
       "$SIM/pdfium.conf.original" > "$CONF"
   cp "$paquete" "$SIM/paquete-actual.tgz"
 }
@@ -230,10 +231,19 @@ cat > "$SIM/bin/xcode-select" <<'EOF'
 echo "/Library/Developer/CommandLineTools"
 EOF
 printf '#!/bin/bash\necho 26.5.2\n' > "$SIM/bin/sw_vers"
-for c in install_name_tool codesign open; do
+for c in install_name_tool codesign; do
   printf '#!/bin/bash\necho "%s $*" >> "%s/llamadas.txt"\n[ "%s" = codesign ] && [ -n "${SIM_FALLO_FIRMA:-}" ] && exit 1\nexit 0\n' "$c" "$SIM" "$c" > "$SIM/bin/$c"
 done
 printf '#!/bin/bash\nexit 0\n' > "$SIM/bin/xattr"
+# open: Device Hub (Xcode 27) entiende su enlace devices:// y su identificador; con SIM_SIN_VISOR no hay ni Device Hub ni Simulator
+cat > "$SIM/bin/open" <<EOF
+#!/bin/bash
+echo "open \$*" >> "$SIM/llamadas.txt"
+if [ -n "\${SIM_SIN_VISOR:-}" ]; then
+  case "\$*" in devices://*|"-b com.apple.dt.Devices"*|*Simulator*) exit 1 ;; esac
+fi
+exit 0
+EOF
 chmod +x "$SIM/bin/"*
 
 # Los temas: seis PDF compilados (X.Y.N/X.Y.N.pdf, de tamaños distintos) y uno que no es el del tema
@@ -264,11 +274,20 @@ caso() {
   esac
   [ "$aparatos" = "arrancado" ] && : > "$E/arrancado-UDID-AIR11"
   cp "$SIM/sistemas.json" "$E/sistemas.json"
-  local v dos="" sin_temas="" previo=""
+  local v dos="" sin_temas="" previo="" fijada="" tocada=""
   for v in "$@"; do
     case "$v" in
       SIM_SIN_IOS=1) cp "$SIM/sistemas-vacio.json" "$E/sistemas.json" ;;
       SIM_XCODE_EN_APLICACIONES=1) mkdir -p "$SIM/home/Applications/Xcode.app/Contents/Developer" ;;
+      SIM_XCODE26=1) mkdir -p "$SIM/home/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app" ;;
+      SIM_SUMA_FIJADA=*)   # la suma de la biblioteca, fijada en pdfium.conf (desde la 0.58.1): la de verdad del paquete falso, u otra
+        fijada="${v#SIM_SUMA_FIJADA=}"
+        local b="$SIM/p-marco/lib/pdfium.framework/pdfium" suma
+        [ "$paquete" = "dylib" ] && b="$SIM/p-dylib/lib/libpdfium.dylib"
+        suma="$(sha256sum "$b" | cut -d' ' -f1)"
+        [ "$fijada" = "mala" ] && suma="$(printf '%064d' 0)"
+        sed -i "s|^PDFIUM_SHA256_BIBLIOTECA_SIMULADOR=.*|PDFIUM_SHA256_BIBLIOTECA_SIMULADOR=\"$suma\"|" "$CONF" ;;
+      SIM_BIBLIOTECA_TOCADA=1) tocada=1 ;;
       SIM_DOS_VECES=1) dos=1 ;;
       SIM_SIN_TEMAS=1) sin_temas=1 ;;
       SIM_PREVIO=*) previo="${v#SIM_PREVIO=}" ;;
@@ -284,6 +303,10 @@ caso() {
     paquete) cp "$SIM/paquete-$paquete.tgz" "$DIRPDF/$PDFIUM_PAQUETE_SIMULADOR" ;;
     malo) cp "$SIM/paquete-malo.tgz" "$DIRPDF/$PDFIUM_PAQUETE_SIMULADOR" ;;
   esac
+  if [ -n "$tocada" ]; then     # el paquete, guardado, y la biblioteca sacada, cambiada después
+    cp "$SIM/paquete-$paquete.tgz" "$DIRPDF/$PDFIUM_PAQUETE_SIMULADOR"
+    echo "biblioteca cambiada" > "$DIRPDF/lib/pdfium.framework/pdfium"
+  fi
   local veces=1; [ -n "$dos" ] && veces=2
   local codigo=0 vez
   for vez in $(seq 1 $veces); do
@@ -358,7 +381,8 @@ PY
         grep -q "header \"$f\"" "$SIM/mapa.txt" 2>/dev/null || motivo="$motivo el mapa de módulo no lleva $f;"
       done
       grep -q "link" "$SIM/mapa.txt" 2>/dev/null && motivo="$motivo el mapa de módulo enlaza (la biblioteca va por su ruta);"
-      [ -s "$DIRPDF/biblioteca.sha256" ] || motivo="$motivo no apuntó la suma de la biblioteca;"
+      [ -s "$DIRPDF/biblioteca.sha256" ] || [ -n "$fijada" ] || motivo="$motivo no apuntó la suma de la biblioteca;"
+      [ -n "$fijada" ] && grep -q "Queda apuntada" "$SIM/salida.txt" && motivo="$motivo apuntó otra suma con la suya fijada;"
     fi
     if [ "$pdfium" = "sin" ]; then
       printf '%s' "$llamada" | grep -q "CPDFium" && motivo="$motivo se enlazó con PDFium;"
@@ -382,6 +406,7 @@ PY
       SIM_ESPERA_TEXTO=*) grep -qF "${v#SIM_ESPERA_TEXTO=}" "$SIM/salida.txt" || motivo="$motivo no dice «${v#SIM_ESPERA_TEXTO=}»;" ;;
       SIM_ESPERA_LLAMADA=*) grep -qF "${v#SIM_ESPERA_LLAMADA=}" "$SIM/llamadas.txt" 2>/dev/null || motivo="$motivo sin la llamada «${v#SIM_ESPERA_LLAMADA=}»;" ;;
       SIM_SIN_LLAMADA=*) grep -qF "${v#SIM_SIN_LLAMADA=}" "$SIM/llamadas.txt" 2>/dev/null && motivo="$motivo con la llamada «${v#SIM_SIN_LLAMADA=}»;" ;;
+      SIM_SIN_TEXTO=*) grep -qF "${v#SIM_SIN_TEXTO=}" "$SIM/salida.txt" && motivo="$motivo dice «${v#SIM_SIN_TEXTO=}»;" ;;
     esac
   done
   if [ -n "$dos" ]; then
@@ -398,6 +423,21 @@ PY
 caso "todo bien (PDFium ya sacado, con su marco)" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_TEXTO=Simulador: iPad Pro 13-inch (M5), iPadOS 27.3" "SIM_ESPERA_LLAMADA=simctl boot UDID-PRO13" \
   "SIM_ESPERA_TEXTO=✅ La app TCEE" "SIM_ESPERA_TEXTO=copiados ahora"
+caso "Xcode 27, sin la app Simulator: el iPad, a la vista en Device Hub" 0 con marco sacado normal UDID-PRO13 \
+  "SIM_ESPERA_LLAMADA=open devices://device/open?id=UDID-PRO13" "SIM_ESPERA_TEXTO=a la vista en Device Hub" \
+  "SIM_SIN_LLAMADA=Simulator.app"
+caso "Xcode 26: la app Simulator de ese Xcode, no Device Hub" 0 con marco sacado normal UDID-PRO13 SIM_SIN_SDK=1 \
+  SIM_XCODE_EN_APLICACIONES=1 SIM_XCODE26=1 "SIM_ESPERA_TEXTO=a la vista en la app Simulator" "SIM_SIN_LLAMADA=devices://" \
+  "SIM_ESPERA_LLAMADA=Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID UDID-PRO13"
+caso "ni Device Hub ni Simulator: dice cómo verlo y la abre igual" 0 con marco sacado normal UDID-PRO13 SIM_SIN_VISOR=1 \
+  "SIM_ESPERA_TEXTO=Xcode › Open Developer" "SIM_ESPERA_TEXTO=Tool › Device Hub" "SIM_SIN_TEXTO=a la vista en"
+caso "la suma de la biblioteca, fijada: la comprueba y no apunta otra" 0 con marco sacado normal UDID-PRO13 \
+  SIM_SUMA_FIJADA=buena "SIM_SIN_TEXTO=la saco otra vez"
+caso "solo el paquete y la suma fijada: lo saca y la cumple" 0 con marco paquete normal UDID-PRO13 SIM_SUMA_FIJADA=buena
+caso "biblioteca cambiada: la saca otra vez del paquete, sin descargar" 0 con marco sacado normal UDID-PRO13 \
+  SIM_SUMA_FIJADA=buena SIM_BIBLIOTECA_TOCADA=1 "SIM_ESPERA_TEXTO=no cumple su suma; la saco otra vez del paquete"
+caso "la biblioteca del paquete no cumple la suma fijada: sin PDFium" 0 sin marco paquete normal UDID-PRO13 \
+  SIM_SUMA_FIJADA=mala "SIM_ESPERA_TEXTO=no coincide con su suma"
 caso "solo el paquete: lo saca y apunta la suma de la biblioteca" 0 con marco paquete normal UDID-PRO13 \
   "SIM_ESPERA_TEXTO=Queda apuntada en"
 caso "sin PDFium en el Mac: lo descarga (con su nombre, tamaño y suma)" 0 con marco nada normal UDID-PRO13 \
@@ -446,10 +486,11 @@ TOTAL=$((TOTAL + 1))
 VERSION_MAC="$(. "$MAIN/app/mac/pdfium.conf"; echo "$PDFIUM_VERSION $PDFIUM_URL_BASE")"
 VERSION_IPAD="$(. "$MAIN/app/ipad/pdfium.conf"; echo "$PDFIUM_VERSION $PDFIUM_URL_BASE")"
 if [ "$VERSION_MAC" = "$VERSION_IPAD" ] && grep -q '^PDFIUM_PAQUETE_SIMULADOR="pdfium-ios-simulator-arm64.tgz"$' "$MAIN/app/ipad/pdfium.conf" \
-   && grep -qE '^PDFIUM_SHA256_SIMULADOR="[0-9a-f]{64}"$' "$MAIN/app/ipad/pdfium.conf"; then
-  echo "✔ app/ipad/pdfium.conf: la versión y la dirección del Mac, y el paquete del simulador arm64 con su suma"
+   && grep -qE '^PDFIUM_SHA256_SIMULADOR="[0-9a-f]{64}"$' "$MAIN/app/ipad/pdfium.conf" \
+   && grep -qE '^PDFIUM_SHA256_BIBLIOTECA_SIMULADOR="[0-9a-f]{64}"$' "$MAIN/app/ipad/pdfium.conf"; then
+  echo "✔ app/ipad/pdfium.conf: la versión y la dirección del Mac, y el paquete del simulador arm64 con su suma y la de su biblioteca"
 else
-  echo "✘ app/ipad/pdfium.conf: no es la versión del Mac ($VERSION_IPAD frente a $VERSION_MAC) o le falta el paquete o su suma"
+  echo "✘ app/ipad/pdfium.conf: no es la versión del Mac ($VERSION_IPAD frente a $VERSION_MAC) o le falta el paquete, su suma o la de su biblioteca"
   MALOS=$((MALOS + 1))
 fi
 [ $MALOS = 0 ] && echo "Simulador del iPad: $TOTAL de $TOTAL" || echo "Simulador del iPad: $MALOS de $TOTAL casos fallan"

@@ -2212,3 +2212,12 @@ después.
   abre. En el simulador, el ratón hace de dedo; ⌥ y arrastrar, de dos dedos (el pellizco); el doble clic, del doble toque.
   (1) Abrir un PDF de la lista: se ve entero y nítido. (2) Desplazarse y ampliar: sigue nítido. (3) Abrir otro: sale en otra
   pestaña; volver al primero. Si algo falla, decir a Claude «hecho» y qué: el registro (`app/.ipad.log`) lo lee él.
+  Probada el 23/12/2026 a las 11:25: «Todo bien» (con el iPad en Device Hub, abierto a mano).
+
+  **0.58.1 (23/12/2026; el iPad, a la vista en Device Hub)**: Xcode 27 ya no trae la app Simulator, que la tarea buscaba para
+  enseñar el iPad: la sustituye Device Hub. Ahora la tarea abre Device Hub con el iPad ya elegido (con un Xcode anterior, la
+  app Simulator, como antes). Además, la suma de PDFium del simulador queda fijada y la app del iPad se fabrica sin los dos
+  avisos amarillos. La app del Mac no cambia (no hace falta reinstalarla).
+  Cómo probarla: lanzar otra vez la tarea *Probar la app en el simulador de iPad* (no descarga nada). (1) Device Hub se abre
+  solo, con el iPad y la app TCEE a la vista. (2) En lo que escribe la tarea, ningún aviso amarillo. En Device Hub, el ratón
+  hace de dedo, el doble clic de doble toque y el pellizco del trackpad amplía y aleja (⌥ y arrastrar ya no).

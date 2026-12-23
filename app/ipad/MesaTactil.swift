@@ -152,7 +152,7 @@ final class MesaTactil {
         guard !abriendo.contains(r) else { return }
         abriendo.insert(r)
         let t0 = Medidas.ahora()
-        MotorPDFium.compartido.abrir(url) { resultado in
+        MotorPDFium.compartido.abrir(url) { [weak self] resultado in   // 0.58.1: como en la Mesa del Mac (0.57.4), sin aviso de Swift 6.4
             // en la cola del motor
             var abierto: DocumentoPDFium? = nil
             var tamanos: [CGSize] = []
@@ -757,7 +757,7 @@ final class MesaTactil {
         let n = t.n
         let url = t.url
         let t0 = Medidas.ahora()
-        MotorPDFium.compartido.abrir(url) { resultado in
+        MotorPDFium.compartido.abrir(url) { [weak self] resultado in   // 0.58.1: como en la Mesa del Mac (0.57.4), sin aviso de Swift 6.4
             // en la cola del motor
             var nuevo: DocumentoPDFium? = nil
             var tamanos: [CGSize] = []
