@@ -735,6 +735,10 @@ func probarMarcas(_ r: inout ResultadoPruebas) {
     r.comprobar(da1.tamano == 12 && da1.color == "#1C1C1F" && da2.tamano == 9.5 && da2.color == "#000000"
                 && da3.tamano == nil && da3.color == nil,
                 "0.48: la letra de un cuadro de texto (su tamaño y su color) en su /DA")
+    let da4 = Marcas.letra(deDA: "/Helv 10 Tf\r\n0.5 g")
+    let da5 = Marcas.letra(deDA: "1 0 0 rg\r/Helv 8 Tf\n")
+    r.comprobar(da4.tamano == 10 && da4.color == "#808080" && da5.tamano == 8 && da5.color == "#FF0000",
+                "0.57.1: la letra de un /DA con renglones de Windows («\\r\\n») o de los Mac antiguos («\\r»): \(da4) \(da5)")
     let dic = Marcas.diccionario(juntas[0])
     r.comprobar((dic["id"] as? String) == "a" && (dic["tipo"] as? String) == "resaltado" && (dic["clase"] as? String) == "Highlight"
                 && ((dic["lineas"] as? [[String: Any]])?.count ?? 0) == 2 && dic["tamano"] == nil,

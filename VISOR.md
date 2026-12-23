@@ -71,7 +71,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   (`latexcm.js`): el foco se pone antes que CodeMirror, devolviendo lo desplazado, y los saltos de esa pulsación se deshacen.
 - **0.57, la primera de F6 (iPad): MuPDF en C guarda las marcas y el núcleo del visor, sin piezas del Mac** (23/12/2026, hecha el 22/12 y rehecha encima de la 0.56.2; el
   plan de F6, con sus cuatro decisiones F6-1 a F6-4, «De acuerdo» del usuario; F6 empezada; las versiones de F6, en el Plan:
-  0.57 en el Mac, 0.58–0.60 con el simulador del iPad, 0.61–0.62 en el iPad). Por instalar.
+  0.57 en el Mac, 0.58–0.60 con el simulador del iPad, 0.61–0.62 en el iPad). Trasladada a las 00:02. Al instalarla, el
+  23/12 a las 09:44, no se instaló, por una prueba (1722 de 1723; sin PDFium, 1363 de 1364): la 0.57.1.
   - **Guardar con MuPDF en C** (§10b): `app/mac/MuPDF/guardar.c` hace lo mismo que `scripts/mesa_guardar.py` llamando a las
     mismas funciones de MuPDF que PyMuPDF 1.26.5, en el mismo orden: el mismo encargo, la misma respuesta y el mismo PDF
     (las seis clases; poner y quitar por /NM o por el id de respaldo; autor y fecha conservados al rehacer; al final del
@@ -87,7 +88,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     quedaba, en `#if canImport(AppKit)` (las vistas de `Marcas.swift` y `Recorte.swift`, y `Recorte.preparar`) o
     `#if os(macOS)` (la carpeta de `LibrosEnDisco`). Lo comprueba `sintaxis_swift.py --nucleo`. Ningún fichero movido (en el
     Mac no se puede borrar).
-  - Pruebas: 8 más, sin PDFium (`PruebasGuardarMarcas.swift`): T = 1723; sin PDFium, 1364 [Probable: contado a mano]. Al
+  - Pruebas: 8 más, sin PDFium (`PruebasGuardarMarcas.swift`): T = 1723; sin PDFium, 1364 [Seguro: las contó el instalador
+    el 23/12]. Al
     instalar, además, el paso 5 (no cuenta en T). En la nube (§8): los dos caminos, iguales en las 24 comprobaciones del PDF
     de prueba y en las 65 del corpus (13 PDF); la prueba de la 0.9–0.11, «Todo bien» por los dos.
   - Hallazgo, sin tocar [Seguro]: con PyMuPDF 1.26.5, el del Mac, las notas nuevas quedan de 18 × 18 y no de 20 × 20 (MuPDF
@@ -95,6 +97,13 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     `ida_vuelta_guardar.py` (0.51) falla esas dos comprobaciones con 1.26.5 y acierta con 2.2. En la Mesa apenas se nota
     [Probable: la dibuja con su icono, `IconoNota`, y el usuario no lo ha visto al probar la 0.51]; se decide en la 0.58, con
     MuPDF desde las fuentes.
+- **0.57.1: los renglones de Windows** (23/12/2026). La primera instalación de la 0.57 (09:44, ya con el swiftc de Xcode
+  27.3, Swift 6.4.4; §11) paró en una sola prueba, la de `GuardarMarcas.leerAprobacion`: en Swift, «\r\n» es una sola letra
+  (Character), que no es ni «\n» ni «\r», así que separar renglones comparando cada letra con esas dos no corta ahí (§11,
+  trampas). La aprobación que escribe `instalar_mupdf.sh` no lleva «\r\n» [Seguro: la escribe `printf` con «\n»], así que en
+  el Mac no habría fallado: lo pedía la prueba. Arreglado con `isNewline` allí y en el otro sitio con el mismo descuido,
+  `Marcas.letra(deDA:)` (el tamaño y el color de la letra de los cuadros de texto de otros programas, si su /DA corta
+  renglones con «\r\n» o «\r»), con su prueba: T = 1724; sin PDFium, 1365. Nada más cambia. Por instalar.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -2864,7 +2873,7 @@ Contrato del ejecutable de pruebas:
 - T = 1293 desde la 0.20: 4 más en `PruebasMedidas.swift` (el desglose, con un bloque de 64 MB en malloc). Sin PDFium,
   T = 968.
 - T = 1296 desde la 0.21: 3 más en `PruebasLectura.swift` (`probarImagenSinCopia`). Sin PDFium, T = 971.
-- T = 1723 desde la 0.57 [Probable: contado a mano]: 8 más, todas sin PDFium, en `PruebasGuardarMarcas.swift` (la herramienta
+- T = 1723 desde la 0.57 [Seguro: las contó el instalador el 23/12, y 1364 sin PDFium]: 8 más, todas sin PDFium, en `PruebasGuardarMarcas.swift` (la herramienta
   en C solo con su aprobación: sin la herramienta 1, sin aprobación 1, la suma 1, aprobada 1, otra suma 1, sin permiso 1; lo
   que dice la aprobación 1; cuándo se pide Python 1). Sin PDFium, T = 1364. `--comparar-pdf` (CompararPDF.swift) no cuenta: solo lo lanza el paso 5.
   Al instalar, el paso 5 (`scripts/instalar_mupdf.sh`), aparte de T: `guardar_dos_caminos.py --visor` y
@@ -2873,6 +2882,8 @@ Contrato del ejecutable de pruebas:
   hizo 4 encargos y pasó 1 a Python), con el corpus de la nube (13 PDF) 89 de 89 (17 y 1); `prueba_mesa_guardar.py`, «Todo
   bien» por los dos caminos; `ida_vuelta_guardar.py`, las mismas 2 de las notas (18 × 18) por los dos caminos con 1.26.5 (§1);
   `app/pruebas/instalador.sh`, 16 de 16 (5 casos nuevos); `sintaxis_swift.py --modulos` y `--nucleo`, sin errores.
+- T = 1724 desde la 0.57.1: 1 más en `PruebasMarcas.swift` (`letra(deDA:)` con renglones «\r\n» y «\r»), sin PDFium.
+  Sin PDFium, T = 1365.
 - T = 1715 desde la 0.56 [Probable: contado a mano]: 42 más, todas sin PDFium, en `PruebasGuardar.swift` (E1, el guardado
   del Editor: la huella 3, completo 4, el intercambio de verdad 12, sin intercambio 4, el temporal dentro de temario/.git 2,
   la firma 9 y el vigía 8; las 3 que solo cuentan si no se puede escribir el fichero de prueba, fuera). Sin PDFium, T = 1356 (las mismas
@@ -4553,6 +4564,14 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
     - Que no haya nombres repetidos en el módulo: `sintaxis_swift.py --modulos` (desde el 20/12/2026). Un grep no basta,
       porque hay sobrecargas que sí valen (los cuatro `cerca` de las pruebas: CGFloat, CGPoint, CGRect y CGSize); choca la
       misma firma en dos ficheros, aunque una sea private (paró la primera instalación de la 0.48).
+    - «\r\n» es una sola letra (Character) en Swift, que no es ni «\n» ni «\r»: para cortar renglones,
+      `split(whereSeparator: { $0.isNewline })`, nunca comparar cada letra con "\n" o "\r" (paró la primera instalación de la
+      0.57; §1, 0.57.1). Lo mismo `split(separator: "\n")` con texto que pueda venir de otro programa.
+- **Compilador del Mac** (23/12/2026): con Xcode 27.3 instalado, el instalador fabrica con su swiftc (Swift 6.4.4, SDK de
+  macOS 27.3); hasta la 0.56, con el de las CommandLineTools (Swift 6.3.3). Swift 6.4 avisa (#ImplicitStrongCapture) cuando
+  un cierre de dentro captura `[weak self]` y el de fuera, sin decirlo, a `self` fuerte: cuatro en `MesaLectura.swift`
+  (3585, 3609, 3641 y 4538), en cada fabricación (la app y las pruebas). Son avisos, no errores: la app se fabrica y las
+  pruebas pasan. Se quitan poniendo el `[weak self]` también en el cierre de fuera [Probable: lo que propone Swift].
 - **VM del puente (`device_bash`):**
   - Es Linux: no compila Swift ni tiene PDFKit. Tiene python3 con pypdf 7.1.1 y no tiene pypdfium2.
   - Cada llamada dura como mucho 180 s; leer los 2339 PDF locales con pypdf costó 141 s.
@@ -4657,6 +4676,8 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.57.1 | Los renglones de Windows (§1): `GuardarMarcas.leerAprobacion` y `Marcas.letra(deDA:)` cortan con `isNewline` («\r\n» es una sola letra en Swift; §11); 1 prueba más (T = 1724, sin PDFium 1365) | Nube: sintaxis, nombres y núcleo; instalador simulado; traslado ensayado dos veces |
+| 23/12/2026 | — | 0.57 instalada a las 09:44, la primera vez con Xcode 27.3 (Swift 6.4.4): 1722 de 1723 y, sin PDFium, 1363 de 1364 (falla «la aprobación, clave=valor por línea»): no se instaló nada (la 0.57.1). Cuatro avisos nuevos de Swift 6.4 en `MesaLectura.swift` (§11) | `app/.instalacion.log` |
 | 23/12/2026 | 0.57 | La primera de F6 (§1): las marcas las guarda MuPDF en C (`app/mac/MuPDF`, herramienta `tcee-guardar` con la biblioteca de PyMuPDF 1.26.5; §10b) si el instalador la aprobó (paso 5, `scripts/instalar_mupdf.sh`), y si no o si ella lo pide, Python; `Visor/GuardarMarcas.swift`, `MesaMac.ejecutarGuardado`, `MotorPDFium.dibujoTalCual` y `pruebas-visor --comparar-pdf`. El núcleo (§3): 20 ficheros sin AppKit (`#if canImport(AppKit)` en `Marcas.swift` y `Recorte.swift`, `#if os(macOS)` en `LibrosEnDisco.swift`) y `sintaxis_swift.py --nucleo`. Pruebas: `PruebasGuardarMarcas.swift` (8; T = 1723, sin PDFium 1364) | Nube: `guardar_dos_caminos.py` 24 de 24 y con el corpus 89 de 89; `prueba_mesa_guardar.py` por los dos caminos; instalador simulado 16 de 16; sintaxis, nombres y núcleo; traslado ensayado dos veces |
 | 23/12/2026 | 0.56.2 | El clic que vuelve al editor (§1; APP.md §8): el foco, antes que CodeMirror y sin salto, y los saltos de esa pulsación deshechos (`latexcm.js`); el registro, con los saltos evitados y si el agente de usuario lleva «Version/». Solo la página: sin instalar, T = 1715 | Nube: `ver_arrastre.js` (con WebKit 26 imitado: sin el arreglo, 7340 caracteres seleccionados y el salto; con él, el cursor donde se pulsa) y `ver_guardado.js` «Todo bien» |
 | 22/12/2026 | — | 0.56.1 trasladada (23:41) y probada (23:44): «Ha vuelto a pasar» (vídeo; en `editor.log`, ningún arrastre acabado solo): la 0.56.2 | El usuario y `editor.log` |

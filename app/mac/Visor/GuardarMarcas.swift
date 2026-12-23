@@ -23,10 +23,12 @@ enum GuardarMarcas {
         return SHA256.hash(data: datos).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Lo que dice la aprobación: «clave=valor» por línea, sin espacios a los lados; las líneas sin «=» no cuentan
+    /// Lo que dice la aprobación: «clave=valor» por línea, sin espacios a los lados; las líneas sin «=» no cuentan.
+    /// 0.57.1: los renglones se cortan con `isNewline`, porque en Swift «\r\n» es una sola letra (Character), que no es
+    /// ni «\n» ni «\r» (VISOR.md §11, trampas)
     static func leerAprobacion(_ texto: String) -> [String: String] {
         var res: [String: String] = [:]
-        for linea in texto.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+        for linea in texto.split(whereSeparator: { $0.isNewline }) {
             guard let i = linea.firstIndex(of: "=") else { continue }
             let clave = String(linea[..<i]).trimmingCharacters(in: .whitespaces)
             res[clave] = String(linea[linea.index(after: i)...]).trimmingCharacters(in: .whitespaces)

@@ -160,9 +160,10 @@ enum Marcas {
         return e
     }
 
-    /// El tamaño de la letra y su color en el /DA de un cuadro de texto («/Helv 12 Tf 0.11 0.11 0.12 rg»); nil lo que no esté
+    /// El tamaño de la letra y su color en el /DA de un cuadro de texto («/Helv 12 Tf 0.11 0.11 0.12 rg»); nil lo que no esté.
+    /// 0.57.1: los saltos de renglón, con `isNewline` («\r\n» es una sola letra en Swift: VISOR.md §11, trampas)
     static func letra(deDA da: String) -> (tamano: Double?, color: String?) {
-        let partes = da.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\r" || $0 == "\t" }).map(String.init)
+        let partes = da.split(whereSeparator: { $0 == " " || $0 == "\t" || $0.isNewline }).map(String.init)
         var tamano: Double? = nil
         var color: String? = nil
         for (i, x) in partes.enumerated() {

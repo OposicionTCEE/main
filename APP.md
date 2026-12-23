@@ -2111,3 +2111,14 @@ después.
   en su sitio, con sus colores y sus comentarios. (3) En la Mesa, borrar una y mover la nota, ⌘S, y volver a abrirla en
   Acrobat: lo mismo. Decir a Claude «hecho» y qué no sale como se esperaba (en `mesa.log`, cada guardado dice «guardar: con
   MuPDF en C» o «con Python»).
+  Trasladada a las 00:02. Al instalarla, el 23/12 a las 09:44 (la primera vez con el compilador de Xcode 27.3), no se instaló
+  nada: falló una prueba de 1723, también sin PDFium. La 0.57.1.
+
+  **0.57.1 (23/12/2026; los renglones de Windows)**: la prueba que paró la instalación de la 0.57 tenía razón. En Swift, el
+  salto de renglón de Windows («\r\n») cuenta como una sola letra, y la lectura de la aprobación de la herramienta en C lo
+  buscaba como dos. El fichero que escribe el instalador no lo lleva, así que en el Mac no habría fallado; aun así, ahora se
+  lee bien. El mismo descuido estaba en la letra de los cuadros de texto de otros programas (su tamaño y su color): también
+  arreglado, con su prueba. Nada más cambia (VISOR.md §1). Los cuatro avisos amarillos del compilador nuevo («'weak'
+  ownership of capture 'self'…», en MesaLectura.swift) no impiden nada: la app se fabrica igual (VISOR.md §11).
+  Cómo probarla: instalar con la tarea de siempre. El registro de la instalación debe decir «Pruebas del visor: 1724 de
+  1724», «MuPDF en C: sí» y «✅ TCEE 0.57.1 está en /Applications». Después, las pruebas de la 0.56.2 y de la 0.57, arriba.
