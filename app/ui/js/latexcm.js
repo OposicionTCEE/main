@@ -224,7 +224,9 @@ window.EditorLatex = (() => {
   function partirNota(crudo) {
     const p = /^%?[ \t]*(\r?\n[ \t]*)?/.exec(crudo)[0];
     const resto = crudo.slice(p.length);
-    const s = /\s*$/.exec(resto)[0];
+    // 0.57.6: detrás, solo los saltos de renglón (con la sangría de la «}»): los espacios del final son del texto. Antes también
+    // entraban, y cada espacio escrito al final de una nota en el margen se quedaba para siempre delante de su salto
+    const s = /(?:\r?\n[ \t]*)*$/.exec(resto)[0];
     return { prefijo: p, texto: resto.slice(0, resto.length - s.length), sufijo: s };
   }
 
@@ -474,6 +476,16 @@ window.EditorLatex = (() => {
         }
         this.vista.dispatch({ effects: EditorView.scrollIntoView(n.desde, { y: 'center' }) });
         requestAnimationFrame(() => requestAnimationFrame(() => { const e2 = this.elems.get(k); if (e2) e2.querySelector('textarea').focus({ preventScroll: true }); }));
+      }
+
+      /** 0.57.6: el texto de la nota que contiene pos (la recién escrita con \\footnote e Intro o Tab: escritura.js), ya con el
+       *  margen pintado otra vez: los elementos van por el número de la nota, que acaba de cambiar para las de detrás */
+      enfocarEn(pos) {
+        const est = this.vista.state.field(campoNotas, false);
+        const k = est ? est.notas.findIndex((n) => pos > n.abre && pos <= n.cierra) : -1;
+        if (k < 0) return false;
+        this.vista.requestMeasure({ key: this, read: (v) => this.medir(v), write: (m) => { this.pintar(m); this.enfocar(k); } });
+        return true;
       }
 
       volver(k) {
@@ -1111,5 +1123,12 @@ window.EditorLatex = (() => {
     };
   }
 
-  return { crear, buscarNotas, buscarMates, vistaNota, partirNota, rangoPreambulo, diferencia };
+  /** 0.57.6: con el margen a la vista, el cursor pasa al texto (en el margen) de la nota al pie que contiene pos; si no hay
+   *  margen (ventana estrecha o PDF abierto), no hace nada: la nota se ve en su sitio, con el cursor dentro */
+  function enfocarNota(vista, pos) {
+    const m = vista && instancias.get(vista);
+    return m ? m.enfocarEn(pos) : false;
+  }
+
+  return { crear, buscarNotas, buscarMates, vistaNota, partirNota, rangoPreambulo, diferencia, enfocarNota };
 })();

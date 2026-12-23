@@ -58,6 +58,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/ver_notapie.js` | Notas al pie en *LaTeX* (0.57.6, §8 y §9): `\fo` e Intro o Tab, el salto al margen, el número a la vista y lo escrito en su nota. |
 | `app/pruebas/ver_seleccion.js` | Seleccionar no cambia el largo de los renglones (0.57.3, §8 y §9): arrastrar, ⇧, ⌘A y doble clic sobre fórmulas, y lo de siempre (un clic o las flechas enseñan su LaTeX). |
 | `app/pruebas/ver_atras.js` | ⌫ no cambia de sección (0.57.2, §6 y §9): con lo que hace WebKit imitado, ⌫ y ⇧⌫ fuera de un campo de texto, parados; en los campos y en el editor de LaTeX, borran como siempre. |
 | `app/pruebas/prueba_guardado.js`, `app/pruebas/ver_guardado.js` | Guardado del Editor (0.56, §9): la fusión, la máquina y 10.000 historias al azar con un disco de mentira; y la página con la envoltura imitada. |
@@ -250,7 +251,11 @@ pruebas en Chromium, un navegador) sigue como entonces: los cambios son de prueb
   borrarlo borra la nota entera, y ⌘Z la devuelve) y su texto se escribe en el margen derecho, a su altura, con colores; las largas se
   recogen hasta que se escribe en ellas. En una nota: ⌘B/⌘I, ⌘Z/⌘⇧Z (un solo deshacer para todo el tema) y Esc vuelve al texto, tras
   la nota. Se conserva el formato de las notas en varias líneas (`\footnote{%` ⏎ texto ⏎ `}`, `NOTAS.md`): en el margen solo se ve el
-  texto. Si no hay sitio para el margen (menos de 940 px para el texto: ventana estrecha o PDF abierto), las notas vuelven a su sitio,
+  texto. Desde la 0.57.6, como en VS Code, `\fo` (o más letras de `\footnote`) e Intro o Tab escriben una nota nueva en ese
+  formato, con la sangría del renglón, y el cursor salta a su texto en el margen (sin margen, queda dentro de la nota, en su
+  sitio); el número de la nota que se escribe se sigue viendo (va pegado a la derecha de su columna, fuera del recuadro y de
+  su aro), y los espacios escritos al final de una nota ya no se quedan sueltos delante de su salto de renglón (el usuario,
+  23/12/2026, 10:47 y 10:51, con un vídeo y una captura). Si no hay sitio para el margen (menos de 940 px para el texto: ventana estrecha o PDF abierto), las notas vuelven a su sitio,
   como en VS Code. Al dejar de escribir un cuarto de segundo se rehacen el índice, la leyenda, los cambios y el punto de la pestaña
   (`Documento.cargar` + `resumen()`); *Limpio* se vuelve a pintar al volver a él. El índice lleva al apartado y marca dónde se está
   también aquí; la leyenda selecciona la siguiente nota de ese color. CodeMirror (330 KB) se carga la primera vez que se pasa a *LaTeX*.
@@ -563,6 +568,12 @@ adelante y al revés, y mira a mitad del arrastre y al soltar que el párrafo no
 lo mismo con ⇧Fin, ⌘A y un doble clic; lo seleccionado lleva su LaTeX; y lo de siempre: un clic en una fórmula y llegar a ella
 con → enseñan su LaTeX, que sigue a la vista con ⇧ desde su borde y con una selección dentro. Con el código de la 0.57.2, las
 fórmulas pasan a LaTeX a mitad del arrastre.
+
+Notas al pie en *LaTeX* (0.57.6, §8): `node main/app/pruebas/ver_notapie.js [carpeta de capturas]` (envoltura imitada; tema
+inventado con dos notas). `\fo` sugiere `\footnote`; Intro la escribe como las demás y el cursor salta a su texto en el margen;
+lo escrito entra en ella (sin espacios sueltos) y las de detrás siguen igual, con su número una más; Esc vuelve detrás de la
+nota; `\foot` y Tab, igual, con la sangría del renglón; sin margen, el cursor queda dentro de la nota; y el número de la nota
+que se escribe no lo tapa su recuadro, tampoco con tres cifras.
 
 ## 10. Siguientes pasos
 
@@ -2184,3 +2195,10 @@ después.
   elegido, como en Acrobat: ⌫ lo borra, ↩ lo abre y Esc lo suelta (antes había que pulsarlo otra vez). Solo la página.
   Cómo probarla: abrir la app (o ⌘R). En la Mesa, arrastrar una nota a otro sitio y pulsar ⌫: se borra (⌘Z la devuelve). Lo
   mismo con un cuadro de texto.
+
+  **0.57.6 (23/12/2026; notas al pie como en VS Code)**: en *LaTeX*, `\fo` e Intro o Tab escriben `\footnote{…}` y el cursor salta a
+  su texto en el margen, listo para escribir o pegar; el número de la nota que se escribe ya no queda tapado por su recuadro; y
+  los espacios del final de lo escrito en el margen ya no se quedan sueltos en el fichero (§8). Solo la página.
+  Cómo probarla: abrir la app (o ⌘R). En *LaTeX*, (1) al final de una frase, escribir `\fo` y pulsar Intro: la nota aparece con
+  su número y el cursor ya está en su recuadro del margen; pegar o escribir; Esc vuelve al texto. (2) Lo mismo con Tab. (3) Al
+  escribir en cualquier nota del margen, su número se ve entero (también las de tres cifras).

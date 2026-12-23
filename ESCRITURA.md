@@ -120,6 +120,20 @@ Por eso las indicaciones para Claude van en `magenta`. Si fueran en rojo, las no
 - Código: `enLista` y `finDeEntorno` en `escritura.js`. Intro es el comando `tcee.intro`, activo solo cuando `tcee.enLista` es cierto
   (se calcula al mover el cursor). No sale en la ventana de atajos.
 
+## Notas al pie: \footnote (en la app)
+
+- En el modo *LaTeX* del editor de la app (desde la 0.57.6), `\fo` (o más letras de `\footnote`) sugiere `\footnote`, e Intro o Tab
+  la escriben en varias líneas, como las demás (`NOTAS.md`), con la sangría del renglón:
+
+```
+… texto del párrafo.\footnote{%
+    |
+}
+```
+
+- Con el margen de notas a la vista, el cursor salta a su recuadro en el margen; si no hay margen (ventana estrecha o PDF abierto),
+  se queda dentro de la nota, en su sitio. En VS Code, la sugerencia es la de LaTeX Workshop (`\footnote{}`).
+
 ## Citas textuales: \cita
 
 ```

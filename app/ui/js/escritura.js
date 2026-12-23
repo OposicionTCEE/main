@@ -146,6 +146,8 @@ window.Escritura = (() => {
     { id: 'lnum', etiqueta: '\\lnum', detalle: 'lista numerada: 1. 2. 3.', vale: (w) => w.length >= 2 && 'lnum'.startsWith(w) },
     { id: 'la', etiqueta: '\\la', detalle: 'lista alfabética: a) b) c)', vale: (w) => w === 'la' },
     { id: 'cita', etiqueta: '\\cita', detalle: 'cita textual (Tab: Autor, Año, Obra)', vale: (w) => w.length >= 2 && 'cita'.startsWith(w) },
+    // 0.57.6: como en VS Code; en el modo LaTeX, el cursor salta a su texto en el margen (el usuario, 23/12/2026, 10:47)
+    { id: 'footnote', etiqueta: '\\footnote', detalle: 'nota al pie: se escribe en el margen', vale: (w) => w.length >= 2 && 'footnote'.startsWith(w) },
   ];
 
   /** Lo que se sugiere al escribir: {desde, hasta, tipo: 'color' | 'orden', items: [{id, etiqueta, detalle, hex?}]} o null */
@@ -177,6 +179,11 @@ window.Escritura = (() => {
     if (id === 'cita') {
       const abre = `\\begin{cita}[Autor][Año][Obra]\n${base}${SANGRIA}`;
       return { ...cambio(desde, hasta, `${abre}\n${base}\\end{cita}`, desde + abre.length), cita: true };
+    }
+    if (id === 'footnote') {
+      // en varias líneas, como las demás (NOTAS.md: \footnote{% ⏎ contenido ⏎ }), con el cursor en el renglón del contenido
+      const abre = `\\footnote{%\n${base}${SANGRIA}`;
+      return { ...cambio(desde, hasta, `${abre}\n${base}}`, desde + abre.length), nota: true };
     }
     return null;
   }
@@ -323,6 +330,7 @@ window.Escritura = (() => {
       if (!r) return false;
       if (r.aviso) { s.avisar(r.aviso); return true; }
       s.aplicar(r);
+      if (r.nota && s.nota) s.nota();   // una nota al pie recién escrita: a su texto (en el margen, si lo hay)
       if (r.cita) c.cita = true;
       if (r.salida) c.salida = true;
       if (r.paleta) abrirLista(); else cerrar();
@@ -434,6 +442,8 @@ window.Escritura = (() => {
       tieneFoco: () => !!vista && vista.hasFocus,
       avisar: (t) => (opciones && opciones.avisar ? opciones.avisar(t) : console.warn(t)),
       documento: () => vista.state.doc.toString(),
+      // 0.57.6: con el margen de notas (latexcm.js), el cursor pasa al texto de la nota recién escrita; sin él, ya está en ella
+      nota: () => { const L = window.EditorLatex; if (L && L.enfocarNota) L.enfocarNota(vista, vista.state.selection.main.head); },
     };
     const c = controlador(s);
     const un = (v) => v.state.selection.ranges.length === 1;
@@ -631,6 +641,7 @@ window.Escritura = (() => {
       ['\\lnum o \\la e Intro', 'Lista numerada o alfabética'],
       ['Intro en una lista', 'Otro \\item; en un \\item vacío, sale de la lista'],
       ['\\cita e Intro', 'Cita textual; Tab pasa por Autor, Año y Obra'],
+      ['\\fo e Intro o Tab', 'Nota al pie; en LaTeX, el cursor salta a su texto en el margen'],
     ]],
     ['En el editor', [
       [k2('editor.limpio', 'editor.latex'), 'Limpio o LaTeX'],

@@ -706,6 +706,9 @@ ol.ed-num > li::before { content: counter(ed-item) "."; }
 .cm-margen { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .cm-nota { position: absolute; display: grid; grid-template-columns: 20px minmax(0, 1fr); width: var(--ancho-nota, 300px); }
 .cm-nota-num { color: var(--acento); font: 600 10.5px/18px var(--sans); font-variant-numeric: tabular-nums; }
+/* 0.57.6: el número, pegado a la derecha y fuera del recuadro de la nota, que al escribir crece 5 px (su aro): se sigue viendo,
+   también con tres cifras (el usuario, 23/12/2026: «que al abrirse el editor de footnote el número se siga viendo») */
+.cm-nota-num { justify-self: end; margin-right: 14px; white-space: nowrap; }
 .cm-nota-fuente { position: relative; margin: 0 0 0 -6px; border-radius: 6px; }
 .cm-nota-fuente pre, .cm-nota-fuente textarea {
   margin: 0;

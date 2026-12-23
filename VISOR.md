@@ -123,6 +123,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   ⌫ justo después de mover una nota no hacía nada (y hasta la 0.57.2, cambiaba de sección). Ahora `marcaMovida` también la
   elige, sin abrir su menú (como Acrobat): ⌫ la borra, ↩ la abre y Esc la suelta. Solo la página (`mesa.js`); el puente no
   cambia (I4). Prueba: `ver_mesa.js`, una comprobación más (Esc suelta lo movido).
+- **0.57.6: notas al pie como en VS Code** (23/12/2026; tampoco es del visor: APP.md §8). En el Editor, `\fo` e Intro o Tab
+  escriben la nota y el cursor salta a su texto en el margen; su número ya no lo tapa el recuadro; y lo escrito en el margen no
+  deja espacios sueltos al final (`partirNota`). Solo la página: T no cambia.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -4696,6 +4699,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 23/12/2026 | 0.57.6 | Notas al pie en *LaTeX* (§1; APP.md §8): `\fo` e Intro o Tab (`escritura.js`), el salto al margen (`enfocarNota`, `enfocarEn` en `latexcm.js`), el número a la vista (`editor.css`) y sin espacios sueltos (`partirNota`). Solo la página: T = 1724 | Nube: `ver_notapie.js` «Todo bien»; `ver_arrastre.js`, `ver_guardado.js`, `ver_atras.js` y `ver_seleccion.js` «Todo bien»; `ver_mesa.js` igual |
 | 23/12/2026 | 0.57.5 | La nota o el cuadro movidos quedan elegidos (§1): `marcaMovida` pone `elegida` en `mesa.js`, como ya hacía la envoltura con su contorno; ⌫ los borra. Solo la página: T = 1724 | Nube: `ver_mesa.js`, 115 comprobaciones (con el código de antes, 114 y la nueva falla) |
 | 23/12/2026 | 0.57.4 | Sin los cuatro avisos de Swift 6.4 en `MesaLectura.swift` (§1, §11): `[weak self]` también en los cierres de fuera de `mirarFichero`, `recargar` y `reabrir`. T = 1724 | Nube: sintaxis, nombres y núcleo; traslado ensayado dos veces |
 | 23/12/2026 | 0.57.3 | Seleccionar no mueve el texto del Editor (§1; APP.md §8): en *LaTeX*, las fórmulas que la selección cubre enteras siguen dibujadas (`latexcm.js`). Solo la página: sin instalar, T = 1724 | Nube: `ver_seleccion.js` «Todo bien» (con el código de la 0.57.2, las fórmulas pasan a LaTeX a mitad del arrastre); `ver_arrastre.js`, `ver_guardado.js` y `ver_atras.js` «Todo bien» |
