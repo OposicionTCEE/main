@@ -527,7 +527,13 @@ window.EditorLatex = (() => {
       return notas ? fueraDeNotas(items, notas.notas) : items;
     };
 
-    // dibujada si el cursor no la toca; si la toca, su LaTeX y, las de bloque, el dibujo debajo
+    // dibujada si el cursor no la toca; si la toca, su LaTeX y, las de bloque, el dibujo debajo. 0.57.3: con una selección, solo
+    // la que toca su ancla (donde empezó) o tiene dentro su otro extremo; las que la selección cubre enteras siguen dibujadas, así
+    // que seleccionar, arrastrando o con ⇧, ya no cambia el largo de los renglones ni mueve el texto (el usuario, 23/12/2026,
+    // 10:29: «Al seleccionar el texto, su disposición se reconfigura»). APP.md §8, «Fórmulas e imágenes en LaTeX»
+    const tocaLa = (r, it) => (r.empty
+      ? r.from >= it.desde && r.from <= it.hasta
+      : (r.anchor >= it.desde && r.anchor <= it.hasta) || (r.head > it.desde && r.head < it.hasta));
     const decorarMates = (st, items) => {
       const sel = st.selection.ranges;
       const lista = [];
@@ -538,7 +544,7 @@ window.EditorLatex = (() => {
           continue;
         }
         if (!it.src.trim()) continue;
-        if (sel.some((r) => r.from <= it.hasta && r.to >= it.desde)) {
+        if (sel.some((r) => tocaLa(r, it))) {
           if (it.bloque) {
             it.decoVista = it.decoVista || Decoration.widget({ widget: new Formula(it.src, true, true), side: 1 });
             lista.push([it.hasta, it.hasta, it.decoVista]);

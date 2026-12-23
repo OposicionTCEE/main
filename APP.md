@@ -58,6 +58,7 @@ Arquitectura del prototipo 0.1:
 | `app/ui/js/github.js` | GitHub: el estado de los cinco repositorios en tres colores (punto del menú lateral y Ajustes › General) y *Sincronizar* (§15). |
 | `app/ui/js/historial.js`, `app/ui/css/historial.css` | El historial de un tema en el editor: los guardados por días y sesiones y lo que cambió en cada una, dentro del tema (§17). |
 | `app/pruebas/servidor.js`, `app/pruebas/ver.js`, `app/pruebas/ver_editor.js`, `app/pruebas/ver_escritura.js`, `app/pruebas/ver_test.js`, `app/pruebas/ver_calendario.js`, `app/pruebas/ver_calendario_cambios.js`, `app/pruebas/ver_cante.js`, `app/pruebas/ver_cante_onda.js`, `app/pruebas/ver_idiomas.js`, `app/pruebas/ver_idiomas_mas.js`, `app/pruebas/ver_idiomas_prueba.js`, `app/pruebas/ver_atajos.js`, `app/pruebas/ver_github.js`, `app/pruebas/preparar_git.js` | Servidor que imita el esquema (también los audios por trozos; en `POST /onda`, la forma de onda, con ffmpeg; y, en `POST /git`, lo que la envoltura hace con git); capturas en claro y oscuro con comprobaciones (Temas, editor, Calendario con la envoltura simulada, Cante, Idiomas, y GitHub, Ajustes e historial con git de verdad en la carpeta de prueba). |
+| `app/pruebas/ver_seleccion.js` | Seleccionar no cambia el largo de los renglones (0.57.3, §8 y §9): arrastrar, ⇧, ⌘A y doble clic sobre fórmulas, y lo de siempre (un clic o las flechas enseñan su LaTeX). |
 | `app/pruebas/ver_atras.js` | ⌫ no cambia de sección (0.57.2, §6 y §9): con lo que hace WebKit imitado, ⌫ y ⇧⌫ fuera de un campo de texto, parados; en los campos y en el editor de LaTeX, borran como siempre. |
 | `app/pruebas/prueba_guardado.js`, `app/pruebas/ver_guardado.js` | Guardado del Editor (0.56, §9): la fusión, la máquina y 10.000 historias al azar con un disco de mentira; y la página con la envoltura imitada. |
 | `scripts/instalar_app.sh` | Fabrica e instala la app (tarea *Instalar o actualizar la app TCEE*). |
@@ -256,7 +257,11 @@ pruebas en Chromium, un navegador) sigue como entonces: los cambios son de prueb
 - **Fórmulas e imágenes en *LaTeX*** (v0.4): `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, los entornos de ecuación (`equation`, `align`,
   `gather`…) y el primer argumento de `\eqblock` se ven dibujados con KaTeX (la misma función `mates` que *Limpio*) mientras el cursor no
   los toca; al pulsar uno, o llegar a él con las flechas, sale su LaTeX en el mismo sitio y las de bloque muestran además el dibujo
-  debajo mientras se escribe. Las imágenes de `\imagenfit` y `\imagenfithorizontal` salen debajo de su orden, que sigue a la vista
+  debajo mientras se escribe. Desde la 0.57.3, una selección solo enseña el LaTeX de la fórmula que toca su ancla (donde empezó) o
+  que tiene dentro su otro extremo: las que cubre enteras siguen dibujadas, así que seleccionar (arrastrando, con ⇧, ⌘A o un doble
+  clic) ya no cambia el largo de los renglones ni mueve el texto, y lo copiado lleva igual su LaTeX. Antes las enseñaba todas: el
+  párrafo se rehacía bajo el ratón (el usuario, 23/12/2026, con un vídeo: «Al seleccionar el texto, su disposición se reconfigura»;
+  en el foro de CodeMirror lo cuentan otros que hacen como Obsidian, que espera a soltar el botón para enseñarlo; aquí ni al soltar). Las imágenes de `\imagenfit` y `\imagenfithorizontal` salen debajo de su orden, que sigue a la vista
   (título y fuente se cambian ahí). Las notas del margen con fórmulas se ven dibujadas y, al pulsarlas, muestran su LaTeX. El escáner
   (`buscarMates` en `latexcm.js`) salta comentarios, `\\`, `\$`, `\%` y la dirección de `\href` y `\url`, y no junta dos `$` separados por
   una línea en blanco; tarda ~1 ms en 3.B.20 (730 fórmulas en línea, 66 de bloque, 20 figuras) y se repite a cada cambio, así que
@@ -551,6 +556,13 @@ cambia en la portada, con el foco en un botón, en una casilla o en un campo de 
 que en un campo de texto, un buscador, un área de texto y el editor de LaTeX borran como siempre; que ⌘⌫ no se toca, y el
 registro: una línea como mucho cada 5 s, sin texto del tema. `ver_mesa.js` y `ver_atajos.js` dan lo mismo con y sin el cambio
 (en la nube se paran donde siempre, sin el PDF de un tema compilado ni los datos de Idiomas).
+
+Seleccionar no cambia el largo de los renglones (0.57.3, §8): `node main/app/pruebas/ver_seleccion.js [carpeta de capturas]`
+(envoltura imitada; tema inventado con fórmulas en línea y una de bloque). Arrastra sobre un párrafo con dos fórmulas, de atrás
+adelante y al revés, y mira a mitad del arrastre y al soltar que el párrafo no cambia de alto y las fórmulas siguen dibujadas;
+lo mismo con ⇧Fin, ⌘A y un doble clic; lo seleccionado lleva su LaTeX; y lo de siempre: un clic en una fórmula y llegar a ella
+con → enseñan su LaTeX, que sigue a la vista con ⇧ desde su borde y con una selección dentro. Con el código de la 0.57.2, las
+fórmulas pasan a LaTeX a mitad del arrastre.
 
 ## 10. Siguientes pasos
 
@@ -2152,3 +2164,12 @@ después.
   porque mover no la elige; para borrarla, un clic en ella y ⌫). (2) En la portada o en el Calendario, ⌫ y ⇧⌫: la sección no
   cambia. (3) Escribir y borrar en el Editor y en un buscador: como siempre. Si vuelve a saltar, decir a Claude la hora
   aproximada (en `editor.log` queda una línea «⌫ fuera de un campo de texto…» cada vez que se para).
+
+  **0.57.3 (23/12/2026; seleccionar no mueve el texto)**: en *LaTeX*, seleccionar sobre fórmulas las pasaba todas a su LaTeX,
+  así que el párrafo se rehacía mientras se seleccionaba (vídeo del usuario de las 10:29, en 3.B.9: $p^{a}$ y $p^{w}$). Ahora
+  las que la selección cubre enteras siguen dibujadas (§8, «Fórmulas e imágenes en LaTeX»). Solo la página: no hace falta
+  instalar.
+  Cómo probarla: cerrar y abrir la app (o ⌘R). En *LaTeX*, (1) seleccionar arrastrando, de atrás adelante y al revés, un párrafo
+  con fórmulas (el de «De ahí se siguen las dos propiedades…» de 3.B.9): las fórmulas siguen dibujadas y el texto no se mueve.
+  (2) ⌘C y pegarlo en otro sitio: lleva el LaTeX de las fórmulas. (3) Un clic en una fórmula, o llegar a ella con las flechas:
+  sale su LaTeX, como siempre. Decir a Claude «hecho» y qué no sale como se esperaba.
