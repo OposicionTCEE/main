@@ -4,7 +4,8 @@
 // Recortar y Agente), comentarios y notas, mensajes a la bandeja de los agentes (y dárselos al agente de un tema), escribir en la
 // página, copiar con la cita, recortar, las anotaciones que ya tenía el PDF, el menú de las tres rayas, la lista de marcas y la
 // de mensajes y ⌘S (de prueba no guarda; con TCEE_PRUEBA_GUARDA, sí). Desde la 0.50, con el visor propio: el menú de una marca
-// encima del renglón pulsado y ⌘S, que guarda en una copia «(copia Mesa)», también con cambios mientras se guarda. Desde la 0.54,
+// encima del renglón pulsado y ⌘S, que guarda (desde la 0.60.2, en el mismo PDF; hasta la 0.60.1, en una copia «(copia Mesa)»),
+// también con cambios mientras se guarda. Desde la 0.54,
 // sin la pestaña Mensajes del panel lateral (la bandeja, en el panel del Agente del editor) y, con el visor propio, el PDF
 // recargado porque otro programa lo cambió: las marcas de ahora, sin perder las que siguen sin guardar, y el aviso.
 // Uso: node main/app/pruebas/ver_mesa.js <carpeta TCEE> <carpeta de salida> [tema con PDF compilado]
@@ -743,10 +744,12 @@ const errores = [], fallos = [];
       && JSON.stringify(entera) === JSON.stringify({ pagina: 3, x: 72, y: 585, ancho: 300, alto: 29 }),
       `0.50: en una marca de dos renglones, el pulsado (fuera de ellos, el más cercano, sin salirse de él); sin el punto, toda la marca: ${JSON.stringify({ abajo, arriba, entera })}`);
 
-    // ⌘S guarda sin el interruptor de prueba, en una copia junto al original (la envoltura contesta con ella), y la pestaña pasa
-    // a ser la copia; lo cambiado mientras se guarda (el color de la nueva y una del PDF borrada) sigue sin guardar
-    const ruta = '/Users/prueba/Bibliografía/The Channels of Monetary Transmission -- MISHKIN (1996) (copia Mesa).pdf';
-    await p.evaluate((x) => { window.__guardarComo = { copia: true, ruta: x, titulo: x.split('/').pop().replace(/\.pdf$/, '') }; window.__esperaGuardar = 400; }, ruta);
+    // ⌘S guarda sin el interruptor de prueba, desde la 0.60.2 en el mismo PDF (la envoltura contesta copia: false; de la 0.50 a la
+    // 0.60.1, en una copia junto al original, y la pestaña pasaba a ser la copia); lo cambiado mientras se guarda (el color de la
+    // nueva y una del PDF borrada) sigue sin guardar
+    const ruta = '/Users/prueba/Bibliografía/The Channels of Monetary Transmission -- MISHKIN (1996).pdf';
+    const tituloAntes = await p.textContent('.mesa-pestana.activa .mesa-p-titulo');
+    await p.evaluate((x) => { window.__guardarComo = { copia: false, ruta: x, titulo: x.split('/').pop().replace(/\.pdf$/, '') }; window.__esperaGuardar = 400; }, ruta);
     await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     await p.keyboard.press('Meta+s');
     await espera(p, 60);
@@ -758,10 +761,11 @@ const errores = [], fallos = [];
     await pulsada('acrobat-3', { pagina: 6, x: 100, y: 385 });
     await ev({ tipo: 'menu', accion: 'borrar' });
     await espera(p, 600);
-    comprobar(/\(copia Mesa\)/.test(await p.textContent('.mesa-pestana.activa .mesa-p-titulo'))
-      && (await p.evaluate(() => JSON.parse(localStorage.getItem('tcee.mesaDocs') || '[]').some((d) => / \(copia Mesa\)\.pdf$/.test(d.ruta || ''))))
-      && /Guardado en «.*\(copia Mesa\)\.pdf», junto al original, que no se ha tocado\. Lo cambiado mientras se guardaba sigue sin guardar/.test(await p.textContent('.mesa-estado')),
-      `0.50: tras guardar, la pestaña es la copia (y así se recuerda) y lo dice: ${await p.textContent('.mesa-pestana.activa .mesa-p-titulo')} · ${await p.textContent('.mesa-estado')}`);
+    const tituloDespues = await p.textContent('.mesa-pestana.activa .mesa-p-titulo');
+    comprobar(tituloDespues === tituloAntes && !/\(copia Mesa\)/.test(tituloDespues)
+      && !(await p.evaluate(() => JSON.parse(localStorage.getItem('tcee.mesaDocs') || '[]').some((d) => / \(copia Mesa\)\.pdf$/.test(d.ruta || ''))))
+      && /Guardado en el PDF\. Lo cambiado mientras se guardaba sigue sin guardar/.test(await p.textContent('.mesa-estado')),
+      `0.60.2: tras guardar, la pestaña sigue en su PDF (ninguna copia) y lo dice: ${tituloDespues} · ${await p.textContent('.mesa-estado')}`);
     comprobar(!!(await p.$('.mesa-pestana.activa .mesa-p-cambios')), '0.50: lo cambiado mientras se guardaba sigue sin guardar (el punto de la pestaña)');
     // las marcas que vuelve a leer el visor propio del fichero guardado: la borrada no vuelve
     await ev({ tipo: 'marcas', doc: 1, marcas: [{ id: 'acrobat-3', tipo: 'subrayado', clase: 'Underline', color: '#2B8A3E',

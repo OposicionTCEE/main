@@ -2102,7 +2102,7 @@ final class MesaMac: NSObject {
 
     /// scripts/mesa_guardar.py sobre un PDF, con el Python de ~/.tcee/mesa (PyMuPDF): {poner, quitar} al final del fichero.
     /// Contesta (en el hilo principal) lo que conteste el script. Desde la 0.50 lo usa el visor propio (MesaLectura.guardar),
-    /// con la copia «(copia Mesa)»; desde la 0.55, solo él. Desde la 0.57 (F6), primero la herramienta en C (tcee-guardar, con
+    /// con la copia «(copia Mesa)» (desde la 0.60.2, con la copia de trabajo que luego sustituye al PDF); desde la 0.55, solo él. Desde la 0.57 (F6), primero la herramienta en C (tcee-guardar, con
     /// MuPDF: VISOR.md §10b) si el instalador la aprobó (GuardarMarcas.enC): el mismo encargo y la misma respuesta; si contesta
     /// «usar-python» (lo que no sabe hacer igual, sin haber escrito nada), el script. En mesa.log, por qué camino y cuántas
     static func ejecutarGuardado(pdf url: URL, poner: [Any], quitar: [Any], raiz: URL, git: GitMac,
@@ -2625,7 +2625,8 @@ final class Puente: NSObject, WKScriptMessageHandler {
         case "mesaPortapapeles":
             contestar(id, mesa.alPortapapeles(cuerpo))
         case "mesaGuardar":
-            // 0.50: guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca
+            // 0.60.2: guarda en el mismo PDF, por una copia de trabajo que lo sustituye si sale bien (de la 0.50 a la 0.60.1, de
+            // prueba, en una copia «(copia Mesa)» junto al original)
             let g = git
             lectura.guardar(cuerpo, ejecutar: { pdf, poner, quitar, hecho in
                 MesaMac.ejecutarGuardado(pdf: pdf, poner: poner, quitar: quitar, raiz: g.raiz, git: g, listo: hecho)

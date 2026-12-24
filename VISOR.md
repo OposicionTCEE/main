@@ -263,6 +263,27 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     (el primero mira lo que hay que probar en la 0.60.1).
   - Sin probar (no hay swiftc ni simulador en la nube): que compile, el pincel con el ratón de Device Hub (y desplazarse con
     dos dedos en el trackpad con él puesto), el menú del Resaltador, el editor encima de la página y si Device Hub pasa ⌘Z.
+  - Trasladada al Mac el 24/12/2026 hacia las 02:00 (sin probar aún).
+- **0.60.2, el Mac guarda en el mismo PDF** (24/12/2026, de madrugada; el usuario, a la 01:06: «elimina la configuración de
+  copias en el MAC, que se guarde directamente sobre el original ahora. Elimina también todos los PDF de copias que hayamos
+  generado de prueba»; I15, §2):
+  - La Mesa del Mac ya no hace copias «(copia Mesa)»: guarda en el PDF que se abrió, como Acrobat, por una copia de trabajo
+    en la carpeta de sustituir del mismo disco (`GuardarMarcas.copiaDeTrabajo`, en el núcleo) en la que escribe la
+    herramienta en C o `mesa_guardar.py`; solo si sale bien, parece un PDF entero y el fichero no ha cambiado fuera mientras
+    tanto, la copia lo sustituye de una vez (`GuardarMarcas.sustituir`, `replaceItemAt`). Lo mismo que hace el iPad desde la
+    0.60 (`GuardadoTactil`). Fuera `destinoGuardado`; `esCopiaMesa` se queda para reconocer las copias viejas.
+  - La página: «Guardado en el PDF»; la pestaña ya no cambia de fichero ni de título (fuera la rama de `r.copia`).
+  - Las copias de prueba que quedaban, a la Papelera al instalar, una vez (`scripts/papelera_copias_mesa.sh`, paso 6 de
+    `instalar_app.sh`): las busca Spotlight y, por si acaso, en la carpeta TCEE y en «OPO - TCEE» de iCloud Drive, solo con el
+    nombre justo de una copia; cada una, con `trashItemAtURL` (osascript en JavaScript), como el Finder: se pueden devolver.
+    Dice cuáles y deja la lista en `~/.tcee/mesa/copias-papelera.txt`, con la que no lo repite.
+  - Pruebas en la nube: `sintaxis_swift.py --modulos`, `--nucleo` y `--ipad`, 0 problemas; las del visor al instalar,
+    nuevas en `PruebasGuardarMarcas.swift` (un PDF entero, la copia que sustituye al fichero y la cortada que no lo toca) y
+    `probarGuardado` sin las de los nombres de las copias; `app/pruebas/instalador.sh`, 17 de 17 (nuevo: las copias a la
+    Papelera, y el original, no); `ver_mesa.js`, «Todo bien» (con «Guardado en el PDF» y la pestaña en su fichero); el guion de
+    la Papelera, con un Mac simulado (las copias, no los parecidos ni lo que ya estaba en la Papelera; la segunda vez, nada).
+  - Sin probar (no hay Mac en la nube): `replaceItemAt` con un PDF de iCloud Drive y lo que diga macOS al llevar a la
+    Papelera desde la tarea (si pide permiso para alguna carpeta).
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1853,6 +1874,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 23/12/2026 | En el simulador se guarda en el mismo PDF (I15 es del Mac) (0.60) | Los de los Documentos del simulador son copias que pone la tarea; los originales de iCloud, en la 0.61. Para no perder lo guardado, la tarea ya no pisa una copia que la app ha cambiado: apunta la suma de cada copia que pone (`Library/tcee-copias.tsv`); las puestas antes de la 0.60, sin suma, se pueden poner al día porque entonces la app no guardaba |
 | 24/12/2026 | La herramienta primero, como en el Mac: con el Resaltador o el Comentario, un dedo marca lo que recorre y dos desplazan; con Seleccionar y el Texto, un dedo desplaza (0.60.1) | Como PDF Expert, GoodNotes y Acrobat en el iPad con una herramienta de marcar; y como el Mac, donde arrastrar con el Resaltador marca al soltar (alSeleccionar de mesa.js). Por letras, como el arrastre del ratón; mantener pulsado, igual. El Resaltador pulsado otra vez abre su menú (colores en fila y modos), como en el Mac y como las herramientas de Notas en el iPad |
 | 24/12/2026 | Deshacer y rehacer con UndoManager, uno por pestaña, que iPadOS encuentra por la cadena de respuesta (PantallaPrincipal.undoManager) (0.60.1) | Así ⌘Z, ⇧⌘Z, el menú Edición (con el nombre del paso) y los gestos de tres dedos salen solos, sin atajos propios que choquen con los del sistema (foro de Apple 699212: «the system internally looks at UndoManager»). Cada paso guarda la marca antes y después, como d.historial de mesa.js; al deshacerlo, UndoManager pone el contrario para rehacer. Escribiendo en un cuadro o en una ventanita, otro historial, aparte: ⌘Z deshace lo escrito, como en el Mac. Guardando, ninguno (como el Mac) |
+| 24/12/2026 | El Mac guarda en el mismo PDF, por una copia de trabajo que lo sustituye de una vez (0.60.2; I15) | El usuario: «que se guarde directamente sobre el original ahora». Como Acrobat y como el iPad desde la 0.60 (`GuardadoTactil`): escribir directamente en el fichero dejaría un PDF roto si algo falla a medias; la copia en la carpeta de sustituir del mismo disco, `replaceItemAt` (conserva fechas, permisos y etiquetas) y, antes, que parezca entero y que nadie lo haya cambiado mientras. Las copias de prueba que quedaban, a la Papelera (se pueden devolver), no borradas |
 | 24/12/2026 | El cuadro de texto se escribe encima de la página, como en el Mac, y no en una ventanita (0.60.1) | Es lo que hace la Mesa del Mac (el editor de mesa.js) y Acrobat en el iPad; se ve dónde queda y con qué letra. Lo mide `CajaTexto.caja`, lo mismo que al acabar, y lo lleva la página al desplazarse y al hacer zoom; si el teclado de la pantalla lo tapa, la página sube |
 | 23/12/2026 | Guardar en una copia en la carpeta de sustituir del mismo disco, que sustituye al fichero con `replaceItemAt` si sale bien y parece entera (0.60) | En el Mac, `guardar.c` escribe al final de la copia «(copia Mesa)»; en el iPad es el fichero que se lee: un fallo a medias (iPadOS que cierra la app al fondo) nunca puede dejarlo roto |
 | 23/12/2026 | Sin Python en el iPad: lo que la C pasaría a Python («usar-python») no se guarda, y el iPad no ofrece esos cambios (el comentario de una marca de otro tipo, los cuadros de texto) (0.60) | `guardar.c` solo hace lo que copia de PyMuPDF (§10b); lo demás, en el Mac. Si pasa, se dice y las marcas siguen sin guardar en su pestaña |
@@ -1944,10 +1966,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/MuPDF/principal.c` | La herramienta `tcee-guardar <encargo.json>` (y `--version`): lee el encargo y escribe la respuesta, siempre con código 0, como el script | 0.57 |
 | `app/mac/MuPDF/module.modulemap` | `CMuPDFGuardar`, para el iPad (0.58); en el Mac no se usa | 0.57 |
 | `app/mac/mupdf.conf` | Versión de MuPDF y de PyMuPDF, y bytes y sumas de la biblioteca del Mac y de la de Linux (§10b) | 0.57 |
-| `app/mac/Visor/GuardarMarcas.swift` | Por qué camino se guardan las marcas: la herramienta si está aprobada (`enC`: su suma, la de `~/.tcee/mupdf/aprobado`) y `pidePython`. Núcleo | 0.57 |
+| `app/mac/Visor/GuardarMarcas.swift` | Por qué camino se guardan las marcas: la herramienta si está aprobada (`enC`: su suma, la de `~/.tcee/mupdf/aprobado`) y `pidePython`; desde la 0.60.2, dónde (I15): `copiaDeTrabajo`, `pareceUnPDF` y `sustituir` (en el mismo PDF, sin dejarlo a medias). Núcleo | 0.57 |
 | `app/mac/Pruebas/PruebasGuardarMarcas.swift` | Pruebas de `GuardarMarcas` (8, sin PDFium) | 0.57 |
 | `app/mac/Pruebas/CompararPDF.swift` | `pruebas-visor --comparar-pdf a b`: las marcas (`leerMarcas` + `juntar`) y el dibujo tal cual (`MotorPDFium.dibujoTalCual`) de dos PDF, iguales o no; lo usa el paso 5 del instalador | 0.57 |
 | `scripts/instalar_mupdf.sh` | Paso 5 del instalador: la copia de MuPDF de PyMuPDF, la herramienta, la prueba de los dos caminos y la aprobación; nunca para la instalación | 0.57 |
+| `scripts/papelera_copias_mesa.sh` | Las copias de prueba «(copia Mesa)» de la 0.50 a la 0.60.1, a la Papelera, una vez (paso 6 de `instalar_app.sh`): Spotlight y, por si acaso, la carpeta TCEE y «OPO - TCEE» de iCloud Drive; `trashItemAtURL` con osascript en JavaScript; la lista, en `~/.tcee/mesa/copias-papelera.txt` | 0.60.2 |
 | `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas; desde la 0.60, `--sin-dibujo`: solo los objetos (lo usa `instalar_mupdf_ios.sh`) | 0.57 |
 | `scripts/visor/mupdf_nube.sh` | En la nube: PyMuPDF 1.26.5 en un entorno (`/tmp/venv-pymupdf1265`), la suma de su biblioteca y `tcee-guardar` fabricada con ella | 0.57 |
 | `~/.tcee/mupdf/` (Mac, fuera de git) | `1.26.10/lib/libmupdf.dylib` y `1.26.10/include/` (la copia de PyMuPDF), `tcee-guardar` y `aprobado` (`herramienta=` su suma, `mupdf=`, `pymupdf=`, `fecha=`) | 0.57 |
@@ -2061,10 +2084,14 @@ Invariantes que no se pueden romper:
   cuyo dibujo cambia sube de versión (`versionMarcas`: lo dibujado antes no se pone) y no usa sus pequeñas del disco, que
   están como en el fichero. Las anotaciones se reconocen por el id que tenían la primera vez (`Primera`): PDFium cambia el
   /Rect de algunas al dibujarlas.
-- **I15** (0.50). El visor propio no escribe nunca en el fichero que se abrió si no es una copia «(copia Mesa)»: guardar
-  copia antes el original junto a él (`destinoGuardado`, sin pisar nada) y `mesa_guardar.py` escribe solo en la copia, que
-  pasa a ser el fichero de la pestaña (`pasarA`). Cuando el usuario lo decida, se guardará sobre el original: se cambia aquí
-  y en `destinoGuardado`.
+- **I15** (0.50; desde la 0.60.2, en el mismo PDF). El visor propio guarda en el fichero que se abrió, como Acrobat, pero nunca
+  lo deja a medias: la herramienta o `mesa_guardar.py` escriben en una copia de trabajo en la carpeta de sustituir de su
+  disco (`GuardarMarcas.copiaDeTrabajo`), que solo si sale bien, parece un PDF entero («%PDF-» al principio y «%%EOF» al
+  final) y el fichero no ha cambiado fuera mientras tanto, lo sustituye de una vez (`GuardarMarcas.sustituir`, con
+  `replaceItemAt`, que conserva sus fechas, permisos y etiquetas); si no, el PDF no se toca y lo sin guardar sigue en el
+  diario. Después, `pasarA` en el mismo fichero. De la 0.50 a la 0.60.1, de prueba, se guardaba en una copia «(copia Mesa)»
+  junto al original (el usuario, 24/12/2026: «que se guarde directamente sobre el original ahora»); las copias que quedaban
+  van a la Papelera al instalar la 0.60.2 (`scripts/papelera_copias_mesa.sh`, una vez).
 - **I16** (0.54). Lo que otro programa cambia en el fichero de una pestaña nunca se lleva lo sin guardar: al recargarla (y al
   reabrir una vaciada cuyo fichero cambió, y al leer lo guardado si ya había cambiado fuera) el diario vuelve a ponerse
   encima del fichero de ahora (`Recarga.fusionar`: marca a marca, gana la Mesa) y la página hace lo mismo con sus marcas
@@ -2199,7 +2226,10 @@ Desde la 0.50, con el visor propio, `marcaPulsada` trae además `punto` {pagina,
 (la página ancla ahí el menú; el visor de Apple no lo manda). `mesaGuardar` {doc, poner, quitar} guarda en la copia «(copia
 Mesa)» (I15) y contesta lo de `mesa_guardar.py` {incremental, puestas, quitadas} y además {ruta, titulo, copia}: el fichero
 donde se guardó, su nombre sin «.pdf» y si se hizo la copia ahora; errores nuevos: `guardando` (ya se está guardando esa
-pestaña) y `copia` (no se pudo copiar el original). Lo que ya había no cambia (I4).
+pestaña) y `copia` (no se pudo copiar el original). Lo que ya había no cambia (I4). Desde la 0.60.2, en el mismo PDF: `ruta`
+y `titulo` son los del fichero de la pestaña y `copia`, siempre false; `copia` (el error) dice que no se pudo preparar la copia
+de trabajo, y hay dos más: `cambiado` (otro programa cambió el PDF mientras se guardaba: no se pisa) y `sustituir` (lo
+guardado no parecía entero o no se pudo poner en su sitio). En todos, el PDF no se ha tocado.
 
 Desde la 0.50.1, la envoltura llama también ella a la página, sin `Nativo.pedir`, antes de salir de la app, de cerrar su
 ventana o de recargarla (`Delegado.preguntarAntesDe`, TCEE.swift): `window.PantallaMesa.hayCambios()`, síncrona, con
@@ -4953,6 +4983,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 24/12/2026 | 0.60.2 | El Mac guarda en el mismo PDF (I15, §1, §2, §6): por una copia de trabajo que lo sustituye de una vez si sale bien y parece entera (`GuardarMarcas.copiaDeTrabajo`, `pareceUnPDF` y `sustituir`, en el núcleo; `MesaLectura.guardar`), sin `destinoGuardado`; en la página, «Guardado en el PDF» sin cambiar la pestaña; las copias de prueba que quedaban, a la Papelera al instalar (`scripts/papelera_copias_mesa.sh`, paso 6). Pruebas del visor al instalar: las de la copia de trabajo (`PruebasGuardarMarcas.swift`); fuera la de los nombres de las copias nuevas (`destinoGuardado`) | Nube: `sintaxis_swift.py --modulos`, `--nucleo` y `--ipad`, 0 problemas; `instalador.sh` 17/17; `ver_mesa.js` «Todo bien»; el guion de la Papelera con un Mac simulado. Sin el Mac: `replaceItemAt` en iCloud Drive |
 | 24/12/2026 | 0.60.1 | La otra mitad de la 0.60 (§1, §2, §13): la paleta (`PaletaTactil.swift`), la herramienta primero (con el Resaltador o el Comentario, un dedo marca y dos desplazan), las notas, los cuadros de texto escritos encima de la página (`EditorTextoTactil.swift`), moverlos y ensanchar un cuadro, el doble toque que abre una marca y deshacer y rehacer por pestaña (UndoManager: ⌘Z, ⇧⌘Z, el menú Edición, tres dedos y la paleta), también tras guardar. `HerramientasTactil` y lo nuevo de `MarcasTactil`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36. Sin compilar: la primera vez, la de la tarea |
 | 23/12/2026 | 0.60 | La cuarta de F6 (§1, §2, §10b, §13): las marcas en el iPad del simulador. MuPDF desde sus fuentes (`scripts/instalar_mupdf_ios.sh`, `app/ipad/mupdf.conf`) dentro de la app; resaltar, subrayar y tachar desde el menú de lo seleccionado; elegir una marca (contorno, color, comentario, Borrar); el diario al motor, con la versión de cada página; guardar solo en el mismo PDF (al dejar la pestaña, al cerrarla, al fondo y con ⌘S), en una copia que sustituye al fichero; `MarcasTactil.swift` y `ComentarioTactil.swift`, nuevos; la tarea no pisa los PDF con marcas; `guardar_dos_caminos.py --sin-dibujo`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `mupdf_ios.sh` 20/20; `guardar_dos_caminos.py --sin-dibujo` 14/14 (salida 0); `instalador.sh` 16/16. Sin compilar ni fabricar MuPDF: la primera vez, la de la tarea |
 | 23/12/2026 | 0.59 | La tercera de F6 (§1, §2, §13): en el iPad del simulador, seleccionar (mantener pulsado, doble y triple toque, asas, la regla de columnas y desplazar al llegar al borde), copiar (el menú de edición con «Copiar», ⌘C, la regla de Copiar, Repetidos y Notas), los enlaces (un toque, «Volver a la página N», ⌘[ ⌘] ⌃⌘← ⌃⌘→, la vista previa al mantener pulsado, las webs preguntando) y buscar (la lupa y ⌘F, sin tildes, R7); R6 y R7 en `MesaTactil`; `app/ipad/TextoTactil.swift` (copia de lo puro de MesaLectura, comprobada), `SeleccionTactil.swift` y `BuscadorTactil.swift`, nuevos; el registro, sin lo copiado ni lo buscado. El núcleo y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas (la copia de `TextoTactil`, con tres cambios metidos a propósito, los tres vistos); `app/pruebas/ipad.sh` 33/33 (con el guion de la 0.58, 1 falla); `instalador.sh` 16/16. Sin compilar: la primera fabricación, la de la tarea |

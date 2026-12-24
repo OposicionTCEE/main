@@ -13,6 +13,8 @@
 # (SIM_MESA=1): sin el Python de la Mesa, no; con él, copia MuPDF, fabrica la herramienta con clang, la prueba y la aprueba con
 # su suma; si los dos caminos no salen iguales, no la aprueba (y quita la aprobación de antes); otra versión de PyMuPDF, no; si
 # la herramienta no compila, no; sin PDFium, no (no hay con qué comparar el dibujo). En ningún caso para la instalación.
+# Desde la 0.60.2, el paso 6: las copias de prueba «(copia Mesa)», a la Papelera (con Spotlight y osascript de mentira,
+# SIM_COPIAS=1: solo las copias, no el original, con la cuenta y la lista); sin ellos, dice que no las buscó.
 # Comprueba el código de salida, si la app «anterior» sigue instalada, qué se pasa a swiftc (la app sin Pruebas/; las pruebas
 # sin TCEE.swift; con PDFium, el módulo CPDFium, -lpdfium y el rpath de cada uno), si la app lleva la biblioteca y sus licencias
 # y lo que dice Info.plist de PDFium. No compila Swift de verdad: eso solo se ve en el Mac (VISOR.md §8 y §11).
@@ -27,6 +29,7 @@ cp -r "$MAIN/app/mac" "$SIM/TCEE/main/app/mac"
 cp "$MAIN/scripts/instalar_app.sh" "$SIM/TCEE/main/scripts/"
 printf '#!/bin/bash\necho "(instalar_mesa simulado)"\n' > "$SIM/TCEE/main/scripts/instalar_mesa.sh"
 cp "$MAIN/scripts/instalar_mupdf.sh" "$SIM/TCEE/main/scripts/"
+cp "$MAIN/scripts/papelera_copias_mesa.sh" "$SIM/TCEE/main/scripts/"
 
 # 0.57: un PyMuPDF falso (su biblioteca y sus cabeceras) y su suma en la copia de mupdf.conf del Mac simulado
 mkdir -p "$SIM/pymupdf/mupdf-devel/include/mupdf/fitz"
@@ -122,7 +125,19 @@ case "\$*" in
 esac
 EOF
 printf '#!/bin/bash\nexit 1\n' > "$SIM/bin/pgrep"
-chmod +x "$SIM/bin/"*
+# 0.60.2: Spotlight y osascript de mentira (el paso 6, las copias de prueba a la Papelera), en otra carpeta que solo pone en el
+# PATH el caso que los pide (SIM_COPIAS=1)
+mkdir -p "$SIM/bin-copias"
+cat > "$SIM/bin-copias/mdfind" <<EOF
+#!/bin/bash
+echo "$SIM/home/Documentos/Libro (copia Mesa).pdf"
+echo "$SIM/home/Documentos/Libro.pdf"
+EOF
+cat > "$SIM/bin-copias/osascript" <<'EOF'
+#!/bin/bash
+f="${@: -1}"; cat > /dev/null; mkdir -p "$HOME/.Trash" && mv "$f" "$HOME/.Trash/" && echo "sí"
+EOF
+chmod +x "$SIM/bin/"* "$SIM/bin-copias/"*
 
 MALOS=0
 TOTAL=0
@@ -144,7 +159,11 @@ caso() {
     paquete) cp "$SIM/pdfium-mac-arm64.tgz" "$DIRPDF/" ;;
     malo) cp "$SIM/paquete-malo.tgz" "$DIRPDF/pdfium-mac-arm64.tgz" ;;
   esac
-  env -i PATH="$SIM/bin:/usr/bin:/bin" HOME="$SIM/home" TMPDIR="$SIM" "$@" bash "$SIM/TCEE/main/scripts/instalar_app.sh" > "$SIM/salida.txt" 2>&1
+  local camino="$SIM/bin:/usr/bin:/bin" copias=""
+  case " $* " in *" SIM_COPIAS=1 "*) copias=1; camino="$SIM/bin-copias:$camino"
+    mkdir -p "$SIM/home/Documentos"; echo pdf > "$SIM/home/Documentos/Libro (copia Mesa).pdf"; echo pdf > "$SIM/home/Documentos/Libro.pdf"
+    mkdir -p "$SIM/TCEE/temario/3.A.1"; echo pdf > "$SIM/TCEE/temario/3.A.1/3.A.1 (copia Mesa 2).pdf" ;; esac
+  env -i PATH="$camino" HOME="$SIM/home" TMPDIR="$SIM" "$@" bash "$SIM/TCEE/main/scripts/instalar_app.sh" > "$SIM/salida.txt" 2>&1
   local codigo=$? quedo="nueva" motivo=""
   local A="$SIM/home/Applications/TCEE.app"
   [ -f "$A/marca" ] && quedo="anterior"
@@ -210,6 +229,19 @@ caso() {
       [ -e "$M/aprobado" ] && motivo="$motivo dejó una aprobación;"
     fi
   fi
+  # 0.60.2: el paso 6, las copias de prueba de la Mesa a la Papelera (con Spotlight y osascript de mentira); sin ellos, lo dice
+  if [ "$quedo" = "nueva" ]; then
+    if [ -n "$copias" ]; then
+      [ -e "$SIM/home/.Trash/Libro (copia Mesa).pdf" ] && [ -e "$SIM/home/.Trash/3.A.1 (copia Mesa 2).pdf" ] \
+        || motivo="$motivo no llevó las copias de prueba a la Papelera;"
+      [ -e "$SIM/home/Documentos/Libro.pdf" ] || motivo="$motivo se llevó el original;"
+      grep -q "Llevadas a la Papelera: 2 de 2" "$SIM/salida.txt" || motivo="$motivo no dice cuántas copias llevó;"
+      [ -f "$SIM/home/.tcee/mesa/copias-papelera.txt" ] || motivo="$motivo no apuntó la lista de las copias;"
+    else
+      grep -q "Copias de prueba de la Mesa: este Mac no tiene mdfind" "$SIM/salida.txt" || motivo="$motivo no dice que no buscó las copias;"
+    fi
+  fi
+  rm -rf "$SIM/home/Documentos" "$SIM/home/.Trash" "$SIM/TCEE/temario"
   case "$preparar" in
     nada) grep -q "pdfium-mac-arm64.tgz" "$SIM/descargas.txt" 2>/dev/null || motivo="$motivo no descargó el paquete;" ;;
     sacado) [ -f "$SIM/descargas.txt" ] && motivo="$motivo descargó sin hacer falta;" ;;
@@ -237,5 +269,6 @@ caso "0.57: la herramienta no compila: sin aprobar" 0 nueva con sacado SIM_MESA=
   "SIM_ESPERA_MUPDF=no (la herramienta no compila"
 caso "0.57: sin PDFium no hay con qué comparar el dibujo: sin aprobar" 0 nueva sin sacado SIM_MESA=1 \
   SIM_FALLO_APP_CON_PDFIUM=1 "SIM_ESPERA_MUPDF=no (sin el programa de las pruebas del visor"
+caso "0.60.2: las copias de prueba de la Mesa, a la Papelera (y el original, no)" 0 nueva con sacado SIM_COPIAS=1
 [ $MALOS = 0 ] && echo "Instalador: $TOTAL de $TOTAL" || echo "Instalador: $MALOS de $TOTAL casos fallan"
 exit $MALOS

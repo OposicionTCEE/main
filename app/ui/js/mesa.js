@@ -377,8 +377,9 @@ window.PantallaMesa = (() => {
   const TAMANOS = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36];
   /** De prueba: con el visor de Apple, ⌘S no escribía en el PDF (lo haría en el original). Con el visto bueno del usuario,
    *  true (basta con ⌘R: la envoltura ya sabe guardar). Desde la 0.50, con el visor propio sí guarda, de prueba, en una copia
-   *  «(copia Mesa)» junto al original, que no se toca (MesaLectura.guardar); desde la 0.55, el único (el de Apple solo queda en
-   *  una app de antes sin PDFium, y con él sigue sin guardar) */
+   *  «(copia Mesa)» junto al original; desde la 0.55, el único (el de Apple solo queda en una app de antes sin PDFium, y con él
+   *  sigue sin guardar); desde la 0.60.2, en el mismo PDF, como Acrobat (MesaLectura.guardar, por una copia de trabajo que lo
+   *  sustituye si sale bien) */
   const GUARDA_EN_PDF = false;
   const guarda = () => GUARDA_EN_PDF || motorActivo === 'pdfium' || window.TCEE_PRUEBA_GUARDA === true;
   /** Un mensaje para un agente es un resaltado magenta cuyo comentario lo dice (con los temas a los que va, entre corchetes): así se
@@ -829,7 +830,7 @@ window.PantallaMesa = (() => {
   async function guardar(d = doc()) {
     if (!d) return false;
     if (!guarda()) {
-      decir('De prueba: esta app aún dibuja con el visor de Apple, que no guarda las marcas en el PDF. Instala la 0.55 (tarea «Instalar o actualizar la app TCEE»): con el visor propio, ⌘S las guarda en una copia junto al original.');
+      decir('De prueba: esta app aún dibuja con el visor de Apple, que no guarda las marcas en el PDF. Instala la app nueva (tarea «Instalar o actualizar la app TCEE»): con el visor propio, ⌘S las guarda en el PDF.');
       return false;
     }
     if (d.guardando) { decir('Ya se están guardando sus marcas: espera un momento.'); return false; }
@@ -861,19 +862,9 @@ window.PantallaMesa = (() => {
     for (const id of enviadas.keys()) if (!d.marcas.some((m) => m.id === id)) d.borradas.add(id);   // guardada y borrada mientras tanto
     for (const id of quitar) d.borradas.delete(id);
     d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
-    if (r.copia && r.ruta) {
-      // 0.50, de prueba: se ha guardado en una copia junto al original (que no se toca) y la pestaña es ahora la copia, como
-      // tras «Guardar como»; el título lo dice y los mensajes de la bandeja apuntan a ella
-      const tema = d.datos && temaDe(d.datos);
-      const sufijo = / \(copia Mesa(?: \d+)?\)$/.exec(r.titulo || '');
-      d.ruta = r.ruta;
-      d.datos = null;
-      d.nombre = r.titulo || d.nombre;
-      d.titulo = tema ? `${d.titulo}${sufijo ? sufijo[0] : ' (copia Mesa)'}` : (r.titulo || d.titulo);
-      if (window.Bandeja) for (const m of d.marcas) if (m.tipo === 'mensaje' && window.Bandeja.lista().some((x) => x.id === m.id)) aLaBandeja(d, m);
-      recordarAbiertos();
-    }
-    const donde = r.copia ? `en «${r.titulo}.pdf», junto al original, que no se ha tocado` : 'en el PDF';
+    // 0.60.2: se guarda en el mismo PDF (de la 0.50 a la 0.60.1, de prueba, en una copia «(copia Mesa)», y la pestaña pasaba a
+    // ser la copia)
+    const donde = 'en el PDF';
     decir(r.incremental === false ? `Guardado ${donde} (entero: estaba dañado y se ha reparado).`
       : `Guardado ${donde}.${d.cambios ? ' Lo cambiado mientras se guardaba sigue sin guardar.' : ''}`);
     pintar();
@@ -1961,7 +1952,7 @@ window.PantallaMesa = (() => {
     if (nativo() && motorActivo === 'ninguno') nota = 'Esta app se fabricó sin PDFium, el motor que dibuja los PDF de la Mesa, así que no puede abrirlos. Vuelve a instalarla con la tarea «Instalar o actualizar la app TCEE».';
     else if (nativo() && motorActivo === 'apple') nota = 'Esta app es de antes de la 0.55 y dibuja con el visor de Apple, que no guarda las marcas. Instálala otra vez con la tarea «Instalar o actualizar la app TCEE».';
     cont.innerHTML = grupo('Visor', [
-      fila('Visor de la Mesa', 'El visor propio, con PDFium: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda, de prueba, en una copia «(copia Mesa)» junto al original, que no se toca, y la pestaña pasa a ser la copia. Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Desde la 0.53, también recorta: un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles. Desde la 0.54, si otro programa (Acrobat, Vista Previa) cambia el PDF abierto, se recarga solo, en el mismo sitio y sin perder las marcas sin guardar. Desde la 0.55, una pestaña que lleva un minuto sin verse suelta su memoria (antes, a los 5 s, de prueba): al volver a ella se ve al instante, algo borrosa, hasta que llega cada página nítida.', ''),
+      fila('Visor de la Mesa', 'El visor propio, con PDFium: lee (desplazar, zoom, pestañas, índice, miniaturas, buscar e ir a una página), selecciona y copia texto (en las tablas, solo las columnas por las que pasa), sigue los enlaces, enseña las marcas que ya trae el PDF, todas con el dibujo de la Mesa, y, desde la 0.49, hace, cambia, comenta y borra resaltados, subrayados, tachados y mensajes, comenta las notas y borra cualquier marca. Desde la 0.50, ⌘S las guarda (hasta la 0.60.1, de prueba, en una copia «(copia Mesa)» junto al original; desde la 0.60.2, en el mismo PDF, como Acrobat). Desde la 0.51, también hace notas y cuadros de texto: se eligen, se arrastran, se ensanchan y se escribe encima, también en los de otros programas. Desde la 0.52, ⌘Z y ⇧⌘Z deshacen y rehacen los cambios en las marcas, uno a uno, también después de guardar. Desde la 0.53, también recorta: un recuadro, o lo seleccionado o una marca desde su menú, como imagen al portapapeles. Desde la 0.54, si otro programa (Acrobat, Vista Previa) cambia el PDF abierto, se recarga solo, en el mismo sitio y sin perder las marcas sin guardar. Desde la 0.55, una pestaña que lleva un minuto sin verse suelta su memoria (antes, a los 5 s, de prueba): al volver a ella se ve al instante, algo borrosa, hasta que llega cada página nítida.', ''),
     ], nota);
   }
   if (window.Ajustes) window.Ajustes.registrar('mesa', { titulo: 'Mesa', orden: 2.5, pintar: pintarAjustes });

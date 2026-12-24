@@ -12,6 +12,8 @@
 # prueba fija del visor (0.36–0.54, el antiguo paso 5) se quitó con todo lo de prueba.
 # Desde la 0.57 (F6, main/VISOR.md §10b), el paso 5: la herramienta que guarda las marcas de la Mesa con MuPDF en C
 # (scripts/instalar_mupdf.sh, con la biblioteca de PyMuPDF): solo si sale igual que Python la aprueba; si no, sigue Python.
+# Desde la 0.60.2, el paso 6: las copias de prueba «(copia Mesa)» de la 0.50 a la 0.60.1, a la Papelera, una sola vez
+# (scripts/papelera_copias_mesa.sh): la Mesa ya guarda en el mismo PDF.
 # Uso (desde la carpeta TCEE): bash main/scripts/instalar_app.sh
 
 MAIN="$(cd "$(dirname "$0")/.." && pwd)"
@@ -308,6 +310,11 @@ bash "$MAIN/scripts/instalar_mesa.sh" || echo "Aviso: la Mesa no podrá guardar 
 #    y las marcas de PDFium que da el programa de las pruebas del visor (si se fabricó con PDFium). Nunca para la instalación.
 VISOR_PDFIUM=""; [ -n "$PDFIUM_LISTO" ] && [ -x "$TMP/pruebas-visor" ] && VISOR_PDFIUM="$TMP/pruebas-visor"
 bash "$MAIN/scripts/instalar_mupdf.sh" "$VISOR_PDFIUM"
+
+# 6) Desde la 0.60.2 la Mesa guarda en el mismo PDF (I15): las copias de prueba «(copia Mesa)» que hacía ⌘S de la 0.50 a la
+#    0.60.1, a la Papelera, una sola vez y diciendo cuáles (se pueden devolver desde allí). Nunca para la instalación.
+echo ""
+bash "$MAIN/scripts/papelera_copias_mesa.sh" "$TCEE" || echo "Aviso: no se han podido buscar las copias de prueba de la Mesa."
 
 echo ""
 echo "✅ TCEE $VERSION está en $DESTINO y se abre ahora."

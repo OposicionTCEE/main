@@ -313,32 +313,14 @@ private func probarCursorHerramienta(_ r: inout ResultadoPruebas) {
                 + "blanco sobre los oscuros (las rayas verde y azul, el rojo y el magenta): \(blancos)")
 }
 
-/// 0.50: guardar, de prueba, en una copia (MesaLectura.destinoGuardado y esCopiaMesa) y lo que queda sin guardar después
-/// (DiarioMarcas.trasGuardar)
+/// 0.50: lo que queda sin guardar después de guardar (DiarioMarcas.trasGuardar). Desde la 0.60.2 se guarda en el mismo PDF
+/// (lo prueba probarGuardarMarcas: GuardarMarcas.copiaDeTrabajo y sustituir); de las copias de prueba de la 0.50 a la 0.60.1,
+/// solo queda saber qué nombre es el de una (esCopiaMesa: las que quedaban van a la Papelera al instalar)
 private func probarGuardado(_ r: inout ResultadoPruebas) {
-    let carpeta = URL(fileURLWithPath: "/Users/prueba/CECO/Parte B", isDirectory: true)
-    let original = carpeta.appendingPathComponent("9 - Tema (CECO).pdf")
-    func nombre(_ u: URL) -> String { u.lastPathComponent }
-    var hay = Set<String>()
-    let existe: (URL) -> Bool = { hay.contains($0.lastPathComponent) }
-    let a = MesaLectura.destinoGuardado(original, existe: existe)
-    hay.insert("9 - Tema (CECO) (copia Mesa).pdf")
-    let b = MesaLectura.destinoGuardado(original, existe: existe)
-    hay.insert("9 - Tema (CECO) (copia Mesa 2).pdf")
-    let c = MesaLectura.destinoGuardado(original, existe: existe)
-    let enCopia = MesaLectura.destinoGuardado(carpeta.appendingPathComponent("9 - Tema (CECO) (copia Mesa 2).pdf"), existe: existe)
-    let mayusculas = MesaLectura.destinoGuardado(carpeta.appendingPathComponent("Libro.v2.PDF"), existe: { _ in false })
-    r.comprobar(nombre(a.destino) == "9 - Tema (CECO) (copia Mesa).pdf" && a.copiar && a.destino.deletingLastPathComponent().path == carpeta.path
-                && nombre(b.destino) == "9 - Tema (CECO) (copia Mesa 2).pdf" && b.copiar
-                && nombre(c.destino) == "9 - Tema (CECO) (copia Mesa 3).pdf" && c.copiar
-                && enCopia.destino.lastPathComponent == "9 - Tema (CECO) (copia Mesa 2).pdf" && !enCopia.copiar
-                && nombre(mayusculas.destino) == "Libro.v2 (copia Mesa).PDF",
-                "0.50: la copia, junto al original y sin pisar ninguna; en una copia, ella misma: \(nombre(a.destino)), "
-                + "\(nombre(b.destino)), \(nombre(c.destino)), \(nombre(enCopia.destino)), \(nombre(mayusculas.destino))")
     r.comprobar(MesaLectura.esCopiaMesa("Tema (copia Mesa)") && MesaLectura.esCopiaMesa("Tema (copia Mesa 12)")
                 && !MesaLectura.esCopiaMesa("Tema (copia Mesa) final") && !MesaLectura.esCopiaMesa("Tema (copia)")
                 && !MesaLectura.esCopiaMesa("Tema (copia Mesa x)") && !MesaLectura.esCopiaMesa("(copia Mesa)"),
-                "0.50: qué nombres son de una copia de la Mesa")
+                "0.50: qué nombres son de una copia de prueba de la Mesa")
 
     func ma(_ id: String, _ color: String) -> MarcaPDF {
         MarcaPDF(id: id, clase: "Highlight", tipo: "resaltado", lineas: [LineaMarca(pagina: 1, caja: CGRect(x: 10, y: 10, width: 40, height: 12))],

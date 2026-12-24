@@ -181,7 +181,7 @@ final class MesaLectura: NSObject {
     /// Un documento abierto en una pestaña
     private final class Pestana {
         let n: Int
-        var url: URL                        // 0.50: al guardar en una copia, pasa a ser ella (pasarA)
+        var url: URL                        // 0.50–0.60.1: al guardar en una copia, pasaba a ser ella (pasarA)
         var documento: DocumentoPDFium?     // solo se usa en la cola del motor (I9); nil: vaciada (R3) o reabriéndose
         var paginas: Int
         var disposicion: DisposicionPaginas
@@ -3428,34 +3428,21 @@ final class MesaLectura: NSObject {
         }
     }
 
-    // MARK: - Guardar las marcas (0.50, de prueba: en una copia)
+    // MARK: - Guardar las marcas (desde la 0.60.2, en el mismo PDF; de la 0.50 a la 0.60.1, de prueba, en una copia)
 
-    /// 0.50: adónde van las marcas de un fichero al guardar, de prueba: a una copia junto a él, «Nombre (copia Mesa).pdf», o
-    /// «(copia Mesa 2)», 3… si ese nombre ya está, sin pisar nunca nada; si el fichero ya es una de esas copias, a él mismo.
-    /// El original no se toca (el usuario, 20/12/2026: «únicamente una solución temporal de prueba, luego se guardará sobre
-    /// el original»)
-    static func destinoGuardado(_ url: URL, existe: (URL) -> Bool) -> (destino: URL, copiar: Bool) {
-        let nombre = url.deletingPathExtension().lastPathComponent
-        if esCopiaMesa(nombre) { return (url, false) }
-        let ext = url.pathExtension.isEmpty ? "pdf" : url.pathExtension
-        let carpeta = url.deletingLastPathComponent()
-        for k in 1...999 {
-            let u = carpeta.appendingPathComponent(nombre + (k == 1 ? " (copia Mesa)" : " (copia Mesa \(k))")).appendingPathExtension(ext)
-            if !existe(u) { return (u, true) }
-        }
-        let otro = " (copia Mesa \(UUID().uuidString.prefix(8)))"
-        return (carpeta.appendingPathComponent(nombre + otro).appendingPathExtension(ext), true)
-    }
-
-    /// Si un nombre (sin la extensión) es el de una copia de la Mesa: acaba en «(copia Mesa)» o «(copia Mesa N)»
+    /// Si un nombre (sin la extensión) es el de una copia de prueba de la Mesa (las que hacía ⌘S de la 0.50 a la 0.60.1): acaba
+    /// en «(copia Mesa)» o «(copia Mesa N)». Desde la 0.60.2 ya no se hacen; las que quedaban, a la Papelera al instalar
+    /// (scripts/papelera_copias_mesa.sh, con la misma regla)
     static func esCopiaMesa(_ nombre: String) -> Bool {
         nombre.range(of: #" \(copia Mesa( [0-9]+)?\)$"#, options: .regularExpression) != nil
     }
 
-    /// mesaGuardar {doc, poner, quitar} con el visor propio (0.50): las marcas, en la copia de `destinoGuardado` (la primera
-    /// vez, copiando antes el original), con mesa_guardar.py, que lanza TCEE.swift (`ejecutar`, I2); después, la pestaña es
-    /// ese fichero (pasarA). Contesta lo del script y, si salió bien, {ruta, titulo, copia}. Si el script falla, la copia
-    /// recién hecha va a la Papelera
+    /// mesaGuardar {doc, poner, quitar} con el visor propio. Desde la 0.60.2, en el mismo PDF, como Acrobat (el usuario,
+    /// 24/12/2026: «que se guarde directamente sobre el original ahora»; I15), sin arriesgarlo: la herramienta o mesa_guardar.py
+    /// (`ejecutar`, que lanza TCEE.swift, I2) escriben en una copia de trabajo (GuardarMarcas.copiaDeTrabajo), que solo si sale
+    /// bien y parece un PDF entero sustituye al fichero de una vez (GuardarMarcas.sustituir); si mientras tanto otro programa
+    /// cambió el PDF, no se pisa (lo suyo se recarga, I16, y lo de la Mesa sigue sin guardar). Después, como desde la 0.50
+    /// (pasarA). Contesta lo del script y, si salió bien, {ruta, titulo, copia: false}
     func guardar(_ c: [String: Any],
                  ejecutar: @escaping (_ pdf: URL, _ poner: [Any], _ quitar: [Any], _ hecho: @escaping ([String: Any]) -> Void) -> Void,
                  listo: @escaping ([String: Any]) -> Void) {
@@ -3468,49 +3455,60 @@ final class MesaLectura: NSObject {
             return
         }
         let fm = FileManager.default
-        let (destino, copiar) = MesaLectura.destinoGuardado(t.url) { fm.fileExists(atPath: $0.path) }
+        let original = t.url
         // 0.54: si otro programa ya lo había cambiado y aún no se ha recargado, lo guardado lleva también su cambio (la copia
-        // y mesa_guardar.py parten del fichero de ahora): lo que se lea después es una recarga
-        let fuera = t.vigia.conocida != nil && FirmaFichero.de(t.url) != t.vigia.conocida
-        if copiar {
-            do {
-                try fm.copyItem(at: t.url, to: destino)
-            } catch {
-                anotar("lectura guardar doc=\(n): no se ha podido hacer la copia")
-                listo(["ok": false, "codigo": "copia",
-                       "error": "No he podido hacer la copia «\(destino.lastPathComponent)» junto al original: \(error.localizedDescription)"])
-                return
-            }
+        // parte del fichero de ahora): lo que se lea después es una recarga
+        let fuera = t.vigia.conocida != nil && FirmaFichero.de(original) != t.vigia.conocida
+        let firmaAlEmpezar = FirmaFichero.de(original)
+        guard let trabajo = GuardarMarcas.copiaDeTrabajo(original, gestor: fm) else {
+            anotar("lectura guardar doc=\(n): no se ha podido preparar la copia de trabajo")
+            listo(["ok": false, "codigo": "copia",
+                   "error": "No he podido preparar «\(original.lastPathComponent)» para guardar en él: ¿se puede escribir en su carpeta?"])
+            return
         }
         t.guardando = true
         let antes = t.diario
         let t0 = Medidas.ahora()
-        ejecutar(destino, c["poner"] as? [Any] ?? [], c["quitar"] as? [Any] ?? []) { [weak self] r in
+        ejecutar(trabajo.copia, c["poner"] as? [Any] ?? [], c["quitar"] as? [Any] ?? []) { [weak self] r in
+            defer { try? fm.removeItem(at: trabajo.carpeta) }
             guard let self = self else { return }
             let t = self.pestanas[n]
             t?.guardando = false
             guard (r["ok"] as? Bool) == true else {
-                if copiar { try? fm.trashItem(at: destino, resultingItemURL: nil) }     // sin las marcas no sirve
                 self.anotar("lectura guardar doc=\(n): no se ha podido (\(r["codigo"] as? String ?? "?"))")
                 listo(r)
                 return
             }
-            var respuesta = r
-            respuesta["ruta"] = destino.path
-            respuesta["titulo"] = destino.deletingPathExtension().lastPathComponent
-            respuesta["copia"] = copiar
             let puestas = (r["puestas"] as? NSNumber)?.intValue ?? 0
             let quitadas = (r["quitadas"] as? NSNumber)?.intValue ?? 0
+            if puestas > 0 || quitadas > 0 {
+                // otro programa lo cambió mientras se guardaba: no se pisa lo suyo (I16)
+                guard FirmaFichero.de(original) == firmaAlEmpezar else {
+                    self.anotar("lectura guardar doc=\(n): el PDF cambió fuera mientras se guardaba; no se ha tocado")
+                    listo(["ok": false, "codigo": "cambiado",
+                           "error": "Otro programa ha cambiado el PDF mientras se guardaba: no lo he tocado. Tus marcas siguen sin "
+                                    + "guardar; vuelve a guardar (⌘S)."])
+                    return
+                }
+                if let fallo = GuardarMarcas.sustituir(original, con: trabajo.copia, gestor: fm) {
+                    self.anotar("lectura guardar doc=\(n): no se ha podido poner en su sitio (sustituir)")
+                    listo(["ok": false, "codigo": "sustituir", "error": fallo])
+                    return
+                }
+            }
+            var respuesta = r
+            respuesta["ruta"] = original.path
+            respuesta["titulo"] = original.deletingPathExtension().lastPathComponent
+            respuesta["copia"] = false
             let entero = (r["incremental"] as? Bool) == false
-            self.anotar("lectura guardar doc=\(n): \(copiar ? "en una copia nueva" : "en la misma copia"); puestas \(puestas), "
-                        + "quitadas \(quitadas); \(entero ? "entero (estaba dañado)" : "al final del fichero") en "
-                        + Medidas.ms(Medidas.ahora() - t0))
-            if let t = t { self.pasarA(t, destino, antes: antes, cambiadoFuera: fuera) }
+            self.anotar("lectura guardar doc=\(n): en el mismo PDF; puestas \(puestas), quitadas \(quitadas); "
+                        + "\(entero ? "entero (estaba dañado)" : "al final del fichero") en " + Medidas.ms(Medidas.ahora() - t0))
+            if let t = t { self.pasarA(t, original, antes: antes, cambiadoFuera: fuera) }
             listo(respuesta)
         }
     }
 
-    /// 0.50: tras guardar en `destino` (la copia nueva o la misma), la pestaña es ese fichero: lo guardado ya está en él (el
+    /// 0.50: tras guardar en `destino` (desde la 0.60.2, siempre su mismo fichero), la pestaña es ese fichero: lo guardado ya está en él (el
     /// diario se queda con lo cambiado mientras se guardaba), su documento se abre otra vez de él sin que cambie lo que se
     /// ve (las imágenes de antes son iguales y se quedan) y sus marcas se vuelven a leer de él (el aviso «marcas»). Vaciada
     /// (R3), se abrirá el fichero guardado al volver a verla. Desde la 0.54, su firma es la conocida (no se recarga por lo que

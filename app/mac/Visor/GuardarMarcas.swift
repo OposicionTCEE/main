@@ -6,6 +6,9 @@
 // vale. Si no hay herramienta aprobada, o si contesta «usar-python» (lo que no sabe hacer igual, como las marcas de otros
 // programas: lo dice sin haber escrito nada), guarda mesa_guardar.py, como hasta la 0.56. Lo lanza TCEE.swift
 // (MesaMac.ejecutarGuardado); esto solo decide, para que se pueda probar sin la app (Pruebas/PruebasGuardarMarcas.swift).
+// Desde la 0.60.2, también dónde (I15): la Mesa guarda en el mismo PDF, como Acrobat, pero sin arriesgarlo: la herramienta (o
+// mesa_guardar.py) escribe en una copia de trabajo (copiaDeTrabajo), que solo si parece un PDF entero sustituye al fichero de
+// una vez (sustituir), como GuardadoTactil en el iPad: un fallo a medias nunca deja el PDF roto.
 
 import Foundation
 import CryptoKit
@@ -50,5 +53,52 @@ enum GuardarMarcas {
     /// «protegido»…) se contesta tal cual, como lo contestaría mesa_guardar.py
     static func pidePython(_ r: [String: Any]) -> Bool {
         (r["ok"] as? Bool) != true && (r["codigo"] as? String) == "usar-python"
+    }
+
+    // MARK: - 0.60.2: en el mismo PDF, sin arriesgarlo (I15)
+
+    /// 0.60.2: la copia de trabajo de un PDF para guardar en él: en la carpeta de sustituir de su mismo disco
+    /// (`.itemReplacementDirectory`), con su nombre. La herramienta o mesa_guardar.py escriben en ella; el PDF no se toca hasta
+    /// `sustituir`. Contesta la carpeta (para quitarla después) y la copia; nil si no se ha podido hacer
+    static func copiaDeTrabajo(_ original: URL, gestor: FileManager = .default) -> (carpeta: URL, copia: URL)? {
+        guard let carpeta = try? gestor.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: original,
+                                            create: true) else { return nil }
+        let copia = carpeta.appendingPathComponent(original.lastPathComponent)
+        do {
+            try gestor.copyItem(at: original, to: copia)
+        } catch {
+            try? gestor.removeItem(at: carpeta)
+            return nil
+        }
+        return (carpeta, copia)
+    }
+
+    /// 0.60.2: si los primeros bytes de un fichero (su primer kilobyte) y los últimos (Recarga.cola) son los de un PDF entero:
+    /// «%PDF-» al principio (donde lo buscan los lectores: algunos PDF traen algo antes) y «%%EOF» al final
+    static func pareceUnPDF(cabeza: Data, cola: Data) -> Bool {
+        cabeza.prefix(1024).range(of: Data("%PDF-".utf8)) != nil && Recarga.pareceCompleto(cola)
+    }
+
+    /// 0.60.2: lo mismo, del fichero
+    static func pareceUnPDF(_ u: URL, gestor: FileManager = .default) -> Bool {
+        guard let bytes = (try? gestor.attributesOfItem(atPath: u.path)[.size] as? NSNumber)?.int64Value, bytes > 0,
+              let h = try? FileHandle(forReadingFrom: u) else { return false }
+        defer { try? h.close() }
+        let cabeza = (try? h.read(upToCount: 1024)) ?? Data()
+        guard let cola = Recarga.ultimos(u, bytes: bytes) else { return false }
+        return pareceUnPDF(cabeza: cabeza, cola: cola)
+    }
+
+    /// 0.60.2: lo guardado en la copia, al sitio del PDF de una vez (FileManager.replaceItemAt, que conserva lo del fichero:
+    /// sus fechas, sus permisos y sus etiquetas), si parece un PDF entero; si no, el PDF no se ha tocado. nil si salió bien; si
+    /// no, lo que se le dice al usuario
+    static func sustituir(_ original: URL, con copia: URL, gestor: FileManager = .default) -> String? {
+        guard pareceUnPDF(copia, gestor: gestor) else { return "Lo guardado no parece un PDF entero: no he tocado el PDF." }
+        do {
+            _ = try gestor.replaceItemAt(original, withItemAt: copia, backupItemName: nil, options: [])
+        } catch {
+            return "No he podido poner el PDF guardado en su sitio: \(error.localizedDescription)"
+        }
+        return nil
     }
 }

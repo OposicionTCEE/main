@@ -2365,3 +2365,15 @@ después.
   en el aviso de abajo (y ⌘Z y ⇧⌘Z). (5) Volver a la lista y abrir otra vez el PDF: todo sigue; deshacer la nota: se va. (6) Esc
   suelta la herramienta. Si algo falla o la tarea no llega a fabricar la app, decir a Claude «hecho» y qué ha pasado: los
   registros los lee él.
+
+  **0.60.2 (24/12/2026; el Mac guarda en el mismo PDF)**: la Mesa del Mac ya no hace copias «(copia Mesa)»: ⌘S (y guardar al
+  cerrar una pestaña) guarda las marcas en el PDF que se abrió, como Acrobat, y la pestaña sigue siendo la suya. Para no
+  romperlo nunca, escribe antes en una copia de trabajo que solo si sale bien y está entera ocupa el sitio del PDF, de una vez
+  (como el iPad); si otro programa cambió el PDF mientras, no lo pisa y lo dice. Las copias de prueba que quedaban van a la
+  Papelera al instalar esta versión, una sola vez y diciendo cuáles (se pueden devolver desde la Papelera). Hay que reinstalar
+  la app del Mac.
+  Cómo probarla: lanzar la tarea *Instalar o actualizar la app TCEE*; al final dice «Copias de prueba de la Mesa…» con las que
+  ha llevado a la Papelera (o que no había ninguna). (1) En la Mesa, abrir un PDF que no importe (uno de un tema), resaltar algo
+  y ⌘S: dice «Guardado en el PDF» y el nombre de la pestaña no cambia. (2) Cerrar la pestaña y abrir el mismo PDF: el
+  resaltado sigue. (3) Abrirlo en Vista Previa: también está. (4) En la Papelera del Dock, las copias «(copia Mesa)» que se
+  hayan llevado. Si algo falla, decir a Claude «hecho» y qué ha pasado: los registros los lee él.
