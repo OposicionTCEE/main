@@ -11,6 +11,10 @@
 //   marcas de otros programas) no se guarda; se dice y las marcas siguen sin guardar en su pestaña.
 // Sin MuPDF (la app se fabricó sin él: scripts/instalar_mupdf_ios.sh no pudo), las marcas se hacen y se ven, pero no se
 // guardan: GuardadoTactil.disponible lo dice.
+// Desde la 0.60.1: HerramientasTactil, las reglas de la paleta (las de mesa.js: qué hace cada herramienta, a cuál se vuelve
+// tras usarla, lo que se dice al elegirla y los tamaños de la letra de un cuadro de texto); y en MarcasTactil, una nota y un
+// cuadro de texto nuevos, el nombre de cada paso del historial (deshacer y rehacer) y si una marca está justo como en el
+// fichero (para que deshacer la deje como allí).
 
 import UIKit
 #if canImport(CMuPDFGuardar)
@@ -25,7 +29,94 @@ enum AccionMenuTactil: Equatable {
     /// Otro color para la marca elegida (amarillo, verde, azul o rojo: ColorMarca.pincel)
     case color(String)
     case comentar
+    /// 0.60.1: escribir en el cuadro de texto elegido (el botón «editar» del menú de la Mesa del Mac)
+    case editar
     case borrar
+}
+
+/// 0.60.1: las reglas de la paleta del iPad, las de la Mesa del Mac (mesa.js: HERRAMIENTAS, MODOS, TIPO, AYUDAS, trasUsar y
+/// TAMANOS), sin Recortar ni el Agente (aún no)
+enum HerramientasTactil {
+    /// Las de la paleta, de arriba abajo (PaletaMesa.orden, sin «recortar» ni «agente»)
+    static let orden = ["seleccionar", "comentario", "resaltador", "texto"]
+    /// Lo que hace el Resaltador (MODOS de mesa.js)
+    static let modos = ["resaltar", "subrayar", "tachar"]
+    /// Los títulos de los modos (BotonesMesa.modos) y de las herramientas (la ayuda de BotonesMesa.definiciones)
+    static let titulosModo: [String: String] = ["resaltar": "Resaltar", "subrayar": "Subrayar", "tachar": "Tachar"]
+    static let titulos: [String: String] = ["seleccionar": "Seleccionar texto y marcas", "comentario": "Comentario",
+                                            "resaltador": "Resaltador", "texto": "Escribir texto en la página"]
+    /// Los símbolos de cada botón (los de BotonesMesa.definiciones; el del Resaltador, el de su modo)
+    static let simbolos: [String: String] = ["seleccionar": "cursorarrow", "comentario": "text.bubble", "resaltar": "highlighter",
+                                             "subrayar": "underline", "tachar": "strikethrough", "texto": "character.textbox"]
+    /// Dónde se recuerdan el modo del Resaltador y el tamaño de la letra de los cuadros nuevos (mesaModo y mesaTamTexto de
+    /// mesa.js; el color, MarcasTactil.claveColor). La herramienta no se recuerda: al abrir la app, Seleccionar
+    static let claveModo = "TCEE.modoPincel"
+    static let claveTamano = "TCEE.tamanoTexto"
+    /// Los tamaños de la letra de un cuadro de texto (TAMANOS de mesa.js)
+    static let tamanos: [CGFloat] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36]
+
+    /// El tipo de marca de cada modo del Resaltador (TIPO de mesa.js)
+    static func tipo(modo: String) -> String {
+        switch modo {
+        case "subrayar": return "subrayado"
+        case "tachar": return "tachado"
+        default: return "resaltado"
+        }
+    }
+
+    /// El modo recordado (resaltar si no hay ninguno o no es de los tres)
+    static func modoRecordado(_ guardado: String?) -> String {
+        guard let m = guardado, modos.contains(m) else { return "resaltar" }
+        return m
+    }
+
+    /// El tamaño recordado (12 si no hay ninguno o no es de la lista)
+    static func tamanoRecordado(_ guardado: Double) -> CGFloat {
+        let t = CGFloat(guardado)
+        return tamanos.contains(t) ? t : CajaTexto.tamanoPorDefecto
+    }
+
+    /// Un botón de la paleta pulsado (botonPaleta de mesa.js): la herramienta que queda. La que ya estaba elegida vuelve a
+    /// Seleccionar (el Resaltador, no: pulsado otra vez despliega sus colores y modos, y eso lo hace la paleta)
+    static func pulsada(_ b: String, actual: String) -> String {
+        guard orden.contains(b) else { return actual }
+        if b == "resaltador" && actual == "resaltador" { return actual }
+        return actual == b && b != "seleccionar" ? "seleccionar" : b
+    }
+
+    /// Tras usarla, la herramienta vuelve a Seleccionar, salvo el Resaltador (trasUsar de mesa.js, como en Acrobat)
+    static func trasUsar(_ usada: String, actual: String) -> String {
+        if actual != usada || usada == "resaltador" || usada == "seleccionar" { return actual }
+        return "seleccionar"
+    }
+
+    /// Si con ella un dedo marca lo que recorre (y la página se desplaza con dos dedos): el Resaltador y el Comentario
+    static func conPincel(_ h: String) -> Bool { h == "resaltador" || h == "comentario" }
+
+    /// Lo que se dice al elegirla (AYUDAS de mesa.js, para el dedo); "" con Seleccionar
+    static func ayuda(_ h: String, modo: String, color: String) -> String {
+        switch h {
+        case "comentario":
+            return "Comentario: pasa el dedo por el texto para comentarlo o toca donde quieras dejar una nota. Con dos dedos, "
+                + "te desplazas."
+        case "resaltador":
+            if modo == "tachar" { return "Resaltador: lo que recorras con el dedo se tacha en rojo. Con dos dedos, te desplazas." }
+            let verbo = modo == "subrayar" ? "subraya" : "resalta"
+            return "Resaltador: lo que recorras con el dedo se \(verbo) en \(color). Con dos dedos, te desplazas."
+        case "texto":
+            return "Texto: toca donde quieras escribir en la página."
+        default:
+            return ""
+        }
+    }
+
+    /// El tamaño siguiente (mas) o el anterior de la lista, como los botones A+ y A− de mesa.js (uno que no está en la lista,
+    /// desde el primero mayor que él)
+    static func otroTamano(_ t: CGFloat, mas: Bool) -> CGFloat {
+        let k = tamanos.firstIndex(of: t) ?? (tamanos.firstIndex(where: { $0 >= t }) ?? (tamanos.count - 1))
+        let i = max(0, min(tamanos.count - 1, k + (mas ? 1 : -1)))
+        return tamanos[i]
+    }
 }
 
 /// 0.60: una opción del menú de edición, como la decide MesaTactil; VistaLecturaTactil la convierte en UIAction o, con
@@ -111,10 +202,13 @@ enum MarcasTactil {
     /// El menú de una marca elegida, según su tipo y lo que sabe guardar el iPad (guardar.c, sin Python):
     /// - un resaltado y un subrayado: su color (los cuatro del pincel, con el suyo marcado), su comentario y borrarla;
     /// - un tachado (siempre rojo) y una nota: su comentario y borrarla;
-    /// - un mensaje para un agente (es de la bandeja del Mac), un cuadro de texto (en la 0.60.1) y las de otros tipos (trazos,
-    ///   formas, sellos…): solo borrarla.
+    /// - desde la 0.60.1, un cuadro de texto: escribir en él (Editar) y borrarlo (botonesDeMarca de mesa.js);
+    /// - un mensaje para un agente (es de la bandeja del Mac) y las de otros tipos (trazos, formas, sellos…): solo borrarla.
     static func menu(de m: MarcaPDF) -> [OpcionMenuTactil] {
         var r: [OpcionMenuTactil] = []
+        if m.tipo == "texto" {
+            r.append(OpcionMenuTactil(titulo: "Editar", icono: "pencil", accion: .editar))
+        }
         let mensaje = esMensaje(m)
         if (m.tipo == "resaltado" || m.tipo == "subrayado") && !mensaje {
             let suyo = ColorMarca.nombre(m.color, tipo: m.tipo)
@@ -168,11 +262,115 @@ enum MarcasTactil {
     }
 
     /// Si dos versiones de una marca se pintan igual (otro comentario, sin dejar de ser o pasar a ser un mensaje): entonces
-    /// no hace falta volver a dibujar sus páginas
+    /// no hace falta volver a dibujar sus páginas. Desde la 0.60.1, también el texto y la letra (un cuadro de texto)
     static func mismoDibujo(_ a: MarcaPDF?, _ b: MarcaPDF?) -> Bool {
         guard let a = a, let b = b else { return false }
         return a.clase == b.clase && a.lineas == b.lineas && a.color == b.color && a.oculta == b.oculta
             && ColorMarca.esMensaje(a.comentario) == ColorMarca.esMensaje(b.comentario)
+            && (a.tipo != "texto" || (a.texto == b.texto && a.tamano == b.tamano))
+    }
+
+    // MARK: - 0.60.1: notas y cuadros de texto nuevos
+
+    /// Una nota nueva (como nuevaNota de mesa.js y MesaLectura.marcarNotaOCuadro en el Mac): de 20 × 20 puntos, con su esquina
+    /// de arriba a la izquierda donde se tocó (`punto`, en el espacio del PDF) y dentro de la página (IconoNota.recuadroNuevo),
+    /// del color del pincel (hexDe de mesa.js con el tipo «nota»)
+    static func nuevaNota(en punto: CGPoint, pagina: Int, color: String, limites: CGRect?, id: String) -> MarcaPDF {
+        let r = IconoNota.recuadroNuevo(arriba: punto, limites: limites)
+        return MarcaPDF(id: id, clase: "Text", tipo: "nota", lineas: [LineaMarca(pagina: pagina, caja: r)],
+                        color: ColorMarca.hexDe(tipo: "nota", color: color), comentario: "", texto: "", autor: "", tamano: nil)
+    }
+
+    /// Un cuadro de texto con `texto` (como terminarTexto de mesa.js y MesaLectura.marcarNotaOCuadro): con su esquina de
+    /// arriba a la izquierda en `arriba` (espacio del PDF), tan ancho como su texto (como mucho 300 puntos) o como `ancho`, y
+    /// dentro de la página (CajaTexto.caja); su letra, `tam`; su color, el de antes (`anterior`) o la tinta de la Mesa
+    static func cuadro(_ texto: String, arriba: CGPoint, ancho: CGFloat?, tam: CGFloat, pagina: Int, limites: CGRect?, id: String,
+                       anterior: MarcaPDF?) -> MarcaPDF {
+        let r = CajaTexto.caja(texto, arriba: arriba, ancho: ancho, tam: tam, limites: limites)
+        return MarcaPDF(id: id, clase: "FreeText", tipo: "texto", lineas: [LineaMarca(pagina: pagina, caja: r)],
+                        color: ColorMarca.hexDe(tipo: "texto", color: anterior?.color ?? ""), comentario: "", texto: texto,
+                        autor: anterior?.autor ?? "", tamano: Double(tam))
+    }
+
+    /// El ancho fijo de un cuadro que ya estaba al escribir en él: el suyo si se ensanchó (no es el que daría su texto), o nil
+    /// (crece con lo escrito, como uno nuevo). En el Mac lo apunta mesa.js (m.ancho) al ensancharlo; aquí se mira su recuadro
+    static func anchoFijo(_ m: MarcaPDF, limites: CGRect?) -> CGFloat? {
+        guard m.tipo == "texto", let caja = m.lineas.first?.caja.standardized else { return nil }
+        let tam = CajaTexto.tamano(m.tamano)
+        let solo = CajaTexto.caja(m.texto, arriba: CGPoint(x: caja.minX, y: caja.maxY), ancho: nil, tam: tam, limites: limites)
+        return abs(solo.width - caja.width) > 1 ? caja.width : nil
+    }
+
+    /// Lo que queda de lo escrito en un cuadro de texto: sin los blancos del final (como terminarTexto de mesa.js)
+    static func textoEscrito(_ s: String) -> String {
+        var t = s
+        while let u = t.unicodeScalars.last, CharacterSet.whitespacesAndNewlines.contains(u) { t.unicodeScalars.removeLast() }
+        return t
+    }
+
+    // MARK: - 0.60.1: deshacer y rehacer
+
+    /// Hasta cuántos pasos se pueden deshacer en cada pestaña (LIMITE_PASOS de mesa.js)
+    static let limitePasos = 500
+
+    /// El nombre de un paso que hace una marca (NOMBRE_TIPO de mesa.js)
+    static func nombreMarcar(_ tipo: String) -> String {
+        switch tipo {
+        case "resaltado": return "Resaltar"
+        case "subrayado": return "Subrayar"
+        case "tachado": return "Tachar"
+        case "mensaje": return "Nuevo mensaje"
+        default: return "Marcar"
+        }
+    }
+
+    /// El nombre del paso que cambia el comentario de una marca (o el texto de una nota), como en mesa.js
+    static func nombreComentario(_ m: MarcaPDF, antes: String, ahora: String, nueva: Bool) -> String {
+        if m.tipo == "nota" { return nueva ? "Nueva nota" : "Cambiar la nota" }
+        if nueva { return "Nuevo comentario" }
+        let antesVacio = antes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let ahoraVacio = ahora.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if antesVacio { return "Comentar" }
+        return ahoraVacio ? "Quitar el comentario" : "Cambiar el comentario"
+    }
+
+    /// Si dos recuadros son el mismo (a menos de `margen` puntos en cada borde): lo que se guarda en el PDF y se vuelve a leer
+    /// sale redondeado
+    static func mismaCaja(_ a: CGRect, _ b: CGRect, margen: CGFloat = 0.6) -> Bool {
+        let x = a.standardized, y = b.standardized
+        return abs(x.minX - y.minX) <= margen && abs(x.minY - y.minY) <= margen && abs(x.maxX - y.maxX) <= margen
+            && abs(x.maxY - y.maxY) <= margen
+    }
+
+    /// Si los renglones de dos versiones de una marca son los mismos (en el mismo orden, con `mismaCaja`)
+    static func mismasLineas(_ a: [LineaMarca], _ b: [LineaMarca]) -> Bool {
+        guard a.count == b.count else { return false }
+        for (x, y) in zip(a, b) where x.pagina != y.pagina || !mismaCaja(x.caja, y.caja) { return false }
+        return true
+    }
+
+    /// Si una versión de una marca (la de un paso del historial) está justo como la del fichero, `fichero`: entonces deshacer
+    /// o rehacer la sacan del diario y se ve como allí (mesaRestaurarMarca en el Mac). Como la foto de mesa.js comparada con
+    /// d.fichero, pero con lo que cambia al guardar y leer otra vez: los recuadros, redondeados (`mismaCaja`); el color, por
+    /// su nombre en la Mesa (ColorMarca.nombre); el texto de debajo y el autor, que pone el fichero, no cuentan (salvo el
+    /// texto de un cuadro de texto, que es lo suyo)
+    static func comoEnFichero(_ f: MarcaPDF, _ fichero: MarcaPDF) -> Bool {
+        guard f.id == fichero.id, f.tipo == fichero.tipo, f.clase == fichero.clase, f.comentario == fichero.comentario,
+              f.oculta == fichero.oculta, mismasLineas(f.lineas, fichero.lineas) else { return false }
+        if f.tipo == "texto" {
+            return f.texto == fichero.texto && CajaTexto.tamano(f.tamano) == CajaTexto.tamano(fichero.tamano)
+                && ColorMarca.hexDe(tipo: "texto", color: f.color) == ColorMarca.hexDe(tipo: "texto", color: fichero.color)
+        }
+        if f.tipo == "otra" { return f.color.uppercased() == fichero.color.uppercased() }
+        return ColorMarca.nombre(f.color, tipo: f.tipo) == ColorMarca.nombre(fichero.color, tipo: fichero.tipo)
+    }
+
+    /// Si una versión de una marca del fichero solo cambia su comentario respecto a él (una nota en su sitio y de su color, o
+    /// una de otro programa): entonces basta el cambio del comentario (la Mesa no la pinta: sigue con su dibujo)
+    static func soloComentario(_ f: MarcaPDF, _ fichero: MarcaPDF) -> Bool {
+        var x = f
+        x.comentario = fichero.comentario
+        return (f.tipo == "nota" || f.tipo == "otra") && comoEnFichero(x, fichero)
     }
 
     /// Lo que hay que guardar de un diario, como `guardar` de mesa.js: `poner`, cada marca nueva o cambiada como la pide

@@ -235,6 +235,34 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     PDFium, salida 1, como antes); `instalador.sh`, 16 de 16.
   - Sin probar (no hay swiftc, Xcode ni Mac en la nube): que compile, que MuPDF 1.26.10 compile para el simulador (lo fabrica
     la tarea la primera vez: unos minutos), el submenú del menú de edición, la hoja del comentario y ⌘S en Device Hub.
+  - Trasladada al Mac el 23/12/2026 a las 20:46 y probada por el usuario el 24/12/2026 a las 00:45: «Todo perfecto».
+- **0.60.1, la otra mitad de la 0.60: la paleta, las notas, los cuadros de texto y deshacer, en el simulador** (24/12/2026,
+  de madrugada; el usuario, a la 01:06: «En primer lugar, desarrolla toda la implementación de 0.60.1»; §2, filas
+  «(0.60.1)»; §13, «La paleta, las notas, los cuadros de texto y deshacer (0.60.1)»):
+  - La paleta del Mac (`PaletaTactil.swift`): la tarjeta, el asa para moverla (se recuerda dónde, en partes del sitio que
+    hay), Seleccionar, Comentario, Resaltador (con su modo, su color y su menú: pulsado otra vez o mantenido) y Texto; debajo,
+    solo en el iPad, deshacer y rehacer. Recortar y el Agente, aún no.
+  - La herramienta primero (las reglas de mesa.js, en `HerramientasTactil`): con el Resaltador o el Comentario, un dedo marca
+    lo que recorre (por letras, como arrastrar el ratón en el Mac) y la página se desplaza con dos; al soltarlo, se resalta,
+    se subraya o se tacha, o se comenta. Lo ya seleccionado se marca al elegir la herramienta. Las de un solo uso vuelven a
+    Seleccionar; Esc, también.
+  - Notas: con el Comentario, un toque fuera de las marcas pone una nota del color del pincel y abre su ventanita (cancelarla,
+    o dejarla vacía, la quita). Cuadros de texto: con el Texto, un toque y se escribe encima de la página
+    (`EditorTextoTactil.swift`, como el editor de mesa.js: la letra del cuadro por el zoom, el filo discontinuo, A−, A+, la
+    papelera y «Listo»; se acaba también tocando fuera, con Esc o con ⌘↩). El doble toque abre una marca (en un cuadro,
+    escribir; en una nota o una de renglones, su comentario). Una nota o un cuadro elegidos se arrastran; un cuadro se
+    ensancha por su asa. Mientras, se ve su imagen (la de `PintorMarcas`) y en la página no.
+  - Deshacer y rehacer, por pestaña (`UndoManager`, con cada cambio y cómo estaba antes y después, como `d.historial` de
+    mesa.js): ⌘Z y ⇧⌘Z, el menú Edición, los gestos de tres dedos y las flechas de la paleta; sigue tras guardar (una marca
+    que vuelve a estar como en el fichero sale del diario: `comoEnFichero`). Escribiendo en un cuadro o en una ventanita,
+    ⌘Z deshace lo escrito.
+  - Ficheros: `app/ipad/PaletaTactil.swift` y `EditorTextoTactil.swift`, nuevos; `MarcasTactil.swift`, `MesaTactil.swift`,
+    `LecturaTactil.swift`, `PantallaPrincipal.swift`, `instalar_ipad.sh` y `app/pruebas/ipad.sh`, cambiados (§3). El núcleo
+    no cambia (ni `nucleo.txt`), ni `guardar.c`, ni el Mac (solo `VERSION`): no hace falta reinstalarlo; T no cambia.
+  - Pruebas en la nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `app/pruebas/ipad.sh`, 36 de 36
+    (el primero mira lo que hay que probar en la 0.60.1).
+  - Sin probar (no hay swiftc ni simulador en la nube): que compile, el pincel con el ratón de Device Hub (y desplazarse con
+    dos dedos en el trackpad con él puesto), el menú del Resaltador, el editor encima de la página y si Device Hub pasa ⌘Z.
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1823,6 +1851,9 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 23/12/2026 | Marcar desde el menú de edición de lo seleccionado, y un toque en una marca para su menú; los enlaces, antes que las marcas, como en el Mac (0.60) | Como Acrobat en el iPad (mantener pulsado el texto y elegir Resaltar en el menú) y PDF Expert (el menú al mantener pulsado; quitar una marca, desde el suyo). La herramienta primero (la paleta), en la 0.60.1. El dedo yerra más que el ratón: 4 puntos de holgura (en el Mac, 2) |
 | 23/12/2026 | Guardar solo, al dejar el documento (otra pestaña, la lista, cerrarlo) y al pasar la app al fondo, y con ⌘S (0.60) | El usuario: «Solo, al salir del documento o de la app»; Acrobat Reader guarda solo al cerrar un documento. Al fondo, con `beginBackgroundTask` (iPadOS da unos segundos para acabar). Al cerrar, si no se puede, se pregunta: perder las marcas sin el sí del usuario, nunca |
 | 23/12/2026 | En el simulador se guarda en el mismo PDF (I15 es del Mac) (0.60) | Los de los Documentos del simulador son copias que pone la tarea; los originales de iCloud, en la 0.61. Para no perder lo guardado, la tarea ya no pisa una copia que la app ha cambiado: apunta la suma de cada copia que pone (`Library/tcee-copias.tsv`); las puestas antes de la 0.60, sin suma, se pueden poner al día porque entonces la app no guardaba |
+| 24/12/2026 | La herramienta primero, como en el Mac: con el Resaltador o el Comentario, un dedo marca lo que recorre y dos desplazan; con Seleccionar y el Texto, un dedo desplaza (0.60.1) | Como PDF Expert, GoodNotes y Acrobat en el iPad con una herramienta de marcar; y como el Mac, donde arrastrar con el Resaltador marca al soltar (alSeleccionar de mesa.js). Por letras, como el arrastre del ratón; mantener pulsado, igual. El Resaltador pulsado otra vez abre su menú (colores en fila y modos), como en el Mac y como las herramientas de Notas en el iPad |
+| 24/12/2026 | Deshacer y rehacer con UndoManager, uno por pestaña, que iPadOS encuentra por la cadena de respuesta (PantallaPrincipal.undoManager) (0.60.1) | Así ⌘Z, ⇧⌘Z, el menú Edición (con el nombre del paso) y los gestos de tres dedos salen solos, sin atajos propios que choquen con los del sistema (foro de Apple 699212: «the system internally looks at UndoManager»). Cada paso guarda la marca antes y después, como d.historial de mesa.js; al deshacerlo, UndoManager pone el contrario para rehacer. Escribiendo en un cuadro o en una ventanita, otro historial, aparte: ⌘Z deshace lo escrito, como en el Mac. Guardando, ninguno (como el Mac) |
+| 24/12/2026 | El cuadro de texto se escribe encima de la página, como en el Mac, y no en una ventanita (0.60.1) | Es lo que hace la Mesa del Mac (el editor de mesa.js) y Acrobat en el iPad; se ve dónde queda y con qué letra. Lo mide `CajaTexto.caja`, lo mismo que al acabar, y lo lleva la página al desplazarse y al hacer zoom; si el teclado de la pantalla lo tapa, la página sube |
 | 23/12/2026 | Guardar en una copia en la carpeta de sustituir del mismo disco, que sustituye al fichero con `replaceItemAt` si sale bien y parece entera (0.60) | En el Mac, `guardar.c` escribe al final de la copia «(copia Mesa)»; en el iPad es el fichero que se lee: un fallo a medias (iPadOS que cierra la app al fondo) nunca puede dejarlo roto |
 | 23/12/2026 | Sin Python en el iPad: lo que la C pasaría a Python («usar-python») no se guarda, y el iPad no ofrece esos cambios (el comentario de una marca de otro tipo, los cuadros de texto) (0.60) | `guardar.c` solo hace lo que copia de PyMuPDF (§10b); lo demás, en el Mac. Si pasa, se dice y las marcas siguen sin guardar en su pestaña |
 | 23/12/2026 | `guardar_dos_caminos.py --sin-dibujo` para aprobar el MuPDF del iPad (0.60) | En la tarea del iPad no está el programa de las pruebas del visor (lo fabrica y lo tira `instalar_app.sh`) y en el Mac no hay pypdfium2: si todos los objetos y sus flujos salen iguales que con Python, el dibujo también. El dibujo de la herramienta del Mac ya se compara con PDFium al instalar la app |
@@ -1929,8 +1960,10 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/ipad/PedidosTactil.swift` | `PedidosTactil`: las reglas puras de MesaLectura, copiadas tal cual (`sintaxis_swift.py --ipad` lo comprueba), y `ConjuntoConCerrojo` (como `ConjuntoSeguro`) | 0.58 |
 | `app/ipad/TextoTactil.swift` | `TextoTactil`: las funciones puras de MesaLectura para seleccionar, copiar y buscar, copiadas tal cual (`textoDeSeleccion`, `sinLetras`, `primerHallado`, `pasoHallado` y siete números; `sintaxis_swift.py --ipad` lo comprueba), y las pocas del iPad: `lineaAsa`, `puntoDeAsa`, `enSeleccion` y `cuentaHallazgos` | 0.59 |
 | `app/ipad/SeleccionTactil.swift` | `RecuadroTactil` y `ClaveRecuadroTactil` (lo seleccionado y lo hallado), `AsaTactil` (las asas, con su arrastre) y `PreviaTactil` (la vista previa de un enlace) | 0.59 |
-| `app/ipad/MarcasTactil.swift` | `MarcasTactil` (una marca nueva de lo seleccionado, el menú de lo seleccionado y el de una marca, otro color y otro comentario, `mismoDibujo` y el encargo de guardar del diario: `encargo` y `paraGuardar`, como mesa.js), `OpcionMenuTactil`, `AccionMenuTactil`, `ResultadoGuardarTactil`, `RespuestaGuardar` y `GuardadoTactil` (`tcee_guardar` dentro de la app, en una copia que sustituye al fichero con `replaceItemAt`; sin MuPDF, `disponible` es falso) | 0.60 |
+| `app/ipad/MarcasTactil.swift` | `MarcasTactil` (una marca nueva de lo seleccionado, el menú de lo seleccionado y el de una marca, otro color y otro comentario, `mismoDibujo` y el encargo de guardar del diario: `encargo` y `paraGuardar`, como mesa.js; desde la 0.60.1, una nota y un cuadro de texto nuevos, el ancho fijo de un cuadro ensanchado, los nombres de los pasos del historial y `comoEnFichero` y `soloComentario`), `HerramientasTactil` (0.60.1: las reglas de la paleta de mesa.js), `OpcionMenuTactil`, `AccionMenuTactil`, `ResultadoGuardarTactil`, `RespuestaGuardar` y `GuardadoTactil` (`tcee_guardar` dentro de la app, en una copia que sustituye al fichero con `replaceItemAt`; sin MuPDF, `disponible` es falso) | 0.60 |
 | `app/ipad/ComentarioTactil.swift` | La hoja del comentario de una marca (o del texto de una nota): Cancelar, Hecho, ⌘↩ y Esc; bajarla con el dedo, como Cancelar | 0.60 |
+| `app/ipad/PaletaTactil.swift` | La paleta de la Mesa (PaletaMesa del Mac): `EstiloTactil` (los colores de EstiloMesa), `BotonPaletaTactil` (como BotonMesa: la elegida en el acento, la rayita del color y el triángulo del menú), `AsaPaletaTactil` y `PaletaTactil` (las cuatro herramientas, el menú del Resaltador, deshacer y rehacer, y moverla por el asa) | 0.60.1 |
+| `app/ipad/EditorTextoTactil.swift` | El cuadro de texto que se escribe encima de la página (el editor de mesa.js): `CampoTextoTactil` (Esc y ⌘↩ acaban) y `EditorTextoTactil` (la letra del cuadro por el zoom, el filo discontinuo, «Introduce el texto aquí» y la barrita: A−, A+, el tamaño, la papelera y «Listo») | 0.60.1 |
 | `app/ipad/BuscadorTactil.swift` | `BarraBusquedaTactil`: el campo de búsqueda (`UISearchTextField`), cuántos hay y cuál se ve, anterior, siguiente y «Hecho» | 0.59 |
 | `app/ipad/RegistroTactil.swift` | `RegistroTactil` (en el simulador, `~/.tcee/ipad.log`) y `FallosTactil` (lo que dice al caerse y la pila, `~/.tcee/ipad-fallos.log`) | 0.58 |
 | `app/ipad/Info.plist` | La plantilla de Info.plist (con la escena; el guion pone versión, mínimo, plataforma, SDK y PDFium, y la pasa a binario) | 0.58 |
@@ -4920,6 +4953,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 24/12/2026 | 0.60.1 | La otra mitad de la 0.60 (§1, §2, §13): la paleta (`PaletaTactil.swift`), la herramienta primero (con el Resaltador o el Comentario, un dedo marca y dos desplazan), las notas, los cuadros de texto escritos encima de la página (`EditorTextoTactil.swift`), moverlos y ensanchar un cuadro, el doble toque que abre una marca y deshacer y rehacer por pestaña (UndoManager: ⌘Z, ⇧⌘Z, el menú Edición, tres dedos y la paleta), también tras guardar. `HerramientasTactil` y lo nuevo de `MarcasTactil`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36. Sin compilar: la primera vez, la de la tarea |
 | 23/12/2026 | 0.60 | La cuarta de F6 (§1, §2, §10b, §13): las marcas en el iPad del simulador. MuPDF desde sus fuentes (`scripts/instalar_mupdf_ios.sh`, `app/ipad/mupdf.conf`) dentro de la app; resaltar, subrayar y tachar desde el menú de lo seleccionado; elegir una marca (contorno, color, comentario, Borrar); el diario al motor, con la versión de cada página; guardar solo en el mismo PDF (al dejar la pestaña, al cerrarla, al fondo y con ⌘S), en una copia que sustituye al fichero; `MarcasTactil.swift` y `ComentarioTactil.swift`, nuevos; la tarea no pisa los PDF con marcas; `guardar_dos_caminos.py --sin-dibujo`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `mupdf_ios.sh` 20/20; `guardar_dos_caminos.py --sin-dibujo` 14/14 (salida 0); `instalador.sh` 16/16. Sin compilar ni fabricar MuPDF: la primera vez, la de la tarea |
 | 23/12/2026 | 0.59 | La tercera de F6 (§1, §2, §13): en el iPad del simulador, seleccionar (mantener pulsado, doble y triple toque, asas, la regla de columnas y desplazar al llegar al borde), copiar (el menú de edición con «Copiar», ⌘C, la regla de Copiar, Repetidos y Notas), los enlaces (un toque, «Volver a la página N», ⌘[ ⌘] ⌃⌘← ⌃⌘→, la vista previa al mantener pulsado, las webs preguntando) y buscar (la lupa y ⌘F, sin tildes, R7); R6 y R7 en `MesaTactil`; `app/ipad/TextoTactil.swift` (copia de lo puro de MesaLectura, comprobada), `SeleccionTactil.swift` y `BuscadorTactil.swift`, nuevos; el registro, sin lo copiado ni lo buscado. El núcleo y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas (la copia de `TextoTactil`, con tres cambios metidos a propósito, los tres vistos); `app/pruebas/ipad.sh` 33/33 (con el guion de la 0.58, 1 falla); `instalador.sh` 16/16. Sin compilar: la primera fabricación, la de la tarea |
 | 23/12/2026 | 0.58.3 | Notas para el agente, `\agente{…}` (§1; ESCRITURA.md; APP.md §8; GUIA_TEMAS.md §7 y §8): `extension/notasClaude.js` reescrito, con su prueba con TeX; en la app, `latexcm.js` (el pintado entero, los avisos, el `%`), `latexhtml.js` (Limpio, en su sitio; los párrafos con listas o fórmulas, en `div`), `escritura.js` (⌃C), `latex.js`, `editor.js` y `agente.js`; en el panel 0.58.3, `notasClaudeVista.js`, `extension.js`, `parser.js` y `progreso.js` (sin `lineasTeX` ni `notasClaudeAparte`); `scripts/notas_claude_migrar.js` (la definición en los 146 preámbulos y las 216 notas antiguas, aprobado por el usuario: se aplica en el Mac tras el traslado); `compilar.sh`; `herramientas/medir_paginas_texto.py`. T no cambia | Nube: notas_claude 114/114 (33 con el mismo DVI y 4 errores avisados), notas_claude_vscode 75/75, ver_notasclaude 82, ver_formulas_renglon 11, prueba_notas_claude_migrar 17/17; las demás del editor y del panel, como antes; con los 146 temas, los títulos y los pendientes, iguales (salvo 11 títulos que llevaban la palabra «magenta» de una nota). Sin WebKit en la nube: el pintado, en el Mac |
@@ -5027,9 +5061,10 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 zoom (pellizco, doble toque y, con teclado, ⌘+, ⌘− y ⌘0), páginas nítidas a la escala de la pantalla (I12, `Encaje`) y los
 trozos del zoom alto, dibujado todo por el motor del núcleo (PDFium), el mismo de la Mesa del Mac. Las reglas de memoria R1–R5,
 como en el Mac; desde la 0.59, también R6 y R7, con seleccionar, copiar, los enlaces y buscar, y desde la 0.60, las marcas, con
-MuPDF desde sus fuentes (abajo). Aún no: la paleta, las notas, los cuadros de texto y deshacer (0.60.1), iCloud, el Pencil y el
-iPad de verdad (0.61) ni la memoria y los conflictos de iCloud en él (0.62). Las decisiones, en §2 (filas del 23/12/2026,
-«(0.58)», «(0.59)» y «(0.60)»); los ficheros, en §3; las trampas del simulador, en §11.
+MuPDF desde sus fuentes (abajo), y desde la 0.60.1, la paleta, las notas, los cuadros de texto y deshacer. Aún no: el iPad de
+verdad y el Pencil (0.61), iCloud (0.61.1) ni la memoria y los conflictos de iCloud en él (0.62). Las decisiones, en §2 (filas
+del 23/12/2026, «(0.58)», «(0.59)» y «(0.60)», y del 24/12/2026, «(0.60.1)»); los ficheros, en §3; las trampas del
+simulador, en §11.
 
 **Seleccionar, copiar, enlaces y buscar (0.59).** Lo de la Mesa del Mac de F3 (§7) y la búsqueda (0.29), con sus reglas, las
 del núcleo, tal cual; lo que en el Mac hace MesaLectura con ellas (estado, gestos, lo que se pide al motor) lo hace
@@ -5104,6 +5139,57 @@ del núcleo, tal cual; lo que en el Mac hace MesaLectura con ellas (estado, gest
   de cada clase), `guardar` (puestas, quitadas, al final o entero, el tiempo o el código del fallo) y `cerrar` sin guardar;
   nunca su texto ni sus comentarios.
 
+**La paleta, las notas, los cuadros de texto y deshacer (0.60.1).** Lo que faltaba de la Mesa del Mac de F4 (§7b: 0.51–0.52),
+con las reglas de mesa.js copiadas en `HerramientasTactil` y `MarcasTactil` (MarcasTactil.swift) y lo de MesaLectura y
+mesa.js, en `MesaTactil`:
+- La paleta (`PaletaTactil`, encima de la lectura, a la derecha y en el medio hasta que se mueva por su asa; se recuerda
+  dónde se dejó, en partes del sitio que hay, en `UserDefaults`): Seleccionar, Comentario, Resaltador y Texto (los símbolos y
+  la ayuda de BotonesMesa), y debajo, deshacer y rehacer, apagados sin nada que hacer. Como en el Mac: la elegida, en el
+  acento; la pulsada otra vez vuelve a Seleccionar, salvo el Resaltador, que abre su menú (los cuatro colores en fila y
+  Resaltar, Subrayar y Tachar; mantenerlo pulsado, también); el Resaltador lleva el icono de su modo y una rayita de su color
+  (tachar, siempre rojo). El modo y el color se recuerdan; la herramienta, no. Al elegir una, su ayuda en el aviso de abajo.
+- La herramienta primero: con el Resaltador o el Comentario (`HerramientasTactil.conPincel`), la vista de desplazamiento pide
+  dos dedos y un dedo es el pincel (`UIPanGestureRecognizer` de un dedo): selecciona por letras desde donde empezó, con el
+  desplazamiento al borde de la 0.59, y al soltarlo se aplica la herramienta (`aplicarHerramienta`, como alSeleccionar de
+  mesa.js): el Resaltador resalta, subraya o tacha; el Comentario resalta con el color del pincel y abre la ventanita
+  («Nuevo comentario»; cancelarla, o dejarla vacía, lo quita). Lo mismo con cualquier otro modo de seleccionar (el doble y el
+  triple toque, mantener pulsado) y con lo que ya estaba seleccionado al elegir la herramienta. Con Seleccionar y el Texto,
+  lo seleccionado saca el menú de edición, como en la 0.60.
+- Un toque fuera de las marcas (y sin enlace): con el Comentario, una nota nueva (`MarcasTactil.nuevaNota`: 20 × 20, el color
+  del pincel, la esquina de arriba a la izquierda donde se tocó) y su ventanita («Nueva nota»; cancelarla, o dejarla vacía, la
+  quita); con el Texto, un cuadro de texto nuevo. Con el Comentario, un toque en una nota o en una de renglones abre su
+  comentario; con el Texto, uno en un cuadro escribe en él. Comentario y Texto vuelven a Seleccionar tras usarlos
+  (`trasUsar`); el Resaltador se queda. Esc, sin nada seleccionado, vuelve a Seleccionar.
+- El doble toque en una marca la abre (abrirMarca de mesa.js): en un cuadro de texto, escribir; en una nota o una de
+  renglones, su comentario. Fuera de las marcas, como en la 0.59 (la palabra o el zoom).
+- Escribir (`EditorTextoTactil`, encima de la vista de desplazamiento, debajo de la paleta): el texto con la letra del cuadro
+  (Helvetica de su tamaño por el zoom), sin fondo y con el filo discontinuo del acento, donde quedará y del tamaño que tendrá
+  (`CajaTexto.caja`, lo mismo que al acabar; vacío, lo que ocupa «Introduce el texto aquí»); la barrita del Mac encima (o
+  debajo, si no cabe): A− y A+ (los tamaños de mesa.js, el último recordado), el tamaño, la papelera y «Listo». Se acaba
+  con Listo, tocando fuera, con Esc o con ⌘↩ (`terminarTexto`): un cuadro nuevo, el de antes cambiado o, vacío, borrado. El
+  cuadro que se cambia no se pinta mientras (`DiarioMarcas.ocultas`, como mesaOcultarMarca). Un cuadro ensanchado conserva
+  su ancho al escribir en él (`anchoFijo`: si no es el que daría su texto). Si el teclado de la pantalla lo tapa, la página
+  sube (keyboardWillChangeFrame). Lo escrito no va a ningún sitio hasta acabar.
+- Mover y ensanchar: una nota o un cuadro elegidos se arrastran con un dedo que empiece en ellos (con 12 puntos de la
+  pantalla de holgura), y un cuadro se ensancha por su asa (un adorno más, `.asa`, de 12 × 18 puntos de la pantalla en su
+  borde derecho, que toca un dedo de 44). Lo decide un `UIPanGestureRecognizer` antes que todos (la vista de desplazamiento
+  y el pincel esperan a que falle; mantener pulsado no empieza encima de lo elegido). Lo movido pasa al espacio del PDF con
+  el giro de la página y no sale de ella (`CajaTexto.movida` y `ensanchada`, del núcleo); mientras, la marca no se pinta en
+  la página y se ve su imagen (`MesaTactil.imagen`, con `PintorMarcas.dibujar`, como VistaMarcaMovida), que se queda un
+  momento al soltar, hasta que llega la página con ella. Sigue elegida, como en Acrobat. Las de otros programas también.
+- Deshacer y rehacer: cada pestaña lleva su `UndoManager` (500 pasos), con cada cambio de una marca (hacerla, cambiar su
+  color o su comentario, moverla, ensancharla, escribir en ella, borrarla) y cómo estaba antes y después
+  (`apuntarPaso`, como d.historial de mesa.js, con sus nombres: «Resaltar», «Nueva nota», «Mover el cuadro»…). Al deshacer
+  (`ponerPaso`), la marca queda como estaba (`ponerEstado`): justo como en el fichero, sale del diario (`comoEnFichero`, con
+  lo que redondea guardar y leer otra vez); una del fichero que solo cambia su comentario, solo eso; una de otro programa
+  que ya no está en el fichero, no se puede (se dice y el paso se va); las demás, al diario. UndoManager pone el contrario
+  para rehacer. Lo cambiado, a la vista, con su contorno 1,5 s (`destacar`). Sigue tras guardar; se va al cerrar la pestaña.
+  iPadOS lo encuentra por la cadena de respuesta (`PantallaPrincipal.undoManager`): ⌘Z, ⇧⌘Z, el menú Edición y los gestos
+  de tres dedos; la paleta, igual. Escribiendo en un cuadro, otro historial (`deshacerEscritura`), y con una ventanita
+  encima, otro (`deshacerAparte`): ⌘Z deshace lo escrito. Guardando o arrastrando, ninguno.
+- Registro: `lectura herramienta`, `nota nueva`, `escribir`, `marca movida`, `deshacer`, `rehacer` y `marca otra vez como en
+  el fichero`; nunca lo escrito ni los comentarios.
+
 **Cómo se fabrica y se prueba** (`scripts/instalar_ipad.sh`, tarea *Probar la app en el simulador de iPad*; nunca toca la
 app del Mac):
 1. Xcode con el SDK del simulador (si `xcode-select` apunta a las herramientas de la línea de órdenes, el Xcode de
@@ -5137,11 +5223,13 @@ primero mira también lo que dice que hay que probar; desde la 0.60, MuPDF) y, d
 (`instalar_mupdf_ios.sh` con un Mac simulado, 20 casos). La primera fabricación de verdad, la del usuario con la tarea el
 23/12/2026, compiló a la primera: 0 errores y 2 avisos de Swift 6.4 (#ImplicitStrongCapture), quitados en la 0.58.1. La 0.59,
 escrita sin compilador como la 0.58 y con las mismas formas (`[weak self]` también en los cierres de fuera), compiló y la probó
-el usuario el mismo día (18:48: «todo perfecto»). La 0.60, también sin compilador, está sin fabricar.
+el usuario el mismo día (18:48: «todo perfecto»). La 0.60, también sin compilador, compiló con MuPDF fabricado por la tarea
+y la probó el usuario (24/12/2026, 00:45: «Todo perfecto»). La 0.60.1, también sin compilador, está sin fabricar.
 
 **Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift` y `TextoTactil.swift`, al núcleo cuando se
 toque el Mac; en el iPad de verdad (0.61), la firma con la cuenta del usuario (`codesign` o `xcodebuild`), las IOSurface en la
 capa (§2) y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
-seleccionar, como en el Mac). Por ver en el simulador (0.60): que compile, que MuPDF 1.26.10 compile para el simulador y pase
-sus dos pruebas en el Mac, el submenú de colores en el menú de edición, la hoja del comentario y si Device Hub pasa ⌘S a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de
+seleccionar, como en el Mac). Por ver en el simulador (0.60.1): que compile, el pincel con el ratón de Device Hub (y
+desplazarse con dos dedos del trackpad con él puesto [Probable: los gestos del trackpad llegan como desplazamiento, no como
+dedos]), el menú del Resaltador, el editor encima de la página y si Device Hub pasa ⌘Z a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de
 iPadOS 26 (el foro de Apple 793039, con `LSSupportsOpeningDocumentsInPlace`) [Suposición: sin probar].

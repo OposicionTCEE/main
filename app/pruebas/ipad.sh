@@ -480,7 +480,7 @@ PY
 caso "todo bien (PDFium ya sacado, con su marco)" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_TEXTO=Simulador: iPad Pro 13-inch (M5), iPadOS 27.3" "SIM_ESPERA_LLAMADA=simctl boot UDID-PRO13" \
   "SIM_ESPERA_TEXTO=✅ La app TCEE" "SIM_ESPERA_TEXTO=copiados ahora" \
-  "SIM_ESPERA_TEXTO=Qué probar (main/APP.md §21, «0.60»" "SIM_ESPERA_TEXTO=3. Guardar: se guarda solo"
+  "SIM_ESPERA_TEXTO=Qué probar (main/APP.md §21, «0.60.1»" "SIM_ESPERA_TEXTO=4. Deshacer: las flechas"
 caso "Xcode 27, sin la app Simulator: el iPad, a la vista en Device Hub" 0 con marco sacado normal UDID-PRO13 \
   "SIM_ESPERA_LLAMADA=open devices://device/open?id=UDID-PRO13" "SIM_ESPERA_TEXTO=a la vista en Device Hub" \
   "SIM_SIN_LLAMADA=Simulator.app"

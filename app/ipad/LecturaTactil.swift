@@ -24,6 +24,12 @@
 // contorno de la elegida y la señal de las que tienen comentario, AdornoMarca del núcleo, como en el Mac); el menú de edición
 // lo arma MesaTactil (OpcionMenuTactil: Copiar, Resaltar, Subrayar y Tachar con algo seleccionado; con una marca elegida, su
 // color, su comentario y Borrar), y abajo, en el medio, un aviso que se va solo («Marcas guardadas en el PDF»).
+//
+// Desde la 0.60.1, la paleta de la Mesa (PaletaTactil, encima de todo, donde se dejó), el pincel (con el Resaltador o el
+// Comentario, un dedo marca lo que recorre y la página se desplaza con dos), arrastrar la nota o el cuadro de texto elegidos (y
+// el asa del ancho del cuadro: un adorno más del lienzo), con su imagen encima mientras dura (`ponerMovida`), y el cuadro de
+// texto que se escribe (EditorTextoTactil), encima de la página. Arrastrar lo elegido decide antes que nada: si el dedo no
+// empieza en ello, se aparta y desplazar, el pincel o mantener pulsado siguen como siempre.
 
 import UIKit
 
@@ -110,6 +116,10 @@ final class LienzoTactil: UIView {
     /// 0.60: la de los adornos de las marcas, encima de todo (como en el Mac), con sus vistas
     private let capaAdornos = UIView()
     private var recuadrosAdorno: [ClaveRecuadroTactil: RecuadroTactil] = [:]
+    /// 0.60.1: la nota o el cuadro de texto que se arrastra (o el cuadro que se ensancha), encima de todo (VistaMarcaMovida en
+    /// el Mac): su imagen, la que pintaría el motor, mientras la de la página no la lleva
+    private let movida = UIView()
+    private var imagenMovida: CGImage?
     private var reservaRecuadros: [RecuadroTactil] = []
     static let reservaRecuadrosMaxima = 160
     /// 0.59: lo que se veía la última vez (para poner al día solo los recuadros)
@@ -136,6 +146,31 @@ final class LienzoTactil: UIView {
             c.isUserInteractionEnabled = false
             addSubview(c)
         }
+        movida.isUserInteractionEnabled = false
+        movida.isHidden = true
+        movida.layer.contentsGravity = .resize
+        movida.layer.shadowColor = UIColor.black.cgColor
+        movida.layer.shadowOpacity = 0.18
+        movida.layer.shadowRadius = 4
+        movida.layer.shadowOffset = CGSize(width: 0, height: 2)
+        addSubview(movida)
+    }
+
+    /// 0.60.1: la imagen de la nota o el cuadro que se arrastra, en `marco` (puntos del lienzo); nil, fuera
+    func ponerMovida(_ imagen: CGImage?, en marco: CGRect) {
+        guard let img = imagen else {
+            movida.isHidden = true
+            movida.layer.contents = nil
+            imagenMovida = nil
+            return
+        }
+        if imagenMovida !== img {
+            imagenMovida = img
+            movida.layer.contents = img
+        }
+        if movida.frame != marco { movida.frame = marco }
+        movida.isHidden = false
+        bringSubviewToFront(movida)
     }
 
     required init?(coder: NSCoder) {
@@ -217,6 +252,7 @@ final class LienzoTactil: UIView {
         for (k, r) in recuadrosHallazgo { soltarRecuadro(k, r, seleccion: false) }
         for (k, r) in recuadrosSeleccion { soltarRecuadro(k, r, seleccion: true) }
         for (k, r) in recuadrosAdorno { soltarAdorno(k, r) }
+        ponerMovida(nil, en: .zero)        // 0.60.1
         ultimaVisible = .zero
     }
 
@@ -295,6 +331,13 @@ final class LienzoTactil: UIView {
                     r.layer.borderColor = UIColor.white.cgColor
                     r.layer.borderWidth = 1 / z
                     r.layer.cornerRadius = min(u.width, u.height) / 2
+                case .asa:
+                    // 0.60.1: el asa del ancho del cuadro de texto elegido (RecuadroMesa, conAsa): blanca, con el filo del
+                    // contorno
+                    r.backgroundColor = UIColor.white
+                    r.layer.borderColor = LienzoTactil.colorContorno.cgColor
+                    r.layer.borderWidth = LienzoTactil.gruesoContorno / z
+                    r.layer.cornerRadius = 3 / z
                 default:
                     r.backgroundColor = nil
                     r.layer.borderColor = LienzoTactil.colorContorno.cgColor
@@ -437,6 +480,24 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     /// 0.60: el aviso de abajo en el medio y su reloj
     private let aviso = UILabel()
     private var pedidoAviso: DispatchWorkItem?
+    /// 0.60.1: la paleta (PaletaTactil), encima de la página, donde se dejó: en partes del sitio que hay para ella (0 a 1, a
+    /// lo ancho y a lo alto; a la derecha y en el medio si no se ha movido), para que siga en su lado al girar el iPad
+    let paleta = PaletaTactil(frame: .zero)
+    private var sitioPaleta = CGPoint(x: 1, y: 0.5)
+    static let claveSitioPaleta = "TCEE.sitioPaleta"
+    /// 0.60.1: el cuadro de texto que se escribe (lo pone y lo coloca MesaTactil)
+    private(set) var editor: EditorTextoTactil?
+    /// 0.60.1: con el Resaltador o el Comentario, un dedo marca lo que recorre y la página se desplaza con dos
+    var conPincel = false { didSet { if conPincel != oldValue { ponerPincel() } } }
+    /// 0.60.1: el dedo que marca: cómo va, dónde empezó y dónde está (en el lienzo) y dónde está en esta vista (AlBorde)
+    var alPincel: (UIGestureRecognizer.State, CGPoint, CGPoint, CGPoint) -> Void = { _, _, _, _ in }
+    /// 0.60.1: si un dedo que empieza a arrastrar en un punto del lienzo lleva la nota o el cuadro de texto elegidos (o el asa
+    /// del ancho del cuadro); y ese arrastre, como el del pincel. Mover va antes que desplazar, marcar y seleccionar
+    var puedeMover: (CGPoint) -> Bool = { _ in false }
+    var alMover: (UIGestureRecognizer.State, CGPoint, CGPoint, CGPoint) -> Void = { _, _, _, _ in }
+    private var pincel: UIPanGestureRecognizer?
+    private var moverMarca: UIPanGestureRecognizer?
+    private var mantenerPulsado: UILongPressGestureRecognizer?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -468,6 +529,24 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         desplazamiento.addGestureRecognizer(triple)
         desplazamiento.addGestureRecognizer(mantener)
         toque = uno
+        // 0.60.1: el pincel (un dedo, con el Resaltador o el Comentario: `conPincel`) y arrastrar la nota o el cuadro de texto
+        // elegidos. Mover decide primero (gestureRecognizerShouldBegin): si el dedo no empieza en lo elegido, se aparta y
+        // desplazar o el pincel siguen como siempre; mantener pulsado tampoco empieza sobre lo elegido (eso se arrastra)
+        let p = UIPanGestureRecognizer(target: self, action: #selector(pincelado(_:)))
+        p.maximumNumberOfTouches = 1
+        p.isEnabled = false
+        p.delegate = self
+        let mv = UIPanGestureRecognizer(target: self, action: #selector(arrastradaMarca(_:)))
+        mv.maximumNumberOfTouches = 1
+        mv.delegate = self
+        desplazamiento.addGestureRecognizer(mv)
+        desplazamiento.addGestureRecognizer(p)
+        desplazamiento.panGestureRecognizer.require(toFail: mv)
+        p.require(toFail: mv)
+        mantener.delegate = self
+        pincel = p
+        moverMarca = mv
+        mantenerPulsado = mantener
         rotulo.font = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
         rotulo.textColor = UIColor.white
         rotulo.backgroundColor = UIColor(white: 0, alpha: 0.55)
@@ -487,6 +566,14 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         addSubview(botonVolver)
         previa.alPulsar = { [weak self] in self?.alPulsarPrevia() }
         addSubview(previa)
+        // 0.60.1: la paleta, donde se dejó la otra vez
+        if let a = UserDefaults.standard.array(forKey: VistaLecturaTactil.claveSitioPaleta) as? [Double], a.count == 2,
+           a.allSatisfy({ $0.isFinite }) {
+            sitioPaleta = CGPoint(x: min(1, max(0, a[0])), y: min(1, max(0, a[1])))
+        }
+        paleta.isHidden = true
+        paleta.alSoltar = { [weak self] o in self?.paletaSoltada(o) }
+        addSubview(paleta)
         // 0.60: el aviso, como el rótulo de la página
         aviso.font = UIFont.systemFont(ofSize: 14, weight: .medium)
         aviso.textColor = UIColor.white
@@ -537,6 +624,86 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         }
         colocarAbajo()
         colocarAsas()
+        colocarPaleta()
+    }
+
+    // MARK: - 0.60.1: la paleta, el pincel, arrastrar lo elegido y el cuadro de texto que se escribe
+
+    /// La paleta en su sitio (salvo mientras se arrastra)
+    private func colocarPaleta() {
+        guard !paleta.arrastrando else { return }
+        let tam = PaletaTactil.tamano
+        if paleta.bounds.size != tam { paleta.bounds = CGRect(origin: .zero, size: tam) }
+        let caja = PaletaTactil.sitio(en: self)
+        let libreX = max(0, caja.width - tam.width)
+        let libreY = max(0, caja.height - tam.height)
+        let s = escalaPantalla
+        let o = CGPoint(x: Encaje.alPixel(caja.minX + sitioPaleta.x * libreX, s), y: Encaje.alPixel(caja.minY + sitioPaleta.y * libreY, s))
+        paleta.center = CGPoint(x: o.x + tam.width / 2, y: o.y + tam.height / 2)
+    }
+
+    /// La paleta, dejada en `o` (su esquina de arriba a la izquierda): su sitio, en partes, y a recordarlo
+    private func paletaSoltada(_ o: CGPoint) {
+        let tam = PaletaTactil.tamano
+        let caja = PaletaTactil.sitio(en: self)
+        let libreX = caja.width - tam.width
+        let libreY = caja.height - tam.height
+        let x = libreX > 0 ? min(1, max(0, (o.x - caja.minX) / libreX)) : 1
+        let y = libreY > 0 ? min(1, max(0, (o.y - caja.minY) / libreY)) : 0.5
+        sitioPaleta = CGPoint(x: x, y: y)
+        UserDefaults.standard.set([Double(x), Double(y)], forKey: VistaLecturaTactil.claveSitioPaleta)
+        colocarPaleta()
+    }
+
+    /// Con el pincel, desplazar pide dos dedos y el pincel se enciende; sin él, como siempre
+    private func ponerPincel() {
+        desplazamiento.panGestureRecognizer.minimumNumberOfTouches = conPincel ? 2 : 1
+        pincel?.isEnabled = conPincel
+    }
+
+    /// El cuadro de texto que se escribe, encima de la página (debajo de la paleta y de los avisos)
+    func ponerEditor(_ e: EditorTextoTactil) {
+        quitarEditor()
+        editor = e
+        insertSubview(e, belowSubview: paleta)
+    }
+
+    /// Fuera el cuadro de texto que se escribía (y el teclado)
+    func quitarEditor() {
+        guard let e = editor else { return }
+        editor = nil
+        if e.campo.isFirstResponder { e.campo.resignFirstResponder() }
+        e.removeFromSuperview()
+    }
+
+    @objc private func pincelado(_ g: UIPanGestureRecognizer) {
+        let c = g.location(in: lienzo)
+        let d = g.translation(in: lienzo)
+        alPincel(g.state, CGPoint(x: c.x - d.x, y: c.y - d.y), c, g.location(in: self))
+    }
+
+    @objc private func arrastradaMarca(_ g: UIPanGestureRecognizer) {
+        let c = g.location(in: lienzo)
+        let d = g.translation(in: lienzo)
+        alMover(g.state, CGPoint(x: c.x - d.x, y: c.y - d.y), c, g.location(in: self))
+    }
+
+    /// Qué gesto empieza: mover, solo si el dedo empezó en lo elegido (y no se está escribiendo); mantener pulsado, no ahí; el
+    /// pincel, solo con su herramienta. Los demás, como siempre
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === moverMarca, let g = gestureRecognizer as? UIPanGestureRecognizer {
+            guard lienzo.disposicion.paginas > 0, editor == nil else { return false }
+            let c = g.location(in: lienzo)
+            let d = g.translation(in: lienzo)
+            return puedeMover(CGPoint(x: c.x - d.x, y: c.y - d.y))
+        }
+        if gestureRecognizer === mantenerPulsado {
+            return !puedeMover(gestureRecognizer.location(in: lienzo))
+        }
+        if gestureRecognizer === pincel {
+            return conPincel && lienzo.disposicion.paginas > 0
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 
     override func safeAreaInsetsDidChange() {
@@ -570,6 +737,9 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         zoomEnCurso = false
         ocultarMenu()
         quitarPrevia()
+        quitarEditor()                      // 0.60.1
+        paleta.isHidden = d.paginas == 0    // 0.60.1: la paleta, solo con un documento
+        lienzo.ponerMovida(nil, en: .zero)
         desplazamiento.setZoomScale(1, animated: false)
         lienzo.disposicion = d
         lienzo.frame = CGRect(origin: .zero, size: d.tamano)

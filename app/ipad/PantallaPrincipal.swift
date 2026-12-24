@@ -11,6 +11,9 @@
 // Desde la 0.60: ⌘S guarda las marcas de la pestaña a la vista; al cerrar una pestaña, antes se guardan las suyas (si no se
 // puede, se pregunta si cerrarla sin guardar); al pasar la app al fondo, las de todas, con el tiempo que da iPadOS para
 // acabar (beginBackgroundTask); y la ventanita del comentario de una marca (ComentarioTactil).
+// Desde la 0.60.1: el historial de deshacer de la pestaña a la vista para iPadOS (undoManager: ⌘Z, ⇧⌘Z, el menú Edición y los
+// gestos de tres dedos; con una ventanita encima, uno aparte para lo que se escribe en ella) y Esc suelta la herramienta de
+// la paleta si no hay nada seleccionado.
 
 import UIKit
 
@@ -44,6 +47,7 @@ final class PantallaPrincipal: UIViewController {
         m.alAvisar = { [weak self] titulo, texto in self?.avisar(titulo, texto) }
         m.alPreguntarWeb = { [weak self] url, direccion, hecho in self?.preguntarWeb(url, direccion, hecho) }
         m.alPedirComentario = { [weak self] titulo, texto, hecho in self?.pedirComentario(titulo, texto, hecho) }     // 0.60
+        m.alSoltarTeclado = { [weak self] in self?.recuperarTeclado() }                                            // 0.60.1
         mesa = m
         lista.alElegir = { [weak self] url in self?.abrir(url) }
         barra.alDocumentos = { [weak self] in self?.verLista() }
@@ -96,6 +100,17 @@ final class PantallaPrincipal: UIViewController {
     }
 
     override var canBecomeFirstResponder: Bool { true }
+
+    /// 0.60.1: deshacer y rehacer. iPadOS busca el historial (UndoManager) por la cadena de respuesta: con él pone ⌘Z y ⇧⌘Z,
+    /// Deshacer y Rehacer en el menú Edición (con el nombre del paso) y los gestos de tres dedos. El de la pestaña a la vista
+    /// (o, escribiendo en un cuadro de texto, el de lo escrito: MesaTactil.deshacerActual); con una ventanita encima (el
+    /// comentario de una marca), uno aparte, solo para lo que se escribe en ella; en la lista de documentos, ninguno
+    private let deshacerAparte = UndoManager()
+    override var undoManager: UndoManager? {
+        if presentedViewController != nil { return deshacerAparte }
+        if mostrandoLista { return nil }
+        return mesa?.deshacerActual
+    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -260,7 +275,9 @@ final class PantallaPrincipal: UIViewController {
             hecho(nil)
             return
         }
+        deshacerAparte.removeAllActions()       // 0.60.1
         let hoja = ComentarioTactil.hoja(titulo: titulo, texto: texto) { [weak self] nuevo in
+            self?.deshacerAparte.removeAllActions()
             hecho(nuevo)
             self?.recuperarTeclado()
         }
@@ -430,12 +447,13 @@ final class PantallaPrincipal: UIViewController {
         mesa?.adelante(como: "el teclado")
     }
 
-    /// 0.59: Esc: cierra la búsqueda o, si no la hay, quita lo seleccionado
+    /// 0.59: Esc: cierra la búsqueda o, si no la hay, quita lo seleccionado. Desde la 0.60.1, si no había nada seleccionado,
+    /// suelta la herramienta de la paleta (vuelve a Seleccionar, como en el Mac)
     @objc private func pulsarEsc() {
         if buscando {
             cerrarBusqueda()
         } else {
-            mesa?.quitarSeleccion()
+            mesa?.soltarConEsc()
         }
     }
 }

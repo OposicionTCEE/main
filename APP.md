@@ -2345,3 +2345,23 @@ después.
   (6) Borrar una marca desde su menú y cerrar la pestaña: al abrirlo otra vez, no está. (7) Si se puede, salir a la pantalla de
   inicio del iPad con una marca sin guardar y volver: la « •» se ha ido. Si algo falla (o la tarea dice «Aviso: la app se
   fabrica sin MuPDF»), decir a Claude «hecho» y qué ha pasado: los registros los lee él.
+  Probada el 24/12/2026 a las 00:45: «Todo perfecto».
+
+  **0.60.1 (24/12/2026; la otra mitad de la 0.60: la paleta, las notas, los cuadros de texto y deshacer en el iPad)**: a la
+  derecha de la lectura sale la paleta de la Mesa del Mac, que se mueve por su rayita de arriba: Seleccionar, Comentario,
+  Resaltador y Texto, y debajo, deshacer y rehacer. Con el Resaltador puesto, se pasa el dedo por el texto y se resalta (o se
+  subraya o se tacha, en su color) al soltar; la página se mueve entonces con dos dedos. Pulsado otra vez, sus colores y sus
+  modos. Con el Comentario, el dedo por el texto lo comenta, y un toque en el margen deja una nota con su ventanita. Con el
+  Texto, un toque y se escribe encima de la página, con la letra del cuadro, A−, A+, la papelera y «Listo». Una nota o un cuadro
+  se eligen con un toque y se arrastran; el cuadro, además, se ensancha por el asa de su derecha; el doble toque los abre.
+  Deshacer y rehacer van paso a paso, en cada pestaña, también después de guardar (las flechas de la paleta, ⌘Z y ⇧⌘Z). La app
+  del Mac no cambia (no hace falta reinstalarla). Escrita sin poder compilarla: la tarea la fabrica por primera vez.
+  Cómo probarla: lanzar la tarea *Probar la app en el simulador de iPad* (no descarga nada) y abrir el PDF de un tema; el ratón
+  hace de dedo. (1) Pulsar el rotulador de la paleta y arrastrar el ratón por una frase: queda resaltada al soltar. Pulsarlo otra
+  vez: elegir Verde y Subrayar, y arrastrar por otra. Desplazarse con dos dedos en el trackpad. (2) Pulsar el bocadillo y hacer
+  clic en un margen: sale una nota y su ventanita; escribir y «Hecho». Arrastrarla a otro sitio. (3) Pulsar el cuadro con la T y
+  hacer clic en la página: escribir algo, A+ un par de veces y «Listo». Un clic en él y tirar del asa de la derecha: se ensancha;
+  arrastrarlo; doble clic: se escribe otra vez. (4) Las flechas de abajo de la paleta: deshacen y rehacen cada paso, con su nombre
+  en el aviso de abajo (y ⌘Z y ⇧⌘Z). (5) Volver a la lista y abrir otra vez el PDF: todo sigue; deshacer la nota: se va. (6) Esc
+  suelta la herramienta. Si algo falla o la tarea no llega a fabricar la app, decir a Claude «hecho» y qué ha pasado: los
+  registros los lee él.

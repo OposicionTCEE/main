@@ -31,6 +31,13 @@
 // al fondo; también con ⌘S. Guardar es de GuardadoTactil (MuPDF en C, en una copia que sustituye al fichero al acabar);
 // después, el documento se abre otra vez del fichero guardado y sus marcas se vuelven a leer. En el simulador, los PDF de
 // sus Documentos son copias que pone la tarea: se guarda en ellos (los de iCloud, en la 0.61). El registro, solo cuentas.
+// Desde la 0.60.1, lo que faltaba de la Mesa del Mac (0.51–0.52), con las reglas de mesa.js (HerramientasTactil y
+// MarcasTactil): la paleta (Seleccionar, Comentario, Resaltador con sus modos y colores, y Texto; la herramienta primero:
+// con el Resaltador o el Comentario, un dedo marca lo que recorre y dos desplazan; las de un solo uso vuelven a Seleccionar),
+// las notas (un toque con el Comentario), los cuadros de texto (un toque con el Texto, escribiendo encima de la página),
+// moverlos y ensanchar un cuadro por su asa, y deshacer y rehacer: cada pestaña lleva su historial (UndoManager), con cada
+// cambio de una marca y cómo estaba antes y después, como d.historial de mesa.js; sigue tras guardar (una marca que vuelve a
+// estar como en el fichero sale del diario) y lo usan ⌘Z y ⇧⌘Z, el menú Edición, los gestos de tres dedos y la paleta.
 
 import UIKit
 
@@ -80,6 +87,9 @@ final class PestanaTactil {
     var avisadaSinGuardar = false
     /// 0.60: se guardó mientras se reabría (R3): lo reabierto puede ser el fichero de antes, así que se reabre otra vez
     var reabrirTrasGuardar = false
+    /// 0.60.1: su historial de deshacer y rehacer (el de la 0.52 en el Mac: d.historial de mesa.js), con cada cambio de una
+    /// marca y cómo estaba antes y después; sigue tras guardar y se va al cerrarla. Hasta 500 pasos
+    let deshacer = UndoManager()
 
     init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
         self.n = n
@@ -87,6 +97,7 @@ final class PestanaTactil {
         self.documento = documento
         self.paginas = paginas
         self.disposicion = disposicion
+        deshacer.levelsOfUndo = MarcasTactil.limitePasos
     }
 
     var titulo: String { url.deletingPathExtension().lastPathComponent }
@@ -109,6 +120,8 @@ final class MesaTactil {
     /// 0.60: pedir el comentario de una marca (el título de la ventanita y el texto de ahora); `hecho`, con el nuevo (nil:
     /// cancelado)
     var alPedirComentario: (String, String, @escaping (String?) -> Void) -> Void = { _, _, _ in }
+    /// 0.60.1: se acabó de escribir en un cuadro de texto: el teclado, otra vez para PantallaPrincipal (⌘S, ⌘Z…)
+    var alSoltarTeclado: () -> Void = {}
 
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
@@ -188,6 +201,73 @@ final class MesaTactil {
     }
     /// 0.60: las páginas de cada tanda al leer las marcas (como MesaLectura.paginasPorTandaMarcas)
     static let paginasPorTandaMarcas = 16
+    // 0.60.1: la paleta, como la de mesa.js: la herramienta (al abrir la app, Seleccionar), el modo del Resaltador y el
+    // tamaño de la letra de los cuadros nuevos (recordados; el color, colorPincel); el cuadro de texto en el que se escribe; la
+    // nota o el cuadro que se arrastra; lo destacado tras deshacer o rehacer; y lo escrito en un cuadro, aparte del historial
+    // de las marcas (⌘Z, mientras se escribe, deshace lo escrito, como en el Mac)
+    private(set) var herramienta = "seleccionar"
+    private var modoPincel = HerramientasTactil.modoRecordado(UserDefaults.standard.string(forKey: HerramientasTactil.claveModo)) {
+        didSet { UserDefaults.standard.set(modoPincel, forKey: HerramientasTactil.claveModo) }
+    }
+    private var tamanoTexto = HerramientasTactil.tamanoRecordado(UserDefaults.standard.double(forKey: HerramientasTactil.claveTamano)) {
+        didSet { UserDefaults.standard.set(Double(tamanoTexto), forKey: HerramientasTactil.claveTamano) }
+    }
+    private var escritura: EscrituraTactil?
+    private var arrastre: ArrastreTactil?
+    private var vezMovida = 0
+    private var destacada: (doc: Int, id: String)?
+    private var vezDestacada = 0
+    let deshacerEscritura = UndoManager()
+    private var observadorTeclado: NSObjectProtocol?
+    /// 0.60.1: lo que dura el contorno de lo deshecho o rehecho (MesaLectura.destacadaDura)
+    static let destacadaDura: TimeInterval = 1.5
+
+    /// 0.60.1: el cuadro de texto en el que se escribe (editorTexto de mesa.js): de qué pestaña, su página y su geometría, su
+    /// esquina de arriba a la izquierda (espacio del PDF), el ancho fijo (uno ensanchado; nil: el de su texto), la letra, el
+    /// cuadro que se cambia (nil: uno nuevo) y su editor
+    fileprivate final class EscrituraTactil {
+        let doc: Int
+        let pagina: Int
+        let geometria: GeometriaPagina
+        let arriba: CGPoint
+        let ancho: CGFloat?
+        var tam: CGFloat
+        let id: String?
+        let editor: EditorTextoTactil
+
+        init(doc: Int, pagina: Int, geometria: GeometriaPagina, arriba: CGPoint, ancho: CGFloat?, tam: CGFloat, id: String?,
+             editor: EditorTextoTactil) {
+            self.doc = doc
+            self.pagina = pagina
+            self.geometria = geometria
+            self.arriba = arriba
+            self.ancho = ancho
+            self.tam = tam
+            self.id = id
+            self.editor = editor
+        }
+    }
+
+    /// 0.60.1: una nota o un cuadro de texto que se arrastra, o un cuadro que se ensancha por su asa (como el arrastre de
+    /// MesaMac): de qué pestaña, la marca como estaba, su página y su geometría, si se ensancha, dónde empezó el dedo (en el
+    /// lienzo), la marca donde va ahora y su imagen (la de PintorMarcas, encima de la página mientras dura)
+    fileprivate struct ArrastreTactil {
+        let doc: Int
+        let original: MarcaPDF
+        let pagina: Int
+        let geometria: GeometriaPagina
+        let ensanchar: Bool
+        let inicio: CGPoint
+        var actual: MarcaPDF
+        var imagen: CGImage?
+    }
+
+    /// 0.60.1: cómo acabó dejar una marca como dice un paso del historial
+    fileprivate enum ResultadoPaso {
+        case hecho
+        /// una marca de otro programa que ya no está en el fichero (se quitó al guardar): la Mesa no sabe volver a hacerla
+        case otra
+    }
 
     /// 0.59: lo seleccionado de una página, en la página vista, con lo que hace falta para saber si sigue valiendo (como
     /// MesaLectura.CajasSeleccion)
@@ -330,7 +410,18 @@ final class MesaTactil {
         vista.lienzo.adornosDe = { [weak self] p in self?.adornosMarcas(p) ?? [] }
         vista.alVolver = { [weak self] in self?.volver(como: "el botón") }
         vista.alPulsarPrevia = { [weak self] in self?.pulsarPrevia() }
+        // 0.60.1: la paleta, el pincel, arrastrar la nota o el cuadro elegidos y deshacer y rehacer
+        vista.paleta.alPulsar = { [weak self] h in self?.pulsarHerramienta(h) }
+        vista.paleta.alResaltador = { [weak self] m, c in self?.elegirResaltador(m, c) }
+        vista.paleta.alDeshacer = { [weak self] in self?.deshacer() }
+        vista.paleta.alRehacer = { [weak self] in self?.rehacer() }
+        vista.alPincel = { [weak self] estado, inicio, c, enVista in self?.pincelar(estado, inicio, c, enVista) }
+        vista.puedeMover = { [weak self] c in self?.queMover(c) != nil }
+        vista.alMover = { [weak self] estado, inicio, c, enVista in self?.moverElegida(estado, inicio, c, enVista) }
+        deshacerEscritura.levelsOfUndo = 200
         escucharAvisos()
+        escucharHistorial()
+        ponerPaleta()
     }
 
     // MARK: - Pestañas
@@ -438,6 +529,9 @@ final class MesaTactil {
             alCambiar()
             return
         }
+        // 0.60.1: lo escrito en un cuadro, al diario (antes de guardar la pestaña que se deja); lo que se arrastraba, en su sitio
+        terminarTexto()
+        acabarArrastre(cancelado: true)
         // 0.59: como en el Mac, lo seleccionado y lo hallado no pasan a otra pestaña, ni la vista previa ni un toque pendiente
         if seleccionDoc != n { borrarSeleccion() }
         dejarBusqueda()
@@ -468,6 +562,7 @@ final class MesaTactil {
         actualizarALaVista()
         vista.actualizarLienzo()
         pedirDibujos()
+        ponerPaleta()           // 0.60.1: con el historial de esta pestaña
         alCambiar()
     }
 
@@ -494,6 +589,8 @@ final class MesaTactil {
     /// La lista de documentos tapa la lectura: la pestaña a la vista deja de estarlo (R3: su foto y su cuenta)
     func ocultarLectura() {
         guard lecturaVisible else { return }
+        terminarTexto()                         // 0.60.1
+        acabarArrastre(cancelado: true)
         // 0.59: lo seleccionado, lo hallado, la vista previa y un toque pendiente, fuera (como en el Mac sin pestaña)
         borrarSeleccion()
         dejarBusqueda()
@@ -511,6 +608,7 @@ final class MesaTactil {
         cola.poner([])
         vista.isHidden = true
         actualizarALaVista()
+        refrescarHistorial()                    // 0.60.1
         alCambiar()
     }
 
@@ -521,6 +619,18 @@ final class MesaTactil {
         orden.removeAll { $0 == n }
         t.lecturaMarcas += 1                                                  // 0.60: la lectura de sus marcas, fuera
         if elegida?.doc == n { elegida = nil }
+        // 0.60.1: su historial, lo que se escribía o se arrastraba en ella y lo destacado
+        t.deshacer.removeAllActions()
+        if escritura?.doc == n {
+            vista.quitarEditor()
+            deshacerEscritura.removeAllActions()
+            escritura = nil
+        }
+        if arrastre?.doc == n {
+            arrastre = nil
+            vista.lienzo.ponerMovida(nil, en: .zero)
+        }
+        if destacada?.doc == n { destacada = nil }
         if !t.diario.vacio {
             RegistroTactil.anotar("lectura cerrar doc=\(n): sin guardar sus marcas (\(MarcasTactil.resumen(t.diario)))")
         }
@@ -560,6 +670,7 @@ final class MesaTactil {
             colocando = false
         }
         RegistroTactil.anotar("lectura cerrar doc=\(n): \(fuera) imágenes fuera del cupo; quedan \(pestanas.count) pestañas")
+        refrescarHistorial()                    // 0.60.1
         alCambiar()
     }
 
@@ -819,6 +930,7 @@ final class MesaTactil {
 
     private func movido() {
         guard !colocando, lecturaVisible, let t = pestanaActual() else { return }
+        if escritura != nil { colocarEditor() }         // 0.60.1: el cuadro que se escribe va con la página
         // 0.59: lo seleccionado de las páginas que entran en la zona (como en el Mac) y, con lo que se ve movido, fuera la
         // vista previa de un enlace y el menú de edición (un toque en lo seleccionado lo saca otra vez)
         if seleccion != nil { refrescarSeleccion() }
@@ -881,6 +993,7 @@ final class MesaTactil {
             colocando = false
         }
         vista.actualizarLienzo()
+        if escritura != nil { colocarEditor() }         // 0.60.1
         pedirDibujos()
     }
 
@@ -1220,6 +1333,10 @@ final class MesaTactil {
     /// suelta la elegida (`tocarMarca`). Si los enlaces de la página aún no han llegado, al llegar
     private func tocar(_ c: CGPoint) {
         toquePendiente = nil
+        if escritura != nil {
+            terminarTexto()         // 0.60.1: tocar fuera del cuadro que se escribe lo acaba (el clic fuera, en el Mac)
+            return
+        }
         if previaDe != nil || vista.hayPrevia {
             quitarPrevia()
             return
@@ -1251,7 +1368,7 @@ final class MesaTactil {
                 soltarElegida()
                 seguir(x, t)
             } else {
-                tocarMarca(t, c)        // 0.60: sin enlace, la marca de debajo (como en el Mac)
+                tocarSinEnlace(t, c)    // 0.60: sin enlace, la marca de debajo (como en el Mac); 0.60.1: o la herramienta
             }
             return
         }
@@ -1265,6 +1382,16 @@ final class MesaTactil {
     private func dobleToque(_ c: CGPoint) {
         toquePendiente = nil
         quitarPrevia()
+        terminarTexto()
+        // 0.60.1: en una marca, abrirla (abrirMarca de mesa.js: el doble clic): en un cuadro de texto, escribir; en una nota o
+        // en una de renglones, su comentario
+        if lecturaVisible, let t = pestanaActual(), t.documento != nil, let m = marcaEn(t, c) {
+            borrarSeleccion()
+            elegida = (doc: t.n, id: m.id)
+            vista.lienzo.recuadrosCambiados()
+            abrirMarca(t, m)
+            return
+        }
         guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else {
             borrarSeleccion()
             vista.zoomPorDobleToque(en: c)
@@ -1277,6 +1404,7 @@ final class MesaTactil {
     private func tripleToque(_ c: CGPoint) {
         toquePendiente = nil
         quitarPrevia()
+        terminarTexto()             // 0.60.1
         guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else {
             borrarSeleccion()
             return
@@ -1306,7 +1434,13 @@ final class MesaTactil {
     private func mantener(_ estado: UIGestureRecognizer.State, _ c: CGPoint, _ enVista: CGPoint) {
         switch estado {
         case .began:
-            empezarMantener(c, enVista)
+            if HerramientasTactil.conPincel(herramienta) {
+                // 0.60.1: con el pincel, mantener pulsado y arrastrar es como arrastrar sin esperar: por letras
+                previaMantenida = false
+                empezarPincel(c, c, enVista)
+            } else {
+                empezarMantener(c, enVista)
+            }
         case .changed:
             if previaMantenida { return }
             arrastrar(c, enVista)
@@ -1325,6 +1459,7 @@ final class MesaTactil {
         toquePendiente = nil
         previaMantenida = false
         quitarPrevia()
+        terminarTexto()             // 0.60.1
         borrarSeleccion()
         guard lecturaVisible, let t = pestanaActual(), t.documento != nil, let p = paginaEn(t, c) else { return }
         let m = t.disposicion.marco(p)
@@ -1479,7 +1614,7 @@ final class MesaTactil {
             return
         }
         anotarSeleccion(g)
-        if seleccion != nil, seleccionDoc == g.doc { mostrarMenu() }
+        if seleccion != nil, seleccionDoc == g.doc { aplicarHerramienta() }     // 0.60.1: la herramienta, o el menú
         vista.colocarAsas()
     }
 
@@ -2028,7 +2163,7 @@ final class MesaTactil {
                                 self.seguir(x, t)
                             } else {
                                 let marco = t.disposicion.marco(p)
-                                self.tocarMarca(t, CGPoint(x: c.punto.x + marco.minX, y: c.punto.y + marco.minY))     // 0.60
+                                self.tocarSinEnlace(t, CGPoint(x: c.punto.x + marco.minX, y: c.punto.y + marco.minY))     // 0.60
                             }
                         }
                     }
@@ -2343,9 +2478,22 @@ final class MesaTactil {
 
     /// Un toque que no sigue un enlace: la marca de debajo pasa a ser la elegida, con su contorno y su menú (otro toque en
     /// ella saca o quita su menú, como con lo seleccionado); sin marca debajo, fuera la elegida
+    /// Desde la 0.60.1, como pulsada de mesa.js: con el Comentario, un toque en una nota o en una de renglones abre su
+    /// comentario; con el Texto, uno en un cuadro de texto escribe en él; y al elegir una nota o un cuadro, lo que se puede
+    /// hacer con ellos, en el aviso de abajo
     private func tocarMarca(_ t: PestanaTactil, _ c: CGPoint) {
         guard let m = marcaEn(t, c) else {
             soltarElegida()
+            return
+        }
+        if herramienta == "comentario", m.tipo == "nota" || Marcas.deLineas.contains(m.tipo), !MarcasTactil.esMensaje(m) {
+            elegida = (doc: t.n, id: m.id)
+            vista.lienzo.recuadrosCambiados()
+            comentarElegida()
+            return
+        }
+        if herramienta == "texto", m.tipo == "texto" {
+            escribirEn(t, m)
             return
         }
         if let e = elegida, e.doc == t.n, e.id == m.id {
@@ -2359,8 +2507,54 @@ final class MesaTactil {
         elegida = (doc: t.n, id: m.id)
         vista.lienzo.recuadrosCambiados()
         mostrarMenuMarca()
+        if m.tipo == "texto" {
+            vista.decir("Cuadro de texto: arrástralo para moverlo, tira del asa de la derecha para ensancharlo y tócalo dos veces "
+                        + "para escribir.", segundos: 4)
+        } else if m.tipo == "nota" {
+            vista.decir(MarcasTactil.conComentario(m) ? "Nota: \(MesaTactil.corta(m.comentario, 160))"
+                                                      : "Nota vacía: tócala dos veces para escribirla; arrástrala para moverla.",
+                        segundos: 4)
+        }
         RegistroTactil.anotar("lectura marca elegida doc=\(t.n) tipo=\(m.tipo)"
                               + (t.diario[m.id] == nil ? " (como en el fichero)" : " (sin guardar)"))
+    }
+
+    /// Un texto en un renglón y como mucho de `n` letras (corta de mesa.js), para un aviso
+    static func corta(_ s: String, _ n: Int) -> String {
+        let una = s.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return una.count <= n ? una : String(una.prefix(n - 1)) + "…"
+    }
+
+    /// 0.60.1: un toque que no sigue un enlace: en una marca, tocarMarca; fuera de ellas, lo de la herramienta (clicNota y
+    /// clicTexto de mesa.js): con el Comentario, una nota nueva; con el Texto, un cuadro de texto nuevo; con las demás, fuera
+    /// la elegida
+    private func tocarSinEnlace(_ t: PestanaTactil, _ c: CGPoint) {
+        guard herramienta == "comentario" || herramienta == "texto", marcaEn(t, c) == nil, let p = paginaEn(t, c),
+              let g = geometriaConocida(t, p) else {
+            tocarMarca(t, c)
+            return
+        }
+        let m = t.disposicion.marco(p)
+        let enPDF = g.aPDF(CGPoint(x: c.x - m.minX, y: c.y - m.minY))
+        soltarElegida()
+        if t.geometriasMarcas[p] == nil { t.geometriasMarcas[p] = g }
+        if herramienta == "comentario" {
+            nuevaNota(t, p, enPDF, g)
+        } else {
+            abrirEditor(t, pagina: p, arriba: enPDF, ancho: nil, tam: tamanoTexto, marca: nil, geometria: g)
+        }
+    }
+
+    /// 0.60.1: abrir una marca (abrirMarca de mesa.js): un cuadro de texto, escribir en él; una nota o una de renglones, su
+    /// comentario; las demás, su menú
+    private func abrirMarca(_ t: PestanaTactil, _ m: MarcaPDF) {
+        if m.tipo == "texto" {
+            escribirEn(t, m)
+        } else if m.tipo == "nota" || (Marcas.deLineas.contains(m.tipo) && !MarcasTactil.esMensaje(m)) {
+            comentarElegida()
+        } else {
+            mostrarMenuMarca()
+        }
     }
 
     /// Fuera la marca elegida: su contorno y su menú
@@ -2406,14 +2600,17 @@ final class MesaTactil {
         case .marcar(let tipo): marcarSeleccion(tipo)
         case .color(let c): colorDeElegida(c)
         case .comentar: comentarElegida()
+        case .editar:
+            if let x = marcaElegida() { escribirEn(x.t, x.m) }
         case .borrar: borrarElegida()
         }
     }
 
     /// Resalta, subraya o tacha lo seleccionado, con el color del pincel (tachar, siempre rojo): sus renglones, del motor
     /// (TextoTactil.textoDeSeleccion: los de copiar, en el espacio del PDF), a una marca nueva del diario; lo seleccionado,
-    /// fuera (como crear en mesa.js). Al registro, solo cuántos renglones
-    private func marcarSeleccion(_ tipo: String) {
+    /// fuera (como crear en mesa.js). Al registro, solo cuántos renglones. Desde la 0.60.1, un paso del historial
+    /// («Resaltar»…) o, con `listo`, lo que siga (un comentario nuevo: su paso, al aceptarlo, como crear con apuntar false)
+    private func marcarSeleccion(_ tipo: String, listo: ((PestanaTactil, MarcaPDF) -> Void)? = nil) {
         guard let s = seleccion, let n = actual, seleccionDoc == n, lecturaVisible, let t = pestanas[n], let d = t.documento else {
             return
         }
@@ -2438,41 +2635,614 @@ final class MesaTactil {
                 self.cambiar(t, m.id, .dibujo(m), anterior: nil, nueva: m)
                 RegistroTactil.anotar("lectura marcar doc=\(n) tipo=\(tipo): \(m.lineas.count) renglones en \(m.paginas.count) "
                                       + "páginas; \(ms)")
+                if let l = listo {
+                    l(t, m)
+                } else {
+                    self.apuntarPaso(t, MarcasTactil.nombreMarcar(tipo), m.id, antes: nil, despues: self.marcaVisible(t, m.id))
+                }
             }
         }
     }
 
-    /// Otro color para la elegida (y para el pincel: el próximo resaltado o subrayado lo lleva)
+    /// 0.60.1: con el Comentario, lo seleccionado: un resaltado del color del pincel y su ventanita (comentarSeleccion de
+    /// mesa.js). Aceptarla es un solo paso del historial («Nuevo comentario», con su resaltado); cancelarla, o dejarla vacía,
+    /// lo quita sin paso (borrar callado de mesa.js). Después, la herramienta vuelve a Seleccionar
+    private func comentarSeleccion() {
+        marcarSeleccion("resaltado") { [weak self] t, m in
+            guard let self = self else { return }
+            let n = t.n
+            let id = m.id
+            self.elegida = (doc: n, id: id)
+            self.vista.lienzo.recuadrosCambiados()
+            self.alPedirComentario("Nuevo comentario", "") { [weak self] texto in
+                guard let self = self else { return }
+                defer { self.trasUsar("comentario") }
+                guard let t = self.pestanas[n], let ahora = self.marcaVisible(t, id) else { return }
+                let vacio = (texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                guard let escrito = texto, !vacio, let r = MarcasTactil.conComentario(ahora, escrito, enDiario: t.diario[id]) else {
+                    self.cambiar(t, id, nil, anterior: ahora, nueva: nil)
+                    if self.elegida?.id == id { self.soltarElegida() }
+                    return
+                }
+                self.cambiar(t, id, r.cambio, anterior: ahora, nueva: r.nueva)
+                self.apuntarPaso(t, "Nuevo comentario", id, antes: nil, despues: self.marcaVisible(t, id))
+            }
+        }
+    }
+
+    /// Otro color para la elegida (y para el pincel: el próximo resaltado o subrayado lo lleva). Desde la 0.60.1, un paso
     private func colorDeElegida(_ c: String) {
         guard let x = marcaElegida() else { return }
         colorPincel = c
+        ponerPaleta()
         guard let nueva = MarcasTactil.conColor(x.m, c) else { return }
         cambiar(x.t, x.m.id, .dibujo(nueva), anterior: x.m, nueva: nueva)
+        apuntarPaso(x.t, "Cambiar el color", x.m.id, antes: x.m, despues: marcaVisible(x.t, x.m.id))
     }
 
-    /// El comentario de la elegida (de una nota, su texto), en la ventanita de PantallaPrincipal
+    /// El comentario de la elegida (de una nota, su texto), en la ventanita de PantallaPrincipal, con el título de mesa.js.
+    /// Desde la 0.60.1, un paso (Comentar, Cambiar el comentario, Quitar el comentario, Cambiar la nota) y, al cerrarla, la
+    /// herramienta Comentario vuelve a Seleccionar (cerrarDialogo de mesa.js)
     private func comentarElegida() {
         guard let x = marcaElegida() else { return }
         let n = x.t.n
         let id = x.m.id
-        alPedirComentario(x.m.tipo == "nota" ? "Nota" : "Comentario", x.m.comentario) { [weak self] nuevo in
-            guard let self = self, let texto = nuevo, let t = self.pestanas[n], let m = t.marcas.first(where: { $0.id == id }) else {
-                return
-            }
+        let tiene = MarcasTactil.conComentario(x.m)
+        let titulo = x.m.tipo == "nota" ? (tiene ? "Nota" : "Nueva nota") : (tiene ? "Comentario" : "Nuevo comentario")
+        alPedirComentario(titulo, x.m.comentario) { [weak self] nuevo in
+            guard let self = self else { return }
+            defer { self.trasUsar("comentario") }
+            guard let texto = nuevo, let t = self.pestanas[n], let m = t.marcas.first(where: { $0.id == id }) else { return }
             let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : texto
             guard let r = MarcasTactil.conComentario(m, limpio, enDiario: t.diario[id]) else { return }
             self.cambiar(t, id, r.cambio, anterior: m, nueva: r.nueva)
+            self.apuntarPaso(t, MarcasTactil.nombreComentario(m, antes: m.comentario, ahora: limpio, nueva: false), id, antes: m,
+                             despues: self.marcaVisible(t, id))
         }
     }
 
-    /// Borra la elegida: una nueva sale del diario; una del fichero queda borrada en él (se quitará al guardar)
+    /// Borra la elegida: una nueva sale del diario; una del fichero queda borrada en él (se quitará al guardar). Desde la
+    /// 0.60.1, un paso («Borrar»)
     private func borrarElegida() {
         guard let x = marcaElegida() else { return }
         let id = x.m.id
         elegida = nil
         vista.ocultarMenu()
         cambiar(x.t, id, x.t.deFichero.contains(id) ? .borrada : nil, anterior: x.m, nueva: nil)
+        apuntarPaso(x.t, "Borrar", id, antes: x.m, despues: nil)
         vista.decir("Marca borrada")
+    }
+
+    // MARK: - La paleta (0.60.1; como botonPaleta, trasUsar, ponerHerramienta y alSeleccionar de mesa.js)
+
+    /// Lo que dice la paleta (la herramienta, el modo y el color) y, con el pincel, desplazar con dos dedos
+    private func ponerPaleta() {
+        vista.paleta.poner(herramienta: herramienta, modo: modoPincel, color: colorPincel)
+        vista.conPincel = HerramientasTactil.conPincel(herramienta)
+        refrescarHistorial()
+    }
+
+    /// Un botón de herramienta pulsado: la elegida otra vez vuelve a Seleccionar (el Resaltador elegido abre su menú, que es
+    /// de la paleta)
+    private func pulsarHerramienta(_ b: String) {
+        terminarTexto()
+        ponerHerramienta(HerramientasTactil.pulsada(b, actual: herramienta), decir: true)
+    }
+
+    /// Un modo o un color del menú del Resaltador: el Resaltador, con ellos
+    private func elegirResaltador(_ m: String, _ c: String) {
+        if HerramientasTactil.modos.contains(m) { modoPincel = m }
+        if ColorMarca.pincel.contains(c) { colorPincel = c }
+        terminarTexto()
+        ponerHerramienta("resaltador", decir: true)
+    }
+
+    /// La herramienta de ahora (ponerHerramienta de mesa.js): la paleta, lo que se dice y, con algo ya seleccionado y el
+    /// Resaltador o el Comentario, la herramienta se le aplica (como en Acrobat)
+    private func ponerHerramienta(_ h: String, decir: Bool) {
+        let antes = herramienta
+        herramienta = h
+        ponerPaleta()
+        if decir {
+            let color = (MarcasTactil.nombresColor[colorPincel] ?? colorPincel).lowercased()
+            let ayuda = HerramientasTactil.ayuda(h, modo: modoPincel, color: color)
+            if !ayuda.isEmpty { vista.decir(ayuda, segundos: 4) }
+        }
+        if antes != h || h == "resaltador" {
+            RegistroTactil.anotar("lectura herramienta: \(h)" + (h == "resaltador" ? " (\(modoPincel), \(colorPincel))" : ""))
+        }
+        if haySeleccion, gesto == nil, h == "resaltador" || h == "comentario" {
+            vista.ocultarMenu()
+            aplicarHerramienta()
+        }
+    }
+
+    /// Tras usar una herramienta de un solo uso, Seleccionar (trasUsar de mesa.js); el Resaltador se queda
+    private func trasUsar(_ h: String) {
+        let nueva = HerramientasTactil.trasUsar(h, actual: herramienta)
+        if nueva != herramienta { ponerHerramienta(nueva, decir: false) }
+    }
+
+    /// Esc (PantallaPrincipal): fuera lo seleccionado, la vista previa y la marca elegida y, si no había nada de eso, la
+    /// herramienta vuelve a Seleccionar («Esc la suelta», AYUDAS de mesa.js)
+    func soltarConEsc() {
+        let habia = seleccion != nil || elegida != nil || previaDe != nil || vista.hayPrevia
+        quitarSeleccion()
+        if !habia && herramienta != "seleccionar" { ponerHerramienta("seleccionar", decir: false) }
+    }
+
+    /// Lo seleccionado, recién acabado de seleccionar: lo que hace la herramienta (alSeleccionar de mesa.js): el Resaltador lo
+    /// resalta, lo subraya o lo tacha; el Comentario lo resalta con su comentario; las demás, el menú de edición
+    private func aplicarHerramienta() {
+        switch herramienta {
+        case "resaltador": marcarSeleccion(HerramientasTactil.tipo(modo: modoPincel))
+        case "comentario": comentarSeleccion()
+        default: mostrarMenu()
+        }
+    }
+
+    /// El dedo con el pincel (el Resaltador o el Comentario): selecciona por letras desde donde empezó, como arrastrar el ratón
+    /// en el Mac, desplazando al llegar al borde; al soltarlo, la herramienta se aplica a lo seleccionado (aplicarHerramienta,
+    /// desde actualizarSeleccion)
+    private func pincelar(_ estado: UIGestureRecognizer.State, _ inicio: CGPoint, _ c: CGPoint, _ enVista: CGPoint) {
+        switch estado {
+        case .began:
+            empezarPincel(inicio, c, enVista)
+        case .changed:
+            arrastrar(c, enVista)
+        case .ended, .cancelled, .failed:
+            soltarDedo()
+        default:
+            break
+        }
+    }
+
+    private func empezarPincel(_ inicio: CGPoint, _ c: CGPoint, _ enVista: CGPoint) {
+        toquePendiente = nil
+        quitarPrevia()
+        terminarTexto()
+        borrarSeleccion()
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil,
+              let p = Seleccion.paginaCercana(inicio, marcos: t.disposicion.marcos) else { return }
+        let m = t.disposicion.marco(p)
+        let enPagina = CGPoint(x: inicio.x - m.minX, y: inicio.y - m.minY)
+        var g = GestoSeleccion(doc: t.n, generacion: t.generacion, como: "pincel", unidad: .letra, paginaAncla: p,
+                               puntoAncla: enPagina, inicioEnVista: enVista)
+        g.foco = (pagina: p, punto: enPagina)
+        gesto = g
+        dedoEnVista = enVista
+        pedirLetras(t, p)
+        actualizarSeleccion()
+        arrastrar(c, enVista)
+    }
+
+    // MARK: - Notas y cuadros de texto (0.60.1; como nuevaNota, escribirEn, escribirEncima y terminarTexto de mesa.js)
+
+    /// Un toque con el Comentario fuera de las marcas: una nota nueva, de 20 × 20 y del color del pincel, donde se tocó, y su
+    /// ventanita. Aceptarla es un paso del historial («Nueva nota»); cancelarla, o dejarla vacía, la quita sin paso. Después,
+    /// la herramienta vuelve a Seleccionar
+    private func nuevaNota(_ t: PestanaTactil, _ p: Int, _ enPDF: CGPoint, _ g: GeometriaPagina) {
+        let n = t.n
+        let nota = MarcasTactil.nuevaNota(en: enPDF, pagina: p, color: colorPincel, limites: g.caja, id: MarcasTactil.nuevoId())
+        let id = nota.id
+        cambiar(t, id, .dibujo(nota), anterior: nil, nueva: nota)
+        elegida = (doc: n, id: id)
+        vista.lienzo.recuadrosCambiados()
+        RegistroTactil.anotar("lectura nota nueva doc=\(n)")
+        alPedirComentario("Nueva nota", "") { [weak self] texto in
+            guard let self = self else { return }
+            defer { self.trasUsar("comentario") }
+            guard let t = self.pestanas[n], let ahora = self.marcaVisible(t, id) else { return }
+            let vacio = (texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            guard let escrito = texto, !vacio else {
+                self.cambiar(t, id, nil, anterior: ahora, nueva: nil)
+                if self.elegida?.id == id { self.soltarElegida() }
+                return
+            }
+            var x = ahora
+            x.comentario = escrito
+            self.cambiar(t, id, .dibujo(x), anterior: ahora, nueva: x)
+            self.apuntarPaso(t, "Nueva nota", id, antes: nil, despues: self.marcaVisible(t, id))
+        }
+    }
+
+    /// Escribir en un cuadro que ya estaba, en su sitio (escribirEncima de mesa.js): mientras, no se pinta en la página (lo
+    /// escrito lo enseña el editor)
+    private func escribirEn(_ t: PestanaTactil, _ m: MarcaPDF) {
+        guard m.tipo == "texto", let l = m.lineas.first, let g = t.geometriasMarcas[l.pagina] ?? geometriaConocida(t, l.pagina) else {
+            return
+        }
+        let caja = l.caja.standardized
+        abrirEditor(t, pagina: l.pagina, arriba: CGPoint(x: caja.minX, y: caja.maxY), ancho: MarcasTactil.anchoFijo(m, limites: g.caja),
+                    tam: CajaTexto.tamano(m.tamano), marca: m, geometria: g)
+    }
+
+    /// El editor del cuadro (EditorTextoTactil) encima de la página: con su texto, su letra y su color, en su sitio
+    private func abrirEditor(_ t: PestanaTactil, pagina p: Int, arriba: CGPoint, ancho: CGFloat?, tam: CGFloat, marca m: MarcaPDF?,
+                             geometria g: GeometriaPagina) {
+        terminarTexto()
+        borrarSeleccion()
+        let e = EditorTextoTactil(frame: .zero)
+        let x = EscrituraTactil(doc: t.n, pagina: p, geometria: g, arriba: arriba, ancho: ancho, tam: tam, id: m?.id, editor: e)
+        escritura = x
+        deshacerEscritura.removeAllActions()
+        e.poner(texto: m?.texto ?? "", color: MarcasTactil.color(ColorMarca.hexDe(tipo: "texto", color: m?.color ?? "")), tam: tam)
+        e.alCambiar = { [weak self] _ in
+            self?.colocarEditor()
+            self?.refrescarHistorialLuego()     // lo escrito se deshace con la paleta y con ⌘Z
+        }
+        e.alTamano = { [weak self] mas in self?.cambiarTamanoTexto(mas) }
+        e.alBorrar = { [weak self] in self?.borrarTexto() }
+        e.alAcabar = { [weak self] in self?.terminarTexto() }
+        if let id = m?.id {
+            elegida = (doc: t.n, id: id)
+            ocultarMarca(t, id, true)
+        }
+        vista.ponerEditor(e)
+        colocarEditor()
+        e.empezar()
+        refrescarHistorial()
+        RegistroTactil.anotar("lectura escribir doc=\(t.n): " + (m == nil ? "cuadro nuevo" : "en un cuadro"))
+    }
+
+    /// El cuadro que se escribe, en su sitio y del tamaño que tendrá (CajaTexto.caja, como medirTexto de mesa.js: vacío, lo
+    /// que ocupa «Introduce el texto aquí»)
+    private func colocarEditor() {
+        guard let x = escritura, let t = pestanas[x.doc], actual == x.doc, lecturaVisible else { return }
+        let texto = x.editor.texto.isEmpty ? "Introduce el texto aquí" : x.editor.texto
+        let caja = CajaTexto.caja(texto, arriba: x.arriba, ancho: x.ancho, tam: x.tam, limites: x.geometria.caja)
+        let marco = t.disposicion.marco(x.pagina)
+        let enLienzo = x.geometria.aVista(caja).offsetBy(dx: marco.minX, dy: marco.minY)
+        x.editor.colocar(caja: vista.lienzo.convert(enLienzo, to: vista), zoom: vista.zoom, tam: x.tam, dentro: vista.bounds)
+    }
+
+    /// A− y A+: la letra anterior o la siguiente (TAMANOS de mesa.js), que se recuerda para los cuadros nuevos
+    private func cambiarTamanoTexto(_ mas: Bool) {
+        guard let x = escritura else { return }
+        x.tam = HerramientasTactil.otroTamano(x.tam, mas: mas)
+        tamanoTexto = x.tam
+        x.editor.ponerTamano(x.tam)
+        colocarEditor()
+    }
+
+    /// La papelera: el cuadro, fuera (vacío, como si se borrara lo escrito)
+    private func borrarTexto() {
+        guard let x = escritura else { return }
+        x.editor.campo.text = ""
+        terminarTexto()
+    }
+
+    /// Lo escrito, al diario (terminarTexto de mesa.js): un cuadro nuevo, el de antes cambiado o, si se ha quedado vacío,
+    /// borrado; cada cosa, un paso del historial. Sin cambios, el cuadro vuelve a verse como estaba. Después, la herramienta
+    /// Texto vuelve a Seleccionar
+    private func terminarTexto() {
+        guard let x = escritura else { return }
+        let texto = MarcasTactil.textoEscrito(x.editor.texto)
+        // el editor, fuera antes de soltar `escritura`: al dejar de escribir, UITextView aún habla con el historial de lo
+        // escrito (deshacerActual), no con el de las marcas
+        vista.quitarEditor()
+        deshacerEscritura.removeAllActions()
+        escritura = nil
+        alSoltarTeclado()
+        defer {
+            trasUsar("texto")
+            refrescarHistorial()
+            alCambiar()
+        }
+        guard let t = pestanas[x.doc] else { return }
+        if let id = x.id { ocultarMarca(t, id, false) }
+        let antes = x.id.flatMap { marcaVisible(t, $0) }
+        if texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard let id = x.id, let a = antes else { return }
+            cambiar(t, id, t.deFichero.contains(id) ? .borrada : nil, anterior: a, nueva: nil)
+            apuntarPaso(t, "Borrar", id, antes: a, despues: nil)
+            if elegida?.id == id { soltarElegida() }
+            vista.decir("Marca borrada")
+            return
+        }
+        if let a = antes, a.texto == texto, CajaTexto.tamano(a.tamano) == x.tam { return }
+        let id = x.id ?? MarcasTactil.nuevoId()
+        if t.geometriasMarcas[x.pagina] == nil { t.geometriasMarcas[x.pagina] = x.geometria }
+        let nueva = MarcasTactil.cuadro(texto, arriba: x.arriba, ancho: x.ancho, tam: x.tam, pagina: x.pagina,
+                                        limites: x.geometria.caja, id: id, anterior: antes)
+        cambiar(t, id, .dibujo(nueva), anterior: antes, nueva: nueva)
+        apuntarPaso(t, antes == nil ? "Nuevo cuadro de texto" : "Escribir", id, antes: antes, despues: marcaVisible(t, id))
+        elegida = (doc: t.n, id: id)
+        vista.lienzo.recuadrosCambiados()
+    }
+
+    /// Deja de pintar una marca en la página, o vuelve a pintarla (DiarioMarcas.ocultas, como mesaOcultarMarca en el Mac): un
+    /// cuadro mientras se escribe encima, y una nota o un cuadro mientras se arrastran (los enseña su imagen, encima)
+    private func ocultarMarca(_ t: PestanaTactil, _ id: String, _ si: Bool) {
+        guard t.diario.ocultas.contains(id) != si else { return }
+        t.diario.ocultar(id, si)
+        let paginas = Set(marcaVisible(t, id)?.paginas ?? [])
+        repintarMarcas(t, paginas, dibujo: paginas)
+    }
+
+    /// Cuando el teclado de la pantalla tapa el cuadro que se escribe, la página sube lo que haga falta
+    private func tecladoEn(_ r: CGRect) {
+        guard let x = escritura, actual == x.doc, lecturaVisible, let pantalla = vista.window?.windowScene?.screen else { return }
+        let k = vista.convert(r, from: pantalla.coordinateSpace)
+        let sobra = x.editor.frame.maxY + 16 - k.minY
+        guard k.minY < vista.bounds.maxY, sobra > 0 else { return }
+        vista.desplazarPor(dx: 0, dy: sobra / max(vista.zoom, 0.05))
+        colocarEditor()
+    }
+
+    // MARK: - Arrastrar una nota o un cuadro de texto, y ensanchar un cuadro (0.60.1; como MesaMac.arrastrar en el Mac)
+
+    /// El asa del ancho de un cuadro de texto que ocupa `r`, en su borde derecho: de 12 × 18 puntos de la pantalla con el zoom
+    /// de ahora (CajaTexto.asa en el Mac: 10 × 14, para el ratón)
+    static func asa(de r: CGRect, zoom z: CGFloat) -> CGRect {
+        let w = 12 / z
+        let h = 18 / z
+        return CGRect(x: r.maxX + 3 / z - w / 2, y: r.midY - h / 2, width: w, height: h)
+    }
+
+    /// Si un punto está sobre el asa, con lo que toca un dedo (44 puntos de la pantalla, lo que pide Apple)
+    static func sobreAsa(_ r: CGRect, _ c: CGPoint, zoom z: CGFloat) -> Bool {
+        return asa(de: r, zoom: z).insetBy(dx: -16 / z, dy: -13 / z).contains(c)
+    }
+
+    /// Qué lleva un dedo que empieza en `c` (lienzo): la nota o el cuadro de texto elegidos (con 12 puntos de la pantalla de
+    /// holgura), o el asa del ancho del cuadro. Las de otros programas también, como en el Mac. nil: nada (el dedo desplaza,
+    /// marca o selecciona, como siempre)
+    private func queMover(_ c: CGPoint) -> (t: PestanaTactil, m: MarcaPDF, pagina: Int, geometria: GeometriaPagina, ensanchar: Bool)? {
+        guard escritura == nil, arrastre == nil, let x = marcaElegida(), x.m.tipo == "nota" || x.m.tipo == "texto", !x.m.oculta,
+              let l = x.m.lineas.first, let g = x.t.geometriasMarcas[l.pagina] else { return nil }
+        let marco = x.t.disposicion.marco(l.pagina)
+        let r = g.aVista(MesaTactil.cajaVista(x.m, l)).offsetBy(dx: marco.minX, dy: marco.minY)
+        let z = max(vista.zoom, 0.05)
+        if x.m.tipo == "texto", MesaTactil.sobreAsa(r, c, zoom: z) {
+            return (t: x.t, m: x.m, pagina: l.pagina, geometria: g, ensanchar: true)
+        }
+        let h = 12 / z
+        guard r.insetBy(dx: -h, dy: -h).contains(c) else { return nil }
+        return (t: x.t, m: x.m, pagina: l.pagina, geometria: g, ensanchar: false)
+    }
+
+    private func moverElegida(_ estado: UIGestureRecognizer.State, _ inicio: CGPoint, _ c: CGPoint, _ enVista: CGPoint) {
+        switch estado {
+        case .began:
+            guard let q = queMover(inicio) else { return }
+            vista.ocultarMenu()
+            arrastre = ArrastreTactil(doc: q.t.n, original: q.m, pagina: q.pagina, geometria: q.geometria, ensanchar: q.ensanchar,
+                                      inicio: inicio, actual: q.m, imagen: nil)
+            ocultarMarca(q.t, q.m.id, true)
+            refrescarHistorial()
+            seguirArrastre(c)
+        case .changed:
+            seguirArrastre(c)
+        case .ended:
+            acabarArrastre(cancelado: false)
+        case .cancelled, .failed:
+            acabarArrastre(cancelado: true)
+        default:
+            break
+        }
+    }
+
+    /// El dedo se mueve: la marca en su sitio nuevo (o con su ancho nuevo), como MesaMac.arrastrar: lo movido, del lienzo al
+    /// espacio del PDF (con el giro de la página), dentro de la página (CajaTexto.movida y ensanchada); encima, su imagen
+    private func seguirArrastre(_ c: CGPoint) {
+        guard var a = arrastre, let t = pestanas[a.doc], actual == a.doc, let l = a.original.lineas.first else { return }
+        let marco = t.disposicion.marco(a.pagina)
+        let p0 = a.geometria.aPDF(CGPoint(x: a.inicio.x - marco.minX, y: a.inicio.y - marco.minY))
+        let p1 = a.geometria.aPDF(CGPoint(x: c.x - marco.minX, y: c.y - marco.minY))
+        let limites = a.geometria.caja
+        let caja: CGRect
+        if a.ensanchar {
+            caja = CajaTexto.ensanchada(a.original.texto, original: l.caja, dx: p1.x - p0.x, tam: CajaTexto.tamano(a.original.tamano),
+                                        limites: limites)
+        } else {
+            caja = CajaTexto.movida(l.caja, dx: p1.x - p0.x, dy: p1.y - p0.y, limites: limites)
+        }
+        var x = a.original
+        x.lineas = [LineaMarca(pagina: a.pagina, caja: caja)]
+        if a.imagen == nil || (a.ensanchar && x != a.actual) {
+            a.imagen = MesaTactil.imagen(de: x, geometria: a.geometria, escala: vista.pixelesPorPunto)
+        }
+        a.actual = x
+        arrastre = a
+        if let primera = x.lineas.first {
+            let r = a.geometria.aVista(MesaTactil.cajaVista(x, primera)).offsetBy(dx: marco.minX, dy: marco.minY)
+            vezMovida += 1
+            vista.lienzo.ponerMovida(a.imagen, en: r)
+        }
+        vista.lienzo.recuadrosCambiados()       // el contorno y el asa van con ella (adornosMarcas)
+    }
+
+    /// El dedo se levanta (o el gesto se pierde): la marca en su sitio nuevo, un paso del historial («Mover la nota», «Mover
+    /// el cuadro» o «Ensanchar el cuadro»), y sigue elegida, como en Acrobat (0.57.5 en el Mac). Su imagen se queda un
+    /// momento, hasta que llega la página con ella
+    private func acabarArrastre(cancelado: Bool) {
+        guard let a = arrastre else { return }
+        arrastre = nil
+        let vez = vezMovida
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self, self.arrastre == nil, self.vezMovida == vez else { return }
+            self.vista.lienzo.ponerMovida(nil, en: .zero)
+        }
+        refrescarHistorial()
+        guard let t = pestanas[a.doc] else {
+            vista.lienzo.ponerMovida(nil, en: .zero)
+            return
+        }
+        ocultarMarca(t, a.original.id, false)
+        guard !cancelado, a.actual.lineas != a.original.lineas, let antes = marcaVisible(t, a.original.id) else {
+            vista.lienzo.ponerMovida(nil, en: .zero)
+            vista.lienzo.recuadrosCambiados()
+            return
+        }
+        var nueva = antes
+        nueva.lineas = a.actual.lineas
+        cambiar(t, a.original.id, .dibujo(nueva), anterior: antes, nueva: nueva)
+        let nombre = a.original.tipo == "nota" ? "Mover la nota" : (a.ensanchar ? "Ensanchar el cuadro" : "Mover el cuadro")
+        apuntarPaso(t, nombre, a.original.id, antes: antes, despues: marcaVisible(t, a.original.id))
+        RegistroTactil.anotar("lectura marca movida doc=\(t.n) tipo=\(a.original.tipo)" + (a.ensanchar ? " (ensanchada)" : ""))
+    }
+
+    /// La imagen de una nota o un cuadro de texto como la pinta el motor (PintorMarcas.dibujar, del núcleo), a `escala`
+    /// píxeles por punto del lienzo, para enseñarla mientras se arrastra; nil si no se puede
+    static func imagen(de m: MarcaPDF, geometria g: GeometriaPagina, escala: CGFloat) -> CGImage? {
+        guard let l = m.lineas.first, let pintada = Marcas.pintada(m, pagina: l.pagina) else { return nil }
+        let r = g.aVista(cajaVista(m, l))
+        let s = max(1, min(escala, 8))
+        let w = Int((r.width * s).rounded(.up))
+        let h = Int((r.height * s).rounded(.up))
+        guard w > 0, h > 0, w <= 4096, h <= 4096, let espacio = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: espacio,
+                                  bitmapInfo: PintorMarcas.formato) else { return nil }
+        // de arriba abajo, como el mapa del motor
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: 1, y: -1)
+        let tamano = CGSize(width: g.tamanoVisto.width * s, height: g.tamanoVisto.height * s)
+        guard let t = PintorMarcas.transformacion(geometria: g, origen: CGPoint(x: -r.minX * s, y: -r.minY * s), tamano: tamano),
+              PintorMarcas.dibujar(pintada, en: ctx, transformacion: t, espacio: espacio) else { return nil }
+        return ctx.makeImage()
+    }
+
+    // MARK: - Deshacer y rehacer (0.60.1; como la 0.52 en el Mac: VISOR.md §7b, «Deshacer y rehacer (0.52)»)
+
+    /// El historial que usa el sistema (PantallaPrincipal.undoManager: ⌘Z y ⇧⌘Z, el menú Edición de iPadOS y los gestos de
+    /// tres dedos) y la paleta: escribiendo en un cuadro, el de lo escrito; guardando o arrastrando, ninguno (como el Mac:
+    /// «Espera a que acaben de guardarse las marcas»); si no, el de la pestaña a la vista
+    var deshacerActual: UndoManager? {
+        if escritura != nil { return deshacerEscritura }
+        guard lecturaVisible, let t = pestanaActual(), !t.guardando, arrastre == nil else { return nil }
+        return t.deshacer
+    }
+
+    /// Los botones de la paleta deshacen y rehacen como ⌘Z y ⇧⌘Z
+    func deshacer() {
+        guard let u = deshacerActual else { return }
+        guard u.canUndo else {
+            if u !== deshacerEscritura { vista.decir("No hay nada que deshacer") }
+            return
+        }
+        u.undo()
+    }
+
+    func rehacer() {
+        guard let u = deshacerActual else { return }
+        guard u.canRedo else {
+            if u !== deshacerEscritura { vista.decir("No hay nada que rehacer") }
+            return
+        }
+        u.redo()
+    }
+
+    /// La marca `id` como se ve ahora en la pestaña (la del fichero con el diario puesto); nil si no está o está borrada
+    private func marcaVisible(_ t: PestanaTactil, _ id: String) -> MarcaPDF? {
+        return t.marcas.first { $0.id == id }
+    }
+
+    /// Un paso más en el historial de la pestaña, si cambia algo (apuntarPaso de mesa.js): lo que se podía rehacer se va
+    private func apuntarPaso(_ t: PestanaTactil, _ nombre: String, _ id: String, antes: MarcaPDF?, despues: MarcaPDF?) {
+        guard antes != despues else { return }
+        let n = t.n
+        t.deshacer.registerUndo(withTarget: self) { m in m.ponerPaso(n, nombre, id, estado: antes, inverso: despues) }
+        t.deshacer.setActionName(nombre)
+        refrescarHistorialLuego()
+    }
+
+    /// Deshacer (o rehacer) un paso: la marca, como dice el paso (ponerEstado). Si se puede, el paso contrario (UndoManager
+    /// lo pone para rehacer si se está deshaciendo, y al revés) y lo cambiado, a la vista; si no, el paso se va y se dice
+    private func ponerPaso(_ n: Int, _ nombre: String, _ id: String, estado: MarcaPDF?, inverso: MarcaPDF?) {
+        guard let t = pestanas[n] else { return }
+        let rehaciendo = t.deshacer.isRedoing
+        let verbo = rehaciendo ? "rehacer" : "deshacer"
+        borrarSeleccion()
+        switch ponerEstado(t, id, estado) {
+        case .hecho:
+            t.deshacer.registerUndo(withTarget: self) { m in m.ponerPaso(n, nombre, id, estado: inverso, inverso: estado) }
+            t.deshacer.setActionName(nombre)
+            destacar(t, id, estado ?? inverso)
+            vista.decir("\(rehaciendo ? "Rehecho" : "Deshecho"): \(nombre)")
+        case .otra:
+            vista.decir("No se puede \(verbo) «\(nombre)»: esa marca, de otro programa, ya se quitó del PDF al guardar.", segundos: 5)
+        }
+        RegistroTactil.anotar("lectura \(verbo) doc=\(n): \(nombre); sin guardar: \(MarcasTactil.resumen(t.diario))")
+        refrescarHistorialLuego()
+    }
+
+    /// Deja la marca `id` como dice `f` (nil: fuera), como ponerEstado de mesa.js con mesaRestaurarMarca: justo como en el
+    /// fichero, fuera del diario (se ve como allí); una del fichero que solo cambia su comentario (una nota en su sitio, una
+    /// de otro programa), solo su comentario; una de otro programa que ya no está en el fichero, no se puede (.otra); las
+    /// demás, dibujadas por la Mesa
+    private func ponerEstado(_ t: PestanaTactil, _ id: String, _ f: MarcaPDF?) -> ResultadoPaso {
+        let ahora = marcaVisible(t, id)
+        let fichero = t.marcasDelFichero.first { $0.id == id }
+        if elegida?.id == id {
+            elegida = nil
+            vista.ocultarMenu()
+        }
+        guard let f = f else {
+            if ahora != nil || t.diario[id] != nil {
+                cambiar(t, id, t.deFichero.contains(id) ? .borrada : nil, anterior: ahora, nueva: nil)
+            }
+            return .hecho
+        }
+        if let x = fichero, MarcasTactil.comoEnFichero(f, x) {
+            RegistroTactil.anotar("lectura marca otra vez como en el fichero doc=\(t.n) tipo=\(x.tipo)")
+            cambiar(t, id, nil, anterior: ahora, nueva: x)
+            return .hecho
+        }
+        if let x = fichero, MarcasTactil.soloComentario(f, x) {
+            cambiar(t, id, .comentario(f.comentario), anterior: ahora, nueva: f)
+            return .hecho
+        }
+        if f.tipo == "otra" { return .otra }
+        cambiar(t, id, .dibujo(f), anterior: ahora, nueva: f)
+        return .hecho
+    }
+
+    /// Lo deshecho o rehecho, a la vista (destacarPaso de mesa.js y MesaLectura.destacar): si no se ve, la lectura va a ello;
+    /// la marca, si sigue, lleva su contorno 1,5 s
+    private func destacar(_ t: PestanaTactil, _ id: String, _ donde: MarcaPDF?) {
+        guard actual == t.n, lecturaVisible else { return }
+        if let m = marcaVisible(t, id) ?? donde, let l = m.lineas.first,
+           let g = t.geometriasMarcas[l.pagina] ?? geometriaConocida(t, l.pagina) {
+            let marco = t.disposicion.marco(l.pagina)
+            let caja = g.aVista(MesaTactil.cajaVista(m, l)).offsetBy(dx: marco.minX, dy: marco.minY)
+            if !vista.zonaVisible.contains(caja) { vista.irA(y: caja.minY - 60, centroX: caja.midX) }
+        }
+        guard marcaVisible(t, id) != nil else { return }
+        vezDestacada += 1
+        let vez = vezDestacada
+        destacada = (doc: t.n, id: id)
+        vista.lienzo.recuadrosCambiados()
+        DispatchQueue.main.asyncAfter(deadline: .now() + MesaTactil.destacadaDura) { [weak self] in
+            guard let self = self, self.vezDestacada == vez, self.destacada != nil else { return }
+            self.destacada = nil
+            self.vista.lienzo.recuadrosCambiados()
+        }
+    }
+
+    /// Los botones de deshacer y rehacer de la paleta, con lo que haya en el historial que manda ahora (deshacerActual)
+    private func refrescarHistorial() {
+        guard let u = deshacerActual else {
+            vista.paleta.ponerHistorial(deshacer: nil, rehacer: nil)
+            return
+        }
+        vista.paleta.ponerHistorial(deshacer: u.canUndo ? u.undoActionName : nil, rehacer: u.canRedo ? u.redoActionName : nil)
+    }
+
+    /// La paleta, al día también en la vuelta siguiente del hilo principal: UndoManager cierra cada paso al acabar la vuelta en
+    /// la que se apuntó (groupsByEvent), y hasta entonces puede no contarlo
+    private func refrescarHistorialLuego() {
+        refrescarHistorial()
+        DispatchQueue.main.async { [weak self] in self?.refrescarHistorial() }
+    }
+
+    /// El teclado de la pantalla, por si tapa el cuadro que se escribe
+    private func escucharHistorial() {
+        observadorTeclado = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification,
+                                                                   object: nil, queue: .main) { [weak self] aviso in
+            guard let r = (aviso.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+            self?.tecladoEn(r)
+        }
     }
 
     /// Un cambio en el diario de una pestaña (nil: la marca sale de él, una nueva que se borra), como MesaLectura.cambiar: la
@@ -2487,7 +3257,8 @@ final class MesaTactil {
             if let g = geometriaConocida(t, p) { t.geometriasMarcas[p] = g } else { pedirGeometria(t, p) }
         }
         var paginas = Set(anterior?.paginas ?? []).union(nueva?.paginas ?? [])
-        if case .comentario? = cambio { paginas = [] }
+        // solo otro comentario: su dibujo no cambia (0.60.1: salvo si no se veía, borrada, y vuelve al deshacer el borrado)
+        if case .comentario? = cambio, anterior != nil { paginas = [] }
         let dibujo = MarcasTactil.mismoDibujo(anterior, nueva) ? Set<Int>() : paginas
         RegistroTactil.anotar("lectura marca cambiada doc=\(t.n) tipo=\(nueva?.tipo ?? anterior?.tipo ?? "?"): "
                               + (nueva == nil ? "borrada" : "puesta") + "; sin guardar: \(MarcasTactil.resumen(t.diario))")
@@ -2534,7 +3305,21 @@ final class MesaTactil {
                 ?? ColorMarca.hexDe(tipo: m.tipo, color: ColorMarca.nombre(m.color, tipo: m.tipo))
             r.append(AdornoMarca(caja: g.aVista(CGRect(x: b.maxX + 1, y: b.maxY - 5, width: 8, height: 8)), clase: .senal(hex)))
         }
-        if let e = elegida, e.doc == t.n, let m = t.marcas.first(where: { $0.id == e.id }), !m.oculta {
+        if let e = elegida, e.doc == t.n, var m = t.marcas.first(where: { $0.id == e.id }), !m.oculta {
+            // 0.60.1: mientras se arrastra, donde va; mientras se escribe en ella, sin contorno (el editor lleva su filo)
+            if let a = arrastre, a.doc == t.n, a.original.id == m.id { m = a.actual }
+            let cajas = m.lineas.filter { $0.pagina == p }.map { MesaTactil.cajaVista(m, $0) }
+            if let primera = cajas.first, escritura?.id != m.id {
+                let u = cajas.dropFirst().reduce(primera) { $0.union($1) }
+                r.append(AdornoMarca(caja: g.aVista(u).insetBy(dx: -2, dy: -2), clase: .contorno))
+                // 0.60.1: el asa del ancho de un cuadro de texto (RecuadroMesa, conAsa)
+                if m.tipo == "texto" {
+                    r.append(AdornoMarca(caja: MesaTactil.asa(de: g.aVista(u), zoom: max(vista.zoom, 0.05)), clase: .asa))
+                }
+            }
+        }
+        // 0.60.1: lo deshecho o rehecho, con su contorno un momento (destacar)
+        if let d = destacada, d.doc == t.n, d.id != elegida?.id, let m = t.marcas.first(where: { $0.id == d.id }), !m.oculta {
             let cajas = m.lineas.filter { $0.pagina == p }.map { MesaTactil.cajaVista(m, $0) }
             if let primera = cajas.first {
                 let u = cajas.dropFirst().reduce(primera) { $0.union($1) }
@@ -2558,6 +3343,7 @@ final class MesaTactil {
     /// ⌘S: las de la pestaña a la vista, ya, con un aviso de cómo fue
     func guardarActual() {
         guard lecturaVisible, let t = pestanaActual() else { return }
+        terminarTexto()         // 0.60.1: lo escrito en un cuadro, también
         guard !t.diario.vacio || t.guardando else {
             vista.decir("No hay marcas sin guardar")
             return
@@ -2594,6 +3380,8 @@ final class MesaTactil {
     /// Al pasar la app al fondo: las de todas las pestañas; `listo`, cuando acaban todas (bien o mal: lo que no se pudo
     /// guardar sigue en su pestaña, con su « •», y en el registro)
     func guardarTodas(motivo: String, listo: @escaping () -> Void) {
+        terminarTexto()         // 0.60.1
+        acabarArrastre(cancelado: true)
         let lista = orden.compactMap { pestanas[$0] }.filter { !$0.diario.vacio || $0.guardando }
         guard !lista.isEmpty else {
             listo()
@@ -2610,6 +3398,8 @@ final class MesaTactil {
 
     /// Antes de cerrar una pestaña: lo que tenga sin guardar, al PDF (como Acrobat al cerrar un documento); `listo`, cómo fue
     func guardarAntesDeCerrar(_ n: Int, listo: @escaping (ResultadoGuardarTactil) -> Void) {
+        if escritura?.doc == n { terminarTexto() }       // 0.60.1
+        if arrastre?.doc == n { acabarArrastre(cancelado: true) }
         guard let t = pestanas[n], !t.diario.vacio || t.guardando else {
             listo(.nada)
             return
@@ -2639,6 +3429,7 @@ final class MesaTactil {
             return
         }
         t.guardando = true
+        refrescarHistorial()        // 0.60.1: mientras se guarda, no se deshace (como en el Mac)
         let n = t.n
         let url = t.url
         let t0 = Medidas.ahora()
@@ -2658,6 +3449,7 @@ final class MesaTactil {
     private func guardado(_ n: Int, _ antes: DiarioMarcas, _ r: RespuestaGuardar, motivo: String, ms: Double) {
         guard let t = pestanas[n] else { return }       // cerrada mientras: ya se dijo a quien esperaba
         t.guardando = false
+        refrescarHistorial()        // 0.60.1
         guard r.ok else {
             RegistroTactil.anotar("lectura guardar doc=\(n) \(motivo): no se ha podido (\(r.codigo)); \(Medidas.ms(ms))")
             t.guardarOtraVez = false
