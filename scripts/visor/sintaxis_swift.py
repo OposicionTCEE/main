@@ -233,7 +233,8 @@ def nucleo(base):
 IPAD_NS = FOUNDATION_NS | {'NSCoder', 'NSObjectProtocol', 'NSLayoutConstraint', 'NSDirectionalEdgeInsets', 'NSTextAlignment',
                            'NSLineBreakMode', 'NSParagraphStyle', 'NSMutableParagraphStyle', 'NSUnderlineStyle', 'NSShadow',
                            'NSSetUncaughtExceptionHandler', 'NSException', 'NSNotification', 'NSDirectionalRectEdge',
-                           'NSKeyValueObservation', 'NSLayoutAnchor', 'NSLayoutDimension'}
+                           'NSKeyValueObservation', 'NSLayoutAnchor', 'NSLayoutDimension',
+                           'NSFileCoordinator'}     # 0.61.1: leer y escribir en iCloud Drive, coordinado (Foundation)
 MAC_SOLO_IPAD = re.compile(r'\bimport\s+(AppKit|Cocoa|WebKit|PDFKit)\b|homeDirectoryForCurrentUser|\bProcess\s*\(\s*\)')
 # Por fichero de app/ipad: las funciones copiadas de MesaLectura y sus números (static let), que tienen que seguir iguales
 COPIAS_MAC = {

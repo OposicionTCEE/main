@@ -952,14 +952,12 @@ PY
         || motivo="$motivo no trajo el registro de la app;"
       grep -qF "La app dice: TCEE $VERSION para iPad" "$SIM/salida.txt" || motivo="$motivo no dice lo que dijo la app;"
     fi
-    for f in "✅ La app TCEE $VERSION está instalada y abierta en el iPad" "Qué probar (main/APP.md §21, «0.61»)" \
-             "1. Abre un PDF de la lista: se lee y se desplaza con el dedo." \
-             "2. Elige el Lápiz en la paleta (el botón de debajo de la T) y escribe con el Apple Pencil sobre la página" \
-             "3. En el menú del Lápiz, cambia el color y el grosor, y escribe otra vez." \
-             "4. Deshaz lo último que has escrito: se va." \
-             "5. Vuelve a la lista y abre otra vez el PDF: lo escrito sigue ahí (se ha guardado)." \
-             "6. Con el Pencil Pro, apriétalo: la paleta sale junto a la punta (si en Ajustes › Apple Pencil está «Mostrar la" \
-             "7. Acerca la punta a la pantalla sin tocarla: se ve su sombra." "vuelve a lanzar esta tarea"; do
+    for f in "✅ La app TCEE $VERSION está instalada y abierta en el iPad" "Qué probar (main/APP.md §21, «0.61.1»)" \
+             "1. En la lista, abajo, «Elegir una carpeta de iCloud…»" \
+             "2. Abre uno de sus PDF (los que llevan la nube se descargan antes: la rueda) y escribe o resalta algo." \
+             "3. Vuelve a la lista: la pestaña pasa a llamarse «… (copia iPad)»" \
+             "4. En el Mac, en esa carpeta de iCloud Drive, abre la copia: lo marcado está ahí; el original, sin tocar." \
+             "5. Lo de la 0.61 sigue igual" "vuelve a lanzar esta tarea"; do
       grep -qF "$f" "$SIM/salida.txt" || motivo="$motivo no dice «$f»;"
     done
     local hay
