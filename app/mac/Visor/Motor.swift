@@ -1640,7 +1640,8 @@ enum AnotacionesPDFium {
     /// vez, también con el color de la Mesa en la memoria (para quien lea las marcas de la página).
     /// Desde la 0.51, también las notas: todas con el icono de la Mesa (IconoNota), como las dibuja el visor de Apple; y los
     /// cuadros de texto cambiados (los del diario) o sobre los que se escribe: los del fichero sin tocar, con su dibujo, el de
-    /// PDFium. Las ocultas del diario (DiarioMarcas.ocultas) no se pintan.
+    /// PDFium. Las ocultas del diario (DiarioMarcas.ocultas) no se pintan. Desde la 0.61, lo escrito a mano (Ink) con otra
+    /// versión en el diario (un «trazo» del iPad), escondido: lo pinta el iPad encima de la página.
     static func homogeneizar(_ p: FPDF_PAGE, pagina: Int, diario: DiarioMarcas, primeras: inout [Int: Primera]) -> Homogeneizado {
         let n = Int(FPDFPage_GetAnnotCount(p))
         var h = Homogeneizado()
@@ -1667,6 +1668,9 @@ enum AnotacionesPDFium {
             let oculta = diario.ocultas.contains(id)    // 0.51
             var esconder = enFichero
             if case .borrada? = cambio { esconder = true }
+            // 0.61: lo escrito a mano del fichero cambiado en el diario (otra versión de sus trazos, en el iPad) lo pinta la
+            // Mesa encima de la página: la de PDFium, escondida (en el Mac nunca pasa: no escribe a mano)
+            if case .dibujo(let x)? = cambio, x.tipo == "trazo" { esconder = true }
             var deLaMesa = false
             if let forma = FormaMarca.de(clase: c) {
                 // las de texto y las notas, siempre; un cuadro de texto, si ha cambiado o se escribe encima (0.51)

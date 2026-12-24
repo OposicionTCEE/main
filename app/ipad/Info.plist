@@ -2,7 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- La app TCEE del iPad (desde la 0.58; main/VISOR.md §13). Plantilla: scripts/instalar_ipad.sh cambia __VERSION__,
      __MINIMO__, __PLATAFORMA__, __PLATAFORMA_DT__, __SDK_NOMBRE__, __SDK_VERSION__ y __PDFIUM__.
-     UIApplicationSceneManifest: desde iOS 27, una app fabricada con su SDK sin escenas no se abre (TN3187 de Apple). -->
+     UIApplicationSceneManifest: desde iOS 27, una app fabricada con su SDK sin escenas no se abre (TN3187 de Apple).
+     Desde la 0.61, también la usa scripts/instalar_ipad_dispositivo.sh (el iPad de verdad), que pone las mismas marcas para
+     iPhoneOS y, con PlistBuddy, el identificador del iPad: este con el equipo de la cuenta detrás, en minúsculas.
+     UIFileSharingEnabled y LSSupportsOpeningDocumentsInPlace: los Documentos de la app se ven en el Finder y en Archivos
+     (En mi iPad, TCEE), para pasar PDF. -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>

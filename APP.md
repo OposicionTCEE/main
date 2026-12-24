@@ -2377,3 +2377,28 @@ después.
   y ⌘S: dice «Guardado en el PDF» y el nombre de la pestaña no cambia. (2) Cerrar la pestaña y abrir el mismo PDF: el
   resaltado sigue. (3) Abrirlo en Vista Previa: también está. (4) En la Papelera del Dock, las copias «(copia Mesa)» que se
   hayan llevado. Si algo falla, decir a Claude «hecho» y qué ha pasado: los registros los lee él.
+
+  **0.61 (24/12/2026; la sexta de F6: el iPad de verdad y el lápiz)**: la app pasa del simulador al iPad, con la cuenta gratuita
+  de Apple, con una tarea nueva, *Instalar la app en el iPad*: la fabrica, la firma con la cuenta (Xcode hace el certificado y
+  el permiso para este iPad), la instala por cable o por wifi, le pone unos PDF de temas (sin pisar los que tengan marcas) y la
+  abre. Con la cuenta gratuita deja de abrirse a los 7 días: se lanza la tarea otra vez y lo de dentro se queda. Y el lápiz: en
+  la paleta, debajo de la T, la herramienta Lápiz; con ella, el Apple Pencil escribe en la página y el dedo desplaza y elige.
+  Su menú (pulsarla otra vez): cuatro colores y tres grosores. Cada trazo se deshace uno a uno; lo escrito se guarda en el PDF
+  como lo escrito a mano de Acrobat (se ve igual en el Mac). Con el Pencil Pro, apretarlo hace lo que diga Ajustes › Apple
+  Pencil (la paleta junto a la punta, o cambiar entre el Lápiz y la herramienta de antes); el doble toque, igual; al acercar la
+  punta sin tocar, su sombra. Para borrar lo escrito: deshacer, o tocarlo con el dedo y Borrar. La app del Mac no cambia para
+  el usuario (no hace falta reinstalarla). Escrita sin poder compilarla ni probarla en un iPad: la tarea la fabrica por primera
+  vez.
+  Cómo probarla: conectar el iPad al Mac con el cable, desbloquearlo y lanzar la tarea *Instalar la app en el iPad*. Antes, una
+  sola vez: la cuenta de Apple en Xcode (Xcode › Settings › Apple Accounts; la gratuita vale) y, en el iPad, «Confiar» en este
+  Mac y el Modo de desarrollador encendido (Ajustes › Privacidad y seguridad; pide reiniciar); si falta algo, la tarea dice qué
+  y dónde. La primera vez pregunta si descarga PDFium para el iPad (unos 6,5 MB, de la misma fuente que el del Mac): escribir s
+  y pulsar Intro; tarda unos minutos más, por MuPDF para el iPad. Al acabar, el iPad aún no se fía de la cuenta: en el iPad,
+  Ajustes › General › VPN y gestión de dispositivos › «Apple Development: …» › Confiar, y lanzar la tarea otra vez. Ya en la
+  app: (1) abrir un PDF de la lista: se lee y se desplaza con el dedo; (2) elegir el Lápiz en la paleta (debajo de la T) y
+  escribir con el Pencil; con el dedo, la página se sigue desplazando; (3) en el menú del Lápiz, otro color y otro grosor, y
+  escribir otra vez; (4) deshacer lo último: se va; (5) volver a la lista y abrir otra vez el PDF: lo escrito sigue ahí; (6) con
+  el Pencil Pro, apretarlo: la paleta sale junto a la punta (si en Ajustes › Apple Pencil está «Mostrar la paleta de
+  herramientas»); (7) acercar la punta sin tocar: se ve su sombra. Sin cable, la próxima vez: con el cable puesto, en Xcode ›
+  Window › Devices and Simulators, marcar «Connect via network». En el simulador (la tarea de siempre), el ratón hace de lápiz.
+  Si algo falla, lanzar la tarea otra vez (trae al Mac el registro de la app) y decir a Claude «hecho» y qué ha pasado.

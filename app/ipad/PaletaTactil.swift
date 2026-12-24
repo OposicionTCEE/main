@@ -8,6 +8,9 @@
 // colores en fila y los modos, como en el Mac. Debajo, solo en el iPad (en el Mac, ⌘Z y el menú Edición), deshacer y rehacer,
 // apagados si no hay nada que deshacer o rehacer. Los botones miden 40 puntos (en el Mac, 32): el dedo necesita más. Qué hace
 // cada botón lo decide MesaTactil.
+// Desde la 0.61, el Lápiz (escribir a mano con el Apple Pencil), debajo del Texto: como el Resaltador, con una rayita de su
+// color y su menú (los colores de la tinta, en fila, y los grosores); y la paleta se puede llevar junto a la punta del Pencil
+// (al apretar el Pencil Pro: `llevar`).
 
 import UIKit
 
@@ -123,6 +126,8 @@ final class PaletaTactil: UIView {
     var alPulsar: (String) -> Void = { _ in }
     /// Un modo o un color elegido en el menú del Resaltador (el modo y el color que quedan)
     var alResaltador: (String, String) -> Void = { _, _ in }
+    /// 0.61: un color o un grosor elegido en el menú del Lápiz (el color y el grosor que quedan)
+    var alLapiz: (String, String) -> Void = { _, _ in }
     var alDeshacer: () -> Void = {}
     var alRehacer: () -> Void = {}
     /// Se ha dejado en otro sitio (su origen, en las medidas de la vista que la contiene)
@@ -148,6 +153,8 @@ final class PaletaTactil: UIView {
     private var herramienta = "seleccionar"
     private var modo = "resaltar"
     private var color = "amarillo"
+    private var colorLapiz = "negro"
+    private var grosorLapiz = "medio"
     private var origen = CGPoint.zero
     /// Si se está arrastrando por el asa (entonces la vista que la contiene no la coloca)
     private(set) var arrastrando = false
@@ -221,6 +228,34 @@ final class PaletaTactil: UIView {
         pintar()
     }
 
+    /// 0.61: el color y el grosor del Lápiz de ahora
+    func ponerLapiz(color c: String, grosor g: String) {
+        colorLapiz = c
+        grosorLapiz = g
+        pintar()
+    }
+
+    /// 0.61: llevarla junto a un punto (la punta del Pencil al apretarlo; en las medidas de la vista que la contiene), a su
+    /// derecha o, si no cabe, a su izquierda, a la altura del punto; sin punto, se queda donde está y da un saltito para que
+    /// se vea. `listo`, su origen nuevo (para recordarlo)
+    func llevar(junto p: CGPoint?, listo: @escaping (CGPoint) -> Void) {
+        guard let arriba = superview, !isHidden, !arrastrando else { return }
+        let tam = bounds.size
+        guard let p = p else {
+            UIView.animate(withDuration: EstiloTactil.rapido, animations: { self.transform = CGAffineTransform(scaleX: 1.06, y: 1.06) },
+                           completion: { _ in UIView.animate(withDuration: EstiloTactil.rapido) { self.transform = .identity } })
+            return
+        }
+        let caja = PaletaTactil.sitio(en: arriba)
+        let separacion: CGFloat = 28
+        var x = p.x + separacion
+        if x + tam.width > caja.maxX { x = p.x - separacion - tam.width }
+        let o = PaletaTactil.dentro(CGPoint(x: x, y: p.y - tam.height / 2), tamano: tam, de: caja)
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .beginFromCurrentState], animations: {
+            self.center = CGPoint(x: o.x + tam.width / 2, y: o.y + tam.height / 2)
+        }, completion: { _ in listo(o) })
+    }
+
     /// Lo que se desharía y lo que se reharía (el nombre del paso; nil: nada)
     func ponerHistorial(deshacer d: String?, rehacer r: String?) {
         deshacer.isEnabled = d != nil
@@ -230,9 +265,18 @@ final class PaletaTactil: UIView {
     }
 
     /// Como PaletaMesa.pintar: la elegida, y en el Resaltador, el icono de su modo, la rayita de su color (tachar, siempre
-    /// rojo) y su menú, que se abre al pulsarlo otra vez (y siempre, al mantenerlo pulsado)
+    /// rojo) y su menú, que se abre al pulsarlo otra vez (y siempre, al mantenerlo pulsado). Desde la 0.61, el Lápiz, igual
     private func pintar() {
         for (id, b) in botones { b.elegido = id == herramienta }
+        if let l = botones["lapiz"] {
+            l.barra = MarcasTactil.color(LapizTactil.hex(color: colorLapiz))
+            l.triangulo = true
+            l.menu = menuLapiz()
+            l.showsMenuAsPrimaryAction = herramienta == "lapiz"
+            let nombreColor = LapizTactil.colores.first { $0.id == colorLapiz }?.titulo ?? colorLapiz
+            let nombreGrosor = LapizTactil.grosores.first { $0.id == grosorLapiz }?.titulo ?? grosorLapiz
+            l.accessibilityLabel = "Lápiz: \(nombreColor), \(nombreGrosor.lowercased())"
+        }
         guard let r = botones["resaltador"] else { return }
         r.ponerSimbolo(HerramientasTactil.simbolos[modo] ?? "highlighter")
         let hex = modo == "tachar" ? ColorMarca.hexDe(tipo: "tachado", color: "rojo")
@@ -264,6 +308,29 @@ final class PaletaTactil: UIView {
         let fila = UIMenu(title: "", options: .displayInline, preferredElementSize: .small, children: colores)
         let lista = UIMenu(title: "", options: .displayInline, children: modos)
         return UIMenu(title: "Resaltador", children: [fila, lista])
+    }
+
+    /// 0.61: el menú del Lápiz: los colores de la tinta, en fila, y los grosores, con los de ahora marcados
+    private func menuLapiz() -> UIMenu {
+        let colores: [UIMenuElement] = LapizTactil.colores.map { c in
+            let imagen = UIImage(systemName: "circle.fill")?.withTintColor(MarcasTactil.color(c.hex), renderingMode: .alwaysOriginal)
+            return UIAction(title: c.titulo, image: imagen, state: c.id == colorLapiz ? .on : .off) { [weak self] _ in
+                guard let self = self else { return }
+                self.alLapiz(c.id, self.grosorLapiz)
+            }
+        }
+        let grosores: [UIMenuElement] = LapizTactil.grosores.map { g in
+            let peso: UIImage.SymbolWeight = g.id == "fino" ? .ultraLight : (g.id == "medio" ? .regular : .heavy)
+            let imagen = UIImage(systemName: "scribble", withConfiguration: UIImage.SymbolConfiguration(weight: peso))
+            let titulo = "\(g.titulo) (\(String(format: "%.1f", Double(g.puntos)).replacingOccurrences(of: ".", with: ",")) pt)"
+            return UIAction(title: titulo, image: imagen, state: g.id == grosorLapiz ? .on : .off) { [weak self] _ in
+                guard let self = self else { return }
+                self.alLapiz(self.colorLapiz, g.id)
+            }
+        }
+        let fila = UIMenu(title: "", options: .displayInline, preferredElementSize: .small, children: colores)
+        let lista = UIMenu(title: "", options: .displayInline, children: grosores)
+        return UIMenu(title: "Lápiz", children: [fila, lista])
     }
 
     // MARK: - Moverla por el asa (como PaletaMesa: mientras, se «levanta»)

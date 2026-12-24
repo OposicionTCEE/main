@@ -32,6 +32,7 @@
 // empieza en ello, se aparta y desplazar, el pincel o mantener pulsado siguen como siempre.
 
 import UIKit
+import PencilKit
 
 /// Una página (o un trozo del zoom alto) del lienzo: su capa enseña la imagen, estirada o encogida al tamaño de la vista,
 /// sobre papel blanco con un borde gris fino. Como VistaPagina en el Mac, pero con la imagen y no con su IOSurface
@@ -101,6 +102,11 @@ final class LienzoTactil: UIView {
     var adornosDe: (Int) -> [AdornoMarca] = { _ in [] }
     /// 0.60: el zoom de ahora (el contorno de la elegida mide lo mismo en la pantalla con cualquier zoom)
     var zoom: CGFloat = 1
+    /// 0.61: lo escrito a mano sin guardar de una página: lo que lo distingue (si no cambia, no se vuelve a hacer) y cómo
+    /// hacer sus trazos, en la página vista; lo da MesaTactil. Lo guardado lo pinta PDFium en la página
+    var trazosDe: (Int) -> (clave: String, hacer: () -> [TrazoPintado])? = { _ in nil }
+    /// 0.61: píxeles de la pantalla por punto de la página, con el zoom de ahora (para los trazos)
+    var escalaTrazos: CGFloat = 2
 
     private var vistas: [Int: PaginaTactil] = [:]
     private var vistasTrozos: [ClaveTrozoTactil: PaginaTactil] = [:]
@@ -120,6 +126,11 @@ final class LienzoTactil: UIView {
     /// el Mac): su imagen, la que pintaría el motor, mientras la de la página no la lleva
     private let movida = UIView()
     private var imagenMovida: CGImage?
+    /// 0.61: lo escrito a mano sin guardar, encima de las páginas y debajo de lo hallado (una vista por página, con su capa
+    /// de trazos), y donde se escribe con el Pencil (CapaLapiz), encima de todo, mientras el Lápiz está puesto
+    private let capaTrazos = UIView()
+    private var paginasTrazos: [Int: CapaTrazosTactil] = [:]
+    private(set) var lapiz: CapaLapiz?
     private var reservaRecuadros: [RecuadroTactil] = []
     static let reservaRecuadrosMaxima = 160
     /// 0.59: lo que se veía la última vez (para poner al día solo los recuadros)
@@ -140,7 +151,7 @@ final class LienzoTactil: UIView {
         isOpaque = false
         backgroundColor = nil
         // sin tamaño y sin recortar: sus recuadros se ven igual, en los puntos del lienzo
-        for c in [capaHallazgos, capaSeleccion, capaAdornos] {
+        for c in [capaTrazos, capaHallazgos, capaSeleccion, capaAdornos] {
             c.frame = .zero
             c.clipsToBounds = false
             c.isUserInteractionEnabled = false
@@ -253,6 +264,11 @@ final class LienzoTactil: UIView {
         for (k, r) in recuadrosSeleccion { soltarRecuadro(k, r, seleccion: true) }
         for (k, r) in recuadrosAdorno { soltarAdorno(k, r) }
         ponerMovida(nil, en: .zero)        // 0.60.1
+        for (_, v) in paginasTrazos {      // 0.61
+            v.vaciar()
+            v.removeFromSuperview()
+        }
+        paginasTrazos = [:]
         ultimaVisible = .zero
     }
 
@@ -304,6 +320,52 @@ final class LienzoTactil: UIView {
         for (k, r) in recuadrosHallazgo where !hallados.contains(k) { soltarRecuadro(k, r, seleccion: false) }
         for (k, r) in recuadrosSeleccion where !seleccionados.contains(k) { soltarRecuadro(k, r, seleccion: true) }
         ponerAdornos(en: paginas)
+        ponerTrazos(en: paginas)        // 0.61
+    }
+
+    /// 0.61: lo escrito a mano sin guardar de esas páginas (`trazosDe`), cada página en su vista, del tamaño de la página;
+    /// fuera las demás
+    private func ponerTrazos(en paginas: [Int]) {
+        var quedan = Set<Int>()
+        for p in paginas {
+            guard let t = trazosDe(p), !t.clave.isEmpty else { continue }
+            quedan.insert(p)
+            let v: CapaTrazosTactil
+            if let ya = paginasTrazos[p] {
+                v = ya
+            } else {
+                v = CapaTrazosTactil(frame: .zero)
+                capaTrazos.addSubview(v)
+                paginasTrazos[p] = v
+            }
+            let m = disposicion.marco(p)
+            if v.frame != m { v.frame = m }
+            v.poner(clave: t.clave, escala: escalaTrazos, hacer: t.hacer)
+        }
+        for (p, v) in paginasTrazos where !quedan.contains(p) {
+            v.vaciar()
+            v.removeFromSuperview()
+            paginasTrazos[p] = nil
+        }
+    }
+
+    /// 0.61: donde se escribe con el Pencil, en `marco` (puntos del lienzo), encima de todo; nil, fuera. Mientras está, el
+    /// lienzo recibe los toques (sus páginas, no: los dedos siguen siendo de la vista de desplazamiento y sus gestos)
+    func ponerLapiz(_ c: CapaLapiz?, en marco: CGRect) {
+        guard let c = c else {
+            lapiz?.removeFromSuperview()
+            lapiz = nil
+            isUserInteractionEnabled = false
+            return
+        }
+        if lapiz !== c {
+            lapiz?.removeFromSuperview()
+            lapiz = c
+            addSubview(c)
+        }
+        if c.frame != marco && !c.escribiendo { c.frame = marco }
+        bringSubviewToFront(c)
+        isUserInteractionEnabled = true
     }
 
     /// 0.60: los adornos de las marcas de esas páginas (`adornosDe`), en su capa: el contorno de la elegida, con su filo a
@@ -374,7 +436,7 @@ final class LienzoTactil: UIView {
     private func tomar() -> PaginaTactil {
         let v = reserva.popLast() ?? PaginaTactil(frame: .zero)
         v.esTrozo = false
-        insertSubview(v, belowSubview: capaHallazgos)      // 0.59: siempre debajo de los recuadros
+        insertSubview(v, belowSubview: capaTrazos)         // 0.59: siempre debajo de los recuadros (0.61: y de los trazos)
         return v
     }
 
@@ -427,7 +489,8 @@ final class DesplazamientoTactil: UIScrollView {
 /// cuándo se mueve y cuándo empieza y acaba un zoom (mientras dura, las imágenes se piden de poco en poco y se estiran).
 /// Desde la 0.59, también los gestos de seleccionar y de los enlaces, las asas, el menú de edición, el botón «Volver a la
 /// página N» (abajo a la izquierda) y la vista previa de un enlace (la cabecera de este fichero).
-final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate {
+final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate,
+                                UIPencilInteractionDelegate {
     let desplazamiento = DesplazamientoTactil()
     let lienzo = LienzoTactil(frame: .zero)
     private let rotulo = UILabel()
@@ -498,6 +561,32 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     private var pincel: UIPanGestureRecognizer?
     private var moverMarca: UIPanGestureRecognizer?
     private var mantenerPulsado: UILongPressGestureRecognizer?
+    private var dobleToqueDedo: UITapGestureRecognizer?
+    private var tripleToqueDedo: UITapGestureRecognizer?
+    /// 0.61: con el Lápiz, el Pencil escribe en la página (CapaLapiz, dentro del lienzo, sobre lo que se ve) y los dedos
+    /// desplazan, amplían, eligen y seleccionan como siempre: los gestos de la lectura no ven el Pencil. En el simulador, que
+    /// no tiene Pencil, escribe el ratón: los gestos de la lectura se apagan y se desplaza con dos dedos del trackpad
+    var conLapiz = false { didSet { if conLapiz != oldValue { ponerLapiz() } } }
+    let capaLapiz = CapaLapiz(frame: .zero)
+    /// 0.61: un trazo acabado: sus puntos en el lienzo (uno cada LapizTactil.pasoPantalla puntos de la pantalla)
+    var alTrazo: ([CGPoint]) -> Void = { _ in }
+    /// 0.61: el Pencil Pro apretado y el doble toque del Pencil, con lo que prefiere el usuario en Ajustes › Apple Pencil y
+    /// dónde estaba la punta, en esta vista (nil si no se sabe)
+    var alApretarLapiz: (UIPencilPreferredAction, CGPoint?) -> Void = { _, _ in }
+    var alDobleToqueLapiz: (UIPencilPreferredAction, CGPoint?) -> Void = { _, _ in }
+    /// 0.61: la sombra de la punta al acercar el Pencil sin tocar: el color y el grosor del lápiz (en la página); nil, sin
+    /// sombra (lo da MesaTactil: solo con el Lápiz)
+    var sombraDe: () -> (color: UIColor, grosor: CGFloat)? = { nil }
+    private let sombra = CAShapeLayer()
+    private var lapicero: UIInteraction?
+    /// En el simulador no hay Pencil: el lápiz escribe con el ratón
+    static let simulador: Bool = {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
+        #endif
+    }()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -523,6 +612,8 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         doble.require(toFail: triple)
         uno.require(toFail: doble)
         uno.delegate = self
+        dobleToqueDedo = doble
+        tripleToqueDedo = triple
         let mantener = UILongPressGestureRecognizer(target: self, action: #selector(mantenido(_:)))
         desplazamiento.addGestureRecognizer(uno)
         desplazamiento.addGestureRecognizer(doble)
@@ -588,6 +679,20 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         let menu = UIEditMenuInteraction(delegate: self)
         addInteraction(menu)
         menuEdicion = menu
+        // 0.61: el lápiz (cada trazo acabado, a MesaTactil), el Pencil (apretar y el doble toque) y la sombra de la punta
+        capaLapiz.alTrazo = { [weak self] t in self?.trazoAcabado(t) }
+        if #available(iOS 17.5, *) {
+            let i = UIPencilInteraction(delegate: self)
+            addInteraction(i)
+            lapicero = i
+        }
+        let encima = UIHoverGestureRecognizer(target: self, action: #selector(lapizEncima(_:)))
+        addGestureRecognizer(encima)
+        sombra.fillColor = nil
+        sombra.lineWidth = 1
+        sombra.isHidden = true
+        sombra.zPosition = 10
+        layer.addSublayer(sombra)
     }
 
     required init?(coder: NSCoder) {
@@ -655,10 +760,108 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         colocarPaleta()
     }
 
-    /// Con el pincel, desplazar pide dos dedos y el pincel se enciende; sin él, como siempre
+    /// Con el pincel, desplazar pide dos dedos y el pincel se enciende; sin él, como siempre (0.61: con el lápiz en el
+    /// simulador, también dos dedos, y el pincel apagado)
     private func ponerPincel() {
-        desplazamiento.panGestureRecognizer.minimumNumberOfTouches = conPincel ? 2 : 1
-        pincel?.isEnabled = conPincel
+        let lapizConDedo = conLapiz && VistaLecturaTactil.simulador
+        desplazamiento.panGestureRecognizer.minimumNumberOfTouches = conPincel || lapizConDedo ? 2 : 1
+        pincel?.isEnabled = conPincel && !lapizConDedo
+    }
+
+    // MARK: - 0.61: el lápiz, el Pencil (apretar y el doble toque) y la sombra de la punta
+
+    /// Con el lápiz o sin él (`conLapiz`): en el iPad, los gestos de la lectura dejan de ver el Pencil (o vuelven a verlo);
+    /// en el simulador, se apagan (o se encienden); y donde se escribe, encima de lo que se ve (o fuera)
+    private func ponerLapiz() {
+        if VistaLecturaTactil.simulador {
+            let gestos: [UIGestureRecognizer?] = [toque, dobleToqueDedo, tripleToqueDedo, mantenerPulsado, moverMarca]
+            for g in gestos { g?.isEnabled = !conLapiz }
+            ponerPincel()
+        } else {
+            let todos: [UITouch.TouchType] = [.direct, .indirect, .pencil, .indirectPointer]
+            let tipos = (conLapiz ? todos.filter { $0 != .pencil } : todos).map { NSNumber(value: $0.rawValue) }
+            let gestos: [UIGestureRecognizer?] = [toque, dobleToqueDedo, tripleToqueDedo, mantenerPulsado, moverMarca, pincel,
+                                                  desplazamiento.panGestureRecognizer, desplazamiento.pinchGestureRecognizer]
+            for g in gestos { g?.allowedTouchTypes = tipos }
+        }
+        if !conLapiz { quitarSombra() }
+        colocarLapiz()
+    }
+
+    /// Donde se escribe: lo que se ve y un cuarto más por cada lado, dentro del lienzo. No se mueve mientras se escribe, ni
+    /// mientras lo que se ve siga dentro y no sea mucho mayor (cambiar de tamaño el lienzo de PencilKit cuesta)
+    private func colocarLapiz() {
+        guard conLapiz, lienzo.disposicion.paginas > 0 else {
+            if lienzo.lapiz != nil && !capaLapiz.escribiendo { lienzo.ponerLapiz(nil, en: .zero) }
+            return
+        }
+        let total = CGRect(origin: .zero, size: lienzo.disposicion.tamano)
+        let v = zonaVisible.intersection(total)
+        guard !v.isNull, v.width > 1, v.height > 1 else { return }
+        if lienzo.lapiz === capaLapiz, capaLapiz.frame.contains(v), capaLapiz.frame.width <= v.width * 2.5,
+           capaLapiz.frame.height <= v.height * 2.5 {
+            return
+        }
+        guard !capaLapiz.escribiendo else { return }
+        let marco = v.insetBy(dx: -v.width / 4, dy: -v.height / 4).intersection(total).integral
+        guard !marco.isNull, marco.width > 1, marco.height > 1 else { return }
+        lienzo.ponerLapiz(capaLapiz, en: marco)
+    }
+
+    /// La tinta del lápiz (su color y su grosor, en puntos de la página)
+    func ponerTinta(_ color: UIColor, grosor: CGFloat) {
+        capaLapiz.ponerTinta(color, grosor: grosor)
+    }
+
+    /// La paleta junto a la punta del Pencil (al apretarlo; en esta vista), y a recordar ese sitio
+    func paletaJunto(_ p: CGPoint?) {
+        paleta.llevar(junto: p) { [weak self] o in self?.paletaSoltada(o) }
+    }
+
+    /// Un trazo de PencilKit acabado: sus puntos, del lienzo del lápiz al lienzo (no se ha movido desde que empezó)
+    private func trazoAcabado(_ t: PKStroke) {
+        let o = capaLapiz.frame.origin
+        let paso = LapizTactil.pasoPantalla / max(0.05, zoom)
+        let puntos = LapizTactil.puntos(de: t, paso: paso).map { CGPoint(x: $0.x + o.x, y: $0.y + o.y) }
+        guard !puntos.isEmpty else { return }
+        alTrazo(puntos)
+    }
+
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        guard squeeze.phase == .ended else { return }
+        alApretarLapiz(UIPencilInteraction.preferredSqueezeAction, squeeze.hoverPose?.location)
+    }
+
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        alDobleToqueLapiz(UIPencilInteraction.preferredTapAction, tap.hoverPose?.location)
+    }
+
+    /// El Pencil encima de la pantalla sin tocarla (con el ratón o el trackpad, zOffset es 0: nada): con el lápiz, y si en
+    /// Ajustes › Apple Pencil está la previsualización de la herramienta, un círculo del color y el grosor del lápiz donde
+    /// caería la punta
+    @objc private func lapizEncima(_ g: UIHoverGestureRecognizer) {
+        var quiere = false
+        if #available(iOS 17.5, *) { quiere = UIPencilInteraction.prefersHoverToolPreview }
+        guard quiere, conLapiz, g.state == .began || g.state == .changed, g.zOffset > 0, let s = sombraDe() else {
+            quitarSombra()
+            return
+        }
+        let d = max(3, s.grosor * zoom)
+        let c = g.location(in: self)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sombra.path = UIBezierPath(ovalIn: CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)).cgPath
+        sombra.fillColor = s.color.withAlphaComponent(0.5).cgColor
+        sombra.strokeColor = UIColor.white.withAlphaComponent(0.8).cgColor
+        sombra.isHidden = false
+        CATransaction.commit()
+    }
+
+    private func quitarSombra() {
+        guard !sombra.isHidden else { return }
+        sombra.isHidden = true
     }
 
     /// El cuadro de texto que se escribe, encima de la página (debajo de la paleta y de los avisos)
@@ -806,7 +1009,9 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     /// Las vistas de página, al día con lo que se ve y con la escala de ahora (desde la 0.59, también las asas)
     func actualizarLienzo() {
         lienzo.zoom = zoom
+        lienzo.escalaTrazos = pixelesPorPunto       // 0.61
         lienzo.actualizar(visible: zonaVisible, escala: pixelesPorPunto)
+        colocarLapiz()                              // 0.61
         colocarAsas()
     }
 

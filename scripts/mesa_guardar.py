@@ -12,7 +12,7 @@ Uso: python mesa_guardar.py <encargo.json>
    "poner": [marca, …],     las nuevas y las cambiadas
    "quitar": [id, …]}       las borradas que ya estaban en el PDF
 
-  marca: {"id", "tipo": resaltado | subrayado | tachado | mensaje | texto | nota | otra, "color": "#RRGGBB",
+  marca: {"id", "tipo": resaltado | subrayado | tachado | mensaje | texto | nota | trazo | otra, "color": "#RRGGBB",
           "lineas": [{"pagina", "x", "y", "ancho", "alto"}], "comentario", "texto", "tamano"}
     · coordenadas de PDFKit: puntos, con el origen abajo a la izquierda de la página sin girar (el espacio del propio PDF);
     · resaltado y mensaje (para un agente, en magenta): resaltado translúcido; subrayado y tachado: una raya del color que llegue;
@@ -21,6 +21,11 @@ Uso: python mesa_guardar.py <encargo.json>
       el sitio y el ancho; si el texto no cabe, el cuadro crece hacia abajo);
     · nota: una nota nueva (el icono de comentario, con su esquina de arriba a la izquierda donde diga su primera línea); si ya
       estaba en el PDF, cambia su comentario y, si se ha movido (0.11), su sitio (su primera línea es su recuadro);
+    · trazo (0.61, lo escrito a mano con el Apple Pencil): una anotación Ink. Lleva además "trazos": [[[x, y], …], …] (cada
+      trazo, sus puntos, en el mismo espacio que «lineas»; de 1 a 10 000 puntos en total, cada trazo con uno por lo menos),
+      "grosor" (puntos del PDF, más de 0 y hasta 200; si falta, 2.5) y "opacidad" (más de 0 y hasta 1; si falta, 1). De
+      «lineas» solo cuenta la página de la primera (su recuadro, el que encierra los trazos, lo calcula MuPDF). Si un trazo
+      está mal, no se guarda nada: {"ok": false, "codigo": "trazo", "error": …};
     · otra (anotaciones de otros programas): solo cambia su comentario. («encargo», de la 0.9, vale como mensaje.)
   Una marca que ya estaba en el PDF se reconoce por su /NM o, si no lo tiene, por el id que le da la Mesa al leerla:
   «p<página>-<Tipo>-<x0>,<y0>,<x1>,<y1>» (su /Rect, con un decimal; se admite 1 punto de diferencia).
@@ -59,7 +64,19 @@ LADO_NOTA = 20                       # el lado de una nota nueva (MesaMac.marcar
 AMARILLO = (0.949, 0.788, 0.298)     # #F2C94C
 MAGENTA = (0.839, 0.2, 0.424)        # #D6336C, el de los mensajes para un agente
 ROJO = (0.878, 0.192, 0.192)         # #E03131
-PROPIOS = ("resaltado", "subrayado", "tachado", "mensaje", "texto", "nota")
+PROPIOS = ("resaltado", "subrayado", "tachado", "mensaje", "texto", "nota", "trazo")
+TRAZO_PUNTOS = 10000                 # los puntos de una marca a mano, como mucho (0.61); lo mismo en guardar.c
+GROSOR = 2.5                         # el de un trazo sin «grosor», en puntos del PDF
+GROSOR_MAXIMO = 200
+TRAZO_MAL = {                        # lo que se contesta, con el número de la marca en «poner» (desde 1); igual en guardar.c
+    "sin-puntos": "Un trazo a mano sin puntos (la marca %d del encargo): no se ha guardado nada.",
+    "demasiados": "Un trazo a mano con más de 10 000 puntos (la marca %d del encargo): no se ha guardado nada.",
+    "mal-escrito": "Un trazo a mano mal escrito (la marca %d del encargo; «trazos» es una lista de trazos, y cada punto, "
+                   "[x, y], dos números): no se ha guardado nada.",
+    "grosor": "Un trazo a mano con un grosor raro (la marca %d del encargo; más de 0 y hasta 200 puntos): "
+              "no se ha guardado nada.",
+    "opacidad": "Un trazo a mano con una opacidad rara (la marca %d del encargo; más de 0 y hasta 1): no se ha guardado nada.",
+}
 
 
 def color(hexa, defecto=AMARILLO):
@@ -81,6 +98,55 @@ def numero(x):
 def uno(v):
     """Con un decimal, igual que String(format: "%.1f") en TCEE.swift"""
     return "%.1f" % (v + 0.0)
+
+
+def numero_trazo(v):
+    """Un número de un trazo a mano: solo un número de verdad (ni un texto ni un booleano), finito y por debajo de 1e6; si
+    no, None. Más estricto que numero() a propósito: guardar.c lee igual estos datos y nunca los pasa a Python (el iPad no lo
+    tiene)"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
+    return f if math.isfinite(f) and abs(f) < 1e6 else None
+
+
+def revisar_trazos(encargo):
+    """Los trazos a mano del encargo (0.61), antes de nada: el mensaje del primero que esté mal, o None si todos están bien.
+    El mismo orden que guardar.c (revisar_trazos): los puntos, trazo a trazo (sin puntos, demasiados, mal escritos), el grosor
+    y la opacidad"""
+    poner = encargo.get("poner") if isinstance(encargo, dict) else None
+    if not isinstance(poner, list):
+        return None   # sin una lista no hay marcas (el resto lo dice main, como siempre)
+    for k, marca in enumerate(poner, 1):
+        if not isinstance(marca, dict) or marca.get("tipo") != "trazo":
+            continue
+        trazos = marca.get("trazos")
+        if trazos is None or trazos == []:
+            return TRAZO_MAL["sin-puntos"] % k
+        if not isinstance(trazos, list):
+            return TRAZO_MAL["mal-escrito"] % k
+        total = 0
+        for trazo in trazos:
+            if not isinstance(trazo, list):
+                return TRAZO_MAL["mal-escrito"] % k
+            if not trazo:
+                return TRAZO_MAL["sin-puntos"] % k
+            total += len(trazo)
+            if total > TRAZO_PUNTOS:
+                return TRAZO_MAL["demasiados"] % k
+            for p in trazo:
+                if not isinstance(p, list) or len(p) != 2 or numero_trazo(p[0]) is None or numero_trazo(p[1]) is None:
+                    return TRAZO_MAL["mal-escrito"] % k
+        grosor = marca.get("grosor")
+        if grosor is not None and not 0 < (numero_trazo(grosor) or 0) <= GROSOR_MAXIMO:
+            return TRAZO_MAL["grosor"] % k
+        opacidad = marca.get("opacidad")
+        if opacidad is not None and not 0 < (numero_trazo(opacidad) or 0) <= 1:
+            return TRAZO_MAL["opacidad"] % k
+    return None
 
 
 class Pdf:
@@ -197,6 +263,8 @@ class Pdf:
             pagina = self.doc[k]
             if tipo == "nota":
                 a = self.nota(pagina, por_pagina[k][0], color(marca.get("color")))
+            elif tipo == "trazo":
+                a = self.trazo(pagina, marca)   # solo la página de la línea: un trazo recto tiene un recuadro sin ancho
             else:
                 zonas = [z for z in (self.zona(pagina, l) for l in por_pagina[k]) if z is not None]
                 if not zonas:
@@ -222,8 +290,8 @@ class Pdf:
             a.update()
             self.doc.xref_set_key(a.xref, "NM", pymupdf.get_pdf_str(ident))
             hechas += 1
-            if tipo in ("texto", "nota"):
-                break   # un cuadro de texto o una nota van en una sola página
+            if tipo in ("texto", "nota", "trazo"):
+                break   # un cuadro de texto, una nota o lo escrito a mano van en una sola página
         return hechas
 
     @staticmethod
@@ -255,6 +323,20 @@ class Pdf:
         a = pagina.add_text_annot(p, "", icon="Comment")
         a.set_rect(pymupdf.Rect(p.x, p.y, p.x + LADO_NOTA, p.y + LADO_NOTA))
         a.set_colors(stroke=tinta)
+        return a
+
+    @staticmethod
+    def trazo(pagina, marca):
+        """Lo escrito a mano (0.61): una anotación Ink con sus trazos, del color, el grosor (/BS /W) y la opacidad (/CA) que
+        lleguen. Cada punto pasa del espacio del PDF a las coordenadas de PyMuPDF con la misma matriz que los recuadros de las
+        otras marcas (zona); MuPDF hace su /Rect y su apariencia. revisar_trazos ya comprobó los datos"""
+        m = pagina.transformation_matrix
+        trazos = [[tuple(pymupdf.Point(float(p[0]), float(p[1])) * m) for p in t] for t in marca["trazos"]]
+        grosor, opacidad = marca.get("grosor"), marca.get("opacidad")
+        a = pagina.add_ink_annot(trazos)
+        a.set_border(width=GROSOR if grosor is None else float(grosor))
+        a.set_colors(stroke=color(marca.get("color"), TINTA))
+        a.set_opacity(1.0 if opacidad is None else float(opacidad))
         return a
 
 
@@ -292,6 +374,9 @@ def main():
             encargo = json.load(f)
     except (OSError, ValueError) as e:
         salir({"ok": False, "codigo": "encargo", "error": "No se puede leer el encargo: %s" % e})
+    mal = revisar_trazos(encargo)
+    if mal:
+        salir({"ok": False, "codigo": "trazo", "error": mal})
     ruta = encargo.get("pdf") or ""
     if not ruta.lower().endswith(".pdf") or not os.path.isfile(ruta):
         salir({"ok": False, "codigo": "ruta", "error": "No encuentro el PDF: %s" % ruta})

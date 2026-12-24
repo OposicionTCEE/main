@@ -3,3 +3,5 @@ extension/.formulas/
 app/.instalacion.log
 # Registro de la prueba de la app del iPad en el simulador (scripts/instalar_ipad.sh): solo sirve en el Mac
 app/.ipad.log
+# Registro de la instalación de la app en el iPad de verdad (scripts/instalar_ipad_dispositivo.sh): solo sirve en el Mac
+app/.ipad-dispositivo.log

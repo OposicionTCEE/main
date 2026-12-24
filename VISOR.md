@@ -285,6 +285,43 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     la Papelera, con un Mac simulado (las copias, no los parecidos ni lo que ya estaba en la Papelera; la segunda vez, nada).
   - Sin probar (no hay Mac en la nube): `replaceItemAt` con un PDF de iCloud Drive y lo que diga macOS al llevar a la
     Papelera desde la tarea (si pide permiso para alguna carpeta).
+  - Trasladada al Mac el 24/12/2026 de madrugada (sin probar aún: hay que reinstalar la app del Mac).
+- **0.61, la sexta de F6: el iPad de verdad y el lápiz** (24/12/2026, de madrugada; el usuario, a la 01:06: «Parte en dos la
+  tanda original 0.61 y desarrolla toda la implementación de ambas tandas»; «Continuamos gratuita por ahora»; §2, filas
+  «(0.61)»; §13, «El lápiz (0.61)» y «El iPad de verdad (0.61)»):
+  - El iPad de verdad, con la cuenta gratuita: la tarea *Instalar la app en el iPad* (`scripts/instalar_ipad_dispositivo.sh`)
+    fabrica la misma app que el simulador para `arm64-apple-ios17.0`, la firma con el equipo personal de Xcode (un proyecto
+    mínimo, `app/ipad/firma`, que `xcodebuild` fabrica solo para que Xcode haga el certificado y el perfil de este iPad), la
+    instala con `devicectl`, le pone los PDF de temas sin pisar los cambiados y la abre. PDFium del iPad
+    (`pdfium-ios-device-arm64.tgz`), solo si el usuario escribe «s» en la terminal; sin él, no instala. MuPDF del iPad:
+    `instalar_mupdf_ios.sh 17.0 dispositivo`.
+  - El lápiz (`LapizTactil.swift`): la herramienta Lápiz en la paleta, con sus colores y grosores; con ella, el Apple Pencil
+    escribe en la página (PencilKit solo recoge cada trazo) y los dedos desplazan y eligen. Cada trazo va a una marca
+    «trazo» (los seguidos, a la misma), un paso del historial; la Mesa los pinta encima de la página y `guardar.c` los guarda
+    como anotaciones Ink. Apretar el Pencil Pro y su doble toque, según Ajustes › Apple Pencil (la paleta junto a la punta o
+    cambiar entre el Lápiz y la herramienta de antes); al acercar la punta, su sombra.
+  - Guardar lo escrito a mano (§10b): el séptimo tipo, «trazo», en `guardar.c` y en `mesa_guardar.py` a la vez (sus datos se
+    revisan antes de nada; si están mal, «trazo» sin tocar el PDF; nunca van a Python). En el núcleo, solo
+    `MotorPDFium.homogeneizar`: un Ink con otra versión en el diario, escondido (en el Mac nunca pasa).
+  - Ficheros: `app/ipad/LapizTactil.swift`, `scripts/instalar_ipad_dispositivo.sh`, `app/pruebas/ipad_dispositivo.sh`,
+    `app/ipad/firma/` y `scripts/visor/prueba_trazos.py`, nuevos; `MesaTactil.swift`, `LecturaTactil.swift`,
+    `PaletaTactil.swift`, `MarcasTactil.swift`, `Info.plist` (el comentario) y `pdfium.conf` del iPad, `Motor.swift`,
+    `guardar.c`, `guardar.h`, `mesa_guardar.py`, `guardar_dos_caminos.py`, `instalar_mupdf_ios.sh`, `instalar_ipad.sh`,
+    `app/pruebas/ipad.sh`, `app/pruebas/mupdf_ios.sh` y `TCEE.code-workspace` (la tarea), cambiados (§3). El Mac no cambia
+    para el usuario: la herramienta en C y el guion de Python saben un tipo más, y el instalador lo prueba (las pruebas de
+    `guardar_dos_caminos.py` llevan los trazos); no hace falta reinstalarla para probar el iPad.
+  - Pruebas en la nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `app/pruebas/ipad.sh`, 36 de 36
+    (lo que hay que probar en el simulador, el de la 0.61); `app/pruebas/ipad_dispositivo.sh`, 61 de 61 (nueva: 56 casos con
+    un Mac y un iPad simulados y 5 comprobaciones fijas); `app/pruebas/mupdf_ios.sh`, 32 de 32 (12 nuevos, del iPad);
+    `prueba_trazos.py`, 103 de 103 por la herramienta en C y 102 de 102 por Python, con PDFium (nueva);
+    `guardar_dos_caminos.py --pdfium`, 49 de 49, y `--sin-dibujo`, 33 de 33; `prueba_mesa_guardar.py`, «Todo bien» por los dos.
+  - Sin probar (no hay swiftc, Xcode, Mac ni iPad en la nube): que compile; todo lo del iPad de verdad (que `xcodebuild` haga
+    el perfil con la cuenta gratuita sin abrir Xcode, que el iPad acepte la app así firmada, lo que contesta `devicectl` de
+    Xcode 27); PencilKit dentro del lienzo con zoom (si lo que se escribe se ve nítido mientras, con mucho zoom), los gestos
+    sin el Pencil, apretar, el doble toque y la sombra.
+  - Hallazgo al probar los trazos [Seguro: lo dice `prueba_trazos.py`]: en una página girada cuya caja no empieza en (0, 0),
+    todas las marcas se guardan corridas por el origen de la caja, por los dos caminos (lo hace así PyMuPDF). No se ha
+    cambiado: lo decide el usuario (§10b).
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -1876,6 +1913,12 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | 24/12/2026 | La herramienta primero, como en el Mac: con el Resaltador o el Comentario, un dedo marca lo que recorre y dos desplazan; con Seleccionar y el Texto, un dedo desplaza (0.60.1) | Como PDF Expert, GoodNotes y Acrobat en el iPad con una herramienta de marcar; y como el Mac, donde arrastrar con el Resaltador marca al soltar (alSeleccionar de mesa.js). Por letras, como el arrastre del ratón; mantener pulsado, igual. El Resaltador pulsado otra vez abre su menú (colores en fila y modos), como en el Mac y como las herramientas de Notas en el iPad |
 | 24/12/2026 | Deshacer y rehacer con UndoManager, uno por pestaña, que iPadOS encuentra por la cadena de respuesta (PantallaPrincipal.undoManager) (0.60.1) | Así ⌘Z, ⇧⌘Z, el menú Edición (con el nombre del paso) y los gestos de tres dedos salen solos, sin atajos propios que choquen con los del sistema (foro de Apple 699212: «the system internally looks at UndoManager»). Cada paso guarda la marca antes y después, como d.historial de mesa.js; al deshacerlo, UndoManager pone el contrario para rehacer. Escribiendo en un cuadro o en una ventanita, otro historial, aparte: ⌘Z deshace lo escrito, como en el Mac. Guardando, ninguno (como el Mac) |
 | 24/12/2026 | El Mac guarda en el mismo PDF, por una copia de trabajo que lo sustituye de una vez (0.60.2; I15) | El usuario: «que se guarde directamente sobre el original ahora». Como Acrobat y como el iPad desde la 0.60 (`GuardadoTactil`): escribir directamente en el fichero dejaría un PDF roto si algo falla a medias; la copia en la carpeta de sustituir del mismo disco, `replaceItemAt` (conserva fechas, permisos y etiquetas) y, antes, que parezca entero y que nadie lo haya cambiado mientras. Las copias de prueba que quedaban, a la Papelera (se pueden devolver), no borradas |
+| 24/12/2026 | La 0.61 original, en dos: la 0.61, el iPad de verdad y el lápiz; la 0.61.1, los PDF de iCloud (0.61) | El usuario: «Parte en dos la tanda original 0.61 … primero la 0.60.1, probar -> Después la 0.61, probar -> Después la 0.61.1, probar». Una cosa por versión |
+| 24/12/2026 | El iPad, con la cuenta gratuita de Apple: la firma con el equipo personal de Xcode y un proyecto mínimo para el perfil (0.61) | El usuario: «Continuamos gratuita por ahora. Después implementaremos iCloud en la propia App». La app de swiftc no tiene proyecto: `xcodebuild` fabrica uno mínimo con `-allowProvisioningUpdates` y `-allowProvisioningDeviceRegistration` para que Xcode haga el certificado y el perfil, y con ellos se firma la de swiftc (como fastlane). Deja de abrir a los 7 días: se lanza la tarea otra vez |
+| 24/12/2026 | Sin PDFium, la tarea del iPad no instala; PDFium del iPad, solo con «s» en la terminal (0.61) | Una app que no abre ningún PDF no sirve para probar nada. La descarga, como todas: con el visto bueno del usuario, en la propia tarea, diciendo qué es, de dónde viene y cuánto ocupa |
+| 24/12/2026 | El lápiz: PencilKit solo recoge los trazos; lo escrito son marcas de la Mesa («trazo», anotaciones Ink), pintadas por la Mesa hasta que PDFium las lee del fichero (0.61) | Así hay un solo historial (el de la pestaña), un solo camino para guardar (MuPDF) y lo escrito se ve igual en el Mac, en Acrobat y en Vista Previa (Ink es la anotación de lo escrito a mano de todos ellos). Un `PKCanvasView` dentro del lienzo, que el zoom escala con las páginas, y con tinta `monoline` (grosor fijo, como queda guardada) |
+| 24/12/2026 | Con el Lápiz, los gestos de la lectura no ven el Pencil (`allowedTouchTypes`) y los dedos siguen desplazando y eligiendo (0.61) | Como las apps de dibujo de Apple (Notas, y su ejemplo de PencilKit, que distingue el Pencil del dedo con `allowedTouchTypes`) y GoodNotes: escribir no pide cambiar de modo para moverse |
+| 24/12/2026 | Apretar el Pencil Pro y su doble toque hacen lo que diga Ajustes › Apple Pencil (0.61) | Lo pide Apple (`preferredSqueezeAction`, `preferredTapAction`): la paleta junto a la punta (`hoverPose`) o cambiar entre el Lápiz y la herramienta de antes; la goma, que la Mesa no tiene, como cambiar. La sombra de la punta, solo si en Ajustes está la previsualización (`prefersHoverToolPreview`) |
 | 24/12/2026 | El cuadro de texto se escribe encima de la página, como en el Mac, y no en una ventanita (0.60.1) | Es lo que hace la Mesa del Mac (el editor de mesa.js) y Acrobat en el iPad; se ve dónde queda y con qué letra. Lo mide `CajaTexto.caja`, lo mismo que al acabar, y lo lleva la página al desplazarse y al hacer zoom; si el teclado de la pantalla lo tapa, la página sube |
 | 23/12/2026 | Guardar en una copia en la carpeta de sustituir del mismo disco, que sustituye al fichero con `replaceItemAt` si sale bien y parece entera (0.60) | En el Mac, `guardar.c` escribe al final de la copia «(copia Mesa)»; en el iPad es el fichero que se lee: un fallo a medias (iPadOS que cierra la app al fondo) nunca puede dejarlo roto |
 | 23/12/2026 | Sin Python en el iPad: lo que la C pasaría a Python («usar-python») no se guarda, y el iPad no ofrece esos cambios (el comentario de una marca de otro tipo, los cuadros de texto) (0.60) | `guardar.c` solo hace lo que copia de PyMuPDF (§10b); lo demás, en el Mac. Si pasa, se dice y las marcas siguen sin guardar en su pestaña |
@@ -1893,7 +1936,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Visor/Medidas.swift` | `Medidas` (reloj, memoria, percentiles; desde la 0.20, `Desglose` y `desglose()`; desde la 0.24, `desglose(paginas:)`, `Desglose.paginas` y `enUso`), desde la 0.25 `VigiaAtascos` (atascos del hilo principal en una racha), `SesionDesplazamiento`, `MedidaSeleccion`, `AcumuladorDibujos` (§9); desde la 0.31, `lineaMalloc` (si la app arrancó con `MallocSpaceEfficient=1`); desde la 0.33, `VigiaVueltas` (vueltas largas del hilo principal con observadores del bucle: atender, antes de Core Animation, Core Animation y después; lo nuestro, lo pintado y lo estirado; su línea y su resumen); desde la 0.34, `Vuelta.suavizadoBajo`; desde la 0.35, `Vuelta.pixelesUsados`; desde la 0.36, `VigiaVueltas.desinstalar`; desde la 0.38, las vueltas de más de un fotograma (`fotograma`, `lentas`, `partesLentas`, `resumenLentas`). **Desde la 0.55 (F5), solo `ahora()` y `ms()`**: lo demás era de prueba y se quitó (`percentil`, `resumen`, `lineaMalloc`, `SesionDesplazamiento`, `VigiaAtascos`, `VigiaVueltas`, `MedidaSeleccion`, `AcumuladorDibujos`); `memoriaMB`, `Desglose` y `desglose()`, sin `paginas`, pasaron a `Pruebas/MemoriaPrueba.swift` | 0.15 |
 | `app/mac/Pruebas/MemoriaPrueba.swift` | `extension Medidas` solo para las pruebas: `memoriaMB` (phys_footprint), `Desglose` (huella, anónima, malloc en uso y reservada; `mallocRetenida`, `anonimaFueraDeMalloc`, `resto`) y `desglose()`. Las usan `probarImagenSinCopia` (la memoria de `MemoriaPagina` fuera de malloc y de vuelta al sistema) y `probarMedidas`. No entra en la app | 0.55 |
 | `app/mac/Pruebas/PruebasMedidas.swift` | Pruebas de `Medidas.swift` (el reloj) y de la memoria de `MemoriaPrueba.swift`; hasta la 0.54, también percentiles, resúmenes, rachas, atascos, la selección y el acumulador desde 2000 hilos (19 comprobaciones, fuera con ellos en la 0.55) | 0.15 |
-| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium`; la 0.32 añadió `Grises` (letras más negras) y `grises:` en `imagen`, y la 0.33 los quitó; desde la 0.43, `filaAlineada` (filas alineadas como pide la memoria de la tarjeta gráfica) y `espacioColor` (sRGB) en las imágenes de página y de los trozos; desde la 0.43.2, `SuperficiePagina`, `DuenoSuperficie`, `Superficies`, `MapaMotor` y `MotorPDFium.imagen(superficie:)`: las buenas y los trozos, en IOSurface para el lienzo por capas (`enSuperficie`); desde la 0.45, `artefactos(pagina:)` y `textoYArtefactos(pagina:)` (la marca «Artifact», `artefactosDe`, `esArtefacto`); desde la 0.47, `paginaDe` lee también el sitio de los /FitH, /FitBH, /FitV, /FitBV y /FitR (`FPDFDest_GetView`) y `recorte(pagina:escala:zona:)` para la vista previa; desde la 0.53, `recorte(…, marcas:, maximo:)`: sin FPDF_ANNOT ni las marcas de la Mesa, y con un máximo de píxeles en total (Recortar); desde la 0.55, sin `ImagenesVivas` (la cuenta de imágenes vivas, de prueba) ni `Alivio.disponible` | 0.16 |
+| `app/mac/Visor/Motor.swift` | `MotorPDFium` (cola serie, `en`, `esperando`, `abrir`, `dibujar`, `tinta`, `imagen`, desde la 0.21 `imagen(sinCopia:)`, `medidasMapa`), desde la 0.24 `MemoriaPagina` (la memoria de las imágenes de página, con `mmap`/`munmap`), desde la 0.27 `imagen(pagina:escala:trozo:)`, `DocumentoPDFium` (desde la 0.17: `tamano`, `geometria`, `texto`, `letras`/`letra`, `dibujar`, `cerrar`; desde la 0.18: `enlaces`, `indice`, `tieneTexto`, `buscar`, `buscarEnTodo`), `TextoPagina`, `LetraPDF`, `EnlacePDF`, `AccionEnlace`, `DestinoPDF`, `EntradaIndice`, `PaginaDibujada`, `FalloMotor`. Compila con y sin el módulo `CPDFium`; la 0.32 añadió `Grises` (letras más negras) y `grises:` en `imagen`, y la 0.33 los quitó; desde la 0.43, `filaAlineada` (filas alineadas como pide la memoria de la tarjeta gráfica) y `espacioColor` (sRGB) en las imágenes de página y de los trozos; desde la 0.43.2, `SuperficiePagina`, `DuenoSuperficie`, `Superficies`, `MapaMotor` y `MotorPDFium.imagen(superficie:)`: las buenas y los trozos, en IOSurface para el lienzo por capas (`enSuperficie`); desde la 0.45, `artefactos(pagina:)` y `textoYArtefactos(pagina:)` (la marca «Artifact», `artefactosDe`, `esArtefacto`); desde la 0.47, `paginaDe` lee también el sitio de los /FitH, /FitBH, /FitV, /FitBV y /FitR (`FPDFDest_GetView`) y `recorte(pagina:escala:zona:)` para la vista previa; desde la 0.53, `recorte(…, marcas:, maximo:)`: sin FPDF_ANNOT ni las marcas de la Mesa, y con un máximo de píxeles en total (Recortar); desde la 0.55, sin `ImagenesVivas` (la cuenta de imágenes vivas, de prueba) ni `Alivio.disponible`; desde la 0.61, en `homogeneizar`, un Ink del fichero con un «trazo» en el diario, escondido (lo pinta el iPad encima) | 0.16 |
 | `app/mac/Visor/Busqueda.swift` | `Busqueda` (plegar, plegado, consulta, buscar, cajas, mismoRenglon) y `Hallazgo`; desde la 0.29, `buscar(_:en:plegado:)` y `cuenta` (para el texto guardado, R7); sin PDFium | 0.18 |
 | `app/mac/Visor/Seleccion.swift` | La selección (§7): `LetraDePagina`, `SeleccionTexto` (ancla, foco, `tramo`; desde la 0.41, `franja`), `Seleccion` (`letraEn`, copia de `GetIndexAtPos`; `letraCercana`; `letra`, la regla v0; `renglones`, `cajas`, lo que se pinta; `texto`, como `FPDFText_GetText`; `paginaCercana`, `dentro`; desde la 0.41, la regla de columnas: `TrozoPagina`, `FranjaColumnas`, `SeleccionDePagina`, `trozos`, `trozoDe`, `franja`, `toca`, `pagina`, `seleccionadas`, `texto(_:indices:)`; `cajas`, sin la regla, para las pruebas) y `LetrasRecientes` (R6; desde la 0.41, con los trozos); sin AppKit ni PDFium; desde la 0.45, `pagina(…, quitar:)` | 0.40 |
 | `app/mac/Pruebas/PruebasSeleccion.swift` | Pruebas de `Seleccion.swift` (con letras hechas a mano y las de `CasosMotor.swift`; desde la 0.41, `probarColumnasSeleccion`, una tabla de 3 × 3) y, con PDFium, una rejilla de puntos del PDF de prueba frente al motor | 0.40 |
@@ -1963,7 +2006,7 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `~/.tcee/pdfium/ultima-pagina-1.png` (Mac) | De la 0.16 a la 0.54, la página 1 del último PDF abierto en la Mesa, dibujada por PDFium (`probarPDFium`, con su línea `pdfium`). Desde la 0.55 no se escribe (la última se queda) | 0.16 |
 | `TCEE.app/Contents/Frameworks/libpdfium.dylib` y `Contents/Resources/PDFium/` | La biblioteca dentro de la app y sus licencias (`LICENSE`, `VERSION`, `licenses/`) | 0.16 |
 | `TERCEROS.md` | Origen y licencia de lo usado o reutilizado | F0 |
-| `app/mac/MuPDF/guardar.c`, `guardar.h` | Guardar las marcas con MuPDF en C (§10b): `tcee_guardar(encargo) → respuesta`, lo mismo que `mesa_guardar.py`, llamada a llamada como PyMuPDF 1.26.5; lo que no copia, «usar-python». Núcleo sin Swift: el iPad lo enlazará dentro (0.58) | 0.57 |
+| `app/mac/MuPDF/guardar.c`, `guardar.h` | Guardar las marcas con MuPDF en C (§10b): `tcee_guardar(encargo) → respuesta`, lo mismo que `mesa_guardar.py`, llamada a llamada como PyMuPDF 1.26.5; lo que no copia, «usar-python». Núcleo sin Swift: el iPad lo enlazará dentro (0.58); desde la 0.61, el séptimo tipo, «trazo» (Ink: `revisar_trazos`, `crear_trazo`), que nunca va a Python | 0.57 |
 | `app/mac/MuPDF/principal.c` | La herramienta `tcee-guardar <encargo.json>` (y `--version`): lee el encargo y escribe la respuesta, siempre con código 0, como el script | 0.57 |
 | `app/mac/MuPDF/module.modulemap` | `CMuPDFGuardar`, para el iPad (0.58); en el Mac no se usa | 0.57 |
 | `app/mac/mupdf.conf` | Versión de MuPDF y de PyMuPDF, y bytes y sumas de la biblioteca del Mac y de la de Linux (§10b) | 0.57 |
@@ -1972,34 +2015,40 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/mac/Pruebas/CompararPDF.swift` | `pruebas-visor --comparar-pdf a b`: las marcas (`leerMarcas` + `juntar`) y el dibujo tal cual (`MotorPDFium.dibujoTalCual`) de dos PDF, iguales o no; lo usa el paso 5 del instalador | 0.57 |
 | `scripts/instalar_mupdf.sh` | Paso 5 del instalador: la copia de MuPDF de PyMuPDF, la herramienta, la prueba de los dos caminos y la aprobación; nunca para la instalación | 0.57 |
 | `scripts/papelera_copias_mesa.sh` | Las copias de prueba «(copia Mesa)» de la 0.50 a la 0.60.1, a la Papelera, una vez (paso 6 de `instalar_app.sh`): Spotlight y, por si acaso, la carpeta TCEE y «OPO - TCEE» de iCloud Drive; `trashItemAtURL` con osascript en JavaScript; la lista, en `~/.tcee/mesa/copias-papelera.txt` | 0.60.2 |
-| `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas; desde la 0.60, `--sin-dibujo`: solo los objetos (lo usa `instalar_mupdf_ios.sh`) | 0.57 |
+| `scripts/visor/guardar_dos_caminos.py` | Los mismos encargos por Python y por la C, en copias de unos PDF de prueba (y, con `--corpus`, del corpus): respuesta, original intacto, objetos y flujos, y con PDFium (`--pdfium` en la nube, `--visor` en el Mac) dibujo y marcas; desde la 0.60, `--sin-dibujo`: solo los objetos (lo usa `instalar_mupdf_ios.sh`); desde la 0.61, también los trazos a mano (y que nunca pasan a Python) | 0.57 |
 | `scripts/visor/mupdf_nube.sh` | En la nube: PyMuPDF 1.26.5 en un entorno (`/tmp/venv-pymupdf1265`), la suma de su biblioteca y `tcee-guardar` fabricada con ella | 0.57 |
 | `~/.tcee/mupdf/` (Mac, fuera de git) | `1.26.10/lib/libmupdf.dylib` y `1.26.10/include/` (la copia de PyMuPDF), `tcee-guardar` y `aprobado` (`herramienta=` su suma, `mupdf=`, `pymupdf=`, `fecha=`) | 0.57 |
 | `app/ipad/AppTCEE.swift` | La app del iPad (§13): `AppTCEE` (`@main`; su línea al abrirse y la escena, también en código) y `EscenaTCEE` (`@objc`, la de Info.plist: la ventana con `PantallaPrincipal`); desde la 0.60, la línea al abrirse dice también MuPDF | 0.58 |
 | `app/ipad/PantallaPrincipal.swift` | La pantalla: la barra y, debajo, la lista o la lectura, colocadas a mano y apartadas de los botones de la ventana de iPadOS 26 (`layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))`); ⌘+, ⌘−, ⌘0, ⌘W y ⌘O; desde la 0.59, la barra de búsqueda debajo de la de pestañas (`abrirBusqueda`, `cerrarBusqueda`, `programarBusqueda`, `buscarAhora`, `intro`, `pasoHallado`), copiar y buscar con las órdenes de edición del sistema (`copy`, `find`, `findNext`, `findPrevious` y `canPerformAction`), ⌘[, ⌘], ⌃⌘←, ⌃⌘→ y Esc, y la pregunta antes de abrir una web (`preguntarWeb`); desde la 0.60, ⌘S (`guardarMarcas`), guardar antes de cerrar una pestaña (`cerrarPestana`, `preguntarCerrar`, `cerrarYa`), al pasar la app al fondo (`alFondo`, con `beginBackgroundTask`) y la hoja del comentario (`pedirComentario`) | 0.58 |
 | `app/ipad/BarraPestanas.swift` | `BarraPestanas` (Documentos y las pestañas, que se desplazan a lo ancho) y `FichaPestana` (el nombre del PDF y su ×); desde la 0.59, la lupa a la derecha (`alBuscar`, `buscando`); desde la 0.60, el nombre se pone al día sin rehacer la ficha (`FichaPestana.texto`: « •» con marcas sin guardar) | 0.58 |
 | `app/ipad/ListaPDF.swift` | `ListaPDF` (la tabla de los PDF de Documentos, con los abiertos marcados), `DocumentosTactil` (la lista, sin UIKit, por nombre como el Finder) y `DocumentoListado` | 0.58 |
-| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil`; desde la 0.59, en el lienzo, los recuadros de lo hallado y de lo seleccionado en dos capas encima de las páginas (`seleccionDe`, `hallazgosDe`, `recuadrosCambiados`, `ponerRecuadros`, los colores del Mac) y, en la vista, los gestos (un toque, el doble, el triple y mantener pulsado, en la de desplazamiento; `alEmpezarToque`, con su delegado), las asas (`colocarAsas`, `arrastrarAsa`), el menú de edición (`UIEditMenuInteraction`: `mostrarMenu`, `ocultarMenu`), el botón «Volver a la página N» (`ponerVolver`), la vista previa (`ponerPrevia`), `zoomPorDobleToque` y `desplazarPor`; desde la 0.60, la tercera capa del lienzo, con los adornos de las marcas (`adornosDe`, `ponerAdornos`: el contorno de la elegida y la señal de un comentario), el menú de edición que arma MesaTactil (`opcionesMenu`, `alElegirOpcion`, `elemento`, con submenús, y `willDismissMenuFor`, con el id de cada menú) y el aviso de abajo (`decir`) | 0.58 |
-| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil`; desde la 0.59, seleccionar (`GestoSeleccion`, `tocar`, `dobleToque`, `tripleToque`, `mantener`, `arrastrarAsa`, `actualizarSeleccion`, `refrescarSeleccion`, `lineasAsas`, `mostrarMenu`, `pedirLetras`, `pedirBordes`, R6), desplazar al llegar al borde (`mirarBorde`, `vueltaBorde`, `pararBorde`), copiar (`copiar`), buscar (`buscar`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `PestanaTactil.plegados`) y los enlaces (`pedirEnlaces`, `seguir`, `irADestino`, `irEnHistorial`, `volver`, `adelante`, `pedirPrevia`; `PestanaTactil.historial`), como MesaLectura; desde la 0.60, las marcas (`empezarMarcas`, `seguirMarcas`, `marcasLeidas`, `tocarMarca`, `soltarElegida`, `mostrarMenuMarca`, `opcionesMenu`, `elegirOpcion`, `marcarSeleccion`, `colorDeElegida`, `comentarElegida`, `borrarElegida`, `cambiar`, `repintarMarcas` con `PestanaTactil.versionMarcas`, `adornosMarcas`) y guardarlas (`guardarActual`, `guardarSiHace`, `guardarTodas`, `guardarAntesDeCerrar`, `guardar`, `guardado`, `trasGuardar`, `reabrirGuardado`; en `reabierto`, el diario al documento nuevo) | 0.58 |
+| `app/ipad/LecturaTactil.swift` | `VistaLecturaTactil` (UIScrollView con zoom, doble toque, `encajar`, `irA`, la página que se lee), `DesplazamientoTactil` (centra el lienzo en píxeles enteros), `LienzoTactil` (una `PaginaTactil` por página de la zona con `Encaje.sitio`, y los trozos encima) y `ClaveTrozoTactil`; desde la 0.59, en el lienzo, los recuadros de lo hallado y de lo seleccionado en dos capas encima de las páginas (`seleccionDe`, `hallazgosDe`, `recuadrosCambiados`, `ponerRecuadros`, los colores del Mac) y, en la vista, los gestos (un toque, el doble, el triple y mantener pulsado, en la de desplazamiento; `alEmpezarToque`, con su delegado), las asas (`colocarAsas`, `arrastrarAsa`), el menú de edición (`UIEditMenuInteraction`: `mostrarMenu`, `ocultarMenu`), el botón «Volver a la página N» (`ponerVolver`), la vista previa (`ponerPrevia`), `zoomPorDobleToque` y `desplazarPor`; desde la 0.60, la tercera capa del lienzo, con los adornos de las marcas (`adornosDe`, `ponerAdornos`: el contorno de la elegida y la señal de un comentario), el menú de edición que arma MesaTactil (`opcionesMenu`, `alElegirOpcion`, `elemento`, con submenús, y `willDismissMenuFor`, con el id de cada menú) y el aviso de abajo (`decir`); desde la 0.61, el lápiz (`conLapiz`: `CapaLapiz` dentro del lienzo y los gestos sin el Pencil), lo escrito sin guardar encima de las páginas (`trazosDe`, `CapaTrazosTactil`), el Pencil (`UIPencilInteraction`: apretar y el doble toque) y la sombra de la punta (`UIHoverGestureRecognizer`) | 0.58 |
+| `app/ipad/MesaTactil.swift` | `MesaTactil` (las pestañas, el cupo, lo que se pide al motor, R1–R5, como MesaLectura) y `PestanaTactil`; desde la 0.59, seleccionar (`GestoSeleccion`, `tocar`, `dobleToque`, `tripleToque`, `mantener`, `arrastrarAsa`, `actualizarSeleccion`, `refrescarSeleccion`, `lineasAsas`, `mostrarMenu`, `pedirLetras`, `pedirBordes`, R6), desplazar al llegar al borde (`mirarBorde`, `vueltaBorde`, `pararBorde`), copiar (`copiar`), buscar (`buscar`, `seguirBuscando`, `acabarBusqueda`, `siguienteHallado`, `dejarBusqueda`, R7 en `PestanaTactil.plegados`) y los enlaces (`pedirEnlaces`, `seguir`, `irADestino`, `irEnHistorial`, `volver`, `adelante`, `pedirPrevia`; `PestanaTactil.historial`), como MesaLectura; desde la 0.60, las marcas (`empezarMarcas`, `seguirMarcas`, `marcasLeidas`, `tocarMarca`, `soltarElegida`, `mostrarMenuMarca`, `opcionesMenu`, `elegirOpcion`, `marcarSeleccion`, `colorDeElegida`, `comentarElegida`, `borrarElegida`, `cambiar`, `repintarMarcas` con `PestanaTactil.versionMarcas`, `adornosMarcas`) y guardarlas (`guardarActual`, `guardarSiHace`, `guardarTodas`, `guardarAntesDeCerrar`, `guardar`, `guardado`, `trasGuardar`, `reabrirGuardado`; en `reabierto`, el diario al documento nuevo); desde la 0.61, el lápiz (`trazoNuevo`, `trazosPagina`, `accionDelPencil`, `alternarLapiz`, `sombraLapiz`; en `PestanaTactil`, `versionesTrazo`, `trazosGuardados` y `trazoSeguido`) | 0.58 |
 | `app/ipad/PedidosTactil.swift` | `PedidosTactil`: las reglas puras de MesaLectura, copiadas tal cual (`sintaxis_swift.py --ipad` lo comprueba), y `ConjuntoConCerrojo` (como `ConjuntoSeguro`) | 0.58 |
 | `app/ipad/TextoTactil.swift` | `TextoTactil`: las funciones puras de MesaLectura para seleccionar, copiar y buscar, copiadas tal cual (`textoDeSeleccion`, `sinLetras`, `primerHallado`, `pasoHallado` y siete números; `sintaxis_swift.py --ipad` lo comprueba), y las pocas del iPad: `lineaAsa`, `puntoDeAsa`, `enSeleccion` y `cuentaHallazgos` | 0.59 |
 | `app/ipad/SeleccionTactil.swift` | `RecuadroTactil` y `ClaveRecuadroTactil` (lo seleccionado y lo hallado), `AsaTactil` (las asas, con su arrastre) y `PreviaTactil` (la vista previa de un enlace) | 0.59 |
-| `app/ipad/MarcasTactil.swift` | `MarcasTactil` (una marca nueva de lo seleccionado, el menú de lo seleccionado y el de una marca, otro color y otro comentario, `mismoDibujo` y el encargo de guardar del diario: `encargo` y `paraGuardar`, como mesa.js; desde la 0.60.1, una nota y un cuadro de texto nuevos, el ancho fijo de un cuadro ensanchado, los nombres de los pasos del historial y `comoEnFichero` y `soloComentario`), `HerramientasTactil` (0.60.1: las reglas de la paleta de mesa.js), `OpcionMenuTactil`, `AccionMenuTactil`, `ResultadoGuardarTactil`, `RespuestaGuardar` y `GuardadoTactil` (`tcee_guardar` dentro de la app, en una copia que sustituye al fichero con `replaceItemAt`; sin MuPDF, `disponible` es falso) | 0.60 |
+| `app/ipad/MarcasTactil.swift` | `MarcasTactil` (una marca nueva de lo seleccionado, el menú de lo seleccionado y el de una marca, otro color y otro comentario, `mismoDibujo` y el encargo de guardar del diario: `encargo` y `paraGuardar`, como mesa.js; desde la 0.60.1, una nota y un cuadro de texto nuevos, el ancho fijo de un cuadro ensanchado, los nombres de los pasos del historial y `comoEnFichero` y `soloComentario`), `HerramientasTactil` (0.60.1: las reglas de la paleta de mesa.js), `OpcionMenuTactil`, `AccionMenuTactil`, `ResultadoGuardarTactil`, `RespuestaGuardar` y `GuardadoTactil` (`tcee_guardar` dentro de la app, en una copia que sustituye al fichero con `replaceItemAt`; sin MuPDF, `disponible` es falso); desde la 0.61, el Lápiz en `HerramientasTactil` y los «trazo» en `encargo` y `paraGuardar` | 0.60 |
 | `app/ipad/ComentarioTactil.swift` | La hoja del comentario de una marca (o del texto de una nota): Cancelar, Hecho, ⌘↩ y Esc; bajarla con el dedo, como Cancelar | 0.60 |
-| `app/ipad/PaletaTactil.swift` | La paleta de la Mesa (PaletaMesa del Mac): `EstiloTactil` (los colores de EstiloMesa), `BotonPaletaTactil` (como BotonMesa: la elegida en el acento, la rayita del color y el triángulo del menú), `AsaPaletaTactil` y `PaletaTactil` (las cuatro herramientas, el menú del Resaltador, deshacer y rehacer, y moverla por el asa) | 0.60.1 |
+| `app/ipad/PaletaTactil.swift` | La paleta de la Mesa (PaletaMesa del Mac): `EstiloTactil` (los colores de EstiloMesa), `BotonPaletaTactil` (como BotonMesa: la elegida en el acento, la rayita del color y el triángulo del menú), `AsaPaletaTactil` y `PaletaTactil` (las cuatro herramientas, el menú del Resaltador, deshacer y rehacer, y moverla por el asa); desde la 0.61, el Lápiz y su menú (colores y grosores) y `llevar` (junto a la punta del Pencil) | 0.60.1 |
 | `app/ipad/EditorTextoTactil.swift` | El cuadro de texto que se escribe encima de la página (el editor de mesa.js): `CampoTextoTactil` (Esc y ⌘↩ acaban) y `EditorTextoTactil` (la letra del cuadro por el zoom, el filo discontinuo, «Introduce el texto aquí» y la barrita: A−, A+, el tamaño, la papelera y «Listo») | 0.60.1 |
+| `app/ipad/LapizTactil.swift` | El lápiz (§13, «El lápiz (0.61)»): `TrazoTactil` (los trazos de una marca en el espacio del PDF, su grosor y su opacidad), `TrazoPintado`, `LapizTactil` (los colores y los grosores, los puntos de un trazo de PencilKit, juntar trazos, la marca «trazo» con la versión de sus trazos en su texto, el camino para pintarla y lo que va al encargo), `CapaLapiz` (el `PKCanvasView` donde se escribe, sin historial, que da cada trazo y se vacía) y `CapaTrazosTactil` (lo escrito, pintado encima de una página con capas de forma) | 0.61 |
 | `app/ipad/BuscadorTactil.swift` | `BarraBusquedaTactil`: el campo de búsqueda (`UISearchTextField`), cuántos hay y cuál se ve, anterior, siguiente y «Hecho» | 0.59 |
 | `app/ipad/RegistroTactil.swift` | `RegistroTactil` (en el simulador, `~/.tcee/ipad.log`) y `FallosTactil` (lo que dice al caerse y la pila, `~/.tcee/ipad-fallos.log`) | 0.58 |
 | `app/ipad/Info.plist` | La plantilla de Info.plist (con la escena; el guion pone versión, mínimo, plataforma, SDK y PDFium, y la pasa a binario) | 0.58 |
 | `app/ipad/nucleo.txt` | La lista del núcleo del visor: la única (la leen `instalar_ipad.sh` y `sintaxis_swift.py`) | 0.58 |
-| `app/ipad/pdfium.conf` | PDFium del simulador (y, sin usar aún, del iPad): versión, dirección, paquete, tamaño y sha256; desde la 0.58.1, también el de la biblioteca del simulador | 0.58 |
+| `app/ipad/pdfium.conf` | PDFium del simulador y, desde la 0.61, del iPad: versión, dirección, paquete, tamaño y sha256; desde la 0.58.1, también el de la biblioteca del simulador, y desde la 0.61, el del iPad (`PDFIUM_SHA256_BIBLIOTECA_IPAD`, vacía hasta fijarla) | 0.58 |
 | `scripts/instalar_ipad.sh` | Fabrica la app del iPad, la instala en un iPad del simulador con unos PDF de temas y la abre (§13), a la vista en Device Hub o en la app Simulator (0.58.1); registro en `app/.ipad.log`; desde la 0.60, con MuPDF (`instalar_mupdf_ios.sh`; si con él no compila, sin él) y sin pisar los PDF con marcas guardadas en la app (`Library/tcee-copias.tsv`) | 0.58 |
 | `app/ipad/mupdf.conf` | MuPDF del iPad (§10b): versión, dirección, nombre, tamaño y sha256 de las fuentes (de la ficha de FreeBSD) y las opciones de fabricar | 0.60 |
-| `scripts/instalar_mupdf_ios.sh` | MuPDF del iPad desde sus fuentes (§10b): descargar y comprobar, `make generate`, las dos bibliotecas para el Mac y para el simulador, la herramienta de prueba con las del Mac y sus dos pruebas, la aprobación y, para la app, `guardar.o` y las bibliotecas en `~/.tcee/mupdf-ios/<versión>/simulador`; nunca para la tarea | 0.60 |
-| `app/pruebas/mupdf_ios.sh` | `instalar_mupdf_ios.sh` con un Mac simulado: 20 casos (descargar y su suma, fabricar y cuándo otra vez, las dos pruebas y la aprobación, lo que deja, y cada «no») | 0.60 |
+| `scripts/instalar_mupdf_ios.sh` | MuPDF del iPad desde sus fuentes (§10b): descargar y comprobar, `make generate`, las dos bibliotecas para el Mac y para el simulador, la herramienta de prueba con las del Mac y sus dos pruebas, la aprobación y, para la app, `guardar.o` y las bibliotecas en `~/.tcee/mupdf-ios/<versión>/simulador`; nunca para la tarea; desde la 0.61, segundo argumento `dispositivo`: `build/dev-arm64`, `aprobado-dispositivo` y `dispositivo/` | 0.60 |
+| `app/pruebas/mupdf_ios.sh` | `instalar_mupdf_ios.sh` con un Mac simulado: 20 casos (32 desde la 0.61, con los del iPad) (descargar y su suma, fabricar y cuándo otra vez, las dos pruebas y la aprobación, lo que deja, y cada «no») | 0.60 |
 | `app/pruebas/ipad.sh` | El guion con un Mac simulado: 36 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse; desde la 0.58.1, Device Hub y la suma de la biblioteca fijada; desde la 0.59, el primer caso mira también lo que dice que hay que probar; desde la 0.60, MuPDF —`instalar_mupdf_ios.sh` de mentira— en cada caso, y los PDF con marcas, que no se pisan) | 0.58 |
+| `scripts/instalar_ipad_dispositivo.sh` | La tarea *Instalar la app en el iPad* (§13): Xcode, el iPad (devicectl), PDFium del iPad solo con «s», el equipo, la firma (proyecto de `app/ipad/firma`, perfil, derechos, identidad por su huella), MuPDF del iPad, swiftc como el simulador, `TCEE.app` firmada, instalar, los PDF sin pisar los cambiados, abrirla y traer su registro; registro en `app/.ipad-dispositivo.log` | 0.61 |
+| `app/pruebas/ipad_dispositivo.sh` | La tarea con un Mac y un iPad simulados, con estado: 56 casos y 5 comprobaciones fijas (`compilar()` igual que el del simulador, `pdfium.conf`, Info.plist, las plantillas de la firma leídas con un lector propio del formato de Xcode y la tarea de VS Code) | 0.61 |
+| `app/ipad/firma/project.pbxproj`, `TCEEFirma.xcscheme`, `Firma.swift` | El proyecto mínimo de Xcode de la firma: una app de un fichero, firma automática, iphoneos, esquema compartido. No se instala: solo da el perfil y los derechos. No es parte de la app (solo se compila `app/ipad/*.swift`) | 0.61 |
+| `scripts/visor/prueba_trazos.py` | Lo escrito a mano al guardar (§10b): clase, /NM, color, grosor, opacidad, cada punto en su sitio (páginas giradas, cajas desplazadas o recortadas), al final del fichero, rehacer, borrar y los trazos mal escritos; por Python o, con `--c`, por la herramienta en C; con `--pdfium`, también dibujados | 0.61 |
+| `~/.tcee/ipad/dispositivo`, `dispositivo-copias.tsv`, `equipo` (si se pone), `firma/<identificador>.mobileprovision`, `~/.tcee/ipad-dispositivo.log`, `~/.tcee/ipad-dispositivo-fallos.log`, `~/.tcee/pdfium/chromium-8193-ios-device-arm64/` (Mac, fuera de git) | El iPad elegido, las sumas de los PDF puestos, el equipo a la fuerza, el último perfil bueno, el registro de la app traído del iPad, lo que dijo al caerse y PDFium del iPad (con `biblioteca.sha256`) | 0.61 |
 | `~/.tcee/ipad/simulador`, `~/.tcee/ipad.log`, `~/.tcee/ipad-salida.log`, `~/.tcee/ipad-fallos.log` y `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/` (Mac, fuera de git) | El iPad del simulador que se eligió, el registro de la app, lo que dijo al abrirse, lo que dijo al caerse y PDFium del simulador (con `biblioteca.sha256`) | 0.58 |
-| `~/.tcee/mupdf-ios/1.26.10/` (Mac, fuera de git) | MuPDF del iPad (§10b, desde la 0.60): las fuentes descargadas y su paquete, `fuente/build/mac-arm64` y `sim-arm64` (solo las dos bibliotecas), `fabricado.txt`, `aprobado` y `simulador/` (`guardar.o`, las dos bibliotecas y `COPYING`, lo que enlaza la app); unos cientos de MB | 0.60 |
+| `~/.tcee/mupdf-ios/1.26.10/` (Mac, fuera de git) | MuPDF del iPad (§10b, desde la 0.60): las fuentes descargadas y su paquete, `fuente/build/mac-arm64` y `sim-arm64` (solo las dos bibliotecas), `fabricado.txt`, `aprobado` y `simulador/` (`guardar.o`, las dos bibliotecas y `COPYING`, lo que enlaza la app); unos cientos de MB; desde la 0.61, también `build/dev-arm64`, `fabricado-dispositivo.txt`, `fabricado-mac-arm64.txt`, `aprobado-dispositivo` y `dispositivo/` | 0.60 |
 
 **Núcleo del visor** (0.57, F6). Los ficheros de Visor/ que el proyecto del iPad (0.58) usará tal cual, sin AppKit: AlBorde,
 Busqueda, Clics, Coordenadas, Copiar, Cupo, Disposicion, Enlaces, GuardarMarcas, LibrosEnDisco, Marcas, Medidas, Motor, Notas,
@@ -4699,7 +4748,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   | Paquete | Bytes | sha256 del paquete | Para |
   | --- | --- | --- | --- |
   | `pdfium-ios-simulator-arm64.tgz` | 6 987 000 | `1ca4caef…184f6d7e` | el simulador en un Mac con chip de Apple (0.58–0.60) |
-  | `pdfium-ios-device-arm64.tgz` | 6 780 270 | `463c9e5b…6359f91d8` | el iPad (0.61), aún sin usar |
+  | `pdfium-ios-device-arm64.tgz` | 6 780 270 | `463c9e5b…6359f91d8` | el iPad de verdad (desde la 0.61; se descarga con «s» en la tarea) |
   Por dentro, PDFium como `lib/pdfium.framework` (README de bblanchon) [Probable: sin abrirlo]. La suma de su biblioteca la
   apunta `instalar_ipad.sh` la primera vez (`biblioteca.sha256`, junto al paquete en `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/`)
   y Claude la fija en `PDFIUM_SHA256_BIBLIOTECA_SIMULADOR` en cuanto se sepa. Fuera de la nube: nunca se descargó aquí.
@@ -4818,6 +4867,21 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   `CMuPDFGuardar` (`-I app/mac/MuPDF`), y lleva su licencia (`MuPDF/COPYING`). Sin Python: «usar-python» es un fallo
   (`RespuestaGuardar.paraElUsuario`). Actualizar: versión, nombre, tamaño y suma en `mupdf.conf` (la misma que la del Mac: si no
   coinciden, el guion avisa), con el visto bueno del usuario a la descarga.
+- **Lo escrito a mano (desde la 0.61):** el séptimo tipo, «trazo», una anotación Ink, igual en `guardar.c` y en
+  `mesa_guardar.py` (`Pdf.trazo`): cada punto, `Point(x, y) * page.transformation_matrix` (la matriz de los recuadros de las
+  otras marcas); `Page.add_ink_annot` (la página sin girar mientras: la /InkList con cada punto por la inversa de
+  `pdf_page_transform`, `pdf_update_annot` y el /NM «fitz-A<n>»), y con la página otra vez con su giro,
+  `set_border(width=grosor)`, `set_colors(stroke=tinta)` y `set_opacity(opacidad)`. El encargo lleva además «trazos»
+  (`[[[x, y], …], …]`, en el espacio de «lineas», de 1 a 10 000 puntos en total y cada trazo con uno por lo menos), «grosor»
+  (más de 0 y hasta 200 puntos; si falta, 2,5) y «opacidad» (más de 0 y hasta 1; si falta, 1); de «lineas» solo cuenta la
+  página de la primera. Se revisan antes de nada, con la misma regla en los dos (`revisar_trazos`) y números de verdad (ni
+  textos ni booleanos, `numero_trazo`): si algo está mal, `{"ok": false, "codigo": "trazo"}` con un mensaje sin el comentario,
+  sin tocar el PDF y nunca «usar-python» (el iPad no tiene Python). Uno que ya está (rehacer tras guardar) se quita y se hace
+  otra vez, como un resaltado; uno de otro programa, igual. Pruebas: `prueba_trazos.py` (con `--c` y `--pdfium`) y los casos
+  de trazos de `guardar_dos_caminos.py`. Hallazgo [Seguro: lo comprueba `prueba_trazos.py`]: en una página girada cuya caja
+  no empieza en (0, 0), todas las marcas (no solo los trazos) quedan corridas por el origen de la caja, por los dos caminos,
+  porque PyMuPDF lo hace así; la prueba comprueba que el trazo y un resaltado del mismo sitio van juntos. No se ha cambiado:
+  lo decide el usuario.
 
 ## 11. Entorno y trampas
 
@@ -4877,6 +4941,47 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   - `make generate` antes de fabricar para otro sistema: lo que se genera (letras en C, perfiles ICC, cmaps, util.js, el gperf de
     CSS) se hace con herramientas de este Mac (bash, xxd, python3, sed, gperf).
   - Harfbuzz es C++: la herramienta de prueba y la app, con `-lc++`.
+- **El iPad de verdad (0.61)** [Suposición salvo lo citado: sin Mac ni iPad en la nube]:
+  - Cuenta gratuita: perfil de 7 días, 3 apps tuyas a la vez, 10 identificadores cada 7 días, sin iCloud ni notificaciones.
+    El identificador tiene que ser solo de tu equipo: por eso va `.<equipo>` detrás.
+  - Instalar funciona con el iPad bloqueado; abrir, no (flaviocopes.com).
+  - La primera vez, abrir falla con «…its profile has not been explicitly trusted by the user». Hay que confiar en la cuenta
+    en Ajustes › General › VPN y gestión de dispositivos, con internet. Un perfil caducado da el mismo texto [Probable].
+  - El Modo de desarrollador (Ajustes › Privacidad y seguridad) solo aparece después de conectar el iPad a Xcode, y pide
+    reiniciar.
+  - `-allowProvisioningUpdates` necesita la cuenta en Xcode › Settings › Apple Accounts. `-allowProvisioningDeviceRegistration`
+    apunta el iPad del destino (foro 764554).
+  - `-destination` va con `-scheme`, no con `-target`: el proyecto de la firma lleva su esquema en `xcshareddata` [Probable].
+  - `devicectl --device` admite el identificador de CoreDevice, el ECID, el UDID o el nombre. `xcodebuild -destination id=`
+    quiere el UDID (`hardwareProperties.udid`).
+  - En `list devices`, `tunnelState` «disconnected» parece querer decir «al alcance, aún sin túnel»; «unavailable», fuera de
+    alcance [Probable].
+  - Los datos de la app van con `--domain-type appDataContainer --domain-identifier <id> --user mobile` (foros 749649, 779614 y
+    775662). La única forma de saber si la app cambió un PDF es traerlo al Mac.
+  - Firmar por la huella SHA-1, no por el nombre: con dos certificados «Apple Development» del mismo nombre,
+    `--sign "Apple Development: …"` falla por ambiguo.
+  - Los derechos del perfil llevan `keychain-access-groups` con `<equipo>.*`. Se firma con ellos tal cual, como fastlane
+    [Probable].
+  - Si el Mac pregunta por el llavero al firmar, es una ventana del sistema: «Permitir siempre».
+  - Instalar cierra la app abierta, y lo que tenga sin guardar se pierde. El guion lo avisa al empezar.
+  - Con `exec > >(tee …)` la entrada sigue siendo la terminal: `read` funciona en la tarea de VS Code y `[ -t 0 ]` dice si hay
+    terminal. Por eso las órdenes que podrían leer de ella van con `< /dev/null`, para que no se coman la respuesta.
+  - Un marco dentro de una app de iOS tiene que traer su Info.plist completo [Suposición]. El guion completa la copia, nunca
+    el de `~/.tcee/pdfium`.
+- **PencilKit (0.61)** [Probable salvo lo citado: sin iPad en la nube]:
+  - El simulador no tiene Pencil (foro de Apple 682802): allí `drawingPolicy = .anyInput` y el ratón escribe; el Pencil Pro
+    (apretar, la sombra) solo se prueba en el iPad.
+  - `PKCanvasView` es una vista de desplazamiento: con `isScrollEnabled = false` no se mueve, y los dedos llegan a los gestos
+    de la vista de desplazamiento de fuera (es su antepasada). Con `.pencilOnly`, solo el Pencil dibuja; para que la lectura no
+    se desplace con el Pencil, sus gestos llevan `allowedTouchTypes` sin `.pencil` (el ejemplo de Apple «Leveraging touch input
+    for drawing apps»).
+  - PencilKit apunta lo que dibuja en el `undoManager` de la cadena de respuesta (el de la pestaña, por PantallaPrincipal):
+    `CapaLapiz` contesta nil para que no se mezcle con los pasos de la Mesa.
+  - Dentro del lienzo con zoom, lo que se escribe puede verse algo borroso mientras se escribe con mucho zoom (PencilKit lo
+    pinta a la escala de su vista); al levantar la punta lo pinta `CapaTrazosTactil`, nítido.
+  - `.monoline` y los otros tintes nuevos son de iPadOS 17 (`PKContentVersion2`); `UIPencilInteraction(delegate:)`, apretar,
+    `hoverPose` y `prefersHoverToolPreview`, de iPadOS 17.5. `UIHoverGestureRecognizer.zOffset` es 0 con lo que no da altura
+    (el ratón, el trackpad): así la sombra solo sale con el Pencil (documentación de Apple de `zOffset`).
 - **Nube, guiones con heredoc:** un `<<'EOF'` cuyo texto lleva una línea «EOF» (otro heredoc dentro) acaba ahí y lo que sigue lo
   ejecuta bash, línea a línea. Para un guion de Python con heredocs dentro, otra palabra de cierre, o mejor un fichero aparte
   (23/12/2026: pasó con `app/pruebas/ipad.sh`; sin daños, comprobado).
@@ -4984,6 +5089,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
+| 24/12/2026 | 0.61 | El iPad de verdad y el lápiz (§1, §2, §10b, §11, §13): la tarea *Instalar la app en el iPad* (`instalar_ipad_dispositivo.sh`, la firma con la cuenta gratuita por `app/ipad/firma`, PDFium del iPad solo con «s», MuPDF del iPad); la herramienta Lápiz (`LapizTactil.swift`: PencilKit recoge cada trazo, la marca «trazo» con la versión de sus trazos, pintada por la Mesa encima de la página), apretar el Pencil Pro, su doble toque y la sombra de la punta; «trazo» en `guardar.c` y `mesa_guardar.py`; en el núcleo, `homogeneizar` esconde un Ink cambiado en el diario. T no cambia para el Mac | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `ipad_dispositivo.sh` 61/61; `mupdf_ios.sh` 32/32; `prueba_trazos.py` 103/103 (C) y 102/102 (Python); `guardar_dos_caminos.py --pdfium` 49/49 y `--sin-dibujo` 33/33; `prueba_mesa_guardar.py` «Todo bien». Sin compilar ni probar en un iPad |
 | 24/12/2026 | 0.60.2 | El Mac guarda en el mismo PDF (I15, §1, §2, §6): por una copia de trabajo que lo sustituye de una vez si sale bien y parece entera (`GuardarMarcas.copiaDeTrabajo`, `pareceUnPDF` y `sustituir`, en el núcleo; `MesaLectura.guardar`), sin `destinoGuardado`; en la página, «Guardado en el PDF» sin cambiar la pestaña; las copias de prueba que quedaban, a la Papelera al instalar (`scripts/papelera_copias_mesa.sh`, paso 6). Pruebas del visor al instalar: las de la copia de trabajo (`PruebasGuardarMarcas.swift`); fuera la de los nombres de las copias nuevas (`destinoGuardado`) | Nube: `sintaxis_swift.py --modulos`, `--nucleo` y `--ipad`, 0 problemas; `instalador.sh` 17/17; `ver_mesa.js` «Todo bien»; el guion de la Papelera con un Mac simulado. Sin el Mac: `replaceItemAt` en iCloud Drive |
 | 24/12/2026 | 0.60.1 | La otra mitad de la 0.60 (§1, §2, §13): la paleta (`PaletaTactil.swift`), la herramienta primero (con el Resaltador o el Comentario, un dedo marca y dos desplazan), las notas, los cuadros de texto escritos encima de la página (`EditorTextoTactil.swift`), moverlos y ensanchar un cuadro, el doble toque que abre una marca y deshacer y rehacer por pestaña (UndoManager: ⌘Z, ⇧⌘Z, el menú Edición, tres dedos y la paleta), también tras guardar. `HerramientasTactil` y lo nuevo de `MarcasTactil`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36. Sin compilar: la primera vez, la de la tarea |
 | 23/12/2026 | 0.60 | La cuarta de F6 (§1, §2, §10b, §13): las marcas en el iPad del simulador. MuPDF desde sus fuentes (`scripts/instalar_mupdf_ios.sh`, `app/ipad/mupdf.conf`) dentro de la app; resaltar, subrayar y tachar desde el menú de lo seleccionado; elegir una marca (contorno, color, comentario, Borrar); el diario al motor, con la versión de cada página; guardar solo en el mismo PDF (al dejar la pestaña, al cerrarla, al fondo y con ⌘S), en una copia que sustituye al fichero; `MarcasTactil.swift` y `ComentarioTactil.swift`, nuevos; la tarea no pisa los PDF con marcas; `guardar_dos_caminos.py --sin-dibujo`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `mupdf_ios.sh` 20/20; `guardar_dos_caminos.py --sin-dibujo` 14/14 (salida 0); `instalador.sh` 16/16. Sin compilar ni fabricar MuPDF: la primera vez, la de la tarea |
@@ -5093,10 +5199,10 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 zoom (pellizco, doble toque y, con teclado, ⌘+, ⌘− y ⌘0), páginas nítidas a la escala de la pantalla (I12, `Encaje`) y los
 trozos del zoom alto, dibujado todo por el motor del núcleo (PDFium), el mismo de la Mesa del Mac. Las reglas de memoria R1–R5,
 como en el Mac; desde la 0.59, también R6 y R7, con seleccionar, copiar, los enlaces y buscar, y desde la 0.60, las marcas, con
-MuPDF desde sus fuentes (abajo), y desde la 0.60.1, la paleta, las notas, los cuadros de texto y deshacer. Aún no: el iPad de
-verdad y el Pencil (0.61), iCloud (0.61.1) ni la memoria y los conflictos de iCloud en él (0.62). Las decisiones, en §2 (filas
-del 23/12/2026, «(0.58)», «(0.59)» y «(0.60)», y del 24/12/2026, «(0.60.1)»); los ficheros, en §3; las trampas del
-simulador, en §11.
+MuPDF desde sus fuentes (abajo), y desde la 0.60.1, la paleta, las notas, los cuadros de texto y deshacer. Desde la 0.61, el
+iPad de verdad (con la cuenta gratuita) y el lápiz. Aún no: iCloud (0.61.1) ni la memoria y los conflictos de iCloud en él
+(0.62). Las decisiones, en §2 (filas del 23/12/2026, «(0.58)», «(0.59)» y «(0.60)», y del 24/12/2026, «(0.60.1)» y «(0.61)»);
+los ficheros, en §3; las trampas del simulador, del iPad de verdad y de PencilKit, en §11.
 
 **Seleccionar, copiar, enlaces y buscar (0.59).** Lo de la Mesa del Mac de F3 (§7) y la búsqueda (0.29), con sus reglas, las
 del núcleo, tal cual; lo que en el Mac hace MesaLectura con ellas (estado, gestos, lo que se pide al motor) lo hace
@@ -5222,6 +5328,54 @@ mesa.js, en `MesaTactil`:
 - Registro: `lectura herramienta`, `nota nueva`, `escribir`, `marca movida`, `deshacer`, `rehacer` y `marca otra vez como en
   el fichero`; nunca lo escrito ni los comentarios.
 
+**El lápiz (0.61).** Escribir a mano con el Apple Pencil en la página, como en Acrobat y en GoodNotes, con lo de PencilKit
+solo para recoger los trazos y las marcas de siempre para todo lo demás (`LapizTactil.swift`; lo de MesaLectura, en
+`MesaTactil`):
+- La herramienta Lápiz (`HerramientasTactil`: «lapiz», debajo del Texto, con `pencil.tip`): como el Resaltador, una rayita de
+  su color y su menú, que se abre al pulsarla otra vez o mantenerla (`PaletaTactil.menuLapiz`): los colores de la tinta en fila
+  (negro, la tinta de la Mesa, `ColorMarca.tinta`; azul, rojo y verde, los de las rayas) y los grosores (fino 1,5, medio 2,5 y
+  grueso 4 puntos del PDF). Se recuerdan el color y el grosor; no vuelve a Seleccionar tras usarla (`trasUsar`). Esc la suelta.
+- Con ella, el Pencil escribe y los dedos desplazan, amplían y eligen: un `PKCanvasView` transparente (`CapaLapiz`), dentro del
+  lienzo (así el zoom lo escala con las páginas y los dedos siguen siendo de la vista de desplazamiento), sobre lo que se ve y
+  un cuarto más por lado; se recoloca al desplazarse solo si lo que se ve sale de él (redimensionarlo cuesta) y nunca mientras
+  se escribe. `drawingPolicy = .pencilOnly`; los gestos de la lectura (los toques, mantener pulsado, mover, el pincel, y el
+  desplazamiento y el pellizco de la vista de desplazamiento) dejan de ver el Pencil (`allowedTouchTypes` sin `.pencil`),
+  como hacen las apps de dibujo de Apple. La tinta, `PKInkingTool(.monoline)`: grosor fijo, como quedará. PencilKit no apunta
+  nada en el historial de la pestaña (`CapaLapiz.undoManager` es nil: desharía su dibujo, no la marca). En el simulador no hay
+  Pencil (§11): escribe el ratón (`.anyInput`), los gestos de la lectura se apagan y la página se desplaza con dos dedos del
+  trackpad.
+- Cada trazo, al levantar la punta (`canvasViewDrawingDidChange`): sus puntos (`interpolatedPoints`, uno cada 1,5 puntos de la
+  pantalla: con mucho zoom, la letra pequeña sigue redonda; como mucho 10 000), del lienzo al espacio del PDF de la página donde
+  empezó (`Seleccion.paginaCercana` y `aPDF`, con su giro), y el lienzo de PencilKit, vacío. Si aún no se sabe la geometría de
+  la página, se pide al motor y el trazo espera (con el Lápiz puesto, la de las páginas que se ven se pide antes).
+- La marca: `tipo` «trazo», clase Ink, con un recuadro que encierra sus trazos (para elegirla y para su contorno). Los trazos
+  seguidos (menos de 2 s entre uno y otro, en la misma página, con el mismo color y grosor, sin pasar de 10 000 puntos y con
+  la marca como la dejó el de antes) van en la misma, como en Acrobat; si no, una nueva. Sus puntos no van en `MarcaPDF`: en
+  su `texto` va la versión de sus trazos, una clave de la pestaña (`PestanaTactil.versionesTrazo`, que no cambian nunca: cada
+  trazo más, otra versión), y así el diario, el historial y `mismoDibujo` valen tal cual. Cada trazo es un paso del
+  historial, «Escribir a mano»; elegida, su menú solo tiene Borrar.
+- Pintar: la Mesa pinta lo escrito encima de la página (`CapaTrazosTactil`, una capa de forma por trazo, con las puntas y las
+  uniones redondas, como lo pinta MuPDF al guardarlo: nítida con cualquier zoom), por encima de las páginas y debajo de lo
+  hallado, lo seleccionado y los adornos. Hacer o deshacer un trazo no vuelve a pedir la página (`cambiar`: la imagen no
+  cambia), salvo si la marca es del fichero. Lo guardado en esta sesión también lo pinta la Mesa encima
+  (`PestanaTactil.trazosGuardados`): la imagen de la página que ya se veía es de antes de guardar; al abrir otra vez el PDF,
+  lo pinta PDFium (Ink es «otra» para el núcleo, como cualquier marca a mano de otro programa).
+- Guardar: el encargo lleva, para cada «trazo», sus puntos, su grosor y su opacidad (`LapizTactil.paraGuardar`, desde
+  `MarcasTactil.encargo` con las versiones de la pestaña) y `guardar.c` hace la anotación Ink (§10b). Deshacer y rehacer tras
+  guardar: una versión que es la guardada sale del diario (`ponerEstado`, con `trazosGuardados`); otra, al diario, y el motor
+  esconde la del fichero mientras (`MotorPDFium.homogeneizar`: un Ink con un «trazo» en el diario; en el Mac nunca pasa).
+- El Pencil (`UIPencilInteraction`, desde iPadOS 17.5): apretar el Pencil Pro (`didReceiveSqueeze`, al acabar) y su doble
+  toque (`didReceiveTap`) hacen lo que diga Ajustes › Apple Pencil, como pide Apple: cambiar entre la herramienta actual y la
+  anterior (y «… y la goma», que la Mesa no tiene: igual), del Lápiz a la de antes y vuelta; las paletas (de herramientas,
+  colores o tinta), la paleta de la Mesa junto a la punta (`PaletaTactil.llevar`, con `hoverPose.location`; sin la punta
+  cerca, un saltito donde está); un atajo o nada, nada. La sombra de la punta: con el Lápiz y si en Ajustes está la
+  previsualización de la herramienta (`prefersHoverToolPreview`), un círculo de su color y su grosor donde caería
+  (`UIHoverGestureRecognizer`, solo con `zOffset` > 0: el ratón y el trackpad dan 0).
+- Registro: `lectura herramienta: lapiz (color, grosor)`, `lectura lápiz` (cuántos puntos y trazos lleva la marca, nunca
+  dónde) y `lectura Pencil (apretar | doble toque)`.
+- El giro del Pencil Pro (`rollAngle`) no se usa: la tinta es de grosor fijo y redonda, sin orientación. Tampoco una goma:
+  lo escrito se quita deshaciendo o eligiéndolo con el dedo y Borrar (toda la marca).
+
 **Cómo se fabrica y se prueba** (`scripts/instalar_ipad.sh`, tarea *Probar la app en el simulador de iPad*; nunca toca la
 app del Mac):
 1. Xcode con el SDK del simulador (si `xcode-select` apunta a las herramientas de la línea de órdenes, el Xcode de
@@ -5248,6 +5402,57 @@ app del Mac):
 6. Registros: el de la tarea, `app/.ipad.log` (fuera de git); el de la app, `~/.tcee/ipad.log` (solo cuentas y tiempos); lo que
    dijo al abrirse, `~/.tcee/ipad-salida.log`, y al caerse, `~/.tcee/ipad-fallos.log`. Claude los lee por el puente.
 
+**El iPad de verdad (0.61).** La tarea *Instalar la app en el iPad* (`scripts/instalar_ipad_dispositivo.sh`) fabrica la misma
+app que el simulador y la pone en el iPad del usuario (iPad Pro M4, iPadOS 26), por cable o por wifi. No toca la app del Mac
+ni el simulador.
+1. Xcode con el SDK `iphoneos`, `xcodebuild` y `devicectl` (Xcode 15 o posterior). Si `xcode-select` apunta a las
+   herramientas de la línea de órdenes, se usa el Xcode de Aplicaciones con `DEVELOPER_DIR`, como el simulador.
+2. El iPad, de `xcrun devicectl list devices --json-output` (lo lee el python3 del sistema): el de la otra vez
+   (`~/.tcee/ipad/dispositivo`) si está al alcance; si no, el que va por cable. Para, sin fabricar nada, si no hay iPad, si
+   no se fía del Mac, si está fuera de alcance o si tiene apagado el Modo de desarrollador, y dice en llano qué hacer. Avisa
+   de que, al instalar, la app abierta se cierra: conviene volver antes a la lista, que guarda.
+3. PDFium del iPad (`pdfium-ios-device-arm64.tgz`, la chromium/8193, 6 780 270 bytes), en
+   `~/.tcee/pdfium/chromium-8193-ios-device-arm64/`. La primera vez dice qué es, de dónde viene y cuánto ocupa, y pregunta
+   «¿Lo descargo? Escribe s y pulsa Intro»; sin «s», o sin terminal (`[ -t 0 ]`), no descarga y dice cómo seguir. Comprueba
+   el tamaño y el sha256; la suma de la biblioteca de dentro la apunta en `biblioteca.sha256` hasta que se fije en
+   `PDFIUM_SHA256_BIBLIOTECA_IPAD`, y desde entonces manda ella. Sin PDFium no instala. Si al Info.plist del marco le faltan
+   claves, las pone en la copia de la app.
+4. El equipo de la cuenta: `~/.tcee/ipad/equipo`, si existe; si no, de las preferencias de Xcode (`defaults export
+   com.apple.dt.Xcode`: cualquier diccionario con `teamID`; si hay varios, el personal, el gratuito, y lo dice); si no, del OU
+   del certificado «Apple Development» del llavero. El identificador en el iPad: `es.oposiciontcee.ipad.<equipo en
+   minúsculas>` (con la cuenta gratuita, un identificador solo puede ser de un equipo).
+5. La firma: copia `app/ipad/firma` (un proyecto mínimo escrito a mano, con su esquema y un fichero Swift) a una carpeta
+   temporal y lo fabrica con `xcodebuild -scheme TCEEFirma -destination id=<UDID> -allowProvisioningUpdates
+   -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=… CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER=…`: Xcode hace
+   el certificado (la primera vez), apunta el iPad en la cuenta y hace el perfil (si no ve el iPad como destino, prueba con
+   `generic/platform=iOS`). De esa app, que nunca se instala, saca `embedded.mobileprovision` (`security cms -D -i`) y sus
+   derechos (`PlistBuddy -x -c 'Print :Entitlements'`), y comprueba que el perfil es de esta app y lleva el iPad. La
+   identidad, la del llavero cuyo certificado va en el perfil, por su huella SHA-1. El perfil bueno se guarda en
+   `~/.tcee/ipad/firma/<identificador>.mobileprovision`; si Xcode no puede hacer otro y ese aún vale, lo usa con un aviso.
+6. MuPDF: `instalar_mupdf_ios.sh 17.0 dispositivo` (§10b); si dice que no, la app se fabrica sin guardar marcas, con aviso.
+7. `swiftc` con la misma lista de fuentes y las mismas opciones que el simulador (la prueba exige que `compilar()` sea igual),
+   para `arm64-apple-ios17.0` con el SDK `iphoneos`. Si con MuPDF no compila, prueba sin él.
+8. `TCEE.app`: el Info.plist de siempre, para `iPhoneOS`, con el identificador del iPad (PlistBuddy) y en binario; PkgInfo,
+   PDFium y sus licencias, la de MuPDF y el perfil. Se firma con `codesign --force --sign <huella> --timestamp=none
+   --generate-entitlement-der` (si no lo entiende, sin ella): primero PDFium, después la app, con los derechos del perfil.
+9. `devicectl device install app`; si el iPad dice que no, por qué en llano (3 apps como mucho, Modo de desarrollador,
+   bloqueado, perfil, firma).
+10. Los PDF de prueba del simulador: qué hay en sus Documentos (`devicectl device info files`, de `Documents` con
+    `--subdirectory` o del contenedor entero) y qué tiene cada uno (trayéndolo al Mac, `device copy from`); las sumas de lo que
+    pone, en `~/.tcee/ipad/dispositivo-copias.tsv`. No pisa un PDF que cambió la app, uno del mismo nombre que no puso la
+    tarea ni uno que no puede leer; si no sabe qué hay, no copia nada y dice cómo pasarlos con el Finder. Los datos de la app,
+    con `--domain-type appDataContainer --domain-identifier <id> --user mobile` (si no lo entiende, `--username mobile` o sin
+    él).
+11. `devicectl device process launch --terminate-existing`, con `MallocSpaceEfficient=1` (si no lo admite, sin ella). Si no
+    abre, por qué (el iPad no se fía de la cuenta y dónde «Confiar», bloqueado, Modo de desarrollador); a los 6 s mira si
+    sigue abierta (`device info processes`) y trae su registro a `~/.tcee/ipad-dispositivo.log` y
+    `~/.tcee/ipad-dispositivo-fallos.log`, con su línea «app abre:».
+12. Al final, hasta cuándo vale el perfil, qué probar y, si fue por cable, cómo pasar a wifi.
+
+Con la cuenta gratuita, el perfil dura 7 días (se lanza la tarea otra vez y lo de la app se queda), caben 3 apps a la vez y se
+pueden hacer 10 identificadores cada 7 días; sin iCloud propio de la app ni notificaciones. Registro de la tarea:
+`app/.ipad-dispositivo.log` (fuera de git).
+
 **Pruebas.** En la nube no hay swiftc: `python3 scripts/visor/sintaxis_swift.py --ipad` (sintaxis de `app/ipad`, nada del
 Mac, nombres repetidos con el núcleo, las reglas copiadas de MesaLectura iguales —en `PedidosTactil.swift` y, desde la 0.59, en
 `TextoTactil.swift`— e Info.plist), `bash app/pruebas/ipad.sh` (el guion con un Mac simulado, 36 casos; desde la 0.59, el
@@ -5256,11 +5461,13 @@ primero mira también lo que dice que hay que probar; desde la 0.60, MuPDF) y, d
 23/12/2026, compiló a la primera: 0 errores y 2 avisos de Swift 6.4 (#ImplicitStrongCapture), quitados en la 0.58.1. La 0.59,
 escrita sin compilador como la 0.58 y con las mismas formas (`[weak self]` también en los cierres de fuera), compiló y la probó
 el usuario el mismo día (18:48: «todo perfecto»). La 0.60, también sin compilador, compiló con MuPDF fabricado por la tarea
-y la probó el usuario (24/12/2026, 00:45: «Todo perfecto»). La 0.60.1, también sin compilador, está sin fabricar.
+y la probó el usuario (24/12/2026, 00:45: «Todo perfecto»). La 0.60.1, también sin compilador, está sin fabricar. Desde la
+0.61, también `bash app/pruebas/ipad_dispositivo.sh` (la tarea del iPad de verdad con un Mac y un iPad simulados: 56 casos y 5
+comprobaciones fijas, 61 en total) y, en `mupdf_ios.sh`, 12 casos del iPad (32); la 0.61 tampoco se ha fabricado.
 
 **Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift` y `TextoTactil.swift`, al núcleo cuando se
-toque el Mac; en el iPad de verdad (0.61), la firma con la cuenta del usuario (`codesign` o `xcodebuild`), las IOSurface en la
-capa (§2) y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
+toque el Mac; en el iPad de verdad, las IOSurface en la capa (§2), una goma para lo escrito a mano (borrar un trazo, no toda
+la marca), fijar `PDFIUM_SHA256_BIBLIOTECA_IPAD` tras la primera descarga y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
 seleccionar, como en el Mac). Por ver en el simulador (0.60.1): que compile, el pincel con el ratón de Device Hub (y
 desplazarse con dos dedos del trackpad con él puesto [Probable: los gestos del trackpad llegan como desplazamiento, no como
 dedos]), el menú del Resaltador, el editor encima de la página y si Device Hub pasa ⌘Z a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de

@@ -15,6 +15,9 @@
 // tras usarla, lo que se dice al elegirla y los tamaños de la letra de un cuadro de texto); y en MarcasTactil, una nota y un
 // cuadro de texto nuevos, el nombre de cada paso del historial (deshacer y rehacer) y si una marca está justo como en el
 // fichero (para que deshacer la deje como allí).
+// Desde la 0.61, el Lápiz (escribir a mano con el Apple Pencil): su herramienta en HerramientasTactil y, en el encargo de
+// guardar, las marcas «trazo» con sus puntos, su grosor y su opacidad (LapizTactil.swift), que guarda guardar.c como una
+// anotación Ink.
 
 import UIKit
 #if canImport(CMuPDFGuardar)
@@ -35,19 +38,21 @@ enum AccionMenuTactil: Equatable {
 }
 
 /// 0.60.1: las reglas de la paleta del iPad, las de la Mesa del Mac (mesa.js: HERRAMIENTAS, MODOS, TIPO, AYUDAS, trasUsar y
-/// TAMANOS), sin Recortar ni el Agente (aún no)
+/// TAMANOS), sin Recortar ni el Agente (aún no). Desde la 0.61, también el Lápiz, solo del iPad
 enum HerramientasTactil {
-    /// Las de la paleta, de arriba abajo (PaletaMesa.orden, sin «recortar» ni «agente»)
-    static let orden = ["seleccionar", "comentario", "resaltador", "texto"]
+    /// Las de la paleta, de arriba abajo (PaletaMesa.orden, sin «recortar» ni «agente»; desde la 0.61, con el Lápiz)
+    static let orden = ["seleccionar", "comentario", "resaltador", "texto", "lapiz"]
     /// Lo que hace el Resaltador (MODOS de mesa.js)
     static let modos = ["resaltar", "subrayar", "tachar"]
     /// Los títulos de los modos (BotonesMesa.modos) y de las herramientas (la ayuda de BotonesMesa.definiciones)
     static let titulosModo: [String: String] = ["resaltar": "Resaltar", "subrayar": "Subrayar", "tachar": "Tachar"]
     static let titulos: [String: String] = ["seleccionar": "Seleccionar texto y marcas", "comentario": "Comentario",
-                                            "resaltador": "Resaltador", "texto": "Escribir texto en la página"]
+                                            "resaltador": "Resaltador", "texto": "Escribir texto en la página",
+                                            "lapiz": "Escribir a mano con el Apple Pencil"]
     /// Los símbolos de cada botón (los de BotonesMesa.definiciones; el del Resaltador, el de su modo)
     static let simbolos: [String: String] = ["seleccionar": "cursorarrow", "comentario": "text.bubble", "resaltar": "highlighter",
-                                             "subrayar": "underline", "tachar": "strikethrough", "texto": "character.textbox"]
+                                             "subrayar": "underline", "tachar": "strikethrough", "texto": "character.textbox",
+                                             "lapiz": "pencil.tip"]
     /// Dónde se recuerdan el modo del Resaltador y el tamaño de la letra de los cuadros nuevos (mesaModo y mesaTamTexto de
     /// mesa.js; el color, MarcasTactil.claveColor). La herramienta no se recuerda: al abrir la app, Seleccionar
     static let claveModo = "TCEE.modoPincel"
@@ -77,25 +82,35 @@ enum HerramientasTactil {
     }
 
     /// Un botón de la paleta pulsado (botonPaleta de mesa.js): la herramienta que queda. La que ya estaba elegida vuelve a
-    /// Seleccionar (el Resaltador, no: pulsado otra vez despliega sus colores y modos, y eso lo hace la paleta)
+    /// Seleccionar (el Resaltador, no: pulsado otra vez despliega sus colores y modos, y eso lo hace la paleta; desde la
+    /// 0.61, el Lápiz, igual, con sus colores y grosores)
     static func pulsada(_ b: String, actual: String) -> String {
         guard orden.contains(b) else { return actual }
-        if b == "resaltador" && actual == "resaltador" { return actual }
+        if (b == "resaltador" || b == "lapiz") && actual == b { return actual }
         return actual == b && b != "seleccionar" ? "seleccionar" : b
     }
 
-    /// Tras usarla, la herramienta vuelve a Seleccionar, salvo el Resaltador (trasUsar de mesa.js, como en Acrobat)
+    /// Tras usarla, la herramienta vuelve a Seleccionar, salvo el Resaltador (trasUsar de mesa.js, como en Acrobat) y,
+    /// desde la 0.61, el Lápiz (se escribe a mano más de un trazo)
     static func trasUsar(_ usada: String, actual: String) -> String {
-        if actual != usada || usada == "resaltador" || usada == "seleccionar" { return actual }
+        if actual != usada || usada == "resaltador" || usada == "lapiz" || usada == "seleccionar" { return actual }
         return "seleccionar"
     }
 
     /// Si con ella un dedo marca lo que recorre (y la página se desplaza con dos dedos): el Resaltador y el Comentario
     static func conPincel(_ h: String) -> Bool { h == "resaltador" || h == "comentario" }
 
-    /// Lo que se dice al elegirla (AYUDAS de mesa.js, para el dedo); "" con Seleccionar
-    static func ayuda(_ h: String, modo: String, color: String) -> String {
+    /// Lo que se dice al elegirla (AYUDAS de mesa.js, para el dedo); "" con Seleccionar. Desde la 0.61, el Lápiz (en el
+    /// simulador, que no tiene Pencil, se escribe con el ratón: `simulador`)
+    static func ayuda(_ h: String, modo: String, color: String, simulador: Bool = false) -> String {
         switch h {
+        case "lapiz":
+            if simulador {
+                return "Lápiz: escribe con el ratón; con dos dedos en el trackpad, te desplazas. Para borrar lo escrito, deshaz "
+                    + "o elígelo con otra herramienta y Borrar."
+            }
+            return "Lápiz: escribe en la página con el Apple Pencil; con el dedo te desplazas y eliges. Para borrar lo escrito, "
+                + "deshaz, o tócalo con el dedo y Borrar."
         case "comentario":
             return "Comentario: pasa el dedo por el texto para comentarlo o toca donde quieras dejar una nota. Con dos dedos, "
                 + "te desplazas."
@@ -262,12 +277,15 @@ enum MarcasTactil {
     }
 
     /// Si dos versiones de una marca se pintan igual (otro comentario, sin dejar de ser o pasar a ser un mensaje): entonces
-    /// no hace falta volver a dibujar sus páginas. Desde la 0.60.1, también el texto y la letra (un cuadro de texto)
+    /// no hace falta volver a dibujar sus páginas. Desde la 0.60.1, también el texto y la letra (un cuadro de texto); desde la
+    /// 0.61, lo escrito a mano (su texto es la versión de sus trazos: LapizTactil) y que las dos sean o no un «trazo» (uno sin
+    /// guardar lo pinta el iPad encima de la página; uno del fichero, PDFium en ella)
     static func mismoDibujo(_ a: MarcaPDF?, _ b: MarcaPDF?) -> Bool {
         guard let a = a, let b = b else { return false }
         return a.clase == b.clase && a.lineas == b.lineas && a.color == b.color && a.oculta == b.oculta
             && ColorMarca.esMensaje(a.comentario) == ColorMarca.esMensaje(b.comentario)
             && (a.tipo != "texto" || (a.texto == b.texto && a.tamano == b.tamano))
+            && (a.tipo == "trazo") == (b.tipo == "trazo") && (a.tipo != "trazo" || a.texto == b.texto)
     }
 
     // MARK: - 0.60.1: notas y cuadros de texto nuevos
@@ -376,14 +394,16 @@ enum MarcasTactil {
     /// Lo que hay que guardar de un diario, como `guardar` de mesa.js: `poner`, cada marca nueva o cambiada como la pide
     /// tcee_guardar ({id, tipo, color, lineas, comentario, texto, tamano}: paraGuardar), en el orden del diario; las de
     /// solo otro comentario (una nota del fichero), con lo demás como en el fichero; y `quitar`, los ids de las del fichero
-    /// borradas
-    static func encargo(_ d: DiarioMarcas, fichero: [MarcaPDF], deFichero: Set<String>) -> (poner: [[String: Any]], quitar: [String]) {
+    /// borradas. Desde la 0.61, lo escrito a mano: sus trazos, de `trazos` (por la versión que lleva cada marca «trazo» en su
+    /// texto: LapizTactil)
+    static func encargo(_ d: DiarioMarcas, fichero: [MarcaPDF], deFichero: Set<String>,
+                        trazos: [String: TrazoTactil] = [:]) -> (poner: [[String: Any]], quitar: [String]) {
         var poner: [[String: Any]] = []
         var quitar: [String] = []
         for id in d.orden {
             switch d[id] {
             case .dibujo(let m)?:
-                poner.append(paraGuardar(m))
+                poner.append(paraGuardar(m, trazo: m.tipo == "trazo" ? trazos[m.texto] : nil))
             case .comentario(let c)?:
                 guard var x = fichero.first(where: { $0.id == id }) else { continue }
                 x.comentario = c
@@ -400,8 +420,20 @@ enum MarcasTactil {
     /// Una marca como la pide guardar (paraGuardar de mesa.js, con el tipo y el color que le da la página: deLaEnvoltura):
     /// un mensaje, «mensaje»; el color, el de la Mesa más parecido (ColorMarca.nombre y hexDe; un cuadro de texto, el de su
     /// letra); los renglones con su página, en el espacio del PDF; el texto, solo el de un cuadro de texto; su letra, 0 si
-    /// no la tiene
-    static func paraGuardar(_ m: MarcaPDF) -> [String: Any] {
+    /// no la tiene. Desde la 0.61, lo escrito a mano («trazo»): su color tal cual (el del lápiz), su recuadro (de él solo
+    /// cuenta la página) y sus trazos, su grosor y su opacidad (LapizTactil.paraGuardar); sin `trazo`, sin ellos (guardar.c
+    /// contesta entonces «trazo» sin tocar el PDF)
+    static func paraGuardar(_ m: MarcaPDF, trazo: TrazoTactil? = nil) -> [String: Any] {
+        if m.tipo == "trazo" {
+            let hex = ColorMarca.esHex(m.color) ? m.color.uppercased() : ColorMarca.tinta
+            var r: [String: Any] = ["id": m.id, "tipo": "trazo", "color": hex,
+                                    "lineas": m.lineas.prefix(1).map { Marcas.caja($0.caja, pagina: $0.pagina) },
+                                    "comentario": m.comentario, "texto": "", "tamano": 0]
+            if let t = trazo {
+                for (k, v) in LapizTactil.paraGuardar(t) { r[k] = v }
+            }
+            return r
+        }
         let tipo = m.tipo == "resaltado" && ColorMarca.esMensaje(m.comentario) ? "mensaje" : m.tipo
         let color = tipo == "texto" ? ColorMarca.hexDe(tipo: "texto", color: m.color)
                                     : ColorMarca.hexDe(tipo: tipo, color: ColorMarca.nombre(m.color, tipo: tipo))

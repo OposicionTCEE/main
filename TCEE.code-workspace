@@ -141,6 +141,16 @@
         "problemMatcher": []
       },
       {
+        // La app en el iPad de verdad (main/VISOR.md §13): la fabrica, la firma con tu cuenta de Apple, la instala con unos
+        // PDF de temas y la abre (con el iPad conectado por cable o por wifi y desbloqueado)
+        "label": "Instalar la app en el iPad",
+        "type": "shell",
+        "command": "bash main/scripts/instalar_ipad_dispositivo.sh",
+        "options": { "cwd": "${workspaceFolder}" },
+        "presentation": { "reveal": "always", "panel": "dedicated", "clear": true, "focus": true },
+        "problemMatcher": []
+      },
+      {
         "label": "Instalar herramientas de cante",
         "type": "shell",
         "command": "bash main/scripts/instalar_cante.sh",

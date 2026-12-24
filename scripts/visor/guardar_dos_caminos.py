@@ -8,6 +8,12 @@ no admite añadir al final) y en varias vueltas seguidas: las seis clases de la 
 nota de 20 × 20 y cuadro de texto que crece hacia abajo), ids con tildes, con letras de más de 255 y con paréntesis, una
 marca de dos páginas, rehacer una de otro programa (conserva su autor y su fecha), borrar por /NM y por el id de respaldo,
 mover una nota y cambiarle el comentario. Como la app, si la herramienta contesta «usar-python», lo repite con Python.
+Desde la 0.61, también lo escrito a mano (tipo trazo, una anotación Ink): en las cinco páginas (normal, girada 90°, 180° y
+270°, con la MediaBox desplazada y con la CropBox más pequeña), uno y varios trazos, un trazo de un solo punto, uno de 500 y
+una marca con 10 000 puntos justos, grosores y opacidades (y sin ellos: los de siempre), sin color, un id con letras de más de
+255, rehacer (otro sitio, color, grosor y opacidad; en otra página; una marca de otro programa rehecha a mano, que conserva su
+autor y su fecha), borrar por /NM y por el id de respaldo, en el PDF dañado y los trazos mal escritos (sin puntos, más de
+10 000, un punto mal escrito, un grosor o una opacidad raros), que los dos caminos rechazan («trazo») sin tocar el PDF.
 
 Compara, vuelta a vuelta: la respuesta; los bytes del original, intactos al principio; todos los objetos del PDF, con sus
 flujos tal cual (comprimidos) y descomprimidos, salvo las fechas de ahora (/M y /CreationDate) y el /ID (que MuPDF cambia al azar al guardar, en el final y en los
@@ -29,6 +35,7 @@ import argparse
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -199,7 +206,62 @@ def vueltas(ruta):
     v3 = {"poner": [{"id": "caja-vieja", "tipo": "otra", "comentario": "de otro programa", "lineas": []}], "quitar": []}
     v4 = {"poner": [{"id": "no-esta", "tipo": "otra", "comentario": "nada"}], "quitar": ["tampoco"]}
     return [("las seis clases y los ids raros", lambda r: v1), ("borrar, rehacer y mover", v2),
-            ("una marca de otro programa (va a Python)", lambda r: v3), ("nada que hacer", lambda r: v4)]
+            ("una marca de otro programa (va a Python)", lambda r: v3), ("nada que hacer", lambda r: v4)] + trazos()
+
+
+def trazo(ident, pagina, puntos, **datos):
+    """Una marca de lo escrito a mano (0.61) como la manda la Mesa: sus trazos y, en «lineas», la página y el recuadro"""
+    xs = [p[0] for t in puntos for p in t]
+    ys = [p[1] for t in puntos for p in t]
+    marca = {"id": ident, "tipo": "trazo", "trazos": puntos, "comentario": "", "texto": "", "tamano": 0,
+             "lineas": [linea(pagina, min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))]}
+    marca.update(datos)
+    return marca
+
+
+def trazos():
+    """0.61: lo escrito a mano por los dos caminos, en el mismo PDF de las vueltas de antes"""
+    onda = [[100 + k * 0.8, 400 + 30 * math.sin(k / 20)] for k in range(500)]
+    diez_mil = [[[50 + k * 0.05, 100 + (k % 50)] for k in range(5000)], [[60 + k * 0.05, 200 + (k % 70) * 0.5] for k in range(5000)]]
+    t1 = {"poner": [
+        trazo("tcee-t1", 1, [[[150, 300], [200.5, 333.25], [260, 410]]], color="#1C1C1F", grosor=2.5, opacidad=1.0,
+              comentario="A mano: canción «» (paréntesis) \\ barra"),
+        trazo("tcee-t2", 2, [[[100, 500], [300, 505]], [[100, 520], [300, 525], [310, 540]], [[120, 560]]], color="#F2C94C",
+              grosor=12, opacidad=0.4),                                   # girada 90°: el rotulador, tres trazos, uno de un punto
+        trazo("tcee-t3", 3, [[[200, 600]]], color="#E03131"),            # la MediaBox desplazada: un punto, grosor y opacidad de siempre
+        trazo("tcee-t4", 4, [[[100, 300], [100, 400]], [[150, 300], [250, 300]]], color="#1971C2", grosor=1.5,
+              opacidad=0.75),                                             # girada 270° con la CropBox: dos rectas (recuadros sin ancho)
+        trazo("tcee-t5", 5, [onda], color="#9B59B6", grosor=1),         # girada 180°: 500 puntos
+        trazo("tcee-trazo-ñandú 😀", 1, [[[400, 100], [450.123456, 150.987654]]]),   # sin color: la tinta de siempre
+        trazo("tcee-t-max", 3, diez_mil, color="#6FCF97", grosor=0.5),  # 10 000 puntos justos
+        trazo("tcee-t-raro", 1, [[[-0.0, 10], [20, -0.0]], [[1e2, 2E1], [3, 4]]], grosor=3, opacidad=1),
+        dict(trazo("tcee-t-dos", 2, [[[300, 200], [350, 250]]], color="#56CCF2"),
+             lineas=[linea(2, 300, 200, 50, 50), linea(1, 300, 200, 50, 50)]),   # dos páginas: solo en la primera
+        dict(trazo("tcee-t-fuera", 1, [[[1, 1], [2, 2]]]), lineas=[linea(9, 1, 1, 1, 1)]),   # fuera del PDF: no cuenta
+        dict(trazo("tcee-t-sin", 1, [[[1, 1], [2, 2]]]), lineas=[]),                        # sin líneas: no cuenta
+    ], "quitar": []}
+
+    def t2(r):
+        # uno propio y el de otro programa (de crear(), de (200, 150) a (260, 190) en el espacio del PDF), por su recuadro
+        return {"quitar": ["tcee-t3", respaldo(r, 1, "Ink", (200, 792 - 190))],
+                "poner": [
+                    trazo("tcee-t1", 1, [[[160, 310], [210, 340], [215, 330]]], color="#E03131", grosor=4, opacidad=0.5,
+                          comentario="rehecho"),                          # otro sitio, color, grosor y opacidad
+                    trazo("tcee-t2", 3, [[[100, 500], [300, 505]]], color="#F2C94C", grosor=12, opacidad=0.4),   # a otra página
+                    trazo("acrobat-123", 1, [[[100, 480], [200, 494]]], color="#1C1C1F"),   # de otro programa: su autor y su fecha
+                ]}
+
+    malos = [("sin puntos", {"trazos": [[[1, 1]], []]}),
+             ("con más de 10 000 puntos", {"trazos": [[[1, 1]] * 6000, [[2, 2]] * 4001]}),
+             ("con un punto mal escrito", {"trazos": [[[1, 1], [2, "3"]]]}),
+             ("con un grosor raro", {"grosor": 0}),
+             ("con una opacidad rara", {"opacidad": 1.5})]
+    vueltas_malas = []
+    for nombre, datos in malos:
+        enc = {"poner": [{"id": "r-bien", "tipo": "resaltado", "lineas": [linea(1, 100, 700)]},
+                         dict(trazo("tcee-mal", 1, [[[10, 10], [20, 20]]]), **datos)], "quitar": ["tcee-t1"]}
+        vueltas_malas.append(("un trazo %s (no se guarda nada)" % nombre, lambda r, enc=enc: enc))
+    return [("los trazos a mano", lambda r: t1), ("rehacer y borrar trazos", t2)] + vueltas_malas
 
 
 def lanzar(programa, encargo, carpeta, nombre):
@@ -260,17 +322,24 @@ def dibujo_y_marcas(ruta, pdfium, visor, otra=None):
     return None
 
 
-def comparar(nombre, original, a, b, ra, rb, pdfium, visor):
-    """Lo que tiene que salir igual entre a (Python) y b (C) tras un encargo"""
+def comparar(nombre, original, a, b, ra, rb, pdfium, visor, antes=None):
+    """Lo que tiene que salir igual entre a (Python) y b (C) tras un encargo. `antes`: los bytes de los dos antes del encargo,
+    para ver que uno que no se guarda (0.61: los trazos mal escritos) no los toca"""
     claves = ("ok", "codigo", "incremental", "puestas", "quitadas")
     comprobar({k: ra.get(k) for k in claves} == {k: rb.get(k) for k in claves},
               "%s: la misma respuesta: %s" % (nombre, {k: rb.get(k) for k in claves if k in rb}))
     if not (ra.get("ok") and rb.get("ok")):
+        if antes and not ra.get("ok") and not rb.get("ok"):
+            comprobar(open(a, "rb").read() == antes[0] and open(b, "rb").read() == antes[1] and ra.get("error") == rb.get("error"),
+                      "%s: el mismo mensaje y los dos PDF, sin tocar" % nombre)
         return
     datos = open(original, "rb").read()
     da, db = open(a, "rb").read(), open(b, "rb").read()
     if ra.get("incremental"):
-        comprobar(da[:len(datos)] == datos and db[:len(datos)] == datos,
+        # cada uno con lo que tenía él antes (0.61): los dos no son iguales byte a byte, porque MuPDF hace el /ID nuevo de cada
+        # guardado con la hora, y basta con que los dos caminos guarden en segundos distintos
+        pa, pb = antes if antes else (datos, datos)
+        comprobar(da[:len(pa)] == pa and db[:len(pb)] == pb and len(da) >= len(pa) and len(db) >= len(pb),
                   "%s: el original, intacto al principio de los dos (se añade al final)" % nombre)
     oa, fa, pa = objetos(a)
     ob, fb, pb = objetos(b)
@@ -295,10 +364,13 @@ def comparar(nombre, original, a, b, ra, rb, pdfium, visor):
 
 
 def con_c(c, encargo, carpeta, nombre, cuenta):
-    """La herramienta en C y, si contesta «usar-python», Python (como la app)"""
+    """La herramienta en C y, si contesta «usar-python», Python (como la app). Apunta si el encargo llevaba trazos a mano y
+    pasó a Python: en el iPad sería un fallo (0.61)"""
     r = lanzar([c], encargo, carpeta, nombre)
     if r.get("codigo") == "usar-python":
         cuenta["python"] += 1
+        if any(isinstance(m, dict) and m.get("tipo") == "trazo" for m in encargo.get("poner") or []):
+            cuenta["trazos-a-python"].append(r.get("error"))
         return lanzar([sys.executable, "-I", GUARDAR], encargo, carpeta, nombre)
     cuenta["c"] += 1
     return r
@@ -316,9 +388,10 @@ def serie(titulo, base, carpeta, c, pdfium, visor, cuenta, encargos):
         ea, eb = hacer(a), hacer(b)
         ea = dict(ea, pdf=a)
         eb = dict(eb, pdf=b)
+        antes = (open(a, "rb").read(), open(b, "rb").read())
         ra = lanzar([sys.executable, "-I", GUARDAR], ea, carpeta, "encargo-python.json")
         rb = con_c(c, eb, carpeta, "encargo-c.json", cuenta)
-        comparar(nombre, original, a, b, ra, rb, pdfium, visor)
+        comparar(nombre, original, a, b, ra, rb, pdfium, visor, antes)
 
 
 def corpus(carpeta_corpus, carpeta, c, pdfium, visor, cuenta):
@@ -342,6 +415,8 @@ def corpus(carpeta_corpus, carpeta, c, pdfium, visor, cuenta):
             {"id": "c-s", "tipo": "subrayado", "lineas": [linea(1, x, y + 20, 100, 10)]},
             {"id": "c-n", "tipo": "nota", "lineas": [linea(1, x + 150, y, 20, 20)]},
             {"id": "c-t", "tipo": "texto", "texto": "Un cuadro de prueba con tildes", "lineas": [linea(1, x + 200, y + 40, 80, 14)]},
+            trazo("c-a", 1, [[[x + 300, y], [x + 330, y + 25], [x + 360, y + 5]], [[x + 300, y + 40]]], color="#1971C2",
+                  grosor=2, opacidad=0.6),   # 0.61: lo escrito a mano
         ], "quitar": []}
         sub = os.path.join(carpeta, "corpus-%d" % k)
         os.makedirs(sub, exist_ok=True)
@@ -364,7 +439,7 @@ def main():
     a = p.parse_args()
     carpeta = a.carpeta or tempfile.mkdtemp(prefix="dos-caminos-")
     os.makedirs(carpeta, exist_ok=True)
-    cuenta = {"c": 0, "python": 0}
+    cuenta = {"c": 0, "python": 0, "trazos-a-python": []}
     base = os.path.join(carpeta, "prueba.pdf")
     crear(base)
     serie("PDF de prueba (cinco páginas)", base, carpeta, a.c, a.pdfium, a.visor, cuenta, vueltas(base))
@@ -373,6 +448,13 @@ def main():
     enc = {"poner": [{"id": "r-1", "tipo": "resaltado", "lineas": [linea(1, 100, 700)]},
                      {"id": "r-n", "tipo": "nota", "lineas": [linea(1, 300, 600, 20, 20)]}], "quitar": []}
     serie("PDF dañado (se guarda entero)", roto, carpeta, a.c, a.pdfium, a.visor, cuenta, [("dañado", lambda r: enc)])
+    enc_t = {"poner": [trazo("r-t", 2, [[[100, 600], [200, 650], [250, 610]], [[300, 600]]], color="#D6336C", grosor=3,
+                             opacidad=0.4),
+                       {"id": "r-1", "tipo": "resaltado", "lineas": [linea(1, 100, 680)]}], "quitar": []}
+    serie("PDF dañado con trazos a mano (0.61; se guarda entero)", roto, carpeta, a.c, a.pdfium, a.visor, cuenta,
+          [("dañado, con trazos", lambda r: enc_t)])
+    comprobar(not cuenta["trazos-a-python"], "lo escrito a mano nunca pasa a Python (el iPad no lo tiene)%s" %
+              ("" if not cuenta["trazos-a-python"] else ": %s" % cuenta["trazos-a-python"][:3]))
     if a.corpus and os.path.isdir(a.corpus):
         corpus(a.corpus, carpeta, a.c, a.pdfium, a.visor, cuenta)
     if a.pdfium or a.visor:

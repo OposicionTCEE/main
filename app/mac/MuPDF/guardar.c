@@ -8,6 +8,11 @@
  * PyMuPDF van en los comentarios, para cotejarlas. Lo que PyMuPDF haría de otra forma que aquí no se copia (redibujar marcas de
  * otros programas, encargos con datos raros) o cualquier fallo de MuPDF antes de guardar acaban en «usar-python» sin escribir
  * nada: la app lo repite entonces con mesa_guardar.py, que da el resultado de siempre.
+ *
+ * Desde la 0.61, el séptimo tipo, «trazo» (lo escrito a mano con el Apple Pencil, una anotación Ink): Page.add_ink_annot y
+ * después set_border, set_colors y set_opacity, como Pdf.trazo. Sus datos propios («trazos», «grosor», «opacidad») se revisan
+ * antes que nada con la misma regla en los dos (revisar_trazos) y, si están mal, se contesta «trazo» sin tocar el PDF: nunca
+ * van a Python, que el iPad no tiene.
  */
 #include "guardar.h"
 
@@ -588,6 +593,8 @@ typedef struct {
 	quizas tamano;
 	linea *lineas;
 	size_t n_lineas;
+	nodo *trazos;                                  /* tipo trazo (0.61): la lista de trazos, ya revisada (revisar_trazos) */
+	double grosor, opacidad;                       /* tipo trazo: los del encargo o, si faltan, GROSOR y 1 */
 } marca;
 
 typedef struct {
@@ -618,6 +625,87 @@ static int j_texto_py(nodo *v, const char **s, size_t *n, const char **motivo)
 	*s = v->texto;
 	*n = v->largo;
 	return 1;
+}
+
+/* Lo escrito a mano (0.61): como mucho, TRAZO_PUNTOS puntos por marca; el grosor, en puntos del PDF; lo mismo en
+   mesa_guardar.py */
+#define TRAZO_PUNTOS 10000
+#define GROSOR 2.5
+#define GROSOR_MAXIMO 200
+
+/* numero_trazo de mesa_guardar.py: solo un número de verdad (ni un texto ni un booleano), finito y por debajo de 1e6. Más
+   estricto que numero() a propósito: así nunca hay que pasar un trazo a Python */
+static int numero_trazo(const nodo *v, double *x)
+{
+	if (!v || v->tipo != JN_NUMERO || v->raro || !isfinite(v->numero) || fabs(v->numero) >= 1e6) return 0;
+	*x = v->entero && v->numero == 0 ? 0.0 : v->numero;   /* en Python, el int -0 es 0 */
+	return 1;
+}
+
+static int es_trazo(const nodo *tipo)
+{
+	return tipo && tipo->tipo == JN_TEXTO && tipo->largo == 5 && memcmp(tipo->texto, "trazo", 5) == 0;
+}
+
+/* Lo que se contesta (TRAZO_MAL de mesa_guardar.py), con el número de la marca en «poner», desde 1 */
+static const char *const TRAZO_SIN_PUNTOS = "Un trazo a mano sin puntos (la marca %d del encargo): no se ha guardado nada.";
+static const char *const TRAZO_DEMASIADOS =
+	"Un trazo a mano con más de 10 000 puntos (la marca %d del encargo): no se ha guardado nada.";
+static const char *const TRAZO_MAL_ESCRITO = "Un trazo a mano mal escrito (la marca %d del encargo; «trazos» es una lista de "
+	"trazos, y cada punto, [x, y], dos números): no se ha guardado nada.";
+static const char *const TRAZO_GROSOR =
+	"Un trazo a mano con un grosor raro (la marca %d del encargo; más de 0 y hasta 200 puntos): no se ha guardado nada.";
+static const char *const TRAZO_OPACIDAD =
+	"Un trazo a mano con una opacidad rara (la marca %d del encargo; más de 0 y hasta 1): no se ha guardado nada.";
+
+/* Lo que tiene mal una marca de tipo trazo, o NULL: los puntos, trazo a trazo (sin puntos, demasiados, mal escritos), el
+   grosor y la opacidad, por ese orden */
+static const char *trazo_mal(nodo *o)
+{
+	nodo *t = j_clave(o, "trazos");
+	if (!t || t->tipo == JN_NULO || (t->tipo == JN_LISTA && t->n == 0)) return TRAZO_SIN_PUNTOS;
+	if (t->tipo != JN_LISTA) return TRAZO_MAL_ESCRITO;
+	size_t total = 0;
+	double v;
+	for (size_t i = 0; i < t->n; i++)
+	{
+		nodo *trazo = t->hijos[i];
+		if (trazo->tipo != JN_LISTA) return TRAZO_MAL_ESCRITO;
+		if (trazo->n == 0) return TRAZO_SIN_PUNTOS;
+		total += trazo->n;
+		if (total > TRAZO_PUNTOS) return TRAZO_DEMASIADOS;
+		for (size_t j = 0; j < trazo->n; j++)
+		{
+			nodo *p = trazo->hijos[j];
+			if (p->tipo != JN_LISTA || p->n != 2 || !numero_trazo(p->hijos[0], &v) || !numero_trazo(p->hijos[1], &v))
+				return TRAZO_MAL_ESCRITO;
+		}
+	}
+	nodo *g = j_clave(o, "grosor");
+	if (g && g->tipo != JN_NULO && !(numero_trazo(g, &v) && v > 0 && v <= GROSOR_MAXIMO)) return TRAZO_GROSOR;
+	nodo *op = j_clave(o, "opacidad");
+	if (op && op->tipo != JN_NULO && !(numero_trazo(op, &v) && v > 0 && v <= 1)) return TRAZO_OPACIDAD;
+	return NULL;
+}
+
+/* revisar_trazos de mesa_guardar.py: antes que nada del encargo, el primer trazo a mano que esté mal (1 y su mensaje en
+   `mensaje`) o 0 si todos están bien. Se contesta «trazo» sin abrir el PDF; nunca «usar-python» */
+static int revisar_trazos(nodo *raiz, char *mensaje, size_t tam)
+{
+	nodo *poner = j_clave(raiz, "poner");
+	if (!poner || poner->tipo != JN_LISTA) return 0;   /* sin una lista no hay marcas (el resto, como siempre) */
+	for (size_t k = 0; k < poner->n; k++)
+	{
+		nodo *o = poner->hijos[k];
+		if (o->tipo != JN_OBJETO || !es_trazo(j_clave(o, "tipo"))) continue;
+		const char *mal = trazo_mal(o);
+		if (mal)
+		{
+			snprintf(mensaje, tam, mal, (int)(k + 1));
+			return 1;
+		}
+	}
+	return 0;
 }
 
 static int leer_encargo(nodo *raiz, encargo *e, monton *m, const char **motivo)
@@ -682,6 +770,14 @@ static int leer_encargo(nodo *raiz, encargo *e, monton *m, const char **motivo)
 			if (j_verdad(color) && (color->tipo != JN_TEXTO || color->sustituto)) { *motivo = "un color raro"; return 0; }
 			mc->color = j_verdad(color) ? color : NULL;
 			if (!j_numero_py(j_clave(o, "tamano"), &mc->tamano, motivo)) return 0;
+			if (es_trazo(tipo))
+			{
+				/* lo escrito a mano: ya revisado (revisar_trazos); si faltan el grosor o la opacidad, los de siempre */
+				double v;
+				mc->trazos = j_clave(o, "trazos");
+				mc->grosor = numero_trazo(j_clave(o, "grosor"), &v) ? v : GROSOR;
+				mc->opacidad = numero_trazo(j_clave(o, "opacidad"), &v) ? v : 1.0;
+			}
 			nodo *lineas = j_clave(o, "lineas");
 			if (j_verdad(lineas))
 			{
@@ -1666,13 +1762,15 @@ static void poner_da(estado *e, pdf_annot *a, int ncol, const double col[4], con
 }
 
 /* Annot.update() sin argumentos (como lo llama mesa_guardar.py), para las clases de la Mesa: resaltado, subrayado, tachado,
-   nota y cuadro de texto. Lo que PyMuPDF haría además (rayas, giros, rellenos de cuadros) va a Python */
+   nota, cuadro de texto y, desde la 0.61, lo escrito a mano (Ink: lo mismo que un resaltado; sus rayas y su giro no los
+   tiene nunca, porque solo se actualiza la que se acaba de crear). Lo que PyMuPDF haría además (rayas, giros, rellenos de
+   cuadros) va a Python */
 static void actualizar(estado *e, pdf_annot *a)
 {
 	fz_context *ctx = e->ctx;
 	enum pdf_annot_type t = pdf_annot_type(ctx, a);
 	if (t != PDF_ANNOT_HIGHLIGHT && t != PDF_ANNOT_UNDERLINE && t != PDF_ANNOT_STRIKE_OUT && t != PDF_ANNOT_TEXT &&
-	    t != PDF_ANNOT_FREE_TEXT)
+	    t != PDF_ANNOT_FREE_TEXT && t != PDF_ANNOT_INK)
 		A_PYTHON(e, "una anotación de una clase que no es de la Mesa");
 	if (con_rayas(e, a)) A_PYTHON(e, "una anotación con rayas en el borde");
 	char bm[128];
@@ -1728,9 +1826,9 @@ static void actualizar(estado *e, pdf_annot *a)
 			fz_append_string(ctx, nuevo, "\nQ\n");
 			poner_apariencia(e, a, nuevo);
 		}
-		/* el giro de una nota (/Rotate de la propia anotación): PyMuPDF la gira; eso no se copia */
-		if (t == PDF_ANNOT_TEXT && pdf_dict_get(ctx, pdf_annot_obj(ctx, a), PDF_NAME(Rotate)))
-			A_PYTHON(e, "una nota girada");
+		/* el giro de una nota o de un trazo (/Rotate de la propia anotación): PyMuPDF la gira; eso no se copia */
+		if ((t == PDF_ANNOT_TEXT || t == PDF_ANNOT_INK) && pdf_dict_get(ctx, pdf_annot_obj(ctx, a), PDF_NAME(Rotate)))
+			A_PYTHON(e, t == PDF_ANNOT_TEXT ? "una nota girada" : "un trazo girado");
 	}
 	fz_always(ctx)
 	{
@@ -1952,6 +2050,154 @@ static pdf_annot *crear_nota(estado *e, pdf_page *p, const linea *l, const doubl
 	return a;
 }
 
+/* JM_get_border_style: el estilo del borde por su primera letra (S si no hay o no se conoce) */
+static pdf_obj *estilo_borde(const char *s)
+{
+	switch (s[0])
+	{
+	case 'b': case 'B': return PDF_NAME(B);
+	case 'd': case 'D': return PDF_NAME(D);
+	case 'i': case 'I': return PDF_NAME(I);
+	case 'u': case 'U': return PDF_NAME(U);
+	default: return PDF_NAME(S);
+	}
+}
+
+/* Annot.set_border(width=grosor) → JM_annot_set_border: lo que tenía (JM_annot_border: las rayas de /Border, si tiene cuatro
+   partes, y las de /BS /D, por ese orden; el estilo de /BS /S y las nubes de /BE /I), fuera /BS, /BE y /Border, y otra vez
+   /BS con las rayas (/D), el grosor (/W) y el estilo (/S, o /D si hay rayas) y, si las había, las nubes */
+static void poner_grosor(estado *e, pdf_annot *a, double grosor)
+{
+	fz_context *ctx = e->ctx;
+	pdf_obj *obj = pdf_annot_obj(ctx, a);
+	pdf_obj *borde = pdf_dict_get(ctx, obj, PDF_NAME(Border));
+	pdf_obj *d1 = pdf_is_array(ctx, borde) && pdf_array_len(ctx, borde) == 4 ? pdf_array_get(ctx, borde, 3) : NULL;
+	pdf_obj *bs = pdf_dict_get(ctx, obj, PDF_NAME(BS));
+	pdf_obj *d2 = bs ? pdf_dict_get(ctx, bs, PDF_NAME(D)) : NULL;
+	int n1 = pdf_array_len(ctx, d1), n2 = pdf_array_len(ctx, d2);
+	int *rayas = reservar(e->m, ((size_t)n1 + (size_t)n2 + 1) * sizeof(int));
+	if (!rayas) A_PYTHON(e, "sin memoria");
+	int nr = 0;
+	for (int i = 0; i < n1; i++) rayas[nr++] = pdf_to_int(ctx, pdf_array_get(ctx, d1, i));
+	for (int i = 0; i < n2; i++) rayas[nr++] = pdf_to_int(ctx, pdf_array_get(ctx, d2, i));
+	char estilo[2] = "";
+	if (bs) estilo[0] = pdf_to_name(ctx, pdf_dict_get(ctx, bs, PDF_NAME(S)))[0];
+	pdf_obj *be = pdf_dict_get(ctx, obj, PDF_NAME(BE));
+	int nubes = be ? pdf_to_int(ctx, pdf_dict_get(ctx, be, PDF_NAME(I))) : -1;
+
+	pdf_dict_del(ctx, obj, PDF_NAME(BS));
+	pdf_dict_del(ctx, obj, PDF_NAME(BE));
+	pdf_dict_del(ctx, obj, PDF_NAME(Border));
+	if (nr > 0)
+	{
+		pdf_obj *d = pdf_new_array(ctx, e->pdf, nr);
+		fz_try(ctx)
+		{
+			for (int i = 0; i < nr; i++) pdf_array_push_int(ctx, d, rayas[i]);
+			pdf_dict_putl(ctx, obj, d, PDF_NAME(BS), PDF_NAME(D), NULL);
+		}
+		fz_always(ctx)
+			pdf_drop_obj(ctx, d);
+		fz_catch(ctx)
+			fz_rethrow(ctx);
+	}
+	pdf_dict_putl_drop(ctx, obj, pdf_new_real(ctx, (float)grosor), PDF_NAME(BS), PDF_NAME(W), NULL);
+	pdf_dict_putl(ctx, obj, nr > 0 ? PDF_NAME(D) : estilo_borde(estilo), PDF_NAME(BS), PDF_NAME(S), NULL);
+	if (nubes > 0)
+	{
+		pdf_dict_put_dict(ctx, obj, PDF_NAME(BE), 2);
+		pdf_obj *o = pdf_dict_get(ctx, obj, PDF_NAME(BE));
+		pdf_dict_put(ctx, o, PDF_NAME(S), PDF_NAME(C));
+		pdf_dict_put_int(ctx, o, PDF_NAME(I), nubes);
+	}
+}
+
+/* Pdf.trazo (0.61): lo escrito a mano. Cada punto, Point(x, y) * page.transformation_matrix (la matriz de los recuadros de
+   las otras marcas, con la página como esté); después Page.add_ink_annot: la página sin girar mientras, y en _add_ink_annot
+   la /InkList con cada punto pasado por la inversa de pdf_page_transform, pdf_update_annot y el /NM «fitz-A<n>»; y, con la
+   página otra vez con su giro, set_border(width=grosor), set_colors(stroke=tinta) y set_opacity(opacidad) */
+static pdf_annot *crear_trazo(estado *e, pdf_page *p, const marca *m, const double tinta[3])
+{
+	fz_context *ctx = e->ctx;
+	const nodo *trazos = m->trazos;
+	size_t total = 0;
+	for (size_t i = 0; i < trazos->n; i++) total += trazos->hijos[i]->n;
+	fz_point *pts = reservar(e->m, (total + 1) * sizeof(fz_point));
+	if (!pts) A_PYTHON(e, "sin memoria");
+	fz_matrix mp = matriz_pagina(e, p);
+	size_t q = 0;
+	for (size_t i = 0; i < trazos->n; i++)
+		for (size_t j = 0; j < trazos->hijos[i]->n; j++)
+		{
+			const nodo *pt = trazos->hijos[i]->hijos[j];
+			double x = 0, y = 0;
+			numero_trazo(pt->hijos[0], &x);
+			numero_trazo(pt->hijos[1], &y);
+			pts[q++] = fz_transform_point(fz_make_point((float)x, (float)y), mp);
+		}
+
+	int giro = giro_pagina(e, p);
+	pdf_annot *a = NULL;
+	pdf_obj *lista = NULL, *trazo = NULL;
+	fz_var(a);
+	fz_var(lista);
+	fz_var(trazo);
+	if (giro) pdf_dict_put_int(ctx, p->obj, PDF_NAME(Rotate), 0);
+	fz_try(ctx)
+	{
+		fz_rect caja;
+		fz_matrix ctm;
+		pdf_page_transform(ctx, p, &caja, &ctm);
+		fz_matrix inv = fz_invert_matrix(ctm);
+		a = pdf_create_annot(ctx, p, PDF_ANNOT_INK);
+		pdf_obj *obj = pdf_annot_obj(ctx, a);
+		lista = pdf_new_array(ctx, e->pdf, (int)trazos->n);
+		q = 0;
+		for (size_t i = 0; i < trazos->n; i++)
+		{
+			size_t n1 = trazos->hijos[i]->n;
+			trazo = pdf_new_array(ctx, e->pdf, (int)(2 * n1));
+			for (size_t j = 0; j < n1; j++)
+			{
+				fz_point r = fz_transform_point(pts[q++], inv);
+				pdf_array_push_real(ctx, trazo, r.x);
+				pdf_array_push_real(ctx, trazo, r.y);
+			}
+			pdf_array_push(ctx, lista, trazo);
+			pdf_drop_obj(ctx, trazo);
+			trazo = NULL;
+		}
+		pdf_dict_put(ctx, obj, PDF_NAME(InkList), lista);
+		pdf_update_annot(ctx, a);
+		poner_id_inicial(e, p, a);
+	}
+	fz_always(ctx)
+	{
+		pdf_drop_obj(ctx, trazo);
+		pdf_drop_obj(ctx, lista);
+		if (giro) pdf_dict_put_int(ctx, p->obj, PDF_NAME(Rotate), giro);
+	}
+	fz_catch(ctx)
+	{
+		pdf_drop_annot(ctx, a);
+		fz_rethrow(ctx);
+	}
+	fz_try(ctx)
+	{
+		poner_grosor(e, a, m->grosor);
+		char c[200];
+		colores_pdf(ctx, tinta, c, sizeof c);
+		poner_clave(e, pdf_to_num(ctx, pdf_annot_obj(ctx, a)), "C", c);
+		pdf_set_annot_opacity(ctx, a, (float)m->opacidad);
+	}
+	fz_catch(ctx)
+	{
+		pdf_drop_annot(ctx, a);
+		fz_rethrow(ctx);
+	}
+	return a;
+}
+
 /* int(numero(linea["pagina"]) or 0) - 1 */
 static long pagina_de(const linea *l)
 {
@@ -1962,7 +2208,8 @@ static long pagina_de(const linea *l)
 static int propio(const marca *m)
 {
 	return es(m->tipo, m->tipo_n, "resaltado") || es(m->tipo, m->tipo_n, "subrayado") || es(m->tipo, m->tipo_n, "tachado") ||
-		es(m->tipo, m->tipo_n, "mensaje") || es(m->tipo, m->tipo_n, "texto") || es(m->tipo, m->tipo_n, "nota");
+		es(m->tipo, m->tipo_n, "mensaje") || es(m->tipo, m->tipo_n, "texto") || es(m->tipo, m->tipo_n, "nota") ||
+		es(m->tipo, m->tipo_n, "trazo");
 }
 
 /* Pdf.poner: las anotaciones que se han hecho (o cambiado) para una marca */
@@ -1971,6 +2218,7 @@ static int poner(estado *e, const marca *m)
 	fz_context *ctx = e->ctx;
 	if (m->id_n == 0) return 0;
 	int nota = es(m->tipo, m->tipo_n, "nota");
+	int trazo = es(m->tipo, m->tipo_n, "trazo");
 	char *comentario = copiar_texto(e, m->comentario, m->comentario_n);
 	if (!propio(m) || (nota && buscar(e, m->id, m->id_n).n > 0))
 	{
@@ -2042,6 +2290,12 @@ static int poner(estado *e, const marca *m)
 				leer_color(m->color, AMARILLO, c);
 				a = crear_nota(e, p, suyas[0], c);
 			}
+			else if (trazo)
+			{
+				/* solo la página de la línea: un trazo recto tiene un recuadro sin ancho o sin alto */
+				leer_color(m->color, TINTA, c);
+				a = crear_trazo(e, p, m, c);
+			}
 			else
 			{
 				size_t nz = 0;
@@ -2088,7 +2342,8 @@ static int poner(estado *e, const marca *m)
 		}
 		fz_catch(ctx)
 			fz_rethrow(ctx);
-		if (hecha && (es(m->tipo, m->tipo_n, "texto") || nota)) break;   /* un cuadro o una nota van en una sola página */
+		/* un cuadro, una nota o lo escrito a mano van en una sola página */
+		if (hecha && (es(m->tipo, m->tipo_n, "texto") || nota || trazo)) break;
 	}
 	return hechas;
 }
@@ -2264,6 +2519,13 @@ char *tcee_guardar(const char *texto, size_t largo)
 		snprintf(buf, sizeof buf, "No se puede leer el encargo: %s", m.sin_memoria ? "sin memoria" : l.mensaje);
 		soltar_monton(&m);
 		return respuesta_fallo("encargo", buf);
+	}
+	/* los trazos a mano, antes que nada (como mesa_guardar.py tras json.load): si uno está mal, «trazo», sin abrir el PDF */
+	char mensaje_trazo[320];
+	if (revisar_trazos(raiz, mensaje_trazo, sizeof mensaje_trazo))
+	{
+		soltar_monton(&m);
+		return respuesta_fallo("trazo", mensaje_trazo);
 	}
 	encargo enc = { 0 };
 	const char *motivo = NULL;

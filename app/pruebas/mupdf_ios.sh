@@ -8,6 +8,9 @@
 # (con las bibliotecas del Mac y -lc++) y sus dos pruebas (guardar_dos_caminos.py --sin-dibujo y prueba_mesa_guardar.py),
 # la aprobación (solo si las dos aciertan) y lo que deja para la app (guardar.o para el simulador, las dos bibliotecas y la
 # licencia). Nunca hace fallar la tarea: sale siempre con 0. No compila nada de verdad: eso solo se ve en el Mac (VISOR.md §11).
+# Desde la 0.61, también para el iPad de verdad (segundo argumento «dispositivo»: build/dev-arm64, el objetivo
+# arm64-apple-ios17.0 con el SDK iphoneos, aprobado-dispositivo y dispositivo/), sin rehacer las del Mac si las dejó al día el
+# simulador, y sin tocar lo del simulador (ni lo del iPad al fabricar para el simulador).
 # Uso: bash app/pruebas/mupdf_ios.sh   (sale con 0 si todo está bien)
 set -u
 MAIN="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,7 +18,7 @@ SIM="$(mktemp -d "${TMPDIR:-/tmp}/sim-mupdf-ios.XXXXXX")"
 trap 'rm -rf "$SIM"' EXIT
 M="$SIM/TCEE/main"
 mkdir -p "$SIM/bin" "$SIM/home/.tcee/mesa/bin" "$M/scripts/visor" "$M/app/mac" "$M/app/ipad" "$SIM/sdk/iPhoneSimulator.sdk" \
-  "$SIM/sdk/MacOSX.sdk"
+  "$SIM/sdk/MacOSX.sdk" "$SIM/sdk/iPhoneOS.sdk"
 cp "$MAIN/scripts/instalar_mupdf_ios.sh" "$M/scripts/"
 cp -r "$MAIN/app/mac/MuPDF" "$M/app/mac/MuPDF"
 cp "$MAIN/app/mac/mupdf.conf" "$M/app/mac/"
@@ -55,33 +58,39 @@ echo "xcrun \$*" >> "$SIM/llamadas.txt"
 sdk=""
 [ "\$1" = "--sdk" ] && { sdk="\$2"; shift 2; }
 case "\$1" in
-  --show-sdk-path) [ "\$sdk" = "iphonesimulator" ] && echo "$SIM/sdk/iPhoneSimulator.sdk" || echo "$SIM/sdk/MacOSX.sdk" ;;
+  --show-sdk-path)
+    case "\$sdk" in
+      iphonesimulator) echo "$SIM/sdk/iPhoneSimulator.sdk" ;;
+      iphoneos) echo "$SIM/sdk/iPhoneOS.sdk" ;;
+      *) echo "$SIM/sdk/MacOSX.sdk" ;;
+    esac ;;
   --show-sdk-version) echo "27.3" ;;
   --find)
     [ -n "\${SIM_SIN_XCODE:-}" ] && [ "\$sdk" = "iphonesimulator" ] && exit 1
+    [ -n "\${SIM_SIN_IPHONEOS:-}" ] && [ "\$sdk" = "iphoneos" ] && exit 1
+    fin="mac"; [ "\$sdk" = "iphonesimulator" ] && fin="sim"; [ "\$sdk" = "iphoneos" ] && fin="dev"
     case "\$2" in
-      clang) [ "\$sdk" = "iphonesimulator" ] && echo "$SIM/bin/clang-sim" || echo "$SIM/bin/clang-mac" ;;
-      clang++) [ "\$sdk" = "iphonesimulator" ] && echo "$SIM/bin/clang++-sim" || echo "$SIM/bin/clang++-mac" ;;
-      ar|ranlib) echo "$SIM/bin/\$2-sim" ;;
+      clang|clang++) echo "$SIM/bin/\$2-\$fin" ;;
+      ar|ranlib) [ "\$fin" = "dev" ] && echo "$SIM/bin/\$2-dev" || echo "$SIM/bin/\$2-sim" ;;
     esac ;;
 esac
 exit 0
 FALSO
 # clang: con -c, el objeto; si no, la herramienta de prueba (un guion que dice su versión)
-for c in clang-sim clang-mac; do
+for c in clang-sim clang-mac clang-dev; do
 cat > "$SIM/bin/$c" <<FALSO
 #!/bin/bash
 [ "\$1" = "--version" ] && { echo "Apple clang version 27.0.0 (simulado)"; exit 0; }
 echo "$c \$*" >> "$SIM/llamadas.txt"
 salida=""; prev=""; objeto=""
 for a in "\$@"; do [ "\$prev" = "-o" ] && salida="\$a"; [ "\$a" = "-c" ] && objeto=1; prev="\$a"; done
-[ "$c" = clang-sim ] && [ -n "\$objeto" ] && [ -n "\${SIM_GUARDAR_NO_COMPILA:-}" ] && { echo "guardar.c:1:1: error: simulado"; exit 1; }
+[ "$c" != clang-mac ] && [ -n "\$objeto" ] && [ -n "\${SIM_GUARDAR_NO_COMPILA:-}" ] && { echo "guardar.c:1:1: error: simulado"; exit 1; }
 if [ -n "\$objeto" ]; then echo "objeto falso" > "\$salida"; exit 0; fi
 printf '#!/bin/bash\n[ "\$1" = "--version" ] && echo "tcee-guardar con MuPDF %s"\n' "\${SIM_VERSION_HERRAMIENTA:-$VERSION}" > "\$salida"
 chmod +x "\$salida"
 FALSO
 done
-for c in clang++-sim clang++-mac ar-sim ranlib-sim; do printf '#!/bin/bash\nexit 0\n' > "$SIM/bin/$c"; done
+for c in clang++-sim clang++-mac clang++-dev ar-sim ranlib-sim ar-dev ranlib-dev; do printf '#!/bin/bash\nexit 0\n' > "$SIM/bin/$c"; done
 # make: generate deja una señal; libs, las dos bibliotecas (y unos objetos sueltos) en OUT
 cat > "$SIM/bin/make" <<FALSO
 #!/bin/bash
@@ -132,17 +141,25 @@ DIR="$SIM/mupdf-ios"
 V="$DIR/$VERSION"
 MALOS=0
 TOTAL=0
-# caso NOMBRE SI(sí|no) PAQUETE(buenas|otras|malas) [VAR=valor…]; con PREVIO=1, sobre lo que dejó el caso anterior
+# caso NOMBRE SI(sí|no) PAQUETE(buenas|otras|malas) [VAR=valor…]; con PREVIO=1, sobre lo que dejó el caso anterior; con
+# DESTINO=dispositivo (0.61), para el iPad de verdad (si no, sin segundo argumento: el simulador, como siempre)
 caso() {
   local nombre="$1" esperado="$2" paquete="$3"; shift 3
   TOTAL=$((TOTAL + 1))
-  local v previo="" conf=""
+  local v previo="" conf="" destino=""
   for v in "$@"; do
     case "$v" in
       PREVIO=1) previo=1 ;;
       CONF=*) conf="${v#CONF=}" ;;
+      DESTINO=*) destino="${v#DESTINO=}" ;;
     esac
   done
+  local carpeta="simulador" para="el simulador" objetivo="-target arm64-apple-ios17.0-simulator -isysroot $SIM/sdk/iPhoneSimulator.sdk"
+  local clang="clang-sim" build="sim-arm64" aprobado="aprobado"
+  if [ "$destino" = "dispositivo" ]; then
+    carpeta="dispositivo"; para="el iPad"; objetivo="-target arm64-apple-ios17.0 -isysroot $SIM/sdk/iPhoneOS.sdk"
+    clang="clang-dev"; build="dev-arm64"; aprobado="aprobado-dispositivo"
+  fi
   [ -n "$previo" ] || rm -rf "$DIR"
   rm -f "$SIM/llamadas.txt" "$SIM/descargas.txt"
   poner_conf "$paquete" "$conf"
@@ -154,26 +171,27 @@ caso() {
       PREPARAR=paquete) rm -rf "$V/fuente" ;;        # el paquete ya descargado, sin descomprimir
     esac
   done
+  local argumentos=(17.0); [ -n "$destino" ] && argumentos+=("$destino")
   env -i PATH="$SIM/bin:/usr/bin:/bin" HOME="$SIM/home" TMPDIR="$SIM" TCEE_MUPDF_IOS_CONF="$CONF" TCEE_MUPDF_IOS_DIR="$DIR" \
-    $(printf '%s\n' "$@" | grep '^SIM_') bash "$M/scripts/instalar_mupdf_ios.sh" 17.0 > "$SIM/salida.txt" 2>&1
+    $(printf '%s\n' "$@" | grep '^SIM_') bash "$M/scripts/instalar_mupdf_ios.sh" "${argumentos[@]}" > "$SIM/salida.txt" 2>&1
   local codigo=$?
   [ -f "$SIM/python.aparte" ] && mv "$SIM/python.aparte" "$SIM/home/.tcee/mesa/bin/python"
   local motivo="" ultima
   ultima="$(tail -1 "$SIM/salida.txt")"
   [ "$codigo" = 0 ] || motivo="$motivo salió con $codigo (siempre 0);"
   if [ "$esperado" = "sí" ]; then
-    case "$ultima" in "MuPDF del iPad: sí (MuPDF $VERSION desde sus fuentes, para el simulador;"*) ;; *) motivo="$motivo dice «$ultima»;" ;; esac
+    case "$ultima" in "MuPDF del iPad: sí (MuPDF $VERSION desde sus fuentes, para $para;"*) ;; *) motivo="$motivo dice «$ultima»;" ;; esac
     local f
-    for f in guardar.o libmupdf.a libmupdf-third.a COPYING; do [ -s "$V/simulador/$f" ] || motivo="$motivo no dejó simulador/$f;"; done
-    grep -q "^biblioteca build/sim-arm64$" "$V/simulador/libmupdf.a" 2>/dev/null || motivo="$motivo libmupdf.a no es la del simulador;"
-    [ -s "$V/aprobado" ] || motivo="$motivo sin aprobar;"
-    grep -q "^mupdf=$VERSION$" "$V/aprobado" 2>/dev/null || motivo="$motivo la aprobación no dice la versión;"
-    grep -q "^clang-sim -c -O2 -std=c11 -Wall -target arm64-apple-ios17.0-simulator -isysroot $SIM/sdk/iPhoneSimulator.sdk -I $V/fuente/include $M/app/mac/MuPDF/guardar.c -o " \
-      "$SIM/llamadas.txt" || motivo="$motivo no compiló guardar.c para el simulador;"
+    for f in guardar.o libmupdf.a libmupdf-third.a COPYING; do [ -s "$V/$carpeta/$f" ] || motivo="$motivo no dejó $carpeta/$f;"; done
+    grep -q "^biblioteca build/$build$" "$V/$carpeta/libmupdf.a" 2>/dev/null || motivo="$motivo libmupdf.a no es la de $para;"
+    [ -s "$V/$aprobado" ] || motivo="$motivo sin aprobar;"
+    grep -q "^mupdf=$VERSION$" "$V/$aprobado" 2>/dev/null || motivo="$motivo la aprobación no dice la versión;"
+    grep -q "^$clang -c -O2 -std=c11 -Wall $objetivo -I $V/fuente/include $M/app/mac/MuPDF/guardar.c -o " \
+      "$SIM/llamadas.txt" || motivo="$motivo no compiló guardar.c para $para;"
   else
     case "$ultima" in "MuPDF del iPad: no ("*"). La app del iPad se fabrica sin guardar las marcas en el PDF.") ;;
       *) motivo="$motivo dice «$ultima»;" ;; esac
-    [ -e "$V/simulador/guardar.o" ] && [ -z "$previo" ] && motivo="$motivo dejó guardar.o sin poder;"
+    [ -e "$V/$carpeta/guardar.o" ] && [ -z "$previo" ] && motivo="$motivo dejó guardar.o sin poder;"
   fi
   # lo de cada caso
   for v in "$@"; do
@@ -185,7 +203,8 @@ caso() {
       DESCARGA=1) grep -qF "$MUPDF_FUENTE_URL" "$SIM/descargas.txt" 2>/dev/null || motivo="$motivo no descargó de $MUPDF_FUENTE_URL;" ;;
       SIN_DESCARGA=1) [ -f "$SIM/descargas.txt" ] && motivo="$motivo descargó sin hacer falta;" ;;
       SIN_PAQUETE=1) [ -e "$V/$MUPDF_FUENTE_FICHERO" ] && motivo="$motivo se quedó con lo descargado;" ;;
-      SIN_APROBAR=1) [ -e "$V/aprobado" ] && motivo="$motivo lo aprobó;" ;;
+      SIN_APROBAR=1) [ -e "$V/$aprobado" ] && motivo="$motivo lo aprobó;" ;;
+      QUEDA=*) [ -e "$V/${v#QUEDA=}" ] || motivo="$motivo quitó ${v#QUEDA=};" ;;
       SIN_SUELTOS=1) [ -n "$(find "$V/fuente/build" -name '*.o' -o -name '*.d' 2>/dev/null)" ] && motivo="$motivo dejó los objetos sueltos;" ;;
       GUARDAR_CAMBIADO=1) sed -i '/^\/\* cambiado \*\/$/d' "$M/app/mac/MuPDF/guardar.c" ;;
     esac
@@ -230,6 +249,35 @@ caso "guardar.c no compila para el simulador: no" no buenas SIM_GUARDAR_NO_COMPI
 caso "Mac sin chip de Apple: no" no buenas SIM_UNAME=x86_64 "TEXTO=no tiene chip de Apple" SIN_DESCARGA=1
 caso "sin el Python de la Mesa: no" no buenas SIN_PYTHON=1 "TEXTO=falta el Python de la Mesa" SIN_DESCARGA=1
 caso "sin las herramientas del simulador: no" no buenas SIM_SIN_XCODE=1 "TEXTO=faltan las herramientas de Xcode" SIN_DESCARGA=1
+
+# 0.61: el iPad de verdad (segundo argumento «dispositivo»). Primero el iPad solo y luego el simulador encima; después, al revés
+caso "el iPad, la primera vez: descarga, fabrica para el Mac y para el iPad (no el simulador), prueba y aprueba" sí buenas \
+  DESTINO=dispositivo DESCARGA=1 "LLAMADA=make generate (en fuente)" \
+  "LLAMADA=make -j8 OUT=build/mac-arm64 $OPC CC=$SIM/bin/clang-mac CXX=$SIM/bin/clang++-mac XCFLAGS=-arch arm64 -mmacosx-version-min=13.0 -isysroot $SIM/sdk/MacOSX.sdk" \
+  "LLAMADA=make -j8 OUT=build/dev-arm64 $OPC CC=$SIM/bin/clang-dev CXX=$SIM/bin/clang++-dev AR=$SIM/bin/ar-dev RANLIB=$SIM/bin/ranlib-dev XCFLAGS=-target arm64-apple-ios17.0 -isysroot $SIM/sdk/iPhoneOS.sdk" \
+  "SIN_LLAMADA=OUT=build/sim-arm64" "LLAMADA=guardar_dos_caminos.py --c" "LLAMADA=--sin-dibujo" "LLAMADA=prueba_mesa_guardar.py" \
+  SIN_SUELTOS=1 "TEXTO=Fabricando MuPDF para el iPad…" QUEDA=fabricado-mac-arm64.txt QUEDA=fabricado-dispositivo.txt
+caso "el iPad, la segunda vez: ni descarga, ni fabrica, ni vuelve a probar" sí buenas DESTINO=dispositivo PREVIO=1 SIN_DESCARGA=1 \
+  "SIN_LLAMADA=make" "SIN_LLAMADA=python" "SIN_TEXTO=Fabricando"
+caso "el simulador, después del iPad: lo suyo, sin tocar lo del iPad" sí buenas PREVIO=1 SIN_DESCARGA=1 \
+  "LLAMADA=OUT=build/sim-arm64" "SIN_LLAMADA=OUT=build/dev-arm64" QUEDA=dispositivo/guardar.o QUEDA=aprobado-dispositivo \
+  QUEDA=fabricado-dispositivo.txt
+caso "el iPad, después del simulador: nada que hacer otra vez" sí buenas DESTINO=dispositivo PREVIO=1 SIN_DESCARGA=1 \
+  "SIN_LLAMADA=make" "SIN_LLAMADA=python" QUEDA=aprobado
+caso "el iPad, con guardar.c cambiado: vuelve a probar, sin fabricar" sí buenas DESTINO=dispositivo PREVIO=1 GUARDAR_CAMBIADO=1 \
+  "SIN_LLAMADA=make -j8" "LLAMADA=guardar_dos_caminos.py" "LLAMADA=prueba_mesa_guardar.py"
+caso "el simulador solo (para lo que sigue)" sí buenas "LLAMADA=OUT=build/sim-arm64"
+caso "el iPad, tras el simulador solo: le valen las del Mac que dejó el simulador" sí buenas DESTINO=dispositivo PREVIO=1 \
+  SIN_DESCARGA=1 "SIN_LLAMADA=OUT=build/mac-arm64" "LLAMADA=OUT=build/dev-arm64" "LLAMADA=guardar_dos_caminos.py" QUEDA=aprobado
+caso "el iPad: no compila para él: no" no buenas DESTINO=dispositivo SIM_MAKE_FALLA=dev-arm64 \
+  "TEXTO=MuPDF no compila para el iPad" SIN_APROBAR=1
+caso "el iPad: guardar.c no compila para él: no" no buenas DESTINO=dispositivo SIM_GUARDAR_NO_COMPILA=1 \
+  "TEXTO=guardar.c no compila para el iPad"
+caso "el iPad: sin el SDK iphoneos: no" no buenas DESTINO=dispositivo SIM_SIN_IPHONEOS=1 \
+  "TEXTO=faltan las herramientas de Xcode para el iPad (el SDK iphoneos)" SIN_DESCARGA=1
+caso "el iPad, en un Mac sin chip de Apple: no" no buenas DESTINO=dispositivo SIM_UNAME=x86_64 \
+  "TEXTO=MuPDF se prueba en él para arm64" SIN_DESCARGA=1
+caso "otro destino: no" no buenas DESTINO=reloj "TEXTO=no sé fabricarlo para «reloj»" SIN_DESCARGA=1
 
 # lo fijo del repositorio: la versión del Mac, la dirección de Artifex con su nombre, el tamaño y la suma
 TOTAL=$((TOTAL + 1))

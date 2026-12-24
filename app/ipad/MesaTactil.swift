@@ -38,6 +38,11 @@
 // moverlos y ensanchar un cuadro por su asa, y deshacer y rehacer: cada pestaña lleva su historial (UndoManager), con cada
 // cambio de una marca y cómo estaba antes y después, como d.historial de mesa.js; sigue tras guardar (una marca que vuelve a
 // estar como en el fichero sale del diario) y lo usan ⌘Z y ⇧⌘Z, el menú Edición, los gestos de tres dedos y la paleta.
+// Desde la 0.61, el Lápiz (LapizTactil.swift): con él, el Apple Pencil escribe a mano en la página y los dedos desplazan y
+// eligen; cada trazo va a una marca «trazo» del diario (los seguidos, a la misma) y es un paso del historial; la Mesa los pinta
+// encima de la página y guardar.c los guarda como anotaciones Ink. Apretar el Pencil Pro y su doble toque hacen lo que diga
+// Ajustes › Apple Pencil (la paleta junto a la punta o cambiar entre el Lápiz y la herramienta de antes) y, al acercar la
+// punta, su sombra.
 
 import UIKit
 
@@ -90,6 +95,13 @@ final class PestanaTactil {
     /// 0.60.1: su historial de deshacer y rehacer (el de la 0.52 en el Mac: d.historial de mesa.js), con cada cambio de una
     /// marca y cómo estaba antes y después; sigue tras guardar y se va al cerrarla. Hasta 500 pasos
     let deshacer = UndoManager()
+    /// 0.61: lo escrito a mano: cada versión de unos trazos (por la clave que lleva en su texto cada marca «trazo»; no cambian
+    /// nunca, para que el historial pueda volver a cualquiera), lo guardado en esta sesión (id → versión y color: la Mesa lo
+    /// sigue pintando encima, porque la imagen de la página que ya se veía es de antes de guardar) y la marca a la que van los
+    /// trazos seguidos (su página, su versión y cuándo se levantó la punta, en ms de Medidas.ahora)
+    var versionesTrazo: [String: TrazoTactil] = [:]
+    var trazosGuardados: [String: (version: String, hex: String)] = [:]
+    var trazoSeguido: (id: String, pagina: Int, version: String, hasta: Double)?
 
     init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
         self.n = n
@@ -212,6 +224,16 @@ final class MesaTactil {
     private var tamanoTexto = HerramientasTactil.tamanoRecordado(UserDefaults.standard.double(forKey: HerramientasTactil.claveTamano)) {
         didSet { UserDefaults.standard.set(Double(tamanoTexto), forKey: HerramientasTactil.claveTamano) }
     }
+    /// 0.61: el color y el grosor del Lápiz (recordados), la herramienta de antes de elegirlo (el doble toque del Pencil y
+    /// apretarlo vuelven a ella) y las páginas cuya geometría se ha pedido para escribir en ellas
+    private var colorLapiz = LapizTactil.colorRecordado(UserDefaults.standard.string(forKey: LapizTactil.claveColor)) {
+        didSet { UserDefaults.standard.set(colorLapiz, forKey: LapizTactil.claveColor) }
+    }
+    private var grosorLapiz = LapizTactil.grosorRecordado(UserDefaults.standard.string(forKey: LapizTactil.claveGrosor)) {
+        didSet { UserDefaults.standard.set(grosorLapiz, forKey: LapizTactil.claveGrosor) }
+    }
+    private var antesDelLapiz = "seleccionar"
+    private var geometriasPedidas = Set<String>()
     private var escritura: EscrituraTactil?
     private var arrastre: ArrastreTactil?
     private var vezMovida = 0
@@ -418,6 +440,14 @@ final class MesaTactil {
         vista.alPincel = { [weak self] estado, inicio, c, enVista in self?.pincelar(estado, inicio, c, enVista) }
         vista.puedeMover = { [weak self] c in self?.queMover(c) != nil }
         vista.alMover = { [weak self] estado, inicio, c, enVista in self?.moverElegida(estado, inicio, c, enVista) }
+        // 0.61: el lápiz: cada trazo, el menú del Lápiz de la paleta, lo escrito que pinta la Mesa en cada página, apretar el
+        // Pencil Pro, su doble toque y la sombra de la punta
+        vista.alTrazo = { [weak self] puntos in self?.trazoNuevo(puntos, hora: Medidas.ahora()) }
+        vista.paleta.alLapiz = { [weak self] c, g in self?.elegirLapiz(c, g) }
+        vista.lienzo.trazosDe = { [weak self] p in self?.trazosPagina(p) }
+        vista.alApretarLapiz = { [weak self] accion, donde in self?.accionDelPencil(accion, donde, como: "apretar") }
+        vista.alDobleToqueLapiz = { [weak self] accion, donde in self?.accionDelPencil(accion, donde, como: "doble toque") }
+        vista.sombraDe = { [weak self] in self?.sombraLapiz() }
         deshacerEscritura.levelsOfUndo = 200
         escucharAvisos()
         escucharHistorial()
@@ -951,6 +981,7 @@ final class MesaTactil {
         } else {
             pedirDibujos()
         }
+        if herramienta == "lapiz" { pedirGeometriasVisibles() }     // 0.61
     }
 
     private func empezarZoom() {
@@ -2718,7 +2749,10 @@ final class MesaTactil {
     /// Lo que dice la paleta (la herramienta, el modo y el color) y, con el pincel, desplazar con dos dedos
     private func ponerPaleta() {
         vista.paleta.poner(herramienta: herramienta, modo: modoPincel, color: colorPincel)
+        vista.paleta.ponerLapiz(color: colorLapiz, grosor: grosorLapiz)        // 0.61
         vista.conPincel = HerramientasTactil.conPincel(herramienta)
+        vista.ponerTinta(MarcasTactil.color(LapizTactil.hex(color: colorLapiz)), grosor: LapizTactil.grosor(grosorLapiz))
+        vista.conLapiz = herramienta == "lapiz"
         refrescarHistorial()
     }
 
@@ -2742,14 +2776,20 @@ final class MesaTactil {
     private func ponerHerramienta(_ h: String, decir: Bool) {
         let antes = herramienta
         herramienta = h
+        if h == "lapiz" && antes != "lapiz" {
+            antesDelLapiz = antes               // 0.61: el doble toque del Pencil y apretarlo vuelven a ella
+            pedirGeometriasVisibles()
+        }
+        if h != "lapiz" { for t in pestanas.values { t.trazoSeguido = nil } }
         ponerPaleta()
         if decir {
             let color = (MarcasTactil.nombresColor[colorPincel] ?? colorPincel).lowercased()
-            let ayuda = HerramientasTactil.ayuda(h, modo: modoPincel, color: color)
+            let ayuda = HerramientasTactil.ayuda(h, modo: modoPincel, color: color, simulador: VistaLecturaTactil.simulador)
             if !ayuda.isEmpty { vista.decir(ayuda, segundos: 4) }
         }
-        if antes != h || h == "resaltador" {
-            RegistroTactil.anotar("lectura herramienta: \(h)" + (h == "resaltador" ? " (\(modoPincel), \(colorPincel))" : ""))
+        if antes != h || h == "resaltador" || h == "lapiz" {
+            let detalle = h == "resaltador" ? " (\(modoPincel), \(colorPincel))" : (h == "lapiz" ? " (\(colorLapiz), \(grosorLapiz))" : "")
+            RegistroTactil.anotar("lectura herramienta: \(h)" + detalle)
         }
         if haySeleccion, gesto == nil, h == "resaltador" || h == "comentario" {
             vista.ocultarMenu()
@@ -2814,6 +2854,149 @@ final class MesaTactil {
         pedirLetras(t, p)
         actualizarSeleccion()
         arrastrar(c, enVista)
+    }
+
+    // MARK: - El lápiz (0.61): escribir a mano con el Apple Pencil
+
+    /// Un color o un grosor del menú del Lápiz: el Lápiz, con ellos (los trazos que siguen van a otra marca)
+    private func elegirLapiz(_ c: String, _ g: String) {
+        if LapizTactil.colores.contains(where: { $0.id == c }) { colorLapiz = c }
+        if LapizTactil.grosores.contains(where: { $0.id == g }) { grosorLapiz = g }
+        terminarTexto()
+        for t in pestanas.values { t.trazoSeguido = nil }
+        ponerHerramienta("lapiz", decir: herramienta != "lapiz")
+    }
+
+    /// Un trazo acabado (sus puntos en el lienzo; `hora`, cuando se levantó la punta, en ms de Medidas.ahora): en la página
+    /// donde empezó, en el espacio del PDF. Va a la marca de los trazos seguidos si sigue valiendo (la misma página, menos de
+    /// 2 s desde el de antes, el mismo color y grosor, sin pasar de 10 000 puntos y la marca como la dejó el de antes: no se ha
+    /// deshecho ni cambiado) o a una marca nueva. Cada trazo, un paso del historial («Escribir a mano»). Si aún no se sabe la
+    /// geometría de la página, se pide y el trazo espera (los que lleguen mientras, detrás: la cola del motor va en orden)
+    private func trazoNuevo(_ puntos: [CGPoint], hora: Double) {
+        guard lecturaVisible, let t = pestanaActual(), let primero = puntos.first,
+              let p = Seleccion.paginaCercana(primero, marcos: t.disposicion.marcos) else {
+            RegistroTactil.anotar("lectura lápiz: un trazo fuera de las páginas, sin guardar")
+            return
+        }
+        guard let g = geometriaConocida(t, p) else {
+            guard let d = t.documento else {
+                vista.decir("Espera un momento: la página aún se está abriendo")
+                return
+            }
+            let n = t.n
+            let generacion = t.generacion
+            MotorPDFium.compartido.en { [weak self] in
+                let r = d.geometria(pagina: p)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self, let t = self.pestanas[n], t.generacion == generacion, case .success(let g) = r else {
+                        RegistroTactil.anotar("lectura lápiz doc=\(n): sin la geometría de la página \(p); el trazo no se ha hecho")
+                        return
+                    }
+                    t.geometriasMarcas[p] = g
+                    if self.actual == n { self.trazoNuevo(puntos, hora: hora) }
+                }
+            }
+            return
+        }
+        if t.geometriasMarcas[p] == nil { t.geometriasMarcas[p] = g }
+        terminarTexto()
+        if seleccion != nil { borrarSeleccion() }
+        soltarElegida()
+        quitarPrevia()
+        let m = t.disposicion.marco(p)
+        let enPDF = puntos.map { g.aPDF(CGPoint(x: $0.x - m.minX, y: $0.y - m.minY)) }
+        let hex = LapizTactil.hex(color: colorLapiz)
+        let grosor = LapizTactil.grosor(grosorLapiz)
+        var antes: MarcaPDF? = nil
+        var trazo = TrazoTactil(trazos: [enPDF], grosor: grosor, opacidad: 1)
+        var id = MarcasTactil.nuevoId()
+        if let s = t.trazoSeguido, s.pagina == p, hora - s.hasta <= LapizTactil.juntosSi * 1000,
+           let ya = marcaVisible(t, s.id), ya.tipo == "trazo", ya.texto == s.version, ya.color == hex,
+           let viejo = t.versionesTrazo[s.version], viejo.grosor == grosor, let junto = LapizTactil.conOtro(viejo, enPDF) {
+            antes = ya
+            trazo = junto
+            id = s.id
+        }
+        let version = LapizTactil.nuevaVersion()
+        t.versionesTrazo[version] = trazo
+        let nueva = LapizTactil.marca(id: id, pagina: p, trazo: trazo, hex: hex, version: version,
+                                      comentario: antes?.comentario ?? "")
+        cambiar(t, id, .dibujo(nueva), anterior: antes, nueva: nueva)
+        t.trazoSeguido = (id: id, pagina: p, version: version, hasta: hora)
+        apuntarPaso(t, "Escribir a mano", id, antes: antes, despues: marcaVisible(t, id))
+        RegistroTactil.anotar("lectura lápiz doc=\(t.n): un trazo de \(enPDF.count) puntos " + (antes == nil ? "en una marca nueva" :
+                              "más en la de antes") + " (\(trazo.trazos.count) trazos, \(LapizTactil.cuantos(trazo)) puntos)")
+    }
+
+    /// Con el Lápiz, la geometría de las páginas que se ven, para que un trazo no tenga que esperarla
+    private func pedirGeometriasVisibles() {
+        guard lecturaVisible, let t = pestanaActual(), t.documento != nil else { return }
+        for p in t.disposicion.paginas(en: vista.zonaVisible) where geometriaConocida(t, p) == nil {
+            let k = "\(t.n)-\(t.generacion)-\(p)"
+            guard !geometriasPedidas.contains(k) else { continue }
+            geometriasPedidas.insert(k)
+            pedirGeometria(t, p)
+        }
+    }
+
+    /// Lo escrito a mano que pinta la Mesa en una página de la pestaña a la vista (las marcas «trazo» sin guardar y lo
+    /// guardado en esta sesión: VistaLecturaTactil, CapaTrazosTactil): lo que lo distingue (sus versiones, en orden) y cómo
+    /// hacerlo. nil si no hay nada
+    private func trazosPagina(_ p: Int) -> (clave: String, hacer: () -> [TrazoPintado])? {
+        guard lecturaVisible, let t = pestanaActual(), let indices = t.marcasPorPagina[p],
+              let g = t.geometriasMarcas[p] ?? geometriaConocida(t, p) else { return nil }
+        var lista: [(trazo: TrazoTactil, hex: String)] = []
+        var clave = ""
+        for k in indices where k < t.marcas.count {
+            let m = t.marcas[k]
+            guard !m.oculta else { continue }
+            var version: String? = nil
+            var hex = m.color
+            if m.tipo == "trazo" {
+                version = m.texto
+            } else if m.clase == "Ink", let x = t.trazosGuardados[m.id] {
+                version = x.version
+                hex = x.hex
+            }
+            guard let v = version, let trazo = t.versionesTrazo[v] else { continue }
+            lista.append((trazo: trazo, hex: hex))
+            clave += v + ";"
+        }
+        guard !lista.isEmpty else { return nil }
+        clave += "\(g.giro)"
+        return (clave: clave, hacer: { lista.map { LapizTactil.pintado($0.trazo, hex: $0.hex, geometria: g) } })
+    }
+
+    /// El Pencil Pro apretado o el doble toque del Pencil (`como`), según lo que prefiera el usuario en Ajustes › Apple Pencil:
+    /// cambiar de herramienta (entre el Lápiz y la de antes; la goma, que la Mesa aún no tiene, también así), la paleta junto a
+    /// la punta (las paletas de herramientas, colores o tinta) o nada (lo ignora, o un atajo, que hace el sistema)
+    private func accionDelPencil(_ a: UIPencilPreferredAction, _ donde: CGPoint?, como: String) {
+        guard lecturaVisible, pestanaActual() != nil else { return }
+        if #available(iOS 17.5, *), a == .runSystemShortcut { return }
+        switch a {
+        case .ignore:
+            return
+        case .switchPrevious, .switchEraser:
+            alternarLapiz()
+            RegistroTactil.anotar("lectura Pencil (\(como)): cambiar de herramienta, a \(herramienta)")
+        default:
+            vista.paletaJunto(donde)
+            RegistroTactil.anotar("lectura Pencil (\(como)): la paleta " + (donde == nil ? "donde estaba" : "junto a la punta"))
+        }
+    }
+
+    /// Del Lápiz a la herramienta de antes, o de la que haya al Lápiz, diciéndolo
+    private func alternarLapiz() {
+        terminarTexto()
+        let nueva = herramienta == "lapiz" ? (antesDelLapiz == "lapiz" ? "seleccionar" : antesDelLapiz) : "lapiz"
+        ponerHerramienta(nueva, decir: false)
+        vista.decir(HerramientasTactil.titulos[nueva] ?? nueva, segundos: 1.5)
+    }
+
+    /// La sombra de la punta al acercar el Pencil: con el Lápiz, su color y su grosor
+    private func sombraLapiz() -> (color: UIColor, grosor: CGFloat)? {
+        guard herramienta == "lapiz", lecturaVisible else { return nil }
+        return (color: MarcasTactil.color(LapizTactil.hex(color: colorLapiz)), grosor: LapizTactil.grosor(grosorLapiz))
     }
 
     // MARK: - Notas y cuadros de texto (0.60.1; como nuevaNota, escribirEn, escribirEncima y terminarTexto de mesa.js)
@@ -3184,6 +3367,13 @@ final class MesaTactil {
             }
             return .hecho
         }
+        // 0.61: lo escrito a mano y guardado en esta sesión, otra vez como se guardó (el fichero lo tiene como «otra»: Ink)
+        if f.tipo == "trazo", let x = fichero, x.clase == "Ink", let gu = t.trazosGuardados[id], gu.version == f.texto,
+           f.comentario == x.comentario {
+            RegistroTactil.anotar("lectura marca otra vez como en el fichero doc=\(t.n) tipo=trazo")
+            cambiar(t, id, nil, anterior: ahora, nueva: x)
+            return .hecho
+        }
         if let x = fichero, MarcasTactil.comoEnFichero(f, x) {
             RegistroTactil.anotar("lectura marca otra vez como en el fichero doc=\(t.n) tipo=\(x.tipo)")
             cambiar(t, id, nil, anterior: ahora, nueva: x)
@@ -3259,7 +3449,10 @@ final class MesaTactil {
         var paginas = Set(anterior?.paginas ?? []).union(nueva?.paginas ?? [])
         // solo otro comentario: su dibujo no cambia (0.60.1: salvo si no se veía, borrada, y vuelve al deshacer el borrado)
         if case .comentario? = cambio, anterior != nil { paginas = [] }
-        let dibujo = MarcasTactil.mismoDibujo(anterior, nueva) ? Set<Int>() : paginas
+        var dibujo = MarcasTactil.mismoDibujo(anterior, nueva) ? Set<Int>() : paginas
+        // 0.61: lo escrito a mano sin guardar lo pinta la Mesa encima de la página (CapaTrazosTactil): su imagen no cambia,
+        // salvo si es una marca del fichero (PDFium la pinta o, cambiada o borrada, la esconde)
+        if !t.deFichero.contains(id), nueva?.tipo == "trazo" || anterior?.tipo == "trazo" { dibujo = [] }
         RegistroTactil.anotar("lectura marca cambiada doc=\(t.n) tipo=\(nueva?.tipo ?? anterior?.tipo ?? "?"): "
                               + (nueva == nil ? "borrada" : "puesta") + "; sin guardar: \(MarcasTactil.resumen(t.diario))")
         repintarMarcas(t, paginas, dibujo: dibujo)
@@ -3420,7 +3613,7 @@ final class MesaTactil {
             return
         }
         let antes = t.diario
-        let encargo = MarcasTactil.encargo(antes, fichero: t.marcasDelFichero, deFichero: t.deFichero)
+        let encargo = MarcasTactil.encargo(antes, fichero: t.marcasDelFichero, deFichero: t.deFichero, trazos: t.versionesTrazo)
         guard !encargo.poner.isEmpty || !encargo.quitar.isEmpty else {
             // nada de lo del diario cambia el fichero (lo de una marca que ya no está en él): queda como guardado
             t.diario = t.diario.trasGuardar(antes)
@@ -3484,8 +3677,12 @@ final class MesaTactil {
         var ids = t.deFichero
         for id in antes.orden {
             switch antes[id] {
-            case .dibujo?: ids.insert(id)
-            case .borrada?: ids.remove(id)
+            case .dibujo(let m)?:
+                ids.insert(id)
+                if m.tipo == "trazo" { t.trazosGuardados[id] = (version: m.texto, hex: m.color) }     // 0.61
+            case .borrada?:
+                ids.remove(id)
+                t.trazosGuardados[id] = nil
             default: break
             }
         }

@@ -6,6 +6,10 @@
  * (anotaciones de otros programas que hay que redibujar, encargos raros, cualquier fallo antes de guardar) no lo toca: contesta
  * {"ok": false, "codigo": "usar-python", "error": "…"} sin haber escrito nada en el PDF, y quien lo llama lo repite con Python.
  *
+ * Desde la 0.61, también lo escrito a mano (tipo "trazo", una anotación Ink; los datos, en mesa_guardar.py). Si sus trazos
+ * están mal (sin puntos, más de 10 000, un punto que no son dos números, un grosor o una opacidad raros), contesta
+ * {"ok": false, "codigo": "trazo", "error": "…"} sin tocar el PDF, y nunca «usar-python» por ellos.
+ *
  * En el Mac lo usa la herramienta tcee-guardar (principal.c), que fabrica scripts/instalar_app.sh; desde la 0.58, el iPad lo
  * enlaza dentro de la app con el mapa de módulo de esta carpeta.
  */
