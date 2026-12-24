@@ -181,7 +181,7 @@ MAPA
         ANTES_ID="$(otool -D "$COPIA" 2>/dev/null | sed -n 2p)"
         if [ "$ANTES_ID" != "$NOMBRE_ID" ]; then
           install_name_tool -id "$NOMBRE_ID" "$COPIA" 2>&1
-          echo "PDFium: su nombre de instalación era «$ANTES_ID»; la copia de la app lleva «$NOMBRE_ID»."
+          echo "PDFium: su nombre de instalación era «${ANTES_ID}»; la copia de la app lleva «${NOMBRE_ID}»."
         fi
         if codesign --force --sign - --timestamp=none "$FIRMAR" >/dev/null 2>&1; then
           ENLACE=(-I "$TMP/CPDFium" -Xlinker "$COPIA")

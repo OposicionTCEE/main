@@ -40,7 +40,7 @@ no() {
 echo ""
 case "$DESTINO" in
   simulador|dispositivo) ;;
-  *) no "no sé fabricarlo para «$DESTINO»: solo para el simulador o para el dispositivo" ;;
+  *) no "no sé fabricarlo para «${DESTINO}»: solo para el simulador o para el dispositivo" ;;
 esac
 [ -f "$CONF" ] || no "falta app/ipad/mupdf.conf"
 # shellcheck source=../app/ipad/mupdf.conf

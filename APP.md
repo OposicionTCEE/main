@@ -2390,15 +2390,23 @@ después.
   el usuario (no hace falta reinstalarla). Escrita sin poder compilarla ni probarla en un iPad: la tarea la fabrica por primera
   vez.
   Cómo probarla: conectar el iPad al Mac con el cable, desbloquearlo y lanzar la tarea *Instalar la app en el iPad*. Antes, una
-  sola vez: la cuenta de Apple en Xcode (Xcode › Settings › Apple Accounts; la gratuita vale) y, en el iPad, «Confiar» en este
-  Mac y el Modo de desarrollador encendido (Ajustes › Privacidad y seguridad; pide reiniciar); si falta algo, la tarea dice qué
-  y dónde. La primera vez pregunta si descarga PDFium para el iPad (unos 6,5 MB, de la misma fuente que el del Mac): escribir s
+  sola vez: la cuenta de Apple en Xcode (Xcode › Settings › Apple Accounts; la gratuita vale) y, en ella, el certificado
+  (pulsar la cuenta › Manage Certificates… › + › Apple Development); en el iPad, «Confiar» en este Mac. La tarea empareja el
+  iPad con el Mac (el iPad pregunta otra vez «Confiar» y su código: «Confiar» solo no basta) y, ya emparejado, en el iPad sale
+  el Modo de desarrollador (Ajustes › Privacidad y seguridad, al final; encenderlo pide reiniciar); si falta algo, la tarea
+  dice qué y dónde. La primera vez pregunta si descarga PDFium para el iPad (unos 6,5 MB, de la misma fuente que el del Mac): escribir s
   y pulsar Intro; tarda unos minutos más, por MuPDF para el iPad. Al acabar, el iPad aún no se fía de la cuenta: en el iPad,
   Ajustes › General › VPN y gestión de dispositivos › «Apple Development: …» › Confiar, y lanzar la tarea otra vez. Ya en la
   app: (1) abrir un PDF de la lista: se lee y se desplaza con el dedo; (2) elegir el Lápiz en la paleta (debajo de la T) y
   escribir con el Pencil; con el dedo, la página se sigue desplazando; (3) en el menú del Lápiz, otro color y otro grosor, y
   escribir otra vez; (4) deshacer lo último: se va; (5) volver a la lista y abrir otra vez el PDF: lo escrito sigue ahí; (6) con
   el Pencil Pro, apretarlo: la paleta sale junto a la punta (si en Ajustes › Apple Pencil está «Mostrar la paleta de
-  herramientas»); (7) acercar la punta sin tocar: se ve su sombra. Sin cable, la próxima vez: con el cable puesto, en Xcode ›
-  Window › Devices and Simulators, marcar «Connect via network». En el simulador (la tarea de siempre), el ratón hace de lápiz.
-  Si algo falla, lanzar la tarea otra vez (trae al Mac el registro de la app) y decir a Claude «hecho» y qué ha pasado.
+  herramientas»); (7) acercar la punta sin tocar: se ve su sombra. Sin cable, la próxima vez: con Xcode 27 no hace falta nada
+  más (basta con que el iPad esté en la misma wifi que el Mac); con uno anterior, en Window › Devices and Simulators, marcar
+  «Connect via network». En el simulador (la tarea de siempre), el ratón hace de lápiz. Si algo falla, lanzar la tarea otra
+  vez (trae al Mac el registro de la app) y decir a Claude «hecho» y qué ha pasado.
+  Primera prueba (24/12/2026, de 12:10 a 12:39): el iPad no estaba emparejado (lo hizo el usuario con «Pair» en Device Hub, y
+  entonces salió el Modo de desarrollador), la tarea no encontró el equipo hasta hacer el certificado en Xcode, y después
+  fabricó la app con MuPDF, la firmó y la instaló; los PDF de temas no se copiaron y no se abrió («Desarrollador no fiable»,
+  lo de la primera vez). Arreglado en la misma 0.61, sin cambiar la app: la tarea empareja el iPad ella sola, busca el equipo
+  en más sitios (y, si no, dice cómo hacer el certificado), copia los PDF y escribe bien los nombres (salían con «�»).

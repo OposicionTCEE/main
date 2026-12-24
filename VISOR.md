@@ -327,6 +327,28 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
   - Hallazgo al probar los trazos [Seguro: lo dice `prueba_trazos.py`]: en una página girada cuya caja no empieza en (0, 0),
     todas las marcas se guardan corridas por el origen de la caja, por los dos caminos (lo hace así PyMuPDF). No se ha
     cambiado: lo decide el usuario (§10b).
+  - Primera prueba en el iPad (24/12/2026, de 12:10 a 12:39; `app/.ipad-dispositivo.log`; iPad Air 13 pulgadas M2, iPadOS
+    27.2.1; Xcode 27.3). Cuatro tropiezos, en orden [Seguro: los dice el registro]: (1) el iPad no estaba emparejado, aunque
+    el usuario había pulsado «Confiar», y en Ajustes no salía el Modo de desarrollador: «Confiar» no basta (§11); lo emparejó
+    él con el botón «Pair» de Device Hub y entonces salió el Modo de desarrollador. (2) PDFium del iPad, bajado con su «s» y
+    comprobado; después, la tarea no encontró el equipo de la cuenta: ni en las preferencias de Xcode 27 ni en el llavero,
+    porque aún no había certificado (§11); el usuario lo hizo en Xcode (Manage Certificates… › + › Apple Development) y
+    siguió: perfil de 7 días, MuPDF del iPad fabricado y aprobado (33 de 33 iguales: la prueba de la 0.61 sí vale), la app
+    fabricada **con MuPDF**, firmada e instalada. (3) Los 4 PDF de temas no se copiaron: listar los Documentos quiso
+    `--username` y copiar no lo entiende (§11). (4) No se abrió: «Desarrollador no fiable», lo esperado la primera vez. Y el
+    nombre del iPad, el de la firma y la respuesta a la descarga salían «�»: el bash del Mac se comía la letra que sigue a
+    una variable (§11).
+  - Arreglo, en un commit aparte de la misma 0.61 (la 0.61.1, apartada otra vez y vuelta después): la tarea empareja el iPad
+    sola (`emparejar`, con `devicectl manage pair`; sin `--device` si no lo entiende) y vuelve a mirar (`buscar_ipad`, hasta
+    tres veces), apunta lo que dice devicectl del iPad (`estado_ipad`) y, si no se deja, explica Device Hub y «Pair»; el sitio
+    de los aparatos según la versión de Xcode (`DEVICE_HUB`: desde la 27, Xcode › Open Developer Tool › Device Hub), y sin
+    cable, con Xcode 27, ya no pide «Connect via network». El equipo, también dentro de datos guardados en las preferencias
+    (`desplegar`, `desarchivar`), con más nombres de clave (`equipo_de`) y de un perfil de Xcode del disco
+    (`equipos_perfiles`); si no lo encuentra, el registro dice qué ha mirado sin valores ni correos (`claves`) y la tarea,
+    cómo hacer el certificado. La forma de `--user`, para cada orden de devicectl (`en_contenedor`). En todos los guiones,
+    `${NOMBRE}` delante de una letra no ASCII, con una comprobación fija que lo vigila. Y la suma de la biblioteca de PDFium
+    del iPad, fijada (`PDFIUM_SHA256_BIBLIOTECA_IPAD`, la que apuntó la tarea). Pruebas en la nube:
+    `ipad_dispositivo.sh`, 70 de 70 (nueve casos nuevos y la comprobación fija).
 - **0.55, F5: solo el visor propio y nada de prueba** (22/12/2026; el usuario, a las 16:41: «Que ejecutes F5 …
   Pestañas vacías a los 60 segundos, no 120 s. Hazlo todo automático»; §2):
   - El visor de Apple, fuera: en TCEE.swift, `VistaMesa`, `PDFMesa`, `RecuadroMesa`, `SenalComentario`, `CuadroTexto`,
@@ -2041,14 +2063,14 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
 | `app/ipad/RegistroTactil.swift` | `RegistroTactil` (en el simulador, `~/.tcee/ipad.log`) y `FallosTactil` (lo que dice al caerse y la pila, `~/.tcee/ipad-fallos.log`) | 0.58 |
 | `app/ipad/Info.plist` | La plantilla de Info.plist (con la escena; el guion pone versión, mínimo, plataforma, SDK y PDFium, y la pasa a binario) | 0.58 |
 | `app/ipad/nucleo.txt` | La lista del núcleo del visor: la única (la leen `instalar_ipad.sh` y `sintaxis_swift.py`) | 0.58 |
-| `app/ipad/pdfium.conf` | PDFium del simulador y, desde la 0.61, del iPad: versión, dirección, paquete, tamaño y sha256; desde la 0.58.1, también el de la biblioteca del simulador, y desde la 0.61, el del iPad (`PDFIUM_SHA256_BIBLIOTECA_IPAD`, vacía hasta fijarla) | 0.58 |
+| `app/ipad/pdfium.conf` | PDFium del simulador y, desde la 0.61, del iPad: versión, dirección, paquete, tamaño y sha256; desde la 0.58.1, también el de la biblioteca del simulador, y desde la 0.61, el del iPad (`PDFIUM_SHA256_BIBLIOTECA_IPAD`, fijada el 24/12/2026 con la que apuntó la tarea) | 0.58 |
 | `scripts/instalar_ipad.sh` | Fabrica la app del iPad, la instala en un iPad del simulador con unos PDF de temas y la abre (§13), a la vista en Device Hub o en la app Simulator (0.58.1); registro en `app/.ipad.log`; desde la 0.60, con MuPDF (`instalar_mupdf_ios.sh`; si con él no compila, sin él) y sin pisar los PDF con marcas guardadas en la app (`Library/tcee-copias.tsv`) | 0.58 |
 | `app/ipad/mupdf.conf` | MuPDF del iPad (§10b): versión, dirección, nombre, tamaño y sha256 de las fuentes (de la ficha de FreeBSD) y las opciones de fabricar | 0.60 |
 | `scripts/instalar_mupdf_ios.sh` | MuPDF del iPad desde sus fuentes (§10b): descargar y comprobar, `make generate`, las dos bibliotecas para el Mac y para el simulador, la herramienta de prueba con las del Mac y sus dos pruebas, la aprobación y, para la app, `guardar.o` y las bibliotecas en `~/.tcee/mupdf-ios/<versión>/simulador`; nunca para la tarea; desde la 0.61, segundo argumento `dispositivo`: `build/dev-arm64`, `aprobado-dispositivo` y `dispositivo/` | 0.60 |
 | `app/pruebas/mupdf_ios.sh` | `instalar_mupdf_ios.sh` con un Mac simulado: 20 casos (32 desde la 0.61, con los del iPad) (descargar y su suma, fabricar y cuándo otra vez, las dos pruebas y la aprobación, lo que deja, y cada «no») | 0.60 |
 | `app/pruebas/ipad.sh` | El guion con un Mac simulado: 36 casos (Xcode, PDFium, compilar, el iPad, los PDF, abrirla, caerse; desde la 0.58.1, Device Hub y la suma de la biblioteca fijada; desde la 0.59, el primer caso mira también lo que dice que hay que probar; desde la 0.60, MuPDF —`instalar_mupdf_ios.sh` de mentira— en cada caso, y los PDF con marcas, que no se pisan) | 0.58 |
-| `scripts/instalar_ipad_dispositivo.sh` | La tarea *Instalar la app en el iPad* (§13): Xcode, el iPad (devicectl), PDFium del iPad solo con «s», el equipo, la firma (proyecto de `app/ipad/firma`, perfil, derechos, identidad por su huella), MuPDF del iPad, swiftc como el simulador, `TCEE.app` firmada, instalar, los PDF sin pisar los cambiados, abrirla y traer su registro; registro en `app/.ipad-dispositivo.log` | 0.61 |
-| `app/pruebas/ipad_dispositivo.sh` | La tarea con un Mac y un iPad simulados, con estado: 56 casos y 5 comprobaciones fijas (`compilar()` igual que el del simulador, `pdfium.conf`, Info.plist, las plantillas de la firma leídas con un lector propio del formato de Xcode y la tarea de VS Code) | 0.61 |
+| `scripts/instalar_ipad_dispositivo.sh` | La tarea *Instalar la app en el iPad* (§13): Xcode, el iPad (devicectl; desde el arreglo de la 0.61, `buscar_ipad`, `estado_ipad` y `emparejar`, con `devicectl manage pair`, y `DEVICE_HUB`), PDFium del iPad solo con «s», el equipo (desde el arreglo, también dentro de datos de las preferencias y de los perfiles del disco, y `claves` para el registro si no está), la firma (proyecto de `app/ipad/firma`, perfil, derechos, identidad por su huella), MuPDF del iPad, swiftc como el simulador, `TCEE.app` firmada, instalar, los PDF sin pisar los cambiados (la forma de `--user`, para cada orden), abrirla y traer su registro; registro en `app/.ipad-dispositivo.log` | 0.61 |
+| `app/pruebas/ipad_dispositivo.sh` | La tarea con un Mac y un iPad simulados, con estado: 64 casos y 6 comprobaciones fijas (`compilar()` igual que el del simulador, `pdfium.conf`, Info.plist, las plantillas de la firma leídas con un lector propio del formato de Xcode, la tarea de VS Code y, desde el arreglo de la 0.61, ninguna variable pegada a una letra no ASCII en los guiones); desde el arreglo, emparejar, el equipo en un dato o en un perfil, lo que dice si no lo encuentra y la forma de `--user` de cada orden | 0.61 |
 | `app/ipad/firma/project.pbxproj`, `TCEEFirma.xcscheme`, `Firma.swift` | El proyecto mínimo de Xcode de la firma: una app de un fichero, firma automática, iphoneos, esquema compartido. No se instala: solo da el perfil y los derechos. No es parte de la app (solo se compila `app/ipad/*.swift`) | 0.61 |
 | `scripts/visor/prueba_trazos.py` | Lo escrito a mano al guardar (§10b): clase, /NM, color, grosor, opacidad, cada punto en su sitio (páginas giradas, cajas desplazadas o recortadas), al final del fichero, rehacer, borrar y los trazos mal escritos; por Python o, con `--c`, por la herramienta en C; con `--pdfium`, también dibujados | 0.61 |
 | `~/.tcee/ipad/dispositivo`, `dispositivo-copias.tsv`, `equipo` (si se pone), `firma/<identificador>.mobileprovision`, `~/.tcee/ipad-dispositivo.log`, `~/.tcee/ipad-dispositivo-fallos.log`, `~/.tcee/pdfium/chromium-8193-ios-device-arm64/` (Mac, fuera de git) | El iPad elegido, las sumas de los PDF puestos, el equipo a la fuerza, el último perfil bueno, el registro de la app traído del iPad, lo que dijo al caerse y PDFium del iPad (con `biblioteca.sha256`) | 0.61 |
@@ -4756,7 +4778,9 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   | `pdfium-ios-device-arm64.tgz` | 6 780 270 | `463c9e5b…6359f91d8` | el iPad de verdad (desde la 0.61; se descarga con «s» en la tarea) |
   Por dentro, PDFium como `lib/pdfium.framework` (README de bblanchon) [Probable: sin abrirlo]. La suma de su biblioteca la
   apunta `instalar_ipad.sh` la primera vez (`biblioteca.sha256`, junto al paquete en `~/.tcee/pdfium/chromium-8193-ios-simulator-arm64/`)
-  y Claude la fija en `PDFIUM_SHA256_BIBLIOTECA_SIMULADOR` en cuanto se sepa. Fuera de la nube: nunca se descargó aquí.
+  y Claude la fija en `PDFIUM_SHA256_BIBLIOTECA_SIMULADOR` en cuanto se sepa. Fuera de la nube: nunca se descargó aquí. La del
+  iPad de verdad la apuntó `instalar_ipad_dispositivo.sh` al bajarlo el 24/12/2026 (`lib/pdfium.framework/pdfium`, 7 195 952
+  bytes, `f07a883f…2ed771005`, comprobada por el puente) y está fijada en `PDFIUM_SHA256_BIBLIOTECA_IPAD`.
 - **Qué trae:** `lib/`, `include/` (fpdfview.h, fpdf_text.h, fpdf_edit.h… y `cpp/`; bblanchon parchea `FPDF_EXPORT` en
   fpdfview.h y deja el original como `fpdfview.h.orig`), `LICENSE` (MIT, de bblanchon), `VERSION`, `args.gn` (sin V8 ni
   XFA, sin compilación por componentes) y `licenses/` (18 ficheros: PDFium y sus dependencias, en `TERCEROS.md`).
@@ -4952,8 +4976,21 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   - Instalar funciona con el iPad bloqueado; abrir, no (flaviocopes.com).
   - La primera vez, abrir falla con «…its profile has not been explicitly trusted by the user». Hay que confiar en la cuenta
     en Ajustes › General › VPN y gestión de dispositivos, con internet. Un perfil caducado da el mismo texto [Probable].
-  - El Modo de desarrollador (Ajustes › Privacidad y seguridad) solo aparece después de conectar el iPad a Xcode, y pide
-    reiniciar.
+  - «Confiar» no basta para instalar apps propias [Seguro: Apple, «Interacting with devices using the command line» y
+    «Managing your simulated and physical devices in Device Hub»]: el iPad se empareja aparte con el Mac (`devicectl manage
+    pair` o el botón «Pair» de Device Hub), y hasta entonces no sale el Modo de desarrollador en Ajustes › Privacidad y
+    seguridad, al final («Pairing turns on access to Developer Mode on the device»); encenderlo pide reiniciar. Visto el
+    24/12/2026: con solo «Confiar», `pairingState` no era «paired» y el Modo de desarrollador no salía; tras «Pair», sí.
+  - Desde Xcode 27, Device Hub (Xcode › Open Developer Tool › Device Hub) sustituye a Window › Devices and Simulators. Tras
+    emparejar por cable, Xcode usa el iPad también por wifi (con IPv6 en la misma red), sin «Connect via network».
+  - Con Xcode 27.3 y la cuenta recién puesta, la tarea no vio ningún equipo en las preferencias de Xcode (`defaults export
+    com.apple.dt.Xcode`, buscando `teamID`) ni certificado en el llavero [Seguro]; por qué no estaba en las preferencias, no se
+    sabe [Suposición: Xcode 27 lo guarda en otro sitio, o no lo guarda hasta hacer el certificado]. Manage Certificates… ›
+    + › Apple Development lo arregla: del certificado saca la tarea el equipo (su OU). Desde el arreglo, si vuelve a pasar,
+    el registro dice qué claves hay (`claves`).
+  - `devicectl` de Xcode 27.3 no llama igual a la misma opción en todas las órdenes [Probable: lo dice el registro]: listar
+    los datos de la app (`device info files`) quiso `--username`, y copiar a ellos (`device copy to`) no lo entiende
+    («Unknown option '--username'»). Por eso la forma se apunta para cada orden.
   - `-allowProvisioningUpdates` necesita la cuenta en Xcode › Settings › Apple Accounts. `-allowProvisioningDeviceRegistration`
     apunta el iPad del destino (foro 764554).
   - `-destination` va con `-scheme`, no con `-target`: el proyecto de la firma lleva su esquema en `xcshareddata` [Probable].
@@ -4987,6 +5024,12 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
   - `.monoline` y los otros tintes nuevos son de iPadOS 17 (`PKContentVersion2`); `UIPencilInteraction(delegate:)`, apretar,
     `hoverPose` y `prefersHoverToolPreview`, de iPadOS 17.5. `UIHoverGestureRecognizer.zOffset` es 0 con lo que no da altura
     (el ratón, el trackpad): así la sombra solo sale con el Pencil (documentación de Apple de `zOffset`).
+- **El bash del Mac (3.2) y las letras no ASCII** (24/12/2026): en la terminal de VS Code, con la localización en UTF-8,
+  toma como parte del nombre de una variable el primer byte de la letra no ASCII que la sigue [Seguro: los bytes del
+  registro; el porqué, Probable: en macOS ese byte suelto cuenta como letra]. Así, `"«$NOMBRE_IPAD»"` salía «�: buscaba una
+  variable que no existe y dejaba suelto el resto de «»». En Linux no pasa, y por eso las pruebas de la nube no lo veían.
+  Siempre `${NOMBRE}` delante de una letra no ASCII; lo vigila una comprobación fija de `app/pruebas/ipad_dispositivo.sh`
+  en todos los guiones.
 - **Nube, guiones con heredoc:** un `<<'EOF'` cuyo texto lleva una línea «EOF» (otro heredoc dentro) acaba ahí y lo que sigue lo
   ejecuta bash, línea a línea. Para un guion de Python con heredocs dentro, otra palabra de cierre, o mejor un fichero aparte
   (23/12/2026: pasó con `app/pruebas/ipad.sh`; sin daños, comprobado).
@@ -5095,6 +5138,7 @@ Aclaraciones que se le dieron, y que el código tiene que cumplir:
 | Fecha | Versión | Cambio | Comprobado |
 | --- | --- | --- | --- |
 | 24/12/2026 | 0.61 | El iPad de verdad y el lápiz (§1, §2, §10b, §11, §13): la tarea *Instalar la app en el iPad* (`instalar_ipad_dispositivo.sh`, la firma con la cuenta gratuita por `app/ipad/firma`, PDFium del iPad solo con «s», MuPDF del iPad); la herramienta Lápiz (`LapizTactil.swift`: PencilKit recoge cada trazo, la marca «trazo» con la versión de sus trazos, pintada por la Mesa encima de la página), apretar el Pencil Pro, su doble toque y la sombra de la punta; «trazo» en `guardar.c` y `mesa_guardar.py`; en el núcleo, `homogeneizar` esconde un Ink cambiado en el diario. T no cambia para el Mac | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `ipad_dispositivo.sh` 61/61; `mupdf_ios.sh` 32/32; `prueba_trazos.py` 103/103 (C) y 102/102 (Python); `guardar_dos_caminos.py --pdfium` 49/49 y `--sin-dibujo` 33/33; `prueba_mesa_guardar.py` «Todo bien». Sin compilar ni probar en un iPad |
+| 24/12/2026 | 0.61 (arreglo) | La primera prueba en el iPad (§1, §3, §10, §11, §13): la tarea empareja el iPad (`devicectl manage pair`), dice lo que contesta devicectl y nombra Device Hub según el Xcode; el equipo, también dentro de datos de las preferencias y de los perfiles del disco, y lo que ha mirado si no lo encuentra; la forma de `--user` para cada orden; `${NOMBRE}` delante de una letra no ASCII en todos los guiones; la biblioteca de PDFium del iPad, fijada. La app no cambia | Nube: `ipad_dispositivo.sh` 70/70; `ipad.sh`, `mupdf_ios.sh` e `instalador.sh`, como antes. En el Mac, la primera prueba: la app, fabricada con MuPDF, firmada e instalada; sin abrir aún (el iPad no se fiaba de la cuenta) |
 | 24/12/2026 | 0.60.2 | El Mac guarda en el mismo PDF (I15, §1, §2, §6): por una copia de trabajo que lo sustituye de una vez si sale bien y parece entera (`GuardarMarcas.copiaDeTrabajo`, `pareceUnPDF` y `sustituir`, en el núcleo; `MesaLectura.guardar`), sin `destinoGuardado`; en la página, «Guardado en el PDF» sin cambiar la pestaña; las copias de prueba que quedaban, a la Papelera al instalar (`scripts/papelera_copias_mesa.sh`, paso 6). Pruebas del visor al instalar: las de la copia de trabajo (`PruebasGuardarMarcas.swift`); fuera la de los nombres de las copias nuevas (`destinoGuardado`) | Nube: `sintaxis_swift.py --modulos`, `--nucleo` y `--ipad`, 0 problemas; `instalador.sh` 17/17; `ver_mesa.js` «Todo bien»; el guion de la Papelera con un Mac simulado. Sin el Mac: `replaceItemAt` en iCloud Drive |
 | 24/12/2026 | 0.60.1 | La otra mitad de la 0.60 (§1, §2, §13): la paleta (`PaletaTactil.swift`), la herramienta primero (con el Resaltador o el Comentario, un dedo marca y dos desplazan), las notas, los cuadros de texto escritos encima de la página (`EditorTextoTactil.swift`), moverlos y ensanchar un cuadro, el doble toque que abre una marca y deshacer y rehacer por pestaña (UndoManager: ⌘Z, ⇧⌘Z, el menú Edición, tres dedos y la paleta), también tras guardar. `HerramientasTactil` y lo nuevo de `MarcasTactil`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36. Sin compilar: la primera vez, la de la tarea |
 | 23/12/2026 | 0.60 | La cuarta de F6 (§1, §2, §10b, §13): las marcas en el iPad del simulador. MuPDF desde sus fuentes (`scripts/instalar_mupdf_ios.sh`, `app/ipad/mupdf.conf`) dentro de la app; resaltar, subrayar y tachar desde el menú de lo seleccionado; elegir una marca (contorno, color, comentario, Borrar); el diario al motor, con la versión de cada página; guardar solo en el mismo PDF (al dejar la pestaña, al cerrarla, al fondo y con ⌘S), en una copia que sustituye al fichero; `MarcasTactil.swift` y `ComentarioTactil.swift`, nuevos; la tarea no pisa los PDF con marcas; `guardar_dos_caminos.py --sin-dibujo`. El núcleo, `guardar.c` y el Mac no cambian (solo `VERSION`): T no cambia | Nube: `sintaxis_swift.py --ipad`, `--nucleo` y `--modulos`, 0 problemas; `ipad.sh` 36/36; `mupdf_ios.sh` 20/20; `guardar_dos_caminos.py --sin-dibujo` 14/14 (salida 0); `instalador.sh` 16/16. Sin compilar ni fabricar MuPDF: la primera vez, la de la tarea |
@@ -5418,9 +5462,12 @@ ni el simulador.
 1. Xcode con el SDK `iphoneos`, `xcodebuild` y `devicectl` (Xcode 15 o posterior). Si `xcode-select` apunta a las
    herramientas de la línea de órdenes, se usa el Xcode de Aplicaciones con `DEVELOPER_DIR`, como el simulador.
 2. El iPad, de `xcrun devicectl list devices --json-output` (lo lee el python3 del sistema): el de la otra vez
-   (`~/.tcee/ipad/dispositivo`) si está al alcance; si no, el que va por cable. Para, sin fabricar nada, si no hay iPad, si
-   no se fía del Mac, si está fuera de alcance o si tiene apagado el Modo de desarrollador, y dice en llano qué hacer. Avisa
-   de que, al instalar, la app abierta se cierra: conviene volver antes a la lista, que guarda.
+   (`~/.tcee/ipad/dispositivo`) si está al alcance; si no, el que va por cable. Apunta lo que dice devicectl de él (emparejado,
+   conexión, Modo de desarrollador). Si no está emparejado con el Mac (no basta «Confiar», §11), lo empareja con `devicectl
+   manage pair --device` (sin `--device` si no lo entiende; el iPad pregunta «Confiar» y su código; hasta 3 minutos) y vuelve
+   a mirar, hasta tres veces. Para, sin fabricar nada, si no hay iPad, si no se deja emparejar (entonces explica Device Hub y
+   «Pair»), si está fuera de alcance o si tiene apagado el Modo de desarrollador, y dice en llano qué hacer. Avisa de que, al
+   instalar, la app abierta se cierra: conviene volver antes a la lista, que guarda.
 3. PDFium del iPad (`pdfium-ios-device-arm64.tgz`, la chromium/8193, 6 780 270 bytes), en
    `~/.tcee/pdfium/chromium-8193-ios-device-arm64/`. La primera vez dice qué es, de dónde viene y cuánto ocupa, y pregunta
    «¿Lo descargo? Escribe s y pulsa Intro»; sin «s», o sin terminal (`[ -t 0 ]`), no descarga y dice cómo seguir. Comprueba
@@ -5428,9 +5475,14 @@ ni el simulador.
    `PDFIUM_SHA256_BIBLIOTECA_IPAD`, y desde entonces manda ella. Sin PDFium no instala. Si al Info.plist del marco le faltan
    claves, las pone en la copia de la app.
 4. El equipo de la cuenta: `~/.tcee/ipad/equipo`, si existe; si no, de las preferencias de Xcode (`defaults export
-   com.apple.dt.Xcode`: cualquier diccionario con `teamID`; si hay varios, el personal, el gratuito, y lo dice); si no, del OU
-   del certificado «Apple Development» del llavero. El identificador en el iPad: `es.oposiciontcee.ipad.<equipo en
-   minúsculas>` (con la cuenta gratuita, un identificador solo puede ser de un equipo).
+   com.apple.dt.Xcode`: cualquier diccionario con `teamID`, `teamIdentifier` o `TeamIdentifier`, también dentro de datos
+   guardados, un plist, un JSON o un archivo de NSKeyedArchiver; si hay varios, el personal, el gratuito, y lo dice); si no,
+   del OU del certificado «Apple Development» del llavero; si no, de un perfil de Xcode del disco
+   (`~/Library/Developer/Xcode/UserData/Provisioning Profiles` o `~/Library/MobileDevice/Provisioning Profiles`). Si no hay
+   ninguno, apunta qué ha mirado (cuántas identidades y perfiles, y las claves de las preferencias que hablan de equipos o
+   cuentas, sin valores ni correos) y dice cómo hacer el certificado en Xcode (Manage Certificates… › + › Apple
+   Development). El identificador en el iPad: `es.oposiciontcee.ipad.<equipo en minúsculas>` (con la cuenta gratuita, un
+   identificador solo puede ser de un equipo).
 5. La firma: copia `app/ipad/firma` (un proyecto mínimo escrito a mano, con su esquema y un fichero Swift) a una carpeta
    temporal y lo fabrica con `xcodebuild -scheme TCEEFirma -destination id=<UDID> -allowProvisioningUpdates
    -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=… CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER=…`: Xcode hace
@@ -5452,7 +5504,7 @@ ni el simulador.
     pone, en `~/.tcee/ipad/dispositivo-copias.tsv`. No pisa un PDF que cambió la app, uno del mismo nombre que no puso la
     tarea ni uno que no puede leer; si no sabe qué hay, no copia nada y dice cómo pasarlos con el Finder. Los datos de la app,
     con `--domain-type appDataContainer --domain-identifier <id> --user mobile` (si no lo entiende, `--username mobile` o sin
-    él).
+    él; la forma que vale, apuntada para cada orden, porque no es la misma para listar que para copiar, §11).
 11. `devicectl device process launch --terminate-existing`, con `MallocSpaceEfficient=1` (si no lo admite, sin ella). Si no
     abre, por qué (el iPad no se fía de la cuenta y dónde «Confiar», bloqueado, Modo de desarrollador); a los 6 s mira si
     sigue abierta (`device info processes`) y trae su registro a `~/.tcee/ipad-dispositivo.log` y
@@ -5472,12 +5524,13 @@ primero mira también lo que dice que hay que probar; desde la 0.60, MuPDF) y, d
 escrita sin compilador como la 0.58 y con las mismas formas (`[weak self]` también en los cierres de fuera), compiló y la probó
 el usuario el mismo día (18:48: «todo perfecto»). La 0.60, también sin compilador, compiló con MuPDF fabricado por la tarea
 y la probó el usuario (24/12/2026, 00:45: «Todo perfecto»). La 0.60.1, también sin compilador, está sin fabricar. Desde la
-0.61, también `bash app/pruebas/ipad_dispositivo.sh` (la tarea del iPad de verdad con un Mac y un iPad simulados: 56 casos y 5
-comprobaciones fijas, 61 en total) y, en `mupdf_ios.sh`, 12 casos del iPad (32); la 0.61 tampoco se ha fabricado.
+0.61, también `bash app/pruebas/ipad_dispositivo.sh` (la tarea del iPad de verdad con un Mac y un iPad simulados: desde su
+arreglo, 64 casos y 6 comprobaciones fijas, 70 en total) y, en `mupdf_ios.sh`, 12 casos del iPad (32). La 0.61, también sin
+compilador, la fabricó la tarea en el Mac el 24/12/2026, con MuPDF, y la instaló en el iPad (§1).
 
 **Pendiente.** Las reglas puras de MesaLectura copiadas en `PedidosTactil.swift` y `TextoTactil.swift`, al núcleo cuando se
 toque el Mac; en el iPad de verdad, las IOSurface en la capa (§2), una goma para lo escrito a mano (borrar un trazo, no toda
-la marca), fijar `PDFIUM_SHA256_BIBLIOTECA_IPAD` tras la primera descarga y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
+la marca) y los gestos con el trackpad de un teclado (`UIApplicationSupportsIndirectInputEvents`: clic y arrastre para
 seleccionar, como en el Mac). Por ver en el simulador (0.60.1): que compile, el pincel con el ratón de Device Hub (y
 desplazarse con dos dedos del trackpad con él puesto [Probable: los gestos del trackpad llegan como desplazamiento, no como
 dedos]), el menú del Resaltador, el editor encima de la página y si Device Hub pasa ⌘Z a la app. Y, sin tocar, de la 0.58: ⌘W y ⌘O de `keyCommands` podrían chocar con Cerrar y Abrir del menú del sistema de

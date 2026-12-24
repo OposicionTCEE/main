@@ -94,7 +94,7 @@ for V in en/en_GB/cori/high/en_GB-cori-high en/en_GB/alan/medium/en_GB-alan-medi
          fr/fr_FR/siwis/medium/fr_FR-siwis-medium fr/fr_FR/tom/medium/fr_FR-tom-medium fr/fr_FR/mls/medium/fr_FR-mls-medium; do
   N="$(basename "$V")"
   if [ -s "$VOCES/$N.onnx" ] && [ -s "$VOCES/$N.onnx.json" ]; then echo "✓ Voz $N"; continue; fi
-  echo "Descargando la voz $N…"
+  echo "Descargando la voz ${N}…"
   curl -L --fail --progress-bar -C - -o "$VOCES/$N.onnx.part" "$HF/$V.onnx" && mv "$VOCES/$N.onnx.part" "$VOCES/$N.onnx" \
     && curl -L --fail -s -o "$VOCES/$N.onnx.json" "$HF/$V.onnx.json" || { echo "❌ No se pudo descargar la voz $N. Repite la instalación."; exit 1; }
 done

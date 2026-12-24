@@ -369,7 +369,7 @@ caso() {
     local objetivo="arm64-apple-ios17.0-simulator" f
     case " $* " in *" SIM_UNAME=x86_64 "*) objetivo="x86_64-apple-ios17.0-simulator" ;; esac
     for f in "-target $objetivo" "-sdk $SIM/sdk/iPhoneSimulator.sdk" "-swift-version 5" "-parse-as-library" "-module-name TCEE"; do
-      printf '%s' "$llamada" | grep -q -- "$f" || motivo="$motivo swiftc sin «$f»;"
+      printf '%s' "$llamada" | grep -q -- "$f" || motivo="$motivo swiftc sin «${f}»;"
     done
     for f in $NUCLEO; do
       printf '%s' "$llamada" | grep -q "app/mac/Visor/$f.swift" || motivo="$motivo swiftc sin Visor/$f.swift;"
@@ -430,7 +430,7 @@ PY
     if [ "$mupdf" = "con" ]; then
       local dm="$SIM/home/.tcee/mupdf-ios/$MUPDF_VERSION_IPAD/simulador"
       for f in "-I $SIM/TCEE/main/app/mac/MuPDF" "-Xlinker $dm/guardar.o" "-Xlinker $dm/libmupdf.a" "-Xlinker $dm/libmupdf-third.a" "-lc++"; do
-        printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo swiftc sin «$f»;"
+        printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo swiftc sin «${f}»;"
       done
       grep -q "module CMuPDFGuardar" "$SIM/mapa-mupdf.txt" 2>/dev/null || motivo="$motivo sin el módulo CMuPDFGuardar;"
       [ -f "$A/MuPDF/COPYING" ] || motivo="$motivo la app no lleva la licencia de MuPDF;"
@@ -454,7 +454,7 @@ PY
       [ -z "$hay" ] || motivo="$motivo copió PDF sin temas ($hay);"
       grep -q "no he encontrado PDF compilados de temas" "$SIM/salida.txt" || motivo="$motivo no avisa de que no hay temas;"
     else
-      [ "$hay" = "$ESPERADOS" ] || motivo="$motivo PDF copiados: «$hay» (esperados «$ESPERADOS»);"
+      [ "$hay" = "$ESPERADOS" ] || motivo="$motivo PDF copiados: «${hay}» (esperados «${ESPERADOS}»);"
     fi
   fi
   # lo de cada caso

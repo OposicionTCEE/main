@@ -222,6 +222,13 @@ def datos_app(ident):
 def usuario():
     if env('SIM_SOLO_USERNAME') and '--user' in args:
         error("Error: Unknown option '--user'", 64, False)
+    if env('SIM_OPCIONES_MEZCLADAS'):
+        # como el Xcode 27.3 del usuario [Probable]: listar quiere --username; copiar no lo entiende
+        if args[:3] == ['device', 'info', 'files'] and '--user' in args:
+            error("Error: Unknown option '--user'", 64, False)
+        if args[:2] == ['device', 'copy'] and '--username' in args:
+            error("Error: Unknown option '--username'\nUsage: devicectl device copy %s [<options>] --device <uuid|ecid|"
+                  "serial_number|udid|name|dns_name> --source <source> ... --domain-type <domain-type>" % args[2], 64, False)
     u = opcion('--user') or opcion('--username')
     if u is not None and u != 'mobile':
         error('ERROR: usuario raro: ' + u)
@@ -239,6 +246,26 @@ if args[:2] == ['list', 'devices']:
     if j:
         shutil.copyfile(os.path.join(E, 'aparatos.json'), j)    # tal cual, aunque no se entienda
     print('Devices: (la lista, en el JSON)')
+elif args[:2] == ['manage', 'pair']:
+    # SIM_EMPAREJAR: roto (el iPad no se deja) o sin-device (este devicectl no entiende --device al emparejar);
+    # SIM_MODO_TRAS_EMPAREJAR: el Modo de desarrollador que enseña después (enabled si no se dice)
+    modo = env('SIM_EMPAREJAR') or ''
+    if modo == 'sin-device' and '--device' in args:
+        error("Error: Unknown option '--device'\nUsage: devicectl manage pair [<options>]", 64, False)
+    if modo == 'roto':
+        error('ERROR: Pairing with the device failed. (simulado)', 1, False)
+    ruta = os.path.join(E, 'aparatos.json')
+    with open(ruta) as f:
+        datos = json.load(f)
+    quien = opcion('--device')
+    for d in datos['result']['devices']:
+        hw = d.get('hardwareProperties', {})
+        if hw.get('deviceType') == 'iPad' and quien in (None, d.get('identifier'), hw.get('udid')):
+            d['connectionProperties']['pairingState'] = 'paired'
+            d['deviceProperties']['developerModeStatus'] = env('SIM_MODO_TRAS_EMPAREJAR') or 'enabled'
+    with open(ruta, 'w') as f:
+        json.dump(datos, f, indent=1)
+    print('Paired with the device. (simulado)')
 elif args[:3] == ['device', 'install', 'app']:
     ruta = args[-1]
     modo = env('SIM_INSTALAR') or ''
@@ -367,7 +394,7 @@ args = sys.argv[1:]
 with open(os.path.join(SIM, 'llamadas.txt'), 'a') as f:
     f.write('xcodebuild ' + ' '.join(args) + '\n')
 if args == ['-version']:
-    print('Xcode 27.3\nBuild version 27C5555')
+    print('Xcode 26.2\nBuild version 17C52' if os.environ.get('SIM_XCODE_26') else 'Xcode 27.3\nBuild version 27C5555')
     sys.exit(0)
 def valor(n):
     return args[args.index(n) + 1] if n in args else None
@@ -662,14 +689,35 @@ PYTERMINAL
 # Las cuentas de Xcode (como las guarda en sus preferencias: IDEProvisioningTeams) y la identidad del llavero
 EQUIPO_PERSONAL="ABCDE12345"
 EQUIPO_PAGO="PAGO123456"
-xcode_plist() {   # xcode_plist dos|personal|pago
+xcode_plist() {   # xcode_plist dos|personal|pago|dato|sin-equipo
   python3 - "$E/xcode.plist" "$1" "$EQUIPO_PERSONAL" "$EQUIPO_PAGO" <<'PYXCODE'
 import plistlib, sys
 ruta, cual, personal, pago = sys.argv[1:5]
 p = {'isFreeProvisioningTeam': True, 'teamID': personal, 'teamName': 'Usuaria Ejemplo (Personal Team)', 'teamType': 'Personal Team'}
 q = {'isFreeProvisioningTeam': False, 'teamID': pago, 'teamName': 'Academia de Pago', 'teamType': 'Company/Organization'}
-equipos = {'dos': [q, p], 'personal': [p], 'pago': [q]}[cual]
-plistlib.dump({'IDEProvisioningTeams': {'usuaria@example.com': equipos}, 'IDELastDeviceSelected': 'x'}, open(ruta, 'wb'))
+cuentas = {'DVTDeveloperAccountManagerAppleIDLists': {'IDE.Prod': ['usuaria@example.com']}}
+if cual == 'dato':
+    # el equipo, dentro de un dato: un archivo de NSKeyedArchiver en un plist binario (como podría guardarlo Xcode 27)
+    U = plistlib.UID
+    objetos = ['$null',
+               {'NS.keys': [U(2)], 'NS.objects': [U(3)], '$class': U(11)},
+               '6F1C0C4E-1111-2222-3333-444455556666',
+               {'NS.objects': [U(4)], '$class': U(12)},
+               {'NS.keys': [U(5), U(6), U(7), U(8)], 'NS.objects': [U(9), U(10), U(13), True], '$class': U(11)},
+               'teamID', 'teamName', 'teamType', 'isFreeProvisioningTeam', personal, 'Usuaria Ejemplo (Personal Team)',
+               {'$classname': 'NSDictionary', '$classes': ['NSDictionary', 'NSObject']},
+               {'$classname': 'NSArray', '$classes': ['NSArray', 'NSObject']},
+               'Personal Team']
+    archivo = {'$archiver': 'NSKeyedArchiver', '$version': 100000, '$top': {'root': U(1)}, '$objects': objetos}
+    datos = dict(cuentas, IDEProvisioningTeamByIdentifier=plistlib.dumps(archivo, fmt=plistlib.FMT_BINARY))
+elif cual == 'sin-equipo':
+    # la cuenta, sin equipos aún, y un equipo suelto que no se usa (solo se dice qué hay)
+    datos = dict(cuentas, IDEProvisioningTeams={'usuaria@example.com': []},
+                 IDEProvisioningTeamManagerLastSelectedTeamID=pago, IDELastDeviceSelected='x')
+else:
+    equipos = {'dos': [q, p], 'personal': [p], 'pago': [q]}[cual]
+    datos = {'IDEProvisioningTeams': {'usuaria@example.com': equipos}, 'IDELastDeviceSelected': 'x'}
+plistlib.dump(datos, open(ruta, 'wb'))
 PYXCODE
 }
 identidad_en_llavero() {   # identidad_en_llavero EQUIPO: su «Apple Development», como la deja Xcode
@@ -771,6 +819,11 @@ caso() {
     personal) xcode_plist personal ;;
     pago) xcode_plist pago; equipo="$EQUIPO_PAGO" ;;
     certificado) identidad_en_llavero "$EQUIPO_PERSONAL" ;;
+    dato) xcode_plist dato ;;
+    sin-equipo) xcode_plist sin-equipo ;;
+    perfil) mkdir -p "$SIM/home/Library/Developer/Xcode/UserData/Provisioning Profiles"
+            python3 "$SIM/perfil_falso.py" "$SIM/home/Library/Developer/Xcode/UserData/Provisioning Profiles/viejo.mobileprovision" \
+              "$EQUIPO_PERSONAL" "es.oposiciontcee.otra" "$UDID_A" 3 ;;
   esac
   if [ -n "$fichero_equipo" ]; then echo "$fichero_equipo" > "$SIM/home/.tcee/ipad/equipo"; equipo="$fichero_equipo"; fi
   local id_app
@@ -828,7 +881,7 @@ caso() {
   llamada="$(grep "^swiftc " "$SIM/llamadas.txt" 2>/dev/null | tail -1)"
   if [ -n "$llamada" ]; then
     for f in "-O -parse-as-library -swift-version 5 -module-name TCEE -target arm64-apple-ios17.0 -sdk $SIM/sdk/iPhoneOS.sdk"; do
-      printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo swiftc sin «$f»;"
+      printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo swiftc sin «${f}»;"
     done
     printf '%s' "$llamada" | grep -q -- "-simulator" && motivo="$motivo swiftc para el simulador;"
     for f in $NUCLEO; do
@@ -849,7 +902,7 @@ caso() {
       local dm="$SIM/home/.tcee/mupdf-ios/$MUPDF_VERSION_IPAD/dispositivo" primera
       primera="$(grep "^swiftc " "$SIM/llamadas.txt" | head -1)"
       for f in "-I $SIM/TCEE/main/app/mac/MuPDF" "-Xlinker $dm/guardar.o" "-Xlinker $dm/libmupdf.a" "-Xlinker $dm/libmupdf-third.a" "-lc++"; do
-        printf '%s' "$primera" | grep -qF -- "$f" || motivo="$motivo swiftc sin «$f»;"
+        printf '%s' "$primera" | grep -qF -- "$f" || motivo="$motivo swiftc sin «${f}»;"
       done
       grep -q "module CMuPDFGuardar" "$SIM/mapa-mupdf.txt" 2>/dev/null || motivo="$motivo sin el módulo CMuPDFGuardar;"
       grep -q "^instalar_mupdf_ios 17.0 dispositivo$" "$SIM/llamadas.txt" || motivo="$motivo no preparó MuPDF para el iPad;"
@@ -935,7 +988,7 @@ PY
     for f in "-scheme TCEEFirma" "-configuration Debug" "-destination id=$udid" "-allowProvisioningUpdates" \
              "-allowProvisioningDeviceRegistration" "DEVELOPMENT_TEAM=$equipo" "CODE_SIGN_STYLE=Automatic" \
              "PRODUCT_BUNDLE_IDENTIFIER=$id_app" "IPHONEOS_DEPLOYMENT_TARGET=17.0" " build"; do
-      printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo xcodebuild sin «$f»;"
+      printf '%s' "$llamada" | grep -qF -- "$f" || motivo="$motivo xcodebuild sin «${f}»;"
     done
   elif [ "$instalada" = "intentada" ]; then
     grep -q "^devicectl device install app --device $ident " "$SIM/llamadas.txt" 2>/dev/null || motivo="$motivo no intentó instalarla;"
@@ -960,11 +1013,11 @@ PY
              "5. Vuelve a la lista y abre otra vez el PDF: lo escrito sigue ahí (se ha guardado)." \
              "6. Con el Pencil Pro, apriétalo: la paleta sale junto a la punta (si en Ajustes › Apple Pencil está «Mostrar la" \
              "7. Acerca la punta a la pantalla sin tocarla: se ve su sombra." "vuelve a lanzar esta tarea"; do
-      grep -qF "$f" "$SIM/salida.txt" || motivo="$motivo no dice «$f»;"
+      grep -qF "$f" "$SIM/salida.txt" || motivo="$motivo no dice «${f}»;"
     done
     local hay
     hay="$(ls "$docs" 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//')"
-    [ "$hay" = "$docs_esperados" ] || motivo="$motivo PDF en el iPad: «$hay» (esperados «$docs_esperados»);"
+    [ "$hay" = "$docs_esperados" ] || motivo="$motivo PDF en el iPad: «${hay}» (esperados «${docs_esperados}»);"
     if [ -n "$docs_esperados" ] && [ -z "$ajeno" ]; then
       [ "$(grep -c . "$SIM/home/.tcee/ipad/dispositivo-copias.tsv" 2>/dev/null)" = 4 ] || motivo="$motivo no apuntó las cuatro sumas;"
     fi
@@ -993,7 +1046,7 @@ caso "todo bien la primera vez: pregunta y, con «s», descarga PDFium; firma, i
   RESPUESTA=s "TEXTO=Hace falta PDFium para el iPad" "TEXTO=De dónde: github.com/bblanchon/pdfium-binaries, versión chromium/8193" \
   "TEXTO=Cuánto ocupa:" "TEXTO=¿Lo descargo? Escribe s y pulsa Intro:" "TEXTO=Queda apuntada en" \
   "TEXTO=En Xcode hay 2 equipos: uso el personal (gratuito), «Usuaria Ejemplo (Personal Team)» (ABCDE12345)." \
-  "TEXTO=es.oposiciontcee.ipad.abcde12345" "TEXTO=4 copiados ahora" "TEXTO=Connect via network" \
+  "TEXTO=es.oposiciontcee.ipad.abcde12345" "TEXTO=4 copiados ahora" "TEXTO=Para instalar sin cable la próxima vez: no hace falta nada más" \
   "TEXTO=a su Info.plist le faltaba" "TEXTO=vuelve ahora a su lista de PDF" "LLAMADA=--user mobile" "LLAMADA=--environment-variables {\"MallocSpaceEfficient\": \"1\"}" \
   "LLAMADA=PlistBuddy Set :CFBundleIdentifier es.oposiciontcee.ipad.abcde12345"
 caso "segunda vez: sin preguntar ni descargar, sin pisar el PDF con marcas y poniendo al día el tema compilado otra vez" 0 \
@@ -1025,15 +1078,44 @@ caso "sin iPad (solo un iPhone): conectarlo, desbloquearlo y «Confiar»" 1 APAR
 caso "ningún aparato: lo mismo" 1 APARATOS=vacio "TEXTO=No veo ningún iPad conectado a este Mac. Conéctalo con el cable"
 caso "devicectl contesta algo que no se entiende: lo enseña" 1 APARATOS=basura "TEXTO=No entiendo lo que contesta devicectl" \
   "TEXTO={esto no es JSON" "SIN_LLAMADA=swiftc -O"
-caso "el iPad aún no se fía del Mac: «Confiar»" 1 APARATOS=no-emparejado "TEXTO=aún no se fía de este Mac" "SIN_LLAMADA=swiftc -O"
+caso "el iPad sin emparejar (solo «Confiar»): lo empareja con devicectl manage pair y sigue" 0 APARATOS=no-emparejado \
+  "TEXTO=Según devicectl: emparejado «unpaired»" "TEXTO=y lo doy yo ahora" "TEXTO=Emparejado con este Mac." \
+  "TEXTO=Según devicectl: emparejado «paired»" "LLAMADA=devicectl manage pair --device $IDENT_A"
+caso "el iPad no se deja emparejar: Device Hub y «Pair», sin fabricar nada" 1 APARATOS=no-emparejado SIM_EMPAREJAR=roto \
+  "TEXTO=no está emparejado con este Mac para instalar apps tuyas («Confiar» no basta)" \
+  "TEXTO=ve a Xcode › Open Developer Tool › Device Hub. Elige el iPad" "TEXTO=si sale el botón «Pair», púlsalo" \
+  "TEXTO=Pairing with the device failed" "SIN_LLAMADA=swiftc -O" "SIN_LLAMADA=devicectl device install"
+caso "con un Xcode anterior al 27: Window › Devices and Simulators" 1 APARATOS=no-emparejado SIM_EMPAREJAR=roto SIM_XCODE_26=1 \
+  "TEXTO=ve a Window › Devices and Simulators. Elige el iPad" "SIN_TEXTO=Device Hub"
+caso "devicectl no entiende --device al emparejar: lo prueba sin él" 0 APARATOS=no-emparejado SIM_EMPAREJAR=sin-device \
+  "TEXTO=lo pruebo sin él" "TEXTO=Emparejado con este Mac."
+caso "emparejado ahora, con el Modo de desarrollador apagado: dónde está, sin fabricar nada" 1 APARATOS=no-emparejado \
+  SIM_MODO_TRAS_EMPAREJAR=disabled "TEXTO=Emparejado con este Mac." \
+  "TEXTO=entra en Privacidad y seguridad y baja hasta el final: Modo de desarrollador" "TEXTO=pulsa «Reiniciar»" \
+  "SIN_LLAMADA=swiftc -O"
 caso "el iPad, emparejado pero fuera de alcance: conectarlo" 1 APARATOS=inalcanzable "TEXTO=no está al alcance ahora"
 caso "modo de desarrollador apagado: dónde encenderlo" 1 APARATOS=modo-apagado \
-  "TEXTO=Ajustes › Privacidad y seguridad › Modo de desarrollador" "TEXTO=pulsa «Reiniciar»" "SIN_LLAMADA=swiftc -O"
-caso "por wifi: lo dice y no explica lo del cable" 0 APARATOS=wifi "TEXTO=por wifi" "SIN_TEXTO=Connect via network"
+  "TEXTO=cierra Ajustes del todo y vuelve a abrirlo" "TEXTO=baja hasta el final: Modo de desarrollador" \
+  "TEXTO=pulsa «Reiniciar»" "TEXTO=si sale el botón «Pair», púlsalo" "SIN_LLAMADA=swiftc -O" "SIN_LLAMADA=devicectl manage pair"
+caso "por wifi: lo dice y no explica lo del cable" 0 APARATOS=wifi "TEXTO=por wifi" "SIN_TEXTO=Para instalar sin cable" \
+  "SIN_TEXTO=Connect via network"
 caso "dos iPad: el de la otra vez" 0 APARATOS=dos PREVIO=B "TEXTO=«iPad de casa»" "TEXTO=hay 2 iPad: uso este"
 # La cuenta y la firma
-caso "sin cuenta en Xcode ni certificado: dónde añadirla" 1 EQUIPOS=ninguno "TEXTO=Xcode › Settings › Apple Accounts" \
-  "TEXTO=esta tarea nunca la pide" "SIN_LLAMADA=xcodebuild -project" "SIN_LLAMADA=swiftc -O"
+caso "sin cuenta en Xcode ni certificado: dónde añadirla y cómo hacer el certificado" 1 EQUIPOS=ninguno \
+  "TEXTO=Xcode › Settings › Apple Accounts" "TEXTO=Manage Certificates… › el «+» de abajo › Apple Development › Done" \
+  "TEXTO=esta tarea nunca la pide" "TEXTO=Las preferencias de Xcode (defaults export com.apple.dt.Xcode): no se pueden leer." \
+  "SIN_LLAMADA=xcodebuild -project" "SIN_LLAMADA=swiftc -O"
+caso "la cuenta en Xcode, aún sin equipo: qué ha mirado, sin valores ni correos, y cómo hacer el certificado" 1 EQUIPOS=sin-equipo \
+  "TEXTO=Manage Certificates… › el «+» de abajo › Apple Development" "TEXTO=Identidades de firma en el llavero: 0" \
+  "TEXTO=Perfiles de Xcode en el disco: 0." "TEXTO=IDEProvisioningTeams.<correo>: lista de 0" \
+  "TEXTO=DVTDeveloperAccountManagerAppleIDLists.IDE.Prod: lista de 1" \
+  "TEXTO=IDEProvisioningTeamManagerLastSelectedTeamID: texto de 10, como un equipo" \
+  "TEXTO=DVTDeveloperAccountManagerAppleIDLists: diccionario de 1" "SIN_TEXTO=usuaria@example.com" "SIN_TEXTO=PAGO123456" \
+  "SIN_LLAMADA=xcodebuild -project"
+caso "el equipo, guardado dentro de un dato de las preferencias (un archivo de NSKeyedArchiver)" 0 EQUIPOS=dato \
+  "TEXTO=Cuenta de Apple en Xcode: el equipo personal (gratuito) «Usuaria Ejemplo (Personal Team)» (ABCDE12345)."
+caso "el equipo, de un perfil de Xcode del disco (sin nada en las preferencias ni en el llavero)" 0 EQUIPOS=perfil \
+  "TEXTO=Equipo de desarrollo, de un perfil de Xcode de este Mac: ABCDE12345 («Usuaria Ejemplo»)."
 caso "la cuenta de Xcode sin sesión (No Accounts): dónde arreglarlo, sin tocar el iPad" 1 SIM_XCODEBUILD=cuenta \
   "TEXTO=error: No Accounts" "TEXTO=Xcode › Settings › Apple Accounts" "SIN_LLAMADA=swiftc -O"
 caso "el llavero no deja a Xcode usar el certificado: lo dice" 1 SIM_XCODEBUILD=llavero \
@@ -1086,6 +1168,8 @@ caso "devicectl no deja pasar variables: la abre sin ellas" 0 SIM_LANZAR=sin-ent
 caso "sin la lista de procesos: no sabe si sigue abierta, y lo dice" 0 SIM_PROCESOS_ROTO=1 "TEXTO=No he podido comprobar si la app sigue abierta"
 # Los PDF de sus Documentos
 caso "devicectl no entiende --user: --username" 0 SIM_SOLO_USERNAME=1 "LLAMADA=--username mobile"
+caso "listar quiere --username y copiar no lo entiende (Xcode 27.3): la forma, para cada orden" 0 SIM_OPCIONES_MEZCLADAS=1 \
+  "TEXTO=4 copiados ahora" "SIN_TEXTO=no se pudieron copiar" "LLAMADA=--username mobile"
 caso "devicectl no entiende --subdirectory: la lista entera de los datos de la app" 0 SIM_SIN_SUBDIRECTORIO=1 \
   "TEXTO=4 copiados ahora"
 caso "sin la lista de ficheros: copia solo los que no están" 0 SIM_INFO_FILES_ROTO=1 "TEXTO=4 copiados ahora"
@@ -1102,6 +1186,27 @@ fijo() {   # fijo NOMBRE (y la comprobación, ya hecha: con $? 0, bien)
   TOTAL=$((TOTAL + 1))
   if [ "$2" = 0 ]; then echo "✔ $1"; else echo "✘ $1"; MALOS=$((MALOS + 1)); fi
 }
+# El bash del Mac (3.2) toma como parte del nombre de una variable el primer byte de la letra no ASCII que la sigue: «$NOMBRE»»
+# salía «�» en la primera prueba en el iPad (24/12/2026). En todos los guiones, «${NOMBRE}» delante de una letra no ASCII.
+python3 - "$MAIN" <<'PY'
+import os, re, sys
+raiz = sys.argv[1]
+pegada = re.compile(rb'\$[A-Za-z_][A-Za-z0-9_]*(?=[\x80-\xff])')
+malos = []
+for carpeta, dirs, ficheros in os.walk(raiz):
+    dirs[:] = [d for d in dirs if d not in ('.git', 'node_modules', '.build')]
+    for nombre in ficheros:
+        if nombre.endswith('.sh'):
+            r = os.path.join(carpeta, nombre)
+            with open(r, 'rb') as f:
+                for n, linea in enumerate(f.read().split(b'\n'), 1):
+                    if not linea.lstrip().startswith(b'#') and pegada.search(linea):
+                        malos.append('%s:%d' % (os.path.relpath(r, raiz), n))
+if malos:
+    print('   pegadas: ' + ', '.join(malos[:20]))
+    sys.exit(1)
+PY
+fijo "ninguna variable pegada a una letra no ASCII en los guiones (el bash 3.2 del Mac se come la letra: \${NOMBRE})" $?
 # compilar() y la lista de fuentes, iguales que los del simulador (lo único distinto: «< /dev/null»)
 extraer() { awk '/^compilar\(\) \{/,/^\}/' "$1" | sed 's| < /dev/null||'; }
 fuentes() { awk '/^FUENTES=\(\)$/,/FUENTES\+=\("\$f"\); done$/' "$1"; }

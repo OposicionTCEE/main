@@ -99,15 +99,93 @@ def leer_plist(ruta):
         return None
 
 
-def dentro(x):
-    """Todos los diccionarios de x, también los de dentro"""
+def dentro(x, vistos=None):
+    """Todos los diccionarios de x, también los de dentro (cada uno una vez, aunque se repita)"""
+    if vistos is None:
+        vistos = set()
+    if isinstance(x, (dict, list)):
+        if id(x) in vistos:
+            return
+        vistos.add(id(x))
     if isinstance(x, dict):
         yield x
         for v in x.values():
-            yield from dentro(v)
+            yield from dentro(v, vistos)
     elif isinstance(x, list):
         for v in x:
-            yield from dentro(v)
+            yield from dentro(v, vistos)
+
+
+UID = getattr(plistlib, 'UID', None)
+
+
+def desarchivar(a):
+    """Un archivo de NSKeyedArchiver ($archiver, $objects, $top), como diccionarios y listas normales"""
+    objetos = a.get('$objects') or []
+    hechos = {}
+
+    def res(v, hondo=0):
+        if hondo > 60:
+            return None
+        if UID is not None and isinstance(v, UID):
+            i = v.data
+            if i in hechos:
+                return hechos[i]
+            o = objetos[i] if 0 <= i < len(objetos) else None
+            if o == '$null':
+                return None
+            if isinstance(o, dict):
+                if 'NS.keys' in o and 'NS.objects' in o:
+                    d = {}
+                    hechos[i] = d
+                    for k, val in zip(o.get('NS.keys') or [], o.get('NS.objects') or []):
+                        d[str(res(k, hondo + 1))] = res(val, hondo + 1)
+                    return d
+                if 'NS.objects' in o:
+                    lista = []
+                    hechos[i] = lista
+                    lista.extend(res(val, hondo + 1) for val in o.get('NS.objects') or [])
+                    return lista
+                if 'NS.string' in o:
+                    return o['NS.string']
+                d = {}
+                hechos[i] = d
+                for k, val in o.items():
+                    if k != '$class':
+                        d[k] = res(val, hondo + 1)
+                return d
+            return o
+        if isinstance(v, list):
+            return [res(x, hondo + 1) for x in v]
+        if isinstance(v, dict):
+            return {k: res(x, hondo + 1) for k, x in v.items()}
+        return v
+
+    return {k: res(v) for k, v in (a.get('$top') or {}).items()}
+
+
+def desplegar(x, capas=0):
+    """x, con lo que va guardado dentro de un dato (un plist o un JSON en bytes, o un archivo de NSKeyedArchiver) ya abierto:
+    Xcode guarda así algunas de sus preferencias [Probable]"""
+    if isinstance(x, (bytes, bytearray)):
+        if capas >= 3:
+            return x
+        b = bytes(x)
+        try:
+            return desplegar(plistlib.loads(b), capas + 1)
+        except Exception:
+            pass
+        try:
+            return desplegar(json.loads(b.decode('utf-8')), capas + 1)
+        except Exception:
+            return x
+    if isinstance(x, dict):
+        if x.get('$archiver') == 'NSKeyedArchiver' and isinstance(x.get('$objects'), list):
+            return desplegar(desarchivar(x), capas + 1)
+        return {k: desplegar(v, capas) for k, v in x.items()}
+    if isinstance(x, list):
+        return [desplegar(v, capas) for v in x]
+    return x
 
 
 def campo(x):
@@ -154,22 +232,111 @@ def aparatos(ruta, antes):
     print('\t'.join(['ipad'] + [campo(v) for v in ipads[0][1]] + [str(len(ipads))]))
 
 
+CLAVES_EQUIPO = ('teamID', 'teamId', 'teamIdentifier', 'TeamIdentifier', 'TeamID')
+
+
+def equipo_de(d):
+    for k in CLAVES_EQUIPO:
+        v = d.get(k)
+        if isinstance(v, list) and v:
+            v = v[0]
+        if isinstance(v, str) and re.fullmatch(r'[A-Z0-9]{10}', v):
+            return v
+    return None
+
+
 def equipos(ruta):
-    """Los equipos de las cuentas de Xcode (defaults export com.apple.dt.Xcode; IDEProvisioningTeams [Probable]: se busca
-    cualquier diccionario con teamID, por si cambia de sitio): equipo, nombre, gratuito (1/0) y tipo"""
+    """Los equipos de las cuentas de Xcode (defaults export com.apple.dt.Xcode; IDEProvisioningTeams o
+    IDEProvisioningTeamByIdentifier [Probable]: se busca cualquier diccionario con teamID, teamIdentifier o TeamIdentifier,
+    también dentro de datos guardados, por si cambia de sitio o de forma): equipo, nombre, gratuito (1/0) y tipo"""
     datos = leer_plist(ruta)
     if datos is None:
         return
     vistos = set()
-    for d in dentro(datos):
-        eq = d.get('teamID')
-        if not isinstance(eq, str) or not re.fullmatch(r'[A-Z0-9]{10}', eq) or eq in vistos:
+    for d in dentro(desplegar(datos)):
+        eq = equipo_de(d)
+        if not eq or eq in vistos:
             continue
         vistos.add(eq)
-        tipo = str(d.get('teamType') or '')
+        tipo = str(d.get('teamType') or d.get('TeamType') or '')
+        nombre = d.get('teamName') or d.get('TeamName') or d.get('name') or ''
         libre = d.get('isFreeProvisioningTeam')
-        gratis = libre in (True, 1) or str(libre).lower() in ('1', 'yes', 'true') or 'personal' in tipo.lower()
-        print('\t'.join([eq, campo(d.get('teamName')), '1' if gratis else '0', campo(tipo)]))
+        gratis = (libre in (True, 1) or str(libre).lower() in ('1', 'yes', 'true') or 'personal' in tipo.lower()
+                  or 'personal team' in str(nombre).lower())
+        print('\t'.join([eq, campo(nombre), '1' if gratis else '0', campo(tipo)]))
+
+
+def equipos_perfiles(rutas):
+    """Los equipos de los perfiles de Xcode en el disco (ya descifrados con security cms -D): equipo y nombre"""
+    vistos = set()
+    for r in rutas:
+        datos = leer_plist(r)
+        if not isinstance(datos, dict):
+            continue
+        eq = equipo_de(datos)
+        if not eq or eq in vistos:
+            continue
+        vistos.add(eq)
+        print('\t'.join([eq, campo(datos.get('TeamName'))]))
+
+
+def enmascarar(clave):
+    """Un trozo del nombre de una clave, sin correos ni identificadores"""
+    s = str(clave)
+    if '@' in s:
+        return '<correo>'
+    if re.fullmatch(r'[0-9A-Fa-f-]{16,}', s):
+        return '<identificador>'
+    if re.fullmatch(r'[A-Z0-9]{10}', s):
+        return '<10 letras y cifras>'
+    return s if len(s) <= 80 else s[:77] + '...'
+
+
+def que_es(v):
+    if isinstance(v, bool):
+        return 'sí o no'
+    if isinstance(v, (int, float)):
+        return 'número'
+    if isinstance(v, str):
+        return 'texto de %d%s' % (len(v), ', como un equipo' if re.fullmatch(r'[A-Z0-9]{10}', v) else '')
+    if isinstance(v, (bytes, bytearray)):
+        return 'datos de %d bytes' % len(v)
+    if isinstance(v, dict):
+        return 'diccionario de %d' % len(v)
+    if isinstance(v, list):
+        return 'lista de %d' % len(v)
+    return type(v).__name__
+
+
+def claves(ruta):
+    """Para el registro, cuando no se encuentra el equipo: los nombres de las claves de las preferencias de Xcode que hablan
+    de equipos, cuentas o perfiles, y qué hay en ellas (nunca los valores; sin correos ni identificadores)"""
+    datos = leer_plist(ruta)
+    if datos is None:
+        print('(no he podido leer las preferencias de Xcode)')
+        return
+    salida, vistos = [], set()
+
+    def andar(x, camino, hondo, abajo):
+        if hondo > 14 or len(salida) >= 40 or id(x) in vistos:
+            return
+        if isinstance(x, dict):
+            vistos.add(id(x))
+            for k, v in x.items():
+                c = camino + [enmascarar(k)]
+                habla = bool(re.search(r'team|account|provision|apple ?id|signing', str(k), re.I))
+                if habla or abajo > 0:
+                    salida.append('.'.join(c) + ': ' + que_es(v))
+                andar(v, c, hondo + 1, 2 if habla else max(abajo - 1, 0))
+        elif isinstance(x, list):
+            vistos.add(id(x))
+            for i, v in enumerate(x[:6]):
+                andar(v, camino + ['[%d]' % i], hondo + 1, abajo)
+
+    andar(desplegar(datos), [], 0, 0)
+    print('%d claves en lo más alto de las preferencias de Xcode' % (len(datos) if isinstance(datos, dict) else 0))
+    for s in salida or ['ninguna habla de equipos, cuentas ni perfiles']:
+        print(s)
 
 
 def perfil(ruta, udid):
@@ -296,6 +463,10 @@ if orden == 'aparatos':
     aparatos(args[0], args[1] if len(args) > 1 else '')
 elif orden == 'equipos':
     equipos(args[0])
+elif orden == 'equipos_perfiles':
+    equipos_perfiles(args)
+elif orden == 'claves':
+    claves(args[0])
 elif orden == 'perfil':
     perfil(args[0], args[1] if len(args) > 1 else '')
 elif orden == 'identidad':
@@ -313,24 +484,30 @@ TEXTO_CUENTA="Xcode no tiene tu cuenta de Apple, o no la tiene al día. Abre Xco
    (en un Xcode anterior al 26 se llama Xcode › Settings › Accounts). Si tu cuenta no está, pulsa «+», elige «Apple Account»
    y entra con ella (la gratuita vale); si está, elígela y, si lo pide, vuelve a entrar. Después, vuelve a lanzar esta tarea.
    (La contraseña se escribe solo en Xcode: esta tarea nunca la pide.)"
+# Dónde mira Xcode los aparatos: Device Hub desde Xcode 27 (Xcode › Open Developer Tool › Device Hub, «Managing your
+# simulated and physical devices in Device Hub»); antes, Window › Devices and Simulators. Se pone al saber la versión (paso 1).
+DEVICE_HUB="Xcode › Open Developer Tool › Device Hub (en un Xcode anterior al 27, Window › Devices and Simulators)"
 modo_apagado() {
-  fallo "El iPad «$NOMBRE_IPAD» tiene apagado el Modo de desarrollador, que hace falta para abrir una app tuya. En el iPad:
-   Ajustes › Privacidad y seguridad › Modo de desarrollador (casi al final), actívalo y pulsa «Reiniciar». Cuando vuelva a
-   encenderse, desbloquéalo y pulsa «Activar». (Si no ves la opción, deja el iPad conectado, abre Xcode, ve a Window ›
-   Devices and Simulators y vuelve a mirar.) Después, vuelve a lanzar esta tarea."
+  fallo "El iPad «${NOMBRE_IPAD}» tiene apagado el Modo de desarrollador, que hace falta para abrir una app tuya. En el iPad,
+   cierra Ajustes del todo y vuelve a abrirlo; entra en Privacidad y seguridad y baja hasta el final: Modo de desarrollador.
+   Actívalo y pulsa «Reiniciar». Cuando vuelva a encenderse, desbloquéalo y pulsa «Activar». (La opción solo sale con el
+   iPad emparejado: si no la ves, con el iPad conectado y desbloqueado, abre Xcode, ve a ${DEVICE_HUB}, elige
+   el iPad y, si sale el botón «Pair», púlsalo.) Después, vuelve a lanzar esta tarea."
 }
 confiar_en_mac() {
-  fallo "El iPad «$NOMBRE_IPAD» aún no se fía de este Mac. Desbloquéalo: si sale «¿Confiar en este ordenador?», pulsa
-   «Confiar» y escribe el código del iPad. Si no sale, desconecta el cable y vuelve a conectarlo con el iPad desbloqueado.
-   Después, vuelve a lanzar esta tarea."
+  fallo "El iPad «${NOMBRE_IPAD}» no está emparejado con este Mac para instalar apps tuyas («Confiar» no basta). Hazlo una vez
+   con Xcode: con el iPad conectado por cable y desbloqueado, abre Xcode y ve a ${DEVICE_HUB}. Elige el iPad
+   en la columna de la izquierda y haz lo que diga a la derecha: si sale el botón «Pair», púlsalo, y en el iPad pulsa
+   «Confiar» y escribe su código. Si el iPad no sale ahí, desconecta el cable, reinicia el iPad y vuelve a conectarlo
+   desbloqueado. Después, vuelve a lanzar esta tarea."
 }
 bloqueado() {
   fallo "$1 Desbloquea el iPad (y déjalo desbloqueado mientras acaba la tarea) y vuelve a lanzar esta tarea${2:+ $2}."
 }
 preparando() {
   fallo "Xcode aún está preparando el iPad para instalar apps tuyas. Deja el iPad conectado y desbloqueado, abre Xcode, ve a
-   Window › Devices and Simulators (en Xcode 27 puede que sea Device Hub) y espera a que acabe (sale el iPad sin avisos).
-   Después, vuelve a lanzar esta tarea."
+   ${DEVICE_HUB}, elige el iPad y espera a que acabe (sale sin avisos). Después, vuelve a lanzar esta
+   tarea."
 }
 
 # 1) Xcode con el SDK del iPad (iphoneos), xcodebuild y devicectl. Las herramientas de la línea de órdenes no bastan. Si
@@ -367,56 +544,103 @@ xcrun --find devicectl >/dev/null 2>&1 || fallo "Este Xcode no trae devicectl, q
    posterior). Actualiza Xcode desde la App Store y vuelve a lanzar esta tarea."
 SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)"
 echo "Xcode: $("$XCODEBUILD" -version 2>/dev/null < /dev/null | head -2 | tr '\n' ' ')"
+XCODE_MAYOR="$("$XCODEBUILD" -version 2>/dev/null < /dev/null | head -1 | sed -n 's/^Xcode \([0-9][0-9]*\).*/\1/p')"
+if [ -n "$XCODE_MAYOR" ] && [ "$XCODE_MAYOR" -ge 27 ] 2>/dev/null; then
+  DEVICE_HUB="Xcode › Open Developer Tool › Device Hub"
+elif [ -n "$XCODE_MAYOR" ]; then
+  DEVICE_HUB="Window › Devices and Simulators"
+fi
 echo "Compilador: $SWIFTC ($("$SWIFTC" --version 2>&1 < /dev/null | head -1))"
 echo "SDK del iPad: $SDK ($SDK_VERSION)"
 command -v python3 >/dev/null 2>&1 || fallo "Falta python3, que traen las herramientas de Xcode (sirve para leer lo que dicen el
    iPad y Xcode). Abre Xcode una vez y vuelve a lanzar esta tarea."
 
-# 2) El iPad (devicectl list devices). Si no está, no se fía de este Mac, no está al alcance o tiene apagado el Modo de
-#    desarrollador, se dice qué hacer y no se fabrica nada.
+# 2) El iPad (devicectl list devices). Para instalar apps tuyas no basta con «Confiar» (eso deja al Mac ver el iPad, nada
+#    más): el iPad tiene que estar emparejado con el Mac para desarrollar, que es otro paso, el botón «Pair» de Device Hub.
+#    Si no lo está, se empareja aquí con «devicectl manage pair», que es lo que dice Apple para los aparatos conectados por
+#    cable («Interacting with devices using the command line»), y se vuelve a mirar. Hasta emparejarlo, el iPad no enseña
+#    el Modo de desarrollador en Ajustes («Pairing turns on access to Developer Mode on the device»). Si no está, no se deja
+#    emparejar, no está al alcance o tiene apagado el Modo de desarrollador, se dice qué hacer y no se fabrica nada. Lo que
+#    contesta devicectl del iPad queda en el registro, para Claude.
+buscar_ipad() {   # buscar_ipad [el de la otra vez]: UDID, IDENT, NOMBRE_IPAD, MODELO, SISTEMA_IPAD, EMPAREJADO, TUNEL…
+  rm -f "$TMP/aparatos.json"
+  con_limite 120 xcrun devicectl list devices --json-output "$TMP/aparatos.json" > "$TMP/devicectl.txt" 2>&1
+  R=$?
+  if [ $R -ne 0 ] || [ ! -s "$TMP/aparatos.json" ]; then
+    cat "$TMP/devicectl.txt"
+    fallo "No puedo preguntar a este Mac por el iPad (xcrun devicectl). Abre Xcode una vez, deja que acabe de instalar lo que
+   pida y vuelve a lanzar esta tarea."
+  fi
+  ELEGIDO="$(python3 "$AYUDA" aparatos "$TMP/aparatos.json" "${1:-}")"
+  if [ -z "$ELEGIDO" ]; then
+    head -c 2000 "$TMP/aparatos.json"; echo ""
+    fallo "No entiendo lo que contesta devicectl sobre los aparatos (justo encima). Díselo a Claude."
+  fi
+  if [ "$(campo "$ELEGIDO" 1)" != "ipad" ]; then
+    OTROS="$(sin_guion "$(campo "$ELEGIDO" 2)")"
+    fallo "No veo ningún iPad conectado a este Mac${OTROS:+ (veo: ${OTROS})}. Conéctalo con el cable, desbloquéalo y, si
+   pregunta «¿Confiar en este ordenador?», pulsa «Confiar» y escribe su código. Después, vuelve a lanzar esta tarea."
+  fi
+  UDID="$(sin_guion "$(campo "$ELEGIDO" 2)")"
+  IDENT="$(sin_guion "$(campo "$ELEGIDO" 3)")"
+  NOMBRE_IPAD="$(sin_guion "$(campo "$ELEGIDO" 4)")"
+  MODELO="$(sin_guion "$(campo "$ELEGIDO" 5)")"
+  SISTEMA_IPAD="$(sin_guion "$(campo "$ELEGIDO" 6)")"
+  EMPAREJADO="$(sin_guion "$(campo "$ELEGIDO" 7)")"
+  TUNEL="$(sin_guion "$(campo "$ELEGIDO" 8)")"
+  TRANSPORTE="$(sin_guion "$(campo "$ELEGIDO" 9)")"
+  MODO_DES="$(sin_guion "$(campo "$ELEGIDO" 10)")"
+  CUANTOS="$(campo "$ELEGIDO" 12)"
+  DEV="${IDENT:-$UDID}"                         # para devicectl (admite su identificador o el UDID); xcodebuild, el UDID
+  [ -n "$DEV" ] || fallo "devicectl ve un iPad, pero sin identificador. Díselo a Claude."
+  case "$TRANSPORTE" in
+    wired) POR="por cable" ;;
+    localNetwork|network) POR="por wifi" ;;
+    *) POR="conectado${TRANSPORTE:+ (${TRANSPORTE})}" ;;
+  esac
+  VARIOS=""; [ "${CUANTOS:-1}" -gt 1 ] 2>/dev/null && VARIOS=" (hay ${CUANTOS} iPad: uso este)"
+  return 0
+}
+estado_ipad() {   # lo que dice devicectl del iPad, para el registro (Claude lo lee si algo falla)
+  echo "   Según devicectl: emparejado «${EMPAREJADO:-?}», conexión «${TUNEL:-?}», Modo de desarrollador «${MODO_DES:-?}»."
+}
+emparejar() {     # devicectl manage pair, como el botón «Pair» de Device Hub: el iPad pregunta «Confiar» y su código
+  echo ""
+  echo "El iPad aún no está emparejado con este Mac para instalar apps tuyas. «Confiar» no basta: falta otro paso, el botón"
+  echo "   «Pair» de Xcode, y lo doy yo ahora. Deja el iPad desbloqueado y mira su pantalla: si pregunta «¿Confiar en este"
+  echo "   ordenador?», pulsa «Confiar» y escribe su código. Espero hasta 3 minutos."
+  con_limite 180 xcrun devicectl manage pair --device "$DEV" > "$TMP/emparejar.txt" 2>&1
+  local r=$?
+  if [ $r -ne 0 ] && [ $r -ne 124 ] && dice "unknown option|unexpected argument|unrecognized|usage:" "$TMP/emparejar.txt"; then
+    echo "   (Este devicectl no entiende «--device» al emparejar: lo pruebo sin él.)"
+    con_limite 180 xcrun devicectl manage pair > "$TMP/emparejar.txt" 2>&1
+    r=$?
+  fi
+  [ -s "$TMP/emparejar.txt" ] && sed 's/^/   /' "$TMP/emparejar.txt" | tail -n 12
+  [ $r -eq 0 ] || echo "   (devicectl manage pair acabó con el código ${r}.)"
+  return 0
+}
+
 echo ""
 echo "Buscando el iPad…"
-con_limite 120 xcrun devicectl list devices --json-output "$TMP/aparatos.json" > "$TMP/devicectl.txt" 2>&1
-R=$?
-if [ $R -ne 0 ] || [ ! -s "$TMP/aparatos.json" ]; then
-  cat "$TMP/devicectl.txt"
-  fallo "No puedo preguntar a este Mac por el iPad (xcrun devicectl). Abre Xcode una vez, deja que acabe de instalar lo que
-   pida y vuelve a lanzar esta tarea."
+buscar_ipad "$(cat "$CARPETA_IPAD/dispositivo" 2>/dev/null)"
+echo "iPad: «${NOMBRE_IPAD}»${MODELO:+ (${MODELO})}, iPadOS ${SISTEMA_IPAD:-?}, ${POR}${VARIOS}."
+estado_ipad
+if [ "$EMPAREJADO" != "paired" ]; then
+  emparejar
+  for VEZ in 1 2 3; do                          # lo nuevo puede tardar unos segundos en verse en la lista
+    buscar_ipad "${UDID:-$IDENT}"
+    [ "$EMPAREJADO" = "paired" ] && break
+    [ "$VEZ" = 3 ] || sleep $(( ESPERA > 0 ? 3 : 0 ))
+  done
+  estado_ipad
+  [ "$EMPAREJADO" = "paired" ] || confiar_en_mac
+  echo "Emparejado con este Mac."
 fi
-ELEGIDO="$(python3 "$AYUDA" aparatos "$TMP/aparatos.json" "$(cat "$CARPETA_IPAD/dispositivo" 2>/dev/null)")"
-if [ -z "$ELEGIDO" ]; then
-  head -c 2000 "$TMP/aparatos.json"; echo ""
-  fallo "No entiendo lo que contesta devicectl sobre los aparatos (justo encima). Díselo a Claude."
-fi
-if [ "$(campo "$ELEGIDO" 1)" != "ipad" ]; then
-  OTROS="$(sin_guion "$(campo "$ELEGIDO" 2)")"
-  fallo "No veo ningún iPad conectado a este Mac${OTROS:+ (veo: $OTROS)}. Conéctalo con el cable, desbloquéalo y, si pregunta
-   «¿Confiar en este ordenador?», pulsa «Confiar» y escribe su código. Después, vuelve a lanzar esta tarea."
-fi
-UDID="$(sin_guion "$(campo "$ELEGIDO" 2)")"
-IDENT="$(sin_guion "$(campo "$ELEGIDO" 3)")"
-NOMBRE_IPAD="$(sin_guion "$(campo "$ELEGIDO" 4)")"
-MODELO="$(sin_guion "$(campo "$ELEGIDO" 5)")"
-SISTEMA_IPAD="$(sin_guion "$(campo "$ELEGIDO" 6)")"
-EMPAREJADO="$(sin_guion "$(campo "$ELEGIDO" 7)")"
-TUNEL="$(sin_guion "$(campo "$ELEGIDO" 8)")"
-TRANSPORTE="$(sin_guion "$(campo "$ELEGIDO" 9)")"
-MODO_DES="$(sin_guion "$(campo "$ELEGIDO" 10)")"
-CUANTOS="$(campo "$ELEGIDO" 12)"
-DEV="${IDENT:-$UDID}"                           # para devicectl (admite su identificador o el UDID); xcodebuild, el UDID
-[ -n "$DEV" ] || fallo "devicectl ve un iPad, pero sin identificador. Díselo a Claude."
-case "$TRANSPORTE" in
-  wired) POR="por cable" ;;
-  localNetwork|network) POR="por wifi" ;;
-  *) POR="conectado${TRANSPORTE:+ ($TRANSPORTE)}" ;;
-esac
-VARIOS=""; [ "${CUANTOS:-1}" -gt 1 ] 2>/dev/null && VARIOS=" (hay $CUANTOS iPad: uso este)"
-echo "iPad: «$NOMBRE_IPAD»${MODELO:+ ($MODELO)}, iPadOS ${SISTEMA_IPAD:-?}, $POR$VARIOS."
-[ "$EMPAREJADO" = "paired" ] || confiar_en_mac
 if [ "$(printf '%s' "$TUNEL" | tr '[:upper:]' '[:lower:]')" = "unavailable" ]; then
-  fallo "El iPad «$NOMBRE_IPAD» no está al alcance ahora: estaba emparejado con este Mac, pero no lo encuentro. Conéctalo con
-   el cable y desbloquéalo (o, si lo preparaste para usarlo sin cable, enciéndelo, desbloquéalo y que esté en la misma wifi
-   que el Mac). Después, vuelve a lanzar esta tarea."
+  fallo "El iPad «${NOMBRE_IPAD}» no está al alcance ahora: estaba emparejado con este Mac, pero no lo encuentro. Conéctalo
+   con el cable y desbloquéalo (o, si lo has usado sin cable, enciéndelo, desbloquéalo y que esté en la misma wifi que el
+   Mac). Después, vuelve a lanzar esta tarea."
 fi
 [ "$MODO_DES" = "disabled" ] && modo_apagado
 mkdir -p "$CARPETA_IPAD"
@@ -471,7 +695,7 @@ pedir_descarga() {   # solo con el visto bueno del usuario, en la terminal; si n
   printf '   ¿Lo descargo? Escribe s y pulsa Intro: '
   read -r -t 900 r
   echo ""
-  echo "   Respuesta: «$r»"
+  echo "   Respuesta: «${r}»"
   case "$r" in s|S|si|Si|SI|sí|Sí|SÍ) return 0 ;; esac
   fallo "No he descargado PDFium (no has escrito «s»). Sin él, la app del iPad no puede abrir ningún PDF, así que no la
    instalo y no he tocado el iPad. Para seguir: vuelve a lanzar la tarea «Instalar la app en el iPad» y, cuando pregunte,
@@ -545,7 +769,7 @@ fi
 ANTES_ID="$(otool -D "$COPIA" 2>/dev/null | sed -n 2p)"
 if [ "$ANTES_ID" != "$NOMBRE_ID" ]; then
   install_name_tool -id "$NOMBRE_ID" "$COPIA" 2>&1
-  echo "PDFium: su nombre de instalación era «$ANTES_ID»; la copia de la app lleva «$NOMBRE_ID»."
+  echo "PDFium: su nombre de instalación era «${ANTES_ID}»; la copia de la app lleva «${NOMBRE_ID}»."
 fi
 # 0.61: un marco dentro de una app del iPad tiene que traer en su Info.plist su identificador, su programa, que es un marco,
 # su versión, su plataforma y su iPadOS mínimo; si al de bblanchon le falta algo, se pone en la copia (nunca en ~/.tcee)
@@ -583,9 +807,12 @@ echo ""
 echo "PDFium $PDFIUM_TEXTO para el iPad ($TIPO_PDFIUM), en $(casa "$DIR")"
 otool -l "$COPIA" 2>/dev/null | grep -A4 LC_BUILD_VERSION | grep -E 'platform|minos|sdk' | sed 's/^ */   /'
 
-# 4) La cuenta de Apple: su equipo, de las preferencias de Xcode (el personal, gratuito, si hay varios) o, si no, del OU del
-#    certificado «Apple Development» del llavero. Si en ~/.tcee/ipad/equipo hay uno, ese. El identificador de la app en el
-#    iPad lleva el equipo detrás: con la cuenta gratuita, un identificador solo puede ser de un equipo.
+# 4) La cuenta de Apple: su equipo, de las preferencias de Xcode (el personal, gratuito, si hay varios); si no, del OU del
+#    certificado «Apple Development» del llavero; si no, de un perfil de Xcode del disco. Si en ~/.tcee/ipad/equipo hay uno,
+#    ese. El identificador de la app en el iPad lleva el equipo detrás: con la cuenta gratuita, un identificador solo puede
+#    ser de un equipo. Si no hay ninguno, el registro dice qué se ha mirado (sin valores) y la tarea, cómo hacer que Xcode
+#    cree el certificado (la primera prueba, 24/12/2026: con Xcode 27 y la cuenta recién puesta, ni equipo en las
+#    preferencias ni certificado).
 security find-identity -v -p codesigning > "$TMP/identidades.txt" 2>/dev/null < /dev/null
 : > "$TMP/equipos-xcode.txt"
 : > "$TMP/equipos-certificados.txt"
@@ -600,15 +827,28 @@ while read -r N || [ -n "$N" ]; do
     | sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p' | head -1)"
   [ -n "$OU" ] && printf '%s\t%s\n' "$OU" "$N" >> "$TMP/equipos-certificados.txt"
 done < "$TMP/nombres.txt"
+: > "$TMP/equipos-perfiles.txt"
+mkdir -p "$TMP/perfiles"
+N_PERFILES=0
+for P in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.mobileprovision \
+         "$HOME/Library/MobileDevice/Provisioning Profiles"/*.mobileprovision; do
+  [ -f "$P" ] || continue
+  N_PERFILES=$((N_PERFILES + 1))
+  [ "$N_PERFILES" -le 40 ] || break
+  security cms -D -i "$P" > "$TMP/perfiles/$N_PERFILES.plist" 2>/dev/null < /dev/null || rm -f "$TMP/perfiles/$N_PERFILES.plist"
+done
+if ls "$TMP/perfiles"/*.plist >/dev/null 2>&1; then
+  python3 "$AYUDA" equipos_perfiles "$TMP/perfiles"/*.plist > "$TMP/equipos-perfiles.txt" 2>/dev/null
+fi
 EQUIPO=""
 NOMBRE_EQUIPO=""
 echo ""
 if [ -s "$CARPETA_IPAD/equipo" ]; then
   EQUIPO="$(tr -d '[:space:]' < "$CARPETA_IPAD/equipo")"
   printf '%s' "$EQUIPO" | grep -qE '^[A-Z0-9]{10}$' \
-    || fallo "~/.tcee/ipad/equipo dice «$EQUIPO», que no es un equipo de Apple (10 letras y cifras). Díselo a Claude."
+    || fallo "~/.tcee/ipad/equipo dice «${EQUIPO}», que no es un equipo de Apple (10 letras y cifras). Díselo a Claude."
   NOMBRE_EQUIPO="$(sin_guion "$(awk -F'\t' -v e="$EQUIPO" '$1 == e { print $2; exit }' "$TMP/equipos-xcode.txt")")"
-  echo "Equipo de desarrollo: $EQUIPO${NOMBRE_EQUIPO:+ («$NOMBRE_EQUIPO»)}, el de ~/.tcee/ipad/equipo."
+  echo "Equipo de desarrollo: $EQUIPO${NOMBRE_EQUIPO:+ («${NOMBRE_EQUIPO}»)}, el de ~/.tcee/ipad/equipo."
 else
   N_XCODE="$(grep -c . "$TMP/equipos-xcode.txt")"
   GRATIS="$(awk -F'\t' '$3 == "1"' "$TMP/equipos-xcode.txt" | head -1)"
@@ -616,45 +856,65 @@ else
     EQUIPO="$(campo "$GRATIS" 1)"
     NOMBRE_EQUIPO="$(sin_guion "$(campo "$GRATIS" 2)")"
     if [ "$N_XCODE" -gt 1 ]; then
-      echo "En Xcode hay $N_XCODE equipos: uso el personal (gratuito), «$NOMBRE_EQUIPO» ($EQUIPO)."
+      echo "En Xcode hay $N_XCODE equipos: uso el personal (gratuito), «${NOMBRE_EQUIPO}» ($EQUIPO)."
       awk -F'\t' -v e="$EQUIPO" '$1 != e { print "   (El otro: «" $2 "», " $1 ". Si quieres usarlo, díselo a Claude.)" }' "$TMP/equipos-xcode.txt"
     else
-      echo "Cuenta de Apple en Xcode: el equipo personal (gratuito) «$NOMBRE_EQUIPO» ($EQUIPO)."
+      echo "Cuenta de Apple en Xcode: el equipo personal (gratuito) «${NOMBRE_EQUIPO}» ($EQUIPO)."
     fi
   elif [ "$N_XCODE" -gt 0 ]; then
     LINEA="$(head -1 "$TMP/equipos-xcode.txt")"
     EQUIPO="$(campo "$LINEA" 1)"
     NOMBRE_EQUIPO="$(sin_guion "$(campo "$LINEA" 2)")"
-    echo "En Xcode no veo ningún equipo personal (gratuito): uso «$NOMBRE_EQUIPO» ($EQUIPO)$([ "$N_XCODE" -gt 1 ] && echo ", el primero de $N_XCODE")."
+    echo "En Xcode no veo ningún equipo personal (gratuito): uso «${NOMBRE_EQUIPO}» ($EQUIPO)$([ "$N_XCODE" -gt 1 ] && echo ", el primero de $N_XCODE")."
   elif [ -s "$TMP/equipos-certificados.txt" ]; then
     N_CERT="$(cut -f1 "$TMP/equipos-certificados.txt" | sort -u | grep -c .)"
     LINEA="$(head -1 "$TMP/equipos-certificados.txt")"
     EQUIPO="$(campo "$LINEA" 1)"
     echo "Equipo de desarrollo, del certificado «$(campo "$LINEA" 2)» del llavero: $EQUIPO."
     [ "$N_CERT" -gt 1 ] && echo "   (Hay $N_CERT equipos en el llavero: uso el primero; si no es el tuyo, díselo a Claude.)"
+  elif [ -s "$TMP/equipos-perfiles.txt" ]; then
+    LINEA="$(head -1 "$TMP/equipos-perfiles.txt")"
+    EQUIPO="$(campo "$LINEA" 1)"
+    NOMBRE_EQUIPO="$(sin_guion "$(campo "$LINEA" 2)")"
+    echo "Equipo de desarrollo, de un perfil de Xcode de este Mac: $EQUIPO${NOMBRE_EQUIPO:+ («${NOMBRE_EQUIPO}»)}."
   fi
 fi
-[ -n "$EQUIPO" ] || fallo "$TEXTO_CUENTA
-   Si tu cuenta ya está ahí y aun así sale esto, díselo a Claude: no encuentro su equipo ni en Xcode ni en el llavero."
+if [ -z "$EQUIPO" ]; then
+  echo "No encuentro tu equipo. Lo que he mirado (para Claude; sin valores):"
+  echo "   Identidades de firma en el llavero: $(grep -c ') [0-9A-Fa-f]\{40\} ' "$TMP/identidades.txt" 2>/dev/null), y «Apple Development»: $(grep -c . "$TMP/nombres.txt")."
+  echo "   Perfiles de Xcode en el disco: ${N_PERFILES}."
+  if [ -s "$TMP/xcode.plist" ]; then
+    python3 "$AYUDA" claves "$TMP/xcode.plist" 2>/dev/null | sed 's/^/   /'
+  else
+    echo "   Las preferencias de Xcode (defaults export com.apple.dt.Xcode): no se pueden leer."
+  fi
+  fallo "No encuentro tu equipo de desarrollo: ni en Xcode, ni en un certificado del llavero, ni en un perfil. Si tu cuenta
+   ya está en Xcode › Settings › Apple Accounts (en un Xcode anterior al 26, Accounts), haz que Xcode cree tu certificado:
+   pulsa tu cuenta › Manage Certificates… › el «+» de abajo › Apple Development › Done. Después, vuelve a lanzar esta
+   tarea: el equipo lo saco de ese certificado. Si tu cuenta no está ahí: pulsa «+» o «Sign In…», elige «Apple Account» y
+   entra con ella (la gratuita vale). (La contraseña se escribe solo en Xcode: esta tarea nunca la pide.)"
+fi
 ID_APP="$ID_BASE.$(printf '%s' "$EQUIPO" | tr '[:upper:]' '[:lower:]')"
 echo "La app, en el iPad: $ID_APP (el identificador del simulador con tu equipo detrás, para que sea solo tuyo)."
 
 # 4b) Lo que la app apuntó en el iPad la otra vez (su registro y el de sus fallos), al Mac. Lo que va dentro de los datos de
 #     la app se lee y se escribe con «--user mobile» (foro de Apple); si devicectl no lo entiende, con «--username mobile» o
-#     sin decirlo [Probable]. La forma que vale se usa ya para todo lo demás.
-FORMA_USUARIO=""
+#     sin decirlo [Probable]. La forma que vale se apunta para cada orden (listar, copiar al iPad, copiar del iPad), no para
+#     todas: en la primera prueba (24/12/2026, Xcode 27.3), listar quiso «--username» y copiar al iPad no lo entendía.
 en_contenedor() {   # en_contenedor SALIDA SEGUNDOS ARGUMENTOS…: xcrun devicectl ARGUMENTOS… en los datos de la app
-  local salida="$1" limite="$2" forma r
+  local salida="$1" limite="$2" forma r clave sabida
   shift 2
+  clave="FORMA_$(printf '%s_%s_%s' "$1" "$2" "$3" | tr -c 'A-Za-z0-9_' '_')"   # FORMA_device_copy_to…
+  sabida="${!clave}"                            # sin «set -u»: vacía si aún no se sabe
   local formas=("--user mobile" "--username mobile" "ninguna")
-  [ -n "$FORMA_USUARIO" ] && formas=("$FORMA_USUARIO")
+  [ -n "$sabida" ] && formas=("$sabida" "${formas[@]}")
   for forma in "${formas[@]}"; do
     local extra=()
     [ "$forma" != "ninguna" ] && extra=($forma)
     con_limite "$limite" xcrun devicectl "$@" --domain-type appDataContainer --domain-identifier "$ID_APP" "${extra[@]}" \
       > "$salida" 2>&1
     r=$?
-    if [ $r -eq 0 ]; then FORMA_USUARIO="$forma"; return 0; fi
+    if [ $r -eq 0 ]; then printf -v "$clave" '%s' "$forma"; return 0; fi
     dice "unknown option|unrecognized option|unexpected argument|unknown argument|invalid option|no such option" "$salida" || return $r
   done
   return 1
@@ -757,14 +1017,14 @@ explicar_xcodebuild() {   # MOTIVO_XB: qué le pasó a xcodebuild, en llano
   elif dice "is not available\. Please enter a different string|cannot be registered to your development team" "$f"; then
     MOTIVO_XB="Apple no deja usar el identificador de la app ($ID_APP) con tu cuenta. Díselo a Claude."
   elif dice "has no devices|no devices from which|Connect a device|not registered|doesn.t include the currently selected device|does not include the currently selected device" "$f"; then
-    MOTIVO_XB="Xcode no ha podido apuntar este iPad en tu cuenta. Conéctalo con el cable, desbloquéalo, abre Xcode, ve a Window
-   › Devices and Simulators y espera a que salga el iPad sin avisos. Después, vuelve a lanzar esta tarea."
+    MOTIVO_XB="Xcode no ha podido apuntar este iPad en tu cuenta. Conéctalo con el cable, desbloquéalo, abre Xcode, ve a
+   ${DEVICE_HUB}, elige el iPad y espera a que salga sin avisos. Después, vuelve a lanzar esta tarea."
   elif dice "Developer Mode" "$f"; then
-    MOTIVO_XB="El iPad tiene apagado el Modo de desarrollador: en el iPad, Ajustes › Privacidad y seguridad › Modo de
-   desarrollador, actívalo y reinicia. Después, vuelve a lanzar esta tarea."
+    MOTIVO_XB="El iPad tiene apagado el Modo de desarrollador: en el iPad, Ajustes › Privacidad y seguridad, al final, Modo
+   de desarrollador; actívalo y reinicia. Después, vuelve a lanzar esta tarea."
   elif dice "is busy|for development\. Xcode will|Waiting for .* to (be ready|become available)" "$f"; then
-    MOTIVO_XB="Xcode aún está preparando el iPad. Déjalo conectado y desbloqueado, abre Xcode, ve a Window › Devices and
-   Simulators (en Xcode 27 puede que sea Device Hub) y espera a que acabe. Después, vuelve a lanzar esta tarea."
+    MOTIVO_XB="Xcode aún está preparando el iPad. Déjalo conectado y desbloqueado, abre Xcode, ve a ${DEVICE_HUB},
+   elige el iPad y espera a que acabe. Después, vuelve a lanzar esta tarea."
   elif dice "errSecInternalComponent|User interaction is not allowed|keychain is locked" "$f"; then
     MOTIVO_XB="macOS no ha dejado a Xcode usar tu certificado del llavero. Desbloquea el Mac, abre Xcode una vez y vuelve a
    lanzar esta tarea; si el Mac pregunta por el llavero, pulsa «Permitir siempre»."
@@ -804,13 +1064,13 @@ fi
 APLICACION="$(dato_perfil aplicacion)"
 case "$APLICACION" in
   *".$ID_APP") ;;
-  *) fallo "El perfil que hizo Xcode es para «$APLICACION», no para $ID_APP. Díselo a Claude. No he tocado el iPad." ;;
+  *) fallo "El perfil que hizo Xcode es para «${APLICACION}», no para $ID_APP. Díselo a Claude. No he tocado el iPad." ;;
 esac
 [ "$(dato_perfil equipo)" = "$EQUIPO" ] || echo "Aviso: el perfil es del equipo $(dato_perfil equipo), no del $EQUIPO."
 if [ "$(dato_perfil con_ipad)" = "0" ]; then
   fallo "El perfil que hizo Xcode no incluye este iPad, así que no lo aceptaría. Conéctalo con el cable, desbloquéalo, abre
-   Xcode, ve a Window › Devices and Simulators y espera a que salga el iPad sin avisos (así Xcode lo apunta en tu cuenta).
-   Después, vuelve a lanzar esta tarea. No he tocado el iPad."
+   Xcode, ve a ${DEVICE_HUB}, elige el iPad y espera a que salga sin avisos (así Xcode lo apunta en tu
+   cuenta). Después, vuelve a lanzar esta tarea. No he tocado el iPad."
 fi
 DERECHOS="$TMP/derechos.plist"
 "$PLISTBUDDY" -x -c "Print :Entitlements" "$TMP/perfil.plist" > "$DERECHOS" 2> "$TMP/pb.txt" && plutil -lint "$DERECHOS" >/dev/null 2>&1 \
@@ -826,7 +1086,7 @@ IDENTIDAD="$(campo "$ELEGIDA" 1)"
 NOMBRE_IDENTIDAD="$(sin_guion "$(campo "$ELEGIDA" 2)")"
 DIAS="$(sin_guion "$(dato_perfil dias)")"
 echo "Perfil: «$(dato_perfil nombre)», válido hasta el $(dato_perfil caduca)${DIAS:+ (dura $DIAS días)}."
-echo "Firma: «$NOMBRE_IDENTIDAD»."
+echo "Firma: «${NOMBRE_IDENTIDAD}»."
 
 # 6) MuPDF para guardar las marcas (main/VISOR.md §10b): scripts/instalar_mupdf_ios.sh, para el iPad (fabrica la primera vez,
 #    desde las fuentes que ya bajó el simulador, y prueba en este Mac). Nunca para la tarea: si dice que no, sin guardar.
@@ -938,7 +1198,7 @@ firmar() {   # firmar [--entitlements F] RUTA: con la identidad del perfil (por 
   return 1
 }
 echo ""
-echo "Firmando la app con tu certificado («$NOMBRE_IDENTIDAD»)…"
+echo "Firmando la app con tu certificado («${NOMBRE_IDENTIDAD}»)…"
 echo "   (Si el Mac pregunta si «codesign» puede usar una clave del llavero, es para esta firma: esa ventana es del propio Mac;"
 echo "   escribe allí la contraseña con la que entras en el Mac y pulsa «Permitir siempre».)"
 firmar "$FIRMAR_PDFIUM" || fallo "No se pudo firmar PDFium con tu certificado (el motivo, justo encima). No he tocado el iPad."
@@ -1163,7 +1423,7 @@ fi
 
 # 12) Lo que hay que probar
 echo ""
-echo "✅ La app TCEE $VERSION está instalada y abierta en el iPad «$NOMBRE_IPAD»${MODELO:+ ($MODELO)}, iPadOS ${SISTEMA_IPAD:-?}, $POR."
+echo "✅ La app TCEE $VERSION está instalada y abierta en el iPad «${NOMBRE_IPAD}»${MODELO:+ ($MODELO)}, iPadOS ${SISTEMA_IPAD:-?}, $POR."
 echo "   Firmada con tu cuenta (equipo $EQUIPO): el perfil vale hasta el $(dato_perfil caduca). Desde entonces la app no se abre"
 echo "   (con la cuenta gratuita, a los 7 días): vuelve a lanzar esta tarea y lo que tengas en la app se queda."
 [ -n "$MUPDF_LISTO" ] || echo "   Sin MuPDF: las marcas se hacen y se ven, pero no se guardan en el PDF (díselo a Claude)."
@@ -1180,9 +1440,13 @@ echo "   7. Acerca la punta a la pantalla sin tocarla: se ve su sombra."
 echo "   Para pasar más PDF: en el Finder, elige el iPad en la barra de la izquierda › Archivos › arrástralos a TCEE (o en el"
 echo "   iPad, con la app Archivos: En mi iPad › TCEE)."
 if [ "$POR" = "por cable" ]; then
-  echo "   Para instalar sin cable la próxima vez: con el iPad conectado, en Xcode › Window › Devices and Simulators (en Xcode 27"
-  echo "   puede que sea Device Hub), elige el iPad y marca «Connect via network». Desde entonces basta con que esté encendido,"
-  echo "   desbloqueado y en la misma wifi."
+  if [ -n "$XCODE_MAYOR" ] && [ "$XCODE_MAYOR" -ge 27 ] 2>/dev/null; then
+    echo "   Para instalar sin cable la próxima vez: no hace falta nada más. Con el iPad ya emparejado, basta con que esté"
+    echo "   encendido, desbloqueado y en la misma wifi que el Mac."
+  else
+    echo "   Para instalar sin cable la próxima vez: con el iPad conectado, en Xcode › Window › Devices and Simulators, elige el"
+    echo "   iPad y marca «Connect via network». Desde entonces basta con que esté encendido, desbloqueado y en la misma wifi."
+  fi
 fi
 echo "   El registro de la app se queda en el iPad: esta tarea lo trae a ~/.tcee/ipad-dispositivo.log cada vez que la lanzas."
 echo "   Cuando acabes de probar, vuelve a lanzarla (así llega también lo de esta prueba) y díselo a Claude."

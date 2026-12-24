@@ -225,7 +225,7 @@ caso() {
       grep -q "^python .*guardar_dos_caminos.py --c .* --visor .*/pruebas-visor" "$SIM/llamadas.txt" \
         || motivo="$motivo no comparó los dos caminos con el programa de las pruebas del visor;"
     else
-      grep -qF "MuPDF en C: $esperado" "$SIM/salida.txt" || motivo="$motivo no dice «MuPDF en C: $esperado»;"
+      grep -qF "MuPDF en C: $esperado" "$SIM/salida.txt" || motivo="$motivo no dice «MuPDF en C: ${esperado}»;"
       [ -e "$M/aprobado" ] && motivo="$motivo dejó una aprobación;"
     fi
   fi

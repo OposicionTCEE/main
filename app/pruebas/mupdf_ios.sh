@@ -180,7 +180,7 @@ caso() {
   ultima="$(tail -1 "$SIM/salida.txt")"
   [ "$codigo" = 0 ] || motivo="$motivo salió con $codigo (siempre 0);"
   if [ "$esperado" = "sí" ]; then
-    case "$ultima" in "MuPDF del iPad: sí (MuPDF $VERSION desde sus fuentes, para $para;"*) ;; *) motivo="$motivo dice «$ultima»;" ;; esac
+    case "$ultima" in "MuPDF del iPad: sí (MuPDF $VERSION desde sus fuentes, para $para;"*) ;; *) motivo="$motivo dice «${ultima}»;" ;; esac
     local f
     for f in guardar.o libmupdf.a libmupdf-third.a COPYING; do [ -s "$V/$carpeta/$f" ] || motivo="$motivo no dejó $carpeta/$f;"; done
     grep -q "^biblioteca build/$build$" "$V/$carpeta/libmupdf.a" 2>/dev/null || motivo="$motivo libmupdf.a no es la de $para;"
@@ -190,7 +190,7 @@ caso() {
       "$SIM/llamadas.txt" || motivo="$motivo no compiló guardar.c para $para;"
   else
     case "$ultima" in "MuPDF del iPad: no ("*"). La app del iPad se fabrica sin guardar las marcas en el PDF.") ;;
-      *) motivo="$motivo dice «$ultima»;" ;; esac
+      *) motivo="$motivo dice «${ultima}»;" ;; esac
     [ -e "$V/$carpeta/guardar.o" ] && [ -z "$previo" ] && motivo="$motivo dejó guardar.o sin poder;"
   fi
   # lo de cada caso
