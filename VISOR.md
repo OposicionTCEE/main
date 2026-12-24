@@ -272,7 +272,8 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     herramienta en C o `mesa_guardar.py`; solo si sale bien, parece un PDF entero y el fichero no ha cambiado fuera mientras
     tanto, la copia lo sustituye de una vez (`GuardarMarcas.sustituir`, `replaceItemAt`). Lo mismo que hace el iPad desde la
     0.60 (`GuardadoTactil`). Fuera `destinoGuardado`; `esCopiaMesa` se queda para reconocer las copias viejas.
-  - La página: «Guardado en el PDF»; la pestaña ya no cambia de fichero ni de título (fuera la rama de `r.copia`).
+  - La página: «Guardado en el PDF»; la pestaña ya no cambia de fichero ni de título. La rama de `r.copia` se queda solo para
+    una app de antes sin reinstalar (aún guarda en una copia: la página la sigue y dice que hay que reinstalarla).
   - Las copias de prueba que quedaban, a la Papelera al instalar, una vez (`scripts/papelera_copias_mesa.sh`, paso 6 de
     `instalar_app.sh`): las busca Spotlight y, por si acaso, en la carpeta TCEE y en «OPO - TCEE» de iCloud Drive, solo con el
     nombre justo de una copia; cada una, con `trashItemAtURL` (osascript en JavaScript), como el Finder: se pueden devolver.

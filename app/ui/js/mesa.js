@@ -862,9 +862,20 @@ window.PantallaMesa = (() => {
     for (const id of enviadas.keys()) if (!d.marcas.some((m) => m.id === id)) d.borradas.add(id);   // guardada y borrada mientras tanto
     for (const id of quitar) d.borradas.delete(id);
     d.cambios = d.sucias.size > 0 || d.borradas.size > 0;
-    // 0.60.2: se guarda en el mismo PDF (de la 0.50 a la 0.60.1, de prueba, en una copia «(copia Mesa)», y la pestaña pasaba a
-    // ser la copia)
-    const donde = 'en el PDF';
+    // 0.60.2: la app guarda en el mismo PDF (copia: false). Una app de antes, sin reinstalar (de la 0.50 a la 0.60.1), aún
+    // guarda en una copia «(copia Mesa)» junto al original y su pestaña pasa a ser la copia: la página la sigue, para que lo
+    // guardado no se pierda de vista al volver a abrir la app (la próxima instalación lleva las copias a la Papelera)
+    if (r.copia && r.ruta) {
+      const tema = d.datos && temaDe(d.datos);
+      const sufijo = / \(copia Mesa(?: \d+)?\)$/.exec(r.titulo || '');
+      d.ruta = r.ruta;
+      d.datos = null;
+      d.nombre = r.titulo || d.nombre;
+      d.titulo = tema ? `${d.titulo}${sufijo ? sufijo[0] : ' (copia Mesa)'}` : (r.titulo || d.titulo);
+      if (window.Bandeja) for (const m of d.marcas) if (m.tipo === 'mensaje' && window.Bandeja.lista().some((x) => x.id === m.id)) aLaBandeja(d, m);
+      recordarAbiertos();
+    }
+    const donde = r.copia ? `en «${r.titulo}.pdf», junto al original (la app es de antes: reinstálala para guardar en el PDF)` : 'en el PDF';
     decir(r.incremental === false ? `Guardado ${donde} (entero: estaba dañado y se ha reparado).`
       : `Guardado ${donde}.${d.cambios ? ' Lo cambiado mientras se guardaba sigue sin guardar.' : ''}`);
     pintar();
