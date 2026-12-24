@@ -794,6 +794,37 @@ Nada de `progreso` se copia nunca a `main` ni a `temario`.
   regla de columnas), copiar (el menú del sistema y ⌘C, con la regla de la Mesa), los enlaces (internos con «Volver a la
   página N» y vista previa; las webs preguntan) y buscar (la lupa y ⌘F, sin tildes). La hizo un agente sin compilador: la
   primera fabricación es la de la tarea. El doble toque sobre el texto ya no acerca: elige la palabra. Commit a40a9e2.
+- 23/12/2026, la 0.59, probada (18:48: «He hecho todas las pruebas, todo perfecto»). A la vez, un agente acabó lo de las
+  notas para el agente en 3.A.19 (el bloque del preámbulo; sus notas antiguas ya las había quitado otra sesión) y cerró 7
+  llaves sueltas, un carácter cada una: 3.A.28, 3.B.18, 3.B.44, 4.B.7, 4.B.11, 4.B.15 y 4.B.25 (este no compilaba desde
+  el 6/10). Vistos y sin tocar: un enlace con % en una nota al pie de 3.B.18 y \textcolor con párrafos en 3.B.44 y 4.B.15.
+- 23/12/2026, 0.60 (F6): las marcas en la app del iPad del simulador: con lo seleccionado, Resaltar, Subrayar y Tachar en el
+  menú; un toque en una marca, su color, su comentario y Borrar; se guardan solas en el mismo PDF al dejar la pestaña, al
+  cerrarla y al pasar la app al fondo, y con ⌘S, como Acrobat (decisión del usuario). Guarda MuPDF 1.26.10 dentro de la
+  app, fabricado desde sus fuentes por la tarea (scripts/instalar_mupdf_ios.sh; la descarga de mupdf.com, con su visto
+  bueno del 23/12) y probado antes en el Mac contra Python. La partió en dos: la paleta, las notas, los cuadros de texto y
+  deshacer, en la 0.60.1. Escrita sin compilador: la primera fabricación es la de la tarea. Commit add594d.
+- 24/12/2026, la 0.60, probada (00:45: «Todo perfecto»). A la 01:06, el usuario: seguir con la cuenta gratuita de Apple
+  («Después implementaremos iCloud en la propia App»); hacer de noche, sin preguntas, la 0.60.1 y, partida en dos, la 0.61
+  (el iPad de verdad y el Pencil) y la 0.61.1 (iCloud, con copias de prueba como en el Mac), para instalarlas una a una
+  tras probar cada una; que el Mac guarde ya en el PDF original, sin copias, y quitar las copias de prueba; y proponer una
+  estética del iPad lo más parecida posible a la del Mac.
+- 24/12/2026, 0.60.1 (F6): en la app del iPad, la paleta de la Mesa (Seleccionar, Comentario, Resaltador con su menú y
+  Texto, y deshacer y rehacer); la herramienta primero (con el Resaltador o el Comentario, un dedo marca y dos desplazan);
+  notas, cuadros de texto escritos encima de la página, moverlos y ensanchar un cuadro; deshacer y rehacer por pestaña,
+  también tras guardar (⌘Z, ⇧⌘Z, el menú Edición, tres dedos y la paleta). Escrita sin compilador: la primera fabricación
+  es la de la tarea. Commit 6d75c56.
+- 24/12/2026, 0.60.2: la Mesa del Mac guarda en el mismo PDF, como Acrobat (decisión del usuario: «que se guarde
+  directamente sobre el original ahora»), por una copia de trabajo que lo sustituye de una vez si sale bien y está entera
+  (como el iPad); ya no hace copias «(copia Mesa)». Las que quedaban, a la Papelera al instalar, una vez y diciendo cuáles
+  (scripts/papelera_copias_mesa.sh). Hay que reinstalar la app del Mac. Commits be997b5, 2ef5dab y c0b58c2.
+- 24/12/2026, 0.61: el iPad de verdad, con la cuenta gratuita (el usuario: «Continuamos gratuita por ahora. Después
+  implementaremos iCloud en la propia App»): la tarea «Instalar la app en el iPad» (scripts/instalar_ipad_dispositivo.sh)
+  la fabrica, la firma con el equipo personal de Xcode (app/ipad/firma), la instala y la abre; PDFium del iPad, solo con
+  «s» en la terminal. Y el lápiz (app/ipad/LapizTactil.swift): el Apple Pencil escribe en la página y lo escrito se guarda
+  como anotaciones Ink (el tipo «trazo» de guardar.c y mesa_guardar.py); apretar el Pencil Pro y su doble toque, según
+  Ajustes › Apple Pencil. La 0.61 de antes, partida en dos: los PDF de iCloud, en la 0.61.1. Hallazgo: en páginas giradas
+  con la caja fuera de (0, 0), todas las marcas se guardan corridas (lo hace PyMuPDF); sin cambiar, lo decide el usuario.
 
 - **App TCEE** (6/12/2026): pendiente de que el usuario la instale y la pruebe en el Mac (WebKit real y compilación de Swift no se
   pueden comprobar en la nube; si falla, leer `app/.instalacion.log`). Después, lo que diga al probarlo y las pantallas que vaya pidiendo (`APP.md` §10).
