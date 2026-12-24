@@ -14,11 +14,8 @@
 // Desde la 0.60.1: el historial de deshacer de la pestaña a la vista para iPadOS (undoManager: ⌘Z, ⇧⌘Z, el menú Edición y los
 // gestos de tres dedos; con una ventanita encima, uno aparte para lo que se escribe en ella) y Esc suelta la herramienta de
 // la paleta si no hay nada seleccionado.
-// Desde la 0.61.1: la carpeta de iCloud de la lista (ICloudTactil.swift) se elige con el selector de carpetas de iPadOS
-// (UIDocumentPickerViewController) y sus PDF se abren con MesaTactil.abrirICloud (mientras se traen, la rueda en su fila).
 
 import UIKit
-import UniformTypeIdentifiers
 
 final class PantallaPrincipal: UIViewController {
     private let barra = BarraPestanas(frame: .zero)
@@ -51,15 +48,8 @@ final class PantallaPrincipal: UIViewController {
         m.alPreguntarWeb = { [weak self] url, direccion, hecho in self?.preguntarWeb(url, direccion, hecho) }
         m.alPedirComentario = { [weak self] titulo, texto, hecho in self?.pedirComentario(titulo, texto, hecho) }     // 0.60
         m.alSoltarTeclado = { [weak self] in self?.recuperarTeclado() }                                            // 0.60.1
-        m.alLlevadoICloud = { [weak self] in                                                                    // 0.61.1
-            guard let self = self, self.mostrandoLista else { return }
-            self.lista.recargar(abiertos: self.mesa?.rutasAbiertas ?? [])
-        }
         mesa = m
         lista.alElegir = { [weak self] url in self?.abrir(url) }
-        lista.alElegirICloud = { [weak self] d in self?.abrirICloud(d) }          // 0.61.1
-        lista.alElegirCarpeta = { [weak self] in self?.elegirCarpetaICloud() }
-        lista.alOlvidarCarpeta = { [weak self] in self?.olvidarCarpetaICloud() }
         barra.alDocumentos = { [weak self] in self?.verLista() }
         barra.alElegir = { [weak self] n in self?.verPestana(n) }
         barra.alCerrar = { [weak self] n in self?.cerrarPestana(n) }
@@ -197,34 +187,6 @@ final class PantallaPrincipal: UIViewController {
             guard let self = self, let n = n else { return }
             self.verPestana(n)
         }
-    }
-
-    /// 0.61.1: un PDF de la carpeta de iCloud: la rueda en su fila mientras se trae; después, su pestaña
-    private func abrirICloud(_ d: DocumentoICloud) {
-        lista.ponerTrayendo(d.url, true)
-        mesa?.abrirICloud(d) { [weak self] n in
-            guard let self = self else { return }
-            self.lista.ponerTrayendo(d.url, false)
-            guard let n = n else { return }
-            self.verPestana(n)
-        }
-    }
-
-    /// 0.61.1: el selector de carpetas de iPadOS (Archivos), para la carpeta de iCloud de la lista
-    private func elegirCarpetaICloud() {
-        guard presentedViewController == nil else { return }
-        let p = UIDocumentPickerViewController(forOpeningContentTypes: [UTType.folder], asCopy: false)
-        p.delegate = self
-        p.allowsMultipleSelection = false
-        if let c = ICloudTactil.carpeta() { p.directoryURL = c }
-        present(p, animated: true)
-    }
-
-    /// 0.61.1: olvidar la carpeta de iCloud (sus PDF, en iCloud, no cambian)
-    private func olvidarCarpetaICloud() {
-        ICloudTactil.olvidar()
-        RegistroTactil.anotar("icloud: carpeta olvidada")
-        lista.recargar(abiertos: mesa?.rutasAbiertas ?? [])
     }
 
     private func verPestana(_ n: Int) {
@@ -493,26 +455,5 @@ final class PantallaPrincipal: UIViewController {
         } else {
             mesa?.soltarConEsc()
         }
-    }
-}
-
-/// 0.61.1: lo que contesta el selector de carpetas
-extension PantallaPrincipal: UIDocumentPickerDelegate {
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let u = urls.first else { return }
-        if ICloudTactil.elegir(u) {
-            lista.recargar(abiertos: mesa?.rutasAbiertas ?? [])
-            recuperarTeclado()
-        } else {
-            // en la vuelta siguiente: el selector aún se está cerrando y el aviso no saldría
-            DispatchQueue.main.async { [weak self] in
-                self?.avisar("No se ha podido usar esa carpeta",
-                             "iPadOS no ha dado permiso para volver a entrar en ella. Prueba con otra.")
-            }
-        }
-    }
-
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        recuperarTeclado()
     }
 }

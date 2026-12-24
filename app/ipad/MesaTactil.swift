@@ -43,9 +43,6 @@
 // encima de la página y guardar.c los guarda como anotaciones Ink. Apretar el Pencil Pro y su doble toque hacen lo que diga
 // Ajustes › Apple Pencil (la paleta junto a la punta o cambiar entre el Lápiz y la herramienta de antes) y, al acercar la
 // punta, su sombra.
-// Desde la 0.61.1, los PDF de una carpeta de iCloud Drive (ICloudTactil.swift): se abren de una copia en la caché de la app y,
-// al guardar, esa copia va a iCloud como «(copia iPad)», junto al original, que no se toca (de prueba, como el Mac hasta la
-// 0.60.2); la pestaña pasa a ser la copia. Si no llega a iCloud, la pestaña sigue con « •» y se intenta otra vez.
 
 import UIKit
 
@@ -105,10 +102,6 @@ final class PestanaTactil {
     var versionesTrazo: [String: TrazoTactil] = [:]
     var trazosGuardados: [String: (version: String, hex: String)] = [:]
     var trazoSeguido: (id: String, pagina: Int, version: String, hasta: Double)?
-    /// 0.61.1: de dónde viene, si es de la carpeta de iCloud (lee una copia en la caché, `url`, y lo guardado va a iCloud), y
-    /// si lo último guardado aún no ha llegado allí (se intenta otra vez al guardar o al dejarla)
-    var origen: OrigenICloud?
-    var pendienteICloud = false
 
     init(n: Int, url: URL, documento: DocumentoPDFium, paginas: Int, disposicion: DisposicionPaginas) {
         self.n = n
@@ -119,7 +112,7 @@ final class PestanaTactil {
         deshacer.levelsOfUndo = MarcasTactil.limitePasos
     }
 
-    var titulo: String { origen?.titulo ?? url.deletingPathExtension().lastPathComponent }
+    var titulo: String { url.deletingPathExtension().lastPathComponent }
 
     var bytesFotos: Int {
         var total = 0
@@ -141,8 +134,6 @@ final class MesaTactil {
     var alPedirComentario: (String, String, @escaping (String?) -> Void) -> Void = { _, _, _ in }
     /// 0.60.1: se acabó de escribir en un cuadro de texto: el teclado, otra vez para PantallaPrincipal (⌘S, ⌘Z…)
     var alSoltarTeclado: () -> Void = {}
-    /// 0.61.1: algo ha llegado a iCloud (una copia nueva sale en la carpeta: la lista, si se ve, otra vez)
-    var alLlevadoICloud: () -> Void = {}
 
     static let limiteCupo = 268_435_456     // R1: 256 MiB
     static let umbralReciclado = 100        // R2
@@ -469,7 +460,7 @@ final class MesaTactil {
     var lista: [(n: Int, titulo: String)] {
         var res: [(n: Int, titulo: String)] = []
         for n in orden {
-            if let t = pestanas[n] { res.append((n: n, titulo: t.titulo + (t.diario.vacio && !t.pendienteICloud ? "" : " •"))) }
+            if let t = pestanas[n] { res.append((n: n, titulo: t.titulo + (t.diario.vacio ? "" : " •"))) }
         }
         return res
     }
@@ -477,61 +468,8 @@ final class MesaTactil {
     /// Las rutas de los PDF abiertos (para marcarlos en la lista)
     var rutasAbiertas: Set<String> {
         var res = Set<String>()
-        for t in pestanas.values {
-            res.insert(MesaTactil.ruta(t.url))
-            if let o = t.origen {               // 0.61.1: las de iCloud, por su fichero de allí y su copia
-                res.insert(MesaTactil.ruta(o.original))
-                res.insert(MesaTactil.ruta(o.destino))
-            }
-        }
+        for t in pestanas.values { res.insert(MesaTactil.ruta(t.url)) }
         return res
-    }
-
-    /// 0.61.1: abre un PDF de la carpeta de iCloud: lo trae a la caché de la app (si aún no está en el iPad, iCloud lo
-    /// descarga: puede tardar) y abre esa copia en una pestaña, que recuerda de dónde viene. Si ya tiene pestaña (él o su
-    /// copia), esa
-    func abrirICloud(_ d: DocumentoICloud, listo: @escaping (Int?) -> Void) {
-        let r = MesaTactil.ruta(d.url)
-        for t in pestanas.values {
-            guard let o = t.origen else { continue }
-            if MesaTactil.ruta(o.original) == r || MesaTactil.ruta(o.destino) == r {
-                listo(t.n)
-                return
-            }
-        }
-        guard let carpeta = ICloudTactil.carpeta() else {
-            alAvisar("No se puede entrar en la carpeta de iCloud", "Elígela otra vez en la lista de documentos.")
-            listo(nil)
-            return
-        }
-        guard !abriendo.contains(r) else { return }
-        abriendo.insert(r)
-        let local = ICloudTactil.cache(para: d.url)
-        let t0 = Medidas.ahora()
-        ICloudTactil.cola.async { [weak self] in
-            let error = ICloudTactil.traer(d.url, carpeta: carpeta, a: local)
-            let destino = ICloudTactil.dentro(carpeta) { ICloudTactil.destino(de: d.url) }
-            let ms = Medidas.ahora() - t0
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.abriendo.remove(r)
-                if let e = error {
-                    RegistroTactil.anotar("icloud traer: no se pudo en \(Medidas.ms(ms))")
-                    self.alAvisar("No se ha podido traer «\(d.nombre)» de iCloud", e)
-                    listo(nil)
-                    return
-                }
-                RegistroTactil.anotar("icloud traer: " + (d.descargado ? "ya estaba en el iPad" : "descargado") + " en \(Medidas.ms(ms))")
-                let origen = OrigenICloud(carpeta: carpeta, original: d.url, destino: destino, enCopia: ICloudTactil.esCopia(d.url))
-                self.abrir(local) { [weak self] n in
-                    if let n = n, let t = self?.pestanas[n] {
-                        t.origen = origen
-                        self?.alCambiar()
-                    }
-                    listo(n)
-                }
-            }
-        }
     }
 
     static func ruta(_ u: URL) -> String {
@@ -3587,7 +3525,7 @@ final class MesaTactil {
     // MARK: - Guardar las marcas (0.60): en el mismo PDF, solo, como Acrobat
 
     /// Si alguna pestaña tiene marcas sin guardar
-    var hayCambios: Bool { pestanas.values.contains { !$0.diario.vacio || $0.guardando || $0.pendienteICloud } }
+    var hayCambios: Bool { pestanas.values.contains { !$0.diario.vacio || $0.guardando } }
 
     /// Si sigue abierta la pestaña `n`
     func existe(_ n: Int) -> Bool { pestanas[n] != nil }
@@ -3599,7 +3537,7 @@ final class MesaTactil {
     func guardarActual() {
         guard lecturaVisible, let t = pestanaActual() else { return }
         terminarTexto()         // 0.60.1: lo escrito en un cuadro, también
-        guard !t.diario.vacio || t.guardando || t.pendienteICloud else {
+        guard !t.diario.vacio || t.guardando else {
             vista.decir("No hay marcas sin guardar")
             return
         }
@@ -3620,7 +3558,7 @@ final class MesaTactil {
     /// Las de una pestaña que se deja de ver (por otra o por la lista), si tiene algo sin guardar. Si no se puede, se dice
     /// (sin MuPDF, una sola vez por pestaña: no se podrá nunca)
     private func guardarSiHace(_ n: Int, motivo: String) {
-        guard let t = pestanas[n], !t.diario.vacio || t.pendienteICloud else { return }
+        guard let t = pestanas[n], !t.diario.vacio else { return }
         let titulo = t.titulo
         guardar(t, motivo: motivo) { [weak self] r in
             guard let self = self, case .fallo(let texto) = r, let t = self.pestanas[n] else { return }
@@ -3637,7 +3575,7 @@ final class MesaTactil {
     func guardarTodas(motivo: String, listo: @escaping () -> Void) {
         terminarTexto()         // 0.60.1
         acabarArrastre(cancelado: true)
-        let lista = orden.compactMap { pestanas[$0] }.filter { !$0.diario.vacio || $0.guardando || $0.pendienteICloud }
+        let lista = orden.compactMap { pestanas[$0] }.filter { !$0.diario.vacio || $0.guardando }
         guard !lista.isEmpty else {
             listo()
             return
@@ -3655,7 +3593,7 @@ final class MesaTactil {
     func guardarAntesDeCerrar(_ n: Int, listo: @escaping (ResultadoGuardarTactil) -> Void) {
         if escritura?.doc == n { terminarTexto() }       // 0.60.1
         if arrastre?.doc == n { acabarArrastre(cancelado: true) }
-        guard let t = pestanas[n], !t.diario.vacio || t.guardando || t.pendienteICloud else {
+        guard let t = pestanas[n], !t.diario.vacio || t.guardando else {
             listo(.nada)
             return
         }
@@ -3671,10 +3609,6 @@ final class MesaTactil {
             return
         }
         guard !t.diario.vacio else {
-            if t.pendienteICloud && t.origen != nil {      // 0.61.1: lo guardado que no llegó a iCloud, otra vez
-                llevarAICloud(t) { [weak self] r in self?.acabarGuardar(t, r) }
-                return
-            }
             acabarGuardar(t, .nada)
             return
         }
@@ -3724,57 +3658,7 @@ final class MesaTactil {
             guardar(t, motivo: motivo)
             return
         }
-        if t.origen != nil {        // 0.61.1: lo guardado en la copia de la caché, a iCloud
-            let hecho = ResultadoGuardarTactil.hecho(puestas: r.puestas, quitadas: r.quitadas)
-            llevarAICloud(t) { [weak self] x in self?.acabarGuardar(t, x.bien ? hecho : x) }
-            return
-        }
         acabarGuardar(t, .hecho(puestas: r.puestas, quitadas: r.quitadas))
-    }
-
-    /// 0.61.1: lo guardado en la copia de la caché, a iCloud: a la copia de la pestaña o, la primera vez desde un original, a
-    /// una «(copia iPad)» nueva junto a él; la pestaña pasa a ser esa copia (su título). Si no llega, la pestaña sigue con « •»
-    /// (`pendienteICloud`) y `listo` lo dice (al cerrarla, se pregunta, como con un fallo al guardar)
-    private func llevarAICloud(_ t: PestanaTactil, listo: @escaping (ResultadoGuardarTactil) -> Void) {
-        guard let o = t.origen else {
-            listo(.nada)
-            return
-        }
-        t.pendienteICloud = true
-        let n = t.n
-        let local = t.url
-        let t0 = Medidas.ahora()
-        ICloudTactil.cola.async { [weak self] in
-            let r = ICloudTactil.llevar(local, origen: o)
-            let ms = Medidas.ahora() - t0
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                guard let t = self.pestanas[n] else {
-                    listo(r.error == nil ? .nada : .fallo(r.error ?? ""))
-                    return
-                }
-                if let destino = r.destino {
-                    let primera = !(t.origen?.enCopia ?? true)
-                    t.origen?.destino = destino
-                    t.origen?.enCopia = true
-                    t.pendienteICloud = false
-                    RegistroTactil.anotar("icloud llevar doc=\(n): " + (primera ? "en una copia nueva" : "en su copia")
-                                          + " en \(Medidas.ms(ms))")
-                    if primera && self.actual == n && self.lecturaVisible {
-                        self.vista.decir("El original no se toca: las marcas están en «\(t.titulo)», en iCloud", segundos: 4)
-                    }
-                    self.alCambiar()
-                    if primera { self.alLlevadoICloud() }
-                    listo(.hecho(puestas: 0, quitadas: 0))
-                } else {
-                    t.pendienteICloud = true        // aunque otra subida de antes acabara bien después de empezar esta
-                    RegistroTactil.anotar("icloud llevar doc=\(n): no se pudo en \(Medidas.ms(ms))")
-                    self.alCambiar()
-                    listo(.fallo("Están guardadas en el iPad, pero no han llegado a iCloud (\(r.error ?? "sin respuesta")). "
-                                 + "Se intentará otra vez al guardar o al dejar la pestaña."))
-                }
-            }
-        }
     }
 
     /// A quien esperaba a que se guardara la pestaña

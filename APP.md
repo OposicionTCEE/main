@@ -2402,17 +2402,3 @@ después.
   herramientas»); (7) acercar la punta sin tocar: se ve su sombra. Sin cable, la próxima vez: con el cable puesto, en Xcode ›
   Window › Devices and Simulators, marcar «Connect via network». En el simulador (la tarea de siempre), el ratón hace de lápiz.
   Si algo falla, lanzar la tarea otra vez (trae al Mac el registro de la app) y decir a Claude «hecho» y qué ha pasado.
-
-  **0.61.1 (24/12/2026; la séptima de F6: los PDF de iCloud en el iPad)**: en la lista de documentos del iPad, debajo de los
-  suyos, una sección de iCloud: «Elegir una carpeta de iCloud…» abre el selector de Archivos y, elegida (por ejemplo, la de los
-  PDF de los temas), salen sus PDF; los que aún no están en el iPad llevan la nube y se descargan al abrirlos. De prueba, como
-  hizo la Mesa del Mac hasta la 0.60.2: el original no se toca nunca; al guardar, las marcas van a una copia, «… (copia
-  iPad)», junto al original en la misma carpeta, y la pestaña pasa a ser esa copia (las veces siguientes se guarda en ella). Así
-  iCloud la lleva al Mac y se ve allí. Con la cuenta gratuita, la app no tiene iCloud propio: eso, más adelante. La app del
-  Mac no cambia. Escrita sin poder compilarla ni probarla en un iPad.
-  Cómo probarla: lanzar otra vez la tarea *Instalar la app en el iPad* (no descarga nada). En el iPad: (1) en la lista, abajo,
-  «Elegir una carpeta de iCloud…» y elegir iCloud Drive › OPO - TCEE › PDF temas; (2) abrir uno de sus PDF (si lleva la nube,
-  primero la rueda) y escribir o resaltar algo; (3) volver a la lista: la pestaña se llama ahora «… (copia iPad)» y esa copia
-  sale en la carpeta, junto al original; (4) en el Mac, en esa carpeta de iCloud Drive, abrir la copia (en la Mesa o en Vista
-  Previa): lo marcado está; el original, sin tocar; (5) cerrar la app del iPad del todo y abrirla otra vez: la carpeta sigue
-  elegida. Si algo falla, lanzar la tarea otra vez y decir a Claude «hecho» y qué ha pasado: los registros los lee él.
