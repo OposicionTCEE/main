@@ -579,6 +579,12 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     var sombraDe: () -> (color: UIColor, grosor: CGFloat)? = { nil }
     private let sombra = CAShapeLayer()
     private var lapicero: UIInteraction?
+    /// La sombra propia de la punta, apagada: PencilKit pinta la suya en su lienzo (iPadOS 16.1 y siguientes) [Probable]; si en
+    /// el iPad no sale ninguna, se enciende aquí
+    static let sombraPropia = false
+    /// Con menos zoom que este no se escribe a mano (las páginas, diminutas; y el lienzo de PencilKit, enorme): se dice una vez
+    static let zoomMinimoLapiz: CGFloat = 0.3
+    private var dichoPocoZoom = false
     /// En el simulador no hay Pencil: el lápiz escribe con el ratón
     static let simulador: Bool = {
         #if targetEnvironment(simulator)
@@ -791,10 +797,18 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     /// Donde se escribe: lo que se ve y un cuarto más por cada lado, dentro del lienzo. No se mueve mientras se escribe, ni
     /// mientras lo que se ve siga dentro y no sea mucho mayor (cambiar de tamaño el lienzo de PencilKit cuesta)
     private func colocarLapiz() {
-        guard conLapiz, lienzo.disposicion.paginas > 0 else {
+        let pocoZoom = zoom < VistaLecturaTactil.zoomMinimoLapiz
+        let conPaginas = lienzo.disposicion.paginas > 0
+        guard conLapiz, conPaginas, !pocoZoom else {
             if lienzo.lapiz != nil && !capaLapiz.escribiendo { lienzo.ponerLapiz(nil, en: .zero) }
+            let decirlo = conLapiz && conPaginas && pocoZoom
+            if decirlo && !dichoPocoZoom && !zoomEnCurso {
+                dichoPocoZoom = true
+                decir("Con tan poco zoom no se escribe a mano: amplía la página", segundos: 3)
+            }
             return
         }
+        dichoPocoZoom = false
         let total = CGRect(origin: .zero, size: lienzo.disposicion.tamano)
         let v = zonaVisible.intersection(total)
         guard !v.isNull, v.width > 1, v.height > 1 else { return }
@@ -818,11 +832,12 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
         paleta.llevar(junto: p) { [weak self] o in self?.paletaSoltada(o) }
     }
 
-    /// Un trazo de PencilKit acabado: sus puntos, del lienzo del lápiz al lienzo (no se ha movido desde que empezó)
+    /// Un trazo de PencilKit acabado: sus puntos, del lienzo de PencilKit al lienzo de la lectura (`convert`: con su
+    /// desplazamiento, si lo tuviera; la capa no se ha movido desde que empezó el trazo: `CapaLapiz.escribiendo`)
     private func trazoAcabado(_ t: PKStroke) {
-        let o = capaLapiz.frame.origin
         let paso = LapizTactil.pasoPantalla / max(0.05, zoom)
-        let puntos = LapizTactil.puntos(de: t, paso: paso).map { CGPoint(x: $0.x + o.x, y: $0.y + o.y) }
+        let deLapiz = capaLapiz.lienzoLapiz
+        let puntos = LapizTactil.puntos(de: t, paso: paso).map { lienzo.convert($0, from: deLapiz) }
         guard !puntos.isEmpty else { return }
         alTrazo(puntos)
     }
@@ -844,7 +859,8 @@ final class VistaLecturaTactil: UIView, UIScrollViewDelegate, UIGestureRecognize
     @objc private func lapizEncima(_ g: UIHoverGestureRecognizer) {
         var quiere = false
         if #available(iOS 17.5, *) { quiere = UIPencilInteraction.prefersHoverToolPreview }
-        guard quiere, conLapiz, g.state == .began || g.state == .changed, g.zOffset > 0, let s = sombraDe() else {
+        guard VistaLecturaTactil.sombraPropia, quiere, conLapiz, g.state == .began || g.state == .changed, g.zOffset > 0,
+              let s = sombraDe() else {
             quitarSombra()
             return
         }

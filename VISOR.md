@@ -319,6 +319,11 @@ guía para el usuario: lo que él prueba o aprueba va en `APP.md` §21 («Por co
     el perfil con la cuenta gratuita sin abrir Xcode, que el iPad acepte la app así firmada, lo que contesta `devicectl` de
     Xcode 27); PencilKit dentro del lienzo con zoom (si lo que se escribe se ve nítido mientras, con mucho zoom), los gestos
     sin el Pencil, apretar, el doble toque y la sombra.
+  - Revisada después por un agente con ojos nuevos, sin compilar: ningún error de compilación seguro. Sus arreglos, en un
+    commit aparte de la misma 0.61 (la 0.61.1 se apartó y volvió después, para que cada traslado lleve solo lo suyo): la
+    comparación de `mismoDibujo`, en trozos (el comprobador de tipos se atasca con cadenas largas); el lienzo de PencilKit, sin
+    márgenes automáticos ni «subir arriba», con los puntos pasados con `convert` y quieto hasta que llega el trazo; sin lápiz
+    con menos de 0,3 de zoom; y la sombra propia de la punta, apagada (la pinta PencilKit).
   - Hallazgo al probar los trazos [Seguro: lo dice `prueba_trazos.py`]: en una página girada cuya caja no empieza en (0, 0),
     todas las marcas se guardan corridas por el origen de la caja, por los dos caminos (lo hace así PyMuPDF). No se ha
     cambiado: lo decide el usuario (§10b).
@@ -5338,15 +5343,18 @@ solo para recoger los trazos y las marcas de siempre para todo lo demás (`Lapiz
 - Con ella, el Pencil escribe y los dedos desplazan, amplían y eligen: un `PKCanvasView` transparente (`CapaLapiz`), dentro del
   lienzo (así el zoom lo escala con las páginas y los dedos siguen siendo de la vista de desplazamiento), sobre lo que se ve y
   un cuarto más por lado; se recoloca al desplazarse solo si lo que se ve sale de él (redimensionarlo cuesta) y nunca mientras
-  se escribe. `drawingPolicy = .pencilOnly`; los gestos de la lectura (los toques, mantener pulsado, mover, el pincel, y el
+  se escribe (desde que empieza un trazo hasta que llega al dibujo: `CapaLapiz.escribiendo`, que se suelta solo al segundo si no
+  llega), sin márgenes automáticos (`contentInsetAdjustmentBehavior = .never`) ni «subir arriba» (`scrollsToTop`). Con menos
+  de 0,3 de zoom no se pone (las páginas, diminutas, y el lienzo de PencilKit, enorme) y se dice una vez. `drawingPolicy =
+  .pencilOnly`; los gestos de la lectura (los toques, mantener pulsado, mover, el pincel, y el
   desplazamiento y el pellizco de la vista de desplazamiento) dejan de ver el Pencil (`allowedTouchTypes` sin `.pencil`),
   como hacen las apps de dibujo de Apple. La tinta, `PKInkingTool(.monoline)`: grosor fijo, como quedará. PencilKit no apunta
   nada en el historial de la pestaña (`CapaLapiz.undoManager` es nil: desharía su dibujo, no la marca). En el simulador no hay
   Pencil (§11): escribe el ratón (`.anyInput`), los gestos de la lectura se apagan y la página se desplaza con dos dedos del
   trackpad.
 - Cada trazo, al levantar la punta (`canvasViewDrawingDidChange`): sus puntos (`interpolatedPoints`, uno cada 1,5 puntos de la
-  pantalla: con mucho zoom, la letra pequeña sigue redonda; como mucho 10 000), del lienzo al espacio del PDF de la página donde
-  empezó (`Seleccion.paginaCercana` y `aPDF`, con su giro), y el lienzo de PencilKit, vacío. Si aún no se sabe la geometría de
+  pantalla: con mucho zoom, la letra pequeña sigue redonda; como mucho 10 000), al lienzo de la lectura (`convert`) y de allí
+  al espacio del PDF de la página donde empezó (`Seleccion.paginaCercana` y `aPDF`, con su giro), y el lienzo de PencilKit, vacío. Si aún no se sabe la geometría de
   la página, se pide al motor y el trazo espera (con el Lápiz puesto, la de las páginas que se ven se pide antes).
 - La marca: `tipo` «trazo», clase Ink, con un recuadro que encierra sus trazos (para elegirla y para su contorno). Los trazos
   seguidos (menos de 2 s entre uno y otro, en la misma página, con el mismo color y grosor, sin pasar de 10 000 puntos y con
@@ -5368,9 +5376,11 @@ solo para recoger los trazos y las marcas de siempre para todo lo demás (`Lapiz
   toque (`didReceiveTap`) hacen lo que diga Ajustes › Apple Pencil, como pide Apple: cambiar entre la herramienta actual y la
   anterior (y «… y la goma», que la Mesa no tiene: igual), del Lápiz a la de antes y vuelta; las paletas (de herramientas,
   colores o tinta), la paleta de la Mesa junto a la punta (`PaletaTactil.llevar`, con `hoverPose.location`; sin la punta
-  cerca, un saltito donde está); un atajo o nada, nada. La sombra de la punta: con el Lápiz y si en Ajustes está la
-  previsualización de la herramienta (`prefersHoverToolPreview`), un círculo de su color y su grosor donde caería
-  (`UIHoverGestureRecognizer`, solo con `zOffset` > 0: el ratón y el trackpad dan 0).
+  cerca, un saltito donde está); un atajo o nada, nada. La sombra de la punta la pinta PencilKit en su lienzo, como en Notas
+  [Probable]; la propia (con el Lápiz y si en Ajustes está la previsualización de la herramienta, `prefersHoverToolPreview`,
+  un círculo de su color y su grosor donde caería: `UIHoverGestureRecognizer`, solo con `zOffset` > 0, que el ratón y el
+  trackpad dan 0) queda apagada (`VistaLecturaTactil.sombraPropia`) para que no salgan dos; si en el iPad no sale ninguna, se
+  enciende.
 - Registro: `lectura herramienta: lapiz (color, grosor)`, `lectura lápiz` (cuántos puntos y trazos lleva la marca, nunca
   dónde) y `lectura Pencil (apretar | doble toque)`.
 - El giro del Pencil Pro (`rollAngle`) no se usa: la tinta es de grosor fijo y redonda, sin orientación. Tampoco una goma:

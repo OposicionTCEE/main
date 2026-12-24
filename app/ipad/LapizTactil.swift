@@ -154,6 +154,10 @@ final class CapaLapiz: UIView, PKCanvasViewDelegate {
     var alTrazo: (PKStroke) -> Void = { _ in }
     private var vaciando = false
     private var usando = false
+    /// Desde que empieza un trazo hasta que llega al dibujo (PencilKit puede avisar del final antes de meterlo): mientras, la
+    /// capa no se mueve; si no llega (un trazo cancelado), se suelta sola al rato
+    private var esperando = false
+    private var vezEspera = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -162,6 +166,9 @@ final class CapaLapiz: UIView, PKCanvasViewDelegate {
         lienzoLapiz.backgroundColor = UIColor.clear
         lienzoLapiz.isOpaque = false
         lienzoLapiz.isScrollEnabled = false
+        lienzoLapiz.contentInsetAdjustmentBehavior = .never     // sin márgenes seguros: sus puntos, los de esta vista
+        lienzoLapiz.contentInset = .zero
+        lienzoLapiz.scrollsToTop = false                        // tocar la barra de estado sube la lectura, no esto
         lienzoLapiz.overrideUserInterfaceStyle = .light      // los colores tal cual (PencilKit los cambia en el modo oscuro)
         #if targetEnvironment(simulator)
         lienzoLapiz.drawingPolicy = .anyInput
@@ -191,14 +198,21 @@ final class CapaLapiz: UIView, PKCanvasViewDelegate {
     }
 
     /// Si se está escribiendo un trazo o aún no se lo ha llevado MesaTactil (entonces no se mueve: sus puntos son de aquí)
-    var escribiendo: Bool { usando || !lienzoLapiz.drawing.strokes.isEmpty }
+    var escribiendo: Bool { usando || esperando || !lienzoLapiz.drawing.strokes.isEmpty }
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         usando = true
+        esperando = true
+        vezEspera += 1
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         usando = false
+        let vez = vezEspera
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self, self.vezEspera == vez, !self.usando else { return }
+            self.esperando = false
+        }
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
@@ -209,6 +223,7 @@ final class CapaLapiz: UIView, PKCanvasViewDelegate {
         canvasView.drawing = PKDrawing()
         vaciando = false
         for t in trazos { alTrazo(t) }
+        if !usando { esperando = false }
     }
 }
 

@@ -282,10 +282,13 @@ enum MarcasTactil {
     /// guardar lo pinta el iPad encima de la página; uno del fichero, PDFium en ella)
     static func mismoDibujo(_ a: MarcaPDF?, _ b: MarcaPDF?) -> Bool {
         guard let a = a, let b = b else { return false }
-        return a.clase == b.clase && a.lineas == b.lineas && a.color == b.color && a.oculta == b.oculta
-            && ColorMarca.esMensaje(a.comentario) == ColorMarca.esMensaje(b.comentario)
-            && (a.tipo != "texto" || (a.texto == b.texto && a.tamano == b.tamano))
-            && (a.tipo == "trazo") == (b.tipo == "trazo") && (a.tipo != "trazo" || a.texto == b.texto)
+        let forma = a.clase == b.clase && a.lineas == b.lineas && a.color == b.color && a.oculta == b.oculta
+        let mensaje = ColorMarca.esMensaje(a.comentario) == ColorMarca.esMensaje(b.comentario)
+        let texto = a.tipo != "texto" || (a.texto == b.texto && a.tamano == b.tamano)
+        let trazoA = a.tipo == "trazo"
+        let trazoB = b.tipo == "trazo"
+        let trazo = trazoA == trazoB && (!trazoA || a.texto == b.texto)
+        return forma && mensaje && texto && trazo
     }
 
     // MARK: - 0.60.1: notas y cuadros de texto nuevos
